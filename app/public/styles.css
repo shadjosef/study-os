@@ -16935,9 +16935,11 @@ button, a, [role="button"], select, input {
   .runner-more-btn {
     min-width: 36px;
   }
-  .pdf-inline-jump-pill {
-    min-height: 32px;
-    padding: 4px 9px !important;
+  .pdf-inline-jump-pill,
+  .acct-paper-actions .mini-tool-btn,
+  .paste-draft-btn {
+    min-height: 36px;
+    padding: 5px 10px !important;
   }
   .wf-check-btn {
     padding: 6px 12px !important;

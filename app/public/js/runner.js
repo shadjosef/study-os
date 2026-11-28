@@ -3353,6 +3353,7 @@ window.StudyRunner = (() => {
     const ipadPairBtnHtml = window.StudyPadSnap
       ? `<button type="button" class="mini-tool-btn ipad-pair-btn${ipadSess ? ' is-live' : ''}" id="btn-ipad-pair" title="Pair your iPad (Goodnotes / Notability / Apple Notes) or phone via QR code">${ipadBtnLabel}</button>`
       : '';
+    const pasteDraftBtnHtml = `<button type="button" class="mini-tool-btn paste-draft-btn" id="btn-paste-draft-img" title="1-tap paste copied StarNote / Goodnotes / Focus Pen screenshot (auto-crops margins)">📋 Paste</button>`;
     const ipadPairPanelHtml = (ipadPairOpen && window.StudyPadSnap)
       ? (ipadSess
           ? `<div class="ipad-pair-box" id="ipad-pair-box">
@@ -3386,6 +3387,7 @@ window.StudyRunner = (() => {
             ${skipFileInput ? '' : padSnapBtnHtml}
             ${skipFileInput ? '' : gnBackupBtnHtml}
             ${skipFileInput ? '' : ipadPairBtnHtml}
+            ${skipFileInput ? '' : pasteDraftBtnHtml}
             ${skipFileInput ? '' : `<label class="mini-tool-btn draft-img-add-btn" title="Attach or paste photo of handwritten work">
               📷 Add image
               <input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden>
@@ -3586,11 +3588,12 @@ window.StudyRunner = (() => {
                 ${padSnapBtnHtml}
                 ${gnBackupBtnHtml}
                 ${ipadPairBtnHtml}
+                ${pasteDraftBtnHtml}
                 <label class="mini-tool-btn draft-img-add-btn" title="Attach or paste photo of handwritten work (⌘V)">
                   📷 Add photo
                   <input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden>
                 </label>
-                <span class="muted" style="font-size:11.5px">or paste <kbd>⌘V</kbd> / drop image</span>
+                <span class="muted" style="font-size:11.5px">or <kbd>⌘V</kbd> / drop</span>
               </div>
               ${ipadPairPanelHtml}
             </div>
@@ -5158,6 +5161,59 @@ window.StudyRunner = (() => {
           if (gnBackupBtn.isConnected) {
             gnBackupBtn.disabled = false;
             gnBackupBtn.textContent = origText;
+          }
+        }
+      });
+    }
+
+    const pasteDraftBtn = document.getElementById('btn-paste-draft-img');
+    if (pasteDraftBtn) {
+      pasteDraftBtn.addEventListener('click', async () => {
+        if (pasteDraftBtn.disabled) return;
+        if (!navigator.clipboard?.read) {
+          toast('Clipboard image read is unavailable in this browser — use ⌘V or tap Add photo.');
+          return;
+        }
+        const origText = pasteDraftBtn.textContent;
+        pasteDraftBtn.disabled = true;
+        pasteDraftBtn.textContent = 'Pasting…';
+        try {
+          const items = await navigator.clipboard.read();
+          let imgBlob = null;
+          for (const item of items) {
+            const imgType = (item.types || []).find((t) => /^image\//i.test(t));
+            if (imgType) {
+              imgBlob = await item.getType(imgType);
+              break;
+            }
+          }
+          if (!imgBlob) {
+            toast('No image in clipboard — copy from StarNote / Goodnotes or take a partial screenshot first.');
+            return;
+          }
+          const shortQid = String(q.id || 'work').replace(/^[^:]+:/, '').replace(/[^a-zA-Z0-9._-]+/g, '_');
+          let file;
+          let cropped = false;
+          if (window.StudyPadSnap?.processHandwritingImage) {
+            const processed = await window.StudyPadSnap.processHandwritingImage(imgBlob, { autoCrop: true, maxEdge: 1200, quality: 0.86 });
+            cropped = Boolean(processed?.cropped);
+            file = await dataUrlToFile(processed.dataUrl, `clipboard-${shortQid}.jpg`);
+          } else {
+            file = new File([imgBlob], `clipboard-${shortQid}.png`, { type: imgBlob.type || 'image/png' });
+          }
+          await attachImageBlobs([file]);
+          if (cropped) toast('Pasted & auto-cropped handwritten work — saved to this exercise');
+        } catch (err) {
+          const name = String(err?.name || '');
+          toast(
+            name === 'NotAllowedError'
+              ? 'Allow clipboard paste when prompted, or tap Add photo.'
+              : 'Could not read image from clipboard — tap Add photo instead.'
+          );
+        } finally {
+          if (pasteDraftBtn.isConnected) {
+            pasteDraftBtn.disabled = false;
+            pasteDraftBtn.textContent = origText;
           }
         }
       });
