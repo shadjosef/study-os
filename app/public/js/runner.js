@@ -920,6 +920,58 @@ window.StudyRunner = (() => {
   const DRAFT_IMG_STORE = 'images';
   const MAX_DRAFT_IMAGES = 8;
   const draftImgDataCache = new Map(); // id -> dataUrl
+  let padSnapState = document.documentElement.dataset.studyMode === 'web' ? 'unavailable' : 'unknown';
+  let padSnapProbing = false;
+
+  function ensurePadSnapProbe() {
+    if (padSnapState !== 'unknown' || padSnapProbing) return;
+    padSnapProbing = true;
+    fetch('/api/pad/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((info) => {
+        padSnapState = info && info.available ? 'ready' : 'unavailable';
+        if (padSnapState === 'ready' && activeRun && !document.getElementById('view-runner')?.hidden) {
+          renderRunner();
+        }
+      })
+      .catch(() => {
+        padSnapState = 'unavailable';
+      })
+      .finally(() => {
+        padSnapProbing = false;
+      });
+  }
+
+  async function dataUrlToFile(dataUrl, fileName) {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    return new File([blob], fileName, { type: blob.type || 'image/jpeg' });
+  }
+
+  async function getCurrentDraftImagesAsync(maxCount = 2) {
+    if (!activeRun || document.getElementById('view-runner')?.hidden) return [];
+    const q = currentQuestion();
+    if (!q) return [];
+    const st = itemState(q.id);
+    const imgs = Array.isArray(st?.draftImages) ? st.draftImages : [];
+    if (!imgs.length) return [];
+    const picked = imgs.slice(-Math.max(1, maxCount)).reverse();
+    const out = [];
+    for (const meta of picked) {
+      try {
+        const dataUrl = await loadDraftImageDataUrl(meta.id);
+        const m = /^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/i.exec(String(dataUrl || ''));
+        if (!m) continue;
+        out.push({
+          name: meta.name || 'Student handwritten work',
+          mimeType: m[1].toLowerCase(),
+          base64: m[2],
+          isStudentWork: true,
+        });
+      } catch {}
+    }
+    return out;
+  }
 
   function openDraftImgDb() {
     return new Promise((resolve, reject) => {
@@ -1691,6 +1743,7 @@ window.StudyRunner = (() => {
       toast('No questions matched that selection.');
       return;
     }
+    ensurePadSnapProbe();
 
     if (activeRun) {
       window.StudyApp.flushPendingDrafts?.();
@@ -3228,7 +3281,7 @@ window.StudyRunner = (() => {
       </div>
     `;
 
-    const renderDraftMediaBlock = (stObj, autoSaveTxt) => {
+    const renderDraftThumbsHtml = (stObj) => {
       const imgs = Array.isArray(stObj.draftImages) ? stObj.draftImages : [];
       const thumbsHtml = imgs.map((im) => {
         const cached = draftImgDataCache.get(im.id) || '';
@@ -3241,17 +3294,24 @@ window.StudyRunner = (() => {
           <button type="button" class="draft-img-del" data-dimg-del="${esc(im.id)}" aria-label="Remove image" title="Remove image">×</button>
         </div>`;
       }).join('');
+      return `<div class="draft-images-strip" id="draft-images-strip" ${imgs.length ? '' : 'hidden'}>${thumbsHtml}</div>`;
+    };
+
+    const padSnapBtnHtml = padSnapState === 'ready'
+      ? `<button type="button" class="mini-tool-btn pad-snap-btn" id="btn-snap-from-pad" title="Capture auto-cropped handwritten work from your Android tablet (StarNote / Notein) · Shortcut: Alt+P">Snap from Pad</button>`
+      : '';
+
+    const renderDraftMediaBlock = (stObj, autoSaveTxt, { skipStrip = false, skipFileInput = false } = {}) => {
       return `
-        <div class="draft-images-strip" id="draft-images-strip" ${imgs.length ? '' : 'hidden'}>
-          ${thumbsHtml}
-        </div>
+        ${skipStrip ? '' : renderDraftThumbsHtml(stObj)}
         <div class="row-between draft-foot-row">
           <span class="muted" data-study-help>${autoSaveTxt} · Paste (<kbd>⌘V</kbd>) or drop paper photos</span>
           <div class="draft-foot-right">
-            <label class="mini-tool-btn draft-img-add-btn" title="Attach or paste photo of handwritten work">
+            ${skipFileInput ? '' : padSnapBtnHtml}
+            ${skipFileInput ? '' : `<label class="mini-tool-btn draft-img-add-btn" title="Attach or paste photo of handwritten work">
               📷 Add image
               <input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden>
-            </label>
+            </label>`}
             <span id="lbl-word-count" class="muted">0 words</span>
           </div>
         </div>
@@ -3419,27 +3479,46 @@ window.StudyRunner = (() => {
             ${numLiveFbHtml}
           </div>`
         : '';
-      const isAcctNoEssay = String(q.courseId || '') === 'acct-2527';
-      if (isAcctNoEssay) {
+      ensurePadSnapProbe();
+      const cid = String(q.courseId || '');
+      const isAcctNoEssay = cid === 'acct-2527';
+      const isMathPaper = cid === 'math-2588';
+      if (isAcctNoEssay || isMathPaper) {
+        const cardTitle = isMathPaper
+          ? 'Work on Tablet or Paper'
+          : (q.kind === 'calculation' ? 'Work on Paper or Tablet' : 'Active Recall Check');
+        const cardBadge = isMathPaper
+          ? 'Handwritten'
+          : (q.kind === 'calculation' ? 'Self-Check' : 'Concept');
+        const cardDesc = isMathPaper
+          ? 'Solve on your tablet (StarNote / Notein) or paper, snap your derivation to save it on this exercise &amp; share with Adamlite, then tap <b>Reveal Solution</b>.'
+          : (q.kind === 'calculation'
+              ? 'Work out the T-accounts, statements, or numbers on paper/tablet, then tap <b>Reveal Solution</b> to grade against the checkpoints.'
+              : 'Recall the core rule or contrast out loud (or on paper), then tap <b>Reveal Solution</b> to verify — no essay typing needed in Accounting.');
         workspaceHtml = `
           <div style="margin:10px 0" class="draft-drop-zone acct-paper-workspace" id="draft-drop-zone">
             ${numCheckHtml}
             <div class="acct-paper-card">
               <div class="acct-paper-head">
-                <strong>${q.kind === 'calculation' ? 'Work on Paper or Tablet' : 'Active Recall Check'}</strong>
-                <span class="badge">${q.kind === 'calculation' ? 'Self-Check' : 'Concept'}</span>
+                <strong>${cardTitle}</strong>
+                <span class="badge">${cardBadge}</span>
               </div>
-              <p class="muted" style="margin:4px 0 0;font-size:13px">
-                ${q.kind === 'calculation'
-                  ? 'Work out the T-accounts, statements, or numbers on paper/tablet, then tap <b>Reveal Solution</b> to grade against the checkpoints.'
-                  : 'Recall the core rule or contrast out loud (or on paper), then tap <b>Reveal Solution</b> to verify — no essay typing needed in Accounting.'}
-              </p>
+              <p class="muted" style="margin:4px 0 0;font-size:13px">${cardDesc}</p>
+              <div class="acct-paper-actions">
+                ${padSnapBtnHtml}
+                <label class="mini-tool-btn draft-img-add-btn" title="Attach or paste photo of handwritten work (⌘V)">
+                  📷 Add photo
+                  <input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden>
+                </label>
+                <span class="muted" style="font-size:11.5px">or paste <kbd>⌘V</kbd> / drop image</span>
+              </div>
             </div>
-            <details class="acct-scratch-details"${String(st.draft || '').trim() || (st.draftImages?.length) ? ' open' : ''}>
-              <summary>Optional scratchpad / paper photo (⌘V)</summary>
+            ${renderDraftThumbsHtml(st)}
+            <details class="acct-scratch-details"${String(st.draft || '').trim() ? ' open' : ''}>
+              <summary>Optional typed notes / scratchpad</summary>
               <div style="margin-top:8px">
-                <textarea id="inp-written-draft" style="min-height:90px" placeholder="Optional quick numbers or notes (paste ⌘V photo of paper work)…">${esc(st.draft)}</textarea>
-                ${renderDraftMediaBlock(st, autoSaveLabel)}
+                <textarea id="inp-written-draft" style="min-height:90px" placeholder="Optional quick numbers or notes…">${esc(st.draft)}</textarea>
+                ${renderDraftMediaBlock(st, autoSaveLabel, { skipStrip: true, skipFileInput: true })}
               </div>
             </details>
           </div>
@@ -4899,6 +4978,40 @@ window.StudyRunner = (() => {
       ev.target.value = '';
     });
 
+    const snapBtn = document.getElementById('btn-snap-from-pad');
+    if (snapBtn) {
+      snapBtn.addEventListener('click', async () => {
+        if (snapBtn.disabled) return;
+        const origText = snapBtn.textContent;
+        snapBtn.disabled = true;
+        snapBtn.textContent = 'Snapping…';
+        try {
+          const res = await fetch('/api/pad/snap', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data?.ok || !data?.dataUrl) {
+            toast(data?.error || 'Could not capture tablet screen.');
+            return;
+          }
+          const appSlug = String(data.app || 'pad').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 20) || 'pad';
+          const shortQid = String(q.id || 'work').replace(/^[^:]+:/, '').replace(/[^a-zA-Z0-9._-]+/g, '_');
+          const file = await dataUrlToFile(data.dataUrl, `${appSlug}-${shortQid}.jpg`);
+          await attachImageBlobs([file]);
+          toast(`Snapped from ${data.app || 'Tablet'} — saved to this exercise`);
+        } catch {
+          toast('Could not reach local Desktop server for Pad Snap.');
+        } finally {
+          if (snapBtn.isConnected) {
+            snapBtn.disabled = false;
+            snapBtn.textContent = origText;
+          }
+        }
+      });
+    }
+
     // Hydrate cached/IndexedDB thumbnails + bind zoom & delete buttons
     document.querySelectorAll('[data-dimg-src]').forEach((imgEl) => {
       const id = imgEl.dataset.dimgSrc;
@@ -6314,6 +6427,16 @@ window.StudyRunner = (() => {
         return;
       }
 
+      // Alt/Option + P -> Snap handwritten work directly from Android tablet (StarNote / Notein)
+      if (e.altKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyP') {
+        const snap = document.getElementById('btn-snap-from-pad');
+        if (snap && !snap.disabled) {
+          snap.click();
+          e.preventDefault();
+        }
+        return;
+      }
+
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = e.target?.tagName;
       if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
@@ -6518,6 +6641,7 @@ window.StudyRunner = (() => {
     markCurrentQuestionAiAssisted,
     openExerciseInRun,
     getActiveRunContext,
+    getCurrentDraftImagesAsync,
     startRun,
     pauseIfRunning,
     resumePausedRun,

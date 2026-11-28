@@ -17049,6 +17049,22 @@ dialog.ios-settings-dialog {
   justify-content: space-between;
   gap: 8px;
 }
+.acct-paper-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.pad-snap-btn {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line)) !important;
+  font-weight: 700 !important;
+}
+.pad-snap-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 18%, var(--panel)) !important;
+}
 .acct-scratch-details {
   margin-top: 6px;
 }

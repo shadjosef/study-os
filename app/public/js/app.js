@@ -11806,6 +11806,10 @@ window.StudyApp = (() => {
       if (window.StudyAiTutor?.open) window.StudyAiTutor.open();
       else window.StudyTutor.open();
     });
+    document.getElementById('btn-home-mcp-share')?.addEventListener('click', () => {
+      window.StudyUI.closeSettings?.();
+      window.StudyTutor?.open?.();
+    });
     document.getElementById('btn-save-offline')?.addEventListener('click', saveForOffline);
     document.getElementById('settings-profile-card')?.addEventListener('click', async () => {
       if (!window.StudyCommunity?.enabled) return;

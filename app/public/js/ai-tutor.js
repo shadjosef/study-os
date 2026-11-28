@@ -543,7 +543,7 @@ window.StudyAiTutor = (() => {
   // ---------------------------------------------------------------------------
   // DIRECT BYOK STREAMING GEMINI CLIENT (Thinking Speed + Multimodal)
   // ---------------------------------------------------------------------------
-  function buildSystemInstruction(action, thinking, contextBlock = '', hasAutoImage = false) {
+  function buildSystemInstruction(action, thinking, contextBlock = '', hasAutoImage = false, hasStudentWork = false) {
     const lines = [
       'You are Adamlite, Study-OS\'s fast, concise university study tutor (Economics, Accounting & Finance, Mathematics, OB, Data Science).',
       '- Be direct, clear, and concise. Use $...$ for inline math and $$...$$ for display equations.',
@@ -555,6 +555,7 @@ window.StudyAiTutor = (() => {
     if (action === 'hint') lines.push('Give ONE focused next-step hint without spoiling the final answer.');
     if (action === 'solution') lines.push('Walk through the complete step-by-step solution cleanly.');
     if (contextBlock) lines.push(`\nACTIVE STUDY CONTEXT:\n${contextBlock}`);
+    if (hasStudentWork) lines.push('\nNote: Attached image(s) include the student\'s own handwritten tablet/paper working for this exercise. Inspect their exact steps carefully and pinpoint any sign, algebra, or conceptual slip.');
     if (hasAutoImage) lines.push('\nNote: Image(s) of the visible question prompt / PDF table on screen are attached to the latest user message. Read exact numbers and tables directly from them.');
     return lines.join('\n');
   }
@@ -567,8 +568,9 @@ window.StudyAiTutor = (() => {
           ...BYOK_AUTO_CHAIN.filter((m) => m.id !== preferredModel),
         ];
 
-    const hasAutoImage = attachments.some((a) => a.kind === 'image');
-    const systemInstruction = buildSystemInstruction(action, thinking, contextBlock, hasAutoImage);
+    const hasStudentWork = attachments.some((a) => a.kind === 'image' && a.isStudentWork);
+    const hasAutoImage = attachments.some((a) => a.kind === 'image' && !a.isStudentWork);
+    const systemInstruction = buildSystemInstruction(action, thinking, contextBlock, hasAutoImage, hasStudentWork);
     const contents = [];
     for (const turn of history.slice(-8)) {
       const role = turn.role === 'assistant' ? 'model' : 'user';
@@ -1430,12 +1432,20 @@ window.StudyAiTutor = (() => {
           ? { kind: 'image', name: a.name, mimeType: a.mimeType, base64: a.base64 }
           : { kind: 'text', name: a.name, text: a.text }
       );
-      // Automatically attach visible prompt PDF/figure image(s) (e.g. tables, exam scans, graphs)
-      // when Study Context is enabled so Adamlite sees exact numbers without manual screenshots!
+      // Automatically attach the student's saved Pad/paper working images AND visible prompt
+      // PDF/figure image(s) when Study Context is enabled so Adamlite sees both problem & handwriting!
       if (contextEnabled && richSnap.mode === 'practice' && wireAttachments.length < 3) {
-        const autoImgs = captureVisiblePromptImages(Math.min(2, 3 - wireAttachments.length));
-        for (const img of autoImgs) {
-          wireAttachments.push({ kind: 'image', name: img.name, mimeType: img.mimeType, base64: img.base64 });
+        if (typeof window.StudyRunner?.getCurrentDraftImagesAsync === 'function') {
+          const workImgs = await window.StudyRunner.getCurrentDraftImagesAsync(Math.min(2, 3 - wireAttachments.length));
+          for (const img of workImgs) {
+            wireAttachments.push({ kind: 'image', name: img.name, mimeType: img.mimeType, base64: img.base64, isStudentWork: true });
+          }
+        }
+        if (wireAttachments.length < 3) {
+          const autoImgs = captureVisiblePromptImages(Math.min(2, 3 - wireAttachments.length));
+          for (const img of autoImgs) {
+            wireAttachments.push({ kind: 'image', name: img.name, mimeType: img.mimeType, base64: img.base64 });
+          }
         }
       }
 

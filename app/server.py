@@ -19,6 +19,7 @@ mimetypes.add_type("application/wasm", ".wasm")
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -842,6 +843,14 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
                                 "port": self.server.server_address[1]})
             return
 
+        if route == "/api/pad/status":
+            if not self.is_local_canvas_request(require_origin=False):
+                self.send_json({"error": "Connect from the desktop Study-OS app."}, status=403)
+                return
+            probe = (qs.get("probe") or ["0"])[0] == "1"
+            self.send_json(self.pad_bridge_status(probe=probe))
+            return
+
         if route == "/api/bootstrap":
             force_cal = (qs.get("refresh_calendar") or ["0"])[0] == "1"
             self.send_json(store.build_bootstrap(force_calendar=force_cal))
@@ -1258,6 +1267,128 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
         status, result = add_canvas_document(archive, canvas_id, encoded_name, self.rfile, size)
         self.send_json(result, status=status)
 
+    def _resolve_pad_bridge(self) -> tuple[str, str] | None:
+        """Locate an installed local pad-study-mcp venv Python + script (zero extra deps in Study-OS)."""
+        candidates: list[Path] = []
+        env_dir = os.environ.get("PAD_STUDY_MCP_DIR", "").strip()
+        if env_dir:
+            candidates.append(Path(env_dir).expanduser())
+        home = Path.home()
+        candidates.extend([
+            home / ".gemini" / "antigravity" / "scratch" / "pad-study-mcp",
+            home / "pad-study-mcp",
+            ROOT_DIR.parent / "pad-study-mcp",
+        ])
+        for folder in candidates:
+            script = folder / "pad_study_mcp.py"
+            if not script.is_file():
+                continue
+            for py_rel in (Path(".venv/bin/python"), Path(".venv/Scripts/python.exe")):
+                py_bin = folder / py_rel
+                if py_bin.is_file():
+                    return str(py_bin), str(script)
+        cli = shutil.which("pad-study-mcp")
+        if cli:
+            cli_dir = Path(cli).resolve().parent
+            for py_name in ("python", "python3", "python.exe"):
+                py_bin = cli_dir / py_name
+                if py_bin.is_file():
+                    return str(py_bin), ""
+        return None
+
+    def pad_bridge_status(self, probe: bool = False) -> dict[str, Any]:
+        resolved = self._resolve_pad_bridge()
+        if not resolved:
+            return {"available": False, "reason": "pad-study-mcp not installed locally."}
+        if not probe:
+            return {"available": True}
+        py_bin, script_path = resolved
+        code = (
+            "import json, sys; "
+            "sys.path.insert(0, sys.argv[1]) if sys.argv[1] else None; "
+            "import pad_study_mcp as m; "
+            "print(m.pad_status())"
+        )
+        script_dir = str(Path(script_path).parent) if script_path else ""
+        try:
+            proc = subprocess.run(
+                [py_bin, "-c", code, script_dir],
+                capture_output=True, text=True, timeout=6, check=False,
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                info = json.loads(proc.stdout.strip().splitlines()[-1])
+                return {"available": True, **info}
+        except (OSError, subprocess.TimeoutExpired, ValueError):
+            pass
+        return {"available": True, "online": False}
+
+    def handle_pad_snap(self) -> None:
+        if not self.is_local_canvas_request():
+            self.send_json({"ok": False, "error": "Open the local Desktop Study-OS app first."}, status=403)
+            return
+        resolved = self._resolve_pad_bridge()
+        if not resolved:
+            self.send_json({"ok": False, "status": "not_installed", "error": "Install pad-study-mcp to snap directly from your Android tablet."})
+            return
+        py_bin, script_path = resolved
+        code = (
+            "import json, sys; "
+            "sys.path.insert(0, sys.argv[1]) if sys.argv[1] else None; "
+            "import pad_study_mcp as m; "
+            "blocks = m.pad_peek(auto_crop=True, max_size=1200, allow_any_app=False); "
+            "meta = json.loads(blocks[0].text) if blocks else {'status':'error'}; "
+            "img = blocks[1].data if len(blocks) > 1 and getattr(blocks[1], 'data', None) else ''; "
+            "mime = getattr(blocks[1], 'mimeType', 'image/jpeg') if len(blocks) > 1 else 'image/jpeg'; "
+            "print(json.dumps({'meta': meta, 'image': img, 'mime': mime}))"
+        )
+        script_dir = str(Path(script_path).parent) if script_path else ""
+        try:
+            proc = subprocess.run(
+                [py_bin, "-c", code, script_dir],
+                capture_output=True, text=True, timeout=14, check=False,
+            )
+        except subprocess.TimeoutExpired:
+            self.send_json({"ok": False, "status": "timeout", "error": "Tablet capture timed out — check Tailscale or USB connection."})
+            return
+        except OSError as exc:
+            self.send_json({"ok": False, "status": "error", "error": str(exc)})
+            return
+        if proc.returncode != 0 or not proc.stdout.strip():
+            self.send_json({"ok": False, "status": "error", "error": "Could not capture from tablet — run pad-study-mcp doctor to check ADB."})
+            return
+        try:
+            out = json.loads(proc.stdout.strip().splitlines()[-1])
+        except ValueError:
+            self.send_json({"ok": False, "status": "error", "error": "Invalid capture output from pad-study-mcp."})
+            return
+        meta = out.get("meta") if isinstance(out.get("meta"), dict) else {}
+        status = str(meta.get("status") or "error")
+        img_b64 = str(out.get("image") or "")
+        mime = str(out.get("mime") or "image/jpeg")
+        if status == "ok" and img_b64:
+            size = meta.get("image_size") if isinstance(meta.get("image_size"), list) else [0, 0]
+            self.send_json({
+                "ok": True,
+                "status": "ok",
+                "app": str(meta.get("app") or "Tablet"),
+                "canvasHash": str(meta.get("canvas_hash") or ""),
+                "width": int(size[0]) if len(size) > 0 else 0,
+                "height": int(size[1]) if len(size) > 1 else 0,
+                "bytes": int(meta.get("bytes") or 0),
+                "elapsedMs": int(meta.get("elapsed_ms") or 0),
+                "dataUrl": f"data:{mime};base64,{img_b64}",
+            })
+            return
+        friendly = {
+            "offline": "Tablet is offline — check Tailscale or USB cable.",
+            "screen_off_or_locked": "Unlock your tablet screen before snapping.",
+            "skipped_non_study_app": "Open StarNote, Notein, or another note app on your tablet first.",
+            "untrusted_covisible_app": "Close non-study split-screen windows on your tablet first (privacy guard).",
+            "blocked_for_privacy": "Blocked by tablet privacy guard (sensitive or FLAG_SECURE window visible).",
+            "state_unverified": "Could not verify tablet lock state — try again.",
+        }.get(status, str(meta.get("reason") or "Could not snap tablet canvas."))
+        self.send_json({"ok": False, "status": status, "error": friendly})
+
     def handle_tutor(self, route: str) -> None:
         if not self.is_local_canvas_request():
             self.send_json({"error": "Open the local Study-OS app first."}, status=403)
@@ -1332,6 +1463,10 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
 
         if route in ("/api/tutor/live", "/api/tutor/source-link"):
             self.handle_tutor(route)
+            return
+
+        if route == "/api/pad/snap":
+            self.handle_pad_snap()
             return
 
         if route.startswith(CANVAS_BROWSER_API):

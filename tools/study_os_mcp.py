@@ -135,9 +135,9 @@ def get_current_exercise(include_notes: bool = True) -> dict[str, Any]:
         return {
             "mode": "waiting",
             "message": (
-                "No practice exercise is currently being shared from Study-OS. "
-                "Open a question in Study-OS and click 'AI tutor' -> 'Share current exercise' "
-                "(or 'Connect desktop app' on the hosted site)."
+                "No practice exercise is currently open or shared from Study-OS. "
+                "Open a question in Study-OS Desktop (http://127.0.0.1:8765/) where live sharing is on by default, "
+                "or open Settings -> Desktop MCP Live Share (use 'Connect desktop app' if on studyos.no)."
             ),
         }
     if mode == "blind":

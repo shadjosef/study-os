@@ -9,8 +9,12 @@ window.StudyTutor = (() => {
   const tab = crypto.randomUUID();
   const dialog = document.getElementById('tutor-dialog');
   const status = document.getElementById('tutor-status');
-  let localSharing = false;
-  try { localSharing = !web && sessionStorage.getItem(sharingKey) === 'yes'; } catch {}
+  // Local Desktop (127.0.0.1) defaults ON unless the user explicitly turned it off;
+  // blind timed exams remain strictly locked on both client and MCP server.
+  let localSharing = !web;
+  try {
+    if (!web) localSharing = localStorage.getItem(sharingKey) !== 'off';
+  } catch {}
   let popup;
   let paired = false;
   let lastSnapshot = '';
@@ -103,7 +107,7 @@ window.StudyTutor = (() => {
   document.getElementById('tutor-enable').onclick = () => {
     localSharing = true;
     lastSnapshot = '';
-    try { sessionStorage.setItem(sharingKey, 'yes'); } catch {}
+    try { localStorage.setItem(sharingKey, 'on'); } catch {}
     status.textContent = 'Live exercise sharing is on.';
     publish(true);
     window.StudyUI?.updateSettingsIndicators?.();
@@ -112,7 +116,7 @@ window.StudyTutor = (() => {
     send({ mode: 'waiting' }, true);
     localSharing = paired = false;
     if (popup && !popup.closed) popup.close();
-    try { sessionStorage.removeItem(sharingKey); } catch {}
+    try { localStorage.setItem(sharingKey, 'off'); } catch {}
     status.textContent = 'Live exercise sharing is off.';
     window.StudyUI?.updateSettingsIndicators?.();
   };
@@ -132,5 +136,11 @@ window.StudyTutor = (() => {
   window.addEventListener('pagehide', () => send({ mode: 'waiting' }, true));
   // Renew the local lease while studying, even when the AI window has keyboard focus.
   setInterval(() => publish(true), 10_000);
+  if (localSharing) {
+    setTimeout(() => {
+      window.StudyUI?.updateSettingsIndicators?.();
+      publish(true);
+    }, 0);
+  }
   return { open, changed, isSharing };
 })();
