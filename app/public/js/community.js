@@ -3461,6 +3461,34 @@ window.StudyCommunity = (() => {
     return { code: 'CL', name: 'Club Member', cls: 'lb-title-cl' };
   }
 
+  function formatLastActive(ts, now = Date.now()) {
+    const t = Number(ts || 0);
+    if (!Number.isFinite(t) || t <= 0) return '';
+    const diffMin = Math.max(0, Math.floor((now - t) / 60_000));
+    if (diffMin < 2) return 'just now';
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    const diffDays = Math.floor(diffHr / 24);
+    if (diffDays === 1) return 'yesterday';
+    if (diffDays < 7) return `${diffDays}d ago`;
+    if (diffDays < 30) return `${Math.floor(diffDays / 7)}w ago`;
+    return '30d+ ago';
+  }
+
+  function duelEloMeta(row) {
+    const rating = Math.round(Number(row?.duel_rating ?? row?.duel?.rating ?? 1200) || 1200);
+    const matches = Math.max(0, Number(row?.duel_matches ?? row?.duel?.matches ?? 0) || 0);
+    const rated = matches > 0;
+    const tier = !rated ? 'Unrated'
+      : rating >= 2000 ? 'GM'
+      : rating >= 1850 ? 'IM'
+      : rating >= 1650 ? 'FM'
+      : rating >= 1400 ? 'CM'
+      : 'Club';
+    return { rating, matches, rated, tier };
+  }
+
   function presencePillHtml(row, now) {
     if (row.mode === 'break') {
       const endsAt = Number(row.break_ends_at || 0);
@@ -3476,6 +3504,10 @@ window.StudyCommunity = (() => {
     if (row.mode === 'paused') {
       return `<span class="lb-status lb-status-paused" data-presence-mode="paused"><i aria-hidden="true"></i><span class="lb-status-txt">Paused · ${esc(clockSec(Number(row.elapsed_seconds) || 0))}</span></span>`;
     }
+    const rel = formatLastActive(row.last_active_at || row.last_break_at, now);
+    if (rel) {
+      return `<span class="lb-status lb-status-seen" data-presence-mode="idle" title="Last active ${esc(rel)}"><i aria-hidden="true"></i>Active ${esc(rel)}</span>`;
+    }
     return '<span class="lb-status lb-status-idle" data-presence-mode="idle"><i aria-hidden="true"></i>Offline</span>';
   }
 
@@ -3488,6 +3520,13 @@ window.StudyCommunity = (() => {
         const qa = (Number(a.attempts) || 0) >= 3 ? (Number(a.accuracy) || 0) : -1;
         const qb = (Number(b.attempts) || 0) >= 3 ? (Number(b.accuracy) || 0) : -1;
         return qb - qa || (Number(b.completed) || 0) - (Number(a.completed) || 0);
+      });
+    } else if (tab === 'elo') {
+      copy.sort((a, b) => {
+        const ea = duelEloMeta(a);
+        const eb = duelEloMeta(b);
+        if (ea.rated !== eb.rated) return eb.rated ? 1 : -1;
+        return (eb.rating - ea.rating) || (eb.matches - ea.matches) || ((Number(b.completed) || 0) - (Number(a.completed) || 0));
       });
     } else {
       copy.sort((a, b) => (Number(b.completed) || 0) - (Number(a.completed) || 0) || (Number(b.study_minutes) || 0) - (Number(a.study_minutes) || 0));
@@ -3504,6 +3543,7 @@ window.StudyCommunity = (() => {
           ${sorted.slice(0, 3).map((row, idx) => {
             const rank = idx + 1;
             const t = studyTitleMeta(row);
+            const elo = duelEloMeta(row);
             const hrs = ((Number(row.study_minutes) || 0) / 60).toFixed(1);
             const acc = Number(row.attempts) ? `${Number(row.accuracy) || 0}%` : '—';
             const isOnline = row.mode === 'working' || row.mode === 'break';
@@ -3512,9 +3552,12 @@ window.StudyCommunity = (() => {
               : tab === 'accuracy'
               ? `<strong>${acc}</strong><small>Accuracy</small>`
               : tab === 'elo'
-              ? `<strong class="lb-elo-dots">•••••</strong><small>ELO coming soon</small>`
+              ? `<strong>${elo.rated ? elo.rating : '1200'}</strong><small>${elo.rated ? `${elo.matches} duel${elo.matches === 1 ? '' : 's'} · ${elo.tier}` : 'Unrated · Play 1v1'}</small>`
               : `<strong>${Number(row.completed) || 0}</strong><small>Completed</small>`;
-            return `<article class="lb-podium-card lb-rank-${rank} ${row.id === meId ? 'is-me' : ''}">
+            const clickableAttrs = !isDemo
+              ? `data-open-member-nick="${esc(row.nickname)}"${row.id ? ` data-open-member-id="${esc(row.id)}"` : ''} role="button" tabindex="0" aria-label="Inspect ${esc(row.nickname)}'s profile"`
+              : '';
+            return `<article class="lb-podium-card lb-rank-${rank} ${row.id === meId ? 'is-me' : ''} ${!isDemo ? 'is-clickable' : ''}" ${clickableAttrs}>
               <div class="lb-podium-head">
                 <span class="lb-medal lb-medal-${rank}">${rank === 1 ? crownSvg : ''}#${rank}</span>
                 <span class="lb-title-tag ${t.cls}" title="${esc(t.name)}">${esc(t.code)}</span>
@@ -3534,10 +3577,10 @@ window.StudyCommunity = (() => {
                 <span>·</span>
                 <span>${acc}</span>
               </div>
-              <div class="lb-podium-elo" title="Ranked Study ELO is coming soon">
+              <div class="lb-podium-elo ${elo.rated ? 'is-rated' : ''}" title="${elo.rated ? `Duel ELO ${elo.rating} (${elo.matches} matches)` : 'Unrated — challenge classmates to 1v1 duels'}">
                 <span>ELO</span>
-                <b class="lb-elo-dots">•••••</b>
-                <small>Soon</small>
+                <b>${elo.rating}</b>
+                <small>${elo.rated ? `${elo.matches}m` : 'New'}</small>
               </div>
             </article>`;
           }).join('')}
@@ -3548,6 +3591,7 @@ window.StudyCommunity = (() => {
     const myStandingHtml = myIdx >= 0 ? (() => {
       const meRow = sorted[myIdx];
       const t = studyTitleMeta(meRow);
+      const elo = duelEloMeta(meRow);
       return `<div class="lb-my-standing">
         <div class="lb-my-standing-left">
           <span class="lb-rank-chip">#${offset + myIdx + 1}</span>
@@ -3559,7 +3603,7 @@ window.StudyCommunity = (() => {
           <span><b>${Number(meRow.completed) || 0}</b> Qs</span>
           <span><b>${((Number(meRow.study_minutes) || 0) / 60).toFixed(1)}h</b></span>
           <span><b>${Number(meRow.attempts) ? `${meRow.accuracy}%` : '—'}</b> acc</span>
-          <span class="lb-elo-pill" title="Ranked ELO duels coming soon">ELO <b class="lb-elo-dots">•••••</b> <small>Soon</small></span>
+          <span class="lb-elo-pill ${elo.rated ? 'is-rated' : ''}" title="${elo.rated ? `Live 1v1 Duel ELO (${elo.matches} matches)` : 'Play a 1v1 duel to earn your first rating'}">ELO <b>${elo.rating}</b> <small>${elo.rated ? elo.tier : 'New'}</small></span>
         </div>
       </div>`;
     })() : '';
@@ -3567,9 +3611,9 @@ window.StudyCommunity = (() => {
     const eloBannerHtml = tab === 'elo'
       ? `<div class="lb-elo-teaser">
           <div>
-            <span class="badge gold">Ranked Arena · Coming Soon</span>
-            <h3 style="margin:6px 0 4px">Study-OS ELO Rating (<span class="lb-elo-dots">•••••</span>)</h3>
-            <p class="muted" style="margin:0;font-size:13px">Head-to-head timed duels &amp; exam-pace rating tiers (1200 Provisional → 2000+ GM) are launching soon. Everyone's ELO slot is reserved as <code>•••••</code> until Season 1 opens.</p>
+            <span class="badge good">Ranked Arena · Live</span>
+            <h3 style="margin:6px 0 4px">Study-OS 1v1 Duel ELO (K = 32)</h3>
+            <p class="muted" style="margin:0;font-size:13px">5-minute server-graded sprints across Maths, Accounting, Economics &amp; Mixed BI (36 randomized question templates). Challenge anyone below or click a player to view their duel record &amp; head-to-head.</p>
           </div>
           <div class="lb-elo-tiers">
             <span class="lb-title-tag lb-title-cl">1200 Club</span>
@@ -3584,6 +3628,7 @@ window.StudyCommunity = (() => {
     const rowsHtml = sorted.map((row, index) => {
       const rank = offset + index + 1;
       const t = studyTitleMeta(row);
+      const elo = duelEloMeta(row);
       const hrs = ((Number(row.study_minutes) || 0) / 60).toFixed(1);
       const hasAcc = Number(row.attempts) > 0;
       const accNum = hasAcc ? Math.max(0, Math.min(100, Number(row.accuracy) || 0)) : 0;
@@ -3591,18 +3636,23 @@ window.StudyCommunity = (() => {
       const rankBadge = rank <= 3
         ? `<span class="lb-rank-box lb-rank-box-${rank}">${rank}</span>`
         : `<span class="lb-rank-num">${rank}</span>`;
+      const profileTriggerAttrs = !isDemo
+        ? `data-open-member-nick="${esc(row.nickname)}"${row.id ? ` data-open-member-id="${esc(row.id)}"` : ''} role="button" tabindex="0" title="View ${esc(row.nickname)}'s profile"`
+        : '';
       return `<tr class="lb-row ${rank <= 3 ? `lb-row-top-${rank}` : ''} ${row.id === meId ? 'community-row-me' : ''}">
         <td class="lb-col-rank">${rankBadge}</td>
         <td>
           <div class="community-member-cell">
-            <div class="lb-avatar-wrap">
+            <div class="lb-avatar-wrap ${!isDemo ? 'lb-member-trigger' : ''}" ${profileTriggerAttrs}>
               ${avatarHtml(row.nickname, row.avatar, 34)}
               ${isOnline ? `<span class="lb-online-dot ${row.mode === 'break' ? 'is-break' : ''}"></span>` : ''}
             </div>
             <div class="community-member-meta">
               <div class="lb-player-line">
                 <span class="lb-title-tag ${t.cls}" title="${esc(t.name)}">${esc(t.code)}</span>
-                <strong>${esc(row.nickname)}</strong>
+                ${!isDemo
+                  ? `<button type="button" class="lb-member-name-btn" data-open-member-nick="${esc(row.nickname)}"${row.id ? ` data-open-member-id="${esc(row.id)}"` : ''}>${esc(row.nickname)}</button>`
+                  : `<strong>${esc(row.nickname)}</strong>`}
                 ${isPublicBadgeVal(row.school) ? `<span class="leaderboard-school-pill">${esc(row.school)}</span>` : ''}
                 ${isPublicBadgeVal(row.major) ? `<span class="leaderboard-major-pill">${esc(row.major)}</span>` : ''}
                 ${row.id === meId && meId ? '<span class="badge good">You</span>' : (!isDemo && !isPublicGuest && row.id ? `<button type="button" class="lb-duel-btn" data-challenge-member-id="${esc(row.id)}" data-challenge-member-name="${esc(row.nickname)}" title="Send break-aware 1v1 duel request to ${esc(row.nickname)}">⚔️ Duel</button>` : '')}
@@ -3612,9 +3662,9 @@ window.StudyCommunity = (() => {
           </div>
         </td>
         <td class="lb-col-elo">
-          <span class="lb-elo-pill" title="ELO rating coming soon">
-            <b class="lb-elo-dots">•••••</b>
-            <small>Soon</small>
+          <span class="lb-elo-pill ${elo.rated ? 'is-rated' : ''}" title="${elo.rated ? `${elo.rating} ELO · ${elo.matches} duel${elo.matches === 1 ? '' : 's'}` : 'Unrated — starts at 1200'}">
+            <b>${elo.rating}</b>
+            <small>${elo.rated ? `${elo.matches}m` : 'New'}</small>
           </span>
         </td>
         <td class="lb-col-num"><strong>${Number(row.completed) || 0}</strong>${!isDemo ? `<small class="muted lb-sub-num">${Number(row.attempts) || 0} att</small>` : ''}</td>
@@ -3640,17 +3690,17 @@ window.StudyCommunity = (() => {
               <span class="lb-hours-chip" title="${isPublicGuest && !isDemo ? 'Public read-only rankings — sign in free to join & track your rank' : (isDemo ? 'Sample preview until live rankings load' : 'Open during timed breaks or daily 18:00–22:30 Oslo time')}">${isPublicGuest && !isDemo ? 'Public · Live' : (isDemo ? 'Preview' : '18:00–22:30 Oslo · or Break')}</span>
             </div>
             <p class="muted" style="margin:4px 0 0;font-size:13px">${isDemo
-              ? 'Chess-style study rankings, live status & upcoming ELO arena (sample players).'
+              ? 'Chess-style study rankings, live status &amp; 1v1 ELO arena (sample players).'
               : (isPublicGuest
-                ? 'Live university study rankings across Norway — sign up free to appear on the board & challenge classmates.'
-                : 'University study rankings with titles, accuracy bars, break habits, live timers & upcoming ELO.')}</p>
+                ? 'Live university study rankings across Norway — click any player to view their profile, duel Elo &amp; study stats.'
+                : 'Click any player for their profile, duel history, head-to-head &amp; shared study sets.')}</p>
           </div>
           <div class="lb-arena-controls">
             <div class="lb-tab-strip" role="tablist" aria-label="Leaderboard ranking category">
               <button type="button" class="lb-tab-btn ${tab === 'overall' ? 'active' : ''}" data-lb-tab="overall" role="tab" aria-selected="${tab === 'overall'}">Overall</button>
               <button type="button" class="lb-tab-btn ${tab === 'hours' ? 'active' : ''}" data-lb-tab="hours" role="tab" aria-selected="${tab === 'hours'}">Hours</button>
               <button type="button" class="lb-tab-btn ${tab === 'accuracy' ? 'active' : ''}" data-lb-tab="accuracy" role="tab" aria-selected="${tab === 'accuracy'}">Accuracy</button>
-              <button type="button" class="lb-tab-btn ${tab === 'elo' ? 'active' : ''}" data-lb-tab="elo" role="tab" aria-selected="${tab === 'elo'}">ELO <span class="lb-tab-soon">•••••</span></button>
+              <button type="button" class="lb-tab-btn ${tab === 'elo' ? 'active' : ''}" data-lb-tab="elo" role="tab" aria-selected="${tab === 'elo'}">ELO</button>
             </div>
             ${!isDemo ? '<button type="button" class="ghost-btn" id="community-stats" style="padding:6px 11px;font-size:12.5px">Refresh</button>' : ''}
           </div>
@@ -3675,6 +3725,257 @@ window.StudyCommunity = (() => {
           <button type="button" class="ghost-btn" id="community-ranks-next" ${hasMoreRanks ? '' : 'disabled'}>Next</button>
         </div>` : ''}
       </section>`;
+  }
+
+  const DUEL_SUBJ_SHORT = {
+    mixed: 'Mixed BI',
+    math: 'Maths',
+    accounting: 'Accounting',
+    economics: 'Economics',
+  };
+
+  function ensureMemberProfileDialog() {
+    let dlg = document.getElementById('community-member-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'community-member-dialog';
+      dlg.className = 'member-dialog member-profile-dialog';
+      dlg.setAttribute('aria-labelledby', 'member-profile-title');
+      document.body.appendChild(dlg);
+      dlg.addEventListener('click', (e) => {
+        if (e.target === dlg) dlg.close();
+      });
+    }
+    return dlg;
+  }
+
+  async function openMemberProfile({ id = '', nickname = '', fallbackRow = null, isPublicGuest = false, onJumpDm = null, onBlockChanged = null, onRequireAuth = null } = {}) {
+    if (!api) return;
+    const dlg = ensureMemberProfileDialog();
+    const signedIn = Boolean(token) && !isPublicGuest;
+
+    const renderBody = (m, nowTs, loading = false, errMsg = '') => {
+      if (!m && loading) {
+        dlg.innerHTML = `<div class="mp-head"><h2 id="member-profile-title" style="margin:0">Loading profile…</h2><button type="button" class="mini-tool-btn mp-close-btn" aria-label="Close">×</button></div><p class="muted">Fetching live stats &amp; duel record…</p>`;
+        dlg.querySelector('.mp-close-btn')?.addEventListener('click', () => dlg.close());
+        return;
+      }
+      if (!m) {
+        dlg.innerHTML = `<div class="mp-head"><h2 id="member-profile-title" style="margin:0">Profile unavailable</h2><button type="button" class="mini-tool-btn mp-close-btn" aria-label="Close">×</button></div><p class="muted">${esc(errMsg || 'Could not load this member.')}</p>`;
+        dlg.querySelector('.mp-close-btn')?.addEventListener('click', () => dlg.close());
+        return;
+      }
+      const t = studyTitleMeta(m);
+      const elo = duelEloMeta(m);
+      const hrs = ((Number(m.study_minutes) || 0) / 60).toFixed(1);
+      const avgBreak = Number(m.break_count) > 0 ? Math.round((Number(m.break_minutes) || 0) / Number(m.break_count)) : 0;
+      const isOnline = m.mode === 'working' || m.mode === 'break';
+      const duel = m.duel || { rating: elo.rating, matches: elo.matches, wins: 0, draws: 0, losses: 0, recent: [] };
+      const wdlText = duel.matches > 0 ? `${duel.wins}W – ${duel.draws}D – ${duel.losses}L` : 'Unrated · 0 duels';
+      const h2h = m.headToHead;
+      const h2hHtml = h2h
+        ? `<div class="mp-h2h-banner">
+            <span>⚔️ Head-to-head vs you</span>
+            <strong>${h2h.myWins > h2h.theirWins ? `You lead ${h2h.myWins}–${h2h.theirWins}` : h2h.theirWins > h2h.myWins ? `${esc(m.nickname)} leads ${h2h.theirWins}–${h2h.myWins}` : `Tied ${h2h.myWins}–${h2h.theirWins}`}${h2h.draws ? ` (${h2h.draws} draw${h2h.draws === 1 ? '' : 's'})` : ''}</strong>
+          </div>`
+        : '';
+
+      const recentDuelsHtml = loading
+        ? '<p class="muted mp-sub-note">Loading recent duels &amp; shared sets…</p>'
+        : (Array.isArray(duel.recent) && duel.recent.length)
+          ? `<div class="mp-section">
+              <div class="mp-section-title">Recent 1v1 Duels</div>
+              <ul class="mp-duel-list">
+                ${duel.recent.map((d) => {
+                  const sign = d.delta > 0 ? `+${d.delta}` : String(d.delta || 0);
+                  const cls = d.outcome === 'W' ? 'is-win' : d.outcome === 'L' ? 'is-loss' : 'is-draw';
+                  const when = formatLastActive(d.playedAt, nowTs);
+                  return `<li class="mp-duel-row">
+                    <span class="mp-duel-badge ${cls}">${esc(d.outcome)}</span>
+                    <span class="mp-duel-main">vs <strong>${esc(d.opponent)}</strong> · ${esc(DUEL_SUBJ_SHORT[d.subject] || 'Mixed BI')}</span>
+                    <span class="mp-duel-score">${Number(d.myScore) || 0}–${Number(d.oppScore) || 0}</span>
+                    <span class="mp-duel-delta ${cls}">${esc(sign)}</span>
+                    ${when ? `<small class="muted">${esc(when)}</small>` : ''}
+                  </li>`;
+                }).join('')}
+              </ul>
+            </div>`
+          : '';
+
+      const sets = Array.isArray(m.studySets) ? m.studySets : [];
+      const setsHtml = !loading && sets.length
+        ? `<div class="mp-section">
+            <div class="mp-section-title">Shared Study Sets (${sets.length})</div>
+            <ul class="mp-sets-list">
+              ${sets.map((s) => `<li class="mp-set-row">
+                <div><strong>${esc(s.title)}</strong> <small class="muted">${Number(s.cardCount) || 0} Qs</small></div>
+                ${signedIn && s.id ? `<button type="button" class="ghost-btn mp-import-set-btn" data-mp-import-set="${esc(s.id)}">Save set</button>` : ''}
+              </li>`).join('')}
+            </ul>
+          </div>`
+        : '';
+
+      const isSelf = Boolean(m.isMe || (currentProfile?.id && m.id && m.id === currentProfile.id));
+      const footerHtml = signedIn && !isSelf && m.id
+        ? `<div class="mp-actions">
+            <button type="button" class="primary-btn" id="mp-act-duel">⚔️ Challenge to Duel</button>
+            ${typeof onJumpDm === 'function' ? '<button type="button" class="ghost-btn" id="mp-act-dm">💬 Message</button>' : ''}
+            <button type="button" class="ghost-btn mp-act-danger" id="mp-act-block">Block</button>
+          </div>`
+        : isSelf
+          ? '<p class="muted mp-self-note">This is how classmates see your profile card on the leaderboard.</p>'
+          : !signedIn
+            ? `<div class="mp-actions"><button type="button" class="primary-btn" id="mp-act-signin">Sign in free to Duel &amp; Message →</button></div>`
+            : '';
+
+      dlg.innerHTML = `
+        <div class="mp-head">
+          <div class="mp-identity">
+            <div class="lb-avatar-wrap">
+              ${avatarHtml(m.nickname, m.avatar, 54)}
+              ${isOnline ? `<span class="lb-online-dot ${m.mode === 'break' ? 'is-break' : ''}"></span>` : ''}
+            </div>
+            <div class="mp-identity-copy">
+              <div class="lb-player-line">
+                <span class="lb-title-tag ${t.cls}" title="${esc(t.name)}">${esc(t.code)}</span>
+                <h2 id="member-profile-title" style="margin:0;font-size:18px">${esc(m.nickname)}</h2>
+                ${isSelf ? '<span class="badge good">You</span>' : ''}
+              </div>
+              <div class="mp-pills-row">
+                ${isPublicBadgeVal(m.school) ? `<span class="leaderboard-school-pill">${esc(m.school)}</span>` : ''}
+                ${isPublicBadgeVal(m.major) ? `<span class="leaderboard-major-pill">${esc(m.major)}</span>` : ''}
+                ${presencePillHtml(m, nowTs)}
+              </div>
+            </div>
+          </div>
+          <button type="button" class="mini-tool-btn mp-close-btn" aria-label="Close profile">×</button>
+        </div>
+        ${m.bio ? `<p class="mp-bio">${esc(m.bio)}</p>` : ''}
+        <div class="mp-stat-grid">
+          <div class="mp-stat-card">
+            <small>Duel ELO</small>
+            <strong>${duel.rating}</strong>
+            <span>${esc(wdlText)}</span>
+          </div>
+          <div class="mp-stat-card">
+            <small>Completed</small>
+            <strong>${Number(m.completed) || 0}</strong>
+            <span>${Number(m.attempts) ? `${Number(m.accuracy) || 0}% acc · ${Number(m.attempts)} att` : 'No attempts yet'}</span>
+          </div>
+          <div class="mp-stat-card">
+            <small>Study Hours</small>
+            <strong>${hrs}h</strong>
+            <span>${esc(t.name)}</span>
+          </div>
+          <div class="mp-stat-card">
+            <small>Breaks</small>
+            <strong>${Number(m.break_count) || 0}</strong>
+            <span>${avgBreak ? `Avg ${avgBreak}m` : 'No breaks logged'}</span>
+          </div>
+        </div>
+        ${h2hHtml}
+        ${recentDuelsHtml}
+        ${setsHtml}
+        ${footerHtml}`;
+
+      dlg.querySelector('.mp-close-btn')?.addEventListener('click', () => dlg.close());
+      dlg.querySelector('#mp-act-duel')?.addEventListener('click', () => {
+        dlg.close();
+        window.StudyDuels?.openChallengeModal?.({ id: m.id, nickname: m.nickname });
+      });
+      dlg.querySelector('#mp-act-dm')?.addEventListener('click', () => {
+        dlg.close();
+        onJumpDm?.(m.id, m.nickname);
+      });
+      dlg.querySelector('#mp-act-block')?.addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget;
+        if (!window.confirm(`Block ${m.nickname}? They won't be able to message or challenge you.`)) return;
+        btn.disabled = true;
+        try {
+          await request('/block', { profile: m.id, blocked: true });
+          dlg.close();
+          toast(`Blocked ${m.nickname}.`);
+          onBlockChanged?.();
+        } catch (err) {
+          toast(err?.message || 'Could not block user.');
+          btn.disabled = false;
+        }
+      });
+      dlg.querySelector('#mp-act-signin')?.addEventListener('click', () => {
+        dlg.close();
+        onRequireAuth?.();
+      });
+      dlg.querySelectorAll('[data-mp-import-set]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          try {
+            const raw = await request('/sets?id=' + encodeURIComponent(btn.dataset.mpImportSet));
+            const normalized = window.StudySets?.normalizeSet ? window.StudySets.normalizeSet(raw) : raw;
+            window.StudySets?.save?.(normalized);
+            btn.textContent = 'Saved ✓';
+            toast('Saved under My Study Sets on Home.');
+          } catch (err) {
+            toast(err?.message || 'Could not save study set.');
+            btn.disabled = false;
+          }
+        });
+      });
+    };
+
+    renderBody(fallbackRow, Date.now(), true);
+    if (!dlg.open) dlg.showModal();
+
+    try {
+      let res;
+      if (signedIn && (id || nickname)) {
+        const qs = id ? `id=${encodeURIComponent(id)}` : `nickname=${encodeURIComponent(nickname)}`;
+        res = await request(`/member?${qs}`);
+      } else if (nickname) {
+        const raw = await fetch(`${api}/member/public?nickname=${encodeURIComponent(nickname)}`);
+        if (!raw.ok) throw new Error('Profile unavailable');
+        res = await raw.json();
+      }
+      if (dlg.open && res?.member) {
+        renderBody(res.member, Number(res.now) || Date.now(), false);
+      } else if (dlg.open && fallbackRow) {
+        renderBody(fallbackRow, Date.now(), false);
+      }
+    } catch (err) {
+      if (dlg.open) {
+        if (fallbackRow) renderBody(fallbackRow, Date.now(), false);
+        else renderBody(null, Date.now(), false, err?.message || 'Could not load profile.');
+      }
+    }
+  }
+
+  function bindMemberTriggers(mount, rows, opts = {}) {
+    if (!mount) return;
+    const byId = new Map();
+    const byNick = new Map();
+    for (const r of (rows || [])) {
+      if (r?.id) byId.set(String(r.id), r);
+      if (r?.nickname) byNick.set(String(r.nickname).toLowerCase(), r);
+    }
+    const triggerOpen = (el) => {
+      const id = el.dataset.openMemberId || '';
+      const nick = el.dataset.openMemberNick || '';
+      const fallbackRow = (id && byId.get(id)) || (nick && byNick.get(nick.toLowerCase())) || null;
+      openMemberProfile({ id, nickname: nick, fallbackRow, ...opts });
+    };
+    mount.querySelectorAll('[data-open-member-nick]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-challenge-member-id]')) return;
+        triggerOpen(el);
+      });
+      if (el.tagName !== 'BUTTON') {
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            triggerOpen(el);
+          }
+        });
+      }
+    });
   }
 
   function demoCardsHtml(interactive = false) {
@@ -3859,6 +4160,9 @@ window.StudyCommunity = (() => {
       if (prevBtn) prevBtn.onclick = () => renderPublicCommunity(root, Math.max(0, cleanOffset - 50));
       const nextBtn = mount.querySelector('#community-ranks-next');
       if (nextBtn) nextBtn.onclick = () => renderPublicCommunity(root, cleanOffset + 50);
+      if (isLive) {
+        bindMemberTriggers(mount, data.ranks, { isPublicGuest: true, onRequireAuth: openAuth });
+      }
     };
     bindPublicBoard();
     mountEdDiscussionSection(root);
@@ -4644,6 +4948,17 @@ window.StudyCommunity = (() => {
       doAction(mount.querySelector('#community-stats'), () => render(offset));
       doAction(mount.querySelector('#community-ranks-prev'), () => render(offset - 50));
       doAction(mount.querySelector('#community-ranks-next'), () => render(offset + 50));
+      bindMemberTriggers(mount, ranks, {
+        isPublicGuest: false,
+        onJumpDm: (memberId) => {
+          const dmForm = root.querySelector('#community-message');
+          const sel = dmForm?.querySelector('select[name="recipient"]');
+          if (sel) sel.value = memberId;
+          dmForm?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          dmForm?.querySelector('textarea[name="message"], input[name="message"]')?.focus();
+        },
+        onBlockChanged: () => render(offset),
+      });
     };
     bindLeaderboardControls();
     doAction(root.querySelector('#community-copy-key'), async () => {
@@ -4934,6 +5249,7 @@ window.StudyCommunity = (() => {
     approvedCourses,
     proposeCourses,
     openFeedbackDialog,
+    openMemberProfile,
     submitFeedback,
     listMaterials,
     uploadMaterial,

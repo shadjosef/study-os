@@ -1364,3 +1364,129 @@ test('Pad Relay: session hash-only secrets, strict capability auth, SVG rejectio
   assert.equal(ctxRes.status, 200);
   assert.equal(rows.get(sess.code).active_title, 'Problem 2');
 });
+
+test('Expanded Duel pools (makeDuel) generate 6 distinct valid problems across all 4 tracks', async () => {
+  const { makeDuel } = await import('../../community/rooms.mjs');
+  for (const subject of ['math', 'accounting', 'economics', 'mixed']) {
+    const deck = makeDuel(subject);
+    assert.equal(deck.length, 6, `${subject} deck must have 6 questions`);
+    const prompts = new Set();
+    for (const q of deck) {
+      assert.equal(typeof q.prompt, 'string');
+      assert.ok(q.prompt.length > 15);
+      assert.equal(typeof q.answer, 'number');
+      assert.ok(Number.isFinite(q.answer), `answer must be finite for ${q.prompt}`);
+      assert.ok(!prompts.has(q.prompt), 'no duplicate prompts in one duel');
+      prompts.add(q.prompt);
+    }
+  }
+  // Mixed deck must cover all 3 BI course tags
+  const mixedTags = new Set(makeDuel('mixed').map((q) => q.tag));
+  assert.deepEqual([...mixedTags].sort(), ['EBA 1181', 'EXC 3420', 'EXC 3430']);
+});
+
+test('Member profile (/member/public & /member) returns last_active_at, duel W/D/L, H2H, and hides blocked users', async () => {
+  const viewerId = '11111111-1111-4111-8111-111111111111';
+  const targetId = '22222222-2222-4222-8222-222222222222';
+  const viewerToken = 'soc1_' + 'a'.repeat(64);
+  let isBlocked = false;
+
+  const targetRow = {
+    id: targetId,
+    nickname: 'Maja',
+    avatar: '',
+    bio: 'BI Quant & Finance',
+    school: 'BI Norwegian Business School',
+    major: 'Finance',
+    study_minutes: 360,
+    break_minutes: 45,
+    break_count: 4,
+    last_break_at: 1_700_000_000_000,
+    completed: 42,
+    attempts: 50,
+    accuracy: 88,
+    pres_mode: 'idle',
+    pres_elapsed_seconds: 0,
+    pres_updated_at: 1_700_000_500_000,
+    pres_expires_at: 1_700_000_500_000,
+    pres_break_ends_at: 0,
+    last_active_at: 1_700_000_900_000,
+  };
+
+  const db = makeMockDb({
+    async first(sql) {
+      if (sql.includes('FROM profile_sessions') && sql.includes('JOIN profiles')) {
+        return {
+          id: viewerId, nickname: 'Shad', avatar: '', bio: '', token_hash: 'h', primary_token_hash: 'h',
+          expires_at: Date.now() + 60_000, break_ends_at: Date.now() + 60_000,
+          session_created_at: Date.now(), session_last_used_at: Date.now(),
+        };
+      }
+      if (sql.includes('WHERE profiles.nickname = ?') || sql.includes('WHERE profiles.id = ?')) {
+        return targetRow;
+      }
+      if (sql.includes('FROM blocks WHERE')) {
+        return isBlocked ? { 1: 1 } : null;
+      }
+      if (sql.includes('FROM duel_ratings WHERE profile = ?')) {
+        return { rating: 1248, matches: 2 };
+      }
+      return null;
+    },
+    async all(sql) {
+      if (sql.includes('FROM duel_results dr')) {
+        return {
+          results: [
+            {
+              code: 'AAAA1111', first_player: targetId, second_player: viewerId, first_change: 16,
+              closed_at: 1_700_000_800_000, deck: JSON.stringify({ subject: 'math' }),
+              first_nick: 'Maja', second_nick: 'Shad', first_score: 5, second_score: 3,
+            },
+            {
+              code: 'BBBB2222', first_player: viewerId, second_player: targetId, first_change: 14,
+              closed_at: 1_700_000_700_000, deck: JSON.stringify({ subject: 'accounting' }),
+              first_nick: 'Shad', second_nick: 'Maja', first_score: 6, second_score: 4,
+            },
+          ],
+        };
+      }
+      if (sql.includes('FROM study_sets')) {
+        return { results: [{ id: 'set-1', title: 'EBA 1181 Formulas', card_count: 15, created_at: 1_700_000_600_000 }] };
+      }
+      return { results: [] };
+    },
+  });
+  const env = makeEnv({ DB: db });
+
+  // 1. Public profile omits internal id & headToHead, includes last_active_at & duel W/D/L
+  const pubRes = await worker.fetch(new Request(`${WORKER_URL}/member/public?nickname=Maja`, {
+    method: 'GET', headers: { Origin: ALLOWED_ORIGIN },
+  }), env);
+  assert.equal(pubRes.status, 200);
+  const pub = (await pubRes.json()).member;
+  assert.equal(pub.nickname, 'Maja');
+  assert.equal(pub.id, undefined);
+  assert.equal(pub.headToHead, undefined);
+  assert.equal(pub.last_active_at, 1_700_000_900_000);
+  assert.equal(pub.duel.rating, 1248);
+  assert.equal(pub.duel.wins, 1);
+  assert.equal(pub.duel.losses, 1);
+  assert.equal(pub.studySets[0].id, '');
+
+  // 2. Authed profile includes id, headToHead vs viewer, and importable study set id
+  const authRes = await worker.fetch(new Request(`${WORKER_URL}/member?id=${targetId}`, {
+    method: 'GET', headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${viewerToken}` },
+  }), env);
+  assert.equal(authRes.status, 200);
+  const mem = (await authRes.json()).member;
+  assert.equal(mem.id, targetId);
+  assert.deepEqual(mem.headToHead, { myWins: 1, theirWins: 1, draws: 0 });
+  assert.equal(mem.studySets[0].id, 'set-1');
+
+  // 3. Blocked user returns 404
+  isBlocked = true;
+  const blkRes = await worker.fetch(new Request(`${WORKER_URL}/member?id=${targetId}`, {
+    method: 'GET', headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${viewerToken}` },
+  }), env);
+  assert.equal(blkRes.status, 404);
+});

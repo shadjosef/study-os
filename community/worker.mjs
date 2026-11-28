@@ -209,6 +209,127 @@ function boundedInt(value, max) {
   return Number.isSafeInteger(value) && value >= 0 && value <= max;
 }
 
+function cleanDuelSubject(rawDeck) {
+  if (!rawDeck) return 'mixed';
+  try {
+    const parsed = JSON.parse(rawDeck);
+    if (parsed && typeof parsed === 'object' && typeof parsed.subject === 'string') return parsed.subject;
+  } catch {}
+  return 'mixed';
+}
+
+async function buildMemberProfilePayload(db, row, now, viewerId = '') {
+  const isOnline = Number(row.pres_expires_at || 0) > now
+    && (row.pres_mode !== 'break' || Number(row.pres_break_ends_at || 0) > now);
+  const liveMode = isOnline ? (row.pres_mode || 'working') : null;
+
+  const [ratingRow, duelRowsRes, setsRes] = await Promise.all([
+    db.prepare('SELECT rating, matches FROM duel_ratings WHERE profile = ?').bind(row.id).first(),
+    db.prepare(`
+      SELECT dr.code, dr.first_player, dr.second_player, dr.first_change,
+        r.closed_at, r.deck,
+        p1.nickname AS first_nick, p2.nickname AS second_nick,
+        (SELECT COALESCE(SUM(a.correct), 0) FROM room_answers a WHERE a.code = dr.code AND a.profile = dr.first_player) AS first_score,
+        (SELECT COALESCE(SUM(a.correct), 0) FROM room_answers a WHERE a.code = dr.code AND a.profile = dr.second_player) AS second_score
+      FROM duel_results dr
+      JOIN study_rooms r ON r.code = dr.code
+      JOIN profiles p1 ON p1.id = dr.first_player
+      JOIN profiles p2 ON p2.id = dr.second_player
+      WHERE dr.first_player = ? OR dr.second_player = ?
+      ORDER BY r.closed_at DESC
+      LIMIT 60
+    `).bind(row.id, row.id).all(),
+    db.prepare(`
+      SELECT id, title, card_count, created_at
+      FROM study_sets
+      WHERE owner = ?
+      ORDER BY created_at DESC
+      LIMIT 8
+    `).bind(row.id).all(),
+  ]);
+
+  let wins = 0;
+  let draws = 0;
+  let losses = 0;
+  let h2hMyWins = 0;
+  let h2hTheirWins = 0;
+  let h2hDraws = 0;
+  const recentDuels = [];
+
+  for (const d of (duelRowsRes.results || [])) {
+    const isFirst = d.first_player === row.id;
+    const myScore = Number(isFirst ? d.first_score : d.second_score) || 0;
+    const oppScore = Number(isFirst ? d.second_score : d.first_score) || 0;
+    const delta = isFirst ? Number(d.first_change || 0) : -Number(d.first_change || 0);
+    const outcome = myScore > oppScore ? 'W' : myScore < oppScore ? 'L' : 'D';
+    if (outcome === 'W') wins += 1;
+    else if (outcome === 'L') losses += 1;
+    else draws += 1;
+
+    const oppId = isFirst ? d.second_player : d.first_player;
+    if (viewerId && viewerId !== row.id && oppId === viewerId) {
+      if (outcome === 'W') h2hTheirWins += 1;
+      else if (outcome === 'L') h2hMyWins += 1;
+      else h2hDraws += 1;
+    }
+
+    if (recentDuels.length < 6) {
+      recentDuels.push({
+        opponent: isFirst ? d.second_nick : d.first_nick,
+        myScore,
+        oppScore,
+        delta,
+        outcome,
+        subject: cleanDuelSubject(d.deck),
+        playedAt: Number(d.closed_at || 0),
+      });
+    }
+  }
+
+  const publicProfile = {
+    nickname: row.nickname,
+    avatar: row.avatar || '',
+    bio: row.bio || '',
+    school: row.school || '',
+    major: row.major || '',
+    completed: Number(row.completed || 0),
+    attempts: Number(row.attempts || 0),
+    accuracy: Number(row.accuracy || 0),
+    study_minutes: Number(row.study_minutes || 0),
+    break_minutes: Number(row.break_minutes || 0),
+    break_count: Number(row.break_count || 0),
+    last_break_at: Number(row.last_break_at || 0),
+    last_active_at: Number(row.last_active_at || 0),
+    mode: liveMode,
+    elapsed_seconds: isOnline ? Number(row.pres_elapsed_seconds || 0) : null,
+    updated_at: isOnline ? Number(row.pres_updated_at || 0) : null,
+    break_ends_at: isOnline ? Number(row.pres_break_ends_at || 0) : null,
+    duel: {
+      rating: Number(ratingRow?.rating || 1200),
+      matches: Number(ratingRow?.matches || 0),
+      wins,
+      draws,
+      losses,
+      recent: recentDuels,
+    },
+    studySets: (setsRes.results || []).map((s) => ({
+      id: viewerId ? s.id : '',
+      title: s.title,
+      cardCount: Number(s.card_count || 0),
+      createdAt: Number(s.created_at || 0),
+    })),
+  };
+
+  if (viewerId) {
+    publicProfile.id = row.id;
+    publicProfile.isMe = viewerId === row.id;
+    if (viewerId !== row.id && (h2hMyWins + h2hTheirWins + h2hDraws) > 0) {
+      publicProfile.headToHead = { myWins: h2hMyWins, theirWins: h2hTheirWins, draws: h2hDraws };
+    }
+  }
+  return publicProfile;
+}
+
 export default {
   async fetch(request, env) {
     const headers = {
@@ -295,13 +416,35 @@ export default {
       const nowPublic = Date.now();
       const [ranks, summary] = await Promise.all([
         db.prepare(`
-          SELECT nickname, avatar, bio, school, major, study_minutes, break_minutes, break_count, last_break_at,
-            completed, attempts, accuracy, presence.mode,
-            presence.elapsed_seconds, presence.updated_at, presence.break_ends_at
-          FROM profiles LEFT JOIN presence ON presence.profile = profiles.id AND presence.expires_at > ?
-            AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
-          ORDER BY completed DESC, study_minutes DESC, nickname LIMIT 51 OFFSET ?
-        `).bind(nowPublic, nowPublic, offset).all(),
+          SELECT profiles.nickname, profiles.avatar, profiles.bio, profiles.school, profiles.major,
+            profiles.study_minutes, profiles.break_minutes, profiles.break_count, profiles.last_break_at,
+            profiles.completed, profiles.attempts, profiles.accuracy,
+            COALESCE(dr.rating, 1200) AS duel_rating,
+            COALESCE(dr.matches, 0) AS duel_matches,
+            CASE WHEN presence.expires_at > ? AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
+              THEN presence.mode ELSE NULL END AS mode,
+            CASE WHEN presence.expires_at > ? AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
+              THEN presence.elapsed_seconds ELSE NULL END AS elapsed_seconds,
+            CASE WHEN presence.expires_at > ? AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
+              THEN presence.updated_at ELSE NULL END AS updated_at,
+            CASE WHEN presence.expires_at > ? AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
+              THEN presence.break_ends_at ELSE NULL END AS break_ends_at,
+            MAX(
+              COALESCE(presence.updated_at, 0),
+              COALESCE(profiles.last_break_at, 0),
+              COALESCE((SELECT MAX(ps.last_used_at) FROM profile_sessions ps WHERE ps.profile_id = profiles.id), 0)
+            ) AS last_active_at
+          FROM profiles
+          LEFT JOIN presence ON presence.profile = profiles.id
+          LEFT JOIN duel_ratings dr ON dr.profile = profiles.id
+          ORDER BY profiles.completed DESC, profiles.study_minutes DESC, profiles.nickname LIMIT 51 OFFSET ?
+        `).bind(
+          nowPublic, nowPublic,
+          nowPublic, nowPublic,
+          nowPublic, nowPublic,
+          nowPublic, nowPublic,
+          offset
+        ).all(),
         db.prepare(`
           SELECT COUNT(*) AS total,
             SUM(CASE WHEN presence.expires_at > ? AND presence.mode IN ('working', 'break')
@@ -317,6 +460,35 @@ export default {
           activeNow: Number(summary?.active || 0),
           now: nowPublic,
         },
+        { status: 200, headers: { ...headers, 'Cache-Control': 'public, max-age=15' } }
+      );
+    }
+
+    if (path === '/member/public' && request.method === 'GET') {
+      const nick = String(url.searchParams.get('nickname') || '').trim().normalize('NFC');
+      if (!nick || nick.length > 24) return reply({ error: 'Invalid nickname.' }, 400);
+      const nowPublic = Date.now();
+      const row = await db.prepare(`
+        SELECT profiles.id, profiles.nickname, profiles.avatar, profiles.bio, profiles.school, profiles.major,
+          profiles.study_minutes, profiles.break_minutes, profiles.break_count, profiles.last_break_at,
+          profiles.completed, profiles.attempts, profiles.accuracy,
+          presence.mode AS pres_mode, presence.elapsed_seconds AS pres_elapsed_seconds,
+          presence.updated_at AS pres_updated_at, presence.expires_at AS pres_expires_at,
+          presence.break_ends_at AS pres_break_ends_at,
+          MAX(
+            COALESCE(presence.updated_at, 0),
+            COALESCE(profiles.last_break_at, 0),
+            COALESCE((SELECT MAX(ps.last_used_at) FROM profile_sessions ps WHERE ps.profile_id = profiles.id), 0)
+          ) AS last_active_at
+        FROM profiles
+        LEFT JOIN presence ON presence.profile = profiles.id
+        WHERE profiles.nickname = ?
+        LIMIT 1
+      `).bind(nick).first();
+      if (!row) return reply({ error: 'Member not found.' }, 404);
+      const member = await buildMemberProfilePayload(db, row, nowPublic, '');
+      return Response.json(
+        { member, now: nowPublic },
         { status: 200, headers: { ...headers, 'Cache-Control': 'public, max-age=15' } }
       );
     }
@@ -445,6 +617,57 @@ export default {
     }
     if (path === '/duels' || path.startsWith('/duels/')) {
       return handleDuels({ request, url, db, me, now, data, reply });
+    }
+    if (path === '/member' && request.method === 'GET') {
+      const targetId = String(url.searchParams.get('id') || '').trim();
+      const targetNick = String(url.searchParams.get('nickname') || '').trim().normalize('NFC');
+      if (!targetId && !targetNick) return reply({ error: 'Specify a member.' }, 400);
+      if (targetId && !idPattern.test(targetId)) return reply({ error: 'Invalid member ID.' }, 400);
+      if (targetNick && targetNick.length > 24) return reply({ error: 'Invalid nickname.' }, 400);
+      const row = targetId
+        ? await db.prepare(`
+            SELECT profiles.id, profiles.nickname, profiles.avatar, profiles.bio, profiles.school, profiles.major,
+              profiles.study_minutes, profiles.break_minutes, profiles.break_count, profiles.last_break_at,
+              profiles.completed, profiles.attempts, profiles.accuracy,
+              presence.mode AS pres_mode, presence.elapsed_seconds AS pres_elapsed_seconds,
+              presence.updated_at AS pres_updated_at, presence.expires_at AS pres_expires_at,
+              presence.break_ends_at AS pres_break_ends_at,
+              MAX(
+                COALESCE(presence.updated_at, 0),
+                COALESCE(profiles.last_break_at, 0),
+                COALESCE((SELECT MAX(ps.last_used_at) FROM profile_sessions ps WHERE ps.profile_id = profiles.id), 0)
+              ) AS last_active_at
+            FROM profiles
+            LEFT JOIN presence ON presence.profile = profiles.id
+            WHERE profiles.id = ?
+            LIMIT 1
+          `).bind(targetId).first()
+        : await db.prepare(`
+            SELECT profiles.id, profiles.nickname, profiles.avatar, profiles.bio, profiles.school, profiles.major,
+              profiles.study_minutes, profiles.break_minutes, profiles.break_count, profiles.last_break_at,
+              profiles.completed, profiles.attempts, profiles.accuracy,
+              presence.mode AS pres_mode, presence.elapsed_seconds AS pres_elapsed_seconds,
+              presence.updated_at AS pres_updated_at, presence.expires_at AS pres_expires_at,
+              presence.break_ends_at AS pres_break_ends_at,
+              MAX(
+                COALESCE(presence.updated_at, 0),
+                COALESCE(profiles.last_break_at, 0),
+                COALESCE((SELECT MAX(ps.last_used_at) FROM profile_sessions ps WHERE ps.profile_id = profiles.id), 0)
+              ) AS last_active_at
+            FROM profiles
+            LEFT JOIN presence ON presence.profile = profiles.id
+            WHERE profiles.nickname = ?
+            LIMIT 1
+          `).bind(targetNick).first();
+      if (!row) return reply({ error: 'Member not found.' }, 404);
+      if (row.id !== me.id) {
+        const isBlocked = await db.prepare(
+          'SELECT 1 FROM blocks WHERE (owner = ? AND blocked = ?) OR (owner = ? AND blocked = ?) LIMIT 1'
+        ).bind(me.id, row.id, row.id, me.id).first();
+        if (isBlocked) return reply({ error: 'Member not found.' }, 404);
+      }
+      const member = await buildMemberProfilePayload(db, row, now, me.id);
+      return reply({ member, now });
     }
     if (path === '/shares') {
       if (request.method === 'GET') {
@@ -645,13 +868,29 @@ export default {
       const offset = Number(url.searchParams.get('offset') || 0);
       if (!boundedInt(offset, 1_000_000)) return reply({ error: 'Invalid leaderboard page.' }, 400);
       const ranks = await db.prepare(`
-        SELECT profiles.id, nickname, avatar, bio, school, major, study_minutes, break_minutes, break_count, last_break_at,
-          completed, attempts, accuracy, presence.mode,
-          presence.elapsed_seconds, presence.updated_at, presence.break_ends_at
-        FROM profiles LEFT JOIN presence ON presence.profile = profiles.id AND presence.expires_at > ?
-          AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
-        ORDER BY completed DESC, study_minutes DESC, nickname LIMIT 51 OFFSET ?
-      `).bind(now, now, offset).all();
+        SELECT profiles.id, profiles.nickname, profiles.avatar, profiles.bio, profiles.school, profiles.major,
+          profiles.study_minutes, profiles.break_minutes, profiles.break_count, profiles.last_break_at,
+          profiles.completed, profiles.attempts, profiles.accuracy,
+          COALESCE(dr.rating, 1200) AS duel_rating,
+          COALESCE(dr.matches, 0) AS duel_matches,
+          CASE WHEN presence.expires_at > ? AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
+            THEN presence.mode ELSE NULL END AS mode,
+          CASE WHEN presence.expires_at > ? AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
+            THEN presence.elapsed_seconds ELSE NULL END AS elapsed_seconds,
+          CASE WHEN presence.expires_at > ? AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
+            THEN presence.updated_at ELSE NULL END AS updated_at,
+          CASE WHEN presence.expires_at > ? AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
+            THEN presence.break_ends_at ELSE NULL END AS break_ends_at,
+          MAX(
+            COALESCE(presence.updated_at, 0),
+            COALESCE(profiles.last_break_at, 0),
+            COALESCE((SELECT MAX(ps.last_used_at) FROM profile_sessions ps WHERE ps.profile_id = profiles.id), 0)
+          ) AS last_active_at
+        FROM profiles
+        LEFT JOIN presence ON presence.profile = profiles.id
+        LEFT JOIN duel_ratings dr ON dr.profile = profiles.id
+        ORDER BY profiles.completed DESC, profiles.study_minutes DESC, profiles.nickname LIMIT 51 OFFSET ?
+      `).bind(now, now, now, now, now, now, now, now, offset).all();
       const contacts = await db.prepare(`
         SELECT id, nickname, avatar FROM profiles WHERE id <> ?
         AND NOT EXISTS (SELECT 1 FROM blocks WHERE (owner = ? AND blocked = profiles.id)

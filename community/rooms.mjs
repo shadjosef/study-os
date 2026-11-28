@@ -66,12 +66,22 @@ function randVals(count) {
   return crypto.getRandomValues(new Uint32Array(count));
 }
 
-function makeMathDeck() {
-  const v = randVals(14);
+function pickShuffled(items, count) {
+  const pool = [...items];
+  const r = randVals(pool.length);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = r[i] % (i + 1);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, Math.min(count, pool.length));
+}
+
+function makeMathPool() {
+  const v = randVals(32);
   const num = (i, min, range) => min + (v[i] % range);
   const x = num(0, 2, 13), a = num(1, 2, 8), b = num(2, 3, 14);
   const c = num(3, 2, 7), t = num(4, 2, 6);
-  const price = num(5, 4, 20) * 20, pct = num(6, 2, 18);
+  const price = num(5, 4, 20) * 100, pct = num(6, 5, 25);
   const pvRates = [5, 10, 20, 25];
   const rPct = pvRates[v[7] % pvRates.length];
   const pvBase = num(8, 2, 18) * 100;
@@ -80,18 +90,41 @@ function makeMathDeck() {
   const principal = num(11, 2, 10) * 1000;
   const gRate = [5, 10, 20][v[12] % 3];
   const fv2 = Math.round(principal * (100 + gRate) * (100 + gRate) / 10000);
+  // 7. Quadratic vertex max
+  const qA = num(13, 1, 5), xStar = num(14, 3, 12), qC = num(15, 10, 40);
+  // 8. Perpetuity PV
+  const perpRate = [4, 5, 8, 10][v[16] % 4];
+  const perpK = num(17, 4, 20) * 10;
+  const perpC = perpRate * perpK;
+  // 9. 2x2 Matrix determinant
+  const m11 = num(18, 2, 8), m12 = num(19, 1, 7), m21 = num(20, 1, 6), m22 = num(21, 2, 8);
+  // 10. Partial derivative ∂f/∂x
+  const pCoeff = num(22, 2, 6), qCoeff = num(23, 2, 7), px = num(24, 2, 5), py = num(25, 2, 5);
+  // 11. Slope between 2 points
+  const sx1 = num(26, 1, 6), sy1 = num(27, 2, 12), sdx = num(28, 2, 6), sSlope = num(29, 2, 8);
+  // 12. Reverse discount original price
+  const discPct = [10, 20, 25, 50][v[30] % 4];
+  const origP = num(31, 4, 20) * 100;
+  const saleP = Math.round(origP * (100 - discPct) / 100);
+
   return [
     { tag: 'EBA 1181', prompt: `Solve for x: ${a}x + ${b} = ${a * x + b}.`, answer: x },
     { tag: 'EBA 1181', prompt: `If f(x) = ${c}x² + ${a}x, what is the derivative f′(${t})?`, answer: 2 * c * t + a },
-    { tag: 'EBA 1181', prompt: `A product costs ${price} kr. What is the new price after a ${pct}% increase? (kr)`, answer: Math.round(price * (100 + pct)) / 100 },
+    { tag: 'EBA 1181', prompt: `A product costs ${price} kr. What is the new price after a ${pct}% increase? (kr)`, answer: Math.round(price * (100 + pct) / 100) },
     { tag: 'EBA 1181', prompt: `You receive ${fv1} kr in 1 year at a ${rPct}% discount rate. What is its Present Value today? (kr)`, answer: pvBase },
     { tag: 'EBA 1181', prompt: `An arithmetic sequence starts at ${start} and increases by ${step} each term. What is the sum of its first 5 terms?`, answer: 5 * start + 10 * step },
     { tag: 'EBA 1181', prompt: `${principal} kr grows at ${gRate}% compound interest per year for 2 years. What is the ending balance? (kr)`, answer: fv2 },
+    { tag: 'EBA 1181', prompt: `Profit is π(x) = −${qA}x² + ${2 * qA * xStar}x − ${qC}. At what quantity x is profit maximized?`, answer: xStar },
+    { tag: 'EBA 1181', prompt: `A perpetuity pays ${perpC.toLocaleString('en-US')} kr every year forever at a ${perpRate}% discount rate. What is its Present Value today? (kr)`, answer: perpK * 100 },
+    { tag: 'EBA 1181', prompt: `Compute the determinant of the 2×2 matrix [[${m11}, ${m12}], [${m21}, ${m22}]].`, answer: m11 * m22 - m12 * m21 },
+    { tag: 'EBA 1181', prompt: `Given f(x, y) = ${pCoeff}x²y + ${qCoeff}y², find the partial derivative ∂f/∂x at (x, y) = (${px}, ${py}).`, answer: 2 * pCoeff * px * py },
+    { tag: 'EBA 1181', prompt: `A straight line passes through (${sx1}, ${sy1}) and (${sx1 + sdx}, ${sy1 + sSlope * sdx}). What is its slope?`, answer: sSlope },
+    { tag: 'EBA 1181', prompt: `After a ${discPct}% discount, an item sells for ${saleP.toLocaleString('en-US')} kr. What was the original price before the discount? (kr)`, answer: origP },
   ];
 }
 
-function makeAccountingDeck() {
-  const v = randVals(16);
+function makeAccountingPool() {
+  const v = randVals(34);
   const num = (i, min, range) => min + (v[i] % range);
   // 1. Balance sheet equation
   const assets = num(0, 12, 40) * 10_000;
@@ -121,6 +154,36 @@ function makeAccountingDeck() {
   const revUnit = num(13, 4, 16) * 50_000;
   const gpPct = [20, 25, 30, 35, 40, 45, 50][v[14] % 7];
   const cogs = Math.round(revUnit * (100 - gpPct) / 100);
+  // 7. Target profit volume
+  const tpCm = num(15, 4, 12) * 10;
+  const tpBase = num(16, 10, 30) * 10;
+  const tpAdd = num(17, 5, 20) * 10;
+  const tpFc = tpBase * tpCm;
+  const tpTarget = tpAdd * tpCm;
+  // 8. Net working capital
+  const curAssets = num(18, 12, 35) * 10_000;
+  const curLiab = num(19, 4, Math.max(2, Math.floor(curAssets / 10_000) - 4)) * 10_000;
+  // 9. Current ratio
+  const crChoice = [1.5, 2, 2.5, 3, 3.5, 4][v[20] % 6];
+  const crLiab = num(21, 4, 16) * 20_000;
+  const crAssets = Math.round(crLiab * crChoice);
+  // 10. FIFO COGS
+  const q1 = num(22, 4, 8) * 10;
+  const p1 = num(23, 2, 7) * 10;
+  const q2 = num(24, 5, 9) * 10;
+  const p2 = p1 + num(25, 1, 5) * 10;
+  const qExtra = num(26, 1, Math.max(2, Math.floor(q2 / 10) - 1)) * 10;
+  const qSold = q1 + qExtra;
+  const fifoCogs = q1 * p1 + qExtra * p2;
+  // 11. Net income after corporate tax
+  const ebt = num(27, 4, 18) * 50_000;
+  const taxPct = [20, 22, 25][v[28] % 3];
+  const netInc = Math.round(ebt * (100 - taxPct) / 100);
+  // 12. Return on Equity (ROE %)
+  const eqBase = num(29, 5, 20) * 100_000;
+  const roePct = [8, 10, 12, 15, 18, 20, 25][v[30] % 7];
+  const roeNi = Math.round(eqBase * roePct / 100);
+
   return [
     { tag: 'EXC 3430', prompt: `A firm has Total Assets of ${assets.toLocaleString('en-US')} and Total Liabilities of ${liab.toLocaleString('en-US')}. What is Owners' Equity?`, answer: assets - liab },
     { tag: 'EXC 3430', prompt: `A machine costs ${costSL.toLocaleString('en-US')}, has a residual value of ${residual.toLocaleString('en-US')}, and a ${life}-year life. What is annual straight-line depreciation?`, answer: depPerYr },
@@ -128,11 +191,17 @@ function makeAccountingDeck() {
     { tag: 'EXC 3430', prompt: `Fixed costs are ${fixedCost.toLocaleString('en-US')}, selling price is ${sp} per unit, and variable cost is ${vc} per unit. What is break-even volume in units?`, answer: beUnits },
     { tag: 'EXC 3430', prompt: `Gross receivables are ${grossRec.toLocaleString('en-US')}. Write off ${writeOff.toLocaleString('en-US')} as bad debt, then set a ${allowPct}% closing allowance on the rest. What is Net Trade Receivables?`, answer: netRec },
     { tag: 'EXC 3430', prompt: `Sales revenue is ${revUnit.toLocaleString('en-US')} and Cost of Goods Sold is ${cogs.toLocaleString('en-US')}. What is Gross Profit Margin (%)?`, answer: gpPct },
+    { tag: 'EXC 3430', prompt: `Fixed costs are ${tpFc.toLocaleString('en-US')}, contribution margin is ${tpCm} per unit, and target profit is ${tpTarget.toLocaleString('en-US')}. How many units must be sold?`, answer: tpBase + tpAdd },
+    { tag: 'EXC 3430', prompt: `Current Assets are ${curAssets.toLocaleString('en-US')} and Current Liabilities are ${curLiab.toLocaleString('en-US')}. What is Net Working Capital?`, answer: curAssets - curLiab },
+    { tag: 'EXC 3430', prompt: `Current Assets are ${crAssets.toLocaleString('en-US')} and Current Liabilities are ${crLiab.toLocaleString('en-US')}. What is the Current Ratio?`, answer: crChoice },
+    { tag: 'EXC 3430', prompt: `FIFO inventory: opening stock ${q1} units @ ${p1}, then purchase ${q2} units @ ${p2}. The firm sells ${qSold} units. What is Cost of Goods Sold?`, answer: fifoCogs },
+    { tag: 'EXC 3430', prompt: `Earnings before tax (EBT) is ${ebt.toLocaleString('en-US')} and the corporate tax rate is ${taxPct}%. What is Net Income?`, answer: netInc },
+    { tag: 'EXC 3430', prompt: `Net Income is ${roeNi.toLocaleString('en-US')} and average Shareholders' Equity is ${eqBase.toLocaleString('en-US')}. What is Return on Equity ROE (%)?`, answer: roePct },
   ];
 }
 
-function makeEconomicsDeck() {
-  const v = randVals(16);
+function makeEconomicsPool() {
+  const v = randVals(34);
   const num = (i, min, range) => min + (v[i] % range);
   // 1. Real wage with CPI
   const cpis = [120, 125, 140, 150, 160];
@@ -166,6 +235,35 @@ function makeEconomicsDeck() {
   const dp = [5, 10, 20][v[11] % 3];
   const elast = [0.5, 1, 1.5, 2, 2.5, 3][v[12] % 6];
   const dq = Math.round(dp * elast);
+  // 7. Competitive equilibrium Q*
+  const eqD = num(13, 1, 4), eqS = num(14, 1, 4), eqQ = num(15, 6, 20), eqB = num(16, 10, 30);
+  const eqA = eqB + (eqD + eqS) * eqQ;
+  // 8. Consumer surplus triangle
+  const csQ = num(17, 4, 16) * 10;
+  const csPStar = num(18, 20, 60);
+  const csDiff = num(19, 3, 12) * 4;
+  const csPMax = csPStar + csDiff;
+  const csArea = Math.round((csDiff * csQ) / 2);
+  // 9. Expenditure GDP
+  const gdpC = num(20, 40, 80) * 10;
+  const gdpI = num(21, 10, 30) * 10;
+  const gdpG = num(22, 15, 35) * 10;
+  const gdpX = num(23, 12, 30) * 10;
+  const gdpM = num(24, 10, 25) * 10;
+  const gdpTotal = gdpC + gdpI + gdpG + (gdpX - gdpM);
+  // 10. Average Total Cost
+  const atcQ = num(25, 4, 16) * 5;
+  const atcFcPerUnit = num(26, 4, 18);
+  const atcFc = atcQ * atcFcPerUnit;
+  const atcVc = num(27, 8, 30);
+  // 11. Fisher real interest rate (approx)
+  const infl = num(28, 1, 5);
+  const realR = num(29, 1, 7);
+  const nomR = infl + realR;
+  // 12. Tax revenue
+  const taxUnit = num(30, 3, 14) * 5;
+  const taxQty = num(31, 4, 16) * 25;
+
   return [
     { tag: 'EXC 3420', prompt: `Nominal hourly wage is ${nomW} kr and the CPI price index is ${cpi} (base = 100). What is the real hourly wage? (kr)`, answer: realW },
     { tag: 'EXC 3420', prompt: `A monopolist faces P = ${aInt} − ${bSlope}Q (so MR = ${aInt} − ${2 * bSlope}Q) with constant MC = ${mc}. What is profit-maximizing output Q*?`, answer: qStar },
@@ -173,18 +271,25 @@ function makeEconomicsDeck() {
     { tag: 'EXC 3420', prompt: `A labour force has ${lf.toLocaleString('en-US')} people and ${unemp.toLocaleString('en-US')} are unemployed. What is the unemployment rate (%)?`, answer: uPct },
     { tag: 'EXC 3420', prompt: `A linear PPF can produce either ${maxX} units of Good X or ${maxY} units of Good Y. What is the opportunity cost of 1 unit of Good X (in units of Y)?`, answer: ratio },
     { tag: 'EXC 3420', prompt: `When price rises by ${dp}%, quantity demanded falls by ${dq}%. What is the price elasticity of demand (positive magnitude)?`, answer: elast },
+    { tag: 'EXC 3420', prompt: `Demand is P = ${eqA} − ${eqD}Q and supply is P = ${eqB} + ${eqS}Q. What is the competitive equilibrium quantity Q*?`, answer: eqQ },
+    { tag: 'EXC 3420', prompt: `Linear demand intercepts the price axis at P = ${csPMax} kr. At market price P* = ${csPStar} kr, quantity bought is ${csQ} units. What is Consumer Surplus? (kr)`, answer: csArea },
+    { tag: 'EXC 3420', prompt: `In billions: C = ${gdpC}, I = ${gdpI}, G = ${gdpG}, Exports X = ${gdpX}, Imports M = ${gdpM}. What is GDP?`, answer: gdpTotal },
+    { tag: 'EXC 3420', prompt: `Total cost is TC(Q) = ${atcFc.toLocaleString('en-US')} + ${atcVc}Q. What is Average Total Cost (ATC) at Q = ${atcQ} units?`, answer: atcFcPerUnit + atcVc },
+    { tag: 'EXC 3420', prompt: `The nominal interest rate is ${nomR}% and inflation is ${infl}%. Using the Fisher approximation, what is the real interest rate (%)?`, answer: realR },
+    { tag: 'EXC 3420', prompt: `A government levies a ${taxUnit} kr per-unit excise tax and post-tax market quantity is ${taxQty} units. What is total tax revenue? (kr)`, answer: taxUnit * taxQty },
   ];
 }
 
 export function makeDuel(subject = 'mixed') {
   const s = ALLOWED_SUBJECTS.has(subject) ? subject : 'mixed';
-  if (s === 'math') return makeMathDeck();
-  if (s === 'accounting') return makeAccountingDeck();
-  if (s === 'economics') return makeEconomicsDeck();
-  const acct = makeAccountingDeck();
-  const econ = makeEconomicsDeck();
-  const math = makeMathDeck();
-  return [acct[0], econ[0], math[1], acct[3], econ[1], math[3]];
+  if (s === 'math') return pickShuffled(makeMathPool(), 6);
+  if (s === 'accounting') return pickShuffled(makeAccountingPool(), 6);
+  if (s === 'economics') return pickShuffled(makeEconomicsPool(), 6);
+  return pickShuffled([
+    ...pickShuffled(makeAccountingPool(), 2),
+    ...pickShuffled(makeEconomicsPool(), 2),
+    ...pickShuffled(makeMathPool(), 2),
+  ], 6);
 }
 
 function parseRoomDeck(raw, mode = 'group') {
