@@ -210,12 +210,19 @@ export async function verifyMicrosoftAuthCode(code, codeVerifier, redirectUri, e
   if (typeof codeVerifier === 'string' && /^[A-Za-z0-9._~-]{32,128}$/.test(codeVerifier.trim())) {
     form.set('code_verifier', codeVerifier.trim());
   }
+  const tokenHeaders = {
+    'Content-Type': 'application/x-www-form-urlencoded',
+    Accept: 'application/json',
+  };
   if (clientSecret) {
     form.set('client_secret', clientSecret);
+  } else {
+    // Public SPA PKCE clients in Microsoft Entra ID require the Origin header on /token.
+    tokenHeaders.Origin = new URL(cleanRedirect).origin;
   }
   const res = await fetch(MICROSOFT_TOKEN_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    headers: tokenHeaders,
     body: form,
     signal: AbortSignal.timeout(10_000),
   });
