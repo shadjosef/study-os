@@ -5068,6 +5068,7 @@ window.StudyRunner = (() => {
       window.StudyPadSnap.startPolling(async (snap) => {
         if (!snap?.dataUrl || !activeRun?._attachImageBlobs) return;
         try {
+          ipadPairOpen = false;
           const file = await dataUrlToFile(snap.dataUrl, snap.name || 'ipad-goodnotes.jpg');
           await activeRun._attachImageBlobs([file]);
           toast('Snapped from iPad / Goodnotes — saved to this exercise');
