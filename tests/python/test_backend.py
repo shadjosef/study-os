@@ -1297,6 +1297,83 @@ class TestLocalHttpServer(unittest.TestCase):
         self.assertEqual(d_solo["record"]["status"], "done")
         self.assertTrue(d_solo["attempt"]["beatAi"])
 
+    def test_live_tutor_trusted_web_cors_and_lease(self) -> None:
+        tab_id = "11111111-2222-4333-8444-555555555555"
+        payload = json.dumps({
+            "tab": tab_id,
+            "activity": 1_795_866_000_000,
+            "state": {
+                "mode": "practice",
+                "courseId": "econ-2522",
+                "questionId": "econ-2522:q2",
+                "course": "Economics I",
+                "title": "MRS Check",
+                "context": "# MRS Check\nCompute MRS.",
+            },
+        }).encode()
+
+        # 1. Preflight OPTIONS from https://studyos.no includes strict CORS + PNA headers
+        st_opt, hdrs_opt, _ = self._request(
+            "OPTIONS",
+            "/api/tutor/live",
+            headers={
+                "Origin": "https://studyos.no",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+                "Access-Control-Request-Private-Network": "true",
+            },
+        )
+        self.assertEqual(st_opt, 204)
+        self.assertEqual(hdrs_opt.get("access-control-allow-origin"), "https://studyos.no")
+        self.assertEqual(hdrs_opt.get("access-control-allow-private-network"), "true")
+
+        # 2. Direct POST /api/tutor/live from https://studyos.no succeeds & populates LiveTutor
+        st_post, hdrs_post, raw_post = self._request(
+            "POST",
+            "/api/tutor/live",
+            body=payload,
+            headers={"Content-Type": "application/json", "Origin": "https://studyos.no"},
+        )
+        self.assertEqual(st_post, 200)
+        self.assertEqual(hdrs_post.get("access-control-allow-origin"), "https://studyos.no")
+        self.assertTrue(json.loads(raw_post)["ok"])
+        self.assertEqual(self.httpd.live_tutor.current()["questionId"], "econ-2522:q2")
+
+        # 3. GET /api/tutor/live NEVER exposes ACAO to web origins (write-only bridge from web)
+        st_get, hdrs_get, _ = self._request("GET", "/api/tutor/live", headers={"Origin": "https://studyos.no"})
+        self.assertEqual(st_get, 403)
+        self.assertIsNone(hdrs_get.get("access-control-allow-origin"))
+
+        # 4. Untrusted origin POST /api/tutor/live -> 403, no ACAO
+        st_evil, hdrs_evil, _ = self._request(
+            "POST",
+            "/api/tutor/live",
+            body=payload,
+            headers={"Content-Type": "application/json", "Origin": "https://evil.example"},
+        )
+        self.assertEqual(st_evil, 403)
+        self.assertIsNone(hdrs_evil.get("access-control-allow-origin"))
+
+        # 5. Hosted web cannot write /api/tutor/source-link (strict local-only)
+        st_src, _, _ = self._request(
+            "POST",
+            "/api/tutor/source-link",
+            body=json.dumps({"courseId": "econ-2522", "questionId": "econ-2522:q2", "path": ""}).encode(),
+            headers={"Content-Type": "application/json", "Origin": "https://studyos.no"},
+        )
+        self.assertEqual(st_src, 403)
+
+        # 6. Idle lease survives occluded background tabs (> 60s) up to 30 minutes
+        tutor = LiveTutor()
+        self.assertGreaterEqual(tutor.lease_sec, 1800)
+        now = 10_000.0
+        with mock.patch("tutor_bridge.time.monotonic", return_value=now):
+            tutor.update(json.loads(payload))
+        with mock.patch("tutor_bridge.time.monotonic", return_value=now + 600.0):
+            self.assertEqual(tutor.current()["questionId"], "econ-2522:q2")
+        with mock.patch("tutor_bridge.time.monotonic", return_value=now + 1900.0):
+            self.assertEqual(tutor.current()["mode"], "waiting")
+
 
 # =============================================================================
 # 7. MCP Server (`tools/study_os_mcp.py`) Pure Helpers & Local Bridge Tests

@@ -601,6 +601,9 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
             origins.update({"http://127.0.0.1", "http://localhost", "http://[::1]"})
         return origins
 
+    def _trusted_tutor_web_origins(self) -> frozenset[str]:
+        return frozenset({"https://studyos.no", "https://shadjosef.github.io"})
+
     def log_message(self, fmt: str, *args: Any) -> None:
         # Quiet clean logging
         if os.environ.get("STUDY_OS_VERBOSE") == "1":
@@ -621,6 +624,14 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
                     self.send_header("Access-Control-Allow-Origin", origin)
                     self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
                     self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+        elif route == "/api/tutor/live" and self.command in ("POST", "OPTIONS"):
+            if self.is_loopback_request() and origin in self._trusted_tutor_web_origins():
+                self.send_header("Vary", "Origin")
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
+                if (self.headers.get("Access-Control-Request-Private-Network") or "").strip().lower() == "true":
+                    self.send_header("Access-Control-Allow-Private-Network", "true")
         elif not route.startswith("/api/tutor/") and route not in {
             "/api/canvas/sync", "/api/canvas/add-file", "/api/canvas/documents", "/api/canvas-file"
         }:
@@ -1531,7 +1542,13 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
         self.wfile.write(raw)
 
     def handle_tutor(self, route: str) -> None:
-        if not self.is_local_canvas_request():
+        origin = self.headers.get("Origin")
+        allowed = self.is_local_canvas_request() or (
+            route == "/api/tutor/live"
+            and self.is_loopback_request()
+            and origin in self._trusted_tutor_web_origins()
+        )
+        if not allowed:
             self.send_json({"error": "Open the local Study-OS app first."}, status=403)
             return
         try:

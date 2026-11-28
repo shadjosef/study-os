@@ -7,13 +7,17 @@ import time
 from typing import Any
 
 
+TUTOR_LEASE_SEC = 1800  # 30m idle lease so occluded/throttled browser tabs stay live while studying on tablet/paper
+
+
 class LiveTutor:
-    def __init__(self) -> None:
+    def __init__(self, lease_sec: float = TUTOR_LEASE_SEC) -> None:
+        self.lease_sec = max(1.0, float(lease_sec))
         self.views: dict[str, tuple[float, float, dict[str, Any]]] = {}
         self.lock = threading.Lock()
 
     def recent(self, now: float) -> None:
-        self.views = {key: item for key, item in self.views.items() if now - item[0] < 45}
+        self.views = {key: item for key, item in self.views.items() if now - item[0] < self.lease_sec}
 
     def update(self, body: dict[str, Any]) -> None:
         tab = body.get("tab")

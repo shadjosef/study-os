@@ -10,10 +10,16 @@ window.StudyTutor = (() => {
   const dialog = document.getElementById('tutor-dialog');
   const status = document.getElementById('tutor-status');
   // Local Desktop (127.0.0.1) defaults ON unless the user explicitly turned it off;
-  // blind timed exams remain strictly locked on both client and MCP server.
+  // hosted studyos.no remembers 1-click direct Desktop pairing across reloads (no popup needed).
+  // Blind timed exams remain strictly locked on both client and MCP server.
   let localSharing = !web;
+  let directWeb = false;
+  let directReachable = false;
+  let directBackoffUntil = 0;
+  let directFailedOnce = false;
   try {
     if (!web) localSharing = localStorage.getItem(sharingKey) !== 'off';
+    else if (siteOrigins.includes(location.origin)) directWeb = localStorage.getItem(sharingKey) === 'on';
   } catch {}
   let popup;
   let paired = false;
@@ -21,29 +27,69 @@ window.StudyTutor = (() => {
   let activity = 0;
   let timer;
 
-  function send(state, beacon = false) {
+  function send(state, beacon = false, { force = false } = {}) {
     const message = { kind: 'study-os:tutor-context', tab, activity, state };
     if (web) {
+      if (directWeb) {
+        if (!beacon && !force && Date.now() < directBackoffUntil) return Promise.resolve(false);
+        const body = JSON.stringify(message);
+        return fetch(`${localOrigin}/api/tutor/live`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+          keepalive: Boolean(beacon),
+        }).then((response) => {
+          if (response.ok) {
+            directReachable = true;
+            directBackoffUntil = 0;
+            directFailedOnce = false;
+            window.StudyUI?.updateSettingsIndicators?.();
+            return true;
+          }
+          directReachable = false;
+          directBackoffUntil = Date.now() + 60_000;
+          window.StudyUI?.updateSettingsIndicators?.();
+          return false;
+        }).catch(() => {
+          directReachable = false;
+          directBackoffUntil = Date.now() + 60_000;
+          window.StudyUI?.updateSettingsIndicators?.();
+          return false;
+        });
+      }
       if (paired && popup && !popup.closed) popup.postMessage(message, localOrigin);
-    } else if (localSharing) {
+      return Promise.resolve(Boolean(paired && popup && !popup.closed));
+    }
+    if (localSharing) {
       const body = JSON.stringify(message);
-      if (beacon) navigator.sendBeacon('/api/tutor/live', new Blob([body], { type: 'application/json' }));
-      else fetch('/api/tutor/live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+      if (beacon) {
+        navigator.sendBeacon('/api/tutor/live', new Blob([body], { type: 'application/json' }));
+        return Promise.resolve(true);
+      }
+      return fetch('/api/tutor/live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
         .then((response) => {
           if (!response.ok) status.textContent = 'Restart the desktop Study-OS server to enable live tutoring.';
-        }).catch(() => { status.textContent = 'Open the desktop Study-OS app to reconnect.'; });
+          return response.ok;
+        }).catch(() => {
+          status.textContent = 'Open the desktop Study-OS app to reconnect.';
+          return false;
+        });
     }
+    return Promise.resolve(false);
   }
 
-  function publish(refresh = false) {
-    if (web ? !paired || popup?.closed : !localSharing) return;
+  function publish(refresh = false, { force = false } = {}) {
+    const active = web ? (directWeb || (paired && popup && !popup.closed)) : localSharing;
+    if (!active) return;
     const state = window.StudyQuestionCopy.tutorContext();
     const snapshot = JSON.stringify(state);
     if (snapshot !== lastSnapshot) {
       lastSnapshot = snapshot;
       activity = Math.max(activity + 1, Date.now());
+      // Reset direct backoff on genuine exercise navigation so reconnecting is instant.
+      if (directWeb) directBackoffUntil = 0;
     } else if (!refresh) return;
-    send(state);
+    send(state, false, { force });
   }
 
   function changed() {
@@ -80,21 +126,11 @@ window.StudyTutor = (() => {
   }
 
   function isSharing() {
-    return Boolean(web ? paired && !popup?.closed : localSharing);
+    if (!web) return Boolean(localSharing);
+    return Boolean((directWeb && directReachable) || (paired && popup && !popup.closed));
   }
 
-  function open() {
-    const connect = document.getElementById('tutor-pair');
-    const localControls = document.getElementById('tutor-local-controls');
-    connect.hidden = !web;
-    localControls.hidden = web;
-    status.textContent = isSharing()
-      ? 'Live exercise sharing is on.' : '';
-    document.getElementById('tutor-copy-text').hidden = true;
-    if (!dialog.open) dialog.showModal();
-  }
-
-  document.getElementById('tutor-pair').onclick = () => {
+  function openPopupFallback() {
     if (popup && !popup.closed) {
       popup.focus();
       return;
@@ -103,6 +139,47 @@ window.StudyTutor = (() => {
     popup = window.open(`${localOrigin}/tutor-bridge.html?site=${encodeURIComponent(location.origin)}`, '_blank', 'popup,width=510,height=600');
     status.textContent = popup ? 'Confirm sharing in the desktop window.' : 'Allow the desktop window to open, then retry.';
     window.StudyUI?.updateSettingsIndicators?.();
+  }
+
+  function open() {
+    const connect = document.getElementById('tutor-pair');
+    const localControls = document.getElementById('tutor-local-controls');
+    connect.hidden = !web;
+    localControls.hidden = web;
+    if (web && directWeb && directReachable) {
+      status.textContent = 'Live exercise sharing is on (direct to Desktop — no popup needed).';
+    } else if (web && directWeb && !directReachable) {
+      status.textContent = 'Auto-connect saved. Start Study-OS Desktop on 127.0.0.1:8765 to go live.';
+    } else {
+      status.textContent = isSharing() ? 'Live exercise sharing is on.' : '';
+    }
+    document.getElementById('tutor-copy-text').hidden = true;
+    if (!dialog.open) dialog.showModal();
+  }
+
+  document.getElementById('tutor-pair').onclick = async () => {
+    if (web && siteOrigins.includes(location.origin) && !directFailedOnce) {
+      status.textContent = 'Connecting to Study-OS Desktop…';
+      directWeb = true;
+      directBackoffUntil = 0;
+      const state = window.StudyQuestionCopy.tutorContext();
+      lastSnapshot = JSON.stringify(state);
+      activity = Math.max(activity + 1, Date.now());
+      const ok = await send(state, false, { force: true });
+      if (ok) {
+        try { localStorage.setItem(sharingKey, 'on'); } catch {}
+        status.textContent = 'Live exercise sharing is on (direct to Desktop — stays on automatically).';
+        window.StudyUI?.updateSettingsIndicators?.();
+        return;
+      }
+      directWeb = false;
+      directFailedOnce = true;
+      lastSnapshot = '';
+      status.textContent = 'Could not reach Study-OS Desktop directly. Start Desktop on 127.0.0.1:8765, or click Connect again for the popup bridge.';
+      window.StudyUI?.updateSettingsIndicators?.();
+      return;
+    }
+    openPopupFallback();
   };
   document.getElementById('tutor-enable').onclick = () => {
     localSharing = true;
@@ -113,8 +190,8 @@ window.StudyTutor = (() => {
     window.StudyUI?.updateSettingsIndicators?.();
   };
   document.getElementById('tutor-disable').onclick = () => {
-    send({ mode: 'waiting' }, true);
-    localSharing = paired = false;
+    send({ mode: 'waiting' }, true, { force: true });
+    localSharing = paired = directWeb = directReachable = directFailedOnce = false;
     if (popup && !popup.closed) popup.close();
     try { localStorage.setItem(sharingKey, 'off'); } catch {}
     status.textContent = 'Live exercise sharing is off.';
@@ -133,13 +210,17 @@ window.StudyTutor = (() => {
     window.StudyUI?.updateSettingsIndicators?.();
   });
   document.getElementById('view-runner').addEventListener('input', changed);
-  window.addEventListener('pagehide', () => send({ mode: 'waiting' }, true));
+  window.addEventListener('pagehide', () => send({ mode: 'waiting' }, true, { force: true }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') publish(true, { force: true });
+  });
+  window.addEventListener('focus', () => publish(true, { force: true }));
   // Renew the local lease while studying, even when the AI window has keyboard focus.
-  setInterval(() => publish(true), 10_000);
-  if (localSharing) {
+  setInterval(() => publish(true), 15_000);
+  if (localSharing || directWeb) {
     setTimeout(() => {
       window.StudyUI?.updateSettingsIndicators?.();
-      publish(true);
+      publish(true, { force: true });
     }, 0);
   }
   return { open, changed, isSharing };
