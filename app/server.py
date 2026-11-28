@@ -851,6 +851,20 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
             self.send_json(self.pad_bridge_status(probe=probe))
             return
 
+        if route == "/api/pad/goodnotes/status":
+            if not self.is_local_canvas_request(require_origin=False):
+                self.send_json({"error": "Connect from the desktop Study-OS app."}, status=403)
+                return
+            self.send_json(self.goodnotes_backup_status())
+            return
+
+        if route == "/api/pad/goodnotes/latest":
+            if not self.is_local_canvas_request(require_origin=False):
+                self.send_json({"error": "Connect from the desktop Study-OS app."}, status=403)
+                return
+            self.handle_goodnotes_latest_pdf()
+            return
+
         if route == "/api/bootstrap":
             force_cal = (qs.get("refresh_calendar") or ["0"])[0] == "1"
             self.send_json(store.build_bootstrap(force_calendar=force_cal))
@@ -1389,6 +1403,133 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
         }.get(status, str(meta.get("reason") or "Could not snap tablet canvas."))
         self.send_json({"ok": False, "status": status, "error": friendly})
 
+    def _goodnotes_config_path(self) -> Path:
+        return self._store().data_dir / "pad_config.json"
+
+    def _resolve_goodnotes_folder(self) -> Path | None:
+        """Locate configured or standard local Goodnotes / Notability Auto-Backup PDF folder."""
+        cfg_file = self._goodnotes_config_path()
+        if cfg_file.is_file():
+            try:
+                cfg = json.loads(cfg_file.read_text(encoding="utf-8"))
+                custom = str(cfg.get("goodnotesFolder") or "").strip()
+                if custom:
+                    p = Path(custom).expanduser().resolve()
+                    if p.is_dir():
+                        return p
+            except (OSError, ValueError):
+                pass
+        home = Path.home()
+        candidates = [
+            home / "Library" / "CloudStorage",
+            home / "OneDrive",
+            home / "Google Drive",
+            home / "Dropbox",
+            home / "Library" / "Mobile Documents" / "com~apple~CloudDocs",
+        ]
+        subnames = ("GoodNotes", "Goodnotes", "GoodNotes Backup", "Notability")
+        for base in candidates:
+            if not base.is_dir():
+                continue
+            for sub in subnames:
+                direct = base / sub
+                if direct.is_dir():
+                    return direct.resolve()
+            if base.name == "CloudStorage":
+                try:
+                    for child in base.iterdir():
+                        if not child.is_dir():
+                            continue
+                        for sub in subnames:
+                            nested = child / sub
+                            if nested.is_dir():
+                                return nested.resolve()
+                except OSError:
+                    pass
+        return None
+
+    def _find_latest_goodnotes_pdf(self, folder: Path) -> Path | None:
+        best_path: Path | None = None
+        best_mtime = -1.0
+        root_real = folder.resolve()
+        scanned = 0
+        try:
+            for item in root_real.rglob("*.pdf"):
+                scanned += 1
+                if scanned > 600:
+                    break
+                if item.name.startswith(".") or not item.is_file():
+                    continue
+                try:
+                    real = item.resolve()
+                    real.relative_to(root_real)
+                    st = real.stat()
+                    if st.st_size <= 0 or st.st_size > 40 * 1024 * 1024:
+                        continue
+                    if st.st_mtime > best_mtime:
+                        best_mtime = st.st_mtime
+                        best_path = real
+                except (OSError, ValueError):
+                    continue
+        except OSError:
+            return None
+        return best_path
+
+    def goodnotes_backup_status(self) -> dict[str, Any]:
+        folder = self._resolve_goodnotes_folder()
+        if not folder:
+            return {"available": False}
+        latest = self._find_latest_goodnotes_pdf(folder)
+        return {
+            "available": latest is not None,
+            "folder": str(folder),
+            "latestFile": latest.name if latest else "",
+            "latestMtime": int(latest.stat().st_mtime * 1000) if latest else 0,
+        }
+
+    def handle_goodnotes_config(self) -> None:
+        if not self.is_local_canvas_request():
+            self.send_json({"error": "Open the local Desktop Study-OS app first."}, status=403)
+            return
+        body = self.read_json_body(max_bytes=8_192)
+        raw = str(body.get("folder") or "").strip()
+        if raw:
+            target = Path(raw).expanduser().resolve()
+            if not target.is_dir():
+                self.send_json({"error": "Folder does not exist on this computer."}, status=400)
+                return
+            saved_val = str(target)
+        else:
+            saved_val = ""
+        cfg_file = self._goodnotes_config_path()
+        cfg_file.parent.mkdir(parents=True, exist_ok=True)
+        cfg_file.write_text(json.dumps({"goodnotesFolder": saved_val}, indent=2), encoding="utf-8")
+        self.send_json({"ok": True, **self.goodnotes_backup_status()})
+
+    def handle_goodnotes_latest_pdf(self) -> None:
+        folder = self._resolve_goodnotes_folder()
+        if not folder:
+            self.send_json({"error": "No Goodnotes or Notability Auto-Backup folder detected."}, status=404)
+            return
+        latest = self._find_latest_goodnotes_pdf(folder)
+        if not latest:
+            self.send_json({"error": "No PDF files found inside your Goodnotes / Notability backup folder yet."}, status=404)
+            return
+        try:
+            raw = latest.read_bytes()
+        except OSError:
+            self.send_json({"error": "Could not read latest Goodnotes backup PDF."}, status=503)
+            return
+        safe_name = re.sub(r'[^A-Za-z0-9._ -]+', '_', latest.name)[:80] or 'goodnotes.pdf'
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "application/pdf")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Goodnotes-File", safe_name)
+        self.send_security_headers()
+        self.end_headers()
+        self.wfile.write(raw)
+
     def handle_tutor(self, route: str) -> None:
         if not self.is_local_canvas_request():
             self.send_json({"error": "Open the local Study-OS app first."}, status=403)
@@ -1467,6 +1608,10 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
 
         if route == "/api/pad/snap":
             self.handle_pad_snap()
+            return
+
+        if route == "/api/pad/goodnotes/config":
+            self.handle_goodnotes_config()
             return
 
         if route.startswith(CANVAS_BROWSER_API):

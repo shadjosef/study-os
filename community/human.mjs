@@ -14,6 +14,8 @@ const rateOnlyPaths = new Map([
   ['/auth/passkey/login/options', 'passkey_opts'],
   ['/auth/passkey/login/verify', 'passkey_verify'],
   ['/auth/redeem-code', 'redeem'],
+  ['/pad/session', 'pad_session'],
+  ['/pad/push', 'pad_push'],
 ]);
 
 function safeHostname(origin) {

@@ -922,24 +922,67 @@ window.StudyRunner = (() => {
   const draftImgDataCache = new Map(); // id -> dataUrl
   let padSnapState = document.documentElement.dataset.studyMode === 'web' ? 'unavailable' : 'unknown';
   let padSnapProbing = false;
+  let goodnotesBackupState = document.documentElement.dataset.studyMode === 'web' ? 'unavailable' : 'unknown';
+  let goodnotesBackupProbing = false;
+  let ipadPairOpen = false;
+  let ipadPairBusy = false;
 
   function ensurePadSnapProbe() {
-    if (padSnapState !== 'unknown' || padSnapProbing) return;
-    padSnapProbing = true;
-    fetch('/api/pad/status')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((info) => {
-        padSnapState = info && info.available ? 'ready' : 'unavailable';
-        if (padSnapState === 'ready' && activeRun && !document.getElementById('view-runner')?.hidden) {
-          renderRunner();
-        }
-      })
-      .catch(() => {
-        padSnapState = 'unavailable';
-      })
-      .finally(() => {
-        padSnapProbing = false;
-      });
+    if (padSnapState === 'unknown' && !padSnapProbing) {
+      padSnapProbing = true;
+      fetch('/api/pad/status')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((info) => {
+          padSnapState = info && info.available ? 'ready' : 'unavailable';
+          if (padSnapState === 'ready' && activeRun && !document.getElementById('view-runner')?.hidden) {
+            renderRunner();
+          }
+        })
+        .catch(() => {
+          padSnapState = 'unavailable';
+        })
+        .finally(() => {
+          padSnapProbing = false;
+        });
+    }
+    if (goodnotesBackupState === 'unknown' && !goodnotesBackupProbing) {
+      goodnotesBackupProbing = true;
+      fetch('/api/pad/goodnotes/status')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((info) => {
+          goodnotesBackupState = info && info.available ? 'ready' : 'unavailable';
+          if (goodnotesBackupState === 'ready' && activeRun && !document.getElementById('view-runner')?.hidden) {
+            renderRunner();
+          }
+        })
+        .catch(() => {
+          goodnotesBackupState = 'unavailable';
+        })
+        .finally(() => {
+          goodnotesBackupProbing = false;
+        });
+    }
+  }
+
+  async function renderPdfLastPageToBlob(pdfBytes) {
+    if (!window.pdfjsLib?.getDocument) {
+      throw new Error('PDF renderer is still loading — try again in a second.');
+    }
+    const task = window.pdfjsLib.getDocument({ data: pdfBytes });
+    const pdf = await task.promise;
+    const page = await pdf.getPage(pdf.numPages);
+    const vp = page.getViewport({ scale: 2.0 });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(vp.width));
+    canvas.height = Math.max(1, Math.round(vp.height));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    try { await pdf.destroy(); } catch {}
+    return await new Promise((resolve, reject) => {
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not render Goodnotes PDF page.'))), 'image/jpeg', 0.9);
+    });
   }
 
   async function dataUrlToFile(dataUrl, fileName) {
@@ -3300,14 +3343,49 @@ window.StudyRunner = (() => {
     const padSnapBtnHtml = padSnapState === 'ready'
       ? `<button type="button" class="mini-tool-btn pad-snap-btn" id="btn-snap-from-pad" title="Capture auto-cropped handwritten work from your Android tablet (StarNote / Notein) · Shortcut: Alt+P">Snap from Pad</button>`
       : '';
+    const gnBackupBtnHtml = goodnotesBackupState === 'ready'
+      ? `<button type="button" class="mini-tool-btn pad-snap-btn" id="btn-snap-goodnotes-backup" title="Grab the latest edited page from your Goodnotes / Notability Auto-Backup PDF folder">Goodnotes PDF</button>`
+      : '';
+    const ipadSess = window.StudyPadSnap?.getActiveSession?.() || null;
+    const ipadBtnLabel = ipadSess
+      ? `● iPad paired (${ipadSess.code.slice(0, 3)}-${ipadSess.code.slice(3)})`
+      : 'iPad / Goodnotes';
+    const ipadPairBtnHtml = window.StudyPadSnap
+      ? `<button type="button" class="mini-tool-btn ipad-pair-btn${ipadSess ? ' is-live' : ''}" id="btn-ipad-pair" title="Pair your iPad (Goodnotes / Notability / Apple Notes) or phone via QR code">${ipadBtnLabel}</button>`
+      : '';
+    const ipadPairPanelHtml = (ipadPairOpen && window.StudyPadSnap)
+      ? (ipadSess
+          ? `<div class="ipad-pair-box" id="ipad-pair-box">
+              <div class="ipad-pair-qr">${window.StudyPadSnap.renderQrSvg(ipadSess.pairUrl, 146)}</div>
+              <div class="ipad-pair-copy">
+                <div class="ipad-pair-head">
+                  <strong>iPad &amp; Goodnotes Snap</strong>
+                  <span class="badge live">● Live · ${esc(ipadSess.code.slice(0, 3))}-${esc(ipadSess.code.slice(3))}</span>
+                </div>
+                <p class="muted" style="margin:4px 0 8px;font-size:12.5px;line-height:1.45">
+                  Scan once with your iPad camera to open <b>Study-OS Snap</b> (great in Slide Over next to Goodnotes). Lasso → Copy or drag straight in — auto-crops margins and lands on whichever exercise is open here.
+                </p>
+                <div class="row-actions" style="gap:6px;flex-wrap:wrap">
+                  <button type="button" class="mini-tool-btn" id="btn-ipad-copy-url">Copy link</button>
+                  <button type="button" class="mini-tool-btn" id="btn-ipad-disconnect">Disconnect</button>
+                  <button type="button" class="mini-tool-btn" id="btn-ipad-hide">Hide QR</button>
+                </div>
+                <small class="muted" style="display:block;margin-top:6px;font-size:11.5px">Mac + iPad on same Apple ID? You can also just Copy in Goodnotes and press <kbd>⌘V</kbd> here.</small>
+              </div>
+            </div>`
+          : `<div class="ipad-pair-box" id="ipad-pair-box"><span class="muted" style="font-size:13px">Generating secure QR pairing session…</span></div>`)
+      : '';
 
     const renderDraftMediaBlock = (stObj, autoSaveTxt, { skipStrip = false, skipFileInput = false } = {}) => {
       return `
         ${skipStrip ? '' : renderDraftThumbsHtml(stObj)}
+        ${skipFileInput ? '' : ipadPairPanelHtml}
         <div class="row-between draft-foot-row">
           <span class="muted" data-study-help>${autoSaveTxt} · Paste (<kbd>⌘V</kbd>) or drop paper photos</span>
           <div class="draft-foot-right">
             ${skipFileInput ? '' : padSnapBtnHtml}
+            ${skipFileInput ? '' : gnBackupBtnHtml}
+            ${skipFileInput ? '' : ipadPairBtnHtml}
             ${skipFileInput ? '' : `<label class="mini-tool-btn draft-img-add-btn" title="Attach or paste photo of handwritten work">
               📷 Add image
               <input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden>
@@ -3506,12 +3584,15 @@ window.StudyRunner = (() => {
               <p class="muted" style="margin:4px 0 0;font-size:13px">${cardDesc}</p>
               <div class="acct-paper-actions">
                 ${padSnapBtnHtml}
+                ${gnBackupBtnHtml}
+                ${ipadPairBtnHtml}
                 <label class="mini-tool-btn draft-img-add-btn" title="Attach or paste photo of handwritten work (⌘V)">
                   📷 Add photo
                   <input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden>
                 </label>
                 <span class="muted" style="font-size:11.5px">or paste <kbd>⌘V</kbd> / drop image</span>
               </div>
+              ${ipadPairPanelHtml}
             </div>
             ${renderDraftThumbsHtml(st)}
             <details class="acct-scratch-details"${String(st.draft || '').trim() ? ' open' : ''}>
@@ -4977,6 +5058,109 @@ window.StudyRunner = (() => {
       if (files?.length) attachImageBlobs(files);
       ev.target.value = '';
     });
+
+    // Sync active exercise title to paired iPad (/snap.html) & auto-attach incoming Goodnotes snaps!
+    if (window.StudyPadSnap?.getActiveSession?.()) {
+      window.StudyPadSnap.updateContext({
+        activeTitle: String(q.title || q.id || ''),
+        activeCourse: String(activeRun.courseMeta?.code || activeRun.courseMeta?.shortTitle || ''),
+      });
+      window.StudyPadSnap.startPolling(async (snap) => {
+        if (!snap?.dataUrl || !activeRun?._attachImageBlobs) return;
+        try {
+          const file = await dataUrlToFile(snap.dataUrl, snap.name || 'ipad-goodnotes.jpg');
+          await activeRun._attachImageBlobs([file]);
+          toast('Snapped from iPad / Goodnotes — saved to this exercise');
+        } catch {}
+      });
+    }
+
+    const ipadPairBtn = document.getElementById('btn-ipad-pair');
+    if (ipadPairBtn && window.StudyPadSnap) {
+      ipadPairBtn.addEventListener('click', async () => {
+        if (ipadPairBusy) return;
+        if (ipadPairOpen && window.StudyPadSnap.getActiveSession()) {
+          ipadPairOpen = false;
+          renderRunner();
+          return;
+        }
+        ipadPairOpen = true;
+        if (window.StudyPadSnap.getActiveSession()) {
+          renderRunner();
+          return;
+        }
+        ipadPairBusy = true;
+        renderRunner();
+        try {
+          await window.StudyPadSnap.ensureSession({
+            activeTitle: String(q.title || q.id || ''),
+            activeCourse: String(activeRun.courseMeta?.code || activeRun.courseMeta?.shortTitle || ''),
+          });
+        } catch (err) {
+          ipadPairOpen = false;
+          toast(err?.message || 'Could not start iPad pairing session.');
+        } finally {
+          ipadPairBusy = false;
+          renderRunner();
+        }
+      });
+    }
+    document.getElementById('btn-ipad-copy-url')?.addEventListener('click', async () => {
+      const s = window.StudyPadSnap?.getActiveSession?.();
+      if (!s?.pairUrl) return;
+      try {
+        await navigator.clipboard.writeText(s.pairUrl);
+        toast('Copied iPad Snap link — open it on your iPad or send via AirDrop!');
+      } catch {
+        toast('Scan the QR code with your iPad camera.');
+      }
+    });
+    document.getElementById('btn-ipad-disconnect')?.addEventListener('click', () => {
+      window.StudyPadSnap?.disconnect?.();
+      ipadPairOpen = false;
+      toast('Disconnected iPad Snap session.');
+      renderRunner();
+    });
+    document.getElementById('btn-ipad-hide')?.addEventListener('click', () => {
+      ipadPairOpen = false;
+      renderRunner();
+    });
+
+    const gnBackupBtn = document.getElementById('btn-snap-goodnotes-backup');
+    if (gnBackupBtn) {
+      gnBackupBtn.addEventListener('click', async () => {
+        if (gnBackupBtn.disabled) return;
+        const origText = gnBackupBtn.textContent;
+        gnBackupBtn.disabled = true;
+        gnBackupBtn.textContent = 'Loading PDF…';
+        try {
+          const res = await fetch('/api/pad/goodnotes/latest');
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            toast(errJson?.error || 'Could not load latest Goodnotes backup PDF.');
+            return;
+          }
+          const pdfName = res.headers.get('X-Goodnotes-File') || 'goodnotes.pdf';
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          const rawBlob = await renderPdfLastPageToBlob(bytes);
+          const processed = window.StudyPadSnap?.processHandwritingImage
+            ? await window.StudyPadSnap.processHandwritingImage(rawBlob, { autoCrop: true, maxEdge: 1200, quality: 0.86 })
+            : null;
+          const file = processed
+            ? await dataUrlToFile(processed.dataUrl, pdfName.replace(/\.pdf$/i, '') + '.jpg')
+            : new File([rawBlob], pdfName.replace(/\.pdf$/i, '') + '.jpg', { type: 'image/jpeg' });
+          await attachImageBlobs([file]);
+          toast(`Snapped latest page from ${pdfName}`);
+        } catch (err) {
+          toast(err?.message || 'Could not capture Goodnotes backup PDF.');
+        } finally {
+          if (gnBackupBtn.isConnected) {
+            gnBackupBtn.disabled = false;
+            gnBackupBtn.textContent = origText;
+          }
+        }
+      });
+    }
 
     const snapBtn = document.getElementById('btn-snap-from-pad');
     if (snapBtn) {

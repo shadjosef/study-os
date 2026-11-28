@@ -1251,3 +1251,116 @@ test('verifyMicrosoftIdToken validates RS256 JWKS signature, tenant issuer, audi
     globalThis.fetch = origFetch;
   }
 });
+
+// ---------------------------------------------------------------------------
+// 19. Ephemeral iPad / Goodnotes Pad Relay (/pad/*)
+// ---------------------------------------------------------------------------
+test('Pad Relay: session hash-only secrets, strict capability auth, SVG rejection, and ephemeral clear on pull', async () => {
+  const rows = new Map();
+  const db = makeMockDb({
+    async run(sql, bound) {
+      if (sql.includes('DELETE FROM pad_sessions')) {
+        for (const [k, v] of rows.entries()) if (v.expires_at <= bound[0]) rows.delete(k);
+        return { meta: { changes: 0 } };
+      }
+      if (sql.includes('INSERT OR IGNORE INTO pad_sessions')) {
+        const [code, host_hash, push_hash, active_title, active_course, created_at, expires_at] = bound;
+        if (rows.has(code)) return { meta: { changes: 0 } };
+        rows.set(code, {
+          code, host_hash, push_hash, active_title, active_course,
+          snap_seq: 0, snap_data: '', snap_name: '', snap_at: 0, created_at, expires_at,
+        });
+        return { meta: { changes: 1 } };
+      }
+      if (sql.includes('SET active_title = ?, active_course = ?')) {
+        const [active_title, active_course, code] = bound;
+        const r = rows.get(code);
+        if (r) { r.active_title = active_title; r.active_course = active_course; }
+        return { meta: { changes: r ? 1 : 0 } };
+      }
+      if (sql.includes('SET snap_seq = ?, snap_data = ?, snap_name = ?, snap_at = ?')) {
+        const [snap_seq, snap_data, snap_name, snap_at, code] = bound;
+        const r = rows.get(code);
+        if (r) { r.snap_seq = snap_seq; r.snap_data = snap_data; r.snap_name = snap_name; r.snap_at = snap_at; }
+        return { meta: { changes: r ? 1 : 0 } };
+      }
+      if (sql.includes("SET snap_data = ''")) {
+        const [code, seq] = bound;
+        const r = rows.get(code);
+        if (r && r.snap_seq === seq) r.snap_data = '';
+        return { meta: { changes: 1 } };
+      }
+      return { meta: { changes: 0 } };
+    },
+    async first(sql, bound) {
+      if (sql.includes('FROM pad_sessions')) {
+        const r = rows.get(bound[0]);
+        return r && r.expires_at > bound[1] ? { ...r } : null;
+      }
+      return null;
+    },
+  });
+  const env = makeEnv({ DB: db });
+  const origin = 'https://studyos.no';
+  const padReq = (p, body) => new Request(`${WORKER_URL}${p}`, {
+    method: 'POST',
+    headers: { Origin: origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  // 1. Create pairing session
+  const sessRes = await worker.fetch(padReq('/pad/session', { activeTitle: 'Problem 1', activeCourse: 'EBA 1181' }), env);
+  assert.equal(sessRes.status, 201);
+  const sess = await sessRes.json();
+  assert.match(sess.code, /^[A-HJ-NP-Z2-9]{6}$/);
+  assert.match(sess.hostToken, /^[0-9a-f]{64}$/);
+  assert.match(sess.pushKey, /^[0-9a-f]{32}$/);
+
+  // Stored row must hold SHA-256 hashes only, never plaintext secrets
+  const stored = rows.get(sess.code);
+  assert.notEqual(stored.host_hash, sess.hostToken);
+  assert.notEqual(stored.push_hash, sess.pushKey);
+
+  // 2. Wrong pushKey rejected on /pad/info & /pad/push
+  const badInfo = await worker.fetch(padReq('/pad/info', { code: sess.code, pushKey: '0'.repeat(32) }), env);
+  assert.equal(badInfo.status, 403);
+
+  // 3. Valid /pad/info returns active laptop exercise
+  const okInfo = await worker.fetch(padReq('/pad/info', { code: sess.code, pushKey: sess.pushKey }), env);
+  assert.equal(okInfo.status, 200);
+  const infoJson = await okInfo.json();
+  assert.equal(infoJson.activeTitle, 'Problem 1');
+
+  // 4. Reject SVG / XSS payload on /pad/push
+  const badImg = await worker.fetch(padReq('/pad/push', {
+    code: sess.code, pushKey: sess.pushKey, image: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+  }), env);
+  assert.equal(badImg.status, 400);
+
+  // 5. Push valid JPEG snap from iPad / Goodnotes
+  const sampleJpg = 'data:image/jpeg;base64,' + 'A'.repeat(64);
+  const pushRes = await worker.fetch(padReq('/pad/push', {
+    code: sess.code, pushKey: sess.pushKey, image: sampleJpg, name: 'goodnotes-p1.jpg',
+  }), env);
+  assert.equal(pushRes.status, 200);
+  assert.equal((await pushRes.json()).snapSeq, 1);
+
+  // 6. Wrong hostToken rejected on /pad/pull
+  const badPull = await worker.fetch(padReq('/pad/pull', { code: sess.code, hostToken: 'f'.repeat(64), after: 0 }), env);
+  assert.equal(badPull.status, 403);
+
+  // 7. Valid host pull delivers snap and ephemerally wipes snap_data from D1
+  const pullRes = await worker.fetch(padReq('/pad/pull', { code: sess.code, hostToken: sess.hostToken, after: 0 }), env);
+  assert.equal(pullRes.status, 200);
+  const pullJson = await pullRes.json();
+  assert.equal(pullJson.snap.dataUrl, sampleJpg);
+  assert.equal(pullJson.snap.name, 'goodnotes-p1.jpg');
+  assert.equal(rows.get(sess.code).snap_data, '');
+
+  // 8. Host updates active exercise title for next question
+  const ctxRes = await worker.fetch(padReq('/pad/context', {
+    code: sess.code, hostToken: sess.hostToken, activeTitle: 'Problem 2', activeCourse: 'EBA 1181',
+  }), env);
+  assert.equal(ctxRes.status, 200);
+  assert.equal(rows.get(sess.code).active_title, 'Problem 2');
+});

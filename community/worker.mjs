@@ -14,6 +14,7 @@ import { handleFeedback } from './feedback.mjs';
 import { handleMaterials } from './materials.mjs';
 import { handleTelemetry } from './telemetry.mjs';
 import { handleJournal } from './journal.mjs';
+import { handlePadRelay } from './pad_relay.mjs';
 
 const encoder = new TextEncoder();
 const hex = (bytes) => [...bytes].map((n) => n.toString(16).padStart(2, '0')).join('');
@@ -270,7 +271,7 @@ export default {
             ? 96_000
             : (path === '/schedule/timeedit-push' || path === '/ai/tutor')
               ? maxIcsBytes
-              : (path === '/sync' || path === '/courses/sync' || path === '/materials/chunk' || path === '/feedback') ? maxSyncBytes : maxInputBytes;
+              : (path === '/sync' || path === '/courses/sync' || path === '/materials/chunk' || path === '/feedback' || path === '/pad/push') ? maxSyncBytes : maxInputBytes;
       try { data = await readJson(request, limit); }
       catch (err) {
         if (err instanceof PayloadTooLargeError) return reply({ error: 'Request too large.' }, 413);
@@ -283,6 +284,9 @@ export default {
     }
     const humanError = await checkHuman(request, env, path, data, reply);
     if (humanError) return humanError;
+    if (path.startsWith('/pad/')) {
+      return handlePadRelay({ path, request, db, now: Date.now(), data, digest, equalProof, reply });
+    }
     if (path === '/courses' && request.method === 'GET') return handleCourses({ path, request, db, reply });
 
     if (path === '/leaderboard/public' && request.method === 'GET') {

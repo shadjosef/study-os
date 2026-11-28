@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Study-OS Snap">
+  <meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b100e" media="(prefers-color-scheme: dark)">
+  <title>Study-OS · iPad &amp; Goodnotes Snap</title>
+  <link rel="icon" type="image/png" href="./pwa/favicon-48.png" sizes="48x48">
+  <link rel="apple-touch-icon" href="./pwa/study-os-192.png">
+  <style>
+    :root {
+      --bg: #f3f5f7;
+      --panel: #ffffff;
+      --panel-alt: #f6f8fa;
+      --ink: #0f172a;
+      --muted: #526071;
+      --line: rgba(15, 23, 42, 0.11);
+      --accent: #0f766e;
+      --accent-soft: rgba(15, 118, 110, 0.11);
+      --good: #059669;
+      --bad: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b100e;
+        --panel: #131a18;
+        --panel-alt: #18221f;
+        --ink: #eef4f2;
+        --muted: #9aaea7;
+        --line: rgba(255, 255, 255, 0.11);
+        --accent: #34d399;
+        --accent-soft: rgba(52, 211, 153, 0.14);
+        --good: #34d399;
+        --bad: #f87171;
+      }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+    .wrap {
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--accent-soft);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .pill.is-err { background: rgba(220, 38, 38, 0.12); color: var(--bad); }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .active-ex {
+      padding: 10px 12px;
+      border-radius: 13px;
+      background: var(--panel-alt);
+      border: 1px solid var(--line);
+      font-size: 13px;
+    }
+    .active-ex small {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .active-ex strong {
+      display: block;
+      margin-top: 2px;
+      font-size: 14.5px;
+      line-height: 1.3;
+    }
+    .drop-zone {
+      border: 2px dashed color-mix(in srgb, var(--accent) 45%, var(--line));
+      background: color-mix(in srgb, var(--accent) 5%, var(--panel));
+      border-radius: 18px;
+      padding: 20px 16px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+    }
+    .drop-zone.is-over {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      transform: scale(0.99);
+    }
+    .primary-btn {
+      width: 100%;
+      min-height: 54px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 12px 18px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    @media (prefers-color-scheme: dark) {
+      .primary-btn { color: #052019; }
+    }
+    .primary-btn:disabled { opacity: 0.55; cursor: default; }
+    .btn-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .ghost-btn {
+      min-height: 46px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 13px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 12px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13.5px;
+      padding-top: 4px;
+    }
+    .toggle-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--accent);
+    }
+    .status-line {
+      font-size: 13.5px;
+      font-weight: 600;
+      min-height: 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .status-line.ok { color: var(--good); }
+    .status-line.err { color: var(--bad); }
+    .preview-box {
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--panel-alt);
+      padding: 8px;
+      text-align: center;
+    }
+    .preview-box img {
+      max-width: 100%;
+      max-height: 240px;
+      border-radius: 8px;
+      display: block;
+      margin: 0 auto;
+    }
+    .preview-meta {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .tips {
+      font-size: 12.5px;
+      line-height: 1.48;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+    .tips strong { color: var(--ink); }
+    .unpaired-card {
+      text-align: center;
+      padding: 28px 18px;
+    }
+    .unpaired-card h1 { margin: 0 0 8px; font-size: 20px; }
+    .unpaired-card p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="brand">
+        <img src="./pwa/favicon-48.png" width="22" height="22" alt="">
+        <span>Study-OS Snap</span>
+      </span>
+      <span class="pill" id="conn-pill"><span class="dot"></span><span id="conn-txt">Connecting…</span></span>
+    </header>
+
+    <main class="card" id="main-card">
+      <div class="active-ex" id="active-ex">
+        <small id="ex-course">Paired with your laptop</small>
+        <strong id="ex-title">Open any Math or Accounting task on your laptop</strong>
+      </div>
+
+      <div class="drop-zone" id="drop-zone">
+        <button type="button" class="primary-btn" id="btn-paste-send">
+          Paste from Goodnotes &amp; Send
+        </button>
+        <div class="btn-row">
+          <label class="ghost-btn">
+            📷 Photos / Files
+            <input type="file" id="inp-photo" accept="image/*" hidden>
+          </label>
+          <label class="ghost-btn">
+            📸 Camera
+            <input type="file" id="inp-camera" accept="image/*" capture="environment" hidden>
+          </label>
+        </div>
+        <div style="font-size:12.5px;color:var(--muted)">
+          Or <strong>drag a Goodnotes Lasso selection</strong> straight here in iPad Split View / Slide Over
+        </div>
+      </div>
+
+      <label class="toggle-row">
+        <span>Auto-crop blank Goodnotes margins</span>
+        <input type="checkbox" id="chk-autocrop" checked>
+      </label>
+
+      <div class="status-line" id="status-line" role="status">Ready — stays paired for 4 hours.</div>
+
+      <div class="preview-box" id="preview-box" hidden>
+        <img id="preview-img" alt="Last sent handwritten work">
+        <div class="preview-meta" id="preview-meta"></div>
+      </div>
+    </main>
+
+    <section class="card unpaired-card" id="unpaired-card" hidden>
+      <h1>Scan the QR code in Study-OS</h1>
+      <p>Open a Math or Accounting exercise on your laptop, tap <strong>iPad / Goodnotes</strong>, and scan the QR code with your iPad camera to link this page automatically.</p>
+    </section>
+
+    <div class="tips">
+      <strong>Fastest Goodnotes workflow:</strong> Open this page in iPad <strong>Slide Over</strong> next to Goodnotes. Lasso your steps → <em>Take Screenshot → Copy</em> (or drag straight onto this box), then tap <strong>Paste from Goodnotes &amp; Send</strong> — it lands right on your active laptop question &amp; Adamlite in ~1s.
+    </div>
+  </div>
+
+  <script src="./js/pad-snap.js"></script>
+  <script>
+    (() => {
+      const STORAGE_KEY = 'study-os-snap-client-v1';
+      const $ = (id) => document.getElementById(id);
+
+      function parseHashCreds() {
+        const rawHash = (location.hash || '').replace(/^#/, '');
+        const params = new URLSearchParams(rawHash || location.search.replace(/^\?/, ''));
+        const code = (params.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const pushKey = (params.get('k') || '').toLowerCase().replace(/[^0-9a-f]/g, '');
+        if (code.length === 6 && pushKey.length >= 32) {
+          const creds = { code, pushKey };
+          try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(creds)); } catch {}
+          return creds;
+        }
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null');
+          if (saved && saved.code && saved.pushKey) return saved;
+        } catch {}
+        return null;
+      }
+
+      const creds = parseHashCreds();
+      if (!creds) {
+        $('main-card').hidden = true;
+        $('unpaired-card').hidden = false;
+        $('conn-pill').classList.add('is-err');
+        $('conn-txt').textContent = 'Not paired';
+        return;
+      }
+
+      const apiBase = window.StudyPadSnap.getApiBase();
+      let busy = false;
+
+      function setStatus(msg, cls = '') {
+        const el = $('status-line');
+        el.textContent = msg;
+        el.className = 'status-line' + (cls ? ' ' + cls : '');
+      }
+
+      async function postApi(path, body) {
+        const res = await fetch(`${apiBase}${path}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`);
+        return json;
+      }
+
+      async function refreshInfo() {
+        try {
+          const info = await postApi('/pad/info', { code: creds.code, pushKey: creds.pushKey });
+          $('conn-pill').classList.remove('is-err');
+          $('conn-txt').textContent = `Paired · ${info.code}`;
+          $('ex-course').textContent = info.activeCourse ? `Active on laptop · ${info.activeCourse}` : 'Active on your laptop';
+          $('ex-title').textContent = info.activeTitle || 'Open any Math or Accounting task on your laptop';
+        } catch (err) {
+          $('conn-pill').classList.add('is-err');
+          $('conn-txt').textContent = 'Expired';
+          setStatus(err?.message || 'Pairing expired — scan a fresh QR code on your laptop.', 'err');
+        }
+      }
+
+      async function sendBlob(blob, label = 'goodnotes.jpg') {
+        if (busy || !blob) return;
+        busy = true;
+        const btn = $('btn-paste-send');
+        const prevTxt = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Cropping & sending…';
+        setStatus('Auto-cropping & sending to your laptop…');
+        try {
+          const autoCrop = $('chk-autocrop').checked;
+          const processed = await window.StudyPadSnap.processHandwritingImage(blob, { autoCrop, maxEdge: 1200, quality: 0.84 });
+          const res = await postApi('/pad/push', {
+            code: creds.code,
+            pushKey: creds.pushKey,
+            image: processed.dataUrl,
+            name: label,
+          });
+          const kb = Math.max(1, Math.round(processed.bytes / 1024));
+          $('preview-img').src = processed.dataUrl;
+          $('preview-meta').textContent = `Snap #${res.snapSeq} · ${processed.width}×${processed.height} · ${kb} KB${processed.cropped ? ' (auto-cropped)' : ''}`;
+          $('preview-box').hidden = false;
+          setStatus(`✓ Sent to laptop (${kb} KB) — attached to active exercise!`, 'ok');
+        } catch (err) {
+          setStatus(err?.message || 'Could not send image.', 'err');
+        } finally {
+          busy = false;
+          btn.disabled = false;
+          btn.textContent = prevTxt;
+        }
+      }
+
+      $('btn-paste-send').addEventListener('click', async () => {
+        if (!navigator.clipboard?.read) {
+          setStatus('Tap "Photos / Files" or press ⌘V to paste your Goodnotes screenshot.', 'err');
+          return;
+        }
+        try {
+          const items = await navigator.clipboard.read();
+          for (const item of items) {
+            const imgType = item.types.find((t) => t.startsWith('image/'));
+            if (imgType) {
+              const blob = await item.getType(imgType);
+              await sendBlob(blob, 'goodnotes-clipboard.jpg');
+              return;
+            }
+          }
+          setStatus('No image in clipboard — in Goodnotes, Lasso → Take Screenshot → Copy first.', 'err');
+        } catch {
+          setStatus('Allow Paste when iPad asks, or use Photos / drag from Goodnotes.', 'err');
+        }
+      });
+
+      const handleInput = (ev) => {
+        const f = ev.target?.files?.[0];
+        if (f) sendBlob(f, f.name || 'ipad-photo.jpg');
+        ev.target.value = '';
+      };
+      $('inp-photo').addEventListener('change', handleInput);
+      $('inp-camera').addEventListener('change', handleInput);
+
+      window.addEventListener('paste', (ev) => {
+        const items = [...(ev.clipboardData?.items || [])];
+        const img = items.find((it) => it.kind === 'file' && it.type.startsWith('image/'));
+        if (img) {
+          ev.preventDefault();
+          sendBlob(img.getAsFile(), 'goodnotes-paste.jpg');
+        }
+      });
+
+      const dz = $('drop-zone');
+      dz.addEventListener('dragover', (ev) => { ev.preventDefault(); dz.classList.add('is-over'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('is-over'));
+      dz.addEventListener('drop', (ev) => {
+        ev.preventDefault();
+        dz.classList.remove('is-over');
+        const f = [...(ev.dataTransfer?.files || [])].find((x) => x.type.startsWith('image/'));
+        if (f) sendBlob(f, f.name || 'goodnotes-drop.jpg');
+      });
+
+      refreshInfo();
+      setInterval(() => { if (!document.hidden) refreshInfo(); }, 4500);
+    })();
+  </script>
+</body>
+</html>

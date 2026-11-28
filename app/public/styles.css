@@ -17065,6 +17065,42 @@ dialog.ios-settings-dialog {
 .pad-snap-btn:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 18%, var(--panel)) !important;
 }
+.ipad-pair-btn.is-live {
+  background: color-mix(in srgb, var(--good) 14%, var(--panel)) !important;
+  color: var(--good) !important;
+  border-color: color-mix(in srgb, var(--good) 45%, var(--line)) !important;
+  font-weight: 700 !important;
+}
+.ipad-pair-box {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.ipad-pair-qr {
+  flex: 0 0 auto;
+  padding: 6px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  line-height: 0;
+}
+.ipad-pair-copy {
+  flex: 1 1 210px;
+  min-width: 0;
+}
+.ipad-pair-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .acct-scratch-details {
   margin-top: 6px;
 }
