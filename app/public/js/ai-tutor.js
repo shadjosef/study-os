@@ -1230,7 +1230,8 @@ window.StudyAiTutor = (() => {
       const contact = (inboxData?.contacts || []).find((c) => c.id === chatPeerId);
       const peerName = contact?.nickname || chatPeerName || 'Classmate';
       const peerAvatar = contact?.avatar || '';
-      const lastAct = contact?.mode === 'working' ? 'Studying now'
+      const lastAct = contact?.mode === 'working'
+        ? (contact?.activity ? `Studying · ${contact.activity}` : 'Studying now')
         : contact?.mode === 'break' ? 'On break'
         : (window.StudyCommunity?.formatLastActive?.(contact?.last_active_at, nowTs) ? `Active ${window.StudyCommunity.formatLastActive(contact.last_active_at, nowTs)}` : 'Offline');
       const events = buildPeerTimeline(inboxData, chatPeerId);

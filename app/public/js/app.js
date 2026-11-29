@@ -1970,6 +1970,40 @@ window.StudyApp = (() => {
       }
     }
 
+    const an = boot.analytics || {};
+    const dailyRaw = Array.isArray(an.dailySeries) ? an.dailySeries : [];
+    const dailyHours = dailyRaw.slice(-14).map((d) => ({
+      d: String(d?.day || ''),
+      h: Math.round(((Number(d?.activeMin) || 0) / 60) * 10) / 10,
+    })).filter((d) => d.d);
+    const cpMap = an.courseProgress || {};
+    const byCourseMap = an.subgroups?.byCourse || {};
+    const courses = (boot.catalog || [])
+      .map((c) => {
+        const cp = cpMap[c.courseId] || {};
+        const bc = byCourseMap[c.courseId] || {};
+        const done = Math.max(0, Number(cp.done || 0));
+        const total = Math.max(0, Number(cp.total || c.questionCount || 0));
+        const min = Math.max(0, Math.round(Number(bc.totalActiveMinutes || 0)));
+        const acc = Number(bc.count || 0) > 0 ? Math.round(Number(bc.avgAccuracy || 0) * 100) : 0;
+        return { code: String(c.code || '').slice(0, 20), title: String(c.shortTitle || c.title || '').slice(0, 44), done, total, acc, min };
+      })
+      .filter((c) => c.done > 0 || c.min > 0)
+      .sort((a, b) => (b.min - a.min) || (b.done - a.done))
+      .slice(0, 6);
+    const metrics = {
+      streakDays: Math.max(0, Number(an.streakDays || 0)),
+      upi: Math.max(0, Math.round(Number(an.overall?.upi || 0))),
+      last7Upi: Math.max(0, Math.round(Number(an.last7Days?.upi || 0))),
+      last7Hours: Math.round((Math.max(0, Number(an.last7Days?.totalActiveMinutes || 0)) / 60) * 10) / 10,
+      last7Completed: Math.max(0, Number(an.last7Days?.count || 0)),
+      last7Accuracy: Math.round(Math.max(0, Math.min(1, Number(an.last7Days?.avgAccuracy || 0))) * 100),
+      beatAiRate: Math.round(Math.max(0, Math.min(1, Number(an.overall?.beatAiRate || 0))) * 100),
+      todayMinutes: Math.max(0, Math.round(Number(an.today?.totalActiveMinutes || 0))),
+      dailyHours,
+      courses,
+    };
+
     return {
       minutes: Math.max(0, minutes),
       completed: Math.max(0, completed),
@@ -1978,7 +2012,30 @@ window.StudyApp = (() => {
       breakMinutes: Math.max(0, Math.round(Number(brk.totalBreakMinutes) || 0)),
       breakCount: Math.max(0, Math.round(Number(brk.totalBreaks) || 0)),
       lastBreakAt: Math.max(0, Math.round(Number(brk.lastBreakAtMs) || 0)),
+      metrics,
     };
+  }
+
+  function currentStudyActivity() {
+    const runnerEl = document.getElementById('view-runner');
+    if (runnerEl && !runnerEl.hidden) {
+      const ctx = window.StudyQuestionCopy?.tutorContext?.();
+      const inExam = Boolean(ctx?.mode === 'blind' || window.StudyRunner?.isInExam?.());
+      const cid = String(ctx?.courseId || selectedCourseId || '');
+      const cat = (boot.catalog || []).find((c) => c.courseId === cid);
+      const label = cat
+        ? [cat.code, cat.shortTitle || cat.title].filter(Boolean).join(' · ')
+        : String(ctx?.course || document.getElementById('run-header-title')?.textContent?.split('·')[0] || '').trim();
+      if (inExam) return (label ? `Exam · ${label}` : 'Timed Exam').slice(0, 60);
+      if (label) return label.slice(0, 60);
+    }
+    if (currentView === 'course' && selectedCourseId) {
+      const cat = (boot.catalog || []).find((c) => c.courseId === selectedCourseId);
+      if (cat) return [cat.code, cat.shortTitle || cat.title].filter(Boolean).join(' · ').slice(0, 60);
+    }
+    if (currentView === 'references') return 'Reviewing Notes';
+    if (currentView === 'exams') return 'Past Exams';
+    return '';
   }
 
   function findPublicReference(file) {
@@ -12856,6 +12913,7 @@ window.StudyApp = (() => {
     launchCourseBlock: (courseId, mins = 50) => launchSmartCourseRun(courseId, mins, 'learning', '', getResolvedFocusMode()),
     swapActiveRunPlaylist,
     communityStats,
+    currentStudyActivity,
     publicReferenceUrl,
     fetchReferenceSection,
     fetchReferenceSections,

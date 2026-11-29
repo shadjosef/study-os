@@ -21,7 +21,9 @@ CREATE TABLE IF NOT EXISTS profiles (
   newsletter_opt_in INTEGER NOT NULL DEFAULT 0,
   newsletter_opt_in_at INTEGER NOT NULL DEFAULT 0,
   contact_email TEXT NOT NULL DEFAULT '',
-  tos_accepted_at INTEGER NOT NULL DEFAULT 0
+  tos_accepted_at INTEGER NOT NULL DEFAULT 0,
+  metrics_public INTEGER NOT NULL DEFAULT 1,
+  metrics_json TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS messages (
@@ -50,7 +52,8 @@ CREATE TABLE IF NOT EXISTS presence (
   elapsed_seconds INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
-  break_ends_at INTEGER NOT NULL
+  break_ends_at INTEGER NOT NULL,
+  activity TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS study_sets (

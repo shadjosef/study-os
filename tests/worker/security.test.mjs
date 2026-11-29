@@ -1572,3 +1572,84 @@ test('Unified /inbox returns full live chat + DMs + duel history on break, and r
     assert.equal(foc.messages[0].id, 'm-share');
   }
 });
+
+test('Live study activity & public-by-default opt-out metrics enforce privacy on /member and /member/public', async () => {
+  const ownerId = '11111111-1111-4111-8111-111111111111';
+  const viewerId = '22222222-2222-4222-8222-222222222222';
+  const ownerTok = 'soc1_' + 'c'.repeat(64);
+  const viewerTok = 'soc1_' + 'd'.repeat(64);
+  const now = Date.now();
+  const state = {
+    metrics_public: 1,
+    metrics_json: JSON.stringify({ streakDays: 5, upi: 92, last7Upi: 94, last7Hours: 12.5, last7Completed: 28, last7Accuracy: 89, beatAiRate: 64, todayMinutes: 75, dailyHours: [{ d: '2026-11-29', h: 1.3 }], courses: [{ code: 'EXC 3430', title: 'Accounting', done: 40, total: 100, acc: 88, min: 420 }] }),
+    pres_activity: 'EXC 3430 · Accounting',
+  };
+
+  const makeRow = () => ({
+    id: ownerId, nickname: 'Shadlite', avatar: '', bio: '', school: 'BI Oslo', major: 'DS',
+    study_minutes: 600, break_minutes: 60, break_count: 6, last_break_at: now - 10_000,
+    completed: 50, attempts: 60, accuracy: 88,
+    metrics_public: state.metrics_public, metrics_json: state.metrics_json,
+    pres_mode: 'working', pres_activity: state.pres_activity, pres_elapsed_seconds: 900,
+    pres_updated_at: now - 1000, pres_expires_at: now + 60_000, pres_break_ends_at: 0, last_active_at: now - 1000,
+  });
+
+  const db = makeMockDb({
+    async first(sql, bound) {
+      if (sql.includes('FROM profile_sessions') && sql.includes('JOIN profiles')) {
+        const isOwner = bound[0] === await (async () => {
+          const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ownerTok));
+          return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+        })();
+        return {
+          id: isOwner ? ownerId : viewerId, nickname: isOwner ? 'Shadlite' : 'Alex', avatar: '', bio: '',
+          token_hash: bound[0], primary_token_hash: bound[0], metrics_public: state.metrics_public,
+          expires_at: now + 60_000, break_ends_at: now + 60_000, session_created_at: now, session_last_used_at: now,
+        };
+      }
+      if (sql.includes('WHERE profiles.nickname = ?') || sql.includes('WHERE profiles.id = ?')) return makeRow();
+      if (sql.includes('FROM duel_ratings')) return { rating: 1200, matches: 0 };
+      return null;
+    },
+    async all() { return { results: [] }; },
+    async run(sql, bound) {
+      if (sql.includes('INSERT INTO presence')) state.pres_activity = bound[6];
+      if (sql.includes('metrics_public = ?')) state.metrics_public = bound[11];
+      return { meta: { changes: 1 } };
+    },
+  });
+  const env = makeEnv({ DB: db });
+
+  // 1. Default public: guest sees both live subject activity and full study metrics
+  const pub1 = (await (await worker.fetch(new Request(`${WORKER_URL}/member/public?nickname=Shadlite`, {
+    method: 'GET', headers: { Origin: ALLOWED_ORIGIN },
+  }), env)).json()).member;
+  assert.equal(pub1.metricsPublic, true);
+  assert.equal(pub1.activity, 'EXC 3430 · Accounting');
+  assert.equal(pub1.metrics.streakDays, 5);
+  assert.equal(pub1.metrics.courses[0].code, 'EXC 3430');
+
+  // 2. Owner toggles metricsPublic -> false
+  const hideRes = await worker.fetch(new Request(`${WORKER_URL}/profile`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${ownerTok}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ metricsPublic: false }),
+  }), env);
+  assert.equal(hideRes.status, 200);
+  assert.equal((await hideRes.json()).profile.metricsPublic, false);
+
+  // 3. Another student sees metrics=null and activity='' while owner still sees their own preview
+  const otherView = (await (await worker.fetch(new Request(`${WORKER_URL}/member?id=${ownerId}`, {
+    method: 'GET', headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${viewerTok}` },
+  }), env)).json()).member;
+  assert.equal(otherView.metricsPublic, false);
+  assert.equal(otherView.metrics, null);
+  assert.equal(otherView.activity, '');
+
+  const selfView = (await (await worker.fetch(new Request(`${WORKER_URL}/member?id=${ownerId}`, {
+    method: 'GET', headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${ownerTok}` },
+  }), env)).json()).member;
+  assert.equal(selfView.isMe, true);
+  assert.equal(selfView.metricsPublic, false);
+  assert.equal(selfView.metrics.streakDays, 5);
+});

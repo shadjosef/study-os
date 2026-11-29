@@ -161,6 +161,7 @@ function profileSummary(me, isAdmin, now) {
     canvasOrigin: me.canvas_origin || '',
     newsletterOptIn: Boolean(me.newsletter_opt_in),
     contactEmailHint: maskEmailHint(me.contact_email || ''),
+    metricsPublic: me.metrics_public !== 0,
     welcomeCommunityUntil: welcomeCommunityUntil(me, now),
     isAdmin,
   };
@@ -207,6 +208,64 @@ async function readJson(request, limitBytes = maxInputBytes) {
 
 function boundedInt(value, max) {
   return Number.isSafeInteger(value) && value >= 0 && value <= max;
+}
+
+function cleanActivityLabel(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().replace(/\s+/g, ' ').slice(0, 60);
+}
+
+function cleanMetricsSnapshot(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const clampInt = (v, max) => {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : 0;
+  };
+  const clamp1Dec = (v, max) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.round(Math.max(0, Math.min(max, n)) * 10) / 10 : 0;
+  };
+  const cleanStr = (v, max) => String(v || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().replace(/\s+/g, ' ').slice(0, max);
+  const dailyHours = Array.isArray(raw.dailyHours)
+    ? raw.dailyHours.slice(-14).map((d) => ({
+        d: /^\d{4}-\d{2}-\d{2}$/.test(String(d?.d || '')) ? String(d.d) : '',
+        h: clamp1Dec(d?.h, 24),
+      })).filter((d) => d.d)
+    : [];
+  const courses = Array.isArray(raw.courses)
+    ? raw.courses.slice(0, 8).map((c) => ({
+        code: cleanStr(c?.code, 20),
+        title: cleanStr(c?.title, 44),
+        done: clampInt(c?.done, 50_000),
+        total: clampInt(c?.total, 50_000),
+        acc: clampInt(c?.acc, 100),
+        min: clampInt(c?.min, 600_000),
+      })).filter((c) => c.code || c.title)
+    : [];
+  const snap = {
+    streakDays: clampInt(raw.streakDays, 3650),
+    upi: clampInt(raw.upi, 150),
+    last7Upi: clampInt(raw.last7Upi, 150),
+    last7Hours: clamp1Dec(raw.last7Hours, 168),
+    last7Completed: clampInt(raw.last7Completed, 20_000),
+    last7Accuracy: clampInt(raw.last7Accuracy, 100),
+    beatAiRate: clampInt(raw.beatAiRate, 100),
+    todayMinutes: clampInt(raw.todayMinutes, 1440),
+    dailyHours,
+    courses,
+  };
+  const serialized = JSON.stringify(snap);
+  return serialized.length <= 4096 ? serialized : null;
+}
+
+function parseMetricsSnapshot(rawJson) {
+  if (typeof rawJson !== 'string' || !rawJson) return null;
+  try {
+    const p = JSON.parse(rawJson);
+    return p && typeof p === 'object' && !Array.isArray(p) ? p : null;
+  } catch {
+    return null;
+  }
 }
 
 function cleanDuelSubject(rawDeck) {
@@ -286,6 +345,10 @@ async function buildMemberProfilePayload(db, row, now, viewerId = '') {
     }
   }
 
+  const isSelf = Boolean(viewerId && viewerId === row.id);
+  const metricsPublic = row.metrics_public !== 0;
+  const showDetails = metricsPublic || isSelf;
+  const liveActivity = isOnline && showDetails ? cleanActivityLabel(row.pres_activity || '') : '';
   const publicProfile = {
     nickname: row.nickname,
     avatar: row.avatar || '',
@@ -301,9 +364,12 @@ async function buildMemberProfilePayload(db, row, now, viewerId = '') {
     last_break_at: Number(row.last_break_at || 0),
     last_active_at: Number(row.last_active_at || 0),
     mode: liveMode,
+    activity: liveActivity,
     elapsed_seconds: isOnline ? Number(row.pres_elapsed_seconds || 0) : null,
     updated_at: isOnline ? Number(row.pres_updated_at || 0) : null,
     break_ends_at: isOnline ? Number(row.pres_break_ends_at || 0) : null,
+    metricsPublic,
+    metrics: showDetails ? parseMetricsSnapshot(row.metrics_json || '') : null,
     duel: {
       rating: Number(ratingRow?.rating || 1200),
       matches: Number(ratingRow?.matches || 0),
@@ -424,6 +490,9 @@ export default {
             CASE WHEN presence.expires_at > ? AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
               THEN presence.mode ELSE NULL END AS mode,
             CASE WHEN presence.expires_at > ? AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
+              AND COALESCE(profiles.metrics_public, 1) <> 0
+              THEN COALESCE(presence.activity, '') ELSE '' END AS activity,
+            CASE WHEN presence.expires_at > ? AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
               THEN presence.elapsed_seconds ELSE NULL END AS elapsed_seconds,
             CASE WHEN presence.expires_at > ? AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
               THEN presence.updated_at ELSE NULL END AS updated_at,
@@ -439,6 +508,7 @@ export default {
           LEFT JOIN duel_ratings dr ON dr.profile = profiles.id
           ORDER BY profiles.completed DESC, profiles.study_minutes DESC, profiles.nickname LIMIT 51 OFFSET ?
         `).bind(
+          nowPublic, nowPublic,
           nowPublic, nowPublic,
           nowPublic, nowPublic,
           nowPublic, nowPublic,
@@ -472,7 +542,8 @@ export default {
         SELECT profiles.id, profiles.nickname, profiles.avatar, profiles.bio, profiles.school, profiles.major,
           profiles.study_minutes, profiles.break_minutes, profiles.break_count, profiles.last_break_at,
           profiles.completed, profiles.attempts, profiles.accuracy,
-          presence.mode AS pres_mode, presence.elapsed_seconds AS pres_elapsed_seconds,
+          profiles.metrics_public, profiles.metrics_json,
+          presence.mode AS pres_mode, presence.activity AS pres_activity, presence.elapsed_seconds AS pres_elapsed_seconds,
           presence.updated_at AS pres_updated_at, presence.expires_at AS pres_expires_at,
           presence.break_ends_at AS pres_break_ends_at,
           MAX(
@@ -629,7 +700,8 @@ export default {
             SELECT profiles.id, profiles.nickname, profiles.avatar, profiles.bio, profiles.school, profiles.major,
               profiles.study_minutes, profiles.break_minutes, profiles.break_count, profiles.last_break_at,
               profiles.completed, profiles.attempts, profiles.accuracy,
-              presence.mode AS pres_mode, presence.elapsed_seconds AS pres_elapsed_seconds,
+              profiles.metrics_public, profiles.metrics_json,
+              presence.mode AS pres_mode, presence.activity AS pres_activity, presence.elapsed_seconds AS pres_elapsed_seconds,
               presence.updated_at AS pres_updated_at, presence.expires_at AS pres_expires_at,
               presence.break_ends_at AS pres_break_ends_at,
               MAX(
@@ -646,7 +718,8 @@ export default {
             SELECT profiles.id, profiles.nickname, profiles.avatar, profiles.bio, profiles.school, profiles.major,
               profiles.study_minutes, profiles.break_minutes, profiles.break_count, profiles.last_break_at,
               profiles.completed, profiles.attempts, profiles.accuracy,
-              presence.mode AS pres_mode, presence.elapsed_seconds AS pres_elapsed_seconds,
+              profiles.metrics_public, profiles.metrics_json,
+              presence.mode AS pres_mode, presence.activity AS pres_activity, presence.elapsed_seconds AS pres_elapsed_seconds,
               presence.updated_at AS pres_updated_at, presence.expires_at AS pres_expires_at,
               presence.break_ends_at AS pres_break_ends_at,
               MAX(
@@ -709,6 +782,9 @@ export default {
           SELECT p.id, p.nickname, p.avatar, p.school, p.major,
             CASE WHEN pr.expires_at > ? AND (pr.mode <> 'break' OR pr.break_ends_at > ?)
               THEN pr.mode ELSE NULL END AS mode,
+            CASE WHEN pr.expires_at > ? AND (pr.mode <> 'break' OR pr.break_ends_at > ?)
+              AND COALESCE(p.metrics_public, 1) <> 0
+              THEN COALESCE(pr.activity, '') ELSE '' END AS activity,
             CASE WHEN pr.expires_at > ? AND pr.mode = 'break' AND pr.break_ends_at > ?
               THEN pr.break_ends_at ELSE 0 END AS break_ends_at,
             MAX(
@@ -726,7 +802,7 @@ export default {
             last_active_at DESC,
             p.nickname ASC
           LIMIT 120
-        `).bind(now, now, now, now, me.id, me.id, me.id, now).all(),
+        `).bind(now, now, now, now, now, now, me.id, me.id, me.id, now).all(),
         msgQuery,
         db.prepare(`
           SELECT d.id, d.challenger, d.target, d.subject, d.note, d.status, d.room_code AS roomCode,
@@ -860,6 +936,11 @@ export default {
         let nextNewsletter = Number(me.newsletter_opt_in || 0);
         let nextNewsletterAt = Number(me.newsletter_opt_in_at || 0);
         let nextEmail = me.contact_email || '';
+        let nextMetricsPublic = me.metrics_public === 0 ? 0 : 1;
+
+        if (Object.prototype.hasOwnProperty.call(data, 'metricsPublic')) {
+          nextMetricsPublic = data.metricsPublic ? 1 : 0;
+        }
 
         if (Object.prototype.hasOwnProperty.call(data, 'secondaryLanguage')) {
           nextSecLang = cleanSecondaryLanguage(data.secondaryLanguage);
@@ -931,9 +1012,9 @@ export default {
           await db.prepare(`
             UPDATE profiles
             SET nickname = ?, avatar = ?, bio = ?, nickname_changed_at = ?,
-                secondary_language = ?, school = ?, major = ?, canvas_origin = ?, newsletter_opt_in = ?, newsletter_opt_in_at = ?, contact_email = ?
+                secondary_language = ?, school = ?, major = ?, canvas_origin = ?, newsletter_opt_in = ?, newsletter_opt_in_at = ?, contact_email = ?, metrics_public = ?
             WHERE id = ?
-          `).bind(nextNickname, nextAvatar, nextBio, nextChangedAt, nextSecLang, nextSchool, nextMajor, nextCanvasOrigin, nextNewsletter, nextNewsletterAt, nextEmail, me.id).run();
+          `).bind(nextNickname, nextAvatar, nextBio, nextChangedAt, nextSecLang, nextSchool, nextMajor, nextCanvasOrigin, nextNewsletter, nextNewsletterAt, nextEmail, nextMetricsPublic, me.id).run();
         } catch {
           return reply({ error: 'That nickname is taken.' }, 409);
         }
@@ -951,6 +1032,7 @@ export default {
           newsletter_opt_in: nextNewsletter,
           newsletter_opt_in_at: nextNewsletterAt,
           contact_email: nextEmail,
+          metrics_public: nextMetricsPublic,
         };
         return reply({ ok: true, profile: profileSummary(updated, isAdmin, now) });
       }
@@ -961,13 +1043,15 @@ export default {
         || !boundedInt(data.remaining, 1800) || (data.mode === 'break' && !data.remaining)) {
         return reply({ error: 'Invalid timer state.' }, 400);
       }
+      const activity = data.mode === 'idle' ? '' : cleanActivityLabel(data.activity || '');
       await db.prepare(`
-        INSERT INTO presence(profile, mode, elapsed_seconds, updated_at, expires_at, break_ends_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO presence(profile, mode, elapsed_seconds, updated_at, expires_at, break_ends_at, activity)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(profile) DO UPDATE SET mode = excluded.mode, elapsed_seconds = excluded.elapsed_seconds,
-          updated_at = excluded.updated_at, expires_at = excluded.expires_at, break_ends_at = excluded.break_ends_at
+          updated_at = excluded.updated_at, expires_at = excluded.expires_at, break_ends_at = excluded.break_ends_at,
+          activity = excluded.activity
       `).bind(me.id, data.mode, data.elapsed, now, data.mode === 'idle' ? now : now + 115_000,
-        data.mode === 'break' ? now + data.remaining * 1000 : 0).run();
+        data.mode === 'break' ? now + data.remaining * 1000 : 0, activity).run();
       return reply({ ok: true });
     }
 
@@ -983,6 +1067,9 @@ export default {
           CASE WHEN presence.expires_at > ? AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
             THEN presence.mode ELSE NULL END AS mode,
           CASE WHEN presence.expires_at > ? AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
+            AND (COALESCE(profiles.metrics_public, 1) <> 0 OR profiles.id = ?)
+            THEN COALESCE(presence.activity, '') ELSE '' END AS activity,
+          CASE WHEN presence.expires_at > ? AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
             THEN presence.elapsed_seconds ELSE NULL END AS elapsed_seconds,
           CASE WHEN presence.expires_at > ? AND (presence.mode <> 'break' OR presence.break_ends_at > ?)
             THEN presence.updated_at ELSE NULL END AS updated_at,
@@ -997,7 +1084,7 @@ export default {
         LEFT JOIN presence ON presence.profile = profiles.id
         LEFT JOIN duel_ratings dr ON dr.profile = profiles.id
         ORDER BY profiles.completed DESC, profiles.study_minutes DESC, profiles.nickname LIMIT 51 OFFSET ?
-      `).bind(now, now, now, now, now, now, now, now, offset).all();
+      `).bind(now, now, now, now, me.id, now, now, now, now, now, now, offset).all();
       const contacts = await db.prepare(`
         SELECT id, nickname, avatar FROM profiles WHERE id <> ?
         AND NOT EXISTS (SELECT 1 FROM blocks WHERE (owner = ? AND blocked = profiles.id)
@@ -1148,16 +1235,28 @@ export default {
         || !boundedInt(lastBreakAt, now + 300_000)) {
         return reply({ error: 'Invalid study totals.' }, 400);
       }
+      const metricsJson = data.metrics !== undefined ? cleanMetricsSnapshot(data.metrics) : null;
       await db.prepare(`
         UPDATE profiles SET study_minutes = ?, completed = ?, attempts = ?, accuracy = ? WHERE id = ? AND attempts <= ?
       `).bind(data.minutes, data.completed, data.attempts, data.accuracy, me.id, data.attempts).run();
-      await db.prepare(`
-        UPDATE profiles
-        SET break_minutes = MAX(break_minutes, ?),
-            break_count = MAX(break_count, ?),
-            last_break_at = MAX(last_break_at, ?)
-        WHERE id = ?
-      `).bind(breakMinutes, breakCount, lastBreakAt, me.id).run();
+      if (metricsJson !== null) {
+        await db.prepare(`
+          UPDATE profiles
+          SET break_minutes = MAX(break_minutes, ?),
+              break_count = MAX(break_count, ?),
+              last_break_at = MAX(last_break_at, ?),
+              metrics_json = ?
+          WHERE id = ?
+        `).bind(breakMinutes, breakCount, lastBreakAt, metricsJson, me.id).run();
+      } else {
+        await db.prepare(`
+          UPDATE profiles
+          SET break_minutes = MAX(break_minutes, ?),
+              break_count = MAX(break_count, ?),
+              last_break_at = MAX(last_break_at, ?)
+          WHERE id = ?
+        `).bind(breakMinutes, breakCount, lastBreakAt, me.id).run();
+      }
       return reply({ ok: true });
     }
 

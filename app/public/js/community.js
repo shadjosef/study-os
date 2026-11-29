@@ -1145,7 +1145,8 @@ window.StudyCommunity = (() => {
 
   function syncPresence(status = timerStatus()) {
     if (!api || !token || window.StudyUI?.devMode?.isActive?.()) return Promise.resolve();
-    const marker = status.mode + (status.breakEndsAt || '');
+    const activity = status.mode === 'idle' ? '' : String(window.StudyApp?.currentStudyActivity?.() || '').slice(0, 60);
+    const marker = `${status.mode}|${status.breakEndsAt || ''}|${activity}`;
     if (marker === lastPresence && (status.mode === 'idle' || Date.now() - lastPresenceAt < 60_000)) {
       return presenceSync;
     }
@@ -1155,7 +1156,8 @@ window.StudyCommunity = (() => {
     presenceSync = presenceSync.catch(() => {}).then(() => {
       if (token !== key) return;
       const { mode, remaining, elapsed } = timerStatus();
-      return request('/presence', { mode, remaining, elapsed }, key);
+      const act = mode === 'idle' ? '' : String(window.StudyApp?.currentStudyActivity?.() || '').slice(0, 60);
+      return request('/presence', { mode, remaining, elapsed, activity: act }, key);
     }).catch((error) => {
       if (token === key && lastPresence === marker) lastPresence = '';
       throw error;
@@ -2383,6 +2385,13 @@ window.StudyCommunity = (() => {
           <label class="field-label" data-profile-newsletter-email ${profile.newsletterOptIn && !profile.contactEmailHint ? '' : 'hidden'}>Email for monthly digest
             <input name="contactEmail" type="email" placeholder="you@example.com" autocomplete="email" ${profile.newsletterOptIn && !profile.contactEmailHint ? '' : 'disabled'}>
           </label>
+          <label class="auth-check-row" style="margin:6px 0">
+            <input type="checkbox" name="metricsPublic" ${profile.metricsPublic !== false ? 'checked' : ''}>
+            <span>
+              <strong>Public study metrics &amp; live subject</strong>
+              <small class="muted">Let classmates see your streak, 14-day hours, course progress, and what subject you're currently studying. Uncheck anytime to hide.</small>
+            </span>
+          </label>
           <div class="row-actions">
             <button type="submit" class="primary-btn">Save profile</button>
           </div>
@@ -2463,6 +2472,7 @@ window.StudyCommunity = (() => {
           canvasOrigin,
           secondaryLanguage: String(form.elements.secondaryLanguage?.value || ''),
           newsletterOptIn: Boolean(form.elements.newsletterOptIn?.checked),
+          metricsPublic: Boolean(form.elements.metricsPublic?.checked),
         };
         const rawEmail = String(form.elements.contactEmail?.value || '').trim();
         if (payload.newsletterOptIn && rawEmail) payload.contactEmail = rawEmail;
@@ -3593,7 +3603,8 @@ window.StudyCommunity = (() => {
       const baseElapsed = Number(row.elapsed_seconds) || 0;
       const updatedAt = Number(row.updated_at || now);
       const elapsed = clockSec(Math.min(4500, baseElapsed + Math.max(0, Math.floor((now - updatedAt) / 1000))));
-      return `<span class="lb-status lb-status-live" data-presence-mode="working" data-presence-elapsed="${baseElapsed}" data-presence-updated="${updatedAt}"><i aria-hidden="true"></i><span class="lb-status-txt">Studying · ${esc(elapsed)}</span></span>`;
+      const act = String(row.activity || '').trim();
+      return `<div class="lb-status-stack"><span class="lb-status lb-status-live" data-presence-mode="working" data-presence-elapsed="${baseElapsed}" data-presence-updated="${updatedAt}"${act ? ` title="Currently studying: ${esc(act)}"` : ''}><i aria-hidden="true"></i><span class="lb-status-txt">Studying · ${esc(elapsed)}</span></span>${act ? `<small class="lb-activity-sub" title="${esc(act)}">${esc(act)}</small>` : ''}</div>`;
     }
     if (row.mode === 'paused') {
       return `<span class="lb-status lb-status-paused" data-presence-mode="paused"><i aria-hidden="true"></i><span class="lb-status-txt">Paused · ${esc(clockSec(Number(row.elapsed_seconds) || 0))}</span></span>`;
@@ -3910,6 +3921,59 @@ window.StudyCommunity = (() => {
         : '';
 
       const isSelf = Boolean(m.isMe || (currentProfile?.id && m.id && m.id === currentProfile.id));
+      const metricsPublic = m.metricsPublic !== false;
+      const mt = m.metrics && typeof m.metrics === 'object' ? m.metrics : null;
+      const sparkHtml = mt && Array.isArray(mt.dailyHours) && mt.dailyHours.length
+        ? (() => {
+            const maxH = Math.max(0.5, ...mt.dailyHours.map((d) => Number(d.h) || 0));
+            return `<div class="mp-spark-wrap">
+              <div class="mp-spark-head"><span>Last 14 days</span><small class="muted">Peak ${maxH.toFixed(1)}h/day</small></div>
+              <div class="mp-spark-bars" aria-label="14-day study hours">
+                ${mt.dailyHours.map((d) => {
+                  const h = Number(d.h) || 0;
+                  const pct = h > 0 ? Math.max(10, Math.round((h / maxH) * 100)) : 4;
+                  return `<span class="mp-spark-col" title="${esc(d.d)}: ${h.toFixed(1)}h"><i class="${h > 0 ? 'has-val' : ''}" style="height:${pct}%"></i></span>`;
+                }).join('')}
+              </div>
+            </div>`;
+          })()
+        : '';
+      const coursesHtml = mt && Array.isArray(mt.courses) && mt.courses.length
+        ? `<div class="mp-courses-list">
+            ${mt.courses.slice(0, 5).map((c) => {
+              const pct = c.total > 0 ? Math.min(100, Math.round((c.done / c.total) * 100)) : 0;
+              const hrsC = ((Number(c.min) || 0) / 60).toFixed(1);
+              return `<div class="mp-course-row">
+                <div class="mp-course-top">
+                  <span><strong>${esc(c.code || c.title)}</strong>${c.code && c.title ? ` <small class="muted">${esc(c.title)}</small>` : ''}</span>
+                  <small class="muted">${c.done}/${c.total || '—'} · ${hrsC}h${c.acc ? ` · ${c.acc}%` : ''}</small>
+                </div>
+                <div class="mp-course-bar"><i style="width:${pct}%"></i></div>
+              </div>`;
+            }).join('')}
+          </div>`
+        : '';
+      const metricsSectionHtml = !loading
+        ? (!metricsPublic && !isSelf)
+          ? '<p class="muted mp-private-note">🔒 Detailed study metrics &amp; live subject are hidden by this member.</p>'
+          : mt
+            ? `<div class="mp-section mp-metrics-section">
+                <div class="mp-section-head">
+                  <span class="mp-section-title" style="margin:0">Study Metrics${!metricsPublic && isSelf ? ' (Hidden from others)' : ''}</span>
+                  ${isSelf ? `<button type="button" class="mini-tool-btn" id="mp-toggle-metrics-public">${metricsPublic ? '🌐 Public' : '🔒 Hidden'}</button>` : ''}
+                </div>
+                <div class="mp-metric-pills">
+                  <span>🔥 <b>${Number(mt.streakDays) || 0}d</b> streak</span>
+                  <span>⚡ <b>${Number(mt.last7Upi || mt.upi) || 0}</b> UPI</span>
+                  <span>⏱️ <b>${Number(mt.last7Hours || 0).toFixed(1)}h</b> / 7d</span>
+                  <span>🎯 <b>${Number(mt.beatAiRate) || 0}%</b> Beat AI</span>
+                </div>
+                ${sparkHtml}
+                ${coursesHtml}
+              </div>`
+            : (isSelf ? `<div class="mp-section-head" style="margin-top:12px"><span class="muted" style="font-size:12px">Study metrics sync automatically when you practice.</span><button type="button" class="mini-tool-btn" id="mp-toggle-metrics-public">${metricsPublic ? '🌐 Public' : '🔒 Hidden'}</button></div>` : '')
+        : '';
+
       const footerHtml = signedIn && !isSelf && m.id
         ? `<div class="mp-actions">
             <button type="button" class="primary-btn" id="mp-act-duel">⚔️ Challenge to Duel</button>
@@ -3967,12 +4031,27 @@ window.StudyCommunity = (() => {
             <span>${avgBreak ? `Avg ${avgBreak}m` : 'No breaks logged'}</span>
           </div>
         </div>
+        ${metricsSectionHtml}
         ${h2hHtml}
         ${recentDuelsHtml}
         ${setsHtml}
         ${footerHtml}`;
 
       dlg.querySelector('.mp-close-btn')?.addEventListener('click', () => dlg.close());
+      dlg.querySelector('#mp-toggle-metrics-public')?.addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget;
+        const nextPublic = !metricsPublic;
+        btn.disabled = true;
+        try {
+          const updated = await request('/profile', { metricsPublic: nextPublic });
+          if (updated?.profile && currentProfile) currentProfile = { ...currentProfile, ...updated.profile };
+          toast(nextPublic ? 'Study metrics & live subject are now public.' : 'Study metrics & live subject hidden from others.');
+          renderBody({ ...m, metricsPublic: nextPublic }, nowTs, false);
+        } catch (err) {
+          toast(err?.message || 'Could not update privacy setting.');
+          btn.disabled = false;
+        }
+      });
       dlg.querySelector('#mp-act-duel')?.addEventListener('click', () => {
         dlg.close();
         window.StudyDuels?.openChallengeModal?.({ id: m.id, nickname: m.nickname });
