@@ -7,6 +7,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 const distDir = path.resolve(process.argv[2] || 'dist');
@@ -102,7 +103,7 @@ try {
   const consoleErrors = [];
   const localFailures = [];
 
-  async function mockExternalWorker(targetContext) {
+  async function mockExternalWorker(targetContext, responses = {}) {
     // Prevent local E2E runs on 127.0.0.1 from hitting the live production Worker
     // (whose strict CORS allowlist intentionally rejects ephemeral localhost origins).
     await targetContext.route('https://*.workers.dev/**', async (route) => {
@@ -115,6 +116,7 @@ try {
       } else if (reqUrl.pathname === '/auth/config') {
         body = { googleClientId: '', turnstileSiteKey: '', openSignup: false };
       }
+      body = responses[reqUrl.pathname]?.(route.request()) ?? body;
       await route.fulfill({
         status: 200,
         contentType: 'application/json; charset=utf-8',
@@ -169,6 +171,61 @@ try {
     await examContext.close();
   }
   console.log('  PASS: Shared E23F exam (preview starts the full timed paper)');
+
+  const examInviteSearch = 'play=acct-2527&coll=E23F&style=blind&signin=1';
+  const testInvite = 'class-test-2026';
+  const inviteProof = createHash('sha256').update(testInvite).digest('hex');
+  for (const method of ['signup', 'oauth']) {
+    const authContext = await browser.newContext();
+    try {
+      let submittedProof = '';
+      const completeSignup = (request) => {
+        submittedProof = request.postDataJSON().proof;
+        return { token: 'soc1_mock_exam_user', nickname: 'Exam Student' };
+      };
+      await mockExternalWorker(authContext, {
+        '/join': completeSignup,
+        '/auth/github': () => ({ needsJoin: true, ticket: 'mock-ticket', suggestedName: 'Exam Student' }),
+        '/auth/oauth/complete': completeSignup,
+        '/profile': () => ({ nickname: 'Exam Student' }),
+      });
+      const authPage = await authContext.newPage();
+      attachErrorTrackers(authPage);
+      if (method === 'oauth') {
+        await authPage.addInitScript(({ returnSearch, code }) => {
+          sessionStorage.setItem('study-os-pending-access-code', code);
+          sessionStorage.setItem('study-os-oauth-flow-v1', JSON.stringify({
+            provider: 'github', mode: 'login', state: 'test-state', verifier: 'test-verifier',
+            redirectUri: `${location.origin}/`, returnSearch, createdAt: Date.now(),
+          }));
+        }, { returnSearch: examInviteSearch, code: testInvite });
+        await authPage.goto(`${baseUrl}/?code=oauth-response&state=test-state`, { waitUntil: 'domcontentloaded' });
+        await authPage.click('#community-google-complete-form button[type="submit"]');
+      } else {
+        await authPage.goto(`${baseUrl}/?${examInviteSearch}&code=${testInvite}`, { waitUntil: 'domcontentloaded' });
+        await authPage.waitForSelector('#profile-gate[open] .auth-pass-ready-pill');
+        const prefilled = await authPage.locator('#community-top-code').inputValue();
+        assert(prefilled === testInvite, `Expected the class code to be prefilled, got: ${prefilled}`);
+        assert(!new URL(authPage.url()).searchParams.has('code'), 'Class code must be removed from the address bar');
+        await authPage.click('#community-start-signup');
+        await authPage.fill('#community-join input[name="nickname"]', 'Exam Student');
+        await authPage.click('#auth-join-next');
+        await authPage.locator('#community-join input[name="schoolInput"]').press('Escape');
+        await authPage.click('#auth-join-submit');
+      }
+      await authPage.waitForSelector('#shared-playlist-dialog[open] #pl-start-solo', { timeout: 10_000 });
+      const title = await authPage.locator('#shared-playlist-title').textContent();
+      assert(title?.includes('Autumn 2023 Official Exam'), `Expected E23F after ${method}, got: ${title}`);
+      assert(submittedProof === inviteProof, `Expected signup to use the invite code after ${method}`);
+      await authPage.click('#pl-start-solo');
+      await authPage.waitForSelector('#runner-header:not([hidden])', { timeout: 5_000 });
+      const position = (await authPage.locator('#run-header-index').textContent())?.trim();
+      assert(position === 'Question 1 of 14', `Expected the full exam after ${method}, got: ${position}`);
+    } finally {
+      await authContext.close();
+    }
+  }
+  console.log('  PASS: E23F invite (prefilled code and exam destination after signup and OAuth)');
 
   // 2. `/wiseflow-practice.html` — interactive BI WISEflow FLOWmulti mini-tryout
   await page.goto(`${baseUrl}/wiseflow-practice.html`, { waitUntil: 'domcontentloaded' });

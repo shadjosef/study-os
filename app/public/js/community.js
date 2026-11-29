@@ -870,6 +870,8 @@ window.StudyCommunity = (() => {
     const verifier = toBase64Url(crypto.getRandomValues(new Uint8Array(48)));
     const challenge = await sha256Base64Url(verifier);
     const redirectUri = currentOAuthRedirectUri();
+    const returnParams = new URLSearchParams(window.location.search);
+    ['code', 'pass', 'invite'].forEach((key) => returnParams.delete(key));
     try {
       sessionStorage.setItem(oauthFlowKey, JSON.stringify({
         provider,
@@ -877,6 +879,7 @@ window.StudyCommunity = (() => {
         state,
         verifier,
         redirectUri,
+        returnSearch: mode === 'login' && returnParams.get('signin') === '1' ? returnParams.toString() : '',
         createdAt: Date.now(),
       }));
     } catch {
@@ -936,6 +939,11 @@ window.StudyCommunity = (() => {
     if (!validProvider || !fresh || flow.state !== state) {
       toast('Sign-in session expired. Please try again.');
       return { handled: true, error: 'expired' };
+    }
+
+    if (flow.returnSearch) {
+      const returnSearch = new URLSearchParams(flow.returnSearch).toString();
+      try { window.history.replaceState({}, '', `${window.location.pathname}?${returnSearch}${window.location.hash}`); } catch {}
     }
 
     const provName = providerDisplayName(flow.provider);

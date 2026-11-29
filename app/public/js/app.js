@@ -12019,10 +12019,14 @@ window.StudyApp = (() => {
       impFile.value = '';
     });
 
-    let oauthReturn = null;
+    let params;
+    let sharedExamSignIn = false;
     try {
       await window.StudyLocalSources?.init?.();
-      oauthReturn = await window.StudyCommunity?.handleOAuthCallback?.();
+      const oauthReturn = await window.StudyCommunity?.handleOAuthCallback?.();
+      params = new URLSearchParams(window.location.search);
+      sharedExamSignIn = isStaticWeb && window.StudyCommunity?.enabled
+        && params.get('signin') === '1' && Boolean(params.get('play')?.trim() && params.get('coll')?.trim());
       const signedIn = await window.StudyCommunity.requireProfile({ allowDemo: true, silent: true });
       if (signedIn) {
         await window.StudyRooms.restore();
@@ -12038,11 +12042,11 @@ window.StudyApp = (() => {
       if (isStaticWeb) renderCourseDirectory();
       if (signedIn) {
         syncCloudProgress().catch(() => {});
-        if (isStaticWeb && !members.isUnlocked()) maybePromptFirstLoginBiSync();
+        if (isStaticWeb && !sharedExamSignIn && !members.isUnlocked()) maybePromptFirstLoginBiSync();
       }
       await window.StudySets.activateDraft();
       bindMemberAccess();
-      if (oauthReturn?.needsJoin) {
+      if (oauthReturn?.needsJoin && !sharedExamSignIn) {
         window.StudyCommunity?.resumePendingOAuthJoin?.().catch(() => {});
       } else if (oauthReturn?.linked) {
         window.StudyCommunity?.openSecuritySheet?.().catch(() => {});
@@ -12056,7 +12060,6 @@ window.StudyApp = (() => {
 
     // Handle deep links (`?course=exc3430-accounting&origin=official_only&diff=2&sort=exam_relevance&code=BI2026`,
     // `?view=exams|references|schedule|community`, `?join_room=CODE`, or `?autostart_event=...`)
-    const params = new URLSearchParams(window.location.search);
     const joinRoomCode = (params.get('join_room') || '').trim().toUpperCase();
     const qAccessCode = (params.get('code') || params.get('pass') || params.get('invite') || '').trim().slice(0, 120);
     const autoEvent = params.get('autostart_event');
@@ -12148,8 +12151,18 @@ window.StudyApp = (() => {
     }
 
     if (sharedPlaylistSpec) {
+      if (sharedExamSignIn) {
+        await navigate('exams', { focusCourseId: sharedPlaylistSpec.courseId, fromBoot: true });
+        if (!window.StudyCommunity.isSignedIn()) {
+          const signedIn = await window.StudyCommunity.requireProfile({
+            forcePrompt: true,
+            prefillCode: qAccessCode,
+          });
+          if (!signedIn) return;
+        }
+      }
       window.history.replaceState({}, '', window.location.pathname);
-      await navigate('home');
+      if (!sharedExamSignIn) await navigate('home');
       await openSharedPlaylistPrompt(sharedPlaylistSpec);
       return;
     }
