@@ -12425,24 +12425,13 @@ window.StudyApp = (() => {
         </div>
         <div class="playbook-body">
           ${biSyncWalkthroughHtml()}
-          <article class="playbook-card">
-            <div class="row-between" style="margin:0 0 6px;gap:8px">
-              <h3 style="margin:0;font-size:15px">1. Install Study-OS Sync extension</h3>
-              <span class="badge live">v1.7.2 · Multi-School</span>
-            </div>
-            <p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.45">
-              Works in Chrome, Brave, Edge, and Vivaldi. Pulls <b>Canvas LMS</b> courses &amp; deadlines (any <code>*.instructure.com</code> or Norwegian Canvas), <b>TimeEdit / TP</b> timetables, and <b>Ed Discussion</b> in 1 click — and auto-refreshes quietly when you open a signed-in tab.
-            </p>
-            <div class="row-actions">
-              <a class="primary-btn" href="./downloads/study-os-sync-extension.zip" download="study-os-sync-extension.zip">Download Extension (.zip)</a>
-              <a class="ghost-btn" href="https://github.com/shadjosef/study-os/blob/main/docs/canvas-browser-sync.md" target="_blank" rel="noopener">Install steps ↗</a>
-            </div>
-            <small class="muted" style="display:block;margin-top:8px">Unzip → open <code>chrome://extensions</code> → turn on <b>Developer mode</b> → <b>Load unpacked</b> (Chrome Web Store approval in review — seamless 1-click install soon!).</small>
-          </article>
+          <div class="row-actions">
+            <a class="primary-btn" href="https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih" target="_blank" rel="noopener">Add Chrome extension</a>
+          </div>
 
           <article class="playbook-card">
             <div class="row-between" style="margin:0 0 6px;gap:8px">
-              <h3 style="margin:0;font-size:15px">2. Pair once with a 6-char code</h3>
+              <h3 style="margin:0;font-size:15px">Pair once with a 6-char code</h3>
               ${signedIn ? '<span class="badge live">Signed in</span>' : '<span class="badge gold">Sign in needed</span>'}
             </div>
             <p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.45">
@@ -12465,7 +12454,7 @@ window.StudyApp = (() => {
 
           <article class="playbook-card">
             <div class="row-between" style="margin:0 0 6px;gap:8px;flex-wrap:wrap">
-              <h3 style="margin:0;font-size:15px">3. Open your school's Canvas tab &amp; click Sync</h3>
+              <h3 style="margin:0;font-size:15px">Open your school's Canvas tab &amp; click Sync</h3>
               <span class="badge ${syncedCourses || hasTe ? 'live' : ''}">${syncedCourses ? `${schoolInfo.shortSchool ? `${esc(schoolInfo.shortSchool)} · ` : ''}${syncedCourses} courses · ${syncedDeadlines} deadlines` : hasTe ? 'Timetable active' : 'Ready'}</span>
             </div>
             <div class="sync-school-bar">
@@ -12503,7 +12492,7 @@ window.StudyApp = (() => {
 
           <article class="playbook-card" id="bi-materials-card">
             <div class="row-between" style="margin:0 0 6px;gap:8px;flex-wrap:wrap">
-              <h3 style="margin:0;font-size:15px">4. Drop textbooks &amp; course PDFs to unlock Study-OS pages</h3>
+              <h3 style="margin:0;font-size:15px">Drop textbooks &amp; course PDFs to unlock Study-OS pages</h3>
               <span class="badge good">${window.StudyLocalSources?.list?.().length ? `${window.StudyLocalSources.list().length} local PDF${window.StudyLocalSources.list().length === 1 ? '' : 's'}` : 'Up to 260 MB/file local'}${signedIn ? ` · Cloud ${esc(usedLabel)}` : ''}</span>
             </div>
             <p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.45">

@@ -763,6 +763,8 @@ def _apply_static_a11y_landmarks(out_dir: Path) -> None:
 
 def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str = "https://studyos.no") -> list[str]:
     """Generate indexable static Oslo, multi-university & per-course HTML pages, GEO Markdown mirrors, and sitemap.xml."""
+    from seo_pages import CHROME_WEB_STORE_URL, COMPARE_FAQS, GPA_FAQS, UNIVERSITIES, generate_growth_seo_pages
+
     base = base_url.rstrip("/")
     catalog = bootstrap.get("catalog") or []
     references = bootstrap.get("references") or []
@@ -2017,7 +2019,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
                 "applicationCategory": "BrowserApplication",
                 "operatingSystem": "Chrome, Brave, Edge, Vivaldi",
                 "url": f"{base}/bi-canvas-timeedit-sync.html",
-                "downloadUrl": f"{base}/downloads/study-os-sync-extension.zip",
+                "installUrl": CHROME_WEB_STORE_URL,
                 "softwareVersion": ext_version,
                 "isAccessibleForFree": True,
                 "offers": {"@type": "Offer", "price": "0", "priceCurrency": "NOK"},
@@ -2104,7 +2106,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         </p>
         <div class="seo-cta-row">
           <a class="primary-btn btn-lg" href="./">Open Study-OS → Sync Canvas</a>
-          <a class="ghost-btn btn-lg" href="./downloads/study-os-sync-extension.zip" download>Download Extension ZIP (v{escape(ext_version)})</a>
+          <a class="ghost-btn btn-lg" href="{CHROME_WEB_STORE_URL}" target="_blank" rel="noopener">Add Chrome extension</a>
           <a class="ghost-btn btn-lg" href="./?view=schedule" rel="nofollow">Schedule Studio</a>
         </div>
       </article>
@@ -2400,7 +2402,6 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     sitemap_urls.append((f"{base}/notes.html", "0.8", "weekly"))
 
     # 6B. Multi-University Hubs (`/universities.html`, `/uni/*.html`), GPA Calculator (`/gpa-calculator.html`), and Comparison (`/compare.html`)
-    from seo_pages import COMPARE_FAQS, GPA_FAQS, UNIVERSITIES, generate_growth_seo_pages
     growth_entries = generate_growth_seo_pages(
         out_dir=out_dir,
         base=base,

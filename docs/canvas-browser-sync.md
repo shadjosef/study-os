@@ -3,10 +3,7 @@
 One lightweight in-house Chrome extension syncs your **BI Canvas** courses & personal deadlines, **BI TimeEdit** timetable, and **Ed Discussion** courses directly to your **studyos.no** account — with zero token copying and zero local Python server required.
 
 ## Install once (30 seconds)
-1. Download or clone the `canvas-sync-extension/` folder from this repository.
-2. Open Chrome → go to `chrome://extensions` → toggle **Developer mode** ON.
-3. Click **Load unpacked** and select the `canvas-sync-extension` folder.
-4. Pin **Study-OS Sync** to your Chrome toolbar.
+[Add Study-OS Sync from the Chrome Web Store](https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih). You can pin it to your Chrome toolbar for easy access.
 
 ## Pair once with studyos.no
 1. Sign in at **https://studyos.no/** (with Google, Passkey, or nickname).

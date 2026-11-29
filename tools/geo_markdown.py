@@ -15,6 +15,8 @@ import re
 from typing import Any
 from urllib.parse import quote
 
+from seo_pages import CHROME_WEB_STORE_URL
+
 
 # Authentic BI Norwegian Business School equivalent & historical exam course codes
 BI_NO_EQUIVALENT_CODES: dict[str, str] = {
@@ -381,7 +383,7 @@ Mange norske økonomi-, finans-, matte- og programmeringsemner deler samme kjern
 
 > **Quick summary:** **Study-OS Sync v{ext_version}** is a free Manifest V3 Chrome/Brave/Edge/Vivaldi extension that syncs active **Canvas LMS** courses, syllabus modules, and assignment deadlines together with **TimeEdit / Norwegian TP** lecture timetables and **Ed Discussion** into [studyos.no]({base}/) in 1 click — with zero school passwords, zero OAuth IT approval, and zero cookie copying.
 
-{_meta_block(canonical=f"{base}/bi-canvas-timeedit-sync.html", md_url=f"{base}/bi-canvas-timeedit-sync.md", lang="en, nb-NO", updated=today_iso, extra=[("Extension version", f"{ext_version} (Manifest V3)"), ("Supported browsers", "Chrome, Brave, Edge, Vivaldi"), ("Direct ZIP download", f"{base}/downloads/study-os-sync-extension.zip")])}
+{_meta_block(canonical=f"{base}/bi-canvas-timeedit-sync.html", md_url=f"{base}/bi-canvas-timeedit-sync.md", lang="en, nb-NO", updated=today_iso, extra=[("Extension version", f"{ext_version} (Manifest V3)"), ("Supported browsers", "Chrome, Brave, Edge, Vivaldi"), ("Chrome Web Store", CHROME_WEB_STORE_URL)])}
 
 ## Supported LMS & Timetable Hosts
 
@@ -394,7 +396,7 @@ Mange norske økonomi-, finans-, matte- og programmeringsemner deler samme kjern
 
 ## 4-Step Setup (Takes ~30 Seconds)
 
-1. **Install Study-OS Sync v{ext_version}** in Chrome, Brave, Edge, or Vivaldi ([download ZIP]({base}/downloads/study-os-sync-extension.zip)).
+1. [**Add Chrome extension**]({CHROME_WEB_STORE_URL}).
 2. **Generate a 6-character pairing code** inside [studyos.no]({base}/) → **Sync Canvas** and paste it once in the extension popup.
 3. **Keep your signed-in school tabs open** (Canvas, TimeEdit / TP, and optionally Ed Discussion) and click **Sync** once.
 4. **Attach personal PDFs locally (optional):** Drop lecture slides, exam papers, or textbooks (up to 260 MB per PDF) into Study-OS for instant split-screen reading — stored strictly in local IndexedDB, never uploaded.
@@ -695,7 +697,7 @@ Nødvendig snitt på gjenstående stp = (Målsnitt * (Nåværende stp + Gjenstå
 {steps_md}
 
 - **Launch Study-OS:** {base}/
-- **Download Sync Extension (v{ext_version}):** {base}/downloads/study-os-sync-extension.zip
+- [**Add Chrome extension**]({CHROME_WEB_STORE_URL})
 - **Norwegian ECTS GPA Calculator:** {base}/gpa-calculator.md
 
 {_fmt_faqs(resolved_uni_faqs, f"## {uni['short']} FAQ / Ofte stilte spørsmål")}

@@ -19,6 +19,9 @@ from pathlib import Path
 from typing import Any
 
 
+CHROME_WEB_STORE_URL = "https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih"
+
+
 UNIVERSITIES: list[dict[str, Any]] = [
     {
         "slug": "uia",
@@ -643,7 +646,7 @@ def generate_growth_seo_pages(
 {lead_first}
       <div class="seo-cta-row">
         <a class="primary-btn btn-lg" href="../">Open Study-OS Workspace →</a>
-        <a class="ghost-btn btn-lg" href="../downloads/study-os-sync-extension.zip" download>Download Sync Extension (v{escape(ext_version)})</a>
+        <a class="ghost-btn btn-lg" href="{CHROME_WEB_STORE_URL}" target="_blank" rel="noopener">Add Chrome extension</a>
         <a class="ghost-btn btn-lg" href="../gpa-calculator.html">Karaktersnitt Kalkulator</a>
       </div>
       <div class="seo-stats">
