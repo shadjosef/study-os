@@ -1,6 +1,7 @@
 const roomCode = /^[A-F0-9]{8}$/;
 const lobbyDuration = 60 * 60_000;
 export const duelDuration = 5 * 60_000;
+export const asyncDuelWindow = 24 * 60 * 60_000;
 const rematchWindow = 15 * 60_000;
 export const ALLOWED_SUBJECTS = new Set(['mixed', 'math', 'accounting', 'economics']);
 const ALLOWED_GROUP_MINS = new Set([25, 50, 75, 120, 180]);
@@ -298,11 +299,17 @@ function parseRoomDeck(raw, mode = 'group') {
     subject: 'mixed',
     durationMin: mode === 'duel' ? 5 : 50,
     isPublic: true,
+    async: false,
+    targetId: '',
+    targetName: '',
     courseId: '',
     courseLabel: '',
     playlist: null,
     questions: [],
     rematchCode: '',
+    playerStarts: {},
+    playerEnds: {},
+    playerFinishedAt: {},
   };
   if (!raw) return fallback;
   try {
@@ -314,8 +321,14 @@ function parseRoomDeck(raw, mode = 'group') {
       return {
         ...fallback,
         ...parsed,
+        async: Boolean(parsed.async),
+        targetId: typeof parsed.targetId === 'string' ? parsed.targetId : '',
+        targetName: typeof parsed.targetName === 'string' ? parsed.targetName : '',
         playlist: parsed.playlist && typeof parsed.playlist === 'object' ? parsed.playlist : null,
         questions: Array.isArray(parsed.questions) ? parsed.questions : [],
+        playerStarts: parsed.playerStarts && typeof parsed.playerStarts === 'object' ? parsed.playerStarts : {},
+        playerEnds: parsed.playerEnds && typeof parsed.playerEnds === 'object' ? parsed.playerEnds : {},
+        playerFinishedAt: parsed.playerFinishedAt && typeof parsed.playerFinishedAt === 'object' ? parsed.playerFinishedAt : {},
       };
     }
   } catch {}
@@ -324,14 +337,14 @@ function parseRoomDeck(raw, mode = 'group') {
 
 const activeRoom = `
   SELECT room.code FROM room_members m JOIN study_rooms room ON room.code = m.code
-  WHERE m.profile = ? AND room.closed_at = 0
+  WHERE m.profile = ? AND m.finished = 0 AND room.closed_at = 0
     AND ((room.starts_at = 0 AND room.created_at > ?) OR room.ends_at > ?)
 `;
 
 export async function runningStudyRoom(db, profile, now) {
   return Boolean(await db.prepare(`
     SELECT 1 FROM room_members m JOIN study_rooms room ON room.code = m.code
-    WHERE m.profile = ? AND room.starts_at > 0 AND room.ends_at > ? AND room.closed_at = 0
+    WHERE m.profile = ? AND m.finished = 0 AND room.starts_at > 0 AND room.ends_at > ? AND room.closed_at = 0
   `).bind(profile, now).first());
 }
 
@@ -371,15 +384,46 @@ async function roomState(db, code, me, now, canUseCommunity, reply) {
     return reply({ error: 'This room has closed.' }, 404);
   }
   const initialMeta = parseRoomDeck(room.deck, room.mode);
+  const isAsyncDuel = room.mode === 'duel' && initialMeta.async;
   const isStudyTogetherPod = room.mode === 'group' && (!initialMeta.isPublic || Boolean(initialMeta.playlist));
-  if (!room.starts_at && !canUseCommunity && !isStudyTogetherPod) {
+  if (!room.starts_at && !canUseCommunity && !isStudyTogetherPod && !isAsyncDuel) {
     return reply({ error: 'Open the lobby on a break or 18:00–22:30 Oslo time.' }, 423);
   }
-  await db.prepare(`
-    UPDATE study_rooms SET closed_at = ?
-    WHERE code = ? AND starts_at > 0 AND closed_at = 0
-    AND (ends_at <= ? OR NOT EXISTS (SELECT 1 FROM room_members WHERE code = ? AND finished = 0))
-  `).bind(now, code, now, code).run();
+
+  if (isAsyncDuel) {
+    // Auto-finish any joined player whose individual 5-minute clock has expired
+    const prePlayers = await membersOf(db, code);
+    let deckDirty = false;
+    for (const p of prePlayers) {
+      const pEnd = Number(initialMeta.playerEnds?.[p.profile] || 0);
+      if (!p.finished && pEnd > 0 && now >= pEnd) {
+        await db.prepare('UPDATE room_members SET finished = 1 WHERE code = ? AND profile = ?').bind(code, p.profile).run();
+        p.finished = 1;
+        if (!initialMeta.playerFinishedAt[p.profile]) {
+          initialMeta.playerFinishedAt[p.profile] = pEnd;
+          deckDirty = true;
+        }
+      }
+    }
+    if (deckDirty) {
+      await db.prepare('UPDATE study_rooms SET deck = ? WHERE code = ?').bind(JSON.stringify(initialMeta), code).run();
+    }
+    const allTwoDone = prePlayers.length >= 2 && prePlayers.every((p) => Boolean(p.finished));
+    if (!room.closed_at && (allTwoDone || room.ends_at <= now)) {
+      await db.prepare('UPDATE study_rooms SET closed_at = ? WHERE code = ? AND closed_at = 0').bind(now, code).run();
+      await db.prepare(`
+        UPDATE duel_invites SET status = 'started', updated_at = ?
+        WHERE room_code = ? AND status IN ('pending', 'accepted')
+      `).bind(now, code).run();
+    }
+  } else {
+    await db.prepare(`
+      UPDATE study_rooms SET closed_at = ?
+      WHERE code = ? AND starts_at > 0 AND closed_at = 0
+      AND (ends_at <= ? OR NOT EXISTS (SELECT 1 FROM room_members WHERE code = ? AND finished = 0))
+    `).bind(now, code, now, code).run();
+  }
+
   const current = await db.prepare('SELECT starts_at, ends_at, closed_at, deck FROM study_rooms WHERE code = ?').bind(code).first();
   const players = await membersOf(db, code);
   const ended = Boolean(current.closed_at);
@@ -393,28 +437,44 @@ async function roomState(db, code, me, now, canUseCommunity, reply) {
   const mine = !questions.length ? [] : (await db.prepare(`
     SELECT question, correct, submitted_value FROM room_answers WHERE code = ? AND profile = ? ORDER BY question
   `).bind(code, me.id).all()).results;
+  const mePlayer = players.find((p) => p.profile === me.id);
+  const myFinished = Boolean(mePlayer?.finished);
+  const waitingOpponent = Boolean(isAsyncDuel && !ended && myFinished);
+  const revealMyReview = Boolean(ended || waitingOpponent);
+  const myEndsAt = isAsyncDuel ? Number(meta.playerEnds?.[me.id] || current.ends_at) : current.ends_at;
+  const phase = ended
+    ? 'finished'
+    : waitingOpponent
+      ? 'waiting_opponent'
+      : current.starts_at ? 'running' : 'lobby';
+
   return reply({
     code,
     mode: room.mode,
     host: room.owner === me.id,
+    isAsync: isAsyncDuel,
     now,
-    phase: ended ? 'finished' : current.starts_at ? 'running' : 'lobby',
-    endsAt: current.ends_at,
+    phase,
+    endsAt: myEndsAt,
+    challengeExpiresAt: current.ends_at,
     closedAt: current.closed_at || 0,
     subject: meta.subject || 'mixed',
     subjectLabel: SUBJECT_LABELS[meta.subject] || SUBJECT_LABELS.mixed,
     durationMin: meta.durationMin || (room.mode === 'duel' ? 5 : 50),
     isPublic: Boolean(meta.isPublic),
+    targetName: meta.targetName || '',
     courseId: meta.courseId || '',
     courseLabel: meta.courseLabel || '',
     playlist: meta.playlist || null,
     rematchCode: meta.rematchCode || '',
     players: players.map((player) => {
       const act = parseMemberActivity(player.activity || '');
+      const isMeRow = player.profile === me.id;
+      const showScore = room.mode === 'duel' && (ended || (waitingOpponent && isMeRow));
       return {
         name: player.nickname,
         avatar: player.avatar || '',
-        current: player.profile === me.id,
+        current: isMeRow,
         ready: Boolean(player.ready),
         finished: Boolean(player.finished),
         rating: Number(player.rating || 1200),
@@ -424,17 +484,17 @@ async function roomState(db, code, me, now, canUseCommunity, reply) {
         currentLabel: act.currentLabel,
         doneIds: act.doneIds,
         progress: room.mode === 'duel' ? player.submitted : player.completed,
-        ...(ended && room.mode === 'duel'
+        ...(showScore
           ? {
               score: player.score,
-              ratingChange: result ? result.first_change * (result.first_player === player.profile ? 1 : -1) : null,
+              ratingChange: ended && result ? result.first_change * (result.first_player === player.profile ? 1 : -1) : null,
             }
           : {}),
       };
     }),
-    questions: questions.map(({ prompt, answer, tag }) => (ended ? { prompt, answer, tag: tag || '' } : { prompt, tag: tag || '' })),
+    questions: questions.map(({ prompt, answer, tag }) => (revealMyReview ? { prompt, answer, tag: tag || '' } : { prompt, tag: tag || '' })),
     answers: mine.map(({ question, correct, submitted_value }) =>
-      ended ? { question, correct: Boolean(correct), submitted: submitted_value || '' } : { question }
+      revealMyReview ? { question, correct: Boolean(correct), submitted: submitted_value || '' } : { question }
     ),
   });
 }
@@ -466,7 +526,7 @@ export async function handleRooms({ request, url, db, me, now, data, canUseCommu
   if (code === 'open' && !action && request.method === 'GET') {
     if (!canUseCommunity) return reply({ error: 'Open rooms appear during breaks or 18:00–22:30 Oslo time.' }, 423);
     const { results } = await db.prepare(`
-      SELECT r.code, r.mode, r.created_at, r.deck, r.owner,
+      SELECT r.code, r.mode, r.created_at, r.starts_at, r.ends_at, r.deck, r.owner,
         p.nickname AS host_name, p.avatar AS host_avatar,
         COALESCE(dr.rating, 1200) AS host_rating, COALESCE(dr.matches, 0) AS host_matches,
         (SELECT COUNT(*) FROM room_members m WHERE m.code = r.code) AS member_count,
@@ -474,24 +534,32 @@ export async function handleRooms({ request, url, db, me, now, data, canUseCommu
       FROM study_rooms r
       JOIN profiles p ON p.id = r.owner
       LEFT JOIN duel_ratings dr ON dr.profile = r.owner
-      WHERE r.starts_at = 0 AND r.closed_at = 0 AND r.created_at > ?
+      WHERE r.closed_at = 0
+        AND (
+          (r.starts_at = 0 AND r.created_at > ?)
+          OR (r.mode = 'duel' AND r.starts_at > 0 AND r.ends_at > ?)
+        )
         AND NOT EXISTS (
           SELECT 1 FROM room_members other JOIN blocks b
             ON (b.owner = ? AND b.blocked = other.profile) OR (b.blocked = ? AND b.owner = other.profile)
           WHERE other.code = r.code
         )
       ORDER BY r.created_at DESC
-      LIMIT 20
-    `).bind(me.id, now - lobbyDuration, me.id, me.id).all();
+      LIMIT 24
+    `).bind(me.id, now - lobbyDuration, now, me.id, me.id).all();
     const open = [];
     for (const row of results) {
       const meta = parseRoomDeck(row.deck, row.mode);
+      const isAsyncOpen = row.mode === 'duel' && meta.async && row.starts_at > 0;
+      if (row.starts_at > 0 && !isAsyncOpen) continue;
+      if (isAsyncOpen && meta.targetId && meta.targetId !== me.id) continue;
       const maxPlayers = row.mode === 'duel' ? 2 : 8;
-      if (!meta.isPublic) continue;
+      if (!meta.isPublic && !(isAsyncOpen && meta.targetId === me.id)) continue;
       if (row.member_count >= maxPlayers && !row.joined) continue;
       open.push({
         code: row.code,
         mode: row.mode,
+        isAsync: isAsyncOpen,
         hostName: row.host_name,
         hostAvatar: row.host_avatar || '',
         hostRating: Number(row.host_rating || 1200),
@@ -505,6 +573,7 @@ export async function handleRooms({ request, url, db, me, now, data, canUseCommu
         maxPlayers,
         joined: Boolean(row.joined),
         createdAt: row.created_at,
+        expiresAt: Number(row.ends_at || 0),
       });
     }
     return reply({ rooms: open });
@@ -520,16 +589,20 @@ export async function handleRooms({ request, url, db, me, now, data, canUseCommu
     if (candidate && !roomCode.test(candidate)) return reply({ error: 'Enter the eight-character room code.' }, 400);
     if (!candidate && !['group', 'duel'].includes(data.mode)) return reply({ error: 'Choose group or duel.' }, 400);
 
-    // Allow creating or joining a private/playlist Study Together group pod anytime (studying together isn't break-only!)
-    let allowAnytimeGroup = !candidate && data.mode === 'group' && (data.isPublic === false || Boolean(data.playlist));
+    // Allow private/playlist Study Together pods AND Async 24h Ghost Duels anytime
+    const wantsAsyncDuel = !candidate && data.mode === 'duel' && Boolean(data.async);
+    let allowAnytime = wantsAsyncDuel || (!candidate && data.mode === 'group' && (data.isPublic === false || Boolean(data.playlist)));
+    let targetRow = null;
+    let targetMeta = null;
     if (candidate) {
-      const targetRow = await db.prepare('SELECT mode, deck FROM study_rooms WHERE code = ? AND closed_at = 0').bind(candidate).first();
-      if (targetRow && targetRow.mode === 'group') {
-        const tMeta = parseRoomDeck(targetRow.deck, 'group');
-        if (!tMeta.isPublic || Boolean(tMeta.playlist)) allowAnytimeGroup = true;
+      targetRow = await db.prepare('SELECT mode, deck, starts_at, ends_at, closed_at FROM study_rooms WHERE code = ?').bind(candidate).first();
+      if (targetRow && !targetRow.closed_at) {
+        targetMeta = parseRoomDeck(targetRow.deck, targetRow.mode);
+        if (targetRow.mode === 'group' && (!targetMeta.isPublic || Boolean(targetMeta.playlist))) allowAnytime = true;
+        if (targetRow.mode === 'duel' && targetMeta.async) allowAnytime = true;
       }
     }
-    if (!canUseCommunity && !allowAnytimeGroup) {
+    if (!canUseCommunity && !allowAnytime) {
       return reply({ error: 'Join or create a room during breaks or 18:00–22:30 Oslo time.' }, 423);
     }
 
@@ -547,28 +620,77 @@ export async function handleRooms({ request, url, db, me, now, data, canUseCommu
       const courseLabel = typeof data.courseLabel === 'string' ? data.courseLabel.trim().slice(0, 60) : '';
       const playlist = isDuel ? null : cleanPlaylist(data.playlist, courseId, courseLabel, me.nickname, now);
       const autoStart = !isDuel && Boolean(data.autoStart);
-      const startsAt = autoStart ? now : 0;
-      const endsAt = autoStart ? now + durationMin * 60_000 : 0;
+      const startsAt = wantsAsyncDuel ? now : (autoStart ? now : 0);
+      const endsAt = wantsAsyncDuel ? now + asyncDuelWindow : (autoStart ? now + durationMin * 60_000 : 0);
       const deckMeta = JSON.stringify({
         v: 2,
         subject,
         durationMin,
         isPublic,
+        async: wantsAsyncDuel,
+        targetId: '',
+        targetName: '',
         courseId: playlist?.courseId || courseId,
         courseLabel: playlist?.courseLabel || courseLabel,
         playlist,
-        questions: [],
+        questions: wantsAsyncDuel ? makeDuel(subject) : [],
         rematchCode: '',
+        playerStarts: wantsAsyncDuel ? { [me.id]: now } : {},
+        playerEnds: wantsAsyncDuel ? { [me.id]: now + duelDuration } : {},
+        playerFinishedAt: {},
       });
       const result = await db.prepare(`
         INSERT OR IGNORE INTO study_rooms(code, owner, mode, created_at, starts_at, ends_at, deck)
         SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
           SELECT room.code FROM room_members m JOIN study_rooms room ON room.code = m.code
-          WHERE m.profile = ? AND room.closed_at = 0
+          WHERE m.profile = ? AND m.finished = 0 AND room.closed_at = 0
             AND ((room.starts_at = 0 AND room.created_at > ?) OR room.ends_at > ?)
         )
       `).bind(generated, me.id, data.mode, now, startsAt, endsAt, deckMeta, me.id, now - lobbyDuration, now).run();
-      return result.meta.changes ? reply({ code: generated }, 201) : reply({ error: 'Try creating the room again.' }, 409);
+      if (!result.meta.changes) return reply({ error: 'Try creating the room again.' }, 409);
+      if (wantsAsyncDuel) {
+        await db.prepare('UPDATE room_members SET ready = 1 WHERE code = ? AND profile = ?').bind(generated, me.id).run();
+      }
+      return reply({ code: generated, async: wantsAsyncDuel }, 201);
+    }
+
+    // Joining an existing room by code
+    const isAsyncJoin = Boolean(targetRow && !targetRow.closed_at && targetRow.mode === 'duel' && targetMeta?.async);
+    if (isAsyncJoin) {
+      // Already a member? Let them re-open their run or results cleanly
+      const alreadyIn = await db.prepare('SELECT 1 FROM room_members WHERE code = ? AND profile = ?').bind(candidate, me.id).first();
+      if (alreadyIn) return reply({ code: candidate, async: true }, 200);
+      if (targetMeta.targetId && targetMeta.targetId !== me.id) {
+        return reply({ error: 'This 24h challenge was sent to another classmate.' }, 403);
+      }
+      const joinAsync = await db.prepare(`
+        INSERT OR IGNORE INTO room_members(code, profile, ready)
+        SELECT r.code, ?, 1 FROM study_rooms r WHERE r.code = ? AND r.closed_at = 0 AND r.ends_at > ?
+          AND (SELECT COUNT(*) FROM room_members WHERE code = r.code) < 2
+          AND NOT EXISTS (
+            SELECT room.code FROM room_members m JOIN study_rooms room ON room.code = m.code
+            WHERE m.profile = ? AND m.finished = 0 AND room.closed_at = 0
+              AND ((room.starts_at = 0 AND room.created_at > ?) OR room.ends_at > ?)
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM room_members other JOIN blocks b
+              ON (b.owner = ? AND b.blocked = other.profile) OR (b.blocked = ? AND b.owner = other.profile)
+            WHERE other.code = r.code
+          )
+      `).bind(me.id, candidate, now, me.id, now - lobbyDuration, now, me.id, me.id).run();
+      if (!joinAsync.meta.changes) {
+        return reply({ error: 'This 24h duel challenge already has an opponent or has expired.' }, 409);
+      }
+      const freshDeckRow = await db.prepare('SELECT deck FROM study_rooms WHERE code = ?').bind(candidate).first();
+      const freshMeta = parseRoomDeck(freshDeckRow?.deck, 'duel');
+      freshMeta.playerStarts[me.id] = now;
+      freshMeta.playerEnds[me.id] = now + duelDuration;
+      await db.prepare('UPDATE study_rooms SET deck = ? WHERE code = ?').bind(JSON.stringify(freshMeta), candidate).run();
+      await db.prepare(`
+        UPDATE duel_invites SET status = 'started', updated_at = ?
+        WHERE room_code = ? AND status IN ('pending', 'accepted')
+      `).bind(now, candidate).run();
+      return reply({ code: candidate, async: true }, 201);
     }
 
     // Group Study Together pods allow joining both in lobby AND while already running so partners can start whenever they want!
@@ -582,7 +704,7 @@ export async function handleRooms({ request, url, db, me, now, data, canUseCommu
         AND (SELECT COUNT(*) FROM room_members WHERE code = r.code) < CASE WHEN r.mode = 'duel' THEN 2 ELSE 8 END
         AND NOT EXISTS (
           SELECT room.code FROM room_members m JOIN study_rooms room ON room.code = m.code
-          WHERE m.profile = ? AND room.closed_at = 0
+          WHERE m.profile = ? AND m.finished = 0 AND room.closed_at = 0
             AND ((room.starts_at = 0 AND room.created_at > ?) OR room.ends_at > ?)
         )
         AND NOT EXISTS (
@@ -675,6 +797,11 @@ export async function handleRooms({ request, url, db, me, now, data, canUseCommu
 
   if (action === 'finish') {
     await db.prepare('UPDATE room_members SET finished = 1 WHERE code = ? AND profile = ?').bind(code, me.id).run();
+    const meta = parseRoomDeck(room.deck, room.mode);
+    if (room.mode === 'duel' && meta.async && !meta.playerFinishedAt[me.id]) {
+      meta.playerFinishedAt[me.id] = now;
+      await db.prepare('UPDATE study_rooms SET deck = ? WHERE code = ?').bind(JSON.stringify(meta), code).run();
+    }
     return roomState(db, code, me, now, canUseCommunity, reply);
   }
 
@@ -705,10 +832,16 @@ export async function handleRooms({ request, url, db, me, now, data, canUseCommu
       subject: meta.subject || 'mixed',
       durationMin: meta.durationMin || (room.mode === 'duel' ? 5 : 50),
       isPublic: false,
+      async: false,
+      targetId: '',
+      targetName: '',
       courseId: meta.courseId || '',
       courseLabel: meta.courseLabel || '',
       questions: [],
       rematchCode: '',
+      playerStarts: {},
+      playerEnds: {},
+      playerFinishedAt: {},
     });
     await db.prepare(`
       INSERT OR IGNORE INTO study_rooms(code, owner, mode, created_at, deck) VALUES (?, ?, ?, ?, ?)
@@ -760,13 +893,32 @@ export async function handleRooms({ request, url, db, me, now, data, canUseCommu
     if (!Number.isInteger(question) || !deck[question] || !/^-?\d{1,12}(?:\.\d{1,8})?$/.test(answer)) {
       return reply({ error: 'Enter a numeric answer.' }, 400);
     }
+    if (meta.async) {
+      const myEnd = Number(meta.playerEnds?.[me.id] || 0);
+      if (myEnd > 0 && now >= myEnd) {
+        await db.prepare('UPDATE room_members SET finished = 1 WHERE code = ? AND profile = ?').bind(code, me.id).run();
+        return reply({ error: 'Your 5-minute sprint time ran out.' }, 409);
+      }
+    }
     const correct = Number(Math.abs(Number(answer) - Number(deck[question].answer)) < 0.02);
     const result = await db.prepare(`
       INSERT OR IGNORE INTO room_answers(code, profile, question, correct, submitted_value)
       SELECT ?, ?, ?, ?, ? FROM room_members m JOIN study_rooms r ON r.code = m.code
       WHERE m.code = ? AND m.profile = ? AND m.finished = 0 AND r.closed_at = 0 AND r.ends_at > ?
     `).bind(code, me.id, question, correct, answer, code, me.id, now).run();
-    return result.meta.changes ? reply({ ok: true }) : reply({ error: 'This answer was already submitted or time ran out.' }, 409);
+    if (!result.meta.changes) {
+      return reply({ error: 'This answer was already submitted or time ran out.' }, 409);
+    }
+    // Auto-finish player once all questions are answered (instantly locks async run or settles ELO!)
+    const cntRow = await db.prepare('SELECT COUNT(*) AS n FROM room_answers WHERE code = ? AND profile = ?').bind(code, me.id).first();
+    if (deck.length > 0 && Number(cntRow?.n || 0) >= deck.length) {
+      await db.prepare('UPDATE room_members SET finished = 1 WHERE code = ? AND profile = ?').bind(code, me.id).run();
+      if (meta.async) {
+        meta.playerFinishedAt[me.id] = now;
+        await db.prepare('UPDATE study_rooms SET deck = ? WHERE code = ?').bind(JSON.stringify(meta), code).run();
+      }
+    }
+    return reply({ ok: true });
   }
   return reply({ error: 'Invalid room action.' }, 404);
 }

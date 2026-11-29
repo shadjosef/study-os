@@ -1,4 +1,4 @@
-import { makeDuel, ALLOWED_SUBJECTS, SUBJECT_LABELS, duelDuration, runningStudyRoom } from './rooms.mjs';
+import { makeDuel, ALLOWED_SUBJECTS, SUBJECT_LABELS, duelDuration, asyncDuelWindow, runningStudyRoom } from './rooms.mjs';
 
 const PENDING_TTL_MS = 2 * 60 * 60_000;   // 2 hours to accept (covers a full 75m study wave + break!)
 const ACCEPTED_TTL_MS = 15 * 60_000;      // 15 minutes for challenger to click Proceed once accepted
@@ -6,14 +6,26 @@ const RECENT_STARTED_MS = 90_000;         // 90s window for recipient poller to 
 const RECENT_FEEDBACK_MS = 25_000;        // 25s window to show declined/cancelled notice
 const ID_RE = /^[0-9a-f-]{36}$/;
 
+function isAsyncDeck(rawDeck) {
+  if (!rawDeck || typeof rawDeck !== 'string') return false;
+  try {
+    return Boolean(JSON.parse(rawDeck)?.async);
+  } catch {
+    return false;
+  }
+}
+
 function formatInviteRow(row, meId, now) {
   const isIncoming = row.target === meId;
   const subj = ALLOWED_SUBJECTS.has(row.subject) ? row.subject : 'mixed';
   const oppOnline = Number(row.opp_expires_at || 0) > now;
+  const isAsync = Boolean(row.room_code && isAsyncDeck(row.room_deck));
   return {
     id: row.id,
     direction: isIncoming ? 'incoming' : 'outgoing',
     status: row.status,
+    isAsync,
+    roomClosed: Boolean(row.room_closed_at),
     subject: subj,
     subjectLabel: SUBJECT_LABELS[subj] || SUBJECT_LABELS.mixed,
     note: row.note || '',
@@ -100,11 +112,13 @@ export async function handleDuels({ request, url, db, me, now, data, reply }) {
       SELECT d.*,
         p.nickname AS opp_nickname, p.avatar AS opp_avatar, p.school AS opp_school, p.major AS opp_major,
         COALESCE(dr.rating, 1200) AS opp_rating,
-        pr.mode AS opp_mode, pr.expires_at AS opp_expires_at, pr.break_ends_at AS opp_break_ends_at
+        pr.mode AS opp_mode, pr.expires_at AS opp_expires_at, pr.break_ends_at AS opp_break_ends_at,
+        sr.deck AS room_deck, sr.closed_at AS room_closed_at
       FROM duel_invites d
       JOIN profiles p ON p.id = d.challenger
       LEFT JOIN duel_ratings dr ON dr.profile = d.challenger
       LEFT JOIN presence pr ON pr.profile = d.challenger
+      LEFT JOIN study_rooms sr ON sr.code = d.room_code
       WHERE d.target = ?
         AND (
           d.status IN ('pending', 'accepted')
@@ -119,11 +133,13 @@ export async function handleDuels({ request, url, db, me, now, data, reply }) {
       SELECT d.*,
         p.nickname AS opp_nickname, p.avatar AS opp_avatar, p.school AS opp_school, p.major AS opp_major,
         COALESCE(dr.rating, 1200) AS opp_rating,
-        pr.mode AS opp_mode, pr.expires_at AS opp_expires_at, pr.break_ends_at AS opp_break_ends_at
+        pr.mode AS opp_mode, pr.expires_at AS opp_expires_at, pr.break_ends_at AS opp_break_ends_at,
+        sr.deck AS room_deck, sr.closed_at AS room_closed_at
       FROM duel_invites d
       JOIN profiles p ON p.id = d.target
       LEFT JOIN duel_ratings dr ON dr.profile = d.target
       LEFT JOIN presence pr ON pr.profile = d.target
+      LEFT JOIN study_rooms sr ON sr.code = d.room_code
       WHERE d.challenger = ?
         AND (
           d.status IN ('pending', 'accepted')
@@ -141,7 +157,7 @@ export async function handleDuels({ request, url, db, me, now, data, reply }) {
     });
   }
 
-  // 3. POST /duels/invite — send a break-aware direct duel challenge
+  // 3. POST /duels/invite — send a live break-aware OR async 24h ghost duel challenge
   if (seg1 === 'invite' && !seg2 && request.method === 'POST') {
     const targetId = typeof data.targetId === 'string' ? data.targetId.trim() : '';
     if (!ID_RE.test(targetId)) return reply({ error: 'Choose a classmate to challenge.' }, 400);
@@ -177,7 +193,68 @@ export async function handleDuels({ request, url, db, me, now, data, reply }) {
     const note = typeof data.note === 'string'
       ? data.note.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().replace(/\s+/g, ' ').slice(0, 90)
       : '';
+    const isAsync = Boolean(data.async);
     const id = `duel_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+
+    if (isAsync) {
+      if (await runningStudyRoom(db, me.id, now)) {
+        return reply({ error: 'Finish your current active room before starting a 24h duel.' }, 409);
+      }
+      const code = crypto.randomUUID().slice(0, 8).toUpperCase();
+      const expiresAt = now + asyncDuelWindow;
+      const deckJson = JSON.stringify({
+        v: 2,
+        subject,
+        durationMin: 5,
+        isPublic: false,
+        async: true,
+        targetId,
+        targetName: target.nickname,
+        courseId: '',
+        courseLabel: '',
+        questions: makeDuel(subject),
+        rematchCode: '',
+        playerStarts: { [me.id]: now },
+        playerEnds: { [me.id]: now + duelDuration },
+        playerFinishedAt: {},
+      });
+      await db.prepare(`
+        INSERT INTO study_rooms(code, owner, mode, created_at, starts_at, ends_at, closed_at, deck)
+        VALUES (?, ?, 'duel', ?, ?, ?, 0, ?)
+      `).bind(code, me.id, now, now, expiresAt, deckJson).run();
+      await db.prepare('UPDATE room_members SET ready = 1 WHERE code = ? AND profile = ?').bind(code, me.id).run();
+      await db.prepare(`
+        INSERT INTO duel_invites(id, challenger, target, subject, note, status, room_code, created_at, updated_at, expires_at)
+        VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)
+      `).bind(id, me.id, targetId, subject, note, code, now, now, expiresAt).run();
+
+      return reply({
+        ok: true,
+        async: true,
+        code,
+        invite: {
+          id,
+          direction: 'outgoing',
+          status: 'pending',
+          isAsync: true,
+          roomClosed: false,
+          subject,
+          subjectLabel: SUBJECT_LABELS[subject] || SUBJECT_LABELS.mixed,
+          note,
+          roomCode: code,
+          createdAt: now,
+          updatedAt: now,
+          expiresAt,
+          opponent: {
+            id: target.id,
+            nickname: target.nickname,
+            avatar: target.avatar || '',
+            school: target.school || '',
+            major: target.major || '',
+          },
+        },
+      }, 201);
+    }
 
     await db.prepare(`
       INSERT INTO duel_invites(id, challenger, target, subject, note, status, room_code, created_at, updated_at, expires_at)
@@ -186,10 +263,13 @@ export async function handleDuels({ request, url, db, me, now, data, reply }) {
 
     return reply({
       ok: true,
+      async: false,
       invite: {
         id,
         direction: 'outgoing',
         status: 'pending',
+        isAsync: false,
+        roomClosed: false,
         subject,
         subjectLabel: SUBJECT_LABELS[subject] || SUBJECT_LABELS.mixed,
         note,
@@ -208,7 +288,7 @@ export async function handleDuels({ request, url, db, me, now, data, reply }) {
     }, 201);
   }
 
-  // Per-invite actions: /duels/:id/respond, /duels/:id/proceed, /duels/:id/cancel
+  // Per-invite actions: /duels/:id/respond, /duels/:id/proceed, /duels/:id/play, /duels/:id/cancel
   const inviteId = seg1 || '';
   if (!/^duel_[a-f0-9]{16}$/.test(inviteId) || request.method !== 'POST') {
     return reply({ error: 'Invalid duel invite action.' }, 404);
@@ -231,6 +311,12 @@ export async function handleDuels({ request, url, db, me, now, data, reply }) {
     if (action === 'decline') {
       await db.prepare(`UPDATE duel_invites SET status = 'declined', updated_at = ? WHERE id = ? AND status = 'pending'`)
         .bind(now, inviteId).run();
+      if (inv.room_code) {
+        await db.prepare(`
+          UPDATE study_rooms SET closed_at = ?
+          WHERE code = ? AND closed_at = 0 AND (SELECT COUNT(*) FROM room_members WHERE code = ?) < 2
+        `).bind(now, inv.room_code, inv.room_code).run();
+      }
       return reply({ ok: true, status: 'declined' });
     }
 
@@ -240,6 +326,49 @@ export async function handleDuels({ request, url, db, me, now, data, reply }) {
     `).bind(now, now + ACCEPTED_TTL_MS, inviteId).run();
     if (!res.meta.changes) return reply({ error: 'Invite was already updated.' }, 409);
     return reply({ ok: true, status: 'accepted' });
+  }
+
+  // 4B. POST /duels/:id/play — Target starts their 5-min sprint on an Async 24h Ghost Duel!
+  if (seg2 === 'play') {
+    if (inv.target !== me.id) return reply({ error: 'Only the challenged classmate can play this duel.' }, 403);
+    if (!inv.room_code) return reply({ error: 'This invite is a live duel — accept it first.' }, 400);
+    if (inv.status === 'started') return reply({ ok: true, async: true, code: inv.room_code });
+    if (inv.status !== 'pending' || inv.expires_at <= now) {
+      return reply({ error: 'This 24h duel challenge has expired.' }, 409);
+    }
+    if (await runningStudyRoom(db, me.id, now)) {
+      return reply({ error: 'Finish your current active room before playing this duel.' }, 409);
+    }
+    const room = await db.prepare('SELECT code, deck, closed_at, ends_at FROM study_rooms WHERE code = ?').bind(inv.room_code).first();
+    if (!room || room.closed_at || room.ends_at <= now) {
+      return reply({ error: 'This 24h duel challenge is no longer open.' }, 409);
+    }
+    const enrolled = await db.prepare(`
+      INSERT OR IGNORE INTO room_members(code, profile, ready)
+      SELECT r.code, ?, 1 FROM study_rooms r
+      WHERE r.code = ? AND r.closed_at = 0 AND r.ends_at > ?
+        AND (SELECT COUNT(*) FROM room_members WHERE code = r.code) < 2
+    `).bind(me.id, inv.room_code, now).run();
+    const alreadyIn = enrolled.meta.changes
+      ? true
+      : Boolean(await db.prepare('SELECT 1 FROM room_members WHERE code = ? AND profile = ?').bind(inv.room_code, me.id).first());
+    if (!alreadyIn) return reply({ error: 'Could not join this 24h duel.' }, 409);
+
+    try {
+      const parsed = JSON.parse(room.deck || '{}');
+      parsed.playerStarts = parsed.playerStarts && typeof parsed.playerStarts === 'object' ? parsed.playerStarts : {};
+      parsed.playerEnds = parsed.playerEnds && typeof parsed.playerEnds === 'object' ? parsed.playerEnds : {};
+      if (!parsed.playerStarts[me.id]) parsed.playerStarts[me.id] = now;
+      if (!parsed.playerEnds[me.id]) parsed.playerEnds[me.id] = now + duelDuration;
+      await db.prepare('UPDATE study_rooms SET deck = ? WHERE code = ?').bind(JSON.stringify(parsed), inv.room_code).run();
+    } catch {}
+
+    await db.prepare(`
+      UPDATE duel_invites SET status = 'started', updated_at = ?
+      WHERE id = ? AND status IN ('pending', 'accepted')
+    `).bind(now, inviteId).run();
+
+    return reply({ ok: true, async: true, code: inv.room_code }, 200);
   }
 
   // 5. POST /duels/:id/proceed — Challenger launches live 1v1 duel room immediately for both players!
@@ -267,6 +396,7 @@ export async function handleDuels({ request, url, db, me, now, data, reply }) {
       subject,
       durationMin: 5,
       isPublic: false,
+      async: false,
       courseId: '',
       courseLabel: '',
       questions: makeDuel(subject),
@@ -304,6 +434,12 @@ export async function handleDuels({ request, url, db, me, now, data, reply }) {
     }
     await db.prepare(`UPDATE duel_invites SET status = 'cancelled', updated_at = ? WHERE id = ? AND status IN ('pending', 'accepted')`)
       .bind(now, inviteId).run();
+    if (inv.room_code) {
+      await db.prepare(`
+        UPDATE study_rooms SET closed_at = ?
+        WHERE code = ? AND closed_at = 0 AND (SELECT COUNT(*) FROM room_members WHERE code = ?) < 2
+      `).bind(now, inv.room_code, inv.room_code).run();
+    }
     return reply({ ok: true, status: 'cancelled' });
   }
 

@@ -465,6 +465,17 @@
 
     <!-- VIEW 1: COMMAND CENTER (Zero-Decision-Fatigue Calendar Queue + All Courses) -->
     <section id="view-home" class="view-section">
+      <!-- Sleek First-Visit Showcase Strip (only shown on public web to brand-new signed-out visitors) -->
+      <div id="first-visit-tour-bar" class="first-visit-tour-bar" hidden>
+        <div class="fvt-copy">
+          <span class="badge good">New</span>
+          <span><strong>First time on Study-OS?</strong> Watch the 15s interactive showcase — auto-graded worksheets, Side Chat &amp; 1v1 Async Duels.</span>
+        </div>
+        <div class="fvt-actions">
+          <a class="primary-btn" style="padding:6px 13px;font-size:12.5px" href="./welcome.html" id="fvt-open-btn">Watch 15s Tour →</a>
+          <button type="button" class="mini-tool-btn" id="fvt-dismiss-btn" aria-label="Dismiss welcome banner" title="Dismiss">×</button>
+        </div>
+      </div>
       <!-- Active Resume Banner (always top of Home whenever an exam or study run is paused) -->
       <section id="resume-banner" class="resume-card" hidden></section>
 
@@ -476,6 +487,7 @@
             <h1>Study-OS · Free Canvas LMS Sync, WISEflow Practice &amp; Study Workspace</h1>
             <p class="muted" style="margin:6px 0 12px;max-width:68ch">Free active-recall study workspace for BI Oslo, UiA, NTNU, UiO, NHH, UiB, OsloMet, and any Instructure Canvas university: 1,185+ practice questions, timed WISEflow FLOWmulti mock exams, instant inline PDF reader, course notes, AI Tutor, and 1-click Canvas + TimeEdit/TP sync.</p>
             <div class="row-actions" style="flex-wrap:wrap">
+              <a class="primary-btn" href="./welcome.html">Interactive Tour</a>
               <a class="ghost-btn" href="./bi-oslo.html">BI Oslo Guide</a>
               <a class="ghost-btn" href="./universities.html">Supported Universities</a>
               <a class="ghost-btn" href="./gpa-calculator.html">GPA Calculator</a>

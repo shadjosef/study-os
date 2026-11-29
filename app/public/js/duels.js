@@ -100,6 +100,7 @@ window.StudyDuels = (() => {
         outgoing = Array.isArray(res.outgoing) ? res.outgoing : [];
         processLifecycleEvents();
         renderOverlay(false);
+        window.StudyAiTutor?.syncDuelBadge?.(incoming);
       }
     } catch {
       // Quietly retry next tick
@@ -110,9 +111,9 @@ window.StudyDuels = (() => {
   }
 
   function processLifecycleEvents() {
-    // 1. Auto-join live duel room the instant Challenger clicks Proceed!
+    // 1. Auto-join live sync duel room the instant Challenger clicks Proceed (never auto-hijack for async 24h duels!)
     const startedInv = [...incoming, ...outgoing].find(
-      (i) => i.status === 'started' && i.roomCode && !launchedRoomCodes.has(i.roomCode)
+      (i) => !i.isAsync && i.status === 'started' && i.roomCode && !launchedRoomCodes.has(i.roomCode)
     );
     if (startedInv) {
       launchedRoomCodes.add(startedInv.roomCode);
@@ -231,41 +232,45 @@ window.StudyDuels = (() => {
     }
 
     if (view.kind === 'target-break-preview') {
+      const isAsync = Boolean(inv.isAsync && inv.roomCode);
       return `
         <div class="duel-live-card is-preview" data-duel-id="${esc(inv.id)}">
           <div class="duel-card-top">
             ${avatarHtml(opp.nickname, opp.avatar, 32)}
             <div class="duel-card-copy">
-              <div class="duel-card-eyebrow">⚔️ Queued duel · Pop-up at 1:00 left</div>
+              <div class="duel-card-eyebrow">${isAsync ? '⚡ 24h Async Duel · Same 6 Qs' : '⚔️ Queued duel · Pop-up at 1:00 left'}</div>
               <strong>${esc(opp.nickname)} challenged you</strong>
               <small class="muted">${esc(subj)} · <span class="duel-break-cd">${clockSec(view.breakRemSec)}</span> left on break</small>
             </div>
           </div>
           ${noteHtml}
           <div class="duel-card-actions">
-            <button type="button" class="primary-btn duel-act-btn" data-duel-act="accept" data-duel-id="${esc(inv.id)}">Accept early ✓</button>
+            <button type="button" class="primary-btn duel-act-btn" data-duel-act="${isAsync ? 'play-async' : 'accept'}" data-duel-id="${esc(inv.id)}">${isAsync ? '⚡ Play Same 6 Qs →' : 'Accept early ✓'}</button>
             <button type="button" class="ghost-btn duel-act-btn" data-duel-act="decline" data-duel-id="${esc(inv.id)}">Decline</button>
           </div>
         </div>`;
     }
 
     // target-popup (1 min left on break OR idle)
-    const badgeTxt = view.breakRemSec > 0
-      ? `⚔️ Break ending (<span class="duel-break-cd">${clockSec(view.breakRemSec)}</span> left) · Duel Invite`
-      : '⚔️ Live Duel Challenge';
+    const isAsync = Boolean(inv.isAsync && inv.roomCode);
+    const badgeTxt = isAsync
+      ? '⚡ 24h Async Duel · Ghost Run Locked In'
+      : view.breakRemSec > 0
+        ? `⚔️ Break ending (<span class="duel-break-cd">${clockSec(view.breakRemSec)}</span> left) · Duel Invite`
+        : '⚔️ Live Duel Challenge';
     return `
       <div class="duel-live-card is-popup" data-duel-id="${esc(inv.id)}" role="alertdialog" aria-label="Duel invite from ${esc(opp.nickname)}">
         <div class="duel-card-top">
           ${avatarHtml(opp.nickname, opp.avatar, 38)}
           <div class="duel-card-copy">
             <div class="duel-card-eyebrow">${badgeTxt}</div>
-            <strong>${esc(opp.nickname)} wants to duel!</strong>
+            <strong>${esc(opp.nickname)} ${isAsync ? 'sent a 24h duel!' : 'wants to duel!'}</strong>
             <small class="muted">${esc(subj)} · 1v1 · 5 min · 6 Qs</small>
           </div>
         </div>
         ${noteHtml}
         <div class="duel-card-actions">
-          <button type="button" class="primary-btn duel-act-btn" data-duel-act="accept" data-duel-id="${esc(inv.id)}">Accept Duel ✓</button>
+          <button type="button" class="primary-btn duel-act-btn" data-duel-act="${isAsync ? 'play-async' : 'accept'}" data-duel-id="${esc(inv.id)}">${isAsync ? '⚡ Play Same 6 Qs →' : 'Accept Duel ✓'}</button>
           <button type="button" class="ghost-btn duel-act-btn" data-duel-act="decline" data-duel-id="${esc(inv.id)}">Decline</button>
         </div>
       </div>`;
@@ -332,6 +337,16 @@ window.StudyDuels = (() => {
       if (act === 'accept' || act === 'decline') {
         await window.StudyCommunity.duelRequest(`/${inviteId}/respond`, { action: act });
         toast(act === 'accept' ? '⚔️ Duel accepted! Notifying challenger…' : 'Duel invite declined.');
+      } else if (act === 'play-async') {
+        const res = await window.StudyCommunity.duelRequest(`/${inviteId}/play`, {});
+        if (res?.code) {
+          launchedRoomCodes.add(res.code);
+          const breakDlg = document.getElementById('break-modal');
+          if (breakDlg?.open) breakDlg.close();
+          const chalDlg = document.getElementById('duel-challenge-dialog');
+          if (chalDlg?.open) chalDlg.close();
+          window.StudyRooms?.enterDuelRoom?.(res.code);
+        }
       } else if (act === 'proceed') {
         const res = await window.StudyCommunity.duelRequest(`/${inviteId}/proceed`, {});
         if (res?.code) {
@@ -356,6 +371,7 @@ window.StudyDuels = (() => {
   // ---------------------------------------------------------------------------
   let challengeSelectedId = '';
   let challengeSubject = 'mixed';
+  let challengeMode = 'async'; // 'async' (24h Play Now) | 'live' (Break-Aware Sync)
   let cachedOpponents = [];
 
   function presencePillHtml(opp, nowMs) {
@@ -382,11 +398,12 @@ window.StudyDuels = (() => {
     if (!dlg) return;
 
     if (prefillTarget?.id) challengeSelectedId = String(prefillTarget.id);
+    if (prefillTarget?.subject) challengeSubject = String(prefillTarget.subject);
     dlg.innerHTML = `
       <div class="duel-dlg-head">
         <div>
           <h2 id="duel-challenge-title" style="margin:0">⚔️ Challenge to a Duel</h2>
-          <p class="muted" style="margin:3px 0 0;font-size:12.5px">Zero mid-focus interruption: they get a pop-up with 1 min left on their break (or right away if idle), and you choose Proceed once they accept.</p>
+          <p class="muted" style="margin:3px 0 0;font-size:12.5px">Play your 6 Qs right now (24h ghost run) or send a break-aware live invite — both update real Elo.</p>
         </div>
         <button type="button" class="ios-done-btn" id="duel-dlg-close">Close</button>
       </div>
@@ -458,6 +475,20 @@ window.StudyDuels = (() => {
       </div>
 
       <div class="duel-dlg-section">
+        <span class="field-label" style="display:block;margin-bottom:6px">Duel mode</span>
+        <div class="duel-mode-grid" role="radiogroup" aria-label="Duel mode">
+          <button type="button" class="duel-mode-opt ${challengeMode === 'async' ? 'is-active' : ''}" data-challenge-mode="async" role="radio" aria-checked="${challengeMode === 'async'}">
+            <strong>⚡ Play Now · 24h Challenge</strong>
+            <small class="muted">Play your 6 Qs now — classmate has 24h to beat your score on the exact same set.</small>
+          </button>
+          <button type="button" class="duel-mode-opt ${challengeMode === 'live' ? 'is-active' : ''}" data-challenge-mode="live" role="radio" aria-checked="${challengeMode === 'live'}">
+            <strong>⏱ Live Break Duel</strong>
+            <small class="muted">Pops up quietly on their break; both race simultaneously once accepted.</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="duel-dlg-section">
         <span class="field-label" style="display:block;margin-bottom:6px">Duel subject (1v1 · 5 min · 6 Qs)</span>
         <div class="room-pill-row" id="duel-subj-pills">
           ${DUEL_SUBJECTS.map((s) => `
@@ -467,12 +498,12 @@ window.StudyDuels = (() => {
       </div>
 
       <label class="field-label" style="margin:0">Short note <small class="muted">(optional)</small>
-        <input type="text" id="duel-challenge-note" maxlength="90" placeholder="e.g. Quick Econ sprint after your break?">
+        <input type="text" id="duel-challenge-note" maxlength="90" placeholder="e.g. Beat my Accounting sprint before tonight!">
       </label>
 
       <div class="row-between" style="margin-top:6px;gap:8px">
         <small id="duel-dlg-status" class="muted" role="status"></small>
-        <button type="button" class="primary-btn" id="duel-send-btn" ${!cachedOpponents.length ? 'disabled' : ''}>Send Duel Request →</button>
+        <button type="button" class="primary-btn" id="duel-send-btn" ${!cachedOpponents.length ? 'disabled' : ''}>${challengeMode === 'async' ? '⚡ Play &amp; Send 24h Duel →' : 'Send Live Duel Request →'}</button>
       </div>
     `;
 
@@ -512,6 +543,18 @@ window.StudyDuels = (() => {
       challengeSelectedId = btn.dataset.pickOpp;
       paintOpponents();
     });
+    body.querySelectorAll('[data-challenge-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        challengeMode = btn.dataset.challengeMode === 'live' ? 'live' : 'async';
+        body.querySelectorAll('[data-challenge-mode]').forEach((b) => {
+          const active = b.dataset.challengeMode === challengeMode;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-checked', String(active));
+        });
+        const sendBtn = body.querySelector('#duel-send-btn');
+        if (sendBtn) sendBtn.textContent = challengeMode === 'async' ? '⚡ Play & Send 24h Duel →' : 'Send Live Duel Request →';
+      });
+    });
     body.querySelectorAll('[data-challenge-subj]').forEach((btn) => {
       btn.addEventListener('click', () => {
         challengeSubject = btn.dataset.challengeSubj;
@@ -528,18 +571,26 @@ window.StudyDuels = (() => {
         return;
       }
       btn.disabled = true;
-      if (statusEl) statusEl.textContent = 'Sending invite…';
+      const isAsync = challengeMode === 'async';
+      if (statusEl) statusEl.textContent = isAsync ? 'Starting your 5-min sprint…' : 'Sending invite…';
       try {
         const note = String(body.querySelector('#duel-challenge-note')?.value || '').trim();
         const res = await window.StudyCommunity.duelRequest('/invite', {
           targetId: challengeSelectedId,
           subject: challengeSubject,
           note,
+          async: isAsync,
         });
         const oppName = res?.invite?.opponent?.nickname || 'your classmate';
-        toast(`⚔️ Duel request sent to ${oppName}! Keep studying — we'll alert you when they accept.`);
         await pollNow();
         dlg.close();
+        if (isAsync && res?.code) {
+          launchedRoomCodes.add(res.code);
+          toast(`⚡ 24h Duel created vs ${oppName}! Finish your 6 Qs to lock in your score.`);
+          window.StudyRooms?.enterDuelRoom?.(res.code);
+        } else {
+          toast(`⚔️ Duel request sent to ${oppName}! Keep studying — we'll alert you when they accept.`);
+        }
       } catch (err) {
         if (statusEl) statusEl.textContent = err?.message || 'Could not send invite.';
         btn.disabled = false;

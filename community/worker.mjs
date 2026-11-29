@@ -808,10 +808,16 @@ export default {
           SELECT d.id, d.challenger, d.target, d.subject, d.note, d.status, d.room_code AS roomCode,
             d.created_at AS createdAt, d.updated_at AS updatedAt, d.expires_at AS expiresAt,
             c.nickname AS challengerName, c.avatar AS challengerAvatar,
-            t.nickname AS targetName, t.avatar AS targetAvatar
+            t.nickname AS targetName, t.avatar AS targetAvatar,
+            sr.deck AS roomDeck, sr.closed_at AS roomClosedAt,
+            dr.first_player AS firstPlayer, dr.first_change AS firstChange,
+            (SELECT COALESCE(SUM(ra.correct), 0) FROM room_answers ra WHERE ra.code = d.room_code AND ra.profile = d.challenger) AS challengerScore,
+            (SELECT COALESCE(SUM(ra.correct), 0) FROM room_answers ra WHERE ra.code = d.room_code AND ra.profile = d.target) AS targetScore
           FROM duel_invites d
           JOIN profiles c ON c.id = d.challenger
           JOIN profiles t ON t.id = d.target
+          LEFT JOIN study_rooms sr ON sr.code = d.room_code
+          LEFT JOIN duel_results dr ON dr.code = d.room_code
           WHERE (d.challenger = ? OR d.target = ?)
             AND NOT EXISTS (SELECT 1 FROM blocks WHERE (owner = ? AND blocked IN (d.challenger, d.target))
               OR (blocked = ? AND owner IN (d.challenger, d.target)))
@@ -835,20 +841,38 @@ export default {
         me: { id: me.id, nickname: me.nickname, avatar: me.avatar || '' },
         contacts: contactsRes.results || [],
         messages: msgsRes.results || [],
-        duelInvites: (duelsRes.results || []).map((d) => ({
-          id: d.id,
-          direction: d.target === me.id ? 'incoming' : 'outgoing',
-          peerId: d.target === me.id ? d.challenger : d.target,
-          peerName: d.target === me.id ? d.challengerName : d.targetName,
-          peerAvatar: (d.target === me.id ? d.challengerAvatar : d.targetAvatar) || '',
-          subject: d.subject || 'mixed',
-          note: d.note || '',
-          status: d.status || 'expired',
-          roomCode: d.roomCode || '',
-          createdAt: Number(d.createdAt || 0),
-          updatedAt: Number(d.updatedAt || 0),
-          expiresAt: Number(d.expiresAt || 0),
-        })),
+        duelInvites: (duelsRes.results || []).map((d) => {
+          let isAsync = false;
+          if (d.roomCode && typeof d.roomDeck === 'string' && d.roomDeck) {
+            try { isAsync = Boolean(JSON.parse(d.roomDeck)?.async); } catch {}
+          }
+          const roomClosed = Boolean(d.roomClosedAt);
+          const isIncoming = d.target === me.id;
+          const myScore = roomClosed ? Number(isIncoming ? d.targetScore : d.challengerScore) : null;
+          const oppScore = roomClosed ? Number(isIncoming ? d.challengerScore : d.targetScore) : null;
+          const myEloDelta = roomClosed && d.firstPlayer
+            ? Number(d.firstChange || 0) * (d.firstPlayer === me.id ? 1 : -1)
+            : null;
+          return {
+            id: d.id,
+            direction: isIncoming ? 'incoming' : 'outgoing',
+            peerId: isIncoming ? d.challenger : d.target,
+            peerName: isIncoming ? d.challengerName : d.targetName,
+            peerAvatar: (isIncoming ? d.challengerAvatar : d.targetAvatar) || '',
+            subject: d.subject || 'mixed',
+            note: d.note || '',
+            status: d.status || 'expired',
+            isAsync,
+            roomClosed,
+            myScore,
+            oppScore,
+            myEloDelta,
+            roomCode: d.roomCode || '',
+            createdAt: Number(d.createdAt || 0),
+            updatedAt: Number(d.updatedAt || 0),
+            expiresAt: Number(d.expiresAt || 0),
+          };
+        }),
         communityChat: chatRes.results || [],
       });
     }

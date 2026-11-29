@@ -3312,6 +3312,31 @@ window.StudyApp = (() => {
     syncSettingsRows();
     window.StudyRunner?.syncGlobalResumeUi?.();
     document.getElementById('home-metrics-strip').hidden = isStaticWeb && !boot.analytics.totalAttempts;
+    const fvtBar = document.getElementById('first-visit-tour-bar');
+    if (fvtBar) {
+      let dismissed = false;
+      try { dismissed = localStorage.getItem('study-os-welcome-dismissed-v1') === '1'; } catch {}
+      const showTourBar = isStaticWeb
+        && !dismissed
+        && !boot.analytics.totalAttempts
+        && !window.StudyCommunity?.isSignedIn?.();
+      fvtBar.hidden = !showTourBar;
+      const dismissBtn = document.getElementById('fvt-dismiss-btn');
+      if (dismissBtn && !dismissBtn.dataset.bound) {
+        dismissBtn.dataset.bound = '1';
+        dismissBtn.addEventListener('click', () => {
+          try { localStorage.setItem('study-os-welcome-dismissed-v1', '1'); } catch {}
+          fvtBar.hidden = true;
+        });
+      }
+      const openBtn = document.getElementById('fvt-open-btn');
+      if (openBtn && !openBtn.dataset.bound) {
+        openBtn.dataset.bound = '1';
+        openBtn.addEventListener('click', () => {
+          try { localStorage.setItem('study-os-welcome-dismissed-v1', '1'); } catch {}
+        });
+      }
+    }
     // 1. Paused Run / Exam Banner (always pinned at the very top of Home)
     const paused = window.StudyRunner.getRun();
     const resumeEl = document.getElementById('resume-banner');

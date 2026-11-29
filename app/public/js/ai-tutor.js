@@ -986,12 +986,23 @@ window.StudyAiTutor = (() => {
     ).length;
   }
 
+  let externalPendingDuelCount = 0;
+
+  function syncDuelBadge(incomingList) {
+    if (Array.isArray(incomingList)) {
+      externalPendingDuelCount = incomingList.filter((i) => i.status === 'pending').length;
+    }
+    updateChatBadgeDot();
+  }
+
   function updateChatBadgeDot() {
     const dot = document.getElementById('hdr-chat-dot');
     if (!dot) return;
-    const count = pendingIncomingDuelCount();
+    const count = Math.max(pendingIncomingDuelCount(), externalPendingDuelCount);
     dot.hidden = !(count > 0 || inboxData?.canChat);
     dot.classList.toggle('is-urgent', count > 0);
+    dot.classList.toggle('has-count', count > 0);
+    dot.textContent = count > 0 ? String(Math.min(9, count)) : '';
   }
 
   function formatRelativeShort(ts, nowTs = Date.now()) {
@@ -1256,28 +1267,49 @@ window.StudyAiTutor = (() => {
         ? events.map((ev) => {
             if (ev.kind === 'duel') {
               const d = ev.data;
-              const sm = duelStatusMeta(d.status);
+              const isAsync = Boolean(d.isAsync && d.roomCode);
+              const sm = d.roomClosed && d.myScore != null && d.oppScore != null
+                ? (d.myScore > d.oppScore
+                    ? { label: `Won ${d.myScore}–${d.oppScore}`, cls: 'is-accepted' }
+                    : d.myScore < d.oppScore
+                      ? { label: `Lost ${d.myScore}–${d.oppScore}`, cls: 'is-declined' }
+                      : { label: `Draw ${d.myScore}–${d.oppScore}`, cls: 'is-started' })
+                : isAsync && d.status === 'pending'
+                  ? { label: '24h Async', cls: 'is-pending' }
+                  : duelStatusMeta(d.status);
               const subj = DUEL_SUBJ_LABELS[d.subject] || 'Mixed BI';
+              const eloTag = d.roomClosed && d.myEloDelta != null
+                ? ` · <strong>${d.myEloDelta > 0 ? '+' : ''}${d.myEloDelta} Elo</strong>`
+                : '';
               const acts = [];
-              if (d.direction === 'incoming' && d.status === 'pending') {
+              if (d.direction === 'incoming' && d.status === 'pending' && isAsync) {
+                acts.push(`<button type="button" class="primary-btn sc-mini-act" data-sc-duel-act="play-async" data-sc-duel-id="${esc(d.id)}">⚡ Play Same 6 Qs →</button>`);
+                acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-act="decline" data-sc-duel-id="${esc(d.id)}">Decline</button>`);
+              } else if (d.direction === 'incoming' && d.status === 'pending') {
                 acts.push(`<button type="button" class="primary-btn sc-mini-act" data-sc-duel-act="accept" data-sc-duel-id="${esc(d.id)}">Accept ✓</button>`);
                 acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-act="decline" data-sc-duel-id="${esc(d.id)}">Decline</button>`);
               } else if (d.direction === 'outgoing' && d.status === 'accepted') {
                 acts.push(`<button type="button" class="primary-btn sc-mini-act" data-sc-duel-act="proceed" data-sc-duel-id="${esc(d.id)}">Start Duel →</button>`);
                 acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-act="cancel" data-sc-duel-id="${esc(d.id)}">Cancel</button>`);
+              } else if (d.direction === 'outgoing' && d.status === 'pending' && isAsync) {
+                acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-view="${esc(d.roomCode)}">View Your Run</button>`);
+                acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-act="cancel" data-sc-duel-id="${esc(d.id)}">Cancel</button>`);
               } else if (d.status === 'pending' || d.status === 'accepted') {
                 acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-act="cancel" data-sc-duel-id="${esc(d.id)}">Cancel</button>`);
               } else {
-                acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-rematch="${esc(d.subject || 'mixed')}">⚔️ Challenge again</button>`);
+                if (d.roomCode && (d.roomClosed || d.status === 'started')) {
+                  acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-view="${esc(d.roomCode)}">View Review</button>`);
+                }
+                acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-rematch="${esc(d.subject || 'mixed')}">⚔️ Rematch</button>`);
               }
               return `
                 <div class="sc-event-row ${ev.fromMe ? 'is-me' : 'is-them'}">
                   <div class="sc-duel-card ${sm.cls}">
                     <div class="sc-duel-top">
-                      <span>⚔️ ${d.direction === 'incoming' ? `${esc(peerName)} challenged you` : 'You sent a duel'}</span>
+                      <span>${isAsync ? '⚡' : '⚔️'} ${d.direction === 'incoming' ? `${esc(peerName)} challenged you` : 'You sent a duel'}</span>
                       <span class="sc-duel-pill ${sm.cls}">${esc(sm.label)}</span>
                     </div>
-                    <div class="sc-duel-sub">${esc(subj)} · <small>${esc(formatRelativeShort(d.updatedAt || d.createdAt, nowTs))}</small></div>
+                    <div class="sc-duel-sub">${esc(subj)}${eloTag} · <small>${esc(formatRelativeShort(d.updatedAt || d.createdAt, nowTs))}</small></div>
                     ${d.note ? `<div class="sc-duel-note">“${esc(d.note)}”</div>` : ''}
                     ${acts.length ? `<div class="sc-duel-acts">${acts.join('')}</div>` : ''}
                   </div>
@@ -1505,6 +1537,13 @@ window.StudyAiTutor = (() => {
           if (act === 'accept' || act === 'decline') {
             await window.StudyCommunity.duelRequest(`/${id}/respond`, { action: act });
             toast(act === 'accept' ? 'Duel accepted ✓' : 'Duel declined.');
+          } else if (act === 'play-async') {
+            const res = await window.StudyCommunity.duelRequest(`/${id}/play`, {});
+            if (res?.code) {
+              close();
+              window.StudyRooms?.enterDuelRoom?.(res.code);
+              return;
+            }
           } else if (act === 'proceed') {
             const res = await window.StudyCommunity.duelRequest(`/${id}/proceed`, {});
             if (res?.code) {
@@ -1522,6 +1561,14 @@ window.StudyAiTutor = (() => {
           toast(err?.message || 'Could not update duel invite.');
           btn.disabled = false;
         }
+      });
+    });
+    pane.querySelectorAll('[data-sc-duel-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const roomCode = btn.dataset.scDuelView;
+        if (!roomCode) return;
+        close();
+        window.StudyRooms?.enterDuelRoom?.(roomCode);
       });
     });
     pane.querySelectorAll('[data-sc-share-url]').forEach((btn) => {
@@ -1591,6 +1638,9 @@ window.StudyAiTutor = (() => {
       }
     });
   }
+
+  let ctxTipFlashUntil = 0;
+  let ctxTipTimer = null;
 
   function renderPane(opts = {}) {
     const pane = ensurePane();
@@ -1749,12 +1799,19 @@ window.StudyAiTutor = (() => {
               <button type="button" class="ai-codex-tool-btn" id="ai-attach-btn" title="Attach image, PDF or text file (or paste screenshot)" aria-label="Attach files" ${busy || !canAsk || snap.mode === 'blind' ? 'disabled' : ''}>
                 <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
               </button>
-              <button type="button" class="ai-codex-tool-btn ai-ctx-shield ${contextEnabled && hasQuestion ? 'is-ctx-on' : ''}" id="ai-ctx-toggle" title="${hasQuestion ? (contextEnabled ? `Exercise + Markdown notes attached (${esc(shortContextTag(snap))}) — click to toggle` : 'Context off — click to attach exercise + notes') : 'No active question — general study chat'}" aria-label="Toggle exercise context" aria-pressed="${contextEnabled ? 'true' : 'false'}">
-                <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M8 2.1 13 4v3.8c0 3.1-2.1 5.3-5 6.2-2.9-.9-5-3.1-5-6.2V4l5-1.9Z"/>
-                  <path d="M8 5.8v2.6M8 10.6h.01"/>
-                </svg>
-              </button>
+              <span class="ai-ctx-wrap ${Date.now() < ctxTipFlashUntil ? 'is-tip-open' : ''}">
+                <button type="button" class="ai-ctx-pill ${contextEnabled && hasQuestion ? 'is-ctx-on' : contextEnabled ? 'is-ctx-idle' : 'is-ctx-off'}" id="ai-ctx-toggle" aria-label="${contextEnabled ? (hasQuestion ? `Context ON: ${esc(shortContextTag(snap))}` : 'Context ready (no active exercise)') : 'Context OFF (general chat)'}" aria-pressed="${contextEnabled ? 'true' : 'false'}">
+                  <svg viewBox="0 0 16 16" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M8 2.1 13 4v3.8c0 3.1-2.1 5.3-5 6.2-2.9-.9-5-3.1-5-6.2V4l5-1.9Z"/>
+                    ${contextEnabled ? '<path d="m5.8 8.1 1.5 1.5 3-3.1"/>' : '<path d="M6.2 6.2 9.8 9.8M9.8 6.2 6.2 9.8"/>'}
+                  </svg>
+                  <span class="ai-ctx-label">${contextEnabled ? (hasQuestion ? 'Context' : 'General') : 'Off'}</span>
+                </button>
+                <div class="ai-ctx-tooltip" role="tooltip">
+                  <strong>${contextEnabled ? (hasQuestion ? 'Exercise + Notes Context ON' : 'Context ON · No Active Exercise') : 'Context OFF · General Chat'}</strong>
+                  <span>${contextEnabled ? (hasQuestion ? `Attached: ${esc(shortContextTag(snap))} & matching Markdown notes. Click to turn off.` : 'Open any question to attach it automatically. Click to turn off.') : 'Adamlite will not read the current question or notes. Click to turn on.'}</span>
+                </div>
+              </span>
             </div>
             <div class="ai-codex-bar-right">
               <button type="button" class="ai-codex-speed-btn ${popoverMode === 'speed' ? 'is-active' : ''}" id="ai-speed-trigger" title="${esc(modelShortLabel())} · ${esc(thinkingShortLabel())} thinking (click to change speed or model)" aria-expanded="${popoverMode === 'speed' ? 'true' : 'false'}">
@@ -1831,7 +1888,11 @@ window.StudyAiTutor = (() => {
     });
     pane.querySelector('#ai-ctx-toggle')?.addEventListener('click', () => {
       contextEnabled = !contextEnabled;
-      toast(contextEnabled ? 'Exercise + Markdown notes context ON' : 'Context OFF (general chat)');
+      ctxTipFlashUntil = Date.now() + 2200;
+      clearTimeout(ctxTipTimer);
+      ctxTipTimer = setTimeout(() => {
+        document.querySelector('#ai-tutor-pane .ai-ctx-wrap')?.classList.remove('is-tip-open');
+      }, 2250);
       renderPane({ focusInput: true });
     });
     pane.querySelector('#ai-ctx-checkbox')?.addEventListener('change', (ev) => {
@@ -2271,6 +2332,7 @@ window.StudyAiTutor = (() => {
     isOpen: () => isOpen,
     getDockSide,
     syncContext,
+    syncDuelBadge,
     setCourseContext,
   };
 })();

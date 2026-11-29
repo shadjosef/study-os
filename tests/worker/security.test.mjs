@@ -1653,3 +1653,233 @@ test('Live study activity & public-by-default opt-out metrics enforce privacy on
   assert.equal(selfView.metricsPublic, false);
   assert.equal(selfView.metrics.streakDays, 5);
 });
+
+test('Async 24h Ghost Duels: challenger plays now, target plays later on same seed, Elo settles cleanly', async () => {
+  const { handleDuels } = await import('../../community/duels.mjs');
+  const { handleRooms } = await import('../../community/rooms.mjs');
+  const aliceId = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa';
+  const bobId = 'bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb';
+  const rooms = new Map();
+  const members = new Map(); // `${code}:${profile}` -> row
+  const answers = new Map(); // `${code}:${profile}:${q}` -> row
+  const invites = new Map();
+  const ratings = new Map([[aliceId, { profile: aliceId, rating: 1200, matches: 0 }], [bobId, { profile: bobId, rating: 1200, matches: 0 }]]);
+  const results = new Map();
+  const profiles = new Map([
+    [aliceId, { id: aliceId, nickname: 'Alice', avatar: '', school: 'BI', major: 'Finance' }],
+    [bobId, { id: bobId, nickname: 'Bob', avatar: '', school: 'BI', major: 'Economics' }],
+  ]);
+
+  const db = {
+    prepare(sql) {
+      let args = [];
+      const stmt = {
+        bind(...v) { args = v; return stmt; },
+        async first() {
+          if (sql.includes('FROM profiles WHERE id = ?')) return profiles.get(args[0]) || null;
+          if (sql.includes('FROM blocks')) return null;
+          if (sql.includes('FROM duel_invites') && sql.includes('COUNT(*)')) return { n: 0 };
+          if (sql.includes('FROM duel_invites') && sql.includes('WHERE challenger = ? AND target = ?')) return null;
+          if (sql.includes('FROM duel_invites WHERE id = ?')) return invites.get(args[0]) || null;
+          if (sql.includes('SELECT 1 FROM room_members m JOIN study_rooms room')) {
+            const [prof, now] = args;
+            for (const m of members.values()) {
+              const r = rooms.get(m.code);
+              if (m.profile === prof && !m.finished && r && r.starts_at > 0 && r.ends_at > now && !r.closed_at) return { 1: 1 };
+            }
+            return null;
+          }
+          if (sql.includes('SELECT room.code FROM room_members m JOIN study_rooms room')) return null;
+          if (sql.includes('SELECT r.*, m.finished FROM study_rooms r JOIN room_members m')) {
+            const r = rooms.get(args[0]);
+            const m = members.get(`${args[0]}:${args[1]}`);
+            return r && m ? { ...r, finished: m.finished } : null;
+          }
+          if (sql.includes('SELECT r.* FROM study_rooms r JOIN room_members m')) {
+            const r = rooms.get(args[0]);
+            const m = members.get(`${args[0]}:${args[1]}`);
+            return r && m ? { ...r } : null;
+          }
+          if (sql.includes('SELECT starts_at, ends_at, closed_at, deck FROM study_rooms WHERE code = ?')) return rooms.get(args[0]) || null;
+          if (sql.includes('SELECT code, deck, closed_at, ends_at FROM study_rooms WHERE code = ?')) return rooms.get(args[0]) || null;
+          if (sql.includes('SELECT 1 FROM room_members WHERE code = ? AND profile = ?')) return members.get(`${args[0]}:${args[1]}`) ? { 1: 1 } : null;
+          if (sql.includes('SELECT COUNT(*) AS n FROM room_answers')) {
+            const [code, prof] = args;
+            let n = 0;
+            for (const a of answers.values()) if (a.code === code && a.profile === prof) n += 1;
+            return { n };
+          }
+          if (sql.includes('SELECT first_player, first_change FROM duel_results')) return results.get(args[0]) || null;
+          return null;
+        },
+        async all() {
+          if (sql.includes('FROM room_members m JOIN profiles p')) {
+            const code = args[0];
+            const out = [];
+            for (const m of members.values()) {
+              if (m.code !== code) continue;
+              const p = profiles.get(m.profile);
+              const r = ratings.get(m.profile) || { rating: 1200, matches: 0 };
+              let submitted = 0, score = 0;
+              for (const a of answers.values()) {
+                if (a.code === code && a.profile === m.profile) { submitted += 1; score += a.correct; }
+              }
+              out.push({ ...m, nickname: p.nickname, avatar: p.avatar, submitted, score, rating: r.rating, matches: r.matches });
+            }
+            out.sort((a, b) => a.profile.localeCompare(b.profile));
+            return { results: out };
+          }
+          if (sql.includes('SELECT question, correct, submitted_value FROM room_answers')) {
+            const [code, prof] = args;
+            const out = [...answers.values()].filter((a) => a.code === code && a.profile === prof).sort((a, b) => a.question - b.question);
+            return { results: out };
+          }
+          return { results: [] };
+        },
+        async run() {
+          if (sql.includes('INSERT INTO study_rooms')) {
+            const [code, owner, created_at, starts_at, ends_at, deck] = args;
+            rooms.set(code, { code, owner, mode: 'duel', created_at, starts_at, ends_at, closed_at: 0, deck });
+            members.set(`${code}:${owner}`, { code, profile: owner, ready: 0, finished: 0, completed: 0, activity: '' });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes('INSERT INTO duel_invites')) {
+            const [id, challenger, target, subject, note, room_code, created_at, updated_at, expires_at] = args;
+            invites.set(id, { id, challenger, target, subject, note, status: 'pending', room_code, created_at, updated_at, expires_at });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes('INSERT OR IGNORE INTO room_members(code, profile, ready)')) {
+            const [prof, code] = args;
+            if (!members.has(`${code}:${prof}`)) {
+              members.set(`${code}:${prof}`, { code, profile: prof, ready: 1, finished: 0, completed: 0, activity: '' });
+              return { meta: { changes: 1 } };
+            }
+            return { meta: { changes: 0 } };
+          }
+          if (sql.includes('UPDATE room_members SET ready = 1')) {
+            const m = members.get(`${args[0]}:${args[1]}`);
+            if (m) m.ready = 1;
+            return { meta: { changes: m ? 1 : 0 } };
+          }
+          if (sql.includes('UPDATE room_members SET finished = 1')) {
+            const m = members.get(`${args[0]}:${args[1]}`);
+            if (m) m.finished = 1;
+            return { meta: { changes: m ? 1 : 0 } };
+          }
+          if (sql.includes('UPDATE study_rooms SET deck = ?')) {
+            const r = rooms.get(args[1]);
+            if (r) r.deck = args[0];
+            return { meta: { changes: r ? 1 : 0 } };
+          }
+          if (sql.includes('UPDATE study_rooms SET closed_at = ?')) {
+            const r = rooms.get(args[1]);
+            if (r && !r.closed_at) { r.closed_at = args[0]; return { meta: { changes: 1 } }; }
+            return { meta: { changes: 0 } };
+          }
+          if (sql.includes("UPDATE duel_invites SET status = 'started'")) {
+            for (const inv of invites.values()) {
+              if (inv.id === args[1] || inv.room_code === args[1]) { inv.status = 'started'; inv.updated_at = args[0]; }
+            }
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes('INSERT OR IGNORE INTO room_answers')) {
+            const [code, prof, q, correct, submitted_value] = args;
+            const key = `${code}:${prof}:${q}`;
+            if (!answers.has(key)) {
+              answers.set(key, { code, profile: prof, question: q, correct, submitted_value });
+              return { meta: { changes: 1 } };
+            }
+            return { meta: { changes: 0 } };
+          }
+          if (sql.includes('INSERT OR IGNORE INTO duel_results')) {
+            const [code, fp, sp, change] = args;
+            if (!results.has(code)) {
+              results.set(code, { code, first_player: fp, second_player: sp, first_change: change });
+              ratings.get(fp).rating += change; ratings.get(fp).matches += 1;
+              ratings.get(sp).rating -= change; ratings.get(sp).matches += 1;
+              return { meta: { changes: 1 } };
+            }
+            return { meta: { changes: 0 } };
+          }
+          return { meta: { changes: 0 } };
+        },
+      };
+      return stmt;
+    },
+  };
+
+  const reply = (body, status = 200) => ({ status, body });
+  const now = 1_700_000_000_000;
+
+  // 1. Alice creates an Async 24h Duel challenging Bob
+  const invRes = await handleDuels({
+    request: { method: 'POST' },
+    url: new URL('https://api.example/duels/invite'),
+    db, me: profiles.get(aliceId), now,
+    data: { targetId: bobId, subject: 'accounting', note: 'Beat my score!', async: true },
+    reply,
+  });
+  assert.equal(invRes.status, 201);
+  assert.equal(invRes.body.async, true);
+  const code = invRes.body.code;
+  const inviteId = invRes.body.invite.id;
+  const deck = JSON.parse(rooms.get(code).deck);
+  assert.equal(deck.questions.length, 6);
+
+  // 2. Alice answers all 6 questions correctly -> auto-finishes & enters waiting_opponent
+  for (let i = 0; i < 6; i++) {
+    const aRes = await handleRooms({
+      request: { method: 'POST' },
+      url: new URL(`https://api.example/rooms/${code}/answer`),
+      db, me: profiles.get(aliceId), now: now + 10_000 + i * 5000,
+      data: { question: i, answer: String(deck.questions[i].answer) },
+      canUseCommunity: false, reply,
+    });
+    assert.equal(aRes.status, 200);
+  }
+  const aliceWait = await handleRooms({
+    request: { method: 'GET' },
+    url: new URL(`https://api.example/rooms/${code}`),
+    db, me: profiles.get(aliceId), now: now + 60_000,
+    data: {}, canUseCommunity: false, reply,
+  });
+  assert.equal(aliceWait.body.phase, 'waiting_opponent');
+  assert.equal(aliceWait.body.players[0].score, 6);
+  assert.equal(rooms.get(code).closed_at, 0);
+
+  // 3. Bob accepts & plays 3 hours later on his OWN 5-min clock, getting 4/6
+  const later = now + 3 * 3_600_000;
+  const playRes = await handleDuels({
+    request: { method: 'POST' },
+    url: new URL(`https://api.example/duels/${inviteId}/play`),
+    db, me: profiles.get(bobId), now: later,
+    data: {}, reply,
+  });
+  assert.equal(playRes.status, 200);
+  assert.equal(playRes.body.code, code);
+
+  for (let i = 0; i < 6; i++) {
+    const ans = i < 4 ? String(deck.questions[i].answer) : '999999';
+    const bRes = await handleRooms({
+      request: { method: 'POST' },
+      url: new URL(`https://api.example/rooms/${code}/answer`),
+      db, me: profiles.get(bobId), now: later + 5_000 + i * 5000,
+      data: { question: i, answer: ans },
+      canUseCommunity: false, reply,
+    });
+    assert.equal(bRes.status, 200);
+  }
+
+  // 4. Room closes & real Elo settles (+16 for Alice, -16 for Bob)
+  const finalState = await handleRooms({
+    request: { method: 'GET' },
+    url: new URL(`https://api.example/rooms/${code}`),
+    db, me: profiles.get(bobId), now: later + 50_000,
+    data: {}, canUseCommunity: false, reply,
+  });
+  assert.equal(finalState.body.phase, 'finished');
+  assert.equal(ratings.get(aliceId).rating, 1216);
+  assert.equal(ratings.get(bobId).rating, 1184);
+  assert.equal(ratings.get(aliceId).matches, 1);
+  assert.equal(ratings.get(bobId).matches, 1);
+});

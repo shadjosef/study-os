@@ -1433,6 +1433,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
       <span>Study-OS · Independent student project in Oslo, Norway (not officially affiliated with BI Norwegian Business School).</span>
       <nav aria-label="Footer links">
         <a href="./">Home</a>
+        <a href="./welcome.html">Tour</a>
         <a href="./universities.html">Universities</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
@@ -1881,6 +1882,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
       <nav aria-label="Footer links">
         <a href="./">App</a>
         <a href="./bi-oslo.html">BI Oslo</a>
+        <a href="./welcome.html">Tour</a>
         <a href="./universities.html">Universities</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
         <a href="./gpa-calculator.html">GPA Calculator</a>
@@ -2379,6 +2381,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
       <nav aria-label="Footer links">
         <a href="./">App</a>
         <a href="./bi-oslo.html">BI Oslo</a>
+        <a href="./welcome.html">Tour</a>
         <a href="./universities.html">Universities</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
@@ -2413,10 +2416,23 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     )
     sitemap_urls.extend(growth_entries)
 
+    # 6B2. Flagship SEO-Safe Interactive Showcase & Video Tour (`/welcome.html`)
+    from showcase_page import SHOWCASE_FAQS, generate_showcase_page
+    welcome_url = generate_showcase_page(
+        out_dir=out_dir,
+        base_url=base,
+        seo_css_root=seo_css_root,
+        total_qs=total_qs,
+        total_refs=len(references),
+        ext_version=ext_version,
+        today_iso=today_iso,
+    )
+    sitemap_urls.append((welcome_url, "0.95", "weekly"))
+
     # 6C. Ensure every generated university/tool SEO page has skip-to-content + top-level <header>/<main>/<footer/> landmarks
     _apply_static_a11y_landmarks(out_dir)
 
-    # 7. AI Search / GEO Markdown mirrors (all 23 public pages), `/llms.txt`, and `/llms-full.txt`
+    # 7. AI Search / GEO Markdown mirrors (all public pages), `/llms.txt`, and `/llms-full.txt`
     from geo_markdown import generate_geo_markdown
     generate_geo_markdown(
         out_dir=out_dir,
@@ -2431,6 +2447,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         compare_faqs=COMPARE_FAQS,
         ext_version=ext_version,
         wiseflow_faqs=wf_faqs,
+        showcase_faqs=SHOWCASE_FAQS,
     )
 
     # 8. Auto-generated XML Sitemap (`sitemap.xml`) with xhtml:link reciprocal hreflang for `/` <-> `/norsk.html`
@@ -2702,7 +2719,7 @@ def finalize_site(
     # Never precache the service worker itself, heavy downloads/pdfcraft bundles, or SEO landing pages.
     seo_skip_files = {
         ".nojekyll", "CNAME", "offline-worker.js", "robots.txt", "sitemap.xml", "llms.txt", "llms-full.txt",
-        "og-image.png", "bi-oslo.html", "norsk.html",
+        "og-image.png", "welcome.html", "showcase.css", "bi-oslo.html", "norsk.html",
         "wiseflow-practice.html", "bi-canvas-timeedit-sync.html", "notes.html",
         "universities.html", "gpa-calculator.html", "compare.html",
         "7d4c9e2a8b1f4063a5e7c2d9f1b84e60.txt",
@@ -2712,7 +2729,14 @@ def finalize_site(
             if path.suffix.lower() == ".md":
                 continue
             rel = path.relative_to(out_dir).as_posix()
-            if rel.startswith("downloads/") or rel.startswith("courses/") or rel.startswith("uni/") or rel.startswith("pdfcraft/"):
+            if (
+                rel.startswith("downloads/")
+                or rel.startswith("courses/")
+                or rel.startswith("uni/")
+                or rel.startswith("pdfcraft/")
+                or rel.startswith("media/")
+                or rel == "js/showcase.js"
+            ):
                 continue
             assets.append(quote(rel, safe="/"))
             fingerprint.update(rel.encode() + b"\0" + hashlib.sha256(path.read_bytes()).digest())

@@ -97,6 +97,7 @@ def generate_geo_markdown(
     compare_faqs: list[tuple[str, str]],
     ext_version: str = "1.7.1",
     wiseflow_faqs: list[tuple[str, str]] | None = None,
+    showcase_faqs: list[tuple[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Write `.md` mirrors for all 23 public HTML pages plus `/llms.txt` and `/llms-full.txt`."""
     base = base.rstrip("/")
@@ -214,6 +215,38 @@ def generate_geo_markdown(
 - [Privacy Policy (GDPR)]({base}/privacy.md) · [Terms of Use]({base}/terms.md)
 """
     _write_md("index.md", index_md)
+
+    # 1B. `/welcome.md` — Interactive Showcase & Video Tour Markdown Mirror
+    welcome_md = f"""# Study-OS · Interactive Tour, 1v1 Duels, AI Tutor & Exam Workspace
+
+{_meta_block(canonical=f"{base}/welcome.html", md_url=f"{base}/welcome.md", lang="en", updated=today_iso, extra=[("Live App", f"{base}/"), ("Source code", "https://github.com/shadjosef/study-os")])}
+
+> Free, open-source, local-first university exam workspace built in Oslo. Combines {total_qs:,}+ verified exam problems, auto-graded accounting worksheets, context-matched reference sheets, right-docked Adamlite AI + classmate Side Chat, 1v1 Async 24h Duels, and 1-click Canvas + TimeEdit/TP sync.
+
+## Flagship Features Shown on the Showcase Page
+
+1. **3-Pane Exam Workspace & Auto-Graded Worksheets**
+   - Practice {total_qs:,}+ curated problems beside auto-matched semester reference sheets ({len(references)} complete KaTeX guides).
+   - Multi-line accounting balance sheets, cash-flow statements, and WISEflow FLOWmulti drills with ±2% numeric tolerance grading and live **Adamlite Par** pace tracking.
+   - Right-docked **Adamlite AI** tutor with Vision + Tablet Pad Snap for checking handwritten work.
+
+2. **Share Exercises, Unified Side Chat & Live Study Metrics**
+   - Send any exercise or filtered playlist directly to classmates from inside the runner — opening the right-docked **Adamlite | Chat** drawer automatically.
+   - See what classmates are actively studying (e.g. `EXC 3430 · Cash Flow`) and click any profile for public-by-default opt-out **Study Metrics** (streak, 7-day hours, Beat-AI %, 14-day sparkline, course progress).
+
+3. **1v1 Async 24h Duels & Chess-Style Leaderboard**
+   - Climb chess-style progression titles (**GM / IM / FM / CM**) across Norwegian universities.
+   - **Play Now · 24h Async Duels**: finish your 5-minute, 6-question randomized sprint right away and let a classmate play the exact same question set anytime within 24 hours to settle real Elo ratings (36 randomized generators across Accounting, Economics, Maths, and Mixed BI).
+   - Break-aware Live 5-minute Duels also supported without mid-focus interruptions.
+
+4. **Semester Sync, Schedule & Privacy**
+   - 1-click Canvas LMS, TimeEdit/TP & Ed Discussion sync (`v{ext_version}`, zero passwords).
+   - Adaptive circadian High/Med/Low-dlPFC scheduling with transparent Study Debt rollover.
+   - Private client-side PDF vault (up to 260 MB per file), FSRS-5 spaced repetition, and SHA-256 telemetry exports.
+
+{_fmt_faqs(showcase_faqs or [], "## Showcase FAQ")}
+"""
+    _write_md("welcome.md", welcome_md)
 
     # 2. `/bi-oslo.md`
     bi_oslo_md = f"""# BI Oslo Exam Prep, WISEflow Mock Exams & Canvas Sync — Study-OS
@@ -731,6 +764,7 @@ We respect intellectual property rights under Norwegian copyright law (*Åndsver
         f"- [Homepage Overview (Markdown)]({base}/index.md): Quick facts, live question counts, and links to all guides.",
         "",
         "## Core Guides & Free Tools (Clean Markdown Mirrors)",
+        f"- [Interactive Showcase & Video Tour]({base}/welcome.md): Live walkthrough of 3-pane accounting worksheets, Adamlite AI, Side Chat, public study metrics, and 1v1 Async 24h Duels.",
         f"- [BI Oslo Study Guide (English)]({base}/bi-oslo.md): Complete overview of BI Oslo courses (EXC/BØK/SØK/ORG/EBA), WISEflow mocks, and Canvas/TimeEdit sync.",
         f"- [Study-OS på norsk (Bokmål)]({base}/norsk.md): Norwegian guide for BI, UiA, NTNU, UiO, NHH, UiB, and OsloMet students.",
         f"- [WISEflow FLOWmulti & BYOD Exam Simulator]({base}/wiseflow-practice.md): Timed 3-hour exam simulation, dot-decimal (`.`) & `±2%` rounding rules, and exam-day checklist.",

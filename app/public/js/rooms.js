@@ -406,9 +406,10 @@ window.StudyRooms = (() => {
               <div class="room-pill-row" role="group" aria-label="Duel deck">${duelSubjectPills}</div>
               <div class="row-between" style="margin-top:10px;gap:8px;flex-wrap:wrap">
                 <label class="room-vis-toggle"><input type="checkbox" id="duel-open-toggle" checked> Open in lobby</label>
-                <div class="row-actions" style="gap:6px">
+                <div class="row-actions" style="gap:6px;flex-wrap:wrap">
                   <button class="ghost-btn" type="button" id="btn-challenge-classmate" style="padding:7px 11px;font-size:12.5px">⚔️ Challenge…</button>
-                  <button class="primary-btn" type="button" data-new-room="duel">Create Duel →</button>
+                  <button class="ghost-btn" type="button" data-new-room="duel" style="padding:7px 11px;font-size:12.5px">Live Lobby</button>
+                  <button class="primary-btn" type="button" data-new-room="duel-async">⚡ Play 24h Async →</button>
                 </div>
               </div>
             </div>
@@ -451,10 +452,13 @@ window.StudyRooms = (() => {
       }
       listEl.innerHTML = rooms.map((r) => {
         const isDuel = r.mode === 'duel';
+        const isAsync = Boolean(isDuel && r.isAsync);
         const t = eloTitle(r.hostRating);
-        const sub = isDuel
-          ? `${r.subjectLabel} · 5m`
-          : `${r.durationMin}m Study Together${r.courseLabel ? ` · ${r.courseLabel}` : ''}`;
+        const sub = isAsync
+          ? `${r.subjectLabel} · 24h Async Ghost Run · 5m sprint`
+          : isDuel
+            ? `${r.subjectLabel} · 5m`
+            : `${r.durationMin}m Study Together${r.courseLabel ? ` · ${r.courseLabel}` : ''}`;
         return `<div class="room-open-item ${isDuel ? 'is-duel' : 'is-group'}">
           <div class="room-open-info">
             ${avatarHtml(r.hostName, r.hostAvatar, 28)}
@@ -462,12 +466,12 @@ window.StudyRooms = (() => {
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                 <strong>${esc(r.hostName)}</strong>
                 ${isDuel ? `<span class="lb-title-tag ${t.cls}">${t.code}</span><small class="muted">${r.hostRating} Elo</small>` : ''}
-                <span class="badge">${isDuel ? '⚔️ Duel' : '📚 Study Together'} · ${r.players}/${r.maxPlayers}</span>
+                <span class="badge">${isAsync ? '⚡ 24h Async' : isDuel ? '⚔️ Live Duel' : '📚 Study Together'} · ${r.players}/${r.maxPlayers}</span>
               </div>
               <small class="muted">${esc(sub)}</small>
             </div>
           </div>
-          <button type="button" class="primary-btn" style="padding:5px 12px;font-size:12.5px" data-join-open="${esc(r.code)}">${r.joined ? 'Open →' : isDuel ? 'Accept Duel →' : 'Join Pod →'}</button>
+          <button type="button" class="primary-btn" style="padding:5px 12px;font-size:12.5px" data-join-open="${esc(r.code)}">${r.joined ? 'Open →' : isAsync ? '⚡ Beat Ghost Run →' : isDuel ? 'Accept Duel →' : 'Join Pod →'}</button>
         </div>`;
       }).join('');
       listEl.querySelectorAll('[data-join-open]').forEach((btn) => {
@@ -519,9 +523,9 @@ window.StudyRooms = (() => {
         button.disabled = true;
         try {
           const mode = button.dataset.newRoom;
-          if (mode === 'duel') {
+          if (mode === 'duel' || mode === 'duel-async') {
             const isPublic = panel.querySelector('#duel-open-toggle')?.checked !== false;
-            await enter({ mode: 'duel', subject: selectedDuelSubject, isPublic });
+            await enter({ mode: 'duel', subject: selectedDuelSubject, isPublic, async: mode === 'duel-async' });
           } else {
             const isPublic = panel.querySelector('#group-open-toggle')?.checked === true;
             const selEl = panel.querySelector('#group-course-sel');
@@ -589,16 +593,24 @@ window.StudyRooms = (() => {
     if (list) {
       if (isDuel) {
         const slots = [...state.players];
-        if (state.phase === 'lobby' && slots.length < 2) {
+        if ((state.phase === 'lobby' || state.phase === 'waiting_opponent') && slots.length < 2) {
           slots.push({ placeholder: true });
         }
         list.innerHTML = slots.map((player) => {
           if (player.placeholder) {
+            const waitTitle = state.isAsync && state.targetName
+              ? `Waiting for ${esc(state.targetName)} (24h)…`
+              : state.isAsync
+                ? 'Waiting for challenger (24h)…'
+                : 'Waiting for opponent…';
+            const waitSub = state.isAsync
+              ? 'Your run is locked in — share the challenge link or keep studying'
+              : 'Share invite link or post to Global Chat';
             return `<li class="room-player-card is-waiting">
               <div class="room-wait-pulse" aria-hidden="true">?</div>
               <div>
-                <strong>Waiting for opponent…</strong>
-                <small class="muted">Share invite link or post to Global Chat</small>
+                <strong>${waitTitle}</strong>
+                <small class="muted">${waitSub}</small>
               </div>
             </li>`;
           }
@@ -606,6 +618,8 @@ window.StudyRooms = (() => {
           let detailHtml = `<span class="badge ${player.ready ? 'good' : ''}">${player.ready ? 'Ready ✓' : 'Not ready'}</span>`;
           if (state.phase === 'running') {
             detailHtml = `${renderProgressDots(player.progress, state.questions.length)} <small class="muted">${player.progress}/${state.questions.length}${player.finished ? ' · Done' : ''}</small>`;
+          } else if (state.phase === 'waiting_opponent' && player.current) {
+            detailHtml = `<strong>${player.score}/${state.questions.length}</strong> <span class="badge good">Locked in ✓</span>`;
           } else if (state.phase === 'finished') {
             const delta = player.ratingChange != null
               ? `<span class="badge ${player.ratingChange > 0 ? 'good' : player.ratingChange < 0 ? 'debt' : ''}">${player.ratingChange > 0 ? '+' : ''}${player.ratingChange} Elo</span>`
@@ -971,7 +985,7 @@ window.StudyRooms = (() => {
             <button type="button" class="ghost-btn" id="room-leave">${state.host ? 'Close lobby' : 'Leave lobby'}</button>
           </div>`;
       } else if (phase === 'running') {
-        const clockHtml = `<div class="room-live-clock"><small class="muted">TIME REMAINING</small><strong id="room-countdown" aria-label="Time remaining">--:--</strong></div>`;
+        const clockHtml = `<div class="room-live-clock"><small class="muted">${state.isAsync ? 'YOUR 5-MIN SPRINT' : 'TIME REMAINING'}</small><strong id="room-countdown" aria-label="Time remaining">--:--</strong></div>`;
         if (!me?.finished && unanswered >= 0) {
           const curQ = questions[unanswered];
           activity = `
@@ -999,6 +1013,46 @@ window.StudyRooms = (() => {
             </div>
             ${!me?.finished ? '<button type="button" class="primary-btn" id="room-finish" style="margin-top:10px">Lock in &amp; finish</button>' : ''}`;
         }
+      } else if (phase === 'waiting_opponent') {
+        const myScore = Number(me?.score || 0);
+        const remHours = state.challengeExpiresAt
+          ? Math.max(1, Math.round((state.challengeExpiresAt - Date.now()) / 3_600_000))
+          : 24;
+        const reviewHtml = `<h3 style="margin:14px 0 8px">Your locked-in run</h3>
+          <ol class="duel-review-list">${questions.map((question, index) => {
+            const hit = answers.find((answer) => answer.question === index);
+            const cls = hit ? (hit.correct ? 'is-correct' : 'is-wrong') : 'is-skipped';
+            return `<li class="duel-review-item ${cls}">
+              <div class="row-between" style="gap:8px;align-items:flex-start">
+                <span>${question.tag ? `<span class="badge" style="margin-right:6px">${esc(question.tag)}</span>` : ''}${esc(question.prompt)}</span>
+                <span class="badge ${hit?.correct ? 'good' : 'debt'}">${hit ? (hit.correct ? '✓ Correct' : '✕ Wrong') : 'Skipped'}</span>
+              </div>
+              <div class="duel-review-ans">
+                <span>Correct: <strong>${esc(String(question.answer))}</strong></span>
+                ${hit?.submitted ? `<span class="muted">Your answer: <code>${esc(hit.submitted)}</code></span>` : ''}
+              </div>
+            </li>`;
+          }).join('')}</ol>`;
+        activity = `
+          <div class="duel-verdict-banner is-win">
+            <div>
+              <h2 style="margin:0">⚡ Run Locked In · ${myScore}/${questions.length}</h2>
+              <small class="muted">${state.targetName ? `Challenge sent to ${esc(state.targetName)} · ` : 'Open 24h Ghost Challenge · '}${remHours}h left for opponent to play the exact same 6 Qs. Elo settles automatically!</small>
+            </div>
+            <span class="badge good">24h Active</span>
+          </div>
+          <div class="room-invite-strip" style="margin-top:10px">
+            <div>
+              <small class="muted" style="display:block;font-weight:700">24H CHALLENGE LINK</small>
+              <code class="room-code-big">${esc(code)}</code>
+            </div>
+            <div class="row-actions" style="flex-wrap:wrap;gap:6px">
+              <button type="button" class="primary-btn" id="room-copy-link">Copy 24h Link</button>
+              <button type="button" class="ghost-btn" id="room-share-chat">Post to Global Chat</button>
+              <button type="button" class="ghost-btn" id="room-back-community">Keep Studying →</button>
+            </div>
+          </div>
+          ${reviewHtml}`;
       } else {
         let verdictHtml = '';
         if (me) {
@@ -1109,7 +1163,7 @@ window.StudyRooms = (() => {
             <span class="eyebrow">${isDuel ? 'Rated BI Duel · Beta' : 'Study Together · Quiet Progress'}</span>
             <h1 style="margin:2px 0 0;font-size:21px">${esc(roomSubtitle)}</h1>
           </div>
-          <span class="badge">${phase === 'lobby' ? (isDuel ? 'Lobby' : 'Ready') : phase === 'running' ? (isDuel ? '● Live' : '● Synced') : 'Finished'}</span>
+          <span class="badge">${phase === 'lobby' ? (isDuel ? 'Lobby' : 'Ready') : phase === 'waiting_opponent' ? '⏳ 24h Waiting' : phase === 'running' ? (isDuel ? (state.isAsync ? '⚡ 24h Sprint' : '● Live') : '● Synced') : 'Finished'}</span>
         </div>
         <ul id="room-players" class="room-players-grid ${isDuel ? 'is-duel' : 'is-group'}"></ul>
         ${activity}

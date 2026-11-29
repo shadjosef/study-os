@@ -30,7 +30,8 @@
 </p>
 
 <p>
-  <a href="https://studyos.no/"><strong>Study-OS on studyos.no</strong></a> ·
+  <a href="https://studyos.no/"><strong>Open Study-OS</strong></a> ·
+  <a href="https://studyos.no/welcome.html"><strong>Interactive Tour</strong></a> ·
   <a href="https://studyos.no/notes.html">Course Notes</a> ·
   <a href="https://studyos.no/bi-canvas-timeedit-sync.html">Chrome Extension</a> ·
   <a href="docs/DESKTOP_TELEMETRY.md">Desktop Edition</a> ·
@@ -149,8 +150,8 @@
 </p>
 <p align="center"><sub>Chess-style public leaderboard with GM / IM / FM titles, live study presence, university &amp; major badges, and timed break rooms.</sub></p>
 
-- **Chess-style progression (`GM / IM / FM / CM`).** Earn titles from verified study hours, completed questions, and accuracy — filterable by Overall, Hours, Accuracy, or ELO.
-- **Timed Study Pods & 1v1 Rated Duels.** Join 25m / 50m / 75m group study sessions, challenge classmates to 5-minute timed duels, or share filtered question playlists in one click.
+- **Chess-style progression (`GM / IM / FM / CM`) & clickable Study Metrics.** Earn titles from verified study hours, completed questions, and accuracy — inspect any classmate's live studying subject (`Studying · EXC 3430`), public-by-default opt-out Study Metrics card, and head-to-head duel record.
+- **1v1 Async 24h Duels, Live Duels & Unified Side Chat.** Play your 6 randomized calculations right now and let a classmate beat your ghost run within 24 hours for real Elo across 36 procedural templates (Maths, Accounting, Economics & Mixed BI) — or share filtered question playlists directly into the right-docked **Adamlite | Chat** drawer.
 
 ---
 
