@@ -5845,6 +5845,7 @@ window.StudyApp = (() => {
     }
     if (!questions.length) return null;
     return {
+      courseId: cMeta.courseId,
       cMeta,
       bank,
       questions,

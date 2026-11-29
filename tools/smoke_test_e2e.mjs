@@ -154,6 +154,22 @@ try {
   assert(Boolean(h1Text && h1Text.trim().length > 3), 'Homepage must render a non-empty <h1>');
   console.log('  PASS: / (SPA renders courses with zero cold-visit login wall)');
 
+  // A shared exam must launch from the preview with its full question list and timer.
+  const examContext = await browser.newContext();
+  try {
+    await mockExternalWorker(examContext);
+    const examPage = await examContext.newPage();
+    attachErrorTrackers(examPage);
+    await examPage.goto(`${baseUrl}/?play=acct-2527&coll=E23F&style=blind`, { waitUntil: 'domcontentloaded' });
+    await examPage.click('#shared-playlist-dialog[open] #pl-start-solo', { timeout: 10_000 });
+    await examPage.waitForSelector('#run-submit-exam-btn', { timeout: 5_000 });
+    const position = (await examPage.locator('#run-header-index').textContent())?.trim();
+    assert(position === 'Question 1 of 14', `Expected the full E23F exam to start, got: ${position}`);
+  } finally {
+    await examContext.close();
+  }
+  console.log('  PASS: Shared E23F exam (preview starts the full timed paper)');
+
   // 2. `/wiseflow-practice.html` — interactive BI WISEflow FLOWmulti mini-tryout
   await page.goto(`${baseUrl}/wiseflow-practice.html`, { waitUntil: 'domcontentloaded' });
   await page.fill('#wf-in-cf0', '200000');
