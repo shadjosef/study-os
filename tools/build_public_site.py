@@ -2416,9 +2416,9 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     )
     sitemap_urls.extend(growth_entries)
 
-    # 6B2. Flagship SEO-Safe Interactive Showcase & Video Tour (`/welcome.html`)
-    from showcase_page import SHOWCASE_FAQS, generate_showcase_page
-    welcome_url = generate_showcase_page(
+    # 6B2. Flagship SEO-Safe Bilingual Showcase & Video Tour (`/welcome.html` EN + `/velkommen.html` NB)
+    from showcase_page import SHOWCASE_FAQS, SHOWCASE_FAQS_NO, generate_showcase_page
+    welcome_url, velkommen_url = generate_showcase_page(
         out_dir=out_dir,
         base_url=base,
         seo_css_root=seo_css_root,
@@ -2428,6 +2428,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         today_iso=today_iso,
     )
     sitemap_urls.append((welcome_url, "0.95", "weekly"))
+    sitemap_urls.append((velkommen_url, "0.95", "weekly"))
 
     # 6C. Ensure every generated university/tool SEO page has skip-to-content + top-level <header>/<main>/<footer/> landmarks
     _apply_static_a11y_landmarks(out_dir)
@@ -2448,9 +2449,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         ext_version=ext_version,
         wiseflow_faqs=wf_faqs,
         showcase_faqs=SHOWCASE_FAQS,
+        showcase_faqs_no=SHOWCASE_FAQS_NO,
     )
 
-    # 8. Auto-generated XML Sitemap (`sitemap.xml`) with xhtml:link reciprocal hreflang for `/` <-> `/norsk.html`
+    # 8. Auto-generated XML Sitemap (`sitemap.xml`) with xhtml:link reciprocal hreflang pairs
     sitemap_urls.extend([
         (f"{base}/privacy.html", "0.3", "yearly"),
         (f"{base}/terms.html", "0.3", "yearly"),
@@ -2461,9 +2463,19 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         f'    <xhtml:link rel="alternate" hreflang="nb-NO" href="{escape(base)}/norsk.html"/>\n'
         f'    <xhtml:link rel="alternate" hreflang="x-default" href="{escape(base)}/"/>\n'
     )
+    welcome_hreflang_pair = {f"{base}/welcome.html", f"{base}/velkommen.html"}
+    welcome_hreflang_xml = (
+        f'    <xhtml:link rel="alternate" hreflang="en" href="{escape(base)}/welcome.html"/>\n'
+        f'    <xhtml:link rel="alternate" hreflang="nb" href="{escape(base)}/velkommen.html"/>\n'
+        f'    <xhtml:link rel="alternate" hreflang="x-default" href="{escape(base)}/welcome.html"/>\n'
+    )
     url_entries_parts: list[str] = []
     for loc, prio, freq in sitemap_urls:
-        alts = hreflang_xml if loc in hreflang_pair else ""
+        alts = (
+            hreflang_xml
+            if loc in hreflang_pair
+            else (welcome_hreflang_xml if loc in welcome_hreflang_pair else "")
+        )
         url_entries_parts.append(
             f"  <url>\n"
             f"    <loc>{escape(loc)}</loc>\n"
@@ -2719,7 +2731,7 @@ def finalize_site(
     # Never precache the service worker itself, heavy downloads/pdfcraft bundles, or SEO landing pages.
     seo_skip_files = {
         ".nojekyll", "CNAME", "offline-worker.js", "robots.txt", "sitemap.xml", "llms.txt", "llms-full.txt",
-        "og-image.png", "welcome.html", "showcase.css", "bi-oslo.html", "norsk.html",
+        "og-image.png", "welcome.html", "velkommen.html", "showcase.css", "bi-oslo.html", "norsk.html",
         "wiseflow-practice.html", "bi-canvas-timeedit-sync.html", "notes.html",
         "universities.html", "gpa-calculator.html", "compare.html",
         "7d4c9e2a8b1f4063a5e7c2d9f1b84e60.txt",

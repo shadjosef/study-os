@@ -12251,16 +12251,17 @@ window.StudyApp = (() => {
       if (section === 'ed' || section === 'ed-discussion') {
         document.getElementById('community-ed-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
-    } else if (['exams', 'references', 'schedule'].includes(qView)) {
-      if (qView === 'references' && isStaticWeb) {
+    } else if (['exams', 'references', 'schedule', 'analytics', 'metrics'].includes(qView)) {
+      const resolvedView = qView === 'metrics' ? 'analytics' : qView;
+      if (resolvedView === 'references' && isStaticWeb) {
         const target = findPublicReference(params.get('note') || '');
         if (target) {
           await navigate('references', { refFile: target.entry.file, refDoc: target.file, heading: params.get('section') || '', fromBoot: true });
         } else {
-          await navigate(qView, { focusCourseId: qCourse || '', fromBoot: true });
+          await navigate(resolvedView, { focusCourseId: qCourse || '', fromBoot: true });
         }
       } else {
-        await navigate(qView, { focusCourseId: qCourse || '', fromBoot: true });
+        await navigate(resolvedView, { focusCourseId: qCourse || '', fromBoot: true });
       }
     } else if (qCourse || qView === 'course' || qView === 'courses') {
       const targetCourseId = qCourse || boot.catalog?.[0]?.courseId || '';

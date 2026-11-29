@@ -98,6 +98,7 @@ def generate_geo_markdown(
     ext_version: str = "1.7.1",
     wiseflow_faqs: list[tuple[str, str]] | None = None,
     showcase_faqs: list[tuple[str, str]] | None = None,
+    showcase_faqs_no: list[tuple[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Write `.md` mirrors for all 23 public HTML pages plus `/llms.txt` and `/llms-full.txt`."""
     base = base.rstrip("/")
@@ -216,37 +217,65 @@ def generate_geo_markdown(
 """
     _write_md("index.md", index_md)
 
-    # 1B. `/welcome.md` — Interactive Showcase & Video Tour Markdown Mirror
-    welcome_md = f"""# Study-OS · Interactive Tour, 1v1 Duels, AI Tutor & Exam Workspace
+    # 1B. `/welcome.md` (EN) + `/velkommen.md` (NB) — Interactive Showcase & Video Tour Markdown Mirrors
+    welcome_md = f"""# Study-OS · Built for BI, BBA & Any Canvas University · AI Tutor, Metrics & 1v1 Duels
 
-{_meta_block(canonical=f"{base}/welcome.html", md_url=f"{base}/welcome.md", lang="en", updated=today_iso, extra=[("Live App", f"{base}/"), ("Source code", "https://github.com/shadjosef/study-os")])}
+{_meta_block(canonical=f"{base}/welcome.html", md_url=f"{base}/welcome.md", lang="en", updated=today_iso, extra=[("Norwegian Showcase", f"{base}/velkommen.html"), ("Live App", f"{base}/"), ("Source code", "https://github.com/shadjosef/study-os")])}
 
-> Free, open-source, local-first university exam workspace built in Oslo. Combines {total_qs:,}+ verified exam problems, auto-graded accounting worksheets, context-matched reference sheets, right-docked Adamlite AI + classmate Side Chat, 1v1 Async 24h Duels, and 1-click Canvas + TimeEdit/TP sync.
+> Free, open-source, local-first university exam workspace built for BI, BBA, and Economics students — and compatible with any Canvas (`*.instructure.com`) university worldwide. Zero AI slop: exercises come directly from real lectures, past exams, Canvas assignments, textbooks, Ed Discussion, and TimeEdit, paired with student-maintained curriculum reference sheets built with frontier reasoning models, Beat-the-AI live pacing, Auto-Reveal worked solutions, 3-hour Trial Exams, Adamlite (Hydrogen 4) + Adamlite Synced, live exam grade & GPA estimates in Metrics, Adaptive Calendar, Mobile PWA, Side Chat, and 1v1 Async 24h Duels.
 
-## Flagship Features Shown on the Showcase Page
+## Core Capabilities Featured on the Showcase Page
 
-1. **3-Pane Exam Workspace & Auto-Graded Worksheets**
-   - Practice {total_qs:,}+ curated problems beside auto-matched semester reference sheets ({len(references)} complete KaTeX guides).
-   - Multi-line accounting balance sheets, cash-flow statements, and WISEflow FLOWmulti drills with ±2% numeric tolerance grading and live **Adamlite Par** pace tracking.
-   - Right-docked **Adamlite AI** tutor with Vision + Tablet Pad Snap for checking handwritten work.
+1. **1-Click Canvas, TimeEdit & Ed Sync Chrome Extension (`v{ext_version}`)**
+   - Works for BI, BBA, and any Instructure Canvas university (`*.instructure.com`) with zero passwords shared.
+   - Pulls courses, deadlines, timetables, and Ed Discussion links while keeping course PDFs privately in IndexedDB (up to 260 MB per file).
 
-2. **Share Exercises, Unified Side Chat & Live Study Metrics**
-   - Send any exercise or filtered playlist directly to classmates from inside the runner — opening the right-docked **Adamlite | Chat** drawer automatically.
-   - See what classmates are actively studying (e.g. `EXC 3430 · Cash Flow`) and click any profile for public-by-default opt-out **Study Metrics** (streak, 7-day hours, Beat-AI %, 14-day sparkline, course progress).
+2. **Zero AI Slop Curriculum + Beat the AI, Auto-Reveal, 3h Trial Exams & Adamlite (Hydrogen 4)**
+   - Exercises sourced from real lectures, past exams, Canvas, and textbooks with explicit source tags — plus student-maintained curriculum reference sheets built with frontier models.
+   - Race a calibrated **Beat the AI** Par bar on every question, click **Auto-Reveal** for worked steps, sit timed **3-hour Trial Exams** (Blind & Guided), and ask **Adamlite (Hydrogen 4)** via the explicit `[Context]` toggle pill or **Adamlite Synced** (MCP + Tablet Snap QR).
 
-3. **1v1 Async 24h Duels & Chess-Style Leaderboard**
-   - Climb chess-style progression titles (**GM / IM / FM / CM**) across Norwegian universities.
-   - **Play Now · 24h Async Duels**: finish your 5-minute, 6-question randomized sprint right away and let a classmate play the exact same question set anytime within 24 hours to settle real Elo ratings (36 randomized generators across Accounting, Economics, Maths, and Mixed BI).
-   - Break-aware Live 5-minute Duels also supported without mid-focus interruptions.
+3. **Adaptive Circadian Calendar, Study Debt & Mobile/Tablet PWA**
+   - Protects 8h sleep and weekly paid work hours, slotting High-dlPFC analytical work into morning focus and rolling missed blocks into visible Study Debt.
+   - Installable offline PWA across Laptop, iPhone, Android, iPad, and Android tablets.
 
-4. **Semester Sync, Schedule & Privacy**
-   - 1-click Canvas LMS, TimeEdit/TP & Ed Discussion sync (`v{ext_version}`, zero passwords).
-   - Adaptive circadian High/Med/Low-dlPFC scheduling with transparent Study Debt rollover.
-   - Private client-side PDF vault (up to 260 MB per file), FSRS-5 spaced repetition, and SHA-256 telemetry exports.
+4. **Metrics Tab · Live Exam Grade (A–F) & GPA Estimates + FSRS-5**
+   - Calculates live course grade estimates (A–F) and GPA projections alongside Reconciled Focus Efficiency % (zero phantom hours), Beat-the-AI %, 12-week heatmap, FSRS-5 14-day review forecast, opt-in Desktop Edition focus tracking, and SHA-256 JSON/CSV exports.
+
+5. **Share Exercises, Unified Side Chat & 1v1 Async 24h Duels**
+   - Send tasks straight into the right-docked **Adamlite | Chat** drawer, inspect live classmate studying activity & public-by-default opt-out Study Metrics cards, and play 5-minute 6-question Async 24h Ghost Duels across 36 randomized generators for real Elo ratings.
 
 {_fmt_faqs(showcase_faqs or [], "## Showcase FAQ")}
 """
     _write_md("welcome.md", welcome_md)
+
+    velkommen_md = f"""# Study-OS · Gratis eksamensworkspace for BI, BBA & alle Canvas-universiteter
+
+{_meta_block(canonical=f"{base}/velkommen.html", md_url=f"{base}/velkommen.md", lang="nb-NO", updated=today_iso, extra=[("English Showcase", f"{base}/welcome.html"), ("Åpne appen", f"{base}/"), ("Kildekode", "https://github.com/shadjosef/study-os")])}
+
+> Gratis, reklamefri og åpen studieplattform laget i Oslo for BI-, BBA- og økonomistudenter — som fungerer med alle Canvas-universiteter (`*.instructure.com`). Null AI-slop: ekte oppgaver fra forelesninger, tidligere eksamener, Canvas, pensumbøker, Ed Discussion og TimeEdit, paret med studentvedlikeholdte formelark bygget på pensum med toppmodeller, Beat-the-AI tidslinje, Auto-Reveal fasit, 3-timers prøveeksamener, Adamlite (Hydrogen 4) + Adamlite Synced, live karakter- (A–F) og GPA-estimat i Metrics, adaptiv kalender, mobil-PWA, Side Chat og 1v1 24t-dueller.
+
+## Hovedfunksjoner på forsiden
+
+1. **1-klikks Canvas, TimeEdit & Ed Discussion Chrome-utvidelse (`v{ext_version}`)**
+   - Funker på BI, NTNU, NHH, UiO, UiA, UiB, OsloMet og alle `*.instructure.com`-universiteter uten å dele passord.
+   - Henter emner, innleveringsfrister, forelesninger og Ed Discussion, mens pensum-PDF-er blir liggende privat lokalt (opptil 260 MB per fil).
+
+2. **Null AI-slop pensum + Beat the AI, Auto-Reveal, 3t prøveeksamen & Adamlite (Hydrogen 4)**
+   - Ekte oppgaver fra forelesninger, alle tidligere eksamener, Canvas og pensumbøker med tydelige kilde-tags — pluss studentvedlikeholdte formelark.
+   - Slå kalibrert **Beat the AI** Par-fart, vis trinnvis fasit med **Auto-Reveal**, kjør 3-timers prøveeksamener (Blind & Guidet), og spør **Adamlite (Hydrogen 4)** med `[Context]`-bryter eller **Adamlite Synced** (MCP + Tablet Snap QR).
+
+3. **Adaptiv døgnrytme-kalender, Study Debt & Mobil/Nettbrett PWA**
+   - Låser 8 timer søvn og tar hensyn til deltidsjobb og TimeEdit/TP-forelesninger, med synlig Study Debt-kø og offline mobilapp.
+
+4. **Metrics-fane · Live karakter- (A–F) og snittestimat (GPA) + FSRS-5**
+   - Beregner live karakterestimat (A–F) og karaktersnitt (GPA) fra ekte oppgaveløsning, Fokus-effektivitet %, Beat-the-AI %, 12-ukers heatmap, FSRS-5 14-dagers repetisjon og SHA-256 JSON/CSV-eksport.
+
+5. **Del oppgaver, Side Chat & 1v1-dueller (24t) med Elo**
+   - Send oppgaver rett inn i høyre **Adamlite | Chat**-skuff, se live studiestatus og klikkbare studiemetrikk-kort, og utfordre medstudenter til 5-minutters 24t-dueller på tvers av 36 generatorer for ekte Elo-rating.
+
+{_fmt_faqs(showcase_faqs_no or showcase_faqs or [], "## Ofte stilte spørsmål")}
+"""
+    _write_md("velkommen.md", velkommen_md)
 
     # 2. `/bi-oslo.md`
     bi_oslo_md = f"""# BI Oslo Exam Prep, WISEflow Mock Exams & Canvas Sync — Study-OS
