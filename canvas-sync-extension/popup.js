@@ -1,7 +1,8 @@
 const statusEl = document.getElementById('status');
 const sitePill = document.getElementById('site-pill');
 const resultsList = document.getElementById('results-list');
-const pairForm = document.getElementById('pair');
+const pairPanel = document.getElementById('pair');
+const pairForm = document.getElementById('pair-code-form');
 const codeInput = document.getElementById('code');
 const autoSyncWrap = document.getElementById('autosync-wrap');
 const autoSyncCheckbox = document.getElementById('auto-sync');
@@ -70,10 +71,10 @@ function updateTabChips(openSites = {}, lastSiteSyncAt = {}, meta = {}) {
   sitePill.classList.toggle('live', openCount > 0);
 }
 
-function showPair(message = 'Paste a 6-character code from studyos.no → Sync Canvas to pair once.') {
+function showPair(message = 'Connect Study-OS Sync to your account.') {
   statusEl.textContent = message;
   resultsList.hidden = true;
-  pairForm.hidden = false;
+  pairPanel.hidden = false;
   autoSyncWrap.hidden = true;
   shareWrap.hidden = true;
   if (telemetryWrap) telemetryWrap.hidden = true;
@@ -119,7 +120,7 @@ async function refreshState(autoSync = false) {
     return;
   }
 
-  pairForm.hidden = true;
+  pairPanel.hidden = true;
   disconnectBtn.hidden = false;
   autoSyncWrap.hidden = false;
   shareWrap.hidden = false;
@@ -153,7 +154,7 @@ async function runSync() {
       sharePublic: shareCheckbox.checked,
     });
     if (result.needsPair || result.state === 'pair') {
-      showPair(result.error || 'Connection expired — paste a fresh 6-char code.');
+      showPair(result.error || 'Connection expired. Connect again on Study-OS.');
       return;
     }
     if (result.error) throw new Error(result.error);
@@ -230,10 +231,9 @@ syncBtn.addEventListener('click', runSync);
 
 disconnectBtn.addEventListener('click', async () => {
   try {
-    await chrome.storage.local.remove(['cloudToken', 'cloudNickname', 'token']);
     await chrome.runtime.sendMessage({ action: 'disconnect' });
   } catch {}
-  showPair('Disconnected. Paste a new 6-char code anytime to reconnect.');
+  showPair('Disconnected. You can reconnect on Study-OS.');
 });
 
 refreshState(true).catch((err) => {

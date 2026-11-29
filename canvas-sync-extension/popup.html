@@ -167,6 +167,13 @@
     background: var(--accent);
     color: #fff;
   }
+  a.btn {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+  }
   .btn:disabled { opacity: 0.5; cursor: wait; }
   .foot {
     display: flex;
@@ -215,13 +222,18 @@
     <p id="status" role="status">Checking your open tabs…</p>
     <ul class="results-list" id="results-list" hidden></ul>
 
-    <form id="pair" hidden style="margin-top:10px">
-      <label class="field">6-character pairing code (from studyos.no)
-        <input id="code" type="text" required minlength="6" maxlength="64" placeholder="K7M-9P2" autocomplete="off" spellcheck="false">
-      </label>
-      <p class="muted" style="margin-top:5px">On <b>studyos.no</b>, click <b>Sync Canvas</b> and generate a 6-character code.</p>
-      <button type="submit" class="btn btn-primary">Connect to Study-OS</button>
-    </form>
+    <div id="pair" hidden style="margin-top:10px">
+      <a class="btn btn-primary" href="https://studyos.no/?connect_extension=1" target="_blank" rel="noopener">Connect on Study-OS</a>
+      <details style="margin-top:10px">
+        <summary>Use a pairing code</summary>
+        <form id="pair-code-form" style="margin-top:8px">
+          <label class="field">Pairing code from Study-OS
+            <input id="code" type="text" required minlength="6" maxlength="64" placeholder="K7M-9P2" autocomplete="off" spellcheck="false">
+          </label>
+          <button type="submit" class="btn btn-primary">Connect with code</button>
+        </form>
+      </details>
+    </div>
 
     <label class="check-row" id="autosync-wrap" hidden>
       <input type="checkbox" id="auto-sync" checked>

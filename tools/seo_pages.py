@@ -59,7 +59,7 @@ UNIVERSITIES: list[dict[str, Any]] = [
         ],
         "timetable_steps": [
             "Logg inn på UiA Canvas (uia.instructure.com) og åpne tp.educloud.no/uia (Min timeplan).",
-            "Installer Study-OS Sync (Chrome/Brave/Edge), lim inn 6-tegns paringskode fra studyos.no én gang.",
+            "Installer Study-OS Sync og koble utvidelsen til kontoen din fra Sync Canvas på studyos.no.",
             "Klikk Sync i utvidelsen — emner, frister og forelesninger fra TP legges rett inn i ukeplanen din.",
             "Alternativt: klikk Abonnér i TP, kopier iCal-lenken (.ics) og lim den inn i Schedule Studio på studyos.no.",
         ],
@@ -117,7 +117,7 @@ UNIVERSITIES: list[dict[str, Any]] = [
         ],
         "timetable_steps": [
             "Åpne ntnu.instructure.com (dersom emnet bruker Canvas) og din personlige timeplan på tp.educloud.no/ntnu.",
-            "Installer Study-OS Sync og par én gang med 6-tegns kode fra studyos.no.",
+            "Installer Study-OS Sync og koble utvidelsen til kontoen din fra Sync Canvas på studyos.no.",
             "Klikk Sync for å hente forelesninger fra TP og frister inn i Schedule Studio — eller lim inn TP sin .ics-lenke direkte.",
             "Slipp forelesningsslides og tidligere eksamener fra Blackboard/Canvas rett inn for lynrask split-screen PDF-lesing.",
         ],
@@ -170,7 +170,7 @@ UNIVERSITIES: list[dict[str, Any]] = [
         ],
         "timetable_steps": [
             "Hold uio.instructure.com (eller canvas.uio.no) og tp.uio.no åpne i nettleseren din.",
-            "Installer Study-OS Sync (Chrome/Brave/Edge) og koble sammen med en 6-tegns kode fra studyos.no.",
+            "Installer Study-OS Sync og koble utvidelsen til kontoen din fra Sync Canvas på studyos.no.",
             "Klikk Sync for å hente alle aktive UiO-emner, oblig-frister og forelesninger fra tp.uio.no.",
             "Planlegg studieøkter automatisk rundt forelesninger og deltidsjobb i Schedule Studio.",
         ],
@@ -224,7 +224,7 @@ UNIVERSITIES: list[dict[str, Any]] = [
         ],
         "timetable_steps": [
             "Åpne nhh.instructure.com (eller canvas.nhh.no) og TimeEdit-timeplanen din i Chrome/Brave/Edge.",
-            "Par Study-OS Sync én gang med 6-tegns koden fra studyos.no.",
+            "Installer Study-OS Sync og koble utvidelsen til kontoen din fra Sync Canvas på studyos.no.",
             "Klikk Sync for å importere NHH-emner, frister og TimeEdit-forelesninger automatisk.",
             "Bruk WISEflow-eksamensmodus (3 timer, ingen hint) og sjekk målsnittet ditt i vår gratis karakterkalkulator.",
         ],
@@ -274,7 +274,7 @@ UNIVERSITIES: list[dict[str, Any]] = [
         ],
         "timetable_steps": [
             "Logg inn på mitt.uib.no og åpne timeplanen din i TP (tp.educloud.no/uib).",
-            "Installer Study-OS Sync (eksplisitt støtte for mitt.uib.no) og par én gang med 6-tegns kode.",
+            "Installer Study-OS Sync og koble utvidelsen til kontoen din fra Sync Canvas på studyos.no.",
             "Klikk Sync for å overføre aktive UiB-emner, frister og forelesninger til Study-OS.",
         ],
         "faqs": [
@@ -323,7 +323,7 @@ UNIVERSITIES: list[dict[str, Any]] = [
         ],
         "timetable_steps": [
             "Logg inn på oslomet.instructure.com (eller canvas.oslomet.no) og åpne timeplanen din.",
-            "Installer Study-OS Sync og koble sammen med 6-tegns kode fra studyos.no.",
+            "Installer Study-OS Sync og koble utvidelsen til kontoen din fra Sync Canvas på studyos.no.",
             "Klikk Sync én gang — emner, frister og undervisningstidspunkt holdes automatisk oppdatert.",
         ],
         "faqs": [
@@ -374,7 +374,7 @@ UNIVERSITIES: list[dict[str, Any]] = [
         ],
         "timetable_steps": [
             "Open your university's signed-in Canvas tab (any https://*.instructure.com or custom Norwegian Canvas host).",
-            "Install Study-OS Sync (Manifest V3) and paste a one-time 6-character pairing code from studyos.no.",
+            "Add Study-OS Sync and connect it to your account from Sync Canvas on studyos.no.",
             "Click Sync once — Study-OS auto-detects your school, imports active courses, modules & due dates, and refreshes quietly in the background.",
             "Drop your own lecture slides, past exams, or textbooks (up to 260 MB/PDF locally) for instant split-screen reading with in-PDF search.",
         ],

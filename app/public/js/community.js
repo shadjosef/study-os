@@ -879,7 +879,8 @@ window.StudyCommunity = (() => {
         state,
         verifier,
         redirectUri,
-        returnSearch: mode === 'login' && returnParams.get('signin') === '1' ? returnParams.toString() : '',
+        returnSearch: mode === 'login' && (returnParams.get('signin') === '1' || returnParams.get('connect_extension') === '1')
+          ? returnParams.toString() : '',
         createdAt: Date.now(),
       }));
     } catch {

@@ -7,6 +7,8 @@ const TIMETABLE_ORIGINS = new Set([
 const ED_ORIGINS = new Set(['https://edstem.org', 'https://eu.edstem.org', 'https://us.edstem.org', 'https://au.edstem.org']);
 const CLOUD_API = 'https://shadjosef-study-os.shadjosef-study-os.workers.dev';
 const DESKTOP = 'http://127.0.0.1:8765';
+const STUDY_OS_ORIGIN = 'https://studyos.no';
+const STUDY_OS_CONNECT_URL = `${STUDY_OS_ORIGIN}/?connect_extension=1`;
 
 const KNOWN_CANVAS_SCHOOLS = {
   'canvas.bi.no': 'BI Oslo',
@@ -94,6 +96,7 @@ const AUTO_SYNC_COOLDOWN_MS = {
   timeedit: 72 * 60 * 60 * 1000, // 3 days
 };
 let syncJob = null;
+let cloudLinkJob = null;
 const autoSyncTimers = new Map();
 const autoSyncInFlight = new Set();
 
@@ -940,7 +943,10 @@ async function flashSuccessBadge() {
 }
 
 chrome.runtime.onStartup.addListener(() => { clearStaleBadgeIfNeeded(); });
-chrome.runtime.onInstalled.addListener(() => { clearStaleBadgeIfNeeded(); });
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  clearStaleBadgeIfNeeded().catch(() => {});
+  if (reason === 'install') chrome.tabs.create({ url: STUDY_OS_CONNECT_URL }).catch(() => {});
+});
 
 async function maybeAutoSyncTab(tabId, urlStr) {
   await clearStaleBadgeIfNeeded();
@@ -1028,6 +1034,33 @@ async function runSyncAll(sharePublic) {
   return { state: 'synced', results };
 }
 
+async function linkCloud(code, { fromStudyOs = false } = {}) {
+  if (cloudLinkJob) throw new Error('A connection is already in progress. Try again in a moment.');
+  cloudLinkJob = (async () => {
+    if (fromStudyOs) {
+      const { cloudToken } = await chrome.storage.local.get('cloudToken');
+      if (cloudToken) return { state: 'linked', mode: 'cloud' };
+    }
+    const res = await cloudRequest('/auth/extension-link', {
+      code,
+      label: 'Study-OS Sync Extension',
+    });
+    if (!/^soc1_[0-9a-f]{64}$/.test(res.token || '')) {
+      throw new Error('Study-OS did not return a valid connection. Try again.');
+    }
+    await chrome.storage.local.set({
+      cloudToken: res.token,
+      cloudNickname: res.nickname || 'Study-OS',
+    });
+    return { state: 'linked', mode: 'cloud', nickname: res.nickname || '' };
+  })();
+  try {
+    return await cloudLinkJob;
+  } finally {
+    cloudLinkJob = null;
+  }
+}
+
 async function handle(message) {
   if (message.action === 'status') {
     const stored = await chrome.storage.local.get([
@@ -1099,6 +1132,7 @@ async function handle(message) {
   }
 
   if (message.action === 'disconnect') {
+    await cloudLinkJob?.catch(() => {});
     await chrome.storage.local.remove(['cloudToken', 'cloudNickname', 'token']);
     return { ok: true };
   }
@@ -1107,15 +1141,7 @@ async function handle(message) {
     const raw = String(message.code || '').trim();
     const compact = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (/^[A-Z2-9]{6}$/.test(compact)) {
-      const res = await cloudRequest('/auth/extension-link', {
-        code: compact,
-        label: 'Study-OS Sync Extension',
-      });
-      await chrome.storage.local.set({
-        cloudToken: res.token,
-        cloudNickname: res.nickname || 'Study-OS',
-      });
-      return { state: 'linked', mode: 'cloud', nickname: res.nickname || '' };
+      return linkCloud(compact);
     }
     if (/^[A-Za-z0-9_-]{20,64}$/.test(raw)) {
       const linked = await desktopRequest('link', { code: raw });
@@ -1139,8 +1165,31 @@ async function handle(message) {
   return { error: 'Unknown action.' };
 }
 
+chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {
+  if (sender.id || sender.origin !== STUDY_OS_ORIGIN || sender.frameId !== 0) return false;
+  if (message?.action !== 'connectionStatus' && message?.action !== 'connectStudyOs') return false;
+  (async () => {
+    try {
+      if (message.action === 'connectStudyOs') {
+        if (typeof message.code !== 'string' || !/^[A-Z2-9]{3}-[A-Z2-9]{3}$/.test(message.code)) {
+          respond({ error: 'Invalid Study-OS pairing code.' });
+          return;
+        }
+        await linkCloud(message.code.replace('-', ''), { fromStudyOs: true });
+        respond({ connected: true });
+        return;
+      }
+      const { cloudToken } = await chrome.storage.local.get('cloudToken');
+      respond({ connected: Boolean(cloudToken) });
+    } catch (error) {
+      respond({ error: error?.message || 'Could not connect Study-OS Sync.' });
+    }
+  })();
+  return true;
+});
+
 const BRIDGE_ORIGINS = new Set([
-  'https://studyos.no',
+  STUDY_OS_ORIGIN,
   'https://shadjosef.github.io',
 ]);
 
@@ -1238,7 +1287,9 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       const result = await handle(message);
       respond(result);
     } catch (error) {
-      if (error?.needsPair) await chrome.storage.local.remove(['cloudToken', 'cloudNickname']).catch(() => {});
+      if (error?.needsPair && (message?.action === 'syncAll' || message?.action === 'sync')) {
+        await chrome.storage.local.remove(['cloudToken', 'cloudNickname']).catch(() => {});
+      }
       if (error?.needsDesktopPair) await chrome.storage.local.remove('token').catch(() => {});
       respond({ error: error?.message || 'Sync failed.', needsPair: Boolean(error?.needsPair) });
     }

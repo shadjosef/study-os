@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Study-OS Sync",
-  "version": "1.7.2",
+  "version": "1.7.3",
   "description": "One-click & auto-sync for university Canvas LMS courses, TimeEdit/TP timetables, Ed Discussion & opt-in local focus stats.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -51,6 +51,9 @@
   },
   "background": {
     "service_worker": "background.js"
+  },
+  "externally_connectable": {
+    "matches": ["https://studyos.no/*"]
   },
   "content_scripts": [
     {

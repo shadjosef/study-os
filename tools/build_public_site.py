@@ -1215,7 +1215,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         ),
         (
             "How does 1-click BI Canvas, TimeEdit, and Ed Discussion sync work?",
-            f"Install the Study-OS Sync v{ext_version} Chrome extension, pair it once with a 6-character code from studyos.no, keep your signed-in BI Canvas, TimeEdit, or Ed tabs open, and click Sync once. It never reads passwords or copies session cookies — it only imports your courses, assignment deadlines, and class timetable.",
+            "Add Study-OS Sync and connect it to your account from Sync Canvas on studyos.no. Keep your signed-in BI Canvas, TimeEdit, or Ed tabs open and click Sync. The extension imports your courses, assignment deadlines, and class timetable without reading passwords or copying session cookies.",
         ),
         (
             "Is Study-OS free and GDPR-compliant in Norway?",
@@ -1470,7 +1470,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         ),
         (
             "Hvordan synker jeg Canvas, TimeEdit/TP og Ed Discussion?",
-            f"Med Chrome-utvidelsen Study-OS Sync v{ext_version} kobler du deg opp én gang med en 6-tegns kode fra studyos.no. Når du har åpne innloggede faner for Canvas (BI, UiA, NTNU, UiO, NHH, Mitt UiB, OsloMet m.fl.), TimeEdit / TP eller Ed, klikker du Sync én gang for å oppdatere fag, frister og forelesningstimeplan — helt uten passord eller kopiering av cookies.",
+            "Koble Chrome-utvidelsen Study-OS Sync til kontoen din fra Sync Canvas på studyos.no. Ha innloggede faner for Canvas, TimeEdit / TP eller Ed åpne, og klikk Sync for å oppdatere fag, frister og timeplan.",
         ),
         (
             "Er Study-OS gratis og trygt å bruke?",
@@ -2031,7 +2031,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
                 "totalTime": "PT1M",
                 "step": [
                     {"@type": "HowToStep", "position": 1, "text": f"Install Study-OS Sync v{ext_version} in Chrome, Brave, Edge, or Vivaldi."},
-                    {"@type": "HowToStep", "position": 2, "text": "Sign in at studyos.no, open Sync Canvas, and generate a one-time 6-character pairing code."},
+                    {"@type": "HowToStep", "position": 2, "text": "Sign in at studyos.no and connect the extension under Sync Canvas."},
                     {"@type": "HowToStep", "position": 3, "text": "Open your signed-in Canvas (e.g. canvas.bi.no, uia.instructure.com, mitt.uib.no, or any *.instructure.com) and TimeEdit/TP tab, then click Sync once."},
                     {"@type": "HowToStep", "position": 4, "text": "Drop any personal lecture PDFs or textbooks (up to 260 MB locally) to unlock instant inline side-by-side PDF viewing."},
                 ],
@@ -2131,9 +2131,9 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
               <div class="bi-demo-canvas">
                 <div class="bi-demo-left">
                   <div class="bi-demo-eyebrow">Study-OS · Sync BI</div>
-                  <div class="bi-demo-h">Pair once in 10 seconds</div>
-                  <div class="bi-demo-code-btn">Generate 6-char code</div>
-                  <div class="bi-demo-code-pill">K7M-9P2</div>
+                  <div class="bi-demo-h">Connect Study-OS Sync</div>
+                  <div class="bi-demo-code-btn">Connect extension</div>
+                  <div class="bi-demo-code-pill">Connected ✓</div>
                 </div>
                 <div class="bi-demo-popup">
                   <div class="bi-demo-phead">
@@ -2163,8 +2163,8 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
             </div>
           </div>
           <div class="bi-demo-caption">
-            <span class="bi-demo-cap c1">1. Click <b>Generate 6-char code</b> on studyos.no</span>
-            <span class="bi-demo-cap c2">2. Paste once in <b>Study-OS Sync</b> &amp; click Sync</span>
+            <span class="bi-demo-cap c1">1. Click <b>Connect extension</b> on studyos.no</span>
+            <span class="bi-demo-cap c2">2. Open your school tabs and click <b>Sync</b></span>
             <span class="bi-demo-cap c3">3. <b>Canvas, TimeEdit &amp; Ed</b> stay synced automatically ✓</span>
           </div>
           <div class="bi-demo-progress"><i></i></div>
@@ -2175,7 +2175,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         <span class="eyebrow">How it works in 30 seconds</span>
         <h2>Zero OAuth, zero passwords, zero cookie copying</h2>
         <ul class="seo-topics">
-          <li><strong>1. Pair once:</strong> Sign in at <code>studyos.no</code>, click <strong>Sync Canvas</strong>, and copy a 6-character pairing code into the extension popup.</li>
+          <li><strong>1. Connect your account.</strong> Sign in at <code>studyos.no</code> and open <strong>Sync Canvas</strong>. Choose <strong>Connect extension</strong> or <strong>Use a pairing code</strong> for older versions.</li>
           <li><strong>2. Keep your school tabs open:</strong> Leave your signed-in Canvas tab (<code>canvas.bi.no</code>, <code>uia.instructure.com</code>, <code>mitt.uib.no</code>, <code>*.instructure.com</code>), <code>cloud.timeedit.net</code> / <code>tp.educloud.no</code>, or <code>edstem.org</code> open in Chrome, Brave, Edge, or Vivaldi.</li>
           <li><strong>3. Click Sync once:</strong> Pulls active courses, module outlines, assignment due dates, and TimeEdit/TP class lectures into your private Study-OS schedule and course list.</li>
           <li><strong>4. Attach your own PDFs:</strong> Drop personal curriculum PDFs, lecture slides, or full textbooks (up to 260 MB locally) for instant inline split-screen PDF viewing with built-in search.</li>

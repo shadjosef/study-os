@@ -294,7 +294,7 @@ def generate_geo_markdown(
 
 1. **WISEflow FLOWmulti & BYOD Simulation:** Timed 180-minute exam papers modeled on BI's real digital school exams (dot decimals `.`, negative cash flows `-50`, `±2%` numeric tolerance, blind no-hint mode, full error breakdown by topic).
 2. **Circadian DLPFC Study Scheduling:** Schedules High-DLPFC quantitative/synthesis questions during peak daytime focus (`08:00–15:00` Oslo time) and lower-load retrieval drills in the evening.
-3. **1-Click BI Canvas, TimeEdit & Ed Discussion Sync:** Pair Study-OS Sync v{ext_version} once with a 6-character code and pull active courses, deadlines, and lecture timetables straight from your already signed-in browser tabs — zero passwords or cookies copied.
+3. **1-Click BI Canvas, TimeEdit & Ed Discussion Sync:** Connect Study-OS Sync once and pull active courses, deadlines, and lecture timetables from your already signed-in browser tabs.
 4. **Private Curriculum PDFs + Adamlite AI Tutor:** Drop lecture slides, past exam PDFs, or textbooks (up to 260 MB locally in IndexedDB) for instant split-screen reading next to exercises and streaming AI explanations.
 5. **Norwegian ECTS GPA / Master's Planner:** Calculate your BI `7.5 ECTS` weighted average (`A=5` to `E=1`) and see what grades you need for MSc / Siviløkonom admission at [gpa-calculator.html]({base}/gpa-calculator.html).
 
@@ -397,7 +397,7 @@ Mange norske økonomi-, finans-, matte- og programmeringsemner deler samme kjern
 ## 4-Step Setup (Takes ~30 Seconds)
 
 1. [**Add Chrome extension**]({CHROME_WEB_STORE_URL}).
-2. **Generate a 6-character pairing code** inside [studyos.no]({base}/) → **Sync Canvas** and paste it once in the extension popup.
+2. Sign in at [studyos.no]({base}/), open **Sync Canvas**, and choose **Connect extension**. For older versions, choose **Use a pairing code** and paste the code into the extension popup.
 3. **Keep your signed-in school tabs open** (Canvas, TimeEdit / TP, and optionally Ed Discussion) and click **Sync** once.
 4. **Attach personal PDFs locally (optional):** Drop lecture slides, exam papers, or textbooks (up to 260 MB per PDF) into Study-OS for instant split-screen reading — stored strictly in local IndexedDB, never uploaded.
 

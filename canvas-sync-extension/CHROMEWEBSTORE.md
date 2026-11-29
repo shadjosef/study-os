@@ -21,9 +21,8 @@ Opt-in on-device browser focus stats: when explicitly enabled by you, tallies da
 Toggleable community course catalog sharing (can be switched off anytime in one click) that contributes non-personal course codes and module headings while keeping your personal deadlines and timetable strictly private.
 
 How to Use It
-1. Open studyos.no, click Sync Canvas, and generate a 6-character pairing code.
-2. Click the Study-OS Sync toolbar icon and paste your 6-character code once to connect.
-3. Open your signed-in Canvas, TimeEdit/TP, or Ed Discussion tab and click Sync — your courses, module topics, deadlines, and lecture schedule appear immediately in Study-OS.
+1. Sign in at studyos.no, open Sync Canvas, and click Connect extension.
+2. Open your signed-in Canvas, TimeEdit/TP, or Ed Discussion tab and click Sync — your courses, module topics, deadlines, and lecture schedule appear in Study-OS.
 
 Privacy & Security
 Study-OS Sync works strictly through your existing signed-in browser tabs and never asks for your school username, password, or Feide login. Your Canvas session cookies and Ed Discussion session tokens are never stored or transmitted to Study-OS servers, Canvas PDF files stay strictly on your own device, and opt-in focus categories store only daily numeric totals locally.
@@ -67,6 +66,7 @@ English
 | `https://edstem.org/*`, `https://eu.edstem.org/*`, `https://us.edstem.org/*`, `https://au.edstem.org/*` | `host_permissions` | Detects signed-in Ed Discussion tabs and reads enrolled course titles and category headings. Any in-tab Ed session token is read strictly in memory to query Ed's own `/api/user` endpoint and is never saved or sent to Study-OS servers. |
 | `https://shadjosef-study-os.shadjosef-study-os.workers.dev/*` | `host_permissions` | Official Study-OS backend API used to exchange the 6-character pairing code and sync course metadata, deadlines, and timetables to the student's Study-OS account. |
 | `http://127.0.0.1/*` | `optional_host_permissions` | Optional local-only permission used solely if a student connects to a self-hosted desktop Study-OS companion on `127.0.0.1:8765`. |
+| `https://studyos.no/*` | `externally_connectable` | The Study-OS website can link the extension after a signed-in student clicks Connect extension. The extension accepts a short-lived, single-use code and stores its own session token locally. |
 
 ---
 
@@ -108,7 +108,7 @@ English
 Study-OS Sync connects a student's already signed-in university Canvas LMS, TimeEdit/TP timetable, and Ed Discussion tabs to their Study-OS account (https://studyos.no).
 To verify pairing without university student credentials:
 1. Open https://studyos.no, sign in (or join with a display nickname), and click "Sync Canvas".
-2. Click "Generate 6-character code" and paste the code into the Study-OS Sync extension popup to verify pairing.
+2. Click "Connect extension" and verify that the site reports the extension is connected.
 3. Optional "On-device Focus Telemetry" is OFF by default and only requests Chrome's optional `tabs` permission if the user explicitly enables the checkbox in the popup; it increments local numeric Study/Distraction/Other category totals in chrome.storage.local without ever storing URLs or page titles.
 4. When syncing an open Ed Discussion tab, any in-tab session token is used strictly in memory to query Ed's own regional `/api/user` endpoint and is never persisted or sent to Study-OS servers.
 ```

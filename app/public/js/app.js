@@ -3110,7 +3110,7 @@ window.StudyApp = (() => {
     }, 550);
   }
 
-  function biSyncWalkthroughHtml() {
+  function biSyncWalkthroughHtml({ quickConnect = false } = {}) {
     return `
       <div class="bi-demo-card" id="bi-demo-card">
         <div class="row-between" style="margin-bottom:8px;gap:8px">
@@ -3133,9 +3133,9 @@ window.StudyApp = (() => {
               <div class="bi-demo-canvas">
                 <div class="bi-demo-left">
                   <div class="bi-demo-eyebrow">Study-OS · Sync</div>
-                  <div class="bi-demo-h">Pair once in 10 seconds</div>
-                  <div class="bi-demo-code-btn">Generate 6-char code</div>
-                  <div class="bi-demo-code-pill">K7M-9P2</div>
+                  <div class="bi-demo-h">Connect Study-OS Sync</div>
+                  <div class="bi-demo-code-btn">${quickConnect ? 'Connect extension' : 'Generate 6-char code'}</div>
+                  <div class="bi-demo-code-pill">${quickConnect ? 'Connected ✓' : 'K7M-9P2'}</div>
                 </div>
                 <div class="bi-demo-popup">
                   <div class="bi-demo-phead">
@@ -3165,8 +3165,8 @@ window.StudyApp = (() => {
             </div>
           </div>
           <div class="bi-demo-caption">
-            <span class="bi-demo-cap c1">1. Click <b>Generate 6-char code</b> on studyos.no</span>
-            <span class="bi-demo-cap c2">2. Paste once in <b>Study-OS Sync</b> &amp; click Sync</span>
+            <span class="bi-demo-cap c1">1. Click <b>${quickConnect ? 'Connect extension' : 'Generate 6-char code'}</b> on studyos.no</span>
+            <span class="bi-demo-cap c2">2. ${quickConnect ? 'Open your school tabs and click <b>Sync</b>' : 'Paste once in <b>Study-OS Sync</b> &amp; click Sync'}</span>
             <span class="bi-demo-cap c3">3. <b>Canvas, TimeEdit &amp; Ed</b> stay synced automatically ✓</span>
           </div>
           <div class="bi-demo-progress"><i></i></div>
@@ -4020,7 +4020,7 @@ window.StudyApp = (() => {
               <div style="flex:1;min-width:240px">
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
                   <span class="badge live">Canvas LMS · TimeEdit / TP · Ed</span>
-                  <span class="badge">Multi-School v1.7.2</span>
+                  <span class="badge">Multi-School Sync</span>
                 </div>
                 <h3 style="margin:0 0 4px;font-size:16px">Connect Canvas, Timetable &amp; Ed in 30 seconds</h3>
                 <p class="muted" style="margin:0;font-size:13.5px;line-height:1.45">
@@ -4049,7 +4049,7 @@ window.StudyApp = (() => {
                 <span class="badge warn" style="margin-bottom:4px">Resync reminder · ${syncSt.daysSinceSync} days ago</span>
                 <h3 style="margin:0 0 4px;font-size:15.5px">Refresh your ${esc(schoolTag)} Canvas &amp; Ed deadlines</h3>
                 <p class="muted" style="margin:0;font-size:13.5px;line-height:1.45">
-                  It's been ${syncSt.daysSinceSync} days since your last sync. Open your Canvas or Ed tab (v1.7.2 auto-syncs silently) or click Sync now to pull new assignments.
+                  It's been ${syncSt.daysSinceSync} days since your last sync. Open your Canvas or Ed tab to auto-sync, or click Sync now to pull new assignments.
                 </p>
               </div>
               <div class="row-actions" style="flex-wrap:wrap">
@@ -12042,7 +12042,9 @@ window.StudyApp = (() => {
       if (isStaticWeb) renderCourseDirectory();
       if (signedIn) {
         syncCloudProgress().catch(() => {});
-        if (isStaticWeb && !sharedExamSignIn && !members.isUnlocked()) maybePromptFirstLoginBiSync();
+        if (isStaticWeb && !sharedExamSignIn && params.get('connect_extension') !== '1' && !members.isUnlocked()) {
+          maybePromptFirstLoginBiSync();
+        }
       }
       await window.StudySets.activateDraft();
       bindMemberAccess();
@@ -12069,6 +12071,7 @@ window.StudyApp = (() => {
     const qDlpfc = (params.get('dlpfc') || '').trim().toLowerCase();
     const qDiffRaw = (params.get('diff') || '').trim().toLowerCase();
     const autoStart = params.get('autostart') === '1';
+    const connectExtension = isStaticWeb && params.get('connect_extension') === '1';
 
     if (qAccessCode) {
       // Remember the class code across the session even if user clicks "Preview first" before signing in
@@ -12141,6 +12144,7 @@ window.StudyApp = (() => {
       || qView
       || autoEvent
       || qCourse
+      || connectExtension
     );
     const restoredRun = await window.StudyRunner?.restorePersistedRun?.({ autoOpen: !hasExplicitDeepLink });
     if (restoredRun?.opened) {
@@ -12148,6 +12152,12 @@ window.StudyApp = (() => {
     }
     if (restoredRun?.restored) {
       renderHome();
+    }
+
+    if (connectExtension) {
+      await navigate('home');
+      openBiSyncHub();
+      return;
     }
 
     if (sharedPlaylistSpec) {
@@ -12335,6 +12345,24 @@ window.StudyApp = (() => {
     return `${n} B`;
   }
 
+  const STUDY_OS_SYNC_EXT_ID = 'fmicoggjnplakkankhdjfdebbclohmih';
+
+  function requestSyncExtension(message) {
+    const runtime = window.chrome?.runtime;
+    if (window.location.origin !== 'https://studyos.no' || !runtime?.sendMessage) {
+      return Promise.resolve(null);
+    }
+    return new Promise((resolve) => {
+      try {
+        runtime.sendMessage(STUDY_OS_SYNC_EXT_ID, message, (response) => {
+          resolve(runtime.lastError ? null : response);
+        });
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
   function openBiSyncHub(opts = {}) {
     if (!isStaticWeb) {
       openCanvasSync?.('canvas');
@@ -12352,6 +12380,7 @@ window.StudyApp = (() => {
       });
       document.body.appendChild(dlg);
     }
+    if (dlg.open) return;
 
     let materialsState = { loaded: false, items: [], usedBytes: 0, maxBytes: 200 * 1024 * 1024 };
     let selectedMatCourse = '';
@@ -12359,6 +12388,20 @@ window.StudyApp = (() => {
     let lastMatchBanner = '';
     let syncCloudToo = true;
     let customSchoolMode = false;
+    let extensionConnected = null;
+    let connecting = false;
+    let pairingCodeOpen = false;
+    let currentLinkCode = null;
+    const connectionListeners = new AbortController();
+
+    const refreshExtensionConnection = async () => {
+      const result = await requestSyncExtension({ action: 'connectionStatus' });
+      const connected = typeof result?.connected === 'boolean' ? result.connected : null;
+      if (dlg.open && !connectionListeners.signal.aborted && !connecting && connected !== extensionConnected) {
+        extensionConnected = connected;
+        renderBiDialog();
+      }
+    };
 
     const getCourseChoices = () => {
       const seen = new Set();
@@ -12393,8 +12436,11 @@ window.StudyApp = (() => {
       } catch {}
     };
 
-    const renderBiDialog = (linkCode = null) => {
+    const renderBiDialog = (linkCode = currentLinkCode) => {
+      currentLinkCode = linkCode;
       const signedIn = Boolean(window.StudyCommunity?.isSignedIn?.());
+      const nickname = window.StudyCommunity?.getCurrentProfile?.()?.nickname;
+      const previousExtension = extensionConnected === null && Boolean(document.documentElement.dataset.studyOsSyncExt);
       const ws = loadWebState();
       const snap = ws.canvasSnapshot;
       const syncedCourses = snap?.courses?.length || 0;
@@ -12424,32 +12470,32 @@ window.StudyApp = (() => {
           <button type="button" class="ios-done-btn" id="bi-sync-done">Done</button>
         </div>
         <div class="playbook-body">
-          ${biSyncWalkthroughHtml()}
-          <div class="row-actions">
-            <a class="primary-btn" href="https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih" target="_blank" rel="noopener">Add Chrome extension</a>
-          </div>
-
           <article class="playbook-card">
-            <div class="row-between" style="margin:0 0 6px;gap:8px">
-              <h3 style="margin:0;font-size:15px">Pair once with a 6-char code</h3>
-              ${signedIn ? '<span class="badge live">Signed in</span>' : '<span class="badge gold">Sign in needed</span>'}
-            </div>
-            <p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.45">
-              ${signedIn
-                ? 'Generate a 5-minute pairing code and paste it into the Study-OS Sync extension once.'
-                : 'Sign in with Google or a Passkey first so your synced courses, AI study sets, timetable, and personal PDFs carry across desktop and phone.'}
-            </p>
-            ${formattedCode ? `
-              <div class="row-between" style="padding:10px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--accent);margin-bottom:8px;gap:10px">
-                <strong style="font-size:20px;letter-spacing:0.12em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace">${esc(formattedCode)}</strong>
-                <button type="button" class="ghost-btn" id="bi-copy-code">Copy code</button>
-              </div>
-            ` : ''}
+            <h3 style="margin:0 0 6px;font-size:15px">Study-OS Sync</h3>
+            <p class="muted" role="status" style="margin:0 0 10px;font-size:13px;line-height:1.45">${extensionConnected
+              ? 'Extension connected in this browser.'
+              : !signedIn ? 'Sign in to link the extension to your Study-OS account.'
+              : extensionConnected === false ? (nickname ? `Connect the extension to <strong>${esc(nickname)}</strong>.` : 'Connect the extension to your signed-in account.')
+              : previousExtension ? 'Use a pairing code to connect this version of the extension.'
+              : 'Add the extension to sync your school tabs.'}</p>
             <div class="row-actions">
-              ${signedIn
-                ? `<button type="button" class="primary-btn" id="bi-gen-code">${formattedCode ? 'New 6-char code' : 'Generate 6-char pairing code'}</button>`
-                : '<button type="button" class="primary-btn" id="bi-signin-btn">Sign in to Study-OS</button>'}
+              ${extensionConnected === null && !previousExtension ? `<a class="primary-btn" href="https://chromewebstore.google.com/detail/study-os-sync/${STUDY_OS_SYNC_EXT_ID}" target="_blank" rel="noopener">Add Chrome extension</a>` : ''}
+              ${!signedIn && !extensionConnected ? `<button type="button" class="${extensionConnected === null && !previousExtension ? 'ghost-btn' : 'primary-btn'}" id="bi-signin-btn">Sign in to Study-OS</button>` : ''}
+              ${signedIn && extensionConnected === false ? `<button type="button" class="primary-btn" id="bi-connect-extension" ${connecting ? 'disabled' : ''}>${connecting ? 'Connecting…' : 'Connect extension'}</button>` : ''}
             </div>
+            ${signedIn && !extensionConnected ? `
+              <details id="bi-manual-pair" ${pairingCodeOpen || formattedCode ? 'open' : ''} style="margin-top:10px">
+                <summary>Use a pairing code</summary>
+                <p class="muted" style="margin:8px 0;font-size:13px">For older versions, generate a code and paste it into the extension popup within 5 minutes.</p>
+                ${formattedCode ? `
+                  <div class="row-between" style="padding:10px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--accent);margin-bottom:8px;gap:10px">
+                    <strong style="font-size:20px;letter-spacing:0.12em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace">${esc(formattedCode)}</strong>
+                    <button type="button" class="ghost-btn" id="bi-copy-code">Copy code</button>
+                  </div>
+                ` : ''}
+                <button type="button" class="ghost-btn" id="bi-gen-code">${formattedCode ? 'New 6-char code' : 'Generate 6-char pairing code'}</button>
+              </details>
+            ` : ''}
           </article>
 
           <article class="playbook-card">
@@ -12489,6 +12535,8 @@ window.StudyApp = (() => {
               ${signedIn ? '<button type="button" class="ghost-btn" id="bi-refresh-sync">Refresh synced data</button>' : ''}
             </div>
           </article>
+
+          ${biSyncWalkthroughHtml({ quickConnect: extensionConnected !== null })}
 
           <article class="playbook-card" id="bi-materials-card">
             <div class="row-between" style="margin:0 0 6px;gap:8px;flex-wrap:wrap">
@@ -12611,6 +12659,33 @@ window.StudyApp = (() => {
       dlg.querySelector('#bi-signin-btn')?.addEventListener('click', triggerSignin);
       dlg.querySelector('#bi-mat-signin-btn')?.addEventListener('click', triggerSignin);
 
+      dlg.querySelector('#bi-connect-extension')?.addEventListener('click', async (ev) => {
+        if (!ev.isTrusted || connecting || !window.StudyCommunity.isSignedIn()) return;
+        const profileId = window.StudyCommunity.getCurrentProfile()?.id;
+        connecting = true;
+        ev.currentTarget.disabled = true;
+        ev.currentTarget.textContent = 'Connecting…';
+        try {
+          const { code } = await window.StudyCommunity.createLinkCode();
+          if (!dlg.open || connectionListeners.signal.aborted) return;
+          if (!window.StudyCommunity.isSignedIn() || window.StudyCommunity.getCurrentProfile()?.id !== profileId) {
+            throw new Error('Your Study-OS account changed. Try connecting again.');
+          }
+          const result = await requestSyncExtension({ action: 'connectStudyOs', code });
+          if (!result?.connected) throw new Error(result?.error || 'Could not reach the extension. Try again or use a pairing code.');
+          extensionConnected = true;
+          currentLinkCode = null;
+          if (dlg.open && !connectionListeners.signal.aborted) toast('Study-OS Sync connected.');
+        } catch (err) {
+          if (dlg.open && !connectionListeners.signal.aborted) toast(err?.message || 'Could not connect the extension.');
+        } finally {
+          connecting = false;
+          if (dlg.open && !connectionListeners.signal.aborted) renderBiDialog();
+        }
+      });
+      dlg.querySelector('#bi-manual-pair')?.addEventListener('toggle', (ev) => {
+        if (ev.currentTarget.isConnected) pairingCodeOpen = ev.currentTarget.open;
+      });
       dlg.querySelector('#bi-gen-code')?.addEventListener('click', async (ev) => {
         const btn = ev.currentTarget;
         btn.disabled = true;
@@ -12804,6 +12879,9 @@ window.StudyApp = (() => {
       dlg.showModal();
       dlg.focus({ preventScroll: true });
     }
+    window.addEventListener('focus', refreshExtensionConnection, { signal: connectionListeners.signal });
+    dlg.addEventListener('close', () => connectionListeners.abort(), { once: true });
+    refreshExtensionConnection();
     loadPersonalMaterials();
     if (opts.focusMaterials) {
       setTimeout(() => dlg.querySelector('#bi-materials-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
@@ -12815,7 +12893,7 @@ window.StudyApp = (() => {
   function fetchCanvasPdfViaExtension(courseId, fileId, canvasOrigin = '') {
     return new Promise((resolve, reject) => {
       if (!document.documentElement.dataset.studyOsSyncExt) {
-        reject(new Error('Install or reload Study-OS Sync v1.7.2 in Chrome to load Canvas PDFs inline.'));
+        reject(new Error('Install Study-OS Sync and reload this page in Chrome to load Canvas PDFs inline.'));
         return;
       }
       const origin = canvasOrigin ? safeCanvasOrigin(canvasOrigin) : getSyncedSchoolInfo().origin;

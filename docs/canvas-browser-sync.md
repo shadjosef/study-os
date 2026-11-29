@@ -5,11 +5,11 @@ One lightweight in-house Chrome extension syncs your **BI Canvas** courses & per
 ## Install once (30 seconds)
 [Add Study-OS Sync from the Chrome Web Store](https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih). You can pin it to your Chrome toolbar for easy access.
 
-## Pair once with studyos.no
-1. Sign in at **https://studyos.no/** (with Google, Passkey, or nickname).
-2. Open **Settings → Passkeys & Linked Devices** (or **Schedule → Get 6-char pairing code**) and click **Generate 6-char code** (e.g. `K7M-9P2`).
-3. Click the **Study-OS Sync** extension icon, paste the 6-char code, and click **Connect to Study-OS**.
-   - *(Optional: Desktop Study-OS users can still paste a 24-character desktop code from `http://127.0.0.1:8765/canvas-connect.html`.)*
+## Connect your account
+
+Sign in at [studyos.no](https://studyos.no/), open **Sync Canvas**, and click **Connect extension**.
+For older versions, use **Use a pairing code** and paste the code into the extension popup.
+You can also enter a desktop connection code from `http://127.0.0.1:8765/canvas-connect.html` in the popup.
 
 ## One-click recurring sync
 Click the **Study-OS Sync** icon while on any of these signed-in tabs:
