@@ -3913,7 +3913,7 @@ window.StudyCommunity = (() => {
       const footerHtml = signedIn && !isSelf && m.id
         ? `<div class="mp-actions">
             <button type="button" class="primary-btn" id="mp-act-duel">⚔️ Challenge to Duel</button>
-            ${typeof onJumpDm === 'function' ? '<button type="button" class="ghost-btn" id="mp-act-dm">💬 Message</button>' : ''}
+            <button type="button" class="ghost-btn" id="mp-act-dm">💬 Message</button>
             <button type="button" class="ghost-btn mp-act-danger" id="mp-act-block">Block</button>
           </div>`
         : isSelf
@@ -3979,7 +3979,11 @@ window.StudyCommunity = (() => {
       });
       dlg.querySelector('#mp-act-dm')?.addEventListener('click', () => {
         dlg.close();
-        onJumpDm?.(m.id, m.nickname);
+        if (window.StudyAiTutor?.openChat) {
+          window.StudyAiTutor.openChat({ peerId: m.id, peerName: m.nickname });
+        } else {
+          onJumpDm?.(m.id, m.nickname);
+        }
       });
       dlg.querySelector('#mp-act-block')?.addEventListener('click', async (ev) => {
         const btn = ev.currentTarget;
@@ -5350,6 +5354,18 @@ window.StudyCommunity = (() => {
     deleteMaterial,
     openMaterial,
     postChatMessage: (message) => request('/chat', { message: String(message || '').trim() }),
+    fetchInbox: () => (api && token ? request('/inbox') : Promise.resolve(null)),
+    sendDirectMessage: (recipient, message) => request('/message', { recipient: String(recipient || '').trim(), message: String(message || '').trim() }),
+    parseMessageDisplay: (text) => {
+      const share = extractPlaylistShare(text);
+      const roomMatch = !share ? String(text || '').match(/(?:join_room=|\broom\s+)([A-F0-9]{8})\b/i) : null;
+      return {
+        cleanText: share ? (share.cleanText || 'Shared a Study-OS playlist') : String(text || ''),
+        share,
+        roomCode: roomMatch ? roomMatch[1].toUpperCase() : '',
+      };
+    },
+    formatLastActive,
     listClassmates,
     sendPlaylistToMember,
     pollSharesNow,

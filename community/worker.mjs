@@ -669,6 +669,113 @@ export default {
       const member = await buildMemberProfilePayload(db, row, now, me.id);
       return reply({ member, now });
     }
+    if (path === '/inbox' && request.method === 'GET') {
+      const breakAccess = isEveningOsloWindow(now)
+        || welcomeCommunityUntil(me, now) > now
+        || (me.break_ends_at > now && me.expires_at > now);
+      const canChat = breakAccess && !await runningStudyRoom(db, me.id, now);
+      // Lazily expire overdue duel invites so thread history always shows accurate status
+      await db.prepare(`
+        UPDATE duel_invites SET status = 'expired', updated_at = ?
+        WHERE status IN ('pending', 'accepted') AND expires_at <= ?
+          AND (challenger = ? OR target = ?)
+      `).bind(now, now, me.id, me.id).run();
+
+      const msgQuery = canChat
+        ? db.prepare(`
+            SELECT m.id, m.sender, m.recipient, a.nickname AS senderName, a.avatar AS senderAvatar,
+              b.nickname AS recipientName, b.avatar AS recipientAvatar,
+              m.message, m.created_at AS createdAt
+            FROM messages m JOIN profiles a ON a.id = m.sender JOIN profiles b ON b.id = m.recipient
+            WHERE (m.sender = ? OR m.recipient = ?)
+              AND NOT EXISTS (SELECT 1 FROM blocks WHERE (owner = ? AND blocked IN (m.sender, m.recipient))
+                OR (blocked = ? AND owner IN (m.sender, m.recipient)))
+            ORDER BY m.created_at DESC LIMIT 150
+          `).bind(me.id, me.id, me.id, me.id).all()
+        : db.prepare(`
+            SELECT m.id, m.sender, m.recipient, a.nickname AS senderName, a.avatar AS senderAvatar,
+              b.nickname AS recipientName, b.avatar AS recipientAvatar,
+              m.message, m.created_at AS createdAt
+            FROM messages m JOIN profiles a ON a.id = m.sender JOIN profiles b ON b.id = m.recipient
+            WHERE (m.sender = ? OR m.recipient = ?)
+              AND (m.message LIKE '%?play=%' OR m.message LIKE '%&play=%' OR m.message LIKE '%join_room=%')
+              AND NOT EXISTS (SELECT 1 FROM blocks WHERE (owner = ? AND blocked IN (m.sender, m.recipient))
+                OR (blocked = ? AND owner IN (m.sender, m.recipient)))
+            ORDER BY m.created_at DESC LIMIT 60
+          `).bind(me.id, me.id, me.id, me.id).all();
+
+      const [contactsRes, msgsRes, duelsRes, chatRes] = await Promise.all([
+        db.prepare(`
+          SELECT p.id, p.nickname, p.avatar, p.school, p.major,
+            CASE WHEN pr.expires_at > ? AND (pr.mode <> 'break' OR pr.break_ends_at > ?)
+              THEN pr.mode ELSE NULL END AS mode,
+            CASE WHEN pr.expires_at > ? AND pr.mode = 'break' AND pr.break_ends_at > ?
+              THEN pr.break_ends_at ELSE 0 END AS break_ends_at,
+            MAX(
+              COALESCE(pr.updated_at, 0),
+              COALESCE(p.last_break_at, 0),
+              COALESCE((SELECT MAX(ps.last_used_at) FROM profile_sessions ps WHERE ps.profile_id = p.id), 0)
+            ) AS last_active_at
+          FROM profiles p
+          LEFT JOIN presence pr ON pr.profile = p.id
+          WHERE p.id <> ?
+            AND NOT EXISTS (SELECT 1 FROM blocks WHERE (owner = ? AND blocked = p.id)
+              OR (blocked = ? AND owner = p.id))
+          ORDER BY
+            CASE WHEN pr.expires_at > ? AND pr.mode IN ('working', 'break') THEN 0 ELSE 1 END,
+            last_active_at DESC,
+            p.nickname ASC
+          LIMIT 120
+        `).bind(now, now, now, now, me.id, me.id, me.id, now).all(),
+        msgQuery,
+        db.prepare(`
+          SELECT d.id, d.challenger, d.target, d.subject, d.note, d.status, d.room_code AS roomCode,
+            d.created_at AS createdAt, d.updated_at AS updatedAt, d.expires_at AS expiresAt,
+            c.nickname AS challengerName, c.avatar AS challengerAvatar,
+            t.nickname AS targetName, t.avatar AS targetAvatar
+          FROM duel_invites d
+          JOIN profiles c ON c.id = d.challenger
+          JOIN profiles t ON t.id = d.target
+          WHERE (d.challenger = ? OR d.target = ?)
+            AND NOT EXISTS (SELECT 1 FROM blocks WHERE (owner = ? AND blocked IN (d.challenger, d.target))
+              OR (blocked = ? AND owner IN (d.challenger, d.target)))
+          ORDER BY d.updated_at DESC
+          LIMIT 60
+        `).bind(me.id, me.id, me.id, me.id).all(),
+        canChat
+          ? db.prepare(`
+              SELECT c.id, c.sender, p.nickname, p.avatar, c.message, c.created_at AS createdAt
+              FROM chat_messages c JOIN profiles p ON p.id = c.sender
+              WHERE c.created_at >= ? AND NOT EXISTS (
+                SELECT 1 FROM blocks WHERE (owner = ? AND blocked = c.sender) OR (blocked = ? AND owner = c.sender)
+              ) ORDER BY c.created_at DESC LIMIT 40
+            `).bind(now - 7 * 86_400_000, me.id, me.id).all()
+          : Promise.resolve({ results: [] }),
+      ]);
+
+      return reply({
+        now,
+        canChat,
+        me: { id: me.id, nickname: me.nickname, avatar: me.avatar || '' },
+        contacts: contactsRes.results || [],
+        messages: msgsRes.results || [],
+        duelInvites: (duelsRes.results || []).map((d) => ({
+          id: d.id,
+          direction: d.target === me.id ? 'incoming' : 'outgoing',
+          peerId: d.target === me.id ? d.challenger : d.target,
+          peerName: d.target === me.id ? d.challengerName : d.targetName,
+          peerAvatar: (d.target === me.id ? d.challengerAvatar : d.targetAvatar) || '',
+          subject: d.subject || 'mixed',
+          note: d.note || '',
+          status: d.status || 'expired',
+          roomCode: d.roomCode || '',
+          createdAt: Number(d.createdAt || 0),
+          updatedAt: Number(d.updatedAt || 0),
+          expiresAt: Number(d.expiresAt || 0),
+        })),
+        communityChat: chatRes.results || [],
+      });
+    }
     if (path === '/shares') {
       if (request.method === 'GET') {
         const { results } = await db.prepare(`

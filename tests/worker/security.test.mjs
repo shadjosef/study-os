@@ -1490,3 +1490,85 @@ test('Member profile (/member/public & /member) returns last_active_at, duel W/D
   }), env);
   assert.equal(blkRes.status, 404);
 });
+
+test('Unified /inbox returns full live chat + DMs + duel history on break, and restricts social chat during focus', async () => {
+  const meId = '11111111-1111-4111-8111-111111111111';
+  const peerId = '22222222-2222-4222-8222-222222222222';
+  const token = 'soc1_' + 'b'.repeat(64);
+  let onBreak = true;
+
+  const db = makeMockDb({
+    async first(sql) {
+      if (sql.includes('FROM profile_sessions') && sql.includes('JOIN profiles')) {
+        const now = Date.now();
+        return {
+          id: meId, nickname: 'Shad', avatar: '', bio: '', token_hash: 'h', primary_token_hash: 'h',
+          expires_at: onBreak ? now + 60_000 : 0,
+          break_ends_at: onBreak ? now + 60_000 : 0,
+          tos_accepted_at: 1_600_000_000_000,
+          session_created_at: 1_600_000_000_000,
+          session_last_used_at: now,
+        };
+      }
+      if (sql.includes('FROM room_members m JOIN study_rooms')) return null;
+      return null;
+    },
+    async all(sql) {
+      if (sql.includes('FROM profiles p') && sql.includes('LEFT JOIN presence pr')) {
+        return { results: [{ id: peerId, nickname: 'Maja', avatar: '', school: 'BI Oslo', major: '', mode: 'break', break_ends_at: Date.now() + 30_000, last_active_at: Date.now() }] };
+      }
+      if (sql.includes('FROM messages m JOIN profiles a')) {
+        if (sql.includes('LIKE')) {
+          return { results: [{ id: 'm-share', sender: meId, recipient: peerId, senderName: 'Shad', senderAvatar: '', recipientName: 'Maja', recipientAvatar: '', message: '📚 Shared playlist: Maths\nhttps://studyos.no/?play=abc', createdAt: 1_700_000_200_000 }] };
+        }
+        return {
+          results: [
+            { id: 'm-dm', sender: peerId, recipient: meId, senderName: 'Maja', senderAvatar: '', recipientName: 'Shad', recipientAvatar: '', message: 'Want to duel after break?', createdAt: 1_700_000_300_000 },
+            { id: 'm-share', sender: meId, recipient: peerId, senderName: 'Shad', senderAvatar: '', recipientName: 'Maja', recipientAvatar: '', message: '📚 Shared playlist: Maths\nhttps://studyos.no/?play=abc', createdAt: 1_700_000_200_000 },
+          ],
+        };
+      }
+      if (sql.includes('FROM duel_invites d')) {
+        return {
+          results: [{
+            id: 'duel_1111222233334444', challenger: meId, target: peerId, subject: 'math', note: 'Quick 5m?',
+            status: 'expired', roomCode: '', createdAt: 1_700_000_100_000, updatedAt: 1_700_000_150_000, expiresAt: 1_700_000_150_000,
+            challengerName: 'Shad', challengerAvatar: '', targetName: 'Maja', targetAvatar: '',
+          }],
+        };
+      }
+      if (sql.includes('FROM chat_messages c')) {
+        return { results: [{ id: 'c1', sender: peerId, nickname: 'Maja', avatar: '', message: 'Good luck on accounting!', createdAt: 1_700_000_400_000 }] };
+      }
+      return { results: [] };
+    },
+  });
+  const env = makeEnv({ DB: db });
+
+  // 1. On break -> full DMs, global chat, shared tasks, and expired duel invites
+  const brRes = await worker.fetch(new Request(`${WORKER_URL}/inbox`, {
+    method: 'GET', headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${token}` },
+  }), env);
+  assert.equal(brRes.status, 200);
+  const br = await brRes.json();
+  assert.equal(br.canChat, true);
+  assert.equal(br.messages.length, 2);
+  assert.equal(br.communityChat.length, 1);
+  assert.equal(br.duelInvites.length, 1);
+  assert.equal(br.duelInvites[0].status, 'expired');
+  assert.equal(br.duelInvites[0].peerName, 'Maja');
+
+  // 2. Outside break (if not Oslo evening) -> still returns shared tasks & duel history, hides social chat when canChat is false
+  onBreak = false;
+  const focRes = await worker.fetch(new Request(`${WORKER_URL}/inbox`, {
+    method: 'GET', headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${token}` },
+  }), env);
+  assert.equal(focRes.status, 200);
+  const foc = await focRes.json();
+  assert.equal(foc.duelInvites.length, 1);
+  if (!foc.canChat) {
+    assert.equal(foc.communityChat.length, 0);
+    assert.equal(foc.messages.length, 1);
+    assert.equal(foc.messages[0].id, 'm-share');
+  }
+});

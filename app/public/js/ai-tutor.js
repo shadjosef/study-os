@@ -13,7 +13,7 @@ window.StudyAiTutor = (() => {
   const BYOK_KEY = 'study-os-ai-byok-key-v1';
   const BYOK_MODEL_KEY = 'study-os-ai-byok-model-v1';
   const THINKING_KEY = 'study-os-ai-thinking-v1';
-  const SIDE_KEY = 'study-os-ai-side-v1';
+  const SIDE_KEY = 'study-os-ai-side-v2';
   const WIDTH_KEY = 'study-os-ai-width-v1';
   const CHATS_KEY = 'study-os-adamlite-chats-v1';
   const MAX_STORED_CHATS = 40;
@@ -63,6 +63,25 @@ window.StudyAiTutor = (() => {
   let paneResizeObs = null;
   let speechRec = null;
   let speechActive = false;
+  let paneTab = 'ai'; // 'ai' | 'chat'
+  let chatView = 'inbox'; // 'inbox' | 'community' | 'dm'
+  let chatPeerId = '';
+  let chatPeerName = '';
+  let inboxData = null;
+  let inboxLoading = false;
+  let inboxError = '';
+  let inboxPollTimer = null;
+  let chatDraftByKey = new Map();
+  let chatNewPickerOpen = false;
+  let chatPickerQuery = '';
+  let chatSending = false;
+
+  const DUEL_SUBJ_LABELS = {
+    mixed: 'Mixed BI',
+    math: 'Maths (EBA 1181)',
+    accounting: 'Accounting (EXC 3430)',
+    economics: 'Economics (EXC 3420)',
+  };
 
   // ---------------------------------------------------------------------------
   // STORAGE & PREFERENCES
@@ -665,8 +684,13 @@ window.StudyAiTutor = (() => {
     document.body.classList.toggle('ai-pane-open', isOpen);
     document.body.classList.toggle('ai-pane-left', isOpen && side === 'left');
     document.body.classList.toggle('ai-pane-right', isOpen && side !== 'left');
-    document.getElementById('run-al-btn')?.setAttribute('aria-expanded', String(isOpen));
-    document.getElementById('hdr-al-btn')?.setAttribute('aria-expanded', String(isOpen));
+    document.getElementById('run-al-btn')?.setAttribute('aria-expanded', String(isOpen && paneTab === 'ai'));
+    document.getElementById('hdr-al-btn')?.setAttribute('aria-expanded', String(isOpen && paneTab === 'ai'));
+    const chatBtn = document.getElementById('hdr-chat-btn');
+    if (chatBtn) {
+      chatBtn.setAttribute('aria-expanded', String(isOpen && paneTab === 'chat'));
+      chatBtn.classList.toggle('is-open', isOpen && paneTab === 'chat');
+    }
   }
 
   function updatePaneNarrowClass(pane) {
@@ -912,8 +936,668 @@ window.StudyAiTutor = (() => {
       </div>`;
   }
 
+  function stopInboxPoll() {
+    clearTimeout(inboxPollTimer);
+    inboxPollTimer = null;
+  }
+
+  function scheduleInboxPoll() {
+    stopInboxPoll();
+    if (!isOpen || paneTab !== 'chat' || document.hidden) return;
+    if (!window.StudyCommunity?.enabled || !window.StudyCommunity?.isSignedIn?.()) return;
+    inboxPollTimer = setTimeout(() => refreshInbox({ silent: true }), 10_000);
+  }
+
+  async function refreshInbox({ silent = false } = {}) {
+    if (!window.StudyCommunity?.enabled || !window.StudyCommunity?.isSignedIn?.()) {
+      inboxData = null;
+      inboxError = '';
+      if (isOpen && paneTab === 'chat') renderPane();
+      return;
+    }
+    if (inboxLoading) return;
+    inboxLoading = true;
+    if (!silent && !inboxData && isOpen && paneTab === 'chat') renderPane();
+    try {
+      const res = await window.StudyCommunity.fetchInbox();
+      if (res) {
+        inboxData = res;
+        inboxError = '';
+        updateChatBadgeDot();
+      }
+    } catch (err) {
+      inboxError = err?.message || 'Could not load messages.';
+    } finally {
+      inboxLoading = false;
+      if (isOpen && paneTab === 'chat') {
+        const active = document.activeElement;
+        const typingInSearch = active?.id === 'sc-picker-search';
+        if (!typingInSearch) renderPane({ preserveChatFocus: active?.id === 'sc-chat-input' });
+      }
+      scheduleInboxPoll();
+    }
+  }
+
+  function pendingIncomingDuelCount() {
+    if (!inboxData?.duelInvites) return 0;
+    return inboxData.duelInvites.filter((d) =>
+      (d.direction === 'incoming' && d.status === 'pending')
+      || (d.direction === 'outgoing' && d.status === 'accepted')
+    ).length;
+  }
+
+  function updateChatBadgeDot() {
+    const dot = document.getElementById('hdr-chat-dot');
+    if (!dot) return;
+    const count = pendingIncomingDuelCount();
+    dot.hidden = !(count > 0 || inboxData?.canChat);
+    dot.classList.toggle('is-urgent', count > 0);
+  }
+
+  function formatRelativeShort(ts, nowTs = Date.now()) {
+    const t = Number(ts || 0);
+    if (!t) return '';
+    const sec = Math.max(0, Math.floor((nowTs - t) / 1000));
+    if (sec < 60) return 'now';
+    if (sec < 3600) return `${Math.floor(sec / 60)}m`;
+    if (sec < 86400) return `${Math.floor(sec / 3600)}h`;
+    if (sec < 86400 * 7) return `${Math.floor(sec / 86400)}d`;
+    return `${Math.max(1, Math.floor(sec / (86400 * 7)))}w`;
+  }
+
+  function duelStatusMeta(status) {
+    const map = {
+      pending: { label: 'Pending', cls: 'is-pending' },
+      accepted: { label: 'Accepted', cls: 'is-accepted' },
+      started: { label: 'Played', cls: 'is-started' },
+      declined: { label: 'Declined', cls: 'is-declined' },
+      cancelled: { label: 'Cancelled', cls: 'is-cancelled' },
+      expired: { label: 'Expired', cls: 'is-expired' },
+    };
+    return map[status] || { label: String(status || 'Expired'), cls: 'is-expired' };
+  }
+
+  function buildDirectThreads(data) {
+    const meId = data?.me?.id || '';
+    const contactsMap = new Map((data?.contacts || []).map((c) => [c.id, c]));
+    const threads = new Map();
+    const ensureThread = (peerId, fallbackName = 'Student', fallbackAvatar = '') => {
+      if (!peerId || peerId === meId) return null;
+      let t = threads.get(peerId);
+      if (!t) {
+        const c = contactsMap.get(peerId);
+        t = {
+          peerId,
+          name: c?.nickname || fallbackName || 'Student',
+          avatar: c?.avatar || fallbackAvatar || '',
+          school: c?.school || '',
+          mode: c?.mode || null,
+          lastActiveAt: Number(c?.last_active_at || 0),
+          lastTs: 0,
+          preview: '',
+          pendingDuels: 0,
+          shareCount: 0,
+        };
+        threads.set(peerId, t);
+      }
+      return t;
+    };
+
+    for (const m of (data?.messages || [])) {
+      const peerId = m.sender === meId ? m.recipient : m.sender;
+      const peerName = m.sender === meId ? m.recipientName : m.senderName;
+      const peerAvatar = m.sender === meId ? m.recipientAvatar : m.senderAvatar;
+      const t = ensureThread(peerId, peerName, peerAvatar);
+      if (!t) continue;
+      const parsed = window.StudyCommunity?.parseMessageDisplay?.(m.message) || { cleanText: m.message, share: null };
+      if (parsed.share) t.shareCount += 1;
+      const ts = Number(m.createdAt || 0);
+      if (ts >= t.lastTs) {
+        t.lastTs = ts;
+        const prefix = m.sender === meId ? 'You: ' : '';
+        t.preview = parsed.share
+          ? `${prefix}📚 ${parsed.cleanText.replace(/^📚\s*(?:Shared playlist|Study Together invite)\s*:\s*/i, '') || 'Shared task'}`
+          : `${prefix}${parsed.cleanText}`;
+      }
+    }
+
+    for (const d of (data?.duelInvites || [])) {
+      const t = ensureThread(d.peerId, d.peerName, d.peerAvatar);
+      if (!t) continue;
+      if ((d.direction === 'incoming' && d.status === 'pending') || (d.direction === 'outgoing' && d.status === 'accepted')) {
+        t.pendingDuels += 1;
+      }
+      const ts = Number(d.updatedAt || d.createdAt || 0);
+      if (ts >= t.lastTs) {
+        t.lastTs = ts;
+        const sm = duelStatusMeta(d.status);
+        t.preview = `⚔️ Duel (${DUEL_SUBJ_LABELS[d.subject] || 'Mixed BI'}) · ${sm.label}`;
+      }
+    }
+
+    return [...threads.values()].sort((a, b) => (b.pendingDuels - a.pendingDuels) || (b.lastTs - a.lastTs));
+  }
+
+  function buildPeerTimeline(data, peerId) {
+    const meId = data?.me?.id || '';
+    const events = [];
+    for (const m of (data?.messages || [])) {
+      if ((m.sender === meId && m.recipient === peerId) || (m.sender === peerId && m.recipient === meId)) {
+        events.push({
+          kind: 'msg',
+          ts: Number(m.createdAt || 0),
+          fromMe: m.sender === meId,
+          data: m,
+        });
+      }
+    }
+    for (const d of (data?.duelInvites || [])) {
+      if (d.peerId === peerId) {
+        events.push({
+          kind: 'duel',
+          ts: Number(d.createdAt || d.updatedAt || 0),
+          fromMe: d.direction === 'outgoing',
+          data: d,
+        });
+      }
+    }
+    events.sort((a, b) => a.ts - b.ts);
+    return events;
+  }
+
+  function renderTopTabbarHtml(side) {
+    const duelCount = pendingIncomingDuelCount();
+    const dockSvg = side === 'right'
+      ? '<rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6.2 2.5v11M3.8 6.5h1M3.8 9h1"/>'
+      : '<rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M9.8 2.5v11M11.2 6.5h1M11.2 9h1"/>';
+    return `
+      <header class="ai-codex-tabbar">
+        <div class="ai-codex-tabs" role="tablist" aria-label="Side panel">
+          <button type="button" class="ai-codex-tab ${paneTab === 'ai' ? 'is-active' : 'is-inactive'}" data-pane-tab="ai" role="tab" aria-selected="${paneTab === 'ai'}">
+            <img class="adamlite-tab-img" src="${AVATAR_SRC}" alt="" width="16" height="16">
+            <span>Adamlite</span>
+          </button>
+          <button type="button" class="ai-codex-tab ${paneTab === 'chat' ? 'is-active' : 'is-inactive'}" data-pane-tab="chat" role="tab" aria-selected="${paneTab === 'chat'}">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+            </svg>
+            <span>Chat</span>
+            ${duelCount > 0 ? `<span class="sc-tab-badge">${duelCount}</span>` : ''}
+          </button>
+        </div>
+        <div class="ai-codex-tab-actions">
+          <button type="button" class="ai-codex-icon-btn ai-dock-flip-btn" id="ai-dock-flip" title="Move panel to ${side === 'right' ? 'left' : 'right'} side" aria-label="Move panel to ${side === 'right' ? 'left' : 'right'} side">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              ${dockSvg}
+            </svg>
+          </button>
+          <button type="button" class="ai-codex-icon-btn" id="ai-tutor-close" title="Close panel (Esc)" aria-label="Close panel">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 4l8 8M12 4l-8 8"/>
+            </svg>
+          </button>
+        </div>
+      </header>`;
+  }
+
+  function renderSocialChatPane(pane, side, opts = {}) {
+    const prevInput = pane.querySelector('#sc-chat-input');
+    const prevFocus = Boolean(opts.preserveChatFocus || document.activeElement === prevInput);
+    const prevSelStart = prevInput?.selectionStart ?? null;
+    const prevSelEnd = prevInput?.selectionEnd ?? null;
+    const draftKey = chatView === 'community' ? 'community' : chatView === 'dm' ? `dm:${chatPeerId}` : '';
+    if (prevInput && draftKey) chatDraftByKey.set(draftKey, prevInput.value);
+
+    const signedIn = Boolean(window.StudyCommunity?.enabled && window.StudyCommunity?.isSignedIn?.());
+    const avatarHtml = (n, a, s = 30) => window.StudyCommunity?.avatarHtml?.(n, a, s) || '';
+    const nowTs = Number(inboxData?.now || Date.now());
+    const canChat = Boolean(inboxData?.canChat);
+
+    let subbarHtml = '';
+    let bodyHtml = '';
+    let composerHtml = '';
+
+    if (!signedIn) {
+      subbarHtml = `<div class="ai-codex-subbar"><span class="ai-codex-sub-title">Messages &amp; Shares</span></div>`;
+      bodyHtml = `
+        <div class="sc-empty-state">
+          <div class="sc-empty-ico" aria-hidden="true">💬</div>
+          <h3>Study Chat &amp; Shared Tasks</h3>
+          <p class="muted">Sign in free to message classmates on breaks, keep a history of shared tasks, and track live &amp; past 1v1 duel invites.</p>
+          <button type="button" class="primary-btn" id="sc-signin-btn">Sign in free →</button>
+        </div>`;
+    } else if (!inboxData && inboxLoading) {
+      subbarHtml = `<div class="ai-codex-subbar"><span class="ai-codex-sub-title">Messages &amp; Shares</span></div>`;
+      bodyHtml = `<div class="sc-empty-state"><p class="muted">Loading your messages, shared tasks &amp; duel history…</p></div>`;
+    } else if (!inboxData && inboxError) {
+      subbarHtml = `<div class="ai-codex-subbar"><span class="ai-codex-sub-title">Messages &amp; Shares</span><button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Retry">↻</button></div>`;
+      bodyHtml = `<div class="sc-empty-state"><p class="muted">${esc(inboxError)}</p><button type="button" class="ghost-btn" id="sc-retry-btn">Try again</button></div>`;
+    } else if (chatView === 'community') {
+      const msgs = [...(inboxData?.communityChat || [])].reverse();
+      subbarHtml = `
+        <div class="ai-codex-subbar">
+          <button type="button" class="ai-codex-back-btn" id="sc-back-inbox">← Inbox</button>
+          <div class="sc-sub-peer">
+            <strong># Community</strong>
+            <span class="sc-pill ${canChat ? 'is-live' : 'is-lock'}">${canChat ? 'Live' : 'Break / 18:00'}</span>
+          </div>
+          <div class="ai-codex-sub-actions">
+            <button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Refresh chat" aria-label="Refresh">↻</button>
+          </div>
+        </div>`;
+      if (!canChat) {
+        bodyHtml = `
+          <div class="sc-empty-state">
+            <div class="sc-empty-ico" aria-hidden="true">🔒</div>
+            <h3>Community Chat opens on break</h3>
+            <p class="muted">Global chat unlocks during timed breaks or 18:00–22:30 Oslo time. Your shared tasks &amp; duel history stay open in Inbox.</p>
+          </div>`;
+      } else {
+        bodyHtml = `
+          <div class="sc-timeline" id="sc-timeline">
+            ${msgs.length ? msgs.map((m) => {
+              const parsed = window.StudyCommunity?.parseMessageDisplay?.(m.message) || { cleanText: m.message, share: null, roomCode: '' };
+              const isMe = m.sender === inboxData?.me?.id;
+              return `<div class="sc-comm-msg ${isMe ? 'is-me' : ''}">
+                <button type="button" class="sc-avatar-btn" data-sc-profile-nick="${esc(m.nickname)}" data-sc-profile-id="${esc(m.sender || '')}" title="View ${esc(m.nickname)}'s profile">${avatarHtml(m.nickname, m.avatar, 26)}</button>
+                <div class="sc-comm-body">
+                  <div class="sc-comm-meta">
+                    <button type="button" class="sc-nick-btn" data-sc-profile-nick="${esc(m.nickname)}" data-sc-profile-id="${esc(m.sender || '')}">${esc(m.nickname)}</button>
+                    <small class="muted">${esc(formatRelativeShort(m.createdAt, nowTs))}</small>
+                  </div>
+                  <div class="sc-comm-text">${esc(parsed.cleanText)}</div>
+                  ${parsed.share ? `<div class="sc-share-chip"><button type="button" class="primary-btn sc-open-share-btn" data-sc-share-url="${esc(parsed.share.url)}">${parsed.share.isPod ? 'Open & Join Pod →' : 'Open Playlist →'}</button></div>` : ''}
+                  ${parsed.roomCode ? `<div class="sc-share-chip"><button type="button" class="primary-btn sc-join-room-btn" data-sc-room="${esc(parsed.roomCode)}">Join Room ${esc(parsed.roomCode)} →</button></div>` : ''}
+                </div>
+              </div>`;
+            }).join('') : '<div class="sc-empty-state"><p class="muted">No messages yet — say hi to classmates on break!</p></div>'}
+          </div>`;
+        const draft = chatDraftByKey.get('community') || '';
+        composerHtml = `
+          <div class="ai-composer-zone ai-codex-composer-zone">
+            <form class="ai-composer-card ai-codex-composer sc-composer" id="sc-chat-form">
+              <textarea id="sc-chat-input" rows="1" maxlength="1500" placeholder="Message #Community…" ${chatSending ? 'disabled' : ''}>${esc(draft)}</textarea>
+              <div class="sc-composer-bar">
+                <small class="muted">Enter to send · Live</small>
+                <button type="submit" class="ai-send-circle ai-codex-send" id="sc-send-btn" title="Send (Enter)" aria-label="Send message" ${chatSending || !draft.trim() ? 'disabled' : ''}>
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
+                </button>
+              </div>
+            </form>
+          </div>`;
+      }
+    } else if (chatView === 'dm' && chatPeerId) {
+      const contact = (inboxData?.contacts || []).find((c) => c.id === chatPeerId);
+      const peerName = contact?.nickname || chatPeerName || 'Classmate';
+      const peerAvatar = contact?.avatar || '';
+      const lastAct = contact?.mode === 'working' ? 'Studying now'
+        : contact?.mode === 'break' ? 'On break'
+        : (window.StudyCommunity?.formatLastActive?.(contact?.last_active_at, nowTs) ? `Active ${window.StudyCommunity.formatLastActive(contact.last_active_at, nowTs)}` : 'Offline');
+      const events = buildPeerTimeline(inboxData, chatPeerId);
+
+      subbarHtml = `
+        <div class="ai-codex-subbar sc-dm-subbar">
+          <button type="button" class="ai-codex-back-btn" id="sc-back-inbox" title="Back to Inbox">←</button>
+          <button type="button" class="sc-peer-header-btn" data-sc-profile-id="${esc(chatPeerId)}" data-sc-profile-nick="${esc(peerName)}" title="Inspect ${esc(peerName)}'s profile">
+            ${avatarHtml(peerName, peerAvatar, 26)}
+            <span class="sc-peer-header-copy">
+              <strong>${esc(peerName)}</strong>
+              <small class="muted">${esc(lastAct)}</small>
+            </span>
+          </button>
+          <div class="ai-codex-sub-actions">
+            <button type="button" class="mini-tool-btn sc-duel-mini-btn" id="sc-dm-duel-btn" title="Challenge ${esc(peerName)} to a 1v1 Duel">⚔️ Duel</button>
+            <button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Refresh thread" aria-label="Refresh">↻</button>
+          </div>
+        </div>`;
+
+      const timelineHtml = events.length
+        ? events.map((ev) => {
+            if (ev.kind === 'duel') {
+              const d = ev.data;
+              const sm = duelStatusMeta(d.status);
+              const subj = DUEL_SUBJ_LABELS[d.subject] || 'Mixed BI';
+              const acts = [];
+              if (d.direction === 'incoming' && d.status === 'pending') {
+                acts.push(`<button type="button" class="primary-btn sc-mini-act" data-sc-duel-act="accept" data-sc-duel-id="${esc(d.id)}">Accept ✓</button>`);
+                acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-act="decline" data-sc-duel-id="${esc(d.id)}">Decline</button>`);
+              } else if (d.direction === 'outgoing' && d.status === 'accepted') {
+                acts.push(`<button type="button" class="primary-btn sc-mini-act" data-sc-duel-act="proceed" data-sc-duel-id="${esc(d.id)}">Start Duel →</button>`);
+                acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-act="cancel" data-sc-duel-id="${esc(d.id)}">Cancel</button>`);
+              } else if (d.status === 'pending' || d.status === 'accepted') {
+                acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-act="cancel" data-sc-duel-id="${esc(d.id)}">Cancel</button>`);
+              } else {
+                acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-rematch="${esc(d.subject || 'mixed')}">⚔️ Challenge again</button>`);
+              }
+              return `
+                <div class="sc-event-row ${ev.fromMe ? 'is-me' : 'is-them'}">
+                  <div class="sc-duel-card ${sm.cls}">
+                    <div class="sc-duel-top">
+                      <span>⚔️ ${d.direction === 'incoming' ? `${esc(peerName)} challenged you` : 'You sent a duel'}</span>
+                      <span class="sc-duel-pill ${sm.cls}">${esc(sm.label)}</span>
+                    </div>
+                    <div class="sc-duel-sub">${esc(subj)} · <small>${esc(formatRelativeShort(d.updatedAt || d.createdAt, nowTs))}</small></div>
+                    ${d.note ? `<div class="sc-duel-note">“${esc(d.note)}”</div>` : ''}
+                    ${acts.length ? `<div class="sc-duel-acts">${acts.join('')}</div>` : ''}
+                  </div>
+                </div>`;
+            }
+            const m = ev.data;
+            const parsed = window.StudyCommunity?.parseMessageDisplay?.(m.message) || { cleanText: m.message, share: null, roomCode: '' };
+            if (parsed.share) {
+              const cleanTitle = parsed.cleanText.replace(/^📚\s*(?:Shared playlist|Study Together invite)\s*:\s*/i, '').trim() || 'Shared Study Task';
+              return `
+                <div class="sc-event-row ${ev.fromMe ? 'is-me' : 'is-them'}">
+                  <div class="sc-share-card">
+                    <div class="sc-share-head">
+                      <span>${parsed.share.isPod ? '📚 Study Together Invite' : '📚 Shared Task / Playlist'}</span>
+                      <small class="muted">${esc(formatRelativeShort(m.createdAt, nowTs))}</small>
+                    </div>
+                    <div class="sc-share-title">${esc(cleanTitle)}</div>
+                    <button type="button" class="primary-btn sc-open-share-btn" data-sc-share-url="${esc(parsed.share.url)}">${parsed.share.isPod ? 'Open & Join Pod →' : 'Open Playlist →'}</button>
+                  </div>
+                </div>`;
+            }
+            return `
+              <div class="sc-event-row ${ev.fromMe ? 'is-me' : 'is-them'}">
+                <div class="sc-dm-bubble">
+                  <div>${esc(parsed.cleanText)}</div>
+                  ${parsed.roomCode ? `<div class="sc-share-chip"><button type="button" class="primary-btn sc-join-room-btn" data-sc-room="${esc(parsed.roomCode)}">Join Room ${esc(parsed.roomCode)} →</button></div>` : ''}
+                  <small class="sc-dm-time">${esc(formatRelativeShort(m.createdAt, nowTs))}</small>
+                </div>
+              </div>`;
+          }).join('')
+        : `<div class="sc-empty-state"><p class="muted">No messages, shared tasks, or duels with <strong>${esc(peerName)}</strong> yet.${canChat ? ' Send a message below!' : ''}</p></div>`;
+
+      bodyHtml = `
+        ${!canChat ? '<div class="sc-focus-bar">Focus mode · Shared tasks &amp; duel history shown. Live DMs unlock on break or 18:00–22:30 Oslo.</div>' : ''}
+        <div class="sc-timeline" id="sc-timeline">${timelineHtml}</div>`;
+
+      const draft = chatDraftByKey.get(`dm:${chatPeerId}`) || '';
+      composerHtml = canChat
+        ? `<div class="ai-composer-zone ai-codex-composer-zone">
+            <form class="ai-composer-card ai-codex-composer sc-composer" id="sc-chat-form">
+              <textarea id="sc-chat-input" rows="1" maxlength="1500" placeholder="Message ${esc(peerName)}…" ${chatSending ? 'disabled' : ''}>${esc(draft)}</textarea>
+              <div class="sc-composer-bar">
+                <small class="muted">Enter to send</small>
+                <button type="submit" class="ai-send-circle ai-codex-send" id="sc-send-btn" title="Send (Enter)" aria-label="Send message" ${chatSending || !draft.trim() ? 'disabled' : ''}>
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
+                </button>
+              </div>
+            </form>
+          </div>`
+        : `<div class="sc-locked-composer"><span>🔒 Live messaging opens on break or 18:00–22:30 Oslo</span></div>`;
+    } else {
+      const threads = buildDirectThreads(inboxData);
+      const lastGlobal = (inboxData?.communityChat || [])[0];
+      const contacts = inboxData?.contacts || [];
+      const q = chatPickerQuery.trim().toLowerCase();
+      const filteredContacts = q
+        ? contacts.filter((c) => `${c.nickname} ${c.school || ''}`.toLowerCase().includes(q))
+        : contacts;
+
+      subbarHtml = `
+        <div class="ai-codex-subbar">
+          <span class="ai-codex-sub-title">Messages</span>
+          <div class="ai-codex-sub-actions">
+            <button type="button" class="mini-tool-btn ${chatNewPickerOpen ? 'is-active' : ''}" id="sc-new-dm-btn" title="Start chat with a classmate">+ New</button>
+            <button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Refresh inbox" aria-label="Refresh">↻</button>
+          </div>
+        </div>`;
+
+      const pickerHtml = chatNewPickerOpen
+        ? `<div class="sc-picker-box">
+            <input type="search" id="sc-picker-search" value="${esc(chatPickerQuery)}" placeholder="Find classmate to message…" aria-label="Find classmate">
+            <div class="sc-picker-list">
+              ${filteredContacts.slice(0, 12).map((c) => {
+                const online = c.mode === 'working' || c.mode === 'break';
+                return `<button type="button" class="sc-picker-item" data-sc-open-dm="${esc(c.id)}" data-sc-open-name="${esc(c.nickname)}">
+                  <span class="lb-avatar-wrap">${avatarHtml(c.nickname, c.avatar, 24)}${online ? `<span class="lb-online-dot ${c.mode === 'break' ? 'is-break' : ''}"></span>` : ''}</span>
+                  <span class="sc-picker-name">${esc(c.nickname)}</span>
+                  ${c.school ? `<small class="muted">${esc(c.school)}</small>` : ''}
+                </button>`;
+              }).join('') || '<p class="muted" style="margin:6px;font-size:12px">No classmates found.</p>'}
+            </div>
+          </div>`
+        : '';
+
+      bodyHtml = `
+        <div class="sc-inbox-list">
+          ${!canChat ? '<div class="sc-focus-bar">Focus mode · Shared tasks &amp; duel history stay open. Live chat unlocks on break or 18:00–22:30 Oslo.</div>' : ''}
+          ${pickerHtml}
+          <button type="button" class="sc-thread-row sc-thread-community" id="sc-open-community">
+            <span class="sc-comm-icon" aria-hidden="true">#</span>
+            <span class="sc-thread-copy">
+              <span class="sc-thread-top">
+                <strong>Community Chat</strong>
+                <span class="sc-pill ${canChat ? 'is-live' : 'is-lock'}">${canChat ? 'Live' : 'Break'}</span>
+              </span>
+              <small class="muted sc-thread-prev">${canChat
+                ? (lastGlobal ? `${esc(lastGlobal.nickname)}: ${esc(String(lastGlobal.message || '').slice(0, 56))}` : 'Say hi to everyone studying')
+                : 'Unlocks on break or 18:00–22:30 Oslo'}</small>
+            </span>
+          </button>
+          <div class="sc-section-label">Direct · Shared Tasks &amp; Duels</div>
+          ${threads.length ? threads.map((t) => {
+            const online = t.mode === 'working' || t.mode === 'break';
+            return `<button type="button" class="sc-thread-row" data-sc-open-dm="${esc(t.peerId)}" data-sc-open-name="${esc(t.name)}">
+              <span class="lb-avatar-wrap">
+                ${avatarHtml(t.name, t.avatar, 32)}
+                ${online ? `<span class="lb-online-dot ${t.mode === 'break' ? 'is-break' : ''}"></span>` : ''}
+              </span>
+              <span class="sc-thread-copy">
+                <span class="sc-thread-top">
+                  <strong>${esc(t.name)}</strong>
+                  ${t.pendingDuels > 0 ? `<span class="sc-tab-badge">⚔️ ${t.pendingDuels}</span>` : `<small class="muted">${esc(formatRelativeShort(t.lastTs, nowTs))}</small>`}
+                </span>
+                <small class="muted sc-thread-prev">${esc(t.preview || 'Open thread')}</small>
+              </span>
+            </button>`;
+          }).join('') : `<div class="sc-empty-state" style="padding:22px 14px"><p class="muted">No conversations yet. Click <strong>+ New</strong> above to message a classmate, or share a task from any course!</p></div>`}
+        </div>`;
+    }
+
+    pane.innerHTML = `
+      <div class="ai-pane-resize-handle ai-codex-resize" id="ai-pane-resize" title="Drag to resize panel" aria-hidden="true"></div>
+      <div class="ai-mobile-grabber" aria-hidden="true"></div>
+      ${renderTopTabbarHtml(side)}
+      ${subbarHtml}
+      ${bodyHtml}
+      ${composerHtml}
+    `;
+
+    updatePaneNarrowClass(pane);
+    bindResizeHandle(pane);
+    bindCommonTabbarEvents(pane);
+    bindSocialChatEvents(pane, draftKey, prevFocus, prevSelStart, prevSelEnd);
+    const tl = pane.querySelector('#sc-timeline');
+    if (tl) tl.scrollTop = tl.scrollHeight;
+  }
+
+  function bindCommonTabbarEvents(pane) {
+    pane.querySelector('#ai-tutor-close')?.addEventListener('click', () => close());
+    pane.querySelector('#ai-dock-flip')?.addEventListener('click', () => {
+      setDockSide(getDockSide() === 'right' ? 'left' : 'right');
+      renderPane({ focusInput: paneTab === 'ai' });
+    });
+    pane.querySelectorAll('[data-pane-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextTab = btn.dataset.paneTab === 'chat' ? 'chat' : 'ai';
+        if (nextTab === paneTab) return;
+        paneTab = nextTab;
+        popoverMode = '';
+        syncBodyClasses();
+        if (paneTab === 'chat') {
+          renderPane();
+          refreshInbox({ silent: Boolean(inboxData) });
+        } else {
+          stopInboxPoll();
+          renderPane({ focusInput: true });
+        }
+      });
+    });
+  }
+
+  function bindSocialChatEvents(pane, draftKey, prevFocus, prevSelStart, prevSelEnd) {
+    pane.querySelector('#sc-signin-btn')?.addEventListener('click', async () => {
+      await window.StudyCommunity?.requireProfile?.({ allowDemo: true, forcePrompt: true });
+      if (window.StudyCommunity?.isSignedIn?.()) refreshInbox();
+    });
+    pane.querySelector('#sc-refresh-btn')?.addEventListener('click', () => refreshInbox());
+    pane.querySelector('#sc-retry-btn')?.addEventListener('click', () => refreshInbox());
+    pane.querySelector('#sc-back-inbox')?.addEventListener('click', () => {
+      chatView = 'inbox';
+      chatNewPickerOpen = false;
+      renderPane();
+    });
+    pane.querySelector('#sc-open-community')?.addEventListener('click', () => {
+      chatView = 'community';
+      renderPane({ preserveChatFocus: true });
+    });
+    pane.querySelector('#sc-new-dm-btn')?.addEventListener('click', () => {
+      chatNewPickerOpen = !chatNewPickerOpen;
+      chatPickerQuery = '';
+      renderPane();
+      if (chatNewPickerOpen) pane.querySelector('#sc-picker-search')?.focus();
+    });
+    pane.querySelector('#sc-picker-search')?.addEventListener('input', (ev) => {
+      chatPickerQuery = ev.target.value || '';
+      const pos = ev.target.selectionStart;
+      renderPane();
+      const el = document.getElementById('sc-picker-search');
+      if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch {} }
+    });
+    pane.querySelectorAll('[data-sc-open-dm]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        chatPeerId = btn.dataset.scOpenDm || '';
+        chatPeerName = btn.dataset.scOpenName || 'Classmate';
+        chatView = 'dm';
+        chatNewPickerOpen = false;
+        renderPane({ preserveChatFocus: true });
+      });
+    });
+    pane.querySelectorAll('[data-sc-profile-nick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.StudyCommunity?.openMemberProfile?.({
+          id: btn.dataset.scProfileId || '',
+          nickname: btn.dataset.scProfileNick || '',
+        });
+      });
+    });
+    pane.querySelector('#sc-dm-duel-btn')?.addEventListener('click', () => {
+      if (!chatPeerId) return;
+      window.StudyDuels?.openChallengeModal?.({ id: chatPeerId, nickname: chatPeerName || 'Classmate' });
+    });
+    pane.querySelectorAll('[data-sc-duel-rematch]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!chatPeerId) return;
+        window.StudyDuels?.openChallengeModal?.({ id: chatPeerId, nickname: chatPeerName || 'Classmate', subject: btn.dataset.scDuelRematch });
+      });
+    });
+    pane.querySelectorAll('[data-sc-duel-act]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const act = btn.dataset.scDuelAct;
+        const id = btn.dataset.scDuelId;
+        if (!act || !id) return;
+        btn.disabled = true;
+        try {
+          if (act === 'accept' || act === 'decline') {
+            await window.StudyCommunity.duelRequest(`/${id}/respond`, { action: act });
+            toast(act === 'accept' ? 'Duel accepted ✓' : 'Duel declined.');
+          } else if (act === 'proceed') {
+            const res = await window.StudyCommunity.duelRequest(`/${id}/proceed`, {});
+            if (res?.code) {
+              close();
+              window.StudyRooms?.enterDuelRoom?.(res.code);
+              return;
+            }
+          } else if (act === 'cancel') {
+            await window.StudyCommunity.duelRequest(`/${id}/cancel`, {});
+            toast('Duel invite cancelled.');
+          }
+          window.StudyDuels?.pollNow?.();
+          await refreshInbox({ silent: true });
+        } catch (err) {
+          toast(err?.message || 'Could not update duel invite.');
+          btn.disabled = false;
+        }
+      });
+    });
+    pane.querySelectorAll('[data-sc-share-url]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const parsed = window.StudyApp?.parseSharedPlaylistUrl?.(btn.dataset.scShareUrl);
+        if (!parsed) { toast('Could not open playlist link.'); return; }
+        btn.disabled = true;
+        try { await window.StudyApp.openSharedPlaylistPrompt(parsed); }
+        finally { if (btn.isConnected) btn.disabled = false; }
+      });
+    });
+    pane.querySelectorAll('[data-sc-room]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        await window.StudyRooms?.joinByCode?.(btn.dataset.scRoom);
+        if (btn.isConnected) btn.disabled = false;
+      });
+    });
+
+    const form = pane.querySelector('#sc-chat-form');
+    const input = pane.querySelector('#sc-chat-input');
+    const sendBtn = pane.querySelector('#sc-send-btn');
+    if (input) {
+      const autoResize = () => {
+        input.style.height = 'auto';
+        input.style.height = `${Math.min(110, Math.max(36, input.scrollHeight))}px`;
+      };
+      autoResize();
+      input.addEventListener('input', () => {
+        if (draftKey) chatDraftByKey.set(draftKey, input.value);
+        autoResize();
+        if (sendBtn) sendBtn.disabled = chatSending || !input.value.trim();
+      });
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
+          ev.preventDefault();
+          form?.requestSubmit();
+        }
+      });
+      if (prevFocus && !input.disabled) {
+        input.focus({ preventScroll: true });
+        if (prevSelStart != null && prevSelEnd != null) {
+          try { input.setSelectionRange(prevSelStart, prevSelEnd); } catch {}
+        }
+      }
+    }
+    form?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const text = String(input?.value || '').trim();
+      if (!text || chatSending) return;
+      chatSending = true;
+      if (sendBtn) sendBtn.disabled = true;
+      try {
+        if (chatView === 'community') {
+          await window.StudyCommunity.postChatMessage(text);
+        } else if (chatView === 'dm' && chatPeerId) {
+          await window.StudyCommunity.sendDirectMessage(chatPeerId, text);
+        }
+        if (draftKey) chatDraftByKey.set(draftKey, '');
+        if (input) input.value = '';
+        await refreshInbox({ silent: true });
+      } catch (err) {
+        toast(err?.message || 'Could not send message.');
+      } finally {
+        chatSending = false;
+        if (isOpen && paneTab === 'chat') renderPane({ preserveChatFocus: true });
+      }
+    });
+  }
+
   function renderPane(opts = {}) {
     const pane = ensurePane();
+    const side = getDockSide();
+    if (paneTab === 'chat') {
+      renderSocialChatPane(pane, side, opts);
+      return;
+    }
     const prevInput = pane.querySelector('#ai-tutor-input');
     const hadFocus = Boolean(prevInput && document.activeElement === prevInput);
     const prevSelStart = hadFocus ? prevInput.selectionStart : null;
@@ -933,7 +1617,6 @@ window.StudyAiTutor = (() => {
     const signedIn = Boolean(window.StudyCommunity?.isSignedIn?.());
     const canAsk = Boolean(byok || signedIn);
     const draft = draftByKey.get(activeKey) || '';
-    const side = getDockSide();
 
     // Recent chats list (Codex-style: top 3 + "View all (N)" on empty/home view)
     const visibleChats = showAllChats ? savedChats : savedChats.slice(0, 3);
@@ -1013,28 +1696,11 @@ window.StudyAiTutor = (() => {
       : '';
 
     pane.innerHTML = `
-      <div class="ai-pane-resize-handle ai-codex-resize" id="ai-pane-resize" title="Drag to resize Adamlite" aria-hidden="true"></div>
+      <div class="ai-pane-resize-handle ai-codex-resize" id="ai-pane-resize" title="Drag to resize panel" aria-hidden="true"></div>
       <div class="ai-mobile-grabber" aria-hidden="true"></div>
 
-      <!-- Top Tab Bar (Codex 1:1) -->
-      <header class="ai-codex-tabbar">
-        <div class="ai-codex-tab">
-          <img class="adamlite-tab-img" src="${AVATAR_SRC}" alt="" width="16" height="16">
-          <span>Adamlite</span>
-        </div>
-        <div class="ai-codex-tab-actions">
-          <button type="button" class="ai-codex-icon-btn ai-dock-flip-btn" id="ai-dock-flip" title="Dock to ${side === 'right' ? 'left' : 'right'} side" aria-label="Dock side">
-            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/>
-            </svg>
-          </button>
-          <button type="button" class="ai-codex-icon-btn" id="ai-tutor-close" title="Close Adamlite (Esc)" aria-label="Close Adamlite">
-            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8"/>
-            </svg>
-          </button>
-        </div>
-      </header>
+      <!-- Unified Top Tab Bar (Adamlite | Chat) -->
+      ${renderTopTabbarHtml(side)}
 
       <!-- Sub-header Strip (Chats + 3 outline icons: History, Settings, New Chat) -->
       <div class="ai-codex-subbar">
@@ -1125,11 +1791,7 @@ window.StudyAiTutor = (() => {
   }
 
   function bindPaneEvents(pane, snap, messages, canAsk, hadFocus, prevSelStart, prevSelEnd, opts) {
-    pane.querySelector('#ai-tutor-close')?.addEventListener('click', () => close());
-    pane.querySelector('#ai-dock-flip')?.addEventListener('click', () => {
-      setDockSide(getDockSide() === 'right' ? 'left' : 'right');
-      renderPane({ focusInput: true });
-    });
+    bindCommonTabbarEvents(pane);
     pane.querySelector('#ai-back-chats')?.addEventListener('click', () => {
       activeConvoId = '';
       popoverMode = '';
@@ -1525,24 +2187,47 @@ window.StudyAiTutor = (() => {
     }
     const snap = currentExerciseSnapshot(false);
     if (snap.mode === 'blind') {
-      toast('Adamlite is disabled during blind exams.');
+      toast('Side panel is disabled during blind exams.');
       return;
+    }
+    paneTab = opts?.tab === 'chat' ? 'chat' : 'ai';
+    if (paneTab === 'chat') {
+      if (opts?.peerId) {
+        chatView = 'dm';
+        chatPeerId = String(opts.peerId);
+        chatPeerName = String(opts.peerName || 'Classmate');
+      } else if (opts?.view === 'community') {
+        chatView = 'community';
+      } else if (!opts?.keepView) {
+        chatView = 'inbox';
+      }
+    } else {
+      stopInboxPoll();
     }
     const pane = ensurePane();
     const backdrop = document.getElementById('ai-tutor-backdrop');
     closeConflictingDrawers(getDockSide());
     isOpen = true;
-    window.StudyWebTelemetry?.track?.('feature_use', 'adamlite_open');
+    window.StudyWebTelemetry?.track?.('feature_use', paneTab === 'chat' ? 'side_chat_open' : 'adamlite_open');
     pane.hidden = false;
     if (backdrop) backdrop.hidden = false;
     syncBodyClasses();
-    renderPane({ focusInput: true });
-    requestAnimationFrame(() => focusComposerIfReady());
-    if (!serverStatus) refreshStatus();
+    renderPane({ focusInput: paneTab === 'ai' });
+    if (paneTab === 'chat') {
+      refreshInbox({ silent: Boolean(inboxData) });
+    } else {
+      requestAnimationFrame(() => focusComposerIfReady());
+      if (!serverStatus) refreshStatus();
+    }
+  }
+
+  function openChat({ peerId = '', peerName = '', view = '' } = {}) {
+    open({ tab: 'chat', peerId, peerName, view, keepView: !peerId && !view && isOpen && paneTab === 'chat' });
   }
 
   function close() {
     stopSpeech(true);
+    stopInboxPoll();
     const pane = document.getElementById('ai-tutor-pane');
     const backdrop = document.getElementById('ai-tutor-backdrop');
     isOpen = false;
@@ -1553,8 +2238,13 @@ window.StudyAiTutor = (() => {
   }
 
   function toggle() {
-    if (isOpen) close();
-    else open();
+    if (isOpen && paneTab === 'ai') close();
+    else open({ tab: 'ai' });
+  }
+
+  function toggleChat() {
+    if (isOpen && paneTab === 'chat') close();
+    else openChat();
   }
 
   function syncContext() {
@@ -1563,18 +2253,20 @@ window.StudyAiTutor = (() => {
       close();
       return;
     }
-    if (isOpen && !busy) renderPane();
+    if (isOpen && !busy && paneTab === 'ai') renderPane();
   }
 
   function setCourseContext(ctx) {
     customCourseContext = ctx || null;
-    if (isOpen && !busy) renderPane();
+    if (isOpen && !busy && paneTab === 'ai') renderPane();
   }
 
   return {
     open,
+    openChat,
     close,
     toggle,
+    toggleChat,
     isOpen: () => isOpen,
     getDockSide,
     syncContext,

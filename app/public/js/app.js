@@ -6118,9 +6118,17 @@ window.StudyApp = (() => {
               });
               if (res?.ok) {
                 sentIds.add(targetId);
-                btn.textContent = 'Sent ✓';
+                btn.textContent = 'Open chat →';
                 btn.className = 'ghost-btn share-send-btn';
-                toast(`Sent to ${targetName} ✓ (saved in Messages)`);
+                btn.disabled = false;
+                btn.onclick = (ev2) => {
+                  ev2.stopPropagation();
+                  if (dlg.open) dlg.close();
+                  window.StudyAiTutor?.openChat?.({ peerId: targetId, peerName: targetName });
+                };
+                toast(`Sent to ${targetName} ✓ — opened in side Chat`);
+                if (dlg.open) dlg.close();
+                window.StudyAiTutor?.openChat?.({ peerId: targetId, peerName: targetName });
               } else if (res?.fallbackCopy) {
                 await copyUrlWithToast(sendUrl, `Copied link for ${targetName} (in-app messaging opens on breaks until Worker update).`);
                 btn.disabled = false;
@@ -10880,6 +10888,7 @@ window.StudyApp = (() => {
       if (ev.target === dialog) dialog.close();
     });
     document.getElementById('hdr-al-btn')?.addEventListener('click', () => window.StudyAiTutor?.toggle?.());
+    document.getElementById('hdr-chat-btn')?.addEventListener('click', () => window.StudyAiTutor?.toggleChat?.());
 
     // VS Code-style Study Explorer Sidebar (#site-explorer-drawer)
     const expBtn = document.getElementById('rail-explorer-btn');
