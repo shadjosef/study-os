@@ -3285,7 +3285,7 @@ window.StudyCommunity = (() => {
     });
   }
 
-  async function openFeedbackDialog() {
+  async function openFeedbackDialog({ defaultCategory = '', page = 'settings', initialMeta = null } = {}) {
     if (!api) {
       toast('Feedback requires the hosted Study-OS site.');
       return;
@@ -3294,6 +3294,9 @@ window.StudyCommunity = (() => {
       const ok = await requireProfile({ allowDemo: true, forcePrompt: true });
       if (!ok) return;
     }
+    const adminMode = Boolean(currentProfile?.isAdmin);
+    const activeCat = defaultCategory || (adminMode ? 'prompt' : 'idea');
+    const isPromptQueue = adminMode && activeCat === 'prompt';
     let dlg = document.getElementById('feedback-modal-dialog');
     if (!dlg) {
       dlg = document.createElement('dialog');
@@ -3306,12 +3309,32 @@ window.StudyCommunity = (() => {
       });
       document.body.appendChild(dlg);
     }
+    let pastedShot = '';
+    const liveCtx = window.StudyQuestionCopy?.tutorContext?.();
+    const autoMeta = {
+      ...(liveCtx && liveCtx.mode === 'practice' ? {
+        courseId: liveCtx.courseId || '',
+        questionId: liveCtx.questionId || '',
+        questionTitle: liveCtx.title || '',
+        mode: liveCtx.mode,
+      } : {}),
+      ...(initialMeta && typeof initialMeta === 'object' ? initialMeta : {}),
+      url: `${window.location.pathname || '/'}${window.location.hash || ''}`.slice(0, 160),
+      viewport: `${window.innerWidth}x${window.innerHeight}`,
+      theme: document.documentElement.dataset.theme || '',
+    };
+    const ctxChip = autoMeta.questionTitle
+      ? `<span class="badge" style="margin-top:6px;display:inline-flex">Attached context: ${esc(autoMeta.questionTitle.slice(0, 64))}</span>`
+      : '';
     dlg.innerHTML = `
       <div class="playbook-head">
         <div>
-          <span class="eyebrow">Study-OS</span>
-          <h2 id="feedback-modal-title" style="margin:2px 0 4px">Send Feedback</h2>
-          <p class="muted" style="margin:0;font-size:13px">Report a bug, suggest a feature, or request a course.</p>
+          <span class="eyebrow">${isPromptQueue ? 'Study Isolation · Silent Queue' : 'Study-OS'}</span>
+          <h2 id="feedback-modal-title" style="margin:2px 0 4px">${isPromptQueue ? 'Queue for 18:30 Oslo' : 'Send Feedback'}</h2>
+          <p class="muted" style="margin:0;font-size:13px">${isPromptQueue
+            ? 'Fire-and-forget prompt or bug report — zero output now, handled automatically at 18:30 Oslo. (⌘Enter to send, ⌘V to paste screenshot)'
+            : 'Report a bug, suggest a feature, or request a course.'}</p>
+          ${ctxChip}
         </div>
         <button type="button" class="ios-done-btn" id="feedback-modal-done">Done</button>
       </div>
@@ -3319,17 +3342,23 @@ window.StudyCommunity = (() => {
         <form id="feedback-modal-form" class="playbook-card" style="display:flex;flex-direction:column;gap:10px">
           <label class="field-label" style="margin:0">Category
             <select name="category">
-              <option value="idea">Feature idea</option>
-              <option value="bug">Bug / issue</option>
-              <option value="course">Course / exam request</option>
-              <option value="other">Other</option>
+              ${adminMode ? `<option value="prompt" ${activeCat === 'prompt' ? 'selected' : ''}>🌙 Evening prompt (private · 18:30 Oslo)</option>` : ''}
+              <option value="bug" ${activeCat === 'bug' ? 'selected' : ''}>Bug / issue</option>
+              <option value="idea" ${activeCat === 'idea' ? 'selected' : ''}>Feature idea</option>
+              <option value="course" ${activeCat === 'course' ? 'selected' : ''}>Course / exam request</option>
+              <option value="other" ${activeCat === 'other' ? 'selected' : ''}>Other</option>
             </select>
           </label>
           <label class="field-label" style="margin:0">Message
-            <textarea name="message" rows="4" maxlength="1500" minlength="6" placeholder="Share what worked, what broke, or what you want next…" required></textarea>
+            <textarea name="message" rows="4" maxlength="1500" minlength="4" placeholder="${isPromptQueue ? 'Drop a quick bug, tweak, or evening prompt and get right back to studying…' : 'Share what worked, what broke, or what you want next…'}" required></textarea>
           </label>
+          <div id="feedback-shot-preview" hidden style="align-items:center;gap:10px;font-size:12px">
+            <img id="feedback-shot-img" alt="Attached screenshot" style="height:44px;border-radius:6px;border:1px solid var(--line)">
+            <span class="muted">Screenshot attached</span>
+            <button type="button" class="mini-tool-btn" id="feedback-shot-clear">Remove</button>
+          </div>
           <div class="row-actions">
-            <button type="submit" class="primary-btn">Send feedback</button>
+            <button type="submit" class="primary-btn">${isPromptQueue ? 'Queue & close (⌘Enter)' : 'Send feedback'}</button>
             <span class="muted" id="feedback-modal-status" role="status" style="font-size:12.5px"></span>
           </div>
         </form>
@@ -3338,19 +3367,72 @@ window.StudyCommunity = (() => {
     dlg.querySelector('#feedback-modal-done')?.addEventListener('click', () => dlg.close());
     const form = dlg.querySelector('#feedback-modal-form');
     const status = dlg.querySelector('#feedback-modal-status');
+    const msgBox = form?.querySelector('textarea[name="message"]');
+    const shotWrap = dlg.querySelector('#feedback-shot-preview');
+    const shotImg = dlg.querySelector('#feedback-shot-img');
+    dlg.querySelector('#feedback-shot-clear')?.addEventListener('click', () => {
+      pastedShot = '';
+      if (shotWrap) { shotWrap.hidden = true; shotWrap.style.display = 'none'; }
+    });
+    const compressPastedImage = (blob) => new Promise((resolve) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const maxEdge = 1100;
+        const scale = Math.min(1, maxEdge / Math.max(img.width || 1, img.height || 1));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * scale));
+        c.height = Math.max(1, Math.round(img.height * scale));
+        c.getContext('2d')?.drawImage(img, 0, 0, c.width, c.height);
+        let dataUrl = c.toDataURL('image/webp', 0.78);
+        if (!dataUrl.startsWith('data:image/webp') || dataUrl.length > 380_000) {
+          dataUrl = c.toDataURL('image/jpeg', 0.72);
+        }
+        resolve(dataUrl.length <= 400_000 ? dataUrl : '');
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(''); };
+      img.src = url;
+    });
+    form?.addEventListener('paste', async (ev) => {
+      const items = Array.from(ev.clipboardData?.items || []);
+      const imgItem = items.find((it) => it.type && it.type.startsWith('image/'));
+      if (!imgItem) return;
+      const blob = imgItem.getAsFile();
+      if (!blob) return;
+      ev.preventDefault();
+      const compressed = await compressPastedImage(blob);
+      if (compressed && shotWrap && shotImg) {
+        pastedShot = compressed;
+        shotImg.src = compressed;
+        shotWrap.hidden = false;
+        shotWrap.style.display = 'flex';
+      } else {
+        toast('Screenshot was too large — crop a smaller area and paste again.');
+      }
+    });
+    msgBox?.addEventListener('keydown', (ev) => {
+      if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
+        ev.preventDefault();
+        form?.requestSubmit();
+      }
+    });
     form?.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const fd = new FormData(form);
+      const chosenCat = String(fd.get('category') || activeCat);
       const btn = form.querySelector('button[type="submit"]');
       if (btn) btn.disabled = true;
-      if (status) status.textContent = 'Sending…';
+      if (status) status.textContent = chosenCat === 'prompt' ? 'Queueing…' : 'Sending…';
       try {
         await request('/feedback', {
-          category: String(fd.get('category') || 'idea'),
+          category: chosenCat,
           message: String(fd.get('message') || '').trim(),
-          page: 'settings',
+          page: String(page || 'settings'),
+          meta: autoMeta,
+          ...(pastedShot ? { screenshot: pastedShot } : {}),
         });
-        toast('Feedback sent — thank you!');
+        toast(chosenCat === 'prompt' ? 'Queued for 18:30 Oslo ✓ — back to studying.' : 'Feedback sent — thank you!');
         dlg.close();
       } catch (err) {
         if (status) status.textContent = err?.message || 'Could not send feedback.';
@@ -3359,9 +3441,21 @@ window.StudyCommunity = (() => {
     });
     if (!dlg.open) {
       dlg.showModal();
-      dlg.focus({ preventScroll: true });
+      setTimeout(() => msgBox?.focus(), 0);
     }
   }
+
+  // Admin-only 1-key silent Evening Queue capture (`Alt+Q` / `⌥Q`) from anywhere in Study-OS
+  document.addEventListener('keydown', (ev) => {
+    if (!ev.altKey || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+    if (ev.code !== 'KeyQ') return;
+    if (!currentProfile?.isAdmin) return;
+    const tag = (document.activeElement?.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || document.activeElement?.isContentEditable) return;
+    if (document.querySelector('dialog[open]')) return;
+    ev.preventDefault();
+    openFeedbackDialog({ defaultCategory: 'prompt', page: 'quick-queue' });
+  });
 
   function bytesToBase64(bytes) {
     let bin = '';

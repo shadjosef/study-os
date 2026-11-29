@@ -1,6 +1,6 @@
 // User Feedback & In-Exercise Bug Reports (stored in Cloudflare D1)
 
-const ALLOWED_CATEGORIES = new Set(['idea', 'bug', 'course', 'other']);
+const ALLOWED_CATEGORIES = new Set(['idea', 'bug', 'course', 'prompt', 'other']);
 const ID_RE = /^[0-9a-f-]{36}$/;
 const SCREENSHOT_RE = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]{16,420000}$/;
 
@@ -80,7 +80,10 @@ export async function handleFeedback({ request, path, db, me, isAdmin, now, data
   }
 
   if (path === '/feedback' && request.method === 'POST') {
-    const category = ALLOWED_CATEGORIES.has(data?.category) ? data.category : 'idea';
+    const rawCat = String(data?.category || '');
+    const category = rawCat === 'prompt'
+      ? (isAdmin ? 'prompt' : 'idea')
+      : (ALLOWED_CATEGORIES.has(rawCat) ? rawCat : 'idea');
     const message = cleanText(data?.message, 1500);
     const pageContext = cleanText(data?.page, 160);
     const rawShot = typeof data?.screenshot === 'string' ? data.screenshot.trim() : '';
