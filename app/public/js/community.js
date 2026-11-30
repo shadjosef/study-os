@@ -1276,7 +1276,7 @@ window.StudyCommunity = (() => {
           <div class="auth-hero-center">
             <div class="auth-emblem" aria-hidden="true">${bookMarkSvg}</div>
             <h1 class="auth-title">Welcome to Study-OS</h1>
-            <p class="muted auth-sub">Free student workspace — sync progress, AI tutor &amp; BI past exams.</p>
+            <p class="muted auth-sub" id="community-signup-intro">Save your progress and sync your university courses.</p>
           </div>
 
           ${cleanPrefill ? `<div class="auth-pass-ready-pill" role="status"><span>✓ Class code <strong>${esc(cleanPrefill)}</strong> applied — sign in to unlock PDFs</span> <button type="button" class="auth-link-btn" id="community-edit-code" style="margin-left:6px;text-decoration:underline;font-size:11.5px">Change</button></div>` : ''}
@@ -1284,7 +1284,7 @@ window.StudyCommunity = (() => {
           <div id="community-top-code-wrap" class="auth-access-code-box" hidden>
             <label class="field-label" style="margin:0">
               <span class="field-label-row"><span>Class access code</span><span class="field-opt" id="community-top-code-hint">Optional</span></span>
-              <input id="community-top-code" type="text" value="${esc(cleanPrefill)}" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="e.g. BI2026" maxlength="120">
+              <input id="community-top-code" type="text" value="${esc(cleanPrefill)}" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="Enter your class code" maxlength="120">
             </label>
           </div>
 
@@ -1297,8 +1297,8 @@ window.StudyCommunity = (() => {
                 On <strong>studyos.no</strong>, open <strong>Settings → Sign-in &amp; Devices → Link another device</strong> for a 6-char code, or use your Recovery Key.
               </p>
             ` : isInAppBrowser ? `
-              <p class="muted" style="margin:0 0 6px;font-size:12px;text-align:center">
-                In-app browser detected — tap <strong>Create free account</strong> below (10 sec), or open in Safari/Chrome for Google, Microsoft, or GitHub sign-in.
+              <p class="muted" id="community-in-app-signup-note" style="margin:0 0 6px;font-size:12px;text-align:center">
+                Open Study-OS in your browser for Google or passkey sign-in.
               </p>
             ` : `
               <div id="community-google-slot" class="auth-google-slot" hidden></div>
@@ -1319,7 +1319,7 @@ window.StudyCommunity = (() => {
 
           <div class="auth-or" id="community-auth-or" ${passkeyReady ? '' : 'hidden'}><span>or</span></div>
 
-          <button type="button" class="${isInAppBrowser ? 'primary-btn auth-passkey-btn' : 'ghost-btn'} auth-create-cta" id="community-start-signup">Create free account</button>
+          <button type="button" class="${isInAppBrowser ? 'primary-btn auth-passkey-btn' : 'ghost-btn'} auth-create-cta" id="community-start-signup">${cleanPrefill ? 'Create free account' : 'Create account with a class code'}</button>
 
           <div class="auth-entry-links">
             <button type="button" class="auth-link-btn" id="community-toggle-code" ${cleanPrefill ? 'hidden' : ''}>Class code</button>
@@ -1354,7 +1354,7 @@ window.StudyCommunity = (() => {
             </label>
             <label class="field-label" data-join-invite hidden>
               Class access code
-              <input name="invite" type="text" disabled autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="e.g. BI2026" maxlength="120">
+              <input name="invite" type="text" disabled autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="Enter your class code" maxlength="120">
             </label>
             <button type="button" class="primary-btn auth-next-btn" id="auth-join-next">Continue →</button>
           </div>
@@ -1402,7 +1402,7 @@ window.StudyCommunity = (() => {
             <label class="field-label">Nickname <input name="nickname" type="text" minlength="2" maxlength="24" required></label>
             ${schoolFieldHtml(localSchool.school, localSchool.canvasOrigin)}
             ${majorFieldHtml(localMajor)}
-            <label class="field-label" data-join-invite="google" hidden>Class access code <input name="invite" type="text" disabled autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="e.g. BI2026" maxlength="120"></label>
+            <label class="field-label" data-join-invite="google" hidden>Class access code <input name="invite" type="text" disabled autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="Enter your class code" maxlength="120"></label>
             <details class="auth-more-opts">
               <summary>More options (language &amp; updates)</summary>
               <div class="auth-more-opts-body">
@@ -1450,7 +1450,7 @@ window.StudyCommunity = (() => {
 
     let currentStep = 'entry';
     let joinSubstep = 1;
-    let authCfg = { openSignup: true, googleOpenSignup: true, requireCodeOnLogin: false, archivePassEnabled: false };
+    let authCfg = {};
 
     const setStep = (step, sub = 1) => {
       currentStep = step;
@@ -1493,12 +1493,14 @@ window.StudyCommunity = (() => {
     const googleSlot = root.querySelector('#community-google-slot');
     const oauthExtraSlot = root.querySelector('#community-oauth-extra');
     const authOr = root.querySelector('#community-auth-or');
+    const createBtn = root.querySelector('#community-start-signup');
+    const signupIntro = root.querySelector('#community-signup-intro');
+    const inAppSignupNote = root.querySelector('#community-in-app-signup-note');
     let googleShown = false;
     let extraOAuthShown = false;
     const syncEntryPrimaryCta = () => {
       const anyPrimary = googleShown || extraOAuthShown || passkeyReady;
       if (authOr) authOr.hidden = !anyPrimary;
-      const createBtn = root.querySelector('#community-start-signup');
       if (createBtn && !isInAppBrowser) {
         createBtn.classList.toggle('primary-btn', !anyPrimary);
         createBtn.classList.toggle('auth-passkey-btn', !anyPrimary);
@@ -1569,6 +1571,10 @@ window.StudyCommunity = (() => {
       authCfg = cfg || authCfg;
       const { openSignup, googleOpenSignup, oauthOpenSignup, requireCodeOnLogin, archivePassEnabled, microsoftClientId, githubClientId } = authCfg;
       const canOAuthOpenSignup = Boolean(oauthOpenSignup ?? googleOpenSignup);
+      if (createBtn && openSignup) createBtn.textContent = 'Create free account';
+      if (inAppSignupNote && !openSignup && !cleanPrefill && authCfg.signupsOpen && googleOpenSignup && !requireCodeOnLogin) {
+        inAppSignupNote.textContent = 'Open Study-OS in Safari or Chrome to sign up with Google without a class code.';
+      }
       const mustShowTopCode = Boolean(requireCodeOnLogin) && !cleanPrefill;
       if (topCodeWrap) topCodeWrap.hidden = !mustShowTopCode;
       if (mustShowTopCode) {
@@ -1639,7 +1645,7 @@ window.StudyCommunity = (() => {
       if (oauth && (oauthOpenSignup ?? googleOpenSignup) && !requireCodeOnLogin) {
         return optionalHashes || {};
       }
-      if (!optionalHashes) throw new Error('Enter your class access code (e.g. BI2026).');
+      if (!optionalHashes) throw new Error('Enter your class access code.');
       return optionalHashes;
     }
 
@@ -1676,6 +1682,11 @@ window.StudyCommunity = (() => {
       }).then((shown) => {
         googleShown = Boolean(shown);
         syncEntryPrimaryCta();
+        if (signupIntro && !cleanPrefill && authCfg.signupsOpen && authCfg.googleOpenSignup && !authCfg.requireCodeOnLogin) {
+          signupIntro.textContent = googleShown
+            ? 'New here? Continue with Google to create a free account without a class code.'
+            : 'Google sign-in couldn’t load. Try another browser to sign up without a class code.';
+        }
       });
     }
 
@@ -1710,7 +1721,7 @@ window.StudyCommunity = (() => {
       }
       const invInp = joinForm?.querySelector('[data-join-invite]:not([hidden]) input');
       if (invInp && invInp.required && !invInp.value.trim()) {
-        status.textContent = 'Enter your class access code (e.g. BI2026).';
+        status.textContent = 'Enter your class access code.';
         invInp.focus();
         return;
       }

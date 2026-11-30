@@ -103,8 +103,8 @@ try {
   const consoleErrors = [];
   const localFailures = [];
 
-  async function mockExternalWorker(targetContext, responses = {}) {
-    // Prevent local E2E runs on 127.0.0.1 from hitting the live production Worker
+  async function mockExternalWorker(targetContext, responses = {}, origin = baseUrl) {
+    // Prevent local E2E runs from hitting the live production Worker
     // (whose strict CORS allowlist intentionally rejects ephemeral localhost origins).
     await targetContext.route('https://*.workers.dev/**', async (route) => {
       const reqUrl = new URL(route.request().url());
@@ -120,7 +120,7 @@ try {
       await route.fulfill({
         status: 200,
         contentType: 'application/json; charset=utf-8',
-        headers: { 'Access-Control-Allow-Origin': baseUrl },
+        headers: { 'Access-Control-Allow-Origin': origin },
         body: JSON.stringify(body),
       });
     });
@@ -155,6 +155,63 @@ try {
   const h1Text = await page.locator('h1').first().textContent();
   assert(Boolean(h1Text && h1Text.trim().length > 3), 'Homepage must render a non-empty <h1>');
   console.log('  PASS: / (SPA renders courses with zero cold-visit login wall)');
+
+  const publicSignupContext = await browser.newContext();
+  try {
+    const signupUrl = new URL('/?connect_extension=1', baseUrl);
+    signupUrl.hostname = 'studyos.localhost';
+    let completedSignup = null;
+    await mockExternalWorker(publicSignupContext, {
+      '/auth/config': () => ({
+        googleClientId: 'mock-google-client-id',
+        openSignup: false,
+        googleOpenSignup: true,
+        oauthOpenSignup: true,
+        signupsOpen: true,
+        archivePassEnabled: true,
+        requireCodeOnLogin: false,
+      }),
+      '/auth/google': () => ({ needsJoin: true, ticket: 'mock-google-ticket', suggestedName: 'Public Student' }),
+      '/auth/oauth/complete': request => {
+        completedSignup = request.postDataJSON();
+        return { token: 'soc1_mock_public_student', nickname: 'Public Student', provider: 'google' };
+      },
+      '/profile': () => ({ nickname: 'Public Student' }),
+    }, signupUrl.origin);
+    await publicSignupContext.addInitScript(() => {
+      window.google = { accounts: { id: {
+        initialize({ callback }) { this.callback = callback; },
+        renderButton(container) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = 'Continue with Google';
+          button.addEventListener('click', () => this.callback({ credential: 'mock-google-credential' }));
+          container.replaceChildren(button);
+        },
+      } } };
+    });
+    const signupPage = await publicSignupContext.newPage();
+    attachErrorTrackers(signupPage);
+    await signupPage.goto(signupUrl.href, { waitUntil: 'domcontentloaded' });
+    await signupPage.click('#bi-signin-btn');
+    const gate = signupPage.locator('#profile-gate[open]');
+    await gate.getByText('New here? Continue with Google to create a free account without a class code.').waitFor();
+    await gate.getByRole('button', { name: 'Create account with a class code' }).click();
+    const nicknameInvite = gate.locator('#community-join input[name="invite"]');
+    assert(await nicknameInvite.isVisible(), 'Nickname-only signup must show the class code field');
+    assert(await nicknameInvite.getAttribute('required') !== null, 'Nickname-only signup must require the class code');
+    await gate.locator('#auth-join-back').click();
+    await gate.getByRole('button', { name: 'Continue with Google' }).click();
+    const oauth = gate.locator('#community-google-complete-form');
+    await oauth.waitFor();
+    assert(!await oauth.locator('input[name="invite"]').isVisible(), 'Google signup must work without a class code');
+    await oauth.getByRole('button', { name: /Start studying/ }).click();
+    await gate.waitFor({ state: 'hidden' });
+    assert(completedSignup?.nickname === 'Public Student' && !completedSignup.proof, 'Google signup must complete without an invite proof');
+  } finally {
+    await publicSignupContext.close();
+  }
+  console.log('  PASS: Public Google signup is clearly labeled and completes without a class code');
 
   // A shared exam must launch from the preview with its full question list and timer.
   const examContext = await browser.newContext();
