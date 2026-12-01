@@ -260,7 +260,7 @@ async function fetchGeminiWithThinkingFallback(apiKey, modelId, endpoint, bodyBa
   return lastRes;
 }
 
-async function callGemini(apiKey, systemInstruction, contextBlock, history, userPrompt, opts = {}) {
+export async function callGemini(apiKey, systemInstruction, contextBlock, history, userPrompt, opts = {}) {
   const thinking = validThinking.has(opts.thinking) ? opts.thinking : 'minimal';
   const contents = buildGeminiContents(contextBlock, history, userPrompt, opts.attachments || []);
   const defaultTokens = thinking === 'minimal' ? 1024 : thinking === 'low' ? 1400 : thinking === 'medium' ? 2048 : 3072;

@@ -568,6 +568,14 @@ window.StudySets = (() => {
                     </select>
                   </label>
                 </div>
+                ${signedIn ? `
+                <label class="contrib-optin-row" style="margin-top:10px">
+                  <input type="checkbox" id="ai-set-contribute" ${state.contributeOptIn ? 'checked' : ''}>
+                  <span>
+                    <strong>Also contribute to Study-OS Community Library</strong>
+                    <small class="muted">I confirm this uses only my own notes or public course topics (no copyrighted third-party PDFs). Reviewed &amp; synthesized into original practice sets before publishing.</small>
+                  </span>
+                </label>` : ''}
                 <div class="row-actions" style="margin-top:12px;align-items:center">
                   <button type="button" class="primary-btn" id="ai-set-generate-btn" ${state.busy || (!signedIn && canUseBuiltIn) ? 'disabled' : ''}>
                     ${state.busy ? 'Building with Gemini 4 Hydrogen…' : 'Build Study Set'}
@@ -705,6 +713,10 @@ window.StudySets = (() => {
         paint();
       });
 
+      dlg.querySelector('#ai-set-contribute')?.addEventListener('change', (e) => {
+        state.contributeOptIn = Boolean(e.target.checked);
+      });
+
       dlg.querySelector('#ai-set-generate-btn')?.addEventListener('click', async () => {
         if (state.busy) return;
         const topicsArr = getTopicsArr();
@@ -730,6 +742,22 @@ window.StudySets = (() => {
           const saved = save(res.set);
           state.createdSet = saved;
           state.statusMsg = '';
+          if (state.contributeOptIn && window.StudyCommunity?.submitContribution && state.courseCode.trim()) {
+            window.StudyCommunity.submitContribution({
+              kind: 'study_set',
+              school: state.school || window.StudyCommunity.getCurrentProfile?.()?.school || '',
+              code: state.courseCode.trim(),
+              courseTitle: state.courseTitle.trim() || saved.title,
+              title: saved.title,
+              language: state.language === 'nb' ? 'nb' : 'en',
+              questions: saved.questions,
+              attestedOriginal: true,
+            }).then((sub) => {
+              if (sub?.ok) toast(sub.deduplicated ? 'Already in community review queue.' : 'Submitted to Study-OS Community Review Queue!');
+            }).catch((err) => {
+              if (err?.message) toast(err.message);
+            });
+          }
           render();
           window.StudyApp?.renderHome?.();
           toast(`Created "${saved.title}" (${saved.questions.length} Qs · ${res.modelLabel || 'Gemini 4 Hydrogen'})!`);

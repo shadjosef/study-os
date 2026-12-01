@@ -1165,9 +1165,33 @@ async function handle(message) {
   return { error: 'Unknown action.' };
 }
 
+async function getRichConnectionStatus() {
+  const info = await handle({ action: 'status' });
+  return {
+    connected: Boolean(info.connectedCloud || info.connectedDesktop),
+    connectedCloud: Boolean(info.connectedCloud),
+    nickname: info.nickname || '',
+    autoSyncEnabled: Boolean(info.autoSyncEnabled),
+    lastSiteSyncAt: info.lastSiteSyncAt || {},
+    openSites: info.openSites || { canvas: false, timeedit: false, ed: false },
+    canvasSchool: info.canvasSchool || '',
+    canvasOrigin: info.canvasOrigin || '',
+  };
+}
+
+async function runSyncFromWeb(message = {}) {
+  const stored = await chrome.storage.local.get(['cloudToken', 'token', 'sharePublic']);
+  if (!stored.cloudToken && !stored.token) return { ok: false, state: 'pair', error: 'Extension is not connected yet.' };
+  const sharePublic = typeof message.sharePublic === 'boolean' ? message.sharePublic : stored.sharePublic !== false;
+  if (!syncJob) syncJob = runSyncAll(sharePublic).finally(() => { syncJob = null; });
+  const res = await syncJob;
+  const fresh = await getRichConnectionStatus();
+  return { ok: res?.state === 'synced', ...res, status: fresh };
+}
+
 chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {
   if (sender.id || sender.origin !== STUDY_OS_ORIGIN || sender.frameId !== 0) return false;
-  if (message?.action !== 'connectionStatus' && message?.action !== 'connectStudyOs') return false;
+  if (!['connectionStatus', 'syncStatus', 'connectStudyOs', 'syncNow'].includes(message?.action)) return false;
   (async () => {
     try {
       if (message.action === 'connectStudyOs') {
@@ -1176,7 +1200,20 @@ chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {
           return;
         }
         await linkCloud(message.code.replace('-', ''), { fromStudyOs: true });
+        if (message.syncAfter) {
+          const syncResult = await runSyncFromWeb(message).catch((err) => ({ ok: false, error: err?.message || 'Sync failed.' }));
+          respond({ connected: true, syncResult });
+          return;
+        }
         respond({ connected: true });
+        return;
+      }
+      if (message.action === 'syncNow') {
+        respond(await runSyncFromWeb(message));
+        return;
+      }
+      if (message.action === 'syncStatus') {
+        respond(await getRichConnectionStatus());
         return;
       }
       const { cloudToken } = await chrome.storage.local.get('cloudToken');
@@ -1257,6 +1294,47 @@ chrome.alarms?.onAlarm?.addListener((alarm) => {
 })();
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.action === 'getSyncStatus' && isTrustedBridgeSender(sender)) {
+    (async () => {
+      try {
+        respond({ ok: true, ...(await getRichConnectionStatus()) });
+      } catch {
+        respond({ ok: false });
+      }
+    })();
+    return true;
+  }
+  if (message?.action === 'bridgeConnectAndSync' && isTrustedBridgeSender(sender)) {
+    (async () => {
+      try {
+        if (message.code) {
+          if (typeof message.code !== 'string' || !/^[A-Z2-9]{3}-[A-Z2-9]{3}$/.test(message.code)) {
+            respond({ ok: false, error: 'Invalid Study-OS pairing code.' });
+            return;
+          }
+          await linkCloud(message.code.replace('-', ''), { fromStudyOs: true });
+        }
+        const syncResult = message.syncAfter !== false ? await runSyncFromWeb(message) : null;
+        respond({ ok: true, connected: true, status: await getRichConnectionStatus(), syncResult });
+      } catch (error) {
+        respond({ ok: false, error: error?.message || 'Could not connect or sync.' });
+      }
+    })();
+    return true;
+  }
+  if (message?.action === 'bridgeSyncNow' && isTrustedBridgeSender(sender)) {
+    (async () => {
+      try {
+        respond(await runSyncFromWeb(message));
+      } catch (error) {
+        if (error?.needsPair) {
+          await chrome.storage.local.remove(['cloudToken', 'cloudNickname']).catch(() => {});
+        }
+        respond({ ok: false, needsPair: Boolean(error?.needsPair), error: error?.message || 'Sync failed.' });
+      }
+    })();
+    return true;
+  }
   if (message?.action === 'getFocusTelemetry' && isTrustedBridgeSender(sender)) {
     (async () => {
       try {

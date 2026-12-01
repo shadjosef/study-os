@@ -16,6 +16,7 @@ import { handleTelemetry } from './telemetry.mjs';
 import { handleJournal } from './journal.mjs';
 import { handlePadRelay } from './pad_relay.mjs';
 import { handlePublicExamRecall, handleAdminExamRecall } from './exam_recall.mjs';
+import { handlePublicReferenceSheets, handleAuthedReferenceSheets } from './reference_sheets.mjs';
 
 const encoder = new TextEncoder();
 const hex = (bytes) => [...bytes].map((n) => n.toString(16).padStart(2, '0')).join('');
@@ -459,7 +460,7 @@ export default {
             ? 96_000
             : (path === '/schedule/timeedit-push' || path === '/ai/tutor')
               ? maxIcsBytes
-              : (path === '/sync' || path === '/courses/sync' || path === '/materials/chunk' || path === '/feedback' || path === '/pad/push') ? maxSyncBytes : maxInputBytes;
+              : (path === '/sync' || path === '/courses/sync' || path === '/materials/chunk' || path === '/feedback' || path === '/pad/push' || path === '/contributions/submit' || path === '/admin/reference-sheets' || path === '/admin/contributions') ? maxSyncBytes : maxInputBytes;
       try { data = await readJson(request, limit); }
       catch (err) {
         if (err instanceof PayloadTooLargeError) return reply({ error: 'Request too large.' }, 413);
@@ -476,6 +477,9 @@ export default {
       return handlePadRelay({ path, request, db, now: Date.now(), data, digest, equalProof, reply });
     }
     if (path === '/courses' && request.method === 'GET') return handleCourses({ path, request, db, reply });
+    if ((path === '/reference-sheets' || path.startsWith('/reference-sheets/') || path === '/contributions/approved') && request.method === 'GET') {
+      return handlePublicReferenceSheets({ path, request, db, reply });
+    }
     if (path === '/exam-recall') {
       if (!isAllowedWeb) return reply({ error: 'Origin not allowed.' }, 403);
       return handlePublicExamRecall({ request, url, db, now: Date.now(), data, headers, digest, tokenPattern, reply });
@@ -681,6 +685,9 @@ export default {
     }
     if (path === '/admin/exam-recall') {
       return handleAdminExamRecall({ request, db, isAdmin, data, reply });
+    }
+    if (path === '/reference-sheets/generate' || path === '/contributions/submit' || path === '/admin/reference-sheets' || path === '/admin/contributions') {
+      return handleAuthedReferenceSheets({ path, request, db, env, me, isAdmin, now, data, digest, reply });
     }
     if (path === '/materials' || path.startsWith('/materials/')) {
       const corsHeaders = headers['Access-Control-Allow-Origin']

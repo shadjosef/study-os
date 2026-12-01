@@ -2018,3 +2018,216 @@ test('Exam Recall (/exam-recall & /admin/exam-recall): allows anonymous & authed
   }), env)).json();
   assert.equal(afterHide.totalEntries, 0);
 });
+
+test('Community Reference Sheets & Contributions: copyright guard, strict dedup, admin verify & approve', async () => {
+  const sheets = new Map();
+  const contribs = new Map();
+  const adminToken = 'soc1_' + 'c'.repeat(64);
+  const userToken = 'soc1_' + 'd'.repeat(64);
+  const adminHash = await sha256Hex(adminToken);
+  const userHash = await sha256Hex(userToken);
+
+  const db = {
+    prepare(sql) {
+      const s = sql.replace(/\s+/g, ' ').trim();
+      return {
+        bind(...args) {
+          return {
+            async first() {
+              if (s.includes('WHERE token_hash = ?') || s.includes('FROM auth_tokens')) {
+                const hash = args[0];
+                if (hash === adminHash) return { id: 'p-admin', nickname: 'AdminAuthor', school: 'BI Oslo', token_hash: adminHash, primary_token_hash: adminHash };
+                if (hash === userHash) return { id: 'p-user', nickname: 'UiAStudent', school: 'UiA', token_hash: userHash, primary_token_hash: userHash };
+                return null;
+              }
+              if (s.includes('FROM community_reference_sheets WHERE course_key = ?')) {
+                return sheets.get(args[0]) ? { ...sheets.get(args[0]) } : null;
+              }
+              if (s.includes('FROM community_contributions WHERE course_key = ? AND input_hash = ?')) {
+                const [ck, ih] = args;
+                const found = [...contribs.values()].find((c) => c.course_key === ck && c.input_hash === ih);
+                return found ? { ...found } : null;
+              }
+              if (s.includes('FROM community_contributions WHERE id = ?')) {
+                return contribs.get(args[0]) ? { ...contribs.get(args[0]) } : null;
+              }
+              if (s.includes('COUNT(*) AS cnt FROM community_reference_sheets')) {
+                return { cnt: 0 };
+              }
+              return null;
+            },
+            async all() { return { results: [] }; },
+            async run() {
+              if (s.startsWith('INSERT INTO community_reference_sheets')) {
+                if (s.includes("'verified'")) {
+                  const [course_key, school, code, title, language, markdown, topics_json, topic_count, model_label, requested_by, created_at, updated_at] = args;
+                  sheets.set(course_key, { course_key, school, code, title, language, markdown, topics_json, topic_count, status: 'verified', model_label, requested_by, request_count: 1, created_at, updated_at });
+                }
+              } else if (s.startsWith('UPDATE community_reference_sheets SET request_count')) {
+                const row = sheets.get(args[0]);
+                if (row) row.request_count += 1;
+              } else if (s.startsWith('INSERT INTO community_contributions')) {
+                const [id, course_key, school, code, course_title, kind, title, language, input_hash, payload_json, quality_score, quality_notes, submitted_by, submitter_name, created_at, updated_at] = args;
+                contribs.set(id, { id, course_key, school, code, course_title, kind, title, language, attestation_checked: 1, input_hash, payload_json, synthesized_json: '', quality_score, quality_notes, status: 'pending', submitted_by, submitter_name, created_at, updated_at });
+              } else if (s.startsWith("UPDATE community_contributions SET synthesized_json = ?, quality_score = ?, quality_notes = ?, status = 'approved'")) {
+                const [synthesized_json, quality_score, quality_notes, reviewed_at, updated_at, id] = args;
+                const row = contribs.get(id);
+                if (row) Object.assign(row, { synthesized_json, quality_score, quality_notes, status: 'approved', reviewed_at, updated_at });
+              }
+              return { success: true };
+            },
+          };
+        },
+        async all() {
+          if (s.includes('FROM community_reference_sheets')) {
+            return { results: [...sheets.values()].filter((r) => r.status === 'ready' || r.status === 'verified') };
+          }
+          if (s.includes("FROM community_contributions WHERE status = 'approved'")) {
+            return { results: [...contribs.values()].filter((c) => c.status === 'approved') };
+          }
+          return { results: [] };
+        },
+      };
+    },
+  };
+  const env = { DB: db, WEB_ORIGIN: ALLOWED_ORIGIN, ADMIN_TOKEN_HASH: adminHash };
+
+  // 1. Missing attestation checkbox rejected
+  const noAttest = await worker.fetch(new Request(`${WORKER_URL}/reference-sheets/generate`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${userToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ school: 'UiA', code: 'BE-111', title: 'Innføring i finansregnskap', attestedOriginal: false }),
+  }), env);
+  assert.equal(noAttest.status, 400);
+
+  // 2. Degree filler shell rejected
+  const filler = await worker.fetch(new Request(`${WORKER_URL}/reference-sheets/generate`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${userToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ school: 'BI', code: '', title: 'Bachelor in Digital Business', attestedOriginal: true }),
+  }), env);
+  assert.equal(filler.status, 400);
+
+  // 3. Studocu watermark blocked on contribution
+  const watermarked = await worker.fetch(new Request(`${WORKER_URL}/contributions/submit`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${userToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      kind: 'syllabus_outline',
+      school: 'UiA',
+      code: 'BE-111',
+      title: 'BE-111 Notes',
+      outline: 'Downloaded by Test Student (test@uia.no) lOMoARcPSD|12345678 from Studocu',
+      attestedOriginal: true,
+    }),
+  }), env);
+  assert.equal(watermarked.status, 400);
+
+  // 4. Non-admin cannot publish verified sheet or access admin queue
+  const nonAdminPub = await worker.fetch(new Request(`${WORKER_URL}/admin/reference-sheets`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${userToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      school: 'UiA', code: 'BE-111', title: 'Innføring i finansregnskap',
+      markdown: '# BE-111\n\n' + 'Core financial accounting reference content. '.repeat(8),
+    }),
+  }), env);
+  assert.equal(nonAdminPub.status, 403);
+
+  // 5. Admin publishes verified sheet -> public GET returns it -> user generate deduplicates with 0 AI calls
+  const adminPub = await worker.fetch(new Request(`${WORKER_URL}/admin/reference-sheets`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      school: 'UiA',
+      code: 'BE-111',
+      title: 'Innføring i finansregnskap',
+      language: 'nb',
+      topics: ['Grunnleggende regnskap', 'Balanse og resultat', 'Avskrivninger'],
+      markdown: '# BE-111 — Innføring i finansregnskap\n\n## Emneoversikt\n\n| # | Tema | Begreper |\n|---|---|---|\n| 1 | Balanse | Eiendeler = Egenkapital + Gjeld |\n\n' + 'Original forklaring av bokføring og periodisering. '.repeat(6),
+    }),
+  }), env);
+  assert.equal(adminPub.status, 200);
+  const pubJson = await adminPub.json();
+  assert.equal(pubJson.sheet.courseKey, 'UIA-BE111');
+  assert.equal(pubJson.sheet.status, 'verified');
+
+  const dedupGen = await worker.fetch(new Request(`${WORKER_URL}/reference-sheets/generate`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${userToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ school: 'UiA', code: 'BE-111', title: 'Innføring i finansregnskap', attestedOriginal: true }),
+  }), env);
+  assert.equal(dedupGen.status, 200);
+  const dedupJson = await dedupGen.json();
+  assert.equal(dedupJson.deduplicated, true);
+  assert.equal(dedupJson.sheet.courseKey, 'UIA-BE111');
+
+  // 6. Opt-in original study set contribution -> dedup -> admin approve -> public GET /contributions/approved
+  const studyPayload = {
+    kind: 'study_set',
+    school: 'UiA',
+    code: 'BE-111',
+    courseTitle: 'Innføring i finansregnskap',
+    title: 'BE-111 Bokføring Drill',
+    language: 'nb',
+    attestedOriginal: true,
+    questions: [
+      {
+        title: 'Regnskapsligningen',
+        kind: 'mcq',
+        topic: 'Balanse',
+        promptMarkdown: 'Hvilken sammenheng gjelder alltid i en balanse?',
+        options: ['Eiendeler = Egenkapital + Gjeld', 'Inntekter = Kostnader + Gjeld', 'Eiendeler = Gjeld − Egenkapital', 'Kontanter = Resultat'],
+        answerIndex: 0,
+        hint: 'Tenk på finansiering av eiendeler.',
+        solutionMarkdown: 'Grunnligningen er Eiendeler = Egenkapital + Gjeld, fordi alle eiendeler er finansiert enten av eiere eller kreditorer.',
+      },
+      {
+        title: 'Lineær avskrivning',
+        kind: 'calculation',
+        topic: 'Avskrivninger',
+        promptMarkdown: 'En maskin koster 100 000 kr, har restverdi 20 000 kr og levetid 4 år. Hva er årlig lineær avskrivning?',
+        wiseflowFields: [{ id: 'dep', label: 'Årlig avskrivning', expected: 20000, points: 4, unit: 'NOK' }],
+        hint: '(Anskaffelseskost − Restverdi) / Levetid.',
+        solutionMarkdown: '(100 000 − 20 000) / 4 = 20 000 kr per år.',
+      },
+    ],
+  };
+
+  const sub1 = await worker.fetch(new Request(`${WORKER_URL}/contributions/submit`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${userToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(studyPayload),
+  }), env);
+  assert.equal(sub1.status, 200);
+  const sub1Json = await sub1.json();
+  assert.equal(sub1Json.deduplicated, false);
+  assert.equal(sub1Json.status, 'pending');
+
+  // Re-submitting identical study set deduplicates cleanly
+  const sub2 = await worker.fetch(new Request(`${WORKER_URL}/contributions/submit`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${userToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(studyPayload),
+  }), env);
+  assert.equal(sub2.status, 200);
+  const sub2Json = await sub2.json();
+  assert.equal(sub2Json.deduplicated, true);
+  assert.equal(sub2Json.id, sub1Json.id);
+
+  // Admin approves -> appears on /contributions/approved
+  const approveRes = await worker.fetch(new Request(`${WORKER_URL}/admin/contributions`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: sub1Json.id, action: 'approve' }),
+  }), env);
+  assert.equal(approveRes.status, 200);
+
+  const approvedList = await (await worker.fetch(new Request(`${WORKER_URL}/contributions/approved`, {
+    method: 'GET',
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), env)).json();
+  assert.equal(approvedList.sets.length, 1);
+  assert.equal(approvedList.sets[0].courseKey, 'UIA-BE111');
+  assert.equal(approvedList.sets[0].questionCount, 2);
+});

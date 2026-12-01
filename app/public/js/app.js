@@ -9095,6 +9095,114 @@ window.StudyApp = (() => {
       });
     });
 
+    // Community Reference Sheets folder (deduplicated by course_key, generated on-demand via Gemini 4 Hydrogen)
+    if (window.StudyCommunity?.enabled) {
+      const treeScroll = document.getElementById('ref-file-tree-scroll');
+      if (treeScroll) {
+        const commBox = document.createElement('details');
+        commBox.className = 'obs-folder ref-community-folder';
+        commBox.open = true;
+        commBox.innerHTML = `
+          <summary class="obs-folder-head">
+            <span class="obs-outline-chev" aria-hidden="true"></span>
+            <span>Community Sheets</span>
+            <button type="button" class="obs-mini-add-btn" id="ref-new-comm-sheet-btn" title="Generate a deduplicated Reference Sheet for any university course">+ New</button>
+          </summary>
+          <div class="obs-folder-items" id="ref-community-sheets-list"><small class="muted" style="padding:4px 8px;display:block">Loading…</small></div>
+        `;
+        treeScroll.appendChild(commBox);
+        commBox.querySelector('#ref-new-comm-sheet-btn').onclick = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          openReferenceSheetDialog();
+        };
+
+        const renderCommSheetIntoReader = async (sheetMeta, preloadedSheet = null) => {
+          selectedRefFile = `comm:${sheetMeta.courseKey}`;
+          const bodyEl = document.getElementById('ref-pane-body');
+          const titleEl = document.getElementById('ref-pane-title');
+          const docSel = document.getElementById('ref-pane-doc-sel');
+          if (!bodyEl) return;
+          if (docSel) docSel.hidden = true;
+          if (titleEl) {
+            titleEl.innerHTML = `
+              <span class="ref-breadcrumb-code" style="--note-dot:var(--accent)">${esc(sheetMeta.code || sheetMeta.courseKey)}</span>
+              <span class="ref-breadcrumb-sep" aria-hidden="true">/</span>
+              <strong class="ref-breadcrumb-name">${esc(sheetMeta.title)}</strong>
+              <span class="badge ${sheetMeta.status === 'verified' ? 'good' : ''}" style="margin-left:6px;font-size:11px">${sheetMeta.status === 'verified' ? '★ Verified' : esc(sheetMeta.modelLabel || 'Community')}</span>
+            `;
+          }
+          root.querySelectorAll('.obs-file-item').forEach((el) => {
+            const active = el.dataset.commSheetKey === sheetMeta.courseKey;
+            el.classList.toggle('is-active', active);
+          });
+          bodyEl.innerHTML = '<p class="muted">Loading community reference sheet…</p>';
+          try {
+            const full = preloadedSheet?.markdown ? preloadedSheet : await window.StudyCommunity.getReferenceSheet(sheetMeta.courseKey);
+            if (!full?.markdown) {
+              bodyEl.innerHTML = '<p class="muted">Reference sheet is still generating or unavailable. Try again in a few seconds.</p>';
+              return;
+            }
+            const toc = [];
+            for (const line of full.markdown.split('\n')) {
+              const m = line.match(/^(#{2,3})\s+(.+)$/);
+              if (m) toc.push({ level: m[1].length, title: m[2].trim() });
+            }
+            currentToc = toc;
+            activeOutlineHeading = toc[0]?.title || '';
+            paintOutline();
+            activeReaderCtrl = window.StudyUI.renderNoteProgressive(bodyEl, full.markdown, {
+              scrollRoot: null,
+              onActiveHeading: (hTitle) => {
+                if (hTitle && hTitle !== activeOutlineHeading) {
+                  activeOutlineHeading = hTitle;
+                  highlightActiveOutline(hTitle);
+                }
+              },
+            });
+          } catch {
+            bodyEl.innerHTML = '<p class="muted">Could not load community reference sheet.</p>';
+          }
+        };
+
+        window.StudyCommunity.listReferenceSheets().then((sheets) => {
+          const listEl = commBox.querySelector('#ref-community-sheets-list');
+          if (!listEl || !listEl.isConnected) return;
+          if (!sheets.length) {
+            listEl.innerHTML = `<small class="muted" style="padding:4px 8px;display:block">No community sheets yet — click <b>+ New</b> to generate one for your course.</small>`;
+            return;
+          }
+          listEl.innerHTML = sheets.map((s) => {
+            const isActive = initialFile === `comm:${s.courseKey}`;
+            return `<button type="button" class="obs-file-item ${isActive ? 'is-active' : ''}" data-comm-sheet-key="${esc(s.courseKey)}" title="${esc(`${s.code} · ${s.title}${s.school ? ` (${s.school})` : ''}`)}">
+              <svg class="obs-file-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+              </svg>
+              <span class="obs-file-name">
+                <span class="obs-file-code" style="--note-dot:var(--accent)">${esc(s.code || s.courseKey)}</span>
+                <span class="obs-file-title">${esc(s.title)}</span>
+              </span>
+              ${s.status === 'verified' ? '<span class="obs-file-tag">★</span>' : ''}
+            </button>`;
+          }).join('');
+          listEl.querySelectorAll('[data-comm-sheet-key]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const found = sheets.find((x) => x.courseKey === btn.dataset.commSheetKey);
+              if (found) {
+                window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                renderCommSheetIntoReader(found);
+              }
+            });
+          });
+          if (initialFile && initialFile.startsWith('comm:')) {
+            const wantKey = initialFile.slice(5);
+            const match = sheets.find((x) => x.courseKey === wantKey);
+            if (match) renderCommSheetIntoReader(match);
+          }
+        }).catch(() => {});
+      }
+    }
+
     // Personal synced curriculum PDFs neatly inside a collapsible Obsidian folder
     if (window.StudyCommunity?.isSignedIn?.() && window.StudyCommunity?.listMaterials) {
       const treeScroll = document.getElementById('ref-file-tree-scroll');
@@ -9151,7 +9259,9 @@ window.StudyApp = (() => {
       }
     }
 
-    await loadReader(activeEntry, initialFile, initialHeading);
+    if (!String(initialFile || '').startsWith('comm:')) {
+      await loadReader(activeEntry, initialFile, initialHeading);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -10449,13 +10559,171 @@ window.StudyApp = (() => {
     });
   }
 
+  function openReferenceSheetDialog(prefill = {}) {
+    let dlg = document.getElementById('ref-sheet-gen-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'ref-sheet-gen-dialog';
+      dlg.className = 'member-dialog playbook-sheet';
+      dlg.tabIndex = -1;
+      dlg.setAttribute('aria-labelledby', 'ref-gen-title');
+      dlg.addEventListener('click', (ev) => {
+        if (ev.target === dlg) dlg.close();
+      });
+      document.body.appendChild(dlg);
+    }
+    const defaultLang = window.StudyI18n?.getLang?.() === 'nb' ? 'nb' : 'en';
+    const topicsStr = Array.isArray(prefill.topics) ? prefill.topics.join(', ') : String(prefill.topics || '');
+    const signedIn = Boolean(window.StudyCommunity?.isSignedIn?.());
+    const userSchool = prefill.school || window.StudyCommunity?.getCurrentProfile?.()?.school || '';
+
+    dlg.innerHTML = `
+      <div class="playbook-head">
+        <div>
+          <span class="eyebrow">Study-OS Reference Library · Zero Duplicates</span>
+          <h2 id="ref-gen-title" style="margin:2px 0 4px">Generate Course Reference Sheet</h2>
+          <p class="muted" style="margin:0;font-size:13px">Builds a structured Course Index, KaTeX formulas, original mini-examples &amp; exam pitfalls with <b>Gemini 4 Hydrogen</b>. Deduplicated by course code so every classmate gets it instantly.</p>
+        </div>
+        <button type="button" class="ios-done-btn" id="ref-gen-done">Done</button>
+      </div>
+      <div class="playbook-body">
+        <article class="playbook-card">
+          ${!signedIn ? `
+            <div class="ai-set-auth-note" style="margin-bottom:12px">
+              <div>
+                <strong>Sign in free to generate community reference sheets</strong>
+                <small class="muted" style="display:block">Generated sheets are shared cleanly under Notes for everyone taking this course.</small>
+              </div>
+              <button type="button" class="primary-btn" id="ref-gen-signin" style="padding:6px 12px;font-size:12.5px">Sign in</button>
+            </div>
+          ` : ''}
+          <div class="ai-set-grid-2">
+            <label class="field-label">Course code
+              <input type="text" id="ref-gen-code" maxlength="20" value="${esc(prefill.code || '')}" placeholder="e.g. BE-111, TDT4100, EXC3401" required>
+            </label>
+            <label class="field-label">University / School
+              <input type="text" id="ref-gen-school" maxlength="48" value="${esc(userSchool)}" placeholder="e.g. UiA, BI Oslo, NTNU, UiO">
+            </label>
+          </div>
+          <label class="field-label" style="margin-top:8px">Course title
+            <input type="text" id="ref-gen-course-title" maxlength="140" value="${esc(prefill.title || '')}" placeholder="e.g. Innføring i finansregnskap" required>
+          </label>
+          <div class="ai-set-grid-2" style="margin-top:8px">
+            <label class="field-label">Syllabus / Canvas modules <small class="muted">(comma-separated)</small>
+              <input type="text" id="ref-gen-topics" maxlength="800" value="${esc(topicsStr)}" placeholder="e.g. Balanse, Resultatregnskap, Periodisering, Kontantstrøm">
+            </label>
+            <label class="field-label">Language
+              <select id="ref-gen-lang">
+                <option value="nb" ${defaultLang === 'nb' ? 'selected' : ''}>Norsk (Bokmål)</option>
+                <option value="en" ${defaultLang === 'en' ? 'selected' : ''}>English</option>
+              </select>
+            </label>
+          </div>
+          <label class="field-label" style="margin-top:8px">Public learning objectives or own topic summary <small class="muted">(optional)</small>
+            <textarea id="ref-gen-notes" rows="2" maxlength="2500" placeholder="Optional: paste public course learning outcomes or your own topic list…"></textarea>
+          </label>
+          <label class="contrib-optin-row" style="margin-top:10px">
+            <input type="checkbox" id="ref-gen-attest" checked>
+            <span>
+              <strong>Original &amp; copyright-safe contribution</strong>
+              <small class="muted">I confirm I am only sharing public course topics / learning objectives or my own notes — never copyrighted third-party PDFs (e.g. Studocu or textbooks).</small>
+            </span>
+          </label>
+          <div class="row-actions" style="margin-top:12px;align-items:center;flex-wrap:wrap">
+            <button type="button" class="primary-btn" id="ref-gen-submit" ${!signedIn ? 'disabled' : ''}>Generate Reference Sheet</button>
+            <span class="muted" id="ref-gen-status" role="status" style="font-size:12.5px"></span>
+          </div>
+        </article>
+      </div>
+    `;
+
+    dlg.querySelector('#ref-gen-done')?.addEventListener('click', () => dlg.close());
+    dlg.querySelector('#ref-gen-signin')?.addEventListener('click', async () => {
+      dlg.close();
+      const ok = await window.StudyCommunity.requireProfile({ forcePrompt: true });
+      if (ok) openReferenceSheetDialog(prefill);
+    });
+    dlg.querySelector('#ref-gen-submit')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const statusEl = dlg.querySelector('#ref-gen-status');
+      const code = (dlg.querySelector('#ref-gen-code')?.value || '').trim();
+      const school = (dlg.querySelector('#ref-gen-school')?.value || '').trim();
+      const title = (dlg.querySelector('#ref-gen-course-title')?.value || '').trim();
+      const topics = (dlg.querySelector('#ref-gen-topics')?.value || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const syllabusNotes = (dlg.querySelector('#ref-gen-notes')?.value || '').trim();
+      const language = dlg.querySelector('#ref-gen-lang')?.value === 'nb' ? 'nb' : 'en';
+      const attestedOriginal = Boolean(dlg.querySelector('#ref-gen-attest')?.checked);
+
+      if (!code || !title) {
+        statusEl.textContent = 'Enter both a course code and title.';
+        return;
+      }
+      if (!attestedOriginal) {
+        statusEl.textContent = 'Check the confirmation box first.';
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Generating (~20–35s)…';
+      statusEl.textContent = 'Checking for existing sheet & building with Gemini 4 Hydrogen…';
+      try {
+        const res = await window.StudyCommunity.generateReferenceSheet({
+          courseKey: prefill.courseKey || '',
+          code,
+          school,
+          title,
+          topics,
+          syllabusNotes,
+          language,
+          attestedOriginal: true,
+        });
+        if (res?.status === 'generating') {
+          statusEl.textContent = res.message || 'Already being generated — check Notes in ~30 seconds!';
+          btn.disabled = false;
+          btn.textContent = 'Generate Reference Sheet';
+          return;
+        }
+        const key = res?.sheet?.courseKey;
+        dlg.close();
+        toast(res?.deduplicated ? `Opened existing ${code} Reference Sheet!` : `Created ${code} Reference Sheet!`);
+        if (key) {
+          navigate('references', { refDoc: `comm:${key}` });
+        } else {
+          navigate('references');
+        }
+      } catch (err) {
+        statusEl.textContent = err?.message || 'Could not generate reference sheet right now.';
+        btn.disabled = false;
+        btn.textContent = 'Generate Reference Sheet';
+      }
+    });
+
+    if (!dlg.open) dlg.showModal();
+  }
+
   // ---------------------------------------------------------------------------
   let commDirSchoolFilter = 'all';
   let commDirQuery = '';
 
   async function renderCourseDirectory() {
     try {
-      const items = await window.StudyCommunity.approvedCourses();
+      const [items, commSheets, approvedSets] = await Promise.all([
+        window.StudyCommunity.approvedCourses(),
+        window.StudyCommunity.listReferenceSheets?.().catch(() => []) || Promise.resolve([]),
+        window.StudyCommunity.listApprovedContributions?.().catch(() => []) || Promise.resolve([]),
+      ]);
+      const sheetByCode = new Map();
+      for (const sh of commSheets || []) {
+        const nc = (sh.code || '').toUpperCase().replace(/[^A-Z0-9ÆØÅ]/g, '');
+        if (nc) sheetByCode.set(nc, sh);
+        if (sh.courseKey) sheetByCode.set(sh.courseKey.toUpperCase(), sh);
+      }
+      const approvedByCode = new Map();
+      for (const s of approvedSets || []) {
+        const nc = (s.code || '').toUpperCase().replace(/[^A-Z0-9ÆØÅ]/g, '');
+        if (!nc) continue;
+        if (!approvedByCode.has(nc)) approvedByCode.set(nc, []);
+        approvedByCode.get(nc).push(s);
+      }
       const root = document.getElementById('community-course-directory');
       if (!root) return;
       const currentIds = new Set(boot.catalog.map(course => String(course.canvasId || course.courseId?.split('-').pop() || '')));
@@ -10549,9 +10817,17 @@ window.StudyApp = (() => {
             : '';
           const edHost = /^(?:[a-z]{2}\.)?edstem\.org$/.test(course.edHost || '') ? course.edHost : 'eu.edstem.org';
           const mySets = window.StudySets?.getSetsForCourse?.(course.code || '', course.title || '') || [];
+          const normCodeKey = (course.code || '').toUpperCase().replace(/[^A-Z0-9ÆØÅ]/g, '');
+          const matchedSheet = sheetByCode.get((course.courseKey || '').toUpperCase()) || (normCodeKey ? sheetByCode.get(normCodeKey) : null);
+          const commApproved = normCodeKey ? (approvedByCode.get(normCodeKey) || []) : [];
           const practiceBtnHtml = mySets.length
             ? `<button type="button" class="primary-btn" data-comm-launch-set="${esc(mySets[0].id)}">Practice Set (${mySets.length})</button>`
-            : '';
+            : commApproved.length
+              ? `<button type="button" class="primary-btn" data-comm-launch-approved="${esc(commApproved[0].id)}">Practice (${commApproved[0].questionCount} Qs)</button>`
+              : '';
+          const refSheetBtnHtml = matchedSheet
+            ? `<button type="button" class="ghost-btn" data-comm-open-sheet="${esc(matchedSheet.courseKey)}">${matchedSheet.status === 'verified' ? '★ Reference Sheet' : 'Reference Sheet'}</button>`
+            : `<button type="button" class="ghost-btn" data-comm-gen-sheet="${idx}">+ Ref Sheet</button>`;
           return `<article class="course-card">
             <div>
               <div class="row-between" style="margin:0 0 8px;gap:6px">
@@ -10568,6 +10844,7 @@ window.StudyApp = (() => {
             <div class="course-actions">
               ${practiceBtnHtml}
               <button type="button" class="${practiceBtnHtml ? 'ghost-btn' : 'primary-btn'}" data-comm-gen="${idx}">${practiceBtnHtml ? '+ New Set' : 'Build Study Set'}</button>
+              ${refSheetBtnHtml}
               <button type="button" class="ghost-btn" data-comm-ai="${idx}">Ask Adamlite</button>
               ${/^[1-9][0-9]{0,19}$/.test(course.canvasId || '') && origin ? `<a class="ghost-btn" target="_blank" rel="noopener" href="${esc(origin)}/courses/${course.canvasId}">Canvas ↗</a>` : ''}
               ${/^[1-9][0-9]{0,19}$/.test(course.edCourseId || '') ? `<a class="ghost-btn" target="_blank" rel="noopener" href="https://${edHost}/courses/${course.edCourseId}">Ed ↗</a>` : ''}
@@ -10603,6 +10880,40 @@ window.StudyApp = (() => {
       grid.querySelectorAll('[data-comm-launch-set]').forEach((btn) => {
         btn.addEventListener('click', () => {
           window.StudySets?.launchSet?.(btn.dataset.commLaunchSet);
+        });
+      });
+      grid.querySelectorAll('[data-comm-launch-approved]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const found = (approvedSets || []).find((s) => s.id === btn.dataset.commLaunchApproved);
+          if (!found || !window.StudySets?.save) return;
+          const saved = window.StudySets.save({
+            id: found.id,
+            title: found.title,
+            courseCode: found.code,
+            courseTitle: found.courseTitle,
+            school: found.school,
+            modelLabel: 'Community Verified',
+            questions: found.questions,
+          }, { sync: false });
+          window.StudySets.launchSet(saved.id);
+        });
+      });
+      grid.querySelectorAll('[data-comm-open-sheet]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          navigate('references', { refDoc: `comm:${btn.dataset.commOpenSheet}` });
+        });
+      });
+      grid.querySelectorAll('[data-comm-gen-sheet]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const course = shown[Number(btn.dataset.commGenSheet)];
+          if (!course) return;
+          openReferenceSheetDialog({
+            courseKey: course.courseKey || '',
+            code: course.code || '',
+            title: course.title || '',
+            school: course.school || '',
+            topics: Array.isArray(course.topics) ? course.topics : [],
+          });
         });
       });
       grid.querySelectorAll('[data-comm-gen]').forEach((btn) => {
@@ -12154,6 +12465,7 @@ window.StudyApp = (() => {
     });
     window.StudyCommunity.queueStatsSync();
     window.StudyDuels?.init?.();
+    if (isStaticWeb) setTimeout(() => { maybeShowTopRightSyncNudge(false); }, 2500);
     if (isStaticWeb) window.addEventListener('pagehide', flushPendingDrafts);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) return;
@@ -12632,21 +12944,190 @@ window.StudyApp = (() => {
   }
 
   const STUDY_OS_SYNC_EXT_ID = 'fmicoggjnplakkankhdjfdebbclohmih';
+  const pendingSyncBridgeReqs = new Map();
+  let syncNudgePollDone = false;
 
-  function requestSyncExtension(message) {
-    const runtime = window.chrome?.runtime;
-    if (window.location.origin !== 'https://studyos.no' || !runtime?.sendMessage) {
-      return Promise.resolve(null);
-    }
+  function requestSyncViaBridge(postType, resultType, payload = {}, timeoutMs = 12_000) {
+    if (!document.documentElement.dataset.studyOsSyncExt) return Promise.resolve(null);
     return new Promise((resolve) => {
+      const requestId = `sb-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const timer = setTimeout(() => {
+        pendingSyncBridgeReqs.delete(requestId);
+        resolve(null);
+      }, timeoutMs);
+      pendingSyncBridgeReqs.set(requestId, { resultType, resolve, timer });
       try {
-        runtime.sendMessage(STUDY_OS_SYNC_EXT_ID, message, (response) => {
-          resolve(runtime.lastError ? null : response);
-        });
+        window.postMessage({ type: postType, requestId, ...payload }, window.location.origin);
       } catch {
+        clearTimeout(timer);
+        pendingSyncBridgeReqs.delete(requestId);
         resolve(null);
       }
     });
+  }
+
+  async function requestSyncExtension(message) {
+    const runtime = window.chrome?.runtime;
+    if (window.location.origin === 'https://studyos.no' && runtime?.sendMessage) {
+      const direct = await new Promise((resolve) => {
+        try {
+          runtime.sendMessage(STUDY_OS_SYNC_EXT_ID, message, (response) => {
+            resolve(runtime.lastError ? null : response);
+          });
+        } catch {
+          resolve(null);
+        }
+      });
+      if (direct) return direct;
+    }
+    if (message?.action === 'connectionStatus' || message?.action === 'syncStatus') {
+      const viaBridge = await requestSyncViaBridge('STUDY_OS_GET_SYNC_STATUS', 'STUDY_OS_SYNC_STATUS_RESULT', {}, 3500);
+      return viaBridge?.ok ? viaBridge : null;
+    }
+    if (message?.action === 'connectStudyOs' || message?.action === 'syncNow') {
+      const viaBridge = await requestSyncViaBridge('STUDY_OS_TRIGGER_SYNC', 'STUDY_OS_TRIGGER_SYNC_RESULT', {
+        code: message.code || '',
+        syncAfter: message.syncAfter !== false,
+      }, 25_000);
+      return viaBridge || null;
+    }
+    return null;
+  }
+
+  const SYNC_NUDGE_PREF_KEY = 'study-os-sync-nudge-v1';
+  const SYNC_NUDGE_SNOOZE_KEY = 'study-os-sync-nudge-snooze-v1';
+
+  function dismissSyncNudge(forever = false) {
+    const pill = document.getElementById('sync-nudge-pill');
+    if (pill) pill.remove();
+    try {
+      if (forever) localStorage.setItem(SYNC_NUDGE_PREF_KEY, 'off');
+      else localStorage.setItem(SYNC_NUDGE_SNOOZE_KEY, String(Date.now() + 24 * 60 * 60 * 1000));
+    } catch {}
+  }
+
+  async function triggerSeamlessOneClickSync(btnEl) {
+    if (!window.StudyCommunity?.isSignedIn?.()) {
+      openBiSyncHub();
+      return false;
+    }
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = 'Syncing…';
+    }
+    try {
+      const st = await requestSyncExtension({ action: 'connectionStatus' });
+      let res = null;
+      if (!st?.connected) {
+        const { code } = await window.StudyCommunity.createLinkCode();
+        res = await requestSyncExtension({ action: 'connectStudyOs', code, syncAfter: true });
+        if (!res?.connected) throw new Error(res?.error || 'Open the Study-OS Sync extension once to link.');
+        res = res.syncResult || { ok: true, state: 'linked' };
+      } else {
+        res = await requestSyncExtension({ action: 'syncNow' });
+      }
+      if (res?.state === 'openSite') {
+        toast('Open your signed-in Canvas, TimeEdit/TP, or Ed tab first, then tap Sync again.');
+        openBiSyncHub();
+        return false;
+      }
+      if (res?.ok || res?.state === 'synced' || res?.state === 'linked') {
+        markBiSyncedNow();
+        await syncCloudProgress({ interactive: false }).catch(() => {});
+        const pill = document.getElementById('sync-nudge-pill');
+        if (pill) {
+          pill.innerHTML = `<span class="sync-nudge-dot is-ok" aria-hidden="true"></span><span>Synced with Study-OS</span>`;
+          setTimeout(() => pill.remove(), 2600);
+        }
+        if (currentView === 'home') { renderHome(); renderCourseDirectory(); }
+        else if (currentView === 'schedule') renderScheduleStudio();
+        else if (currentView === 'exams') renderExamsHub();
+        return true;
+      }
+      throw new Error(res?.error || 'Could not reach Study-OS Sync.');
+    } catch (err) {
+      toast(err?.message || 'Sync could not start — opening Sync dialog.');
+      openBiSyncHub();
+      return false;
+    } finally {
+      if (btnEl && btnEl.isConnected) {
+        btnEl.disabled = false;
+        btnEl.textContent = 'Sync now';
+      }
+    }
+  }
+
+  async function maybeShowTopRightSyncNudge(force = false) {
+    if (!isStaticWeb) return;
+    if (!force && syncNudgePollDone) return;
+    if (!window.StudyCommunity?.isSignedIn?.()) return;
+    if (document.body.classList.contains('in-runner')) return;
+    try {
+      if (localStorage.getItem(SYNC_NUDGE_PREF_KEY) === 'off') return;
+      const snoozedUntil = Number(localStorage.getItem(SYNC_NUDGE_SNOOZE_KEY) || 0);
+      if (!force && snoozedUntil > Date.now()) return;
+    } catch {}
+    syncNudgePollDone = true;
+
+    const extStatus = await requestSyncExtension({ action: 'syncStatus' });
+    const ws = loadWebState();
+    const lastSyncMs = Math.max(
+      Date.parse(ws.canvasSnapshot?.capturedAt || '') || 0,
+      Number(extStatus?.lastSiteSyncAt?.canvas || 0),
+      Number(extStatus?.lastSiteSyncAt?.ed || 0),
+      Number(localStorage.getItem('study-os-bi-last-sync-v1') || 0)
+    );
+    const ageHours = lastSyncMs ? (Date.now() - lastSyncMs) / 3_600_000 : Infinity;
+    const openSites = extStatus?.openSites || {};
+    const openCount = Number(Boolean(openSites.canvas)) + Number(Boolean(openSites.timeedit)) + Number(Boolean(openSites.ed));
+
+    let label = '';
+    let ctaLabel = 'Sync now';
+    let useDirectSync = false;
+
+    if (extStatus && openCount > 0 && ageHours >= 6) {
+      const school = extStatus.canvasSchool ? `${extStatus.canvasSchool} ` : '';
+      label = extStatus.connected
+        ? `${school}${openCount} school tab${openCount === 1 ? '' : 's'} ready`
+        : `Extension ready · 1-click connect & sync`;
+      ctaLabel = extStatus.connected ? 'Sync now' : 'Connect & sync';
+      useDirectSync = true;
+    } else if (extStatus && ageHours >= 72 && lastSyncMs > 0) {
+      const days = Math.max(3, Math.floor(ageHours / 24));
+      label = `Canvas synced ${days}d ago`;
+      ctaLabel = openCount > 0 ? 'Sync now' : 'Sync';
+      useDirectSync = openCount > 0;
+    } else {
+      return;
+    }
+
+    let pill = document.getElementById('sync-nudge-pill');
+    if (!pill) {
+      pill = document.createElement('aside');
+      pill.id = 'sync-nudge-pill';
+      pill.className = 'sync-nudge-pill';
+      pill.setAttribute('aria-label', 'Canvas sync reminder');
+      document.body.appendChild(pill);
+    }
+    pill.innerHTML = `
+      <span class="sync-nudge-dot" aria-hidden="true"></span>
+      <span class="sync-nudge-text">${esc(label)}</span>
+      <button type="button" class="primary-btn sync-nudge-cta" id="btn-sync-nudge-go">${esc(ctaLabel)}</button>
+      <button type="button" class="sync-nudge-mute" id="btn-sync-nudge-never" title="Disable sync reminders forever">Never</button>
+      <button type="button" class="sync-nudge-close" id="btn-sync-nudge-close" aria-label="Dismiss for today" title="Dismiss for today">×</button>
+    `;
+    pill.querySelector('#btn-sync-nudge-go')?.addEventListener('click', (ev) => {
+      if (useDirectSync) triggerSeamlessOneClickSync(ev.currentTarget);
+      else {
+        dismissSyncNudge(false);
+        openBiSyncHub();
+      }
+    });
+    pill.querySelector('#btn-sync-nudge-never')?.addEventListener('click', () => {
+      dismissSyncNudge(true);
+      toast('Sync reminders turned off.');
+    });
+    pill.querySelector('#btn-sync-nudge-close')?.addEventListener('click', () => dismissSyncNudge(false));
   }
 
   function openBiSyncHub(opts = {}) {
@@ -12767,7 +13248,8 @@ window.StudyApp = (() => {
             <div class="row-actions">
               ${extensionConnected === null && !previousExtension ? `<a class="primary-btn" href="https://chromewebstore.google.com/detail/study-os-sync/${STUDY_OS_SYNC_EXT_ID}" target="_blank" rel="noopener">Add Chrome extension</a>` : ''}
               ${!signedIn && !extensionConnected ? `<button type="button" class="${extensionConnected === null && !previousExtension ? 'ghost-btn' : 'primary-btn'}" id="bi-signin-btn">Sign in to Study-OS</button>` : ''}
-              ${signedIn && extensionConnected === false ? `<button type="button" class="primary-btn" id="bi-connect-extension" ${connecting ? 'disabled' : ''}>${connecting ? 'Connecting…' : 'Connect extension'}</button>` : ''}
+              ${signedIn && extensionConnected === false ? `<button type="button" class="primary-btn" id="bi-connect-extension" ${connecting ? 'disabled' : ''}>${connecting ? 'Connecting…' : 'Connect &amp; sync now'}</button>` : ''}
+              ${signedIn && extensionConnected === true ? `<button type="button" class="primary-btn" id="bi-sync-now-ext">Sync open tabs now</button>` : ''}
             </div>
             ${signedIn && !extensionConnected ? `
               <details id="bi-manual-pair" ${pairingCodeOpen || formattedCode ? 'open' : ''} style="margin-top:10px">
@@ -12957,17 +13439,29 @@ window.StudyApp = (() => {
           if (!window.StudyCommunity.isSignedIn() || window.StudyCommunity.getCurrentProfile()?.id !== profileId) {
             throw new Error('Your Study-OS account changed. Try connecting again.');
           }
-          const result = await requestSyncExtension({ action: 'connectStudyOs', code });
+          const result = await requestSyncExtension({ action: 'connectStudyOs', code, syncAfter: true });
           if (!result?.connected) throw new Error(result?.error || 'Could not reach the extension. Try again or use a pairing code.');
           extensionConnected = true;
           currentLinkCode = null;
-          if (dlg.open && !connectionListeners.signal.aborted) toast('Study-OS Sync connected.');
+          const didSync = Boolean(result?.syncResult?.ok || result?.syncResult?.state === 'synced');
+          if (didSync) {
+            markBiSyncedNow();
+            await syncCloudProgress({ interactive: false }).catch(() => {});
+          }
+          if (dlg.open && !connectionListeners.signal.aborted) {
+            toast(didSync ? 'Connected & synced your open tabs!' : 'Study-OS Sync connected — open Canvas and click Sync now.');
+          }
         } catch (err) {
           if (dlg.open && !connectionListeners.signal.aborted) toast(err?.message || 'Could not connect the extension.');
         } finally {
           connecting = false;
           if (dlg.open && !connectionListeners.signal.aborted) renderBiDialog();
         }
+      });
+      dlg.querySelector('#bi-sync-now-ext')?.addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget;
+        const ok = await triggerSeamlessOneClickSync(btn);
+        if (ok && dlg.open) renderBiDialog();
       });
       dlg.querySelector('#bi-manual-pair')?.addEventListener('toggle', (ev) => {
         if (ev.currentTarget.isConnected) pairingCodeOpen = ev.currentTarget.open;
@@ -13207,6 +13701,17 @@ window.StudyApp = (() => {
     if (msg.type === 'STUDY_OS_EXT_READY') {
       if (msg.version) document.documentElement.dataset.studyOsSyncExt = String(msg.version);
       window.StudyRunner?.refreshCurrent?.();
+      setTimeout(() => { maybeShowTopRightSyncNudge(false); }, 900);
+      return;
+    }
+
+    if ((msg.type === 'STUDY_OS_SYNC_STATUS_RESULT' || msg.type === 'STUDY_OS_TRIGGER_SYNC_RESULT') && msg.requestId) {
+      const pending = pendingSyncBridgeReqs.get(msg.requestId);
+      if (pending && pending.resultType === msg.type) {
+        clearTimeout(pending.timer);
+        pendingSyncBridgeReqs.delete(msg.requestId);
+        pending.resolve(msg);
+      }
       return;
     }
 
@@ -13233,6 +13738,7 @@ window.StudyApp = (() => {
 
     if (msg.type === 'STUDY_OS_SYNC_COMPLETE') {
       markBiSyncedNow();
+      document.getElementById('sync-nudge-pill')?.remove();
       if (isDevSandbox()) {
         toast('Sync completed in cloud (turn off Dev Sandbox to pull live updates into this tab).');
         return;

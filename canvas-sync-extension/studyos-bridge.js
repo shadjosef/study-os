@@ -27,6 +27,43 @@
       return;
     }
 
+    if (msg.type === 'STUDY_OS_GET_SYNC_STATUS') {
+      const requestId = String(msg.requestId || '');
+      chrome.runtime.sendMessage({ action: 'getSyncStatus' }, (resp) => {
+        const err = chrome.runtime.lastError?.message;
+        window.postMessage({
+          type: 'STUDY_OS_SYNC_STATUS_RESULT',
+          requestId,
+          ok: Boolean(!err && resp?.ok),
+          ...(resp || {}),
+          error: err || resp?.error || '',
+        }, window.location.origin);
+      });
+      return;
+    }
+
+    if (msg.type === 'STUDY_OS_TRIGGER_SYNC') {
+      const requestId = String(msg.requestId || '');
+      chrome.runtime.sendMessage(
+        {
+          action: msg.code ? 'bridgeConnectAndSync' : 'bridgeSyncNow',
+          code: typeof msg.code === 'string' ? msg.code : '',
+          syncAfter: msg.syncAfter !== false,
+        },
+        (resp) => {
+          const err = chrome.runtime.lastError?.message;
+          window.postMessage({
+            type: 'STUDY_OS_TRIGGER_SYNC_RESULT',
+            requestId,
+            ok: Boolean(!err && resp?.ok),
+            ...(resp || {}),
+            error: err || resp?.error || '',
+          }, window.location.origin);
+        }
+      );
+      return;
+    }
+
     if (msg.type === 'STUDY_OS_FETCH_CANVAS_FILE') {
       const requestId = String(msg.requestId || '');
       const courseId = String(msg.courseId || '');

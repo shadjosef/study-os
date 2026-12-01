@@ -5409,6 +5409,39 @@ window.StudyCommunity = (() => {
     fetchExtensionTimeEdit,
     approvedCourses,
     proposeCourses,
+    listReferenceSheets: async () => {
+      if (!api) return [];
+      try {
+        const res = await fetch(`${api}/reference-sheets`);
+        if (!res.ok) return [];
+        const data = await res.json();
+        return Array.isArray(data?.sheets) ? data.sheets : [];
+      } catch {
+        return [];
+      }
+    },
+    getReferenceSheet: async (courseKey) => {
+      if (!api || !courseKey) return null;
+      const res = await fetch(`${api}/reference-sheets/${encodeURIComponent(courseKey)}`);
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data?.sheet || null;
+    },
+    generateReferenceSheet: (payload) => request('/reference-sheets/generate', payload),
+    submitContribution: (payload) => request('/contributions/submit', payload),
+    listApprovedContributions: async () => {
+      if (!api) return [];
+      try {
+        const res = await fetch(`${api}/contributions/approved`);
+        if (!res.ok) return [];
+        const data = await res.json();
+        return Array.isArray(data?.sets) ? data.sets : [];
+      } catch {
+        return [];
+      }
+    },
+    getAdminContributions: () => request('/admin/contributions'),
+    adminActionContribution: (payload) => request('/admin/contributions', payload),
     openFeedbackDialog,
     openMemberProfile,
     submitFeedback,
