@@ -501,6 +501,7 @@ window.StudySets = (() => {
               <div class="row-actions" style="flex-wrap:wrap">
                 <button type="button" class="primary-btn" id="ai-set-launch-now">Start Practicing Now →</button>
                 <button type="button" class="ghost-btn" id="ai-set-copy-share">Copy Share Link</button>
+                ${window.StudyCommunity?.canShareSet?.() ? '<button type="button" class="ghost-btn" id="ai-set-publish">Publish to Community</button>' : ''}
                 <button type="button" class="ghost-btn" id="ai-set-make-another">Create Another</button>
               </div>
             </article>
@@ -543,7 +544,8 @@ window.StudySets = (() => {
                     <input type="file" id="ai-set-pdf-input" accept=".pdf" hidden>
                   </label>
                 </div>
-                <textarea id="ai-set-notes" rows="4" maxlength="16000" placeholder="Paste lecture notes, syllabus bullets, or drop a PDF above (extracted privately in your browser)…">${esc(state.sourceText)}</textarea>
+                <textarea id="ai-set-notes" rows="4" maxlength="16000" aria-describedby="ai-set-notes-use" placeholder="Paste notes or extract text from a PDF…">${esc(state.sourceText)}</textarea>
+                <small id="ai-set-notes-use" class="muted">Building a set sends the text in this box to the AI. Use material you have permission to process.</small>
                 ${state.pdfStatus ? `<small class="muted" style="display:block;margin-top:4px;color:var(--accent)">${esc(state.pdfStatus)}</small>` : ''}
                 <div class="ai-set-grid-3" style="margin-top:10px">
                   <label class="field-label">Questions
@@ -568,14 +570,6 @@ window.StudySets = (() => {
                     </select>
                   </label>
                 </div>
-                ${signedIn ? `
-                <label class="contrib-optin-row" style="margin-top:10px">
-                  <input type="checkbox" id="ai-set-contribute" ${state.contributeOptIn ? 'checked' : ''}>
-                  <span>
-                    <strong>Also contribute to Study-OS Community Library</strong>
-                    <small class="muted">I confirm this uses only my own notes or public course topics (no copyrighted third-party PDFs). Reviewed &amp; synthesized into original practice sets before publishing.</small>
-                  </span>
-                </label>` : ''}
                 <div class="row-actions" style="margin-top:12px;align-items:center">
                   <button type="button" class="primary-btn" id="ai-set-generate-btn" ${state.busy || (!signedIn && canUseBuiltIn) ? 'disabled' : ''}>
                     ${state.busy ? 'Building with Gemini 4 Hydrogen…' : 'Build Study Set'}
@@ -656,6 +650,7 @@ window.StudySets = (() => {
             toast(err?.message || 'Could not copy share link.');
           }
         });
+        dlg.querySelector('#ai-set-publish')?.addEventListener('click', () => openPublishDialog(state.createdSet, { language: state.language }));
         dlg.querySelector('#ai-set-make-another')?.addEventListener('click', () => {
           state.createdSet = null;
           state.statusMsg = '';
@@ -712,10 +707,6 @@ window.StudySets = (() => {
         paint();
       });
 
-      dlg.querySelector('#ai-set-contribute')?.addEventListener('change', (e) => {
-        state.contributeOptIn = Boolean(e.target.checked);
-      });
-
       dlg.querySelector('#ai-set-generate-btn')?.addEventListener('click', async () => {
         if (state.busy) return;
         const topicsArr = getTopicsArr();
@@ -741,22 +732,6 @@ window.StudySets = (() => {
           const saved = save(res.set);
           state.createdSet = saved;
           state.statusMsg = '';
-          if (state.contributeOptIn && window.StudyCommunity?.submitContribution && state.courseCode.trim()) {
-            window.StudyCommunity.submitContribution({
-              kind: 'study_set',
-              school: state.school || window.StudyCommunity.getCurrentProfile?.()?.school || '',
-              code: state.courseCode.trim(),
-              courseTitle: state.courseTitle.trim() || saved.title,
-              title: saved.title,
-              language: state.language === 'nb' ? 'nb' : 'en',
-              questions: saved.questions,
-              attestedOriginal: true,
-            }).then((sub) => {
-              if (sub?.ok) toast(sub.deduplicated ? 'Already in community review queue.' : 'Submitted to Study-OS Community Review Queue!');
-            }).catch((err) => {
-              if (err?.message) toast(err.message);
-            });
-          }
           render();
           window.StudyApp?.renderHome?.();
           toast(`Created "${saved.title}" (${saved.questions.length} Qs · ${res.modelLabel || 'Gemini 4 Hydrogen'})!`);
@@ -882,6 +857,89 @@ window.StudySets = (() => {
     return parts.join(' · ');
   }
 
+  function openPublishDialog(set, { received = false, language = '' } = {}) {
+    const community = window.StudyCommunity;
+    const canContribute = Boolean(community.submitContribution && set.courseCode && set.questions.length >= 2);
+    const dialog = document.createElement('dialog');
+    dialog.className = 'member-dialog playbook-sheet';
+    dialog.setAttribute('aria-labelledby', 'study-set-publish-title');
+    dialog.innerHTML = `
+      <div class="playbook-head">
+        <h2 id="study-set-publish-title">Publish Study Set</h2>
+        <button type="button" class="ios-done-btn" data-publish-close>Cancel</button>
+      </div>
+      <div class="playbook-body">
+        <article class="playbook-card">
+          <p><strong>${esc(set.title)}</strong> · ${set.questions.length} questions</p>
+          <p class="muted">Community members will be able to practice this set. Publish only questions you wrote or have permission to share.</p>
+          ${canContribute ? `
+            <label class="contrib-optin-row">
+              <input type="checkbox" data-publish-contribute>
+              <span>
+                <strong>Help classmates find practice for this course</strong>
+                <small class="muted">Optional. Send this set and its course details for library review. When a third-party watermark is found, review receives the course details and unmarked topic names.</small>
+              </span>
+            </label>
+          ` : ''}
+          <div class="row-actions" style="margin-top:12px;flex-wrap:wrap">
+            <button type="button" class="primary-btn" data-publish-confirm>Publish Set</button>
+            <span class="muted" data-publish-status role="status"></span>
+          </div>
+        </article>
+      </div>`;
+    const button = dialog.querySelector('[data-publish-confirm]');
+    const closeButton = dialog.querySelector('[data-publish-close]');
+    const optIn = dialog.querySelector('[data-publish-contribute]');
+    const status = dialog.querySelector('[data-publish-status]');
+    let published = false;
+    closeButton.onclick = () => dialog.close();
+    dialog.addEventListener('cancel', (ev) => { if (closeButton.disabled) ev.preventDefault(); });
+    dialog.addEventListener('close', () => dialog.remove());
+    button.onclick = async () => {
+      const contribute = Boolean(optIn?.checked);
+      button.disabled = true;
+      closeButton.disabled = true;
+      if (optIn) optIn.disabled = true;
+      status.textContent = published ? 'Sending to library review…' : 'Publishing…';
+      try {
+        if (!published) {
+          if (received) save(set);
+          await community.shareSet(set);
+          published = true;
+          closeButton.textContent = 'Done';
+          if (received && draft?.id === set.id) {
+            draft = null;
+            render();
+          }
+        }
+        const result = contribute ? await community.submitContribution({
+          kind: 'study_set',
+          school: set.school,
+          code: set.courseCode,
+          courseTitle: set.courseTitle || set.title,
+          title: set.title,
+          language: language === 'auto' || !language ? window.StudyI18n?.getLang?.() || 'en' : language,
+          questions: set.questions,
+          attestedOriginal: true,
+        }) : null;
+        const review = result?.deduplicated ? ' Already in library review.' :
+          result?.topicsOnly ? ' Course topics sent for review.' : result ? ' Set sent for library review.' : '';
+        toast(`Published to Community.${review}`);
+        dialog.close();
+      } catch (err) {
+        const message = err?.message || 'Please try again.';
+        status.textContent = published ? `Published. Library review submission failed. ${message}` : message;
+        if (published) button.textContent = 'Retry Library Submission';
+      } finally {
+        button.disabled = false;
+        closeButton.disabled = false;
+        if (optIn) optIn.disabled = published;
+      }
+    };
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  }
+
   function render() {
     const root = document.getElementById('study-sets-root');
     if (!root) return;
@@ -1003,26 +1061,10 @@ window.StudySets = (() => {
     });
 
     root.querySelectorAll('[data-share-community-set]').forEach((btn) => {
-      btn.onclick = async () => {
+      btn.onclick = () => {
         const id = btn.dataset.shareCommunitySet;
         const target = id === '__draft__' ? draft : sets.find((s) => s.id === id);
-        if (!target) return;
-        btn.dataset.busy = '1';
-        btn.disabled = true;
-        try {
-          if (id === '__draft__') {
-            save(target);
-            draft = null;
-          }
-          await window.StudyCommunity.shareSet(target);
-          toast('Shared to Community Study Sets!');
-          render();
-        } catch (err) {
-          toast(err?.message || 'Could not share to Community right now.');
-        } finally {
-          delete btn.dataset.busy;
-          clockTick();
-        }
+        if (target) openPublishDialog(target, { received: id === '__draft__' });
       };
     });
 

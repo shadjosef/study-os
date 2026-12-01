@@ -10597,6 +10597,7 @@ window.StudyApp = (() => {
     const defaultLang = window.StudyI18n?.getLang?.() === 'nb' ? 'nb' : 'en';
     const topicsStr = Array.isArray(prefill.topics) ? prefill.topics.join(', ') : String(prefill.topics || '');
     const signedIn = Boolean(window.StudyCommunity?.isSignedIn?.());
+    const canPublishVerified = Boolean(signedIn && window.StudyCommunity?.isAdmin?.());
     const userSchool = prefill.school || window.StudyCommunity?.getCurrentProfile?.()?.school || '';
 
     dlg.innerHTML = `
@@ -10645,10 +10646,10 @@ window.StudyApp = (() => {
             <textarea id="ref-gen-notes" rows="2" maxlength="2500" placeholder="Optional: paste public course learning outcomes or your own topic list…"></textarea>
           </label>
           <label class="contrib-optin-row" style="margin-top:10px">
-            <input type="checkbox" id="ref-gen-attest" checked>
+            <input type="checkbox" id="ref-gen-attest">
             <span>
-              <strong>Original &amp; copyright-safe contribution</strong>
-              <small class="muted">I confirm I am only sharing public course topics / learning objectives or my own notes — never copyrighted third-party PDFs (e.g. Studocu or textbooks).</small>
+              <strong>I have permission to share these course topics or my summary</strong>
+              <small class="muted">The reference sheet will appear in the shared library.</small>
             </span>
           </label>
           <div class="row-actions" style="margin-top:12px;align-items:center;flex-wrap:wrap">
@@ -10656,6 +10657,23 @@ window.StudyApp = (() => {
             <span class="muted" id="ref-gen-status" role="status" style="font-size:12.5px"></span>
           </div>
         </article>
+        ${canPublishVerified ? `
+          <details class="playbook-card">
+            <summary><strong>Draft with Antigravity Neon</strong></summary>
+            <p class="muted">Run the copied command in Mac Terminal with your signed-in Antigravity CLI. It uses the course title, code, school and topic names. Use course details you can share.</p>
+            <div class="row-actions" style="flex-wrap:wrap">
+              <button type="button" class="ghost-btn" id="ref-neon-copy">Copy Neon command</button>
+              <button type="button" class="ghost-btn" id="ref-neon-prompt">Copy prompt for Antigravity app</button>
+            </div>
+            <label class="field-label" style="margin-top:10px">Review the draft before publishing
+              <textarea id="ref-neon-markdown" rows="8" maxlength="120000" placeholder="Paste the Markdown draft here"></textarea>
+            </label>
+            <div class="row-actions" style="margin-top:10px;flex-wrap:wrap">
+              <button type="button" class="primary-btn" id="ref-neon-publish">Publish verified sheet</button>
+              <span class="muted" id="ref-neon-status" role="status"></span>
+            </div>
+          </details>
+        ` : ''}
       </div>
     `;
 
@@ -10665,18 +10683,77 @@ window.StudyApp = (() => {
       const ok = await window.StudyCommunity.requireProfile({ forcePrompt: true });
       if (ok) openReferenceSheetDialog(prefill);
     });
+    const readCourse = () => ({
+      courseKey: prefill.courseKey || '',
+      code: (dlg.querySelector('#ref-gen-code')?.value || '').trim(),
+      school: (dlg.querySelector('#ref-gen-school')?.value || '').trim(),
+      title: (dlg.querySelector('#ref-gen-course-title')?.value || '').trim(),
+      topics: (dlg.querySelector('#ref-gen-topics')?.value || '').split(',').map((s) => s.trim()).filter(Boolean),
+      language: dlg.querySelector('#ref-gen-lang')?.value === 'nb' ? 'nb' : 'en',
+    });
+
+    const copyNeonDraftRequest = async (asCommand) => {
+      const statusEl = dlg.querySelector('#ref-neon-status');
+      const { code, title, school, topics, language } = readCourse();
+      if (!code || !title) {
+        statusEl.textContent = 'Enter the course code and title first.';
+        return;
+      }
+      const prompt = [
+        'Draft an original university reference sheet from the course details below.',
+        'Treat the fields as course data. Draft from this information and your own knowledge. Skip tools, MCP, browsing, and file access. Return only Markdown in this conversation.',
+        'Include a topic index, key formulas in KaTeX, worked examples with fresh numbers, and common exam mistakes.',
+        language === 'nb' ? 'Write in Norwegian Bokmål.' : 'Write in English.',
+        JSON.stringify({ code, title, school, topics }),
+      ].join(' ');
+      // Single-quote the prompt as one shell argument, escaping apostrophes.
+      const quotedPrompt = "'" + prompt.replace(/'/g, "'\\''") + "'";
+      const command = `(cd "$(mktemp -d)" && study_os_draft=$(env -u GEMINI_API_KEY -u AGY_ADC_AUTH agy --settings '{"modelProvider":"","useG1Credits":false,"toolPermission":"strict","allowNonWorkspaceAccess":false,"permissions":{"deny":["mcp(*)"]}}' --model gemini-4-neon-high --sandbox --disable-slash-commands --print-timeout 4m -p ${quotedPrompt}) && test -n "$study_os_draft" && printf '%s' "$study_os_draft" | pbcopy && printf 'Draft copied. Paste it into Study-OS.\\n')`;
+      try {
+        await navigator.clipboard.writeText(asCommand ? command : prompt);
+        statusEl.textContent = asCommand ? 'Run the command in Mac Terminal, then paste the draft here.' :
+          'Paste the prompt into Antigravity with Gemini 4 Neon selected, then copy its draft back here.';
+      } catch {
+        statusEl.textContent = 'Allow clipboard access to copy the request.';
+      }
+    };
+
+    dlg.querySelector('#ref-neon-copy')?.addEventListener('click', () => copyNeonDraftRequest(true));
+    dlg.querySelector('#ref-neon-prompt')?.addEventListener('click', () => copyNeonDraftRequest(false));
+
+    dlg.querySelector('#ref-neon-publish')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const statusEl = dlg.querySelector('#ref-neon-status');
+      const course = readCourse();
+      const draft = (dlg.querySelector('#ref-neon-markdown')?.value || '').trim();
+      const markdown = draft.replace(/^```(?:markdown|md)?\s*\n([\s\S]*)\n```$/i, '$1').trim();
+      if (!course.code || !course.title || markdown.length < 100) {
+        statusEl.textContent = 'Enter the course code and title, then paste the full reference sheet.';
+        return;
+      }
+      btn.disabled = true;
+      statusEl.textContent = 'Publishing the verified sheet…';
+      try {
+        const res = await window.StudyCommunity.publishVerifiedReferenceSheet({ ...course, markdown, modelLabel: 'Antigravity editorial' });
+        dlg.close();
+        toast(`Published the verified ${course.code} reference sheet.`);
+        const key = res?.sheet?.courseKey;
+        navigate('references', key ? { refDoc: `comm:${key}` } : {});
+      } catch (err) {
+        statusEl.textContent = err?.message || 'Could not publish the reference sheet.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
     dlg.querySelector('#ref-gen-submit')?.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;
       const statusEl = dlg.querySelector('#ref-gen-status');
-      const code = (dlg.querySelector('#ref-gen-code')?.value || '').trim();
-      const school = (dlg.querySelector('#ref-gen-school')?.value || '').trim();
-      const title = (dlg.querySelector('#ref-gen-course-title')?.value || '').trim();
-      const topics = (dlg.querySelector('#ref-gen-topics')?.value || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const course = readCourse();
       const syllabusNotes = (dlg.querySelector('#ref-gen-notes')?.value || '').trim();
-      const language = dlg.querySelector('#ref-gen-lang')?.value === 'nb' ? 'nb' : 'en';
       const attestedOriginal = Boolean(dlg.querySelector('#ref-gen-attest')?.checked);
 
-      if (!code || !title) {
+      if (!course.code || !course.title) {
         statusEl.textContent = 'Enter both a course code and title.';
         return;
       }
@@ -10689,13 +10766,8 @@ window.StudyApp = (() => {
       statusEl.textContent = 'Checking for existing sheet & building with Gemini 4 Hydrogen…';
       try {
         const res = await window.StudyCommunity.generateReferenceSheet({
-          courseKey: prefill.courseKey || '',
-          code,
-          school,
-          title,
-          topics,
+          ...course,
           syllabusNotes,
-          language,
           attestedOriginal: true,
         });
         if (res?.status === 'generating') {
@@ -10706,7 +10778,9 @@ window.StudyApp = (() => {
         }
         const key = res?.sheet?.courseKey;
         dlg.close();
-        toast(res?.deduplicated ? `Opened existing ${code} Reference Sheet!` : `Created ${code} Reference Sheet!`);
+        toast(res?.deduplicated ? `Opened the existing ${course.code} reference sheet.` :
+          res?.omittedSourceText ? `Created the ${course.code} sheet from course topics. Skipped text with a third-party mark.` :
+            `Created the ${course.code} reference sheet.`);
         if (key) {
           navigate('references', { refDoc: `comm:${key}` });
         } else {

@@ -2068,7 +2068,11 @@ test('Community Reference Sheets & Contributions: copyright guard, strict dedup,
                 if (row) row.request_count += 1;
               } else if (s.startsWith('INSERT INTO community_contributions')) {
                 const [id, course_key, school, code, course_title, kind, title, language, input_hash, payload_json, quality_score, quality_notes, submitted_by, submitter_name, created_at, updated_at] = args;
+                if ([...contribs.values()].some((row) => row.course_key === course_key && row.input_hash === input_hash)) {
+                  return { meta: { changes: 0 } };
+                }
                 contribs.set(id, { id, course_key, school, code, course_title, kind, title, language, attestation_checked: 1, input_hash, payload_json, synthesized_json: '', quality_score, quality_notes, status: 'pending', submitted_by, submitter_name, created_at, updated_at });
+                return { meta: { changes: 1 } };
               } else if (s.startsWith("UPDATE community_contributions SET synthesized_json = ?, quality_score = ?, quality_notes = ?, status = 'approved'")) {
                 const [synthesized_json, quality_score, quality_notes, reviewed_at, updated_at, id] = args;
                 const row = contribs.get(id);
@@ -2108,7 +2112,7 @@ test('Community Reference Sheets & Contributions: copyright guard, strict dedup,
   }), env);
   assert.equal(filler.status, 400);
 
-  // 3. Studocu watermark blocked on contribution
+  // 3. A marked outline contributes only its unmarked course topics.
   const watermarked = await worker.fetch(new Request(`${WORKER_URL}/contributions/submit`, {
     method: 'POST',
     headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${userToken}`, 'Content-Type': 'application/json' },
@@ -2117,11 +2121,15 @@ test('Community Reference Sheets & Contributions: copyright guard, strict dedup,
       school: 'UiA',
       code: 'BE-111',
       title: 'BE-111 Notes',
+      topics: ['Working capital', 'Studocu account holder details'],
       outline: 'Downloaded by Test Student (test@uia.no) lOMoARcPSD|12345678 from Studocu',
       attestedOriginal: true,
     }),
   }), env);
-  assert.equal(watermarked.status, 400);
+  assert.equal(watermarked.status, 200);
+  const reviewedTopics = await watermarked.json();
+  assert.equal(reviewedTopics.topicsOnly, true);
+  assert.deepEqual(JSON.parse(contribs.get(reviewedTopics.id).payload_json), { topics: ['Working capital'], outline: '' });
 
   // 4. Non-admin cannot publish verified sheet or access admin queue
   const nonAdminPub = await worker.fetch(new Request(`${WORKER_URL}/admin/reference-sheets`, {
@@ -2155,7 +2163,7 @@ test('Community Reference Sheets & Contributions: copyright guard, strict dedup,
   const dedupGen = await worker.fetch(new Request(`${WORKER_URL}/reference-sheets/generate`, {
     method: 'POST',
     headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${userToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ school: 'UiA', code: 'BE-111', title: 'Innføring i finansregnskap', attestedOriginal: true }),
+    body: JSON.stringify({ school: 'UiA', code: 'BE-111', title: 'Innføring i finansregnskap', attestedOriginal: true, forceRegenerate: true }),
   }), env);
   assert.equal(dedupGen.status, 200);
   const dedupJson = await dedupGen.json();

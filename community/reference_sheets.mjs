@@ -1,12 +1,9 @@
 // Deduplicated Community Reference Sheets & Opt-In Original Synthetic Study Set Pipeline.
-// Legal & copyright safety:
-// - Requires explicit user attestation (`attestedOriginal === true`) confirming submissions contain
-//   ONLY the user's own original notes/questions or public course syllabus/topic headings.
-// - Rejects known third-party document dumps/watermarks (Studocu, CourseHero, Chegg, publisher PDFs).
+// The public library takes original study sets and course topics. When a draft has
+// a known third-party mark, review receives only clean topic labels.
 // - Strictly deduplicates reference sheets by canonical `course_key` (PRIMARY KEY) and contributions
 //   by `(course_key, input_hash)` so concurrent or repeated requests never create duplicates.
-// - Admin review & Gemini 4 Hydrogen synthesis produces 100% original synthetic practice questions
-//   with automated schema validation before publication to the shared community library.
+// - Admin review and Gemini synthesis produce original practice questions for the library.
 
 import { callGemini } from './ai.mjs';
 import { isNonCourseShell, cleanDisplayCourseTitle } from './courses.mjs';
@@ -71,7 +68,6 @@ export function validateSyntheticQuestions(rawList) {
     const promptMarkdown = String(raw.promptMarkdown || raw.prompt || '').trim().slice(0, 1400);
     const solutionMarkdown = String(raw.solutionMarkdown || raw.solution || '').trim().slice(0, 2200);
     if (promptMarkdown.length < 15 || solutionMarkdown.length < 15) continue;
-    if (hasThirdPartyWatermark(promptMarkdown) || hasThirdPartyWatermark(solutionMarkdown)) continue;
 
     const rawOptions = Array.isArray(raw.options)
       ? raw.options.slice(0, 5).map((o) => String(o || '').trim().slice(0, 260)).filter(Boolean)
@@ -98,7 +94,7 @@ export function validateSyntheticQuestions(rawList) {
       : [];
 
     const diff = [1, 2, 3].includes(Number(raw.difficulty)) ? Number(raw.difficulty) : 2;
-    out.push({
+    const question = {
       title: String(raw.title || `Practice Question ${out.length + 1}`).trim().slice(0, 110),
       kind: isMcq ? 'mcq' : wfFields.length ? 'calculation' : (raw.kind === 'calculation' ? 'calculation' : 'written'),
       difficulty: diff,
@@ -110,7 +106,8 @@ export function validateSyntheticQuestions(rawList) {
       hint: String(raw.hint || '').trim().slice(0, 360),
       solutionMarkdown,
       origin: 'synthetic_drill',
-    });
+    };
+    if (!hasThirdPartyWatermark(JSON.stringify(question))) out.push(question);
   }
   return out;
 }
@@ -204,7 +201,10 @@ async function generateReferenceSheetMarkdown(env, { code, school, title, topics
   if (md.length < 300) {
     throw new Error('Generated reference sheet was too short. Please try again.');
   }
-  return { markdown: md.slice(0, 65_000), modelLabel: result.modelLabel || 'Gemini 4 Hydrogen' };
+  if (hasThirdPartyWatermark(md)) {
+    throw new Error('The generated sheet included a third-party watermark. Please try again with a topic list.');
+  }
+  return { markdown: md.slice(0, 65_000), modelLabel: result.modelLabel };
 }
 
 async function synthesizeOriginalQuestions(env, { code, school, title, language, sourceSummary }) {
@@ -234,7 +234,7 @@ async function synthesizeOriginalQuestions(env, { code, school, title, language,
   if (questions.length < 3) {
     throw new Error('Synthesis produced too few valid questions — retry or edit outline.');
   }
-  return { questions, modelLabel: result.modelLabel || 'Gemini 4 Hydrogen' };
+  return { questions, modelLabel: result.modelLabel };
 }
 
 export async function handlePublicReferenceSheets({ path, request, db, reply }) {
@@ -309,7 +309,7 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
   // 1. Deduplicated On-Demand Reference Sheet Generation
   if (path === '/reference-sheets/generate' && request.method === 'POST') {
     if (data?.attestedOriginal !== true) {
-      return reply({ error: 'Please confirm the checkbox that you are only submitting public course topics or your own notes (no copyrighted third-party PDFs).' }, 400);
+      return reply({ error: 'Confirm you can share the course topics or summary you entered.' }, 400);
     }
     const rawCode = String(data.code || '').trim();
     const school = String(data.school || me.school || '').trim().slice(0, 64);
@@ -321,12 +321,15 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
     if (!code || !courseKey || title.length < 3 || isNonCourseShell(code, title)) {
       return reply({ error: 'Please provide a real course code and title (degree program shells are not supported).' }, 400);
     }
-    const syllabusNotes = String(data.syllabusNotes || '').trim().slice(0, 2600);
-    if (hasThirdPartyWatermark(title) || hasThirdPartyWatermark(syllabusNotes)) {
-      return reply({ error: 'Third-party copyrighted documents (e.g. Studocu / textbook dumps) cannot be used. Share only public course topics or your own summary.' }, 400);
+    if (hasThirdPartyWatermark(title) || hasThirdPartyWatermark(school)) {
+      return reply({ error: 'Enter the course title and school in their own fields. Source credits can stay in your private copy.' }, 400);
     }
+    const notes = String(data.syllabusNotes || '').trim();
+    const syllabusNotes = hasThirdPartyWatermark(notes) ? '' : notes.slice(0, 2600);
     const language = data.language === 'nb' || data.language === 'no' ? 'nb' : 'en';
-    const topics = cleanTopicsList(data.topics);
+    const submittedTopics = cleanTopicsList(data.topics);
+    const topics = submittedTopics.filter((topic) => !hasThirdPartyWatermark(topic));
+    const omittedSourceText = (Boolean(notes) && !syllabusNotes) || topics.length !== submittedTopics.length;
 
     // Check existing sheet first — STRICT ZERO-DUPLICATE GUARANTEE!
     const existing = await db.prepare(`
@@ -335,7 +338,7 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
       WHERE course_key = ?
     `).bind(courseKey).first();
 
-    if (existing && (existing.status === 'ready' || existing.status === 'verified') && !data.forceRegenerate) {
+    if (existing?.status === 'verified' || (existing?.status === 'ready' && !(isAdmin && data.forceRegenerate))) {
       await db.prepare('UPDATE community_reference_sheets SET request_count = request_count + 1 WHERE course_key = ?')
         .bind(courseKey).run().catch(() => {});
       return reply({
@@ -371,12 +374,12 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
     if (!finalTopics.length) {
       const cc = await db.prepare('SELECT topics_json FROM community_courses WHERE course_key = ?').bind(courseKey).first().catch(() => null);
       if (cc?.topics_json) {
-        try { finalTopics = cleanTopicsList(JSON.parse(cc.topics_json)); } catch {}
+        try { finalTopics = cleanTopicsList(JSON.parse(cc.topics_json)).filter((topic) => !hasThirdPartyWatermark(topic)); } catch {}
       }
     }
 
     // Claim generation lock atomically
-    await db.prepare(`
+    const claim = await db.prepare(`
       INSERT INTO community_reference_sheets
         (course_key, school, code, title, language, markdown, topics_json, topic_count, status, model_label, source_attestation, requested_by, request_count, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, '', ?, ?, 'generating', '', 'syllabus_outline', ?, 1, ?, ?)
@@ -389,9 +392,20 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
         topic_count = CASE WHEN excluded.topic_count > 0 THEN excluded.topic_count ELSE community_reference_sheets.topic_count END,
         request_count = community_reference_sheets.request_count + 1,
         updated_at = excluded.updated_at
+      WHERE community_reference_sheets.status = 'failed'
+        OR (community_reference_sheets.status = 'generating' AND community_reference_sheets.updated_at <= ?)
+        OR (community_reference_sheets.status = 'ready' AND ?)
     `).bind(
-      courseKey, school, code, title, language, JSON.stringify(finalTopics), finalTopics.length, me.id, now, now
+      courseKey, school, code, title, language, JSON.stringify(finalTopics), finalTopics.length, me.id, now, now,
+      now - GENERATING_LOCK_MS, isAdmin && data.forceRegenerate ? 1 : 0
     ).run();
+    if (!claim.meta.changes) {
+      const current = await db.prepare('SELECT * FROM community_reference_sheets WHERE course_key = ?').bind(courseKey).first();
+      if (current?.status === 'ready' || current?.status === 'verified') {
+        return reply({ ok: true, deduplicated: true, sheet: serializeSheetRow(current, true) });
+      }
+      return reply({ ok: true, status: 'generating', deduplicated: true, courseKey }, 202);
+    }
 
     try {
       const generated = await generateReferenceSheetMarkdown(env, {
@@ -406,8 +420,8 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
       await db.prepare(`
         UPDATE community_reference_sheets
         SET markdown = ?, status = 'ready', model_label = ?, updated_at = ?
-        WHERE course_key = ?
-      `).bind(generated.markdown, generated.modelLabel, doneAt, courseKey).run();
+        WHERE course_key = ? AND status = 'generating' AND updated_at = ?
+      `).bind(generated.markdown, generated.modelLabel, doneAt, courseKey, now).run();
 
       const fresh = await db.prepare(`
         SELECT course_key, school, code, title, language, markdown, topics_json, topic_count, status, model_label, request_count, created_at, updated_at
@@ -415,10 +429,12 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
         WHERE course_key = ?
       `).bind(courseKey).first();
 
-      return reply({ ok: true, deduplicated: false, sheet: serializeSheetRow(fresh, true) });
+      return reply({ ok: true, deduplicated: false, omittedSourceText, sheet: serializeSheetRow(fresh, true) });
     } catch (err) {
-      await db.prepare(`UPDATE community_reference_sheets SET status = 'failed', updated_at = ? WHERE course_key = ?`)
-        .bind(Date.now(), courseKey).run().catch(() => {});
+      await db.prepare(`
+        UPDATE community_reference_sheets SET status = 'failed', updated_at = ?
+        WHERE course_key = ? AND status = 'generating' AND updated_at = ?
+      `).bind(Date.now(), courseKey, now).run().catch(() => {});
       return reply({ error: err?.message || 'Could not generate reference sheet right now. Please try again.' }, 502);
     }
   }
@@ -426,71 +442,79 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
   // 2. Opt-in 1-Checkbox Community Study Set / Topic Outline Contribution (Review Queue)
   if (path === '/contributions/submit' && request.method === 'POST') {
     if (data?.attestedOriginal !== true) {
-      return reply({ error: 'Check the confirmation box to confirm you only share original notes/questions or public syllabus topics (never third-party copyrighted PDFs).' }, 400);
+      return reply({ error: 'Confirm you can share the study set or course topics you’re contributing.' }, 400);
     }
-    const kind = data.kind === 'syllabus_outline' ? 'syllabus_outline' : 'study_set';
+    let kind = data.kind === 'syllabus_outline' ? 'syllabus_outline' : 'study_set';
     const rawCode = String(data.code || data.courseCode || '').trim();
     const school = String(data.school || me.school || '').trim().slice(0, 64);
     const courseTitle = cleanDisplayCourseTitle(String(data.courseTitle || data.title || '').trim(), rawCode).slice(0, 140);
     const code = normalizeCourseCode(rawCode);
     const courseKey = buildCanonicalCourseKey(data.courseKey, school, code);
-    const title = String(data.title || courseTitle || code).trim().slice(0, 140);
+    let title = String(data.title || courseTitle || code).trim().slice(0, 140);
     const language = data.language === 'nb' || data.language === 'no' ? 'nb' : 'en';
 
     if (!code || !courseKey || title.length < 3 || isNonCourseShell(code, courseTitle || title)) {
       return reply({ error: 'Enter a valid course code and title before contributing to the community library.' }, 400);
     }
+    if (hasThirdPartyWatermark(courseTitle) || hasThirdPartyWatermark(school)) {
+      return reply({ error: 'Use the course’s own title and school to contribute its topics.' }, 400);
+    }
 
     let payload = {};
     let hashBasis = '';
-    if (kind === 'study_set') {
-      const qs = validateSyntheticQuestions(data.questions);
+    const rawQuestions = Array.isArray(data.questions) ? data.questions.slice(0, 24) : [];
+    const rawOutline = String(data.outline || data.syllabusNotes || '').trim();
+    const topicsOnly = hasThirdPartyWatermark(title) || (kind === 'study_set'
+      ? hasThirdPartyWatermark(JSON.stringify(rawQuestions))
+      : hasThirdPartyWatermark(rawOutline) || cleanTopicsList(data.topics).some(hasThirdPartyWatermark));
+    if (kind === 'study_set' && !topicsOnly) {
+      const qs = validateSyntheticQuestions(rawQuestions);
       if (qs.length < 2) {
-        return reply({ error: 'Study set needs at least 2 complete, watermark-free questions with solutions to enter the review queue.' }, 400);
-      }
-      const combinedText = `${title} ${qs.map((q) => `${q.promptMarkdown} ${q.solutionMarkdown}`).join(' ')}`;
-      if (hasThirdPartyWatermark(combinedText)) {
-        return reply({ error: 'Blocked: detected third-party watermark/copyrighted source text. Only original study sets or syllabus outlines can be contributed.' }, 400);
+        return reply({ error: 'Add at least 2 complete questions with solutions to enter the review queue.' }, 400);
       }
       payload = { questions: qs };
       hashBasis = qs.map((q) => q.promptMarkdown.toLowerCase().replace(/\s+/g, ' ').slice(0, 120)).sort().join('|');
     } else {
-      const topics = cleanTopicsList(data.topics);
-      const outline = String(data.outline || data.syllabusNotes || '').trim().slice(0, 5000);
-      if (!topics.length && outline.length < 30) {
-        return reply({ error: 'Add a topic list or short syllabus outline (at least 30 characters).' }, 400);
+      const topics = cleanTopicsList(kind === 'study_set' ? rawQuestions.map((q) => q?.topic) : data.topics)
+        .filter((topic) => !hasThirdPartyWatermark(topic));
+      const outline = topicsOnly ? '' : rawOutline.slice(0, 5000);
+      if (topicsOnly) {
+        kind = 'syllabus_outline';
+        title = `${courseTitle || code} · Course Topics`.slice(0, 140);
       }
-      if (hasThirdPartyWatermark(`${title} ${topics.join(' ')} ${outline}`)) {
-        return reply({ error: 'Blocked: detected third-party watermark/copyrighted source text. Share only public course topics or your own summary.' }, 400);
+      if (!topics.length && outline.length < 30) {
+        return reply({ error: topicsOnly
+          ? 'Add course topic names to contribute a topic outline from this draft.'
+          : 'Add a topic list or short syllabus outline (at least 30 characters).' }, 400);
       }
       payload = { topics, outline };
       hashBasis = `${topics.join('|').toLowerCase()}::${outline.toLowerCase().replace(/\s+/g, ' ').slice(0, 600)}`;
     }
 
     const inputHash = await digest(`${courseKey}:${kind}:${hashBasis}`);
-    const dup = await db.prepare('SELECT id, status FROM community_contributions WHERE course_key = ? AND input_hash = ?')
-      .bind(courseKey, inputHash).first();
-    if (dup) {
-      return reply({
-        ok: true,
-        deduplicated: true,
-        id: dup.id,
-        status: dup.status,
-        message: 'Already in the Study-OS community review queue (no duplicate created).',
-      });
-    }
-
     const id = `cc_${crypto.randomUUID().replace(/-/g, '').slice(0, 18)}`;
     const preScore = kind === 'study_set' ? scoreSyntheticQuality(payload.questions) : { score: 0, notes: 'Awaiting AI synthesis & admin review' };
 
-    await db.prepare(`
+    const inserted = await db.prepare(`
       INSERT INTO community_contributions
         (id, course_key, school, code, course_title, kind, title, language, attestation_checked, input_hash, payload_json, synthesized_json, quality_score, quality_notes, status, submitted_by, submitter_name, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, '', ?, ?, 'pending', ?, ?, ?, ?)
+      ON CONFLICT(course_key, input_hash) DO NOTHING
     `).bind(
       id, courseKey, school, code, courseTitle, kind, title, language, inputHash,
       JSON.stringify(payload), preScore.score, preScore.notes, me.id, me.nickname || 'Student', now, now
     ).run();
+    if (!inserted.meta.changes) {
+      const existing = await db.prepare('SELECT id, status FROM community_contributions WHERE course_key = ? AND input_hash = ?')
+        .bind(courseKey, inputHash).first();
+      return reply({
+        ok: true,
+        deduplicated: true,
+        id: existing.id,
+        status: existing.status,
+        topicsOnly,
+      });
+    }
 
     return reply({
       ok: true,
@@ -498,7 +522,8 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
       id,
       courseKey,
       status: 'pending',
-      message: 'Submitted to the Study-OS Quality & Originality Queue — once reviewed and synthesized into original practice sets, it will appear for everyone!',
+      topicsOnly,
+      message: topicsOnly ? 'Course topics sent for review.' : 'Study set sent for review.',
     });
   }
 
@@ -615,10 +640,12 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
 
       if (action === 'approve') {
         let questions = [];
+        let modelLabel = 'Study-OS Approved';
         try {
           const syn = row.synthesized_json ? JSON.parse(row.synthesized_json) : null;
           const pay = row.payload_json ? JSON.parse(row.payload_json) : null;
           questions = validateSyntheticQuestions(Array.isArray(data.questions) ? data.questions : (syn?.questions || pay?.questions || []));
+          if (!Array.isArray(data.questions) && syn?.questions?.length && syn.modelLabel) modelLabel = syn.modelLabel;
         } catch {}
         if (questions.length < 2) {
           return reply({ error: 'Cannot approve: run synthesize first or provide at least 2 validated original questions.' }, 400);
@@ -629,7 +656,7 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
           SET synthesized_json = ?, quality_score = ?, quality_notes = ?, status = 'approved', reviewed_at = ?, updated_at = ?
           WHERE id = ?
         `).bind(
-          JSON.stringify({ questions, modelLabel: 'Study-OS Approved' }),
+          JSON.stringify({ questions, modelLabel }),
           evalRes.score,
           evalRes.notes,
           now,
