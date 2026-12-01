@@ -525,7 +525,11 @@ window.StudyExamRecall = (() => {
     if (!bar || !isCampaignActive()) return;
     let dismissed = false;
     try { dismissed = localStorage.getItem(BANNER_DISMISSED_KEY) === '1'; } catch {}
-    if (!dismissed) bar.hidden = false;
+    if (!dismissed) {
+      bar.hidden = false;
+      const tourBar = document.getElementById('first-visit-tour-bar');
+      if (tourBar) tourBar.hidden = true;
+    }
     bar.querySelector('#er-banner-open')?.addEventListener('click', () => open({ tab: 'board' }));
     bar.querySelector('#er-banner-sol')?.addEventListener('click', () => open({ tab: 'solutions' }));
     bar.querySelector('#er-banner-dismiss')?.addEventListener('click', () => {

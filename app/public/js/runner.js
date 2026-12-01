@@ -3880,7 +3880,7 @@ window.StudyRunner = (() => {
              ${swapPlaylistItemHtml}
              <button type="button" class="runner-menu-item" id="btn-share-run-item"><span>Share / Study together</span></button>
              <button type="button" class="runner-menu-item" id="btn-copy-for-ai"><span>Copy for Adamlite</span></button>
-             <button type="button" class="runner-menu-item" id="btn-open-tutor"><span>Desktop MCP Tutor</span></button>
+             ${window.StudyApp?.isStaticMode?.() ? '' : '<button type="button" class="runner-menu-item" id="btn-open-tutor"><span>Desktop MCP Tutor</span></button>'}
              ${instantMcqToggleHtml}
              ${wfAutoCheckToggleHtml}
              ${mathParToggleHtml}

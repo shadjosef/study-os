@@ -2642,6 +2642,28 @@ window.StudyApp = (() => {
       if (modeBadge) modeBadge.textContent = isStaticWeb ? (communityOn ? 'Sign in' : 'Web') : (communityOn ? 'Desktop · Sign in' : 'Desktop');
     }
 
+    const syncNudgeToggle = document.getElementById('settings-sync-nudge-toggle');
+    if (syncNudgeToggle) {
+      let enabled = true;
+      try { enabled = localStorage.getItem(SYNC_NUDGE_PREF_KEY) !== 'off'; } catch {}
+      syncNudgeToggle.checked = enabled;
+      if (!syncNudgeToggle.dataset.bound) {
+        syncNudgeToggle.dataset.bound = '1';
+        syncNudgeToggle.addEventListener('change', () => {
+          try {
+            if (syncNudgeToggle.checked) {
+              localStorage.removeItem(SYNC_NUDGE_PREF_KEY);
+              localStorage.removeItem(SYNC_NUDGE_SNOOZE_KEY);
+              syncNudgePollDone = false;
+              maybeShowTopRightSyncNudge(true);
+            } else {
+              dismissSyncNudge(true);
+            }
+          } catch {}
+        });
+      }
+    }
+
     const profileChevron = document.getElementById('settings-profile-chevron');
     if (profileChevron) profileChevron.hidden = !communityOn;
     const profileCard = document.getElementById('settings-profile-card');
@@ -9821,7 +9843,7 @@ window.StudyApp = (() => {
           </div>` : ''}
 
         <details class="sch-more-details">
-          <summary>More options · Timetable .ics, rhythm, weights &amp; external LLM</summary>
+          <summary>More options · Calendar .ics, study blocks &amp; weights</summary>
           <div class="sch-more-body">
             <div class="sch-more-col">
               <h4>Timetable &amp; calendar import</h4>
@@ -9882,7 +9904,7 @@ window.StudyApp = (() => {
             </div>
 
             <div class="sch-more-col sch-more-full">
-              <h4>External LLM (ChatGPT, Claude, Ollama)</h4>
+              <h4>Import from ChatGPT or Claude</h4>
               <div class="row-actions" style="flex-wrap:wrap;gap:8px;margin-bottom:8px">
                 <button type="button" class="ghost-btn" id="btn-copy-llm-prompt">Copy schedule prompt</button>
                 <button type="button" class="primary-btn" id="btn-apply-llm-sched">Apply pasted JSON / .ics →</button>
@@ -10838,7 +10860,11 @@ window.StudyApp = (() => {
                 </div>
               </div>
               <h3 class="course-card-title" style="cursor:default">${esc(course.title)}</h3>
-              <p class="muted course-contrib-meta">${contrib} student${contrib === 1 ? '' : 's'} synced${topics.length ? ` · ${topics.length} module${topics.length === 1 ? '' : 's'}` : ''}</p>
+              <p class="muted course-contrib-meta">
+                ${contrib} student${contrib === 1 ? '' : 's'} synced${topics.length ? ` · ${topics.length} module${topics.length === 1 ? '' : 's'}` : ''}
+                ${/^[1-9][0-9]{0,19}$/.test(course.canvasId || '') && origin ? ` · <a target="_blank" rel="noopener" href="${esc(origin)}/courses/${course.canvasId}">Canvas ↗</a>` : ''}
+                ${/^[1-9][0-9]{0,19}$/.test(course.edCourseId || '') ? ` · <a target="_blank" rel="noopener" href="https://${edHost}/courses/${course.edCourseId}">Ed ↗</a>` : ''}
+              </p>
               ${topicsHtml}
             </div>
             <div class="course-actions">
@@ -10846,8 +10872,6 @@ window.StudyApp = (() => {
               <button type="button" class="${practiceBtnHtml ? 'ghost-btn' : 'primary-btn'}" data-comm-gen="${idx}">${practiceBtnHtml ? '+ New Set' : 'Build Study Set'}</button>
               ${refSheetBtnHtml}
               <button type="button" class="ghost-btn" data-comm-ai="${idx}">Ask Adamlite</button>
-              ${/^[1-9][0-9]{0,19}$/.test(course.canvasId || '') && origin ? `<a class="ghost-btn" target="_blank" rel="noopener" href="${esc(origin)}/courses/${course.canvasId}">Canvas ↗</a>` : ''}
-              ${/^[1-9][0-9]{0,19}$/.test(course.edCourseId || '') ? `<a class="ghost-btn" target="_blank" rel="noopener" href="https://${edHost}/courses/${course.edCourseId}">Ed ↗</a>` : ''}
             </div>
           </article>`;
         }).join('');

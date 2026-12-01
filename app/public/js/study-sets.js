@@ -485,7 +485,7 @@ window.StudySets = (() => {
           <div>
             <span class="eyebrow">Custom Study Sets · Any School &amp; Course</span>
             <h2 id="ai-set-modal-title" style="margin:2px 0 4px">Study Set Studio</h2>
-            <p class="muted" style="margin:0;font-size:13px">Build exam-grade MCQ &amp; written sets with <b>Gemini 4 Hydrogen</b>, an external LLM, or quick cards — and run them right inside Study-OS.</p>
+            <p class="muted" style="margin:0;font-size:13px">Build practice MCQs, written questions, or quick flashcards with built-in AI or ChatGPT / Claude — and study them right inside Study-OS.</p>
           </div>
           <button type="button" class="ios-done-btn" id="ai-set-done">Done</button>
         </div>
@@ -497,7 +497,7 @@ window.StudySets = (() => {
                 ${state.createdSet.modelLabel ? `<span class="badge">${esc(state.createdSet.modelLabel)}</span>` : ''}
               </div>
               <h3 style="margin:0 0 6px;font-size:17px">${esc(state.createdSet.title)}</h3>
-              <p class="muted" style="margin:0 0 12px;font-size:13px">Saved to <b>My Study Sets</b>${signedIn ? ' and synced to your account' : ''}. Launch in the full Study-OS Runner with hints, worked solutions, KaTeX math &amp; pace timer.</p>
+              <p class="muted" style="margin:0 0 12px;font-size:13px">Saved to <b>My Study Sets</b>${signedIn ? ' and synced to your account' : ''}. Launch in the full Study-OS Runner with hints, worked solutions, math rendering &amp; pace timer.</p>
               <div class="row-actions" style="flex-wrap:wrap">
                 <button type="button" class="primary-btn" id="ai-set-launch-now">Start Practicing Now →</button>
                 <button type="button" class="ghost-btn" id="ai-set-copy-share">Copy Share Link</button>
@@ -506,8 +506,8 @@ window.StudySets = (() => {
             </article>
           ` : `
             <div class="ios-segmented ai-set-tabs" role="tablist" aria-label="Study set creation method">
-              <button type="button" role="tab" class="${state.tab === 'gemini' ? 'active' : ''}" data-set-tab="gemini" aria-selected="${state.tab === 'gemini'}">Gemini 4 Hydrogen</button>
-              <button type="button" role="tab" class="${state.tab === 'byo' ? 'active' : ''}" data-set-tab="byo" aria-selected="${state.tab === 'byo'}">External LLM</button>
+              <button type="button" role="tab" class="${state.tab === 'gemini' ? 'active' : ''}" data-set-tab="gemini" aria-selected="${state.tab === 'gemini'}">Built-in AI</button>
+              <button type="button" role="tab" class="${state.tab === 'byo' ? 'active' : ''}" data-set-tab="byo" aria-selected="${state.tab === 'byo'}">ChatGPT / Claude</button>
               <button type="button" role="tab" class="${state.tab === 'manual' ? 'active' : ''}" data-set-tab="manual" aria-selected="${state.tab === 'manual'}">Quick Cards</button>
             </div>
 
@@ -609,7 +609,6 @@ window.StudySets = (() => {
                 <div class="row-actions" style="margin-top:10px;flex-wrap:wrap">
                   <button type="button" class="primary-btn" id="byo-import-launch">Import &amp; Practice →</button>
                   <button type="button" class="ghost-btn" id="byo-import-save">Save to My Sets</button>
-                  <a class="ghost-btn" href="https://github.com/shadjosef/study-os/blob/main/docs/study-sets-mcp.md" target="_blank" rel="noopener">MCP Link Setup ↗</a>
                 </div>
                 <p class="muted" id="ai-set-status" role="status" style="margin:8px 0 0;font-size:12.5px">${esc(state.statusMsg)}</p>
               </article>
@@ -617,7 +616,7 @@ window.StudySets = (() => {
 
             ${state.tab === 'manual' ? `
               <article class="playbook-card">
-                <p class="muted" style="margin:0 0 10px;font-size:13px">Write one card per line using <code>Question :: Answer</code>. Cards launch directly in the Study-OS Runner with active-recall timer &amp; FSRS tracking.</p>
+                <p class="muted" style="margin:0 0 10px;font-size:13px">Write one card per line using <code>Question :: Answer</code>. Cards launch directly in Study-OS with spaced repetition.</p>
                 <div class="ai-set-grid-2">
                   <label class="field-label">Course code <small class="muted">(optional)</small>
                     <input type="text" id="man-code" maxlength="32" value="${esc(state.courseCode)}" placeholder="e.g. ORG101">
