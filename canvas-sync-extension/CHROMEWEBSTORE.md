@@ -11,25 +11,27 @@ Study-OS Sync
 One-click & auto-sync for Canvas LMS, BI Portal, TimeEdit/TP timetables, Ed Discussion & opt-in local focus stats.
 
 **Detailed Description** [REQUIRED]
-Study-OS Sync connects your signed-in university Canvas LMS (across all 21 Norwegian universities & colleges plus any Instructure Canvas school), BI Portal, TimeEdit or TP class timetable, and Ed Discussion tabs directly to your Study-OS dashboard in one click.
+<!-- NOTE: Never include a comma-separated list of university names/acronyms in the CWS Description — Chrome Web Store flags acronym lists as Keyword Spam (Yellow Argon). -->
+Study-OS Sync connects your already signed-in university Canvas LMS, BI Student Portal, TimeEdit or TP class timetable, and Ed Discussion tabs directly to your Study-OS dashboard in one click.
 
 Key Features
-One-click sync across all 21 Norwegian universities and colleges (BI, NTNU, UiO, UiB, UiA, NHH, OsloMet, UiT, NMBU, UiS, USN, HVL, Kristiania, Nord, INN, HiØ, MF, VID, AHO, NIH, KHiO) and any Instructure Canvas school, plus BI Portal, TimeEdit and Norwegian TP timetables, and Ed Discussion.
-Automatic background refreshes whenever you open your signed-in school tabs (Canvas, BI Portal, and Ed every 12 hours; timetables every 3 days), with a one-click toggle to pause auto-sync anytime.
-Legal official exam & syllabus link discovery: extracts only official university links to course syllabi and past-exam archive pages without ever downloading, scraping, or re-hosting copyrighted exam PDFs.
-Direct in-browser Canvas PDF viewing inside Study-OS: opens your lecture slides using your own signed-in browser session so copyrighted course files never touch external servers.
-Opt-in on-device browser focus stats: when explicitly enabled by you, tallies daily Study vs. Distraction vs. Other category minutes locally on your device without storing URLs, page titles, or browsing history.
-Toggleable community course catalog sharing (can be switched off anytime in one click) that contributes non-personal course codes, module headings, and official university exam/syllabus URLs while keeping your personal deadlines, campus events, and timetable strictly private.
+• Multi-university Canvas sync: works across Norwegian universities and colleges as well as any Instructure Canvas institution, syncing your enrolled courses, module topics, and assignment deadlines.
+• Timetable & discussion sync: imports class schedules from TimeEdit and Norwegian TP timetables, plus course categories from Ed Discussion and BI Student Portal.
+• Automatic background refresh: stays up to date whenever you open your signed-in school tabs (Canvas, BI Portal, and Ed every 12 hours; timetables every 3 days), with a one-click pause toggle anytime.
+• Official syllabus & exam archive links: links directly to official university course pages and past-exam portals without downloading or re-hosting copyrighted exam PDFs.
+• Local in-browser PDF viewing: opens your Canvas lecture slides using your existing browser session so copyrighted course files never leave your device.
+• Opt-in on-device focus stats: when explicitly enabled in the popup, tracks daily Study, Distraction, and Other category totals locally without storing URLs, page titles, or browsing history.
+• Optional community course catalog: you can toggle off sharing non-personal course codes and module headings anytime; your personal deadlines, events, and timetable always stay private.
 
 How to Use It
 1. Sign in at studyos.no, open Sync Canvas, and click Connect extension.
-2. Open your signed-in Canvas, BI Portal, TimeEdit/TP, or Ed Discussion tab and click Sync — your courses, module topics, official exam links, deadlines, and lecture schedule appear in Study-OS.
+2. Open your signed-in Canvas, BI Portal, TimeEdit/TP, or Ed Discussion tab and click Sync in the extension popup.
 
 Privacy & Security
-Study-OS Sync works strictly through your existing signed-in browser tabs and never asks for your school username, password, or Feide login. Your Canvas session cookies and Ed Discussion session tokens are never stored or transmitted to Study-OS servers, Canvas PDF files stay strictly on your own device, and opt-in focus categories store only daily numeric totals locally.
+Study-OS Sync runs strictly through your existing signed-in browser tabs and never asks for your school username, password, or Feide login. Canvas cookies and Ed Discussion session tokens are never stored or sent to Study-OS servers, course PDFs stay local on your device, and opt-in focus stats store only daily numeric totals locally.
 
 Support
-Questions, school requests, or bug reports: visit https://studyos.no or contact the developer email listed below.
+Visit https://studyos.no for help, school requests, or bug reports.
 
 **Category** [REQUIRED]
 Productivity
