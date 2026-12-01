@@ -59,7 +59,7 @@ window.StudyJournal = (() => {
 
   const esc = (s) => window.StudyUI?.escapeHtml ? window.StudyUI.escapeHtml(s) : String(s ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const toast = (m) => window.StudyUI?.toast?.(m);
+  const toast = (m, ms) => window.StudyUI?.toast?.(m, ms);
 
   function todayOsloKey() {
     try {
@@ -468,9 +468,86 @@ window.StudyJournal = (() => {
     return { text: String(res.text || '').trim(), model: String(res.model || '') };
   }
 
+  let micAlertState = null;
+
+  function renderMicAlert() {
+    const box = document.getElementById('journal-mic-alert');
+    if (!box) return;
+    if (!micAlertState) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    const alertSvg = window.StudyUI?.icon?.('alert', { size: 15, cls: 'j-mic-alert-ico' }) || '';
+    const closeSvg = window.StudyUI?.icon?.('x', { size: 13 }) || '×';
+    box.hidden = false;
+    box.innerHTML = `
+      <div class="j-mic-alert-main">
+        ${alertSvg}
+        <div class="j-mic-alert-copy">
+          <strong>${esc(micAlertState.title)}</strong>
+          <span>${esc(micAlertState.detail)}</span>
+        </div>
+      </div>
+      <div class="j-mic-alert-actions">
+        <button type="button" class="mini-tool-btn" id="j-mic-retry-btn">Retry mic</button>
+        <button type="button" class="mini-tool-btn" id="j-mic-dismiss-btn" aria-label="Dismiss">${closeSvg}</button>
+      </div>
+    `;
+    document.getElementById('j-mic-retry-btn')?.addEventListener('click', () => startVoiceRecording());
+    document.getElementById('j-mic-dismiss-btn')?.addEventListener('click', () => {
+      micAlertState = null;
+      renderMicAlert();
+    });
+  }
+
+  async function describeMicError(err) {
+    const name = String(err?.name || '');
+    const isMac = /Mac/i.test(navigator.platform || navigator.userAgent || '');
+    const hostLabel = location.host || 'studyos.no';
+    let permState = '';
+    try {
+      const p = await navigator.permissions?.query?.({ name: 'microphone' });
+      permState = String(p?.state || '');
+    } catch { /* Safari / unsupported */ }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      return {
+        title: 'No microphone detected',
+        detail: 'Connect or select an audio input device, then click Retry mic.',
+        toastMsg: 'No microphone detected — connect a mic and retry.',
+      };
+    }
+    if (name === 'NotReadableError' || name === 'TrackStartError') {
+      return {
+        title: 'Microphone is busy in another app',
+        detail: 'Close the app holding your microphone and click Retry mic.',
+        toastMsg: 'Microphone is currently in use by another app.',
+      };
+    }
+    if (permState === 'denied' || name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+      return {
+        title: 'Microphone permission is blocked',
+        detail: isMac
+          ? `Click the site settings icon in your browser address bar to allow Microphone for ${hostLabel} (and check macOS System Settings → Privacy & Security → Microphone), then click Retry mic.`
+          : `Click the site settings icon in your browser address bar to allow Microphone for ${hostLabel}, then click Retry mic.`,
+        toastMsg: 'Microphone blocked — allow mic access in your browser address bar.',
+      };
+    }
+    return {
+      title: 'Could not access microphone',
+      detail: `Check your browser microphone permission for ${hostLabel} and click Retry mic.`,
+      toastMsg: 'Could not access microphone — check browser mic settings.',
+    };
+  }
+
   async function startVoiceRecording() {
     if (isRecording || isTranscribing) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== 'function') {
+      micAlertState = {
+        title: 'Voice recording unavailable in this browser',
+        detail: 'Type your evening debrief below, or open Study-OS in Chrome, Safari, Edge, or Vivaldi.',
+      };
+      renderMicAlert();
       toast('Voice recording is not supported in this browser.');
       return;
     }
@@ -478,10 +555,15 @@ window.StudyJournal = (() => {
       mediaStream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
       });
-    } catch {
-      toast('Microphone permission was denied — check browser mic settings.');
+    } catch (err) {
+      const info = await describeMicError(err);
+      micAlertState = { title: info.title, detail: info.detail };
+      renderMicAlert();
+      toast(info.toastMsg, 4200);
       return;
     }
+    micAlertState = null;
+    renderMicAlert();
 
     recordChunks = [];
     const mimeType = pickAudioMimeType();
@@ -841,7 +923,7 @@ window.StudyJournal = (() => {
             <button type="button" class="ghost-btn" id="j-export-md" title="Decrypt locally & download Markdown">Export .md</button>
             <button type="button" class="ghost-btn" id="j-export-json" title="Decrypt locally & download JSON + day metrics">JSON</button>
             <button type="button" class="ghost-btn" id="j-lock-btn" title="Lock & clear passphrase from this browser">Lock</button>
-            <button type="button" class="ghost-btn" id="j-close-btn" aria-label="Close">✕</button>
+            <button type="button" class="ghost-btn" id="j-close-btn" aria-label="Close">${window.StudyUI?.icon?.('x', { size: 15 }) || '×'}</button>
           </div>
         </header>
         <div class="j-body">
@@ -859,6 +941,7 @@ window.StudyJournal = (() => {
             </div>
             ${snapHtml}
             <div id="journal-voice-bar" class="j-voice-bar"></div>
+            <div id="journal-mic-alert" class="j-mic-alert" role="alert" hidden></div>
             <div id="journal-clips-list" class="j-clips-list" hidden></div>
 
             <textarea id="journal-text-area" class="j-textarea" rows="8" placeholder="Hit Record and talk away, or type — what got done today, where you drifted/wasted time, what confused you, pros & cons…">${esc(entry.text || '')}</textarea>
@@ -894,6 +977,7 @@ window.StudyJournal = (() => {
 
     renderTimelineList();
     renderVoiceControls();
+    renderMicAlert();
     renderLocalClips();
 
     document.getElementById('j-close-btn')?.addEventListener('click', () => close());
@@ -907,6 +991,7 @@ window.StudyJournal = (() => {
     document.getElementById('j-export-json')?.addEventListener('click', () => exportJournal('json'));
     document.getElementById('j-lock-btn')?.addEventListener('click', async () => {
       if (dirty) await saveActiveEntryNow().catch(() => {});
+      micAlertState = null;
       cleanupAudioCapture();
       clearStoredPassphrase();
       renderUnlockGate('');
@@ -962,7 +1047,7 @@ window.StudyJournal = (() => {
             <span class="j-eyebrow">PRIVATE · E2E ENCRYPTED VAULT</span>
             <h2 id="journal-title">${hasExisting ? 'Unlock Evening Debrief' : 'Set Up Your Encrypted Journal'}</h2>
           </div>
-          <button type="button" class="ghost-btn" id="j-close-btn" aria-label="Close">✕</button>
+          <button type="button" class="ghost-btn" id="j-close-btn" aria-label="Close">${window.StudyUI?.icon?.('x', { size: 15 }) || '×'}</button>
         </header>
         <form id="j-unlock-form" class="j-gate-form">
           <p class="muted" style="margin:0 0 12px;font-size:13px;line-height:1.45">
@@ -1026,6 +1111,7 @@ window.StudyJournal = (() => {
       toast('Evening Debrief is currently private (Admin preview only).');
       return;
     }
+    micAlertState = null;
     const dlg = document.getElementById('journal-dialog');
     if (!dlg) return;
     if (!dlg.open) dlg.showModal();
@@ -1043,6 +1129,7 @@ window.StudyJournal = (() => {
 
   function close() {
     if (dirty && passphrase) saveActiveEntryNow().catch(() => {});
+    micAlertState = null;
     cleanupAudioCapture();
     revokeClipUrls();
     const dlg = document.getElementById('journal-dialog');

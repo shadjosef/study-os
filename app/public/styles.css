@@ -6430,11 +6430,22 @@ html[data-theme="dark"] .runner-tools-popover {
 }
 
 /* Dynamic Island Floating Frosted Glass Toast */
+@keyframes toastPopIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
 .toast {
   left: 50%;
   right: auto;
   bottom: 24px;
   transform: translateX(-50%);
+  width: max-content;
   max-width: min(460px, calc(100vw - 24px));
   text-align: center;
   padding: 10px 20px;
@@ -6445,7 +6456,68 @@ html[data-theme="dark"] .runner-tools-popover {
   backdrop-filter: blur(22px) saturate(180%);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.34);
-  animation: iosSheetIn 0.16s cubic-bezier(0.2, 0.9, 0.25, 1);
+  pointer-events: none;
+  animation: toastPopIn 0.16s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.toast[popover] {
+  top: auto;
+  margin: 0;
+  overflow: visible;
+}
+.toast[popover]::backdrop {
+  display: none;
+}
+.toast[popover]:not(:popover-open) {
+  display: none;
+}
+
+.j-mic-alert {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 13px;
+  margin: -2px 0 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--warn) 10%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--warn) 32%, transparent);
+  color: var(--ink);
+  font-size: 12.5px;
+  line-height: 1.42;
+}
+.j-mic-alert[hidden] {
+  display: none;
+}
+.j-mic-alert-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.j-mic-alert-ico {
+  color: var(--warn);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.j-mic-alert-copy strong {
+  display: block;
+  font-size: 12.5px;
+  margin-bottom: 2px;
+}
+.j-mic-alert-copy span {
+  color: var(--muted);
+}
+.j-mic-alert-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+@media (max-width: 640px) {
+  .j-mic-alert {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
 /* Unified Liquid Glass Sheets for ALL Dialogs */

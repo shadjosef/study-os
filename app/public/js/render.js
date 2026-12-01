@@ -766,8 +766,19 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     if (!el) return;
     el.textContent = msg;
     el.hidden = false;
+    if (typeof el.showPopover === 'function') {
+      try {
+        if (el.matches(':popover-open')) el.hidePopover();
+        el.showPopover();
+      } catch { /* fallback to fixed positioning if popover unsupported */ }
+    }
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
+      if (typeof el.hidePopover === 'function') {
+        try {
+          if (el.matches(':popover-open')) el.hidePopover();
+        } catch { /* ignore */ }
+      }
       el.hidden = true;
     }, ms);
   }
