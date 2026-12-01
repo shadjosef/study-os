@@ -562,6 +562,7 @@ window.StudyI18n = (() => {
     effectiveLang = mode === 'auto' ? detectSystemLang() : mode;
     if (persist) {
       try { localStorage.setItem(STORAGE_KEY, mode); } catch {}
+      try { window.StudyWebTelemetry?.track?.('feature_use', `lang:${effectiveLang}`); } catch {}
     }
     syncObserver();
     syncControlsUi();

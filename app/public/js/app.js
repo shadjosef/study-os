@@ -5523,6 +5523,7 @@ window.StudyApp = (() => {
       btn.addEventListener('click', () => {
         selectedExamStyle = btn.dataset.examStyle === 'blind' ? 'blind' : 'guided';
         try { localStorage.setItem('study-os-exam-style-v1', selectedExamStyle); } catch {}
+        try { window.StudyWebTelemetry?.track?.('feature_use', `exam_mode:${selectedExamStyle}`); } catch {}
         renderExamsHub();
       });
     });
@@ -9634,6 +9635,9 @@ window.StudyApp = (() => {
       const detEl = container.querySelector('details.ed-expander-card');
       detEl?.addEventListener('toggle', () => {
         isExpanderOpen = detEl.open;
+        if (detEl.open) {
+          try { window.StudyWebTelemetry?.track?.('feature_use', 'ed_feed:open'); } catch {}
+        }
       });
 
       container.querySelectorAll('[data-ed-feed-course]').forEach((btn) => {
@@ -10777,6 +10781,9 @@ window.StudyApp = (() => {
           return;
         }
         const key = res?.sheet?.courseKey;
+        try {
+          window.StudyWebTelemetry?.track?.('feature_use', `${res?.deduplicated ? 'ref_sheet:dedup:' : 'ref_sheet:gen:'}${String(key || course.code).toLowerCase().slice(0, 24)}`);
+        } catch {}
         dlg.close();
         toast(res?.deduplicated ? `Opened the existing ${course.code} reference sheet.` :
           res?.omittedSourceText ? `Created the ${course.code} sheet from course topics. Skipped text with a third-party mark.` :
@@ -13215,6 +13222,7 @@ window.StudyApp = (() => {
       <button type="button" class="sync-nudge-close" id="btn-sync-nudge-close" aria-label="Dismiss for today" title="Dismiss for today">×</button>
     `;
     pill.querySelector('#btn-sync-nudge-go')?.addEventListener('click', (ev) => {
+      try { window.StudyWebTelemetry?.track?.('feature_use', 'sync_nudge:click'); } catch {}
       if (useDirectSync) triggerSeamlessOneClickSync(ev.currentTarget);
       else {
         dismissSyncNudge(false);
@@ -13222,10 +13230,15 @@ window.StudyApp = (() => {
       }
     });
     pill.querySelector('#btn-sync-nudge-never')?.addEventListener('click', () => {
+      try { window.StudyWebTelemetry?.track?.('feature_use', 'sync_nudge:never'); } catch {}
       dismissSyncNudge(true);
       toast('Sync reminders turned off.');
     });
-    pill.querySelector('#btn-sync-nudge-close')?.addEventListener('click', () => dismissSyncNudge(false));
+    pill.querySelector('#btn-sync-nudge-close')?.addEventListener('click', () => {
+      try { window.StudyWebTelemetry?.track?.('feature_use', 'sync_nudge:snooze'); } catch {}
+      dismissSyncNudge(false);
+    });
+    try { window.StudyWebTelemetry?.track?.('feature_use', 'sync_nudge:shown'); } catch {}
   }
 
   function openBiSyncHub(opts = {}) {

@@ -922,6 +922,9 @@ window.StudySets = (() => {
           questions: set.questions,
           attestedOriginal: true,
         }) : null;
+        if (result?.ok && !result.deduplicated) {
+          try { window.StudyWebTelemetry?.track?.('feature_use', `contrib:submit:${set.courseCode.toLowerCase().slice(0, 20)}`); } catch {}
+        }
         const review = result?.deduplicated ? ' Already in library review.' :
           result?.topicsOnly ? ' Course topics sent for review.' : result ? ' Set sent for library review.' : '';
         toast(`Published to Community.${review}`);
