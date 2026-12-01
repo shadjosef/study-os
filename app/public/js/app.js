@@ -3024,23 +3024,23 @@ window.StudyApp = (() => {
     const rules = [
       {
         courseId: 'acct-2527',
-        re: /\b(bed[- ]?\d|bøa|regnskap|bedriftsøk|finans|investering|økonomistyring|kostnad|revisjon|skatt|accounting|finance|financial|corporate finance|auditing|fie\d|exc[- ]?3430)\b/i,
+        re: /(?:^|[\s,./-])(bed[- ]?\d|be[- ]?\d|bøa|regnskap|finansregnskap|driftsregnskap|bedriftsøk|finans|investering|økonomistyring|kostnad|revisjon|skatt|accounting|finance|financial|corporate finance|auditing|fie\d|exc[- ]?3430)/i,
       },
       {
         courseId: 'econ-2522',
-        re: /\b(se[- ]?\d|søk[- ]?\d|samfunnsøk|mikroøk|makroøk|mikro|makro|næringsøk|sam[- ]?[12]\b|econ\d*|economics|microeconomics|macroeconomics|exc[- ]?3420)\b/i,
+        re: /(?:^|[\s,./-])(se[- ]?\d|søk[- ]?\d|samfunnsøk|mikroøk|makroøk|mikro|makro|næringsøk|sam[- ]?[12]\b|econ\d*|economics|microeconomics|macroeconomics|exc[- ]?3420)/i,
       },
       {
         courseId: 'math-2588',
-        re: /\b(ma[- ]?\d|mat[- ]?\d|me[- ]?\d|sta[- ]?\d|met[- ]?\d|matematikk|matte|kalkulus|statistikk|kvantitativ|økonometri|metode|mathematics|calculus|linear algebra|statistics|econometrics|eba[- ]?1181)\b/i,
+        re: /(?:^|[\s,./-])(ma[- ]?\d|mat[- ]?\d|me[- ]?\d|sta[- ]?\d|met[- ]?\d|matematikk|matte|kalkulus|statistikk|kvantitativ|økonometri|metode|mathematics|calculus|linear algebra|statistics|econometrics|eba[- ]?1181)/i,
       },
       {
         courseId: 'ob-2537',
-        re: /\b(org[- ]?\d|led[- ]?\d|mf[- ]?\d|sol[- ]?\d|organisasjon|ledelse|strategi|markedsføring|etikk|personal|organizational|organisation|leadership|management|strategy|marketing|exc[- ]?3460)\b/i,
+        re: /(?:^|[\s,./-])(org[- ]?\d|led[- ]?\d|mf[- ]?\d|sol[- ]?\d|organisasjon|ledelse|strategi|markedsføring|etikk|personal|organizational|organisation|leadership|management|strategy|marketing|exc[- ]?3460)/i,
       },
       {
         courseId: 'prog-3021',
-        re: /\b(inf[- ]?\d|tdt[- ]?\d|in[- ]?1\d|dat[- ]?\d|is[- ]?\d|ikt[- ]?\d|programmering|python|informatikk|algoritm|database|sql|programming|data science|visualisation|visualization|eba[- ]?3400)\b/i,
+        re: /(?:^|[\s,./-])(inf[- ]?\d|tdt[- ]?\d|in[- ]?1\d|dat[- ]?\d|is[- ]?\d|ikt[- ]?\d|programmering|python|informatikk|algoritm|database|sql|programming|data science|visualisation|visualization|eba[- ]?3400)/i,
       },
     ];
     for (const rule of rules) {
@@ -3945,7 +3945,7 @@ window.StudyApp = (() => {
                 ? `<button type="button" class="primary-btn" data-synced-launch-set="${esc(latestSet.id)}">Practice Set (${latestSet.questions.length} Qs) →</button>
                    <button type="button" class="ghost-btn" data-synced-gen="${idx}" title="Build a new custom study set for this course">+ Study Set</button>`
                 : `<button type="button" class="primary-btn" data-synced-gen="${idx}">Build Study Set</button>`}
-              <button type="button" class="ghost-btn" data-synced-ai="${idx}">Al</button>
+              <button type="button" class="ghost-btn" data-synced-ai="${idx}">Ask Adamlite</button>
               <a class="ghost-btn" href="${esc(courseUrl)}" target="_blank" rel="noopener">Canvas ↗</a>
             </div>
           </article>`;
@@ -5195,9 +5195,10 @@ window.StudyApp = (() => {
       }
 
       const barPct = prog.status === 'completed' ? 100 : prog.pct;
-      const startIdx = selectedExamStyle === 'guided' && prog.status === 'in_progress' ? prog.firstUndoneIdx : 0;
+      const isFreshRetake = Boolean(!isPausedThisPaper && (prog.status === 'completed' || isOfficialOrFullGrade));
+      const startIdx = selectedExamStyle === 'guided' && prog.status === 'in_progress' && !isFreshRetake ? prog.firstUndoneIdx : 0;
 
-      return `<div class="${cardClasses}" role="button" tabindex="0" aria-label="${esc(examLabel(col.title))} — ${esc(slotRight)}" data-sit-course="${esc(c.courseId)}" data-sit-coll="${esc(col.id)}" data-sit-dur="${meta.durMin}" data-sit-title="${esc(examLabel(col.title))}" data-sit-start-idx="${startIdx}">
+      return `<div class="${cardClasses}" role="button" tabindex="0" aria-label="${esc(examLabel(col.title))} — ${esc(slotRight)}" data-sit-course="${esc(c.courseId)}" data-sit-coll="${esc(col.id)}" data-sit-dur="${meta.durMin}" data-sit-title="${esc(examLabel(col.title))}" data-sit-start-idx="${startIdx}" data-sit-retake="${isFreshRetake ? '1' : '0'}">
         <div class="exam-pack-body">
           <div class="exam-pack-top">
             <span class="prov-badge ${meta.badgeClass}" title="${esc(meta.tooltip)}">${esc(meta.badgeText)}</span>
@@ -5523,7 +5524,8 @@ window.StudyApp = (() => {
           card.dataset.sitTitle,
           selectedExamStyle,
           Number(card.dataset.sitDur || 0),
-          Number(card.dataset.sitStartIdx || 0)
+          Number(card.dataset.sitStartIdx || 0),
+          card.dataset.sitRetake === '1'
         )
       );
     });
@@ -5691,7 +5693,7 @@ window.StudyApp = (() => {
     return copy;
   }
 
-  async function launchCollectionExam(courseId, collectionId, title, examStyle = 'blind', customDurationMin = 0, startIndex = 0) {
+  async function launchCollectionExam(courseId, collectionId, title, examStyle = 'blind', customDurationMin = 0, startIndex = 0, isRetake = false) {
     if (isCourseInMaintenanceForUser(courseId)) {
       const m = getCourseMaintenance(courseId);
       toast(`${m?.badge || 'Under maintenance'} — ${m?.eta || 'reworking soon'}.`);
@@ -5725,19 +5727,23 @@ window.StudyApp = (() => {
       toast('Resumed paused exam run.');
       return;
     }
+    const startFresh = examStyle === 'blind' || Boolean(isRetake);
     window.StudyRunner.startRun({
       courseMeta: cMeta,
       bank,
       questionIds: qids,
-      startIndex: examStyle === 'guided' ? startIndex : 0,
+      startIndex: examStyle === 'guided' && !isRetake ? startIndex : 0,
       mode: 'exam',
       examStyle,
       examCollectionId: colObj?.id || collectionId,
       examTitle: title,
       durationMinutes: durMin,
-      freshExamSit: examStyle === 'blind',
+      freshExamSit: startFresh,
       profile: 'exam',
     });
+    if (isRetake) {
+      toast('Fresh retake started — previous attempt saved in history.');
+    }
   }
 
   // ---------------------------------------------------------------------------

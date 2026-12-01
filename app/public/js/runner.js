@@ -3565,15 +3565,15 @@ window.StudyRunner = (() => {
       const isMathPaper = cid === 'math-2588';
       if (isAcctNoEssay || isMathPaper) {
         const cardTitle = isMathPaper
-          ? 'Work on Tablet or Paper'
-          : (q.kind === 'calculation' ? 'Work on Paper or Tablet' : 'Active Recall Check');
+          ? 'Solve on Paper, Tablet, or Scratchpad'
+          : (q.kind === 'calculation' ? 'Work on Paper or Scratchpad' : 'Active Recall Check');
         const cardBadge = isMathPaper
-          ? 'Handwritten'
+          ? 'Derivation · Self-Check'
           : (q.kind === 'calculation' ? 'Self-Check' : 'Concept');
         const cardDesc = isMathPaper
-          ? 'Solve on your tablet (StarNote / Notein) or paper, snap your derivation to save it on this exercise &amp; share with Adamlite, then tap <b>Reveal Solution</b>.'
+          ? 'This is a pen-and-paper derivation exam task — work it out on paper, tablet, or type your steps &amp; final answer below, then tap <b>Reveal Solution</b> to self-grade.'
           : (q.kind === 'calculation'
-              ? 'Work out the T-accounts, statements, or numbers on paper/tablet, then tap <b>Reveal Solution</b> to grade against the checkpoints.'
+              ? 'Work out the T-accounts, statements, or numbers on paper/scratchpad, then tap <b>Reveal Solution</b> to grade against the checkpoints.'
               : 'Recall the core rule or contrast out loud (or on paper), then tap <b>Reveal Solution</b> to verify — no essay typing needed in Accounting.');
         workspaceHtml = `
           <div style="margin:10px 0" class="draft-drop-zone acct-paper-workspace" id="draft-drop-zone">
@@ -3593,15 +3593,15 @@ window.StudyRunner = (() => {
                   📷 Add photo
                   <input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden>
                 </label>
-                <span class="muted" style="font-size:11.5px">or <kbd>⌘V</kbd> / drop</span>
+                <span class="muted" style="font-size:11.5px">optional photo (<kbd>⌘V</kbd> / drop)</span>
               </div>
               ${ipadPairPanelHtml}
             </div>
             ${renderDraftThumbsHtml(st)}
-            <details class="acct-scratch-details"${String(st.draft || '').trim() ? ' open' : ''}>
-              <summary>Optional typed notes / scratchpad</summary>
+            <details class="acct-scratch-details"${(isMathPaper || String(st.draft || '').trim()) ? ' open' : ''}>
+              <summary>${isMathPaper ? 'Typed answer / scratchpad (no tablet needed)' : 'Optional typed notes / scratchpad'}</summary>
               <div style="margin-top:8px">
-                <textarea id="inp-written-draft" style="min-height:90px" placeholder="Optional quick numbers or notes…">${esc(st.draft)}</textarea>
+                <textarea id="inp-written-draft" style="min-height:96px" placeholder="${isMathPaper ? 'Type your final expression, numbers, or steps here…' : 'Optional quick numbers or notes…'}">${esc(st.draft)}</textarea>
                 ${renderDraftMediaBlock(st, autoSaveLabel, { skipStrip: true, skipFileInput: true })}
               </div>
             </details>

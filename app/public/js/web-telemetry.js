@@ -188,9 +188,12 @@ window.StudyWebTelemetry = (() => {
     return `${file}:${ln}:${kind}`.toLowerCase();
   }
   window.addEventListener('error', (ev) => {
+    const rawMsg = String(ev.error?.name || ev.message || '');
+    if (/ResizeObserver loop/i.test(rawMsg)) return;
+    if (!ev.filename && Number(ev.lineno || 0) === 0 && /^script error\.?$/i.test(rawMsg.trim())) return;
     if (errorBudget <= 0) return;
     errorBudget -= 1;
-    track('client_error', shortErrorSig(ev.filename, ev.lineno, ev.error?.name || ev.message));
+    track('client_error', shortErrorSig(ev.filename, ev.lineno, rawMsg));
   });
   window.addEventListener('unhandledrejection', (ev) => {
     if (errorBudget <= 0) return;
