@@ -58,6 +58,7 @@ window.StudyAiTutor = (() => {
   let contextEnabled = true;
   let pendingAttachments = []; // [{ id, kind: 'image'|'text', name, mimeType, base64, previewUrl, text }]
   let draftByKey = new Map();
+  const statuteByConvoId = new Map(); // convoId -> { lawKey, shortTitle, fullTitle, section, heading, paragraphs, officialUrl }
   let paneResizeObs = null;
   let speechRec = null;
   let speechActive = false;
@@ -251,14 +252,33 @@ window.StudyAiTutor = (() => {
   function sanitizeRenderedHtml(html) {
     const tpl = document.createElement('template');
     tpl.innerHTML = html;
-    tpl.content.querySelectorAll('script, iframe, object, embed, style, link, meta, form, input, button, textarea').forEach((n) => n.remove());
+    tpl.content.querySelectorAll(
+      'script, iframe, object, embed, style, link, meta, form, input, button, textarea, noscript, noembed, noframes, template, base, title, xmp, annotation-xml'
+    ).forEach((n) => n.remove());
     tpl.content.querySelectorAll('svg').forEach((svg) => { if (!svg.closest('.katex')) svg.remove(); });
+    const hasUnsafeUrlScheme = (raw) => {
+      const cleaned = String(raw || '').replace(/[\u0000-\u0020\u007F]+/g, '').toLowerCase();
+      return /^(?:javascript|vbscript|data):/.test(cleaned);
+    };
     tpl.content.querySelectorAll('*').forEach((el) => {
       for (const attr of [...el.attributes]) {
         const name = attr.name.toLowerCase();
-        const val = String(attr.value || '').trim().toLowerCase();
-        if (name.startsWith('on') || name === 'srcdoc') el.removeAttribute(attr.name);
-        else if ((name === 'href' || name === 'src') && (val.startsWith('javascript:') || val.startsWith('data:'))) el.removeAttribute(attr.name);
+        if (name.startsWith('on') || name === 'srcdoc') {
+          el.removeAttribute(attr.name);
+        } else if (
+          name === 'href' || name === 'src' || name === 'xlink:href' ||
+          name === 'action' || name === 'formaction' || name === 'poster'
+        ) {
+          if (hasUnsafeUrlScheme(attr.value)) {
+            if (attr.namespaceURI) el.removeAttributeNS(attr.namespaceURI, attr.localName);
+            el.removeAttribute(attr.name);
+          }
+        } else if (name === 'srcset') {
+          const entries = String(attr.value || '').split(',');
+          if (entries.some((entry) => hasUnsafeUrlScheme(entry))) {
+            el.removeAttribute(attr.name);
+          }
+        }
       }
       if (el.tagName === 'A') {
         el.setAttribute('target', '_blank');
@@ -355,27 +375,156 @@ window.StudyAiTutor = (() => {
     return out;
   }
 
-  async function buildLeanStudyContext(snap) {
-    if (!contextEnabled || snap?.mode !== 'practice') return '';
+  function resolveDiscipline(snap, preferLawFallback = false) {
+    const raw = String(snap?.discipline || '').trim().toLowerCase();
+    if (raw && raw !== 'general') return raw;
+    if (typeof window.StudyLovdata?.detectDiscipline === 'function') {
+      const detected = window.StudyLovdata.detectDiscipline({
+        courseId: snap?.courseId || '',
+        code: snap?.courseCode || snap?.course || '',
+        title: snap?.title || snap?.course || '',
+        kind: snap?.kind || '',
+      });
+      if (detected && detected !== 'general') return detected;
+    }
+    return preferLawFallback ? 'law' : (raw || 'general');
+  }
+
+  function formatStatuteParagraphs(paragraphs) {
+    if (!paragraphs) return '';
+    if (typeof paragraphs === 'string') return paragraphs.trim();
+    if (Array.isArray(paragraphs)) {
+      const clean = paragraphs
+        .map((p) => {
+          if (typeof p === 'string') return p.trim();
+          if (p && typeof p === 'object') {
+            const prefix = p.num || p.label ? `${p.num || p.label} ` : '';
+            return `${prefix}${String(p.text || p.body || p.content || '').trim()}`.trim();
+          }
+          return '';
+        })
+        .filter(Boolean);
+      if (clean.length > 1) {
+        const hasNativeLedd = clean.some((line) => /^\(\d+\)/.test(line));
+        if (hasNativeLedd) return clean.join('\n');
+        let leddNum = 0;
+        return clean
+          .map((line) => {
+            if (/^(?:\(\d+\)|\d+\.|[a-z]\.)\s*/i.test(line)) return line;
+            leddNum += 1;
+            return `(${leddNum}) ${line}`;
+          })
+          .join('\n');
+      }
+      return clean.join('\n');
+    }
+    return '';
+  }
+
+  function formatStatuteEntry(sec) {
+    if (!sec || typeof sec !== 'object') return '';
+    const title = String(sec.shortTitle || sec.fullTitle || sec.lawKey || 'Lov').trim();
+    const num = String(sec.section || '').trim();
+    const heading = String(sec.heading || '').trim();
+    const body = formatStatuteParagraphs(sec.paragraphs);
+    if (!body && !heading) return '';
+    const header = `### ${title}${num ? ` § ${num}` : ''}${heading ? ` — ${heading}` : ''}`;
+    const urlLine = sec.officialUrl ? `\nSource: ${sec.officialUrl}` : '';
+    return `${header}\n${body}${urlLine}`.trim();
+  }
+
+  async function fetchVerifiedStatutesText(snap, userMessage = '', injectedStatute = null) {
+    const entries = [];
+    const seen = new Set();
+
+    if (injectedStatute && typeof injectedStatute === 'object') {
+      const formatted = formatStatuteEntry(injectedStatute);
+      if (formatted) {
+        entries.push(formatted);
+        seen.add(`${String(injectedStatute.lawKey || '').toLowerCase()}:${String(injectedStatute.section || '').toLowerCase()}`);
+      }
+    }
+
+    const disc = resolveDiscipline(snap);
+    const isLawDisc = disc === 'law' || disc === 'eiendomsmegling';
+    const ctxText = contextEnabled && snap?.mode === 'practice' ? String(snap.context || '') : '';
+    const searchBlob = `${ctxText}\n${String(userMessage || '')}`.trim();
+
+    if (searchBlob && typeof window.StudyLovdata?.extractCitations === 'function' && typeof window.StudyLovdata?.fetchSection === 'function') {
+      const citations = window.StudyLovdata.extractCitations(searchBlob, 3) || [];
+      if (citations.length > 0 && (isLawDisc || citations.length > 0)) {
+        const toFetch = [];
+        for (const c of citations) {
+          if (toFetch.length >= 2) break;
+          if (!c || !c.lawKey || !c.section) continue;
+          const sig = `${String(c.lawKey).toLowerCase()}:${String(c.section).toLowerCase()}`;
+          if (seen.has(sig)) continue;
+          seen.add(sig);
+          toFetch.push(c);
+        }
+        if (toFetch.length) {
+          try {
+            const results = await Promise.race([
+              Promise.all(
+                toFetch.map((c) =>
+                  Promise.resolve()
+                    .then(() => window.StudyLovdata.fetchSection(c.lawKey, c.section))
+                    .catch(() => null)
+                )
+              ),
+              new Promise((resolve) => setTimeout(() => resolve([]), 1500)),
+            ]);
+            for (const res of Array.isArray(results) ? results : []) {
+              if (!res || res.ok === false) continue;
+              const formatted = formatStatuteEntry(res);
+              if (formatted) entries.push(formatted);
+            }
+          } catch {}
+        }
+      }
+    }
+
+    if (!entries.length) return '';
+    const joined = entries.join('\n\n').trim();
+    const maxBody = 2740;
+    return joined.length > maxBody ? `${joined.slice(0, maxBody - 1).trimEnd()}…` : joined;
+  }
+
+  async function buildLeanStudyContext(snap, userMessage = '', prefetchedStatutes = null) {
     const parts = [];
-    if (snap.context) parts.push(String(snap.context).trim().slice(0, 5800));
+    const hasPracticeCtx = Boolean(contextEnabled && snap?.mode === 'practice');
+    const questionBlock = hasPracticeCtx && snap.context ? String(snap.context).trim().slice(0, 5800) : '';
+    if (questionBlock) parts.push(questionBlock);
+
+    const statutesBody = prefetchedStatutes !== null
+      ? String(prefetchedStatutes || '').trim()
+      : await fetchVerifiedStatutesText(snap, userMessage);
+    const lovdataHeader = '## Official Lovdata Text (verified)\n';
+    const lovdataBlock = statutesBody
+      ? `${lovdataHeader}${statutesBody.slice(0, 2800 - lovdataHeader.length).trim()}`
+      : '';
 
     // Attach ONLY the matching Markdown reference section for this topic (fast, capped at 1.5s)
-    if (snap.noteFile && snap.noteHeading && window.StudyApp?.fetchReferenceSection) {
+    let refBlock = '';
+    if (hasPracticeCtx && snap.noteFile && snap.noteHeading && window.StudyApp?.fetchReferenceSection) {
       try {
         const sec = await Promise.race([
           window.StudyApp.fetchReferenceSection(snap.noteFile, snap.noteHeading),
           new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
         ]);
         if (sec?.available && sec.selectedHeading && sec.markdown) {
-          const cleanSec = String(sec.markdown).trim().slice(0, 2600);
+          const refBudget = Math.max(800, 9200 - questionBlock.length - lovdataBlock.length - 80);
+          const cleanSec = String(sec.markdown).trim().slice(0, Math.min(2600, refBudget));
           if (cleanSec) {
-            parts.push(`## Course Reference Note (${sec.selectedHeading})\n${cleanSec}`);
+            refBlock = `## Course Reference Note (${sec.selectedHeading})\n${cleanSec}`;
           }
         }
       } catch {}
     }
-    return parts.join('\n\n').slice(0, 8800);
+
+    if (refBlock) parts.push(refBlock);
+    if (lovdataBlock) parts.push(lovdataBlock);
+    return parts.join('\n\n');
   }
 
   // ---------------------------------------------------------------------------
@@ -557,13 +706,43 @@ window.StudyAiTutor = (() => {
   // ---------------------------------------------------------------------------
   // DIRECT BYOK STREAMING GEMINI CLIENT (Thinking Speed + Multimodal)
   // ---------------------------------------------------------------------------
-  function buildSystemInstruction(action, thinking, contextBlock = '', hasAutoImage = false, hasStudentWork = false) {
+  function disciplineGuidanceLines(discipline = 'general') {
+    switch (String(discipline || 'general').toLowerCase()) {
+      case 'eiendomsmegling':
+        return [
+          '- Discipline (Norwegian Real Estate Law / Eiendomsmegling): Follow strict Norwegian Juridisk Metode: 1. Rettslig problemstilling -> 2. Lovhjemmel (§ + ledd, e.g. eiendomsmeglingsloven, avhendingslova, bustadoppføringslova, tinglysingsloven, eierseksjonsloven, avtaleloven) -> 3. Vilkår og tolking -> 4. Konkret subsumsjon mot faktum -> 5. Klar konklusjon.',
+          '- Statutory accuracy: Quote ONLY verified Lovdata wording supplied in ACTIVE STUDY CONTEXT / Official Lovdata Text. NEVER fabricate or invent verbatim paragraph text; if exact text is missing from context, cite the statute/§ and note that wording should be verified on Lovdata.',
+        ];
+      case 'law':
+        return [
+          '- Discipline (Norwegian Law / Rettsvitenskap): Follow strict Norwegian Juridisk Metode: 1. Rettslig problemstilling -> 2. Lovhjemmel (§ + ledd) -> 3. Vilkår og rettskildetolking -> 4. Konkret subsumsjon mot faktum -> 5. Klar konklusjon.',
+          '- Statutory accuracy: Quote ONLY verified Lovdata wording supplied in ACTIVE STUDY CONTEXT / Official Lovdata Text. NEVER fabricate or invent verbatim paragraph text; if exact text is missing from context, cite the statute/§ and note that wording should be verified on Lovdata.',
+        ];
+      case 'accounting':
+        return ['- Discipline (Accounting): Check debit/credit balance, statement linkage ($A = E + G$), IFRS/NGAAP classification, and sign conventions line by line.'];
+      case 'finance':
+        return ['- Discipline (Finance): State cash-flow timing ($t = 0, 1, \\dots$), discounting/compounding conventions, units, and inflow/outflow signs explicitly.'];
+      case 'marketing':
+        return ['- Discipline (Marketing): Ground recommendations in concrete marketing frameworks (STP, 4P/7P, CLV, elasticity, buyer behavior) tied directly to the case facts.'];
+      case 'math':
+        return ['- Discipline (Mathematics): Show exact algebraic/calculus/linear-algebra derivations, state domain/boundary conditions, and verify the final result.'];
+      case 'coding':
+        return ['- Discipline (Coding / Data Science): Provide concise, idiomatic Python/pandas/SQL logic, highlight indexing/dtype edge cases, and keep code runnable.'];
+      case 'econ':
+        return ['- Discipline (Economics): State the equilibrium/optimality condition (e.g. $MR = MC$, $MRS = p_1/p_2$), comparative statics direction, and clear economic intuition.'];
+      default:
+        return [];
+    }
+  }
+
+  function buildSystemInstruction(action, thinking, contextBlock = '', hasAutoImage = false, hasStudentWork = false, discipline = 'general') {
     const lines = [
-      'You are Adamlite, Study-OS\'s fast, concise university study tutor (Economics, Accounting & Finance, Mathematics, OB, Data Science).',
+      'You are Adamlite, Study-OS\'s fast, concise university study tutor (Law & Real Estate, Economics, Accounting & Finance, Mathematics, Marketing, OB, Data Science).',
       '- Be direct, clear, and concise. Use $...$ for inline math and $$...$$ for display equations.',
       '- Never output raw HTML or scripts. Match the student\'s language (Norwegian or English).',
-      '- Ground formulas and definitions in the provided Reference Note snippet when relevant.',
+      '- Ground formulas, rules, and legal provisions in the provided Reference Note or verified Lovdata snippet when relevant.',
       '- When ACTIVE STUDY CONTEXT or an attached question figure/PDF image is provided, use it directly right away — NEVER say you cannot see the problem.',
+      ...disciplineGuidanceLines(discipline),
     ];
     if (thinking === 'minimal') lines.push('- Speed mode is MINIMAL: get straight to the answer/step cleanly without filler.');
     if (action === 'hint') lines.push('Give ONE focused next-step hint without spoiling the final answer.');
@@ -574,12 +753,12 @@ window.StudyAiTutor = (() => {
     return lines.join('\n');
   }
 
-  async function streamDirectGemini(apiKey, _preferredModel, thinking, action, contextBlock, history, userPrompt, attachments, onDelta) {
+  async function streamDirectGemini(apiKey, _preferredModel, thinking, action, contextBlock, history, userPrompt, attachments, onDelta, discipline = 'general') {
     const models = BYOK_AUTO_CHAIN;
 
     const hasStudentWork = attachments.some((a) => a.kind === 'image' && a.isStudentWork);
     const hasAutoImage = attachments.some((a) => a.kind === 'image' && !a.isStudentWork);
-    const systemInstruction = buildSystemInstruction(action, thinking, contextBlock, hasAutoImage, hasStudentWork);
+    const systemInstruction = buildSystemInstruction(action, thinking, contextBlock, hasAutoImage, hasStudentWork, discipline);
     const contents = [];
     for (const turn of history.slice(-8)) {
       const role = turn.role === 'assistant' ? 'model' : 'user';
@@ -1683,18 +1862,32 @@ window.StudyAiTutor = (() => {
         </div>`
       : (() => {
           const isCourseCtx = Boolean(snap?.isCourseOverview);
+          const snapDiscipline = resolveDiscipline(snap);
+          const isLawCtx = snapDiscipline === 'law' || snapDiscipline === 'eiendomsmegling';
           const isNumericOrAcct = Boolean(
-            hasQuestion && !isCourseCtx && (
+            hasQuestion && !isCourseCtx && !isLawCtx && (
               snap.courseId === 'acct-2527' || snap.courseId === 'math-2588' || snap.kind === 'calculation' || snap.hasWiseflow
             )
           );
-          const starterChips = hasQuestion && !isCourseCtx
+          const starterChips = hasQuestion && !isCourseCtx && isLawCtx
+            ? [
+                { action: 'concept', label: 'Find relevant §', prompt: 'Identify the relevant Norwegian statutory provisions (lov og § med ledd) for this case and briefly explain which conditions (vilkår) apply without spoiling the full conclusion.' },
+                { action: 'check', label: 'Check my subsumsjon', prompt: 'Review my draft using Norwegian juridisk metode (problemstilling, lovhjemmel, vilkår/tolking, subsumsjon, konklusjon). Pinpoint where my subsumsjon or statutory citation can be sharper.' },
+                { action: 'hint', label: 'Juridisk metode outline', prompt: 'Give me a crisp juridisk metode outline (Problemstilling -> Lovhjemmel § -> Vilkår -> Subsumsjon -> Konklusjon) for this case without writing the full final essay.' },
+              ]
+            : hasQuestion && !isCourseCtx
             ? [
                 { action: 'hint', label: 'Explain this step', prompt: 'Explain the exact next step for this problem clearly without spoiling the final answer.' },
                 isNumericOrAcct
                   ? { action: 'check', label: 'Why is my sign wrong?', prompt: 'Check my numbers, signs (+/−), and rounding — explain why my sign or intermediate step might be off.' }
                   : { action: 'check', label: 'Check my work', prompt: 'Check my current working and point out where I went right or wrong.' },
                 { action: 'concept', label: 'Show formula from notes', prompt: 'Show the exact formula and rule from the course notes needed for this problem.' },
+              ]
+            : isCourseCtx && isLawCtx
+            ? [
+                { action: 'concept', label: 'Find relevant §', prompt: 'List the core Norwegian statutes and most exam-tested §§ for this course, grouped by topic.' },
+                { action: 'hint', label: 'Juridisk metode outline', prompt: 'Give me a concise exam checklist for structuring a top-grade juridisk praktikum in this course.' },
+                { action: 'chat', label: 'Quiz me (3 Qs)', prompt: 'Give me 3 short Norwegian law / praktikum exam questions for this course, one at a time.' },
               ]
             : isCourseCtx
             ? [
@@ -1714,7 +1907,7 @@ window.StudyAiTutor = (() => {
           <div class="ai-starter-wrap">
             <div class="ai-starter-head">
               <span class="ai-starter-title">${ctxTag ? `Ready on ${esc(ctxTag)}` : 'Ask Adamlite'}</span>
-              <span class="ai-starter-sub">${hasQuestion && !isCourseCtx ? 'Reads your active exercise, notes &amp; tablet snaps' : '1-tap hints, sign checks &amp; formulas from notes'}</span>
+              <span class="ai-starter-sub">${hasQuestion && !isCourseCtx ? (isLawCtx ? 'Reads your case, draft &amp; verified Lovdata §§' : 'Reads your active exercise, notes &amp; tablet snaps') : (isLawCtx ? 'Lovdata §§, vilkår checks &amp; juridisk metode' : '1-tap hints, sign checks &amp; formulas from notes')}</span>
             </div>
             <div class="ai-starter-grid">
               ${starterChips.map((chip, ci) => `
@@ -1727,17 +1920,25 @@ window.StudyAiTutor = (() => {
         </div>`;
         })();
 
+    const barDiscipline = resolveDiscipline(snap, Boolean(activeConvo && statuteByConvoId.has(activeConvo.id)));
+    const isLawBar = barDiscipline === 'law' || barDiscipline === 'eiendomsmegling';
     const isNumericBar = Boolean(
-      hasQuestion && !snap?.isCourseOverview && (
+      hasQuestion && !snap?.isCourseOverview && !isLawBar && (
         snap.courseId === 'acct-2527' || snap.courseId === 'math-2588' || snap.kind === 'calculation' || snap.hasWiseflow
       )
     );
     const composerQuickChipsHtml = (inChat && snap.mode !== 'blind' && !busy)
-      ? `<div class="ai-quick-chips-bar" role="group" aria-label="Quick tutor prompts">
-          <button type="button" class="ai-quick-chip" data-starter-action="hint" data-starter-prompt="Explain the exact next step for this problem clearly without spoiling the final answer."><span>Explain this step</span></button>
-          <button type="button" class="ai-quick-chip" data-starter-action="check" data-starter-prompt="${isNumericBar ? 'Check my numbers, signs (+/−), and rounding — explain why my sign or step might be off.' : 'Check my current working and point out where I went right or wrong.'}"><span>${isNumericBar ? 'Why is my sign wrong?' : 'Check my work'}</span></button>
-          <button type="button" class="ai-quick-chip" data-starter-action="concept" data-starter-prompt="Show the exact formula and rule from the course notes needed for this question."><span>Show formula from notes</span></button>
-        </div>`
+      ? (isLawBar
+          ? `<div class="ai-quick-chips-bar" role="group" aria-label="Quick legal tutor prompts">
+              <button type="button" class="ai-quick-chip" data-starter-action="concept" data-starter-prompt="Identify the relevant Norwegian statutory provisions (lov og § med ledd) for this case and briefly explain which conditions (vilkår) apply."><span>Find relevant §</span></button>
+              <button type="button" class="ai-quick-chip" data-starter-action="check" data-starter-prompt="Review my draft using Norwegian juridisk metode (problemstilling, lovhjemmel, vilkår/tolking, subsumsjon, konklusjon). Pinpoint where my subsumsjon or statutory citation can be sharper."><span>Check my subsumsjon</span></button>
+              <button type="button" class="ai-quick-chip" data-starter-action="hint" data-starter-prompt="Give me a crisp juridisk metode outline (Problemstilling -> Lovhjemmel § -> Vilkår -> Subsumsjon -> Konklusjon) for this case without writing the full final essay."><span>Juridisk metode outline</span></button>
+            </div>`
+          : `<div class="ai-quick-chips-bar" role="group" aria-label="Quick tutor prompts">
+              <button type="button" class="ai-quick-chip" data-starter-action="hint" data-starter-prompt="Explain the exact next step for this problem clearly without spoiling the final answer."><span>Explain this step</span></button>
+              <button type="button" class="ai-quick-chip" data-starter-action="check" data-starter-prompt="${isNumericBar ? 'Check my numbers, signs (+/−), and rounding — explain why my sign or step might be off.' : 'Check my current working and point out where I went right or wrong.'}"><span>${isNumericBar ? 'Why is my sign wrong?' : 'Check my work'}</span></button>
+              <button type="button" class="ai-quick-chip" data-starter-action="concept" data-starter-prompt="Show the exact formula and rule from the course notes needed for this question."><span>Show formula from notes</span></button>
+            </div>`)
       : '';
 
     const attachChipsHtml = pendingAttachments.length
@@ -2075,7 +2276,7 @@ window.StudyAiTutor = (() => {
   // ---------------------------------------------------------------------------
   // FAST STREAMING SEND TURN
   // ---------------------------------------------------------------------------
-  async function sendTurn(action, userMessage, displayBubble) {
+  async function sendTurn(action, userMessage, displayBubble, turnOpts = {}) {
     if (busy) return;
     const includeSolution = action === 'solution';
     const snap = currentExerciseSnapshot(includeSolution);
@@ -2100,6 +2301,14 @@ window.StudyAiTutor = (() => {
     popoverMode = '';
 
     const convo = ensureActiveConvo(activeKey, snap);
+    if (turnOpts?.statute && typeof turnOpts.statute === 'object') {
+      statuteByConvoId.set(convo.id, turnOpts.statute);
+      if (statuteByConvoId.size > 24) {
+        const firstKey = statuteByConvoId.keys().next().value;
+        if (firstKey) statuteByConvoId.delete(firstKey);
+      }
+    }
+    const injectedStatute = turnOpts?.statute || statuteByConvoId.get(convo.id) || null;
     const thread = convo.messages;
     const priorHistory = thread.slice(-8).map((m) => ({ role: m.role, text: m.text }));
     const visibleUser = displayBubble || userMessage || (attachmentsToSend.length ? `Attached ${attachmentsToSend.map((a) => a.name).join(', ')}` : 'Help me with this question.');
@@ -2146,7 +2355,11 @@ window.StudyAiTutor = (() => {
       const thinking = getThinkingSpeed();
       const model = getPreferredModel();
       const richSnap = await currentExerciseSnapshotAsync(includeSolution);
-      const contextText = await buildLeanStudyContext(richSnap);
+      const effectivePrompt = userMessage || visibleUser;
+      const useDirectGemini = Boolean(byok);
+      const statutesText = await fetchVerifiedStatutesText(richSnap, effectivePrompt, injectedStatute);
+      const discipline = resolveDiscipline(richSnap, Boolean(injectedStatute || statutesText));
+      const contextText = await buildLeanStudyContext(richSnap, effectivePrompt, useDirectGemini ? statutesText : '');
       const wireAttachments = attachmentsToSend.map((a) =>
         a.kind === 'image'
           ? { kind: 'image', name: a.name, mimeType: a.mimeType, base64: a.base64 }
@@ -2169,29 +2382,25 @@ window.StudyAiTutor = (() => {
         }
       }
 
+      const workerPayload = {
+        action,
+        message: effectivePrompt,
+        context: contextText,
+        history: priorHistory,
+        thinking,
+        model,
+        discipline,
+        attachments: wireAttachments,
+      };
+      if (statutesText) workerPayload.statutes = statutesText;
+
       let res;
-      if (byok) {
-        res = await streamDirectGemini(byok, model, thinking, action, contextText, priorHistory, userMessage || visibleUser, wireAttachments, onDelta);
+      if (useDirectGemini) {
+        res = await streamDirectGemini(byok, model, thinking, action, contextText, priorHistory, effectivePrompt, wireAttachments, onDelta, discipline);
       } else if (typeof window.StudyCommunity?.aiStream === 'function') {
-        res = await window.StudyCommunity.aiStream('/tutor', {
-          action,
-          message: userMessage || visibleUser,
-          context: contextText,
-          history: priorHistory,
-          thinking,
-          model,
-          attachments: wireAttachments,
-        }, onDelta);
+        res = await window.StudyCommunity.aiStream('/tutor', workerPayload, onDelta);
       } else {
-        res = await window.StudyCommunity.aiRequest('/tutor', {
-          action,
-          message: userMessage || visibleUser,
-          context: contextText,
-          history: priorHistory,
-          thinking,
-          model,
-          attachments: wireAttachments,
-        });
+        res = await window.StudyCommunity.aiRequest('/tutor', workerPayload);
         if (res?.reply) assistantMsg.text = res.reply;
       }
 
@@ -2338,6 +2547,9 @@ window.StudyAiTutor = (() => {
     ].filter(Boolean).join('\n\n');
 
     const slug = (code || title).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 48) || 'course';
+    const courseDiscipline = typeof window.StudyLovdata?.detectDiscipline === 'function'
+      ? (window.StudyLovdata.detectDiscipline({ courseId: slug, code, title }) || 'general')
+      : 'general';
     activeConvoId = '';
     activeKey = `course:${slug}`;
     open({
@@ -2346,6 +2558,8 @@ window.StudyAiTutor = (() => {
         mode: 'practice',
         isCourseOverview: true,
         courseId: slug,
+        courseCode: code,
+        discipline: courseDiscipline,
         questionId: 'overview',
         course: code || title,
         title: title,
@@ -2354,7 +2568,7 @@ window.StudyAiTutor = (() => {
     });
   }
 
-  async function askAction(action = 'check', prompt = '', displayLabel = '') {
+  async function askAction(action = 'check', prompt = '', displayLabel = '', turnOpts = {}) {
     open({ tab: 'ai' });
     const byok = getByokKey();
     let signedIn = Boolean(window.StudyCommunity?.isSignedIn?.());
@@ -2370,14 +2584,53 @@ window.StudyAiTutor = (() => {
       if (!signedIn) return;
     }
     if (!busy) {
-      sendTurn(action, prompt, displayLabel || prompt);
+      sendTurn(action, prompt, displayLabel || prompt, turnOpts);
     }
+  }
+
+  async function askAboutStatute({ lawKey = '', law = '', shortTitle = '', fullTitle = '', section = '', sec = '', heading = '', paragraphs = '', text = '', officialUrl = '', url = '' } = {}) {
+    const snap = currentExerciseSnapshot(false);
+    if (snap.mode === 'blind') {
+      toast('Adamlite is disabled during blind exams.');
+      return;
+    }
+    const cleanLawKey = String(lawKey || law || '').trim();
+    const cleanTitle = String(shortTitle || fullTitle || cleanLawKey || 'Lov').trim();
+    const cleanSection = String(section || sec || '').trim();
+    const cleanHeading = String(heading || '').trim();
+    const cleanParagraphs = (Array.isArray(paragraphs) && paragraphs.length)
+      ? paragraphs
+      : (typeof paragraphs === 'string' && paragraphs.trim())
+        ? paragraphs.trim()
+        : String(text || '').trim();
+    const refLabel = `${cleanTitle}${cleanSection ? ` § ${cleanSection}` : ''}`.trim();
+    const displayLabel = `Explain ${refLabel}${cleanHeading ? ` (${cleanHeading})` : ''}`;
+    const prompt = [
+      `Explain ${refLabel}${cleanHeading ? ` (${cleanHeading})` : ''} clearly for a Norwegian law / eiendomsmegling exam:`,
+      '1. Core statutory conditions (vilkår) and structure of the provision.',
+      '2. Key interpretation points (tolking) or exceptions.',
+      '3. Practical exam traps and how to apply it cleanly in subsumsjon.',
+      'Quote ONLY the verified official Lovdata text provided in context.',
+    ].join('\n');
+
+    await askAction('concept', prompt, displayLabel, {
+      statute: {
+        lawKey: cleanLawKey,
+        shortTitle: cleanTitle,
+        fullTitle: String(fullTitle || '').trim(),
+        section: cleanSection,
+        heading: cleanHeading,
+        paragraphs: cleanParagraphs,
+        officialUrl: String(officialUrl || url || '').trim(),
+      },
+    });
   }
 
   return {
     open,
     openForCourse,
     askAction,
+    askAboutStatute,
     openChat,
     close,
     toggle,
@@ -2389,3 +2642,4 @@ window.StudyAiTutor = (() => {
     setCourseContext,
   };
 })();
+window.StudyAITutor = window.StudyAiTutor;

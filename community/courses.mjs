@@ -379,11 +379,15 @@ export function isNonCourseShell(code, name, topics = []) {
 const MAJOR_DETECTION_RULES = [
   { re: /data\s+science\s+for\s+business|business\s+analytics/i, major: 'Data Science for Business' },
   { re: /\bbba\b|business\s+administration/i, major: 'BBA (Business Administration)' },
-  { re: /økonomi\s+og\s+administrasjon|(?:^|[^a-z0-9æøå])økad(?=$|[^a-z0-9æøå])|siviløkonom/i, major: 'Økonomi og administrasjon (ØkAd)' },
+  { re: /eiendomsmegl/i, major: 'Eiendomsmegling' },
+  { re: /forretningsjus/i, major: 'Jus / Forretningsjus' },
+  { re: /regnskap\s*(?:og|&)\s*revisjon|revisjon/i, major: 'Regnskap og revisjon' },
+  { re: /siviløkonom|sivilokonom/i, major: 'Siviløkonom' },
+  { re: /økonomi\s+og\s+administrasjon|(?:^|[^a-z0-9æøå])økad(?=$|[^a-z0-9æøå])/i, major: 'Økonomi og administrasjon (ØkAd)' },
   { re: /industriell\s+økonomi|(?:^|[^a-z0-9æøå])indøk(?=$|[^a-z0-9æøå])/i, major: 'Indøk (Industriell økonomi)' },
   { re: /datateknologi|informatikk|computer\s+science/i, major: 'Datateknologi / Informatikk' },
   { re: /\bfinans\b|\bfinance\b/i, major: 'Finans' },
-  { re: /markedsføring|marketing/i, major: 'Markedsføringsledelse' },
+  { re: /markedsfør|marketing/i, major: 'Markedsføring / Marketing' },
   { re: /rettsvitenskap|\bjus\b|\blaw\b/i, major: 'Rettsvitenskap / Jus' },
 ];
 const GENERIC_DEGREE_SHELL_RE = /^(?:bachelor|master|bsc|msc)\s+(?:in|of|i)\s+(.{3,52})/i;

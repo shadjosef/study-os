@@ -20,6 +20,7 @@ import { handlePublicReferenceSheets, handleAuthedReferenceSheets } from './refe
 import { handlePublicGrades } from './grades.mjs';
 import { handlePublicBooks } from './books.mjs';
 import { handlePublicPensum } from './pensum.mjs';
+import { handlePublicLovdata } from './lovdata.mjs';
 import { reportWorkerError } from './sentry.mjs';
 
 const encoder = new TextEncoder();
@@ -501,6 +502,10 @@ export default {
       if (!isAllowedWeb && !isAllowedDesktop) return reply({ error: 'Origin not allowed.' }, 403);
       return handlePublicPensum({ request, url, env, reply, ctx });
     }
+    if (path === '/lovdata/laws' || path === '/lovdata/section') {
+      if (!isAllowedWeb && !isAllowedDesktop) return reply({ error: 'Origin not allowed.' }, 403);
+      return handlePublicLovdata(request, env, ctx, reply);
+    }
 
     if (path === '/leaderboard/public' && request.method === 'GET') {
       const offset = Number(url.searchParams.get('offset') || 0);
@@ -695,7 +700,7 @@ export default {
       const corsHeaders = headers['Access-Control-Allow-Origin']
         ? { ...BASE_SECURITY_HEADERS, 'Access-Control-Allow-Origin': headers['Access-Control-Allow-Origin'], Vary: 'Origin' }
         : { ...BASE_SECURITY_HEADERS, Vary: 'Origin' };
-      return handleAi({ request, path, db, env, me, isAdmin, now, data, reply, corsHeaders });
+      return handleAi({ request, path, db, env, ctx, me, isAdmin, now, data, reply, corsHeaders });
     }
     if (path === '/feedback' || path === '/admin/feedback') {
       return handleFeedback({ request, path, db, me, isAdmin, now, data, reply });

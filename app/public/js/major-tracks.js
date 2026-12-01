@@ -26,11 +26,15 @@ window.StudyMajorTracks = (() => {
   const MAJOR_DETECTION_RULES = [
     { re: /data\s+science\s+for\s+business|business\s+analytics/i, major: 'Data Science for Business' },
     { re: /\bbba\b|business\s+administration/i, major: 'BBA (Business Administration)' },
-    { re: /økonomi\s+og\s+administrasjon|(?:^|[^a-z0-9æøå])økad(?=$|[^a-z0-9æøå])|siviløkonom/i, major: 'Økonomi og administrasjon (ØkAd)' },
+    { re: /eiendomsmegl/i, major: 'Eiendomsmegling' },
+    { re: /forretningsjus/i, major: 'Jus / Forretningsjus' },
+    { re: /regnskap\s*(?:og|&)\s*revisjon|revisjon/i, major: 'Regnskap og revisjon' },
+    { re: /siviløkonom|sivilokonom/i, major: 'Siviløkonom' },
+    { re: /økonomi\s+og\s+administrasjon|(?:^|[^a-z0-9æøå])økad(?=$|[^a-z0-9æøå])/i, major: 'Økonomi og administrasjon (ØkAd)' },
     { re: /industriell\s+økonomi|(?:^|[^a-z0-9æøå])indøk(?=$|[^a-z0-9æøå])/i, major: 'Indøk (Industriell økonomi)' },
     { re: /datateknologi|informatikk|computer\s+science/i, major: 'Datateknologi / Informatikk' },
     { re: /\bfinans\b|\bfinance\b/i, major: 'Finans' },
-    { re: /markedsføring|marketing/i, major: 'Markedsføringsledelse' },
+    { re: /markedsfør|marketing/i, major: 'Markedsføring / Marketing' },
     { re: /rettsvitenskap|\bjus\b|\blaw\b/i, major: 'Rettsvitenskap / Jus' },
   ];
   const GENERIC_DEGREE_SHELL_RE = /^(?:bachelor|master|bsc|msc)\s+(?:in|of|i)\s+(.{3,52})/i;
@@ -68,6 +72,8 @@ window.StudyMajorTracks = (() => {
     'uit': '1130',
     'uit norges arktiske universitet': '1130',
     'universitetet i tromsø': '1130',
+    'university of tromsø': '1130',
+    'uit - the arctic university of norway': '1130',
   };
 
   function cleanText(value, maxLen = 160) {
@@ -188,6 +194,7 @@ window.StudyMajorTracks = (() => {
       inst: '8241',
       major: 'Data Science for Business',
       label: 'Data Science for Business',
+      discipline: 'data',
       catalogCourseIds: ['econ-2522', 'acct-2527', 'ob-2537', 'prog-3021', 'math-2588'],
       current: [
         { code: 'EXC3420', title: 'Economics I', catalogId: 'econ-2522' },
@@ -210,6 +217,7 @@ window.StudyMajorTracks = (() => {
       inst: '8241',
       major: 'BBA (Business Administration)',
       label: 'BBA (Business Administration)',
+      discipline: 'business',
       catalogCourseIds: ['econ-2522', 'acct-2527', 'ob-2537'],
       current: [
         { code: 'EXC3420', title: 'Economics I', catalogId: 'econ-2522' },
@@ -233,7 +241,9 @@ window.StudyMajorTracks = (() => {
       inst: '8241',
       major: 'Økonomi og administrasjon (ØkAd)',
       label: 'Økonomi og administrasjon',
+      discipline: 'econ',
       catalogCourseIds: ['econ-2522', 'acct-2527', 'ob-2537'],
+      pinnedStatutes: ['rskl', 'asl', 'avtl', 'sktl'],
       current: [
         { code: 'SØK3420', title: 'Samfunnsøkonomi I', catalogId: 'econ-2522' },
         { code: 'BØK3430', title: 'Innføring i bedriftsøkonomi & finans', catalogId: 'acct-2527' },
@@ -250,12 +260,158 @@ window.StudyMajorTracks = (() => {
       ],
     },
     {
+      id: 'bi-eiendomsmegling',
+      school: 'BI Oslo',
+      inst: '8241',
+      major: 'Eiendomsmegling',
+      label: 'Eiendomsmegling',
+      discipline: 'eiendomsmegling',
+      catalogCourseIds: ['acct-2527'],
+      pinnedStatutes: ['emgl', 'emgf', 'avhl', 'buofl', 'esl', 'brl', 'tingl', 'husll', 'pbl', 'avtl'],
+      current: [
+        { code: 'EMS3416', title: 'Jus og eiendomsmegling' },
+        { code: 'EMS3528', title: 'Eiendomsmegling I' },
+        { code: 'EMS3521', title: 'Eiendomsjus I' },
+        { code: 'BØK3430', title: 'Innføring i bedriftsøkonomi og finans', catalogId: 'acct-2527' },
+      ],
+      future: [
+        { code: 'EMS3524', title: 'Eiendomsjus II', termHint: 'Vår' },
+        { code: 'EMS3666', title: 'Eiendomsmegling II', termHint: '2. år' },
+        { code: 'EMS3651', title: 'Oppgjør av eiendomshandler', termHint: '2. år' },
+        { code: 'EMS3642', title: 'Eiendomsjus III', termHint: '2. år' },
+        { code: 'EMS3623', title: 'Eiendomsmegling III', termHint: '3. år' },
+        { code: 'EMS3670', title: 'Eiendomsutvikling', termHint: '3. år' },
+      ],
+    },
+    {
+      id: 'bi-forretningsjus',
+      school: 'BI Oslo',
+      inst: '8241',
+      major: 'Jus / Forretningsjus',
+      label: 'Forretningsjus og økonomi',
+      discipline: 'law',
+      catalogCourseIds: ['acct-2527'],
+      pinnedStatutes: ['avtl', 'kjl', 'fkjl', 'asl', 'sktl', 'mval', 'aml', 'mfl', 'krrl', 'skl'],
+      current: [
+        { code: 'JUR3480', title: 'Juridisk metode og EØS-rett' },
+        { code: 'JUR3470', title: 'Avtalerett og kjøpsrett' },
+        { code: 'JUR3420', title: 'Forretningsjus' },
+        { code: 'BØK3430', title: 'Innføring i bedriftsøkonomi og finans', catalogId: 'acct-2527' },
+      ],
+      future: [
+        { code: 'JUR3517', title: 'Selskaps- og finansieringsrett', termHint: 'Vår' },
+        { code: 'JUR3677', title: 'Skatte- og avgiftsrett', termHint: '2. år' },
+        { code: 'JUR3613', title: 'Arbeidsrett', termHint: '2. år' },
+        { code: 'JUR3641', title: 'Foretaksrett', termHint: '2. år' },
+        { code: 'JUR3631', title: 'Markedsrett og etikk', termHint: '3. år' },
+        { code: 'JUR3608', title: 'Markeds- og off.rettslig reg.', termHint: '3. år' },
+      ],
+    },
+    {
+      id: 'bi-regnskap',
+      school: 'BI Oslo',
+      inst: '8241',
+      major: 'Regnskap og revisjon',
+      label: 'Regnskap og revisjon',
+      discipline: 'accounting',
+      catalogCourseIds: ['acct-2527'],
+      pinnedStatutes: ['rskl', 'bfl', 'revl', 'sktl', 'mval', 'sktfvl', 'asl'],
+      current: [
+        { code: 'BØK3430', title: 'Innføring i bedriftsøkonomi og finans', catalogId: 'acct-2527' },
+        { code: 'BØK3532', title: 'Finansregnskap og regnskapsanalyse' },
+        { code: 'JUR3420', title: 'Forretningsjus' },
+        { code: 'MET2910', title: 'Matematikk for økonomer' },
+      ],
+      future: [
+        { code: 'JUR3677', title: 'Skatte- og avgiftsrett', termHint: 'Vår' },
+        { code: 'JUR3517', title: 'Selskaps- og finansieringsrett', termHint: '2. år' },
+        { code: 'BØK3541', title: 'Økonomi- og virksomhetsstyring', termHint: '2. år' },
+        { code: 'BØK3632', title: 'Finansiell styring', termHint: '2. år' },
+        { code: 'BØK3423', title: 'Finans', termHint: 'Vår' },
+      ],
+    },
+    {
+      id: 'bi-finans',
+      school: 'BI Oslo',
+      inst: '8241',
+      major: 'Finans',
+      label: 'Finans',
+      discipline: 'finance',
+      catalogCourseIds: ['econ-2522', 'acct-2527'],
+      pinnedStatutes: ['vphl', 'fal', 'asl', 'sktl'],
+      current: [
+        { code: 'FIN3400', title: 'Digitale verktøy & finansiell analyse' },
+        { code: 'BØK3430', title: 'Innføring i bedriftsøkonomi og finans', catalogId: 'acct-2527' },
+        { code: 'MET2910', title: 'Matematikk for økonomer' },
+        { code: 'BØK3423', title: 'Finans' },
+      ],
+      future: [
+        { code: 'FIN3521', title: 'Finansiering av bedrifter', termHint: 'Vår' },
+        { code: 'FIN3522', title: 'Markets and Institutions', termHint: '2. år' },
+        { code: 'FIN3523', title: 'Investments', termHint: '2. år' },
+        { code: 'FIN3516', title: 'Valuation', termHint: '2. år' },
+        { code: 'FIN3616', title: 'Financial Modelling in Practice', termHint: '3. år' },
+        { code: 'FIN3618', title: 'Financial Econometrics', termHint: '3. år' },
+        { code: 'FIN3621', title: 'Options and Futures', termHint: '3. år' },
+      ],
+    },
+    {
+      id: 'bi-markedsforing',
+      school: 'BI Oslo',
+      inst: '8241',
+      major: 'Markedsføring / Marketing',
+      label: 'Markedsføringsledelse',
+      discipline: 'marketing',
+      catalogCourseIds: ['ob-2537'],
+      pinnedStatutes: ['mfl', 'krrl', 'pop', 'åvl'],
+      current: [
+        { code: 'MRK3420', title: 'Markedsføring' },
+        { code: 'MRK3480', title: 'Forbrukeratferd' },
+        { code: 'ORG3403', title: 'Organisasjonsatferd og ledelse', catalogId: 'ob-2537' },
+        { code: 'MET2920', title: 'Statistikk for økonomer' },
+      ],
+      future: [
+        { code: 'MRK3580', title: 'Markedsføringsledelse og strategi', termHint: 'Vår' },
+        { code: 'MRK3503', title: 'Marketing Communication', termHint: '2. år' },
+        { code: 'MRK3564', title: 'Merkevareledelse', termHint: '2. år' },
+        { code: 'MRK3502', title: 'Bedriftsmarkedsføring, salg og forhandling', termHint: '2. år' },
+        { code: 'MRK3481', title: 'Forbrukerpsykologi', termHint: 'Vår' },
+        { code: 'JUR3631', title: 'Markedsrett og etikk', termHint: '3. år' },
+      ],
+    },
+    {
+      id: 'bi-sivilokonom',
+      school: 'BI Oslo',
+      inst: '8241',
+      major: 'Siviløkonom',
+      label: 'Siviløkonom',
+      discipline: 'econ',
+      catalogCourseIds: ['econ-2522', 'acct-2527', 'ob-2537'],
+      pinnedStatutes: ['asl', 'rskl', 'sktl', 'avtl'],
+      current: [
+        { code: 'MET1180', title: 'Matematikk for siviløkonomer' },
+        { code: 'MET1190', title: 'Statistikk' },
+        { code: 'BØK3430', title: 'Innføring i bedriftsøkonomi og finans', catalogId: 'acct-2527' },
+        { code: 'ORG3403', title: 'Organisasjonsatferd og ledelse', catalogId: 'ob-2537' },
+      ],
+      future: [
+        { code: 'BØK3423', title: 'Finans', termHint: 'Vår' },
+        { code: 'BØK3532', title: 'Finansregnskap og regnskapsanalyse', termHint: '2. år' },
+        { code: 'BØK3541', title: 'Økonomi- og virksomhetsstyring', termHint: '2. år' },
+        { code: 'MET1333', title: 'Økonometri', termHint: '2. år' },
+        { code: 'JUR3420', title: 'Forretningsjus', termHint: '2. år' },
+        { code: 'FIN3521', title: 'Finansiering av bedrifter', termHint: '3. år' },
+      ],
+    },
+    {
       id: 'uia-okad',
       school: 'UiA',
       inst: '1171',
       major: 'Økonomi og administrasjon (ØkAd)',
       label: 'Økonomi og administrasjon',
+      discipline: 'econ',
       catalogCourseIds: [],
+      pinnedStatutes: ['rskl', 'asl', 'avtl'],
       current: [
         { code: 'BE-111', title: 'Innføring i finansregnskap' },
         { code: 'SE-112', title: 'Grunnleggende samfunnsøkonomi' },
@@ -277,6 +433,7 @@ window.StudyMajorTracks = (() => {
       inst: '1150',
       major: 'Datateknologi / Informatikk',
       label: 'Datateknologi / Informatikk',
+      discipline: 'cs',
       catalogCourseIds: [],
       current: [
         { code: 'TDT4110', title: 'Informasjonsteknologi, grunnkurs' },
@@ -299,6 +456,7 @@ window.StudyMajorTracks = (() => {
       inst: '1150',
       major: 'Indøk (Industriell økonomi)',
       label: 'Indøk',
+      discipline: 'indok',
       catalogCourseIds: [],
       current: [
         { code: 'TDT4110', title: 'Informasjonsteknologi, grunnkurs' },
@@ -320,7 +478,9 @@ window.StudyMajorTracks = (() => {
       inst: '1240',
       major: 'Økonomi og administrasjon (ØkAd)',
       label: 'Økonomi og administrasjon',
+      discipline: 'econ',
       catalogCourseIds: [],
+      pinnedStatutes: ['rskl', 'asl', 'avtl'],
       current: [
         { code: 'BED1', title: 'Grunnleggende bedriftsøkonomi' },
         { code: 'SAM1', title: 'Introduksjon til samfunnsøkonomi' },
@@ -342,6 +502,7 @@ window.StudyMajorTracks = (() => {
       inst: '1110',
       major: 'Datateknologi / Informatikk',
       label: 'Informatikk',
+      discipline: 'cs',
       catalogCourseIds: [],
       current: [
         { code: 'IN1000', title: 'Introduksjon til objektorientert programmering' },
@@ -353,6 +514,72 @@ window.StudyMajorTracks = (() => {
         { code: 'IN1030', title: 'Systemer, krav og konsekvenser', termHint: 'Vår' },
         { code: 'IN1150', title: 'Logiske metoder', termHint: 'Vår' },
         { code: 'IN1050', title: 'Design, bruk, interaksjon', termHint: '2. år' },
+      ],
+    },
+    {
+      id: 'uio-jus',
+      school: 'UiO',
+      inst: '1110',
+      major: 'Rettsvitenskap / Jus',
+      label: 'Rettsvitenskap (Master)',
+      discipline: 'law',
+      catalogCourseIds: [],
+      pinnedStatutes: ['grl', 'avtl', 'kjl', 'fvl', 'skl', 'strl', 'tvl', 'asl'],
+      current: [
+        { code: 'JUS1111', title: 'Privatrett I' },
+        { code: 'JUS1211', title: 'Privatrett II' },
+        { code: 'JUS2111', title: 'Statsforfatningsrett, folkerett og menneskerettigheter' },
+        { code: 'JUS2211', title: 'Forvaltningsrett og EØS-rett' },
+      ],
+      future: [
+        { code: 'JUS3112', title: 'Formuerett I', termHint: '3. år' },
+        { code: 'JUS3213', title: 'Formuerett II', termHint: '3. år' },
+        { code: 'JUS4111', title: 'Metode og etikk', termHint: '4. år' },
+        { code: 'JUS4212', title: 'Sivilprosess', termHint: '4. år' },
+        { code: 'JUS4213', title: 'Strafferett og straffeprosess', termHint: '4. år' },
+      ],
+    },
+    {
+      id: 'uib-jus',
+      school: 'UiB',
+      inst: '1120',
+      major: 'Rettsvitenskap / Jus',
+      label: 'Rettsvitenskap (Master)',
+      discipline: 'law',
+      catalogCourseIds: [],
+      pinnedStatutes: ['grl', 'avtl', 'kjl', 'fvl', 'skl', 'strl', 'tvl'],
+      current: [
+        { code: 'JUS215', title: 'Juridisk metode' },
+        { code: 'JUS213', title: 'Erstatningsrett' },
+        { code: 'JUS214', title: 'Tings- og immaterialrett' },
+        { code: 'JUS221', title: 'Rettsstaten: statsrett, europarett og folkerett' },
+      ],
+      future: [
+        { code: 'JUS222', title: 'Forvaltningsrett', termHint: '2. år' },
+        { code: 'JUS231', title: 'Obligasjonsrett', termHint: '3. år' },
+        { code: 'JUS242', title: 'Rettergang', termHint: '4. år' },
+        { code: 'JUS243', title: 'Allmenn formuerett', termHint: '4. år' },
+        { code: 'JUS345', title: 'Strafferett', termHint: '3. år' },
+      ],
+    },
+    {
+      id: 'uit-jus',
+      school: 'UiT',
+      inst: '1130',
+      major: 'Rettsvitenskap / Jus',
+      label: 'Rettsvitenskap (Master)',
+      discipline: 'law',
+      catalogCourseIds: [],
+      pinnedStatutes: ['grl', 'avtl', 'kjl', 'fvl', 'skl', 'strl', 'tvl'],
+      current: [
+        { code: 'JUR-0500', title: 'Examen facultatum jusfaglig variant' },
+        { code: 'JUR-1003', title: '1. avdeling master' },
+        { code: 'JUR-2511', title: 'Juridisk metode og etikk' },
+      ],
+      future: [
+        { code: 'JUR-2013', title: '2. avdeling master', termHint: '2. år' },
+        { code: 'JUR-2513', title: '3. avdeling master', termHint: '3. år' },
+        { code: 'JUR-2011', title: 'Rettshistorie', termHint: '2. år' },
       ],
     },
   ];
@@ -391,6 +618,8 @@ window.StudyMajorTracks = (() => {
     }
     if (/(?:^|[^a-z0-9æøå])indok(?=$|[^a-z0-9æøå])/i.test(raw)) return 'Indøk (Industriell økonomi)';
     if (/dataingeniør|programvareutvikling|software\s+engineering/i.test(raw)) return 'Datateknologi / Informatikk';
+    if (/^regnskap(?:\s*(?:og|&)\s*revisjon)?$/i.test(raw)) return 'Regnskap og revisjon';
+    if (/markedsfor/i.test(raw)) return 'Markedsføring / Marketing';
     return raw;
   }
 
@@ -425,6 +654,12 @@ window.StudyMajorTracks = (() => {
     );
     if (exactMatches.length === 1) return exactMatches[0];
     if (exactMatches.length > 1 && hasSchoolInput) return exactMatches[0];
+
+    // If a school (e.g. NHH/UiA) has ØkAd but no dedicated Siviløkonom track, fall back to its ØkAd track
+    if (hasSchoolInput && normLower === 'siviløkonom') {
+      const okadFallback = pool.find((t) => t.id.endsWith('-okad'));
+      if (okadFallback) return okadFallback;
+    }
 
     // Fuzzy substring fallback within matched school pool
     if (hasSchoolInput) {

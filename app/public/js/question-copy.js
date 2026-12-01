@@ -145,13 +145,37 @@ window.StudyQuestionCopy = (() => {
     window.StudyAiTutor?.syncContext?.();
   }
 
+  function resolveTutorMeta(model) {
+    const q = model?.question || {};
+    const catalog = typeof window.StudyApp?.getCatalog === 'function' ? window.StudyApp.getCatalog() : null;
+    const courseMeta = model?.courseMeta
+      || (Array.isArray(catalog) ? catalog.find((c) => c && c.courseId === model?.courseId) : null)
+      || null;
+    const courseId = String(model?.courseId || q.courseId || courseMeta?.courseId || courseMeta?.id || '').trim();
+    const courseCode = String(model?.courseCode || courseMeta?.code || '').trim();
+    const courseTitle = String(model?.course || courseMeta?.title || '').trim();
+    const kind = String(q.kind || '').trim();
+    const hasWiseflow = Boolean(Array.isArray(q.wiseflowFields) && q.wiseflowFields.length > 0);
+    const discipline = (typeof window.StudyLovdata?.detectDiscipline === 'function'
+      ? window.StudyLovdata.detectDiscipline({
+          courseId,
+          code: courseCode,
+          title: courseTitle,
+          kind,
+        })
+      : '') || 'general';
+    return { courseCode, kind, hasWiseflow, discipline };
+  }
+
   function tutorContext() {
     if (!current?.card.isConnected || document.getElementById('view-runner').hidden) return { mode: 'waiting' };
     const { model, transcript } = current;
     if (model.blind) return { mode: 'blind' };
+    const meta = resolveTutorMeta(model);
     return {
       mode: 'practice', courseId: model.courseId, questionId: model.question.id,
-      course: model.course, title: model.question.title,
+      course: model.course, courseCode: meta.courseCode, title: model.question.title,
+      kind: meta.kind, hasWiseflow: meta.hasWiseflow, discipline: meta.discipline,
       noteFile: model.noteFile || '', noteHeading: model.question.obsidianLink?.heading || '',
       context: compose({ ...model, revealed: false, transcript: transcript || [] }).slice(0, 90_000),
     };
@@ -161,10 +185,12 @@ window.StudyQuestionCopy = (() => {
     if (!current?.card.isConnected || document.getElementById('view-runner').hidden) return { mode: 'waiting' };
     const { model, transcript } = current;
     if (model.blind) return { mode: 'blind' };
-    const state = { ...model.state, wiseflow: { ...model.state.wiseflow } };
+    const state = snapshotStateFromCard(current.card, model.state);
+    const meta = resolveTutorMeta(model);
     return {
       mode: 'practice', courseId: model.courseId, questionId: model.question.id,
-      course: model.course, topic: model.topic || '', title: model.question.title,
+      course: model.course, courseCode: meta.courseCode, topic: model.topic || '', title: model.question.title,
+      kind: meta.kind, hasWiseflow: meta.hasWiseflow, discipline: meta.discipline,
       noteFile: model.noteFile || '',
       noteHeading: model.question.obsidianLink?.heading || model.topic || '',
       revealed: Boolean(model.revealed),

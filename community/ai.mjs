@@ -2,10 +2,264 @@
 // Primary engine: Google Gemini Developer API (streaming SSE + configurable thinking speed, default MINIMAL).
 // Zero-config built-in fallback: Cloudflare Workers AI (env.AI binding).
 
+import { extractCitationsFromText, fetchLovdataSection } from './lovdata.mjs';
+
 const validActions = new Set(['hint', 'check', 'concept', 'solution', 'chat']);
 const validThinking = new Set(['minimal', 'low', 'medium', 'high']);
 const defaultDailyLimit = 40;
 const adminDailyLimit = 200;
+const LOVDATA_GROUNDING_TIMEOUT_MS = 1_800;
+
+const DISCIPLINE_ALIASES = Object.assign(Object.create(null), {
+  eiendomsmegling: 'eiendomsmegling',
+  eiendom: 'eiendomsmegling',
+  megling: 'eiendomsmegling',
+  'real-estate': 'eiendomsmegling',
+  real_estate: 'eiendomsmegling',
+  realestate: 'eiendomsmegling',
+  law: 'law',
+  jus: 'law',
+  rettsvitenskap: 'law',
+  rettslære: 'law',
+  forretningsjus: 'law',
+  legal: 'law',
+  accounting: 'accounting',
+  regnskap: 'accounting',
+  revisjon: 'accounting',
+  bokføring: 'accounting',
+  audit: 'accounting',
+  auditing: 'accounting',
+  finance: 'finance',
+  finans: 'finance',
+  corporate_finance: 'finance',
+  investments: 'finance',
+  math: 'math',
+  mathematics: 'math',
+  matematikk: 'math',
+  statistics: 'math',
+  statistikk: 'math',
+  calculus: 'math',
+  quantitative: 'math',
+  coding: 'coding',
+  cs: 'coding',
+  programming: 'coding',
+  informatikk: 'coding',
+  computer_science: 'coding',
+  data_science: 'coding',
+  software: 'coding',
+  marketing: 'marketing',
+  markedsføring: 'marketing',
+  branding: 'marketing',
+  econ: 'econ',
+  economics: 'econ',
+  samfunnsøkonomi: 'econ',
+  microeconomics: 'econ',
+  macroeconomics: 'econ',
+});
+
+const EIENDOM_KEYWORD_RE = /eiendomsmegl|meglerskikk|megleroppdrag|eiendomshandel|avhendingslov|bustadoppføring|bustadoppforing|eierseksjonslov|burettslagslov|borettslagslov|tinglysingslov|husleielov|tomtefeste|odelslov|konsesjonslov|boligselgerforsikring|eierskifteforsikring|salgsoppgave|budrunde|budgivning|fast\s+eiendom(?:s\s+rettsforhold)?|plan-\s*og\s*bygningslov|real\s+estate\s+(?:law|brokerage|agency|valuation|management)|\b(?:emgl|emgf|avhl|buofl|esl|brl|tingl|husll|odelsl|konsl|tfl)\.?\s*§|\b(?:emgl|emgf)\b/i;
+const EIENDOM_CODE_RE = /\b(?:EMS|EIM|EIE|MEG)\s*[-]?\s*\d{3,4}[A-Z]?\b/i;
+
+const LAW_KEYWORD_RE = /forretningsjus|rettslære|rettsvitenskap|juridisk\s+metode|subsumsjon|rettskilde|rettsgrunnlag|lovhjemmel|praktikum|avtalerett|kontraktsrett|kjøpsrett|selskapsrett|arbeidsrett|skatterett|erstatningsrett|forvaltningsrett|strafferett|panterett|konkursrett|obligasjonsrett|tingsrett|familierett|arverett|immaterialrett|konkurranserett|personvernrett|høyesterett|lovdata|avtaleloven|avtalelova|kjøpsloven|forbrukerkjøpsloven|håndverkertjenesteloven|gjeldsbrevlova|panteloven|dekningsloven|aksjeloven|allmennaksjeloven|selskapsloven|finansavtaleloven|verdipapirhandelloven|markedsføringsloven|konkurranseloven|skadeserstatningsloven|foreldelsesloven|arbeidsmiljøloven|forvaltningsloven|offentleglova|straffeloven|tvisteloven|arveloven|ekteskapsloven|personopplysningsloven|åndsverkloven|skatteloven|skatteforvaltningsloven|hvitvaskingsloven|grunnloven|\b(?:avtl|kjl|fkjl|hvtjl|gbl|pantel|deknl|asl|asal|sel|fal|vphl|mfl|krrl|skl|fl|aml|fvl|offl|strl|tvl|al|el|pop|åvl|grl|sktl|sktfvl|mval|hvitvl)\.?\s*§|\b(?:business|commercial|corporate|contract|tort|criminal|constitutional|administrative|tax|labou?r|employment|property)\s+law\b|\bjurisdiction\b|\bstatutory\b|\blegal\s+(?:method|analysis|issue|remedy)\b/i;
+const LAW_CODE_RE = /\b(?:JUR|JUS|RET|LAW|BJU|RVI)\s*[-]?\s*\d{1,4}[A-Z]?\b/i;
+
+const ACCOUNTING_KEYWORD_RE = /finansregnskap|driftsregnskap|årsregnskap|regnskapsanalyse|konsernregnskap|regnskapsføring|bokføring|revisjon|internrevisjon|bilagsføring|t-konto|kontoplan|\bdebet\b|\bkredit\b|balanseoppstilling|resultatregnskap|kontantstrømoppstilling|egenkapitaloppstilling|avskrivning|nedskrivning|periodisering|merverdiavgiftsoppgjør|mva-oppgjør|regnskapsloven|bokføringsloven|revisorloven|\b(?:rskl|bfl|revl)\b|\b(?:ifrs|ngaap|us\s*gaap|ias\s*\d+)\b|\baccounting\b|\bbookkeeping\b|\bauditing\b|\bjournal\s+entr(?:y|ies)\b|\bbalance\s+sheet\b|\bincome\s+statement\b|\btrial\s+balance\b|\baccrual\b|\bdepreciation\b|\bdouble-entry\b|\bt-account/i;
+const ACCOUNTING_CODE_RE = /\b(?:ACC|REG|REV|BØK|BOK|FINR)\s*[-]?\s*\d{3,4}[A-Z]?\b/i;
+
+const FINANCE_KEYWORD_RE = /investering\s+og\s+finansiering|bedriftsfinans|selskapsfinans|verdivurdering|porteføljeteori|kapitalverdimodellen|finansmarkeder|finansstyring|finansteori|obligasjonsprising|opsjonsprising|derivater|\bfinance\b|\bcorporate\s+finance\b|\basset\s+pricing\b|\bportfolio\s+theory\b|\bcapm\b|\bwacc\b|\bdcf\b|\bnpv\b|\birr\b|\bblack-?scholes\b|\bmodigliani\b|\bsharpe\s+ratio\b|\byield\s+to\s+maturity\b|\bdiscount\s+rate\b|\bequity\s+valuation\b|\bfixed\s+income\b|\benterprise\s+value\b|\bebitda\b/i;
+const FINANCE_CODE_RE = /\b(?:FIN|FIE|BFI)\s*[-]?\s*\d{3,4}[A-Z]?\b/i;
+
+const MATH_KEYWORD_RE = /matematikk|kalkulus|lineær\s+algebra|statistikk|sannsynlighetsregning|differensialligning|optimalisering|lagrange|derivasjon|integrasjon|\bderiver\b|\bintegrer\b|matrise|egenverdi|hypotesetest|regresjonsanalyse|økonometri|\bmathematics\b|\bcalculus\b|\blinear\s+algebra\b|\bstatistics\b|\bprobability\b|\beconometrics\b|\bderivative\b|\bintegral\b|\bmatrix\b|\beigenvalue\b|\bhessian\b|\bhypothesis\s+test\b|\bp-value\b|\bnormal\s+distribution\b|\blagrangian\b/i;
+const MATH_CODE_RE = /\b(?:MAT|TMA|STK|STA|EBA|QME)\s*[-]?\s*\d{3,4}[A-Z]?\b/i;
+
+const CODING_KEYWORD_RE = /programmering|algoritme|datastruktur|databaser|programvareutvikling|maskinlæring|kunstig\s+intelligens|informatikk|\bpython\b|\bjavascript\b|\btypescript\b|\bjava\b|\bsql\b|\breact\b|\balgorithm\b|\bdata\s+structure\b|\bbig-?o\b|\brecursion\b|\bmachine\s+learning\b|\bcomputer\s+science\b|\bsoftware\s+engineering\b|\bdebugging\b/i;
+const CODING_CODE_RE = /\b(?:INF|IN|TDT|DAT|IKT|CS|DATA)\s*[-]?\s*\d{3,4}[A-Z]?\b/i;
+
+const MARKETING_KEYWORD_RE = /markedsføring|merkevare|forbrukeratferd|segmentering|posisjonering|markedskommunikasjon|salgsledelse|tjenestemarkedsføring|kundereise|\bmarketing\b|\bbranding\b|\bconsumer\s+behaviou?r\b|\bsegmentation\b|\bpositioning\b|\b4p(?:s)?\b|\b7p(?:s)?\b|\bporter'?s?\s+five\b|\bcustomer\s+lifetime\s+value\b|\bclv\b/i;
+const MARKETING_CODE_RE = /\b(?:MRK|MKT|BMA)\s*[-]?\s*\d{3,4}[A-Z]?\b/i;
+
+const ECON_KEYWORD_RE = /samfunnsøkonomi|mikroøkonomi|makroøkonomi|næringsøkonomi|bedriftsøkonomi|spillteori|nash-?likevekt|elastisitet|dødvektstap|konsumentoverskudd|produsentoverskudd|pengepolitikk|finanspolitikk|\beconomics\b|\bmicroeconomics\b|\bmacroeconomics\b|\bgame\s+theory\b|\bnash\s+equilibrium\b|\belasticity\b|\bdeadweight\s+loss\b|\bconsumer\s+surplus\b|\bmonetary\s+policy\b|\bfiscal\s+policy\b|\bis-?lm\b|\bad-?as\b|\bphillips\s+curve\b|\bcournot\b|\bbertrand\b|\bmonopoly\b|\boligopoly\b/i;
+const ECON_CODE_RE = /\b(?:SØK|SOK|ECO|ECON|SAM)\s*[-]?\s*\d{3,4}[A-Z]?\b/i;
+
+function matchDisciplineInText(text, includeCodes = true) {
+  if (!text) return '';
+  if (EIENDOM_KEYWORD_RE.test(text) || (includeCodes && EIENDOM_CODE_RE.test(text))) return 'eiendomsmegling';
+  if (LAW_KEYWORD_RE.test(text) || (includeCodes && LAW_CODE_RE.test(text))) return 'law';
+  if (ACCOUNTING_KEYWORD_RE.test(text) || (includeCodes && ACCOUNTING_CODE_RE.test(text))) return 'accounting';
+  if (FINANCE_KEYWORD_RE.test(text) || (includeCodes && FINANCE_CODE_RE.test(text))) return 'finance';
+  if (MATH_KEYWORD_RE.test(text) || (includeCodes && MATH_CODE_RE.test(text))) return 'math';
+  if (CODING_KEYWORD_RE.test(text) || (includeCodes && CODING_CODE_RE.test(text))) return 'coding';
+  if (MARKETING_KEYWORD_RE.test(text) || (includeCodes && MARKETING_CODE_RE.test(text))) return 'marketing';
+  if (ECON_KEYWORD_RE.test(text) || (includeCodes && ECON_CODE_RE.test(text))) return 'econ';
+  return '';
+}
+
+export function detectStudyDiscipline(input = {}) {
+  const obj = input && typeof input === 'object' ? input : {};
+  if (typeof obj.discipline === 'string' && obj.discipline.trim()) {
+    const key = obj.discipline.normalize('NFC').trim().toLowerCase().replace(/\s+/g, '_');
+    if (Object.hasOwn(DISCIPLINE_ALIASES, key)) {
+      return DISCIPLINE_ALIASES[key];
+    }
+  }
+
+  // 1. Prioritize structured course/code metadata first
+  const metaText = [obj.code, obj.courseCode, obj.course, obj.courseTitle, obj.title]
+    .filter((v) => typeof v === 'string' && v.trim())
+    .join(' ');
+  const fromMeta = matchDisciplineInText(metaText, true);
+  if (fromMeta) return fromMeta;
+
+  // 2. Inspect active prompt + study context
+  const contentText = [obj.prompt, obj.message, obj.context]
+    .filter((v) => typeof v === 'string' && v.trim())
+    .join('\n')
+    .slice(0, 6_000);
+  const fromContent = matchDisciplineInText(contentText, true);
+  if (fromContent) return fromContent;
+
+  // 3. Soft fallback to student's declared major
+  if (typeof obj.major === 'string' && obj.major.trim()) {
+    const fromMajor = matchDisciplineInText(obj.major, false);
+    if (fromMajor) return fromMajor;
+  }
+
+  return 'general';
+}
+
+function sanitizeClientStatutes(raw) {
+  if (typeof raw === 'string') return raw.trim().slice(0, 4_000);
+  if (Array.isArray(raw)) {
+    return raw
+      .map((item) => {
+        if (typeof item === 'string') return item.trim();
+        if (item && typeof item === 'object') {
+          const header = [item.shortTitle || item.lawKey, item.heading || (item.section ? `§ ${item.section}` : '')]
+            .filter(Boolean)
+            .join(' — ');
+          const body = Array.isArray(item.paragraphs)
+            ? item.paragraphs.join('\n')
+            : String(item.text || '');
+          return [header, body].filter(Boolean).join('\n').trim();
+        }
+        return '';
+      })
+      .filter(Boolean)
+      .join('\n\n')
+      .slice(0, 4_000);
+  }
+  return '';
+}
+
+function normalizeLovdataUrl(url) {
+  const trimmed = String(url || '').trim().replace(/[.,;)\]]+$/, '');
+  try {
+    return decodeURIComponent(trimmed).toLowerCase();
+  } catch {
+    return trimmed.toLowerCase();
+  }
+}
+
+function mergeVerifiedStatutes(liveLovdataBlock, clientStatutes) {
+  const live = String(liveLovdataBlock || '').trim();
+  const client = String(clientStatutes || '').trim();
+  if (!live) return client.slice(0, 6_000);
+  if (!client) return live.slice(0, 6_000);
+
+  const coveredCitations = new Set();
+  for (const match of live.matchAll(/^###\s+(.+)$/gm)) {
+    const header = match[1].replace(/\s*[—–-]\s*§/g, ' §');
+    for (const c of extractCitationsFromText(header, 6)) {
+      coveredCitations.add(`${c.lawKey}:${c.section}`);
+    }
+  }
+  const coveredUrls = new Set();
+  for (const match of live.matchAll(/https:\/\/lovdata\.no\/\S+/gi)) {
+    coveredUrls.add(normalizeLovdataUrl(match[0]));
+  }
+  const normLive = live.replace(/\s+/g, ' ').toLowerCase();
+
+  const chunks = /^###\s+/m.test(client)
+    ? client.split(/\n+(?=###\s+)/)
+    : client.split(/\n{2,}/);
+
+  const extraChunks = [];
+  for (const rawChunk of chunks) {
+    const chunk = rawChunk.trim();
+    if (!chunk) continue;
+
+    const chunkUrls = [...chunk.matchAll(/https:\/\/lovdata\.no\/\S+/gi)].map((m) => normalizeLovdataUrl(m[0]));
+    if (chunkUrls.length > 0 && chunkUrls.every((u) => coveredUrls.has(u))) continue;
+
+    const firstLine = (chunk.split('\n')[0] || '').replace(/\s*[—–-]\s*§/g, ' §');
+    const firstLineCites = extractCitationsFromText(firstLine, 6);
+    if (
+      firstLineCites.length > 0 &&
+      firstLineCites.every((c) => coveredCitations.has(`${c.lawKey}:${c.section}`))
+    ) {
+      continue;
+    }
+
+    const normChunk = chunk.replace(/\s+/g, ' ').toLowerCase();
+    if (normLive.includes(normChunk)) continue;
+
+    const bodyLines = chunk
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('### ') && !/^(?:Source|Official URL):/i.test(l));
+    if (
+      bodyLines.some((l) => l.length >= 20) &&
+      bodyLines.every((l) => normLive.includes(l.replace(/\s+/g, ' ').toLowerCase()))
+    ) {
+      continue;
+    }
+
+    extraChunks.push(chunk);
+  }
+
+  return [live, ...extraChunks].filter(Boolean).join('\n\n').slice(0, 6_000);
+}
+
+async function fetchVerifiedLovdataGrounding(text, { ctx = null, fetchImpl = fetch } = {}) {
+  const citations = extractCitationsFromText(text, 3);
+  if (!citations.length) return '';
+
+  let timer = null;
+  try {
+    const fetches = Promise.allSettled(
+      citations.map((c) => fetchLovdataSection(c.lawKey, c.section, { ctx, fetchImpl }))
+    );
+    const raceResult = await Promise.race([
+      fetches,
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(null), LOVDATA_GROUNDING_TIMEOUT_MS);
+      }),
+    ]);
+    if (!Array.isArray(raceResult)) return '';
+
+    const blocks = [];
+    let usedChars = 0;
+    for (const settled of raceResult) {
+      if (settled.status !== 'fulfilled') continue;
+      const item = settled.value;
+      if (!item || item.ok !== true || !Array.isArray(item.paragraphs) || !item.paragraphs.length) continue;
+      const body = item.paragraphs.join('\n');
+      const block = `### ${item.shortTitle} (${item.citation}) — ${item.heading}\nOfficial URL: ${item.officialUrl}\n${body}`;
+      if (usedChars + block.length > 4_800) {
+        const remaining = 4_800 - usedChars;
+        if (remaining >= 200) blocks.push(`${block.slice(0, remaining - 1).trim()}…`);
+        break;
+      }
+      blocks.push(block);
+      usedChars += block.length + 2;
+    }
+    return blocks.join('\n\n');
+  } catch {
+    return '';
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
+}
 
 const geminiModels = [
   { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen' },
@@ -68,36 +322,100 @@ function activeProviderInfo(env) {
   return { available: false, provider: 'none', modelLabel: '', modelId: '' };
 }
 
-function buildSystemInstruction(action, thinking = 'minimal', contextBlock = '', hasAutoImage = false, hasStudentWorkImage = false) {
+const DISCIPLINE_INSTRUCTIONS = Object.assign(Object.create(null), {
+  eiendomsmegling: [
+    'DISCIPLINE: NORWEGIAN EIENDOMSMEGLING & FAST EIENDOMS RETTSFORHOLD.',
+    '- Apply strict Norwegian Juridisk Metode in every legal/case answer: 1. Rettslig problemstilling -> 2. Rettsgrunnlag / Lovhjemmel (§ + ledd/punktum/bokstav) -> 3. Vilkår & tolking -> 4. Konkret subsumsjon mot faktum -> 5. Klar konklusjon.',
+    '- Cite statutes in standard Norwegian short form (e.g. emgl. § 6-3, emgl. § 6-7, emgf. § 6-3, avhl. § 3-9, buofl. § 25, esl., brl., tingl., husll.) and distinguish clearly between oppdragstaker/megler obligations and selger/kjøper claims.',
+    '- NEVER fabricate or guess statutory wording or section numbers. Quote and ground directly in any verified paragraphs under "Verified Lovdata Statutory Text (NLOD 2.0)" when provided; otherwise explain the legal rule concisely without inventing verbatim quotes and refer to lovdata.no.',
+  ].join('\n'),
+  law: [
+    'DISCIPLINE: NORWEGIAN LAW / FORRETNINGSJUS (JURIDISK METODE).',
+    '- Apply strict Norwegian Juridisk Metode: 1. Rettslig problemstilling -> 2. Rettsgrunnlag / Lovhjemmel (§ + ledd/punktum/bokstav) -> 3. Vilkår & tolking (lovtekst, forarbeider, Høyesterettspraksis, reelle hensyn) -> 4. Konkret subsumsjon mot faktum -> 5. Klar konklusjon.',
+    '- Cite statutes in standard Norwegian short form (e.g. avtl. § 36, kjl. § 17, fkjl. § 16, asl. § 3-4, aml. § 15-7, sktl. § 5-1, fvl. § 6, skl. § 2-1).',
+    '- NEVER fabricate or guess statutory wording or section numbers. Quote and ground directly in any verified paragraphs under "Verified Lovdata Statutory Text (NLOD 2.0)" when provided; otherwise explain the rule concisely without inventing verbatim quotes and refer to lovdata.no.',
+  ].join('\n'),
+  accounting: [
+    'DISCIPLINE: ACCOUNTING & AUDITING (NGAAP / IFRS / REGNSKAPSLOVEN / SKATTELOVEN).',
+    '- Always enforce Debits = Credits (debet = kredit). Present crisp journal entries (bilagsføring) or T-accounts when posting transactions, state Income Statement vs. Balance Sheet impact, and cite Regnskapsloven (rskl.) / Bokføringsloven (bfl.) / Skatteloven (sktl.) / IFRS accurately.',
+  ].join('\n'),
+  finance: [
+    'DISCIPLINE: FINANCE & VALUATION.',
+    '- Pair financial intuition with exact formulas (DCF, NPV/IRR, CAPM, WACC, bond pricing, Black-Scholes). Keep cash-flow timing and discount-rate consistency explicit, and mention the relevant Excel function (NPV, IRR, PMT, RATE, XNPV) when helpful.',
+  ].join('\n'),
+  marketing: [
+    'DISCIPLINE: MARKETING & STRATEGY.',
+    '- Anchor analysis in structured frameworks (STP, 4Ps/7Ps, Porter\'s Five Forces, Brand Equity, CLV) backed by empirical consumer/market evidence and Markedsføringsloven (mfl.) where applicable.',
+  ].join('\n'),
+  math: [
+    'DISCIPLINE: MATHEMATICS & STATISTICS.',
+    '- Show exact algebraic/calculus steps, verify domain/second-order conditions (FOC/SOC, Hessian, distribution assumptions), and call out common sign or chain-rule traps.',
+  ].join('\n'),
+  coding: [
+    'DISCIPLINE: COMPUTER SCIENCE & PROGRAMMING.',
+    '- Provide clean, idiomatic code with edge-case handling, Big-O time/space complexity, and pinpoint the exact root cause when debugging.',
+  ].join('\n'),
+  econ: [
+    'DISCIPLINE: ECONOMICS.',
+    '- Lead with economic intuition (margins, incentives, equilibrium), show formal conditions (MR = MC, MRS = price ratio, Nash equilibrium, IS-LM/AD-AS), and link curve shifts directly to welfare outcomes.',
+  ].join('\n'),
+});
+
+export function buildSystemInstruction(
+  action,
+  thinking = 'minimal',
+  contextBlock = '',
+  hasAutoImage = false,
+  hasStudentWorkImage = false,
+  discipline = 'general'
+) {
+  const safeDiscipline = typeof discipline === 'string' && Object.hasOwn(DISCIPLINE_INSTRUCTIONS, discipline)
+    ? discipline
+    : 'general';
+  const isLegal = safeDiscipline === 'law' || safeDiscipline === 'eiendomsmegling';
+
   const formatting = [
-    'You are Adamlite, Study-OS\'s fast, concise university study tutor (Economics, Accounting & Finance, Mathematics, OB, Data Science).',
+    'You are Adamlite, Study-OS\'s fast, concise university study tutor (Law & Eiendomsmegling, Economics, Accounting & Finance, Mathematics, Computer Science, Marketing).',
     'Rules:',
-    '- Be direct, clear, and concise. Use $...$ for inline math and $$...$$ for display equations.',
+    isLegal
+      ? '- Be direct, structured, and concise. Only use $...$ for actual numeric calculations (e.g. prisavslag, erstatning, provisjon); use clean Markdown headings/bullets for legal analysis.'
+      : '- Be direct, clear, and concise. Use $...$ for inline math and $$...$$ for display equations.',
     '- Never output raw HTML or scripts. Prefer tight bullet points or numbered steps over long walls of text.',
     '- Match the student\'s language (Norwegian if they write Norwegian, otherwise crisp English).',
-    '- Ground formulas and definitions in the provided Reference Note snippet when relevant.',
+    '- Ground formulas, legal rules, and definitions in the provided Reference Note snippet and any verified Lovdata statutory text when relevant.',
     '- When ACTIVE STUDY CONTEXT or an attached question figure/PDF image is provided, use it directly right away — NEVER say you cannot see the problem or ask the student to paste it.',
   ];
   if (thinking === 'minimal') {
     formatting.push('- Speed mode is MINIMAL: get straight to the answer/step cleanly without filler.');
   }
-  const modeRule = {
-    hint: 'MODE: SMALL HINT. Give ONE focused next-step hint without spoiling the final answer (3–5 lines).',
-    check: 'MODE: CHECK WORKING. Compare the student\'s working against the question. Pinpoint the first mistake or confirm if correct.',
-    concept: 'MODE: KEY CONCEPT. Give the core intuition and formula(s) needed without spoiling the exact final number.',
-    solution: 'MODE: WORKED SOLUTION. Walk through the full step-by-step solution cleanly with math and a 1-line exam pitfall.',
-    chat: 'MODE: TUTORING. Answer the student\'s question directly and clearly.',
-  }[action] || '';
+  const disciplineBlock = Object.hasOwn(DISCIPLINE_INSTRUCTIONS, safeDiscipline)
+    ? DISCIPLINE_INSTRUCTIONS[safeDiscipline]
+    : '';
+  const modeRule = isLegal
+    ? ({
+        hint: 'MODE: SMALL HINT. Give ONE focused next-step hint (pointing to the right rettslig problemstilling or lovhjemmel) without spoiling the full subsumption or conclusion (3–5 lines).',
+        check: 'MODE: CHECK WORKING. Compare the student\'s legal reasoning against the lovhjemmel, vilkår, and facts. Confirm sound points and pinpoint the first missing vilkår, wrong hjemmel, or weak subsumsjon.',
+        concept: 'MODE: KEY CONCEPT. Explain the core legal rule, lovhjemmel (§ + ledd), and vilkår checklist without spoiling the concrete subsumption.',
+        solution: 'MODE: WORKED SOLUTION. Walk cleanly through Norwegian Juridisk Metode (1. Problemstilling -> 2. Lovhjemmel -> 3. Vilkår -> 4. Subsumsjon -> 5. Konklusjon) plus a 1-line exam pitfall.',
+        chat: 'MODE: TUTORING. Answer the student\'s legal question directly and concisely using Norwegian Juridisk Metode.',
+      }[action] || '')
+    : ({
+        hint: 'MODE: SMALL HINT. Give ONE focused next-step hint without spoiling the final answer (3–5 lines).',
+        check: 'MODE: CHECK WORKING. Compare the student\'s working against the question. Pinpoint the first mistake or confirm if correct.',
+        concept: 'MODE: KEY CONCEPT. Give the core intuition and formula(s) needed without spoiling the exact final number.',
+        solution: 'MODE: WORKED SOLUTION. Walk through the full step-by-step solution cleanly with math and a 1-line exam pitfall.',
+        chat: 'MODE: TUTORING. Answer the student\'s question directly and clearly.',
+      }[action] || '');
 
-  const parts = [...formatting, modeRule];
+  const parts = [...formatting, disciplineBlock, modeRule];
   if (contextBlock) {
     parts.push(`\nACTIVE STUDY CONTEXT (the student's current problem on screen right now):\n${contextBlock}`);
   }
   if (hasStudentWorkImage) {
-    parts.push('\nNote: At least one attached image is the student\'s OWN handwritten tablet/paper working (Goodnotes/StarNote/photo). Inspect their exact steps line by line, praise what is correct, and pinpoint the first algebraic or conceptual slip clearly.');
+    parts.push('\nNote: At least one attached image is the student\'s OWN handwritten tablet/paper working (Goodnotes/StarNote/photo). Inspect their exact steps line by line, praise what is correct, and pinpoint the first algebraic, accounting, or legal reasoning slip clearly.');
   }
   if (hasAutoImage) {
-    parts.push('\nNote: Image(s) of the visible question prompt / PDF table on the student\'s screen are attached to the latest user message. Read exact numbers, tables, and diagrams directly from those image(s).');
+    parts.push('\nNote: Image(s) of the visible question prompt / PDF table on the student\'s screen are attached to the latest user message. Read exact numbers, tables, facts, and diagrams directly from those image(s).');
   }
   return parts.filter(Boolean).join('\n');
 }
@@ -573,7 +891,7 @@ async function refundUsage(db, profileId, dayUtc, now) {
   `).bind(now, profileId, dayUtc).run().catch(() => {});
 }
 
-export async function handleAi({ request, path, db, env, me, isAdmin, now, data, reply, corsHeaders = {} }) {
+export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin, now, data, reply, corsHeaders = {} }) {
   const dayUtc = new Date(now).toISOString().slice(0, 10);
   const limit = dailyLimitFor(env, isAdmin);
   const info = activeProviderInfo(env);
@@ -628,7 +946,38 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
 
     const hasStudentWorkImage = attachments.some((a) => a.kind === 'image' && a.isStudentWork);
     const hasAutoImage = attachments.some((a) => a.kind === 'image' && !a.isStudentWork);
-    const systemInstruction = buildSystemInstruction(action, thinking, contextBlock, hasAutoImage, hasStudentWorkImage);
+    const clientStatutes = sanitizeClientStatutes(data.statutes);
+    const discipline = detectStudyDiscipline({
+      discipline: typeof data.discipline === 'string' ? data.discipline.trim().slice(0, 40) : '',
+      course: typeof (data.course || data.courseTitle) === 'string'
+        ? String(data.course || data.courseTitle).trim().slice(0, 140)
+        : '',
+      code: typeof (data.code || data.courseCode) === 'string'
+        ? String(data.code || data.courseCode).trim().slice(0, 32)
+        : '',
+      major: typeof me?.major === 'string' ? me.major : '',
+      context: contextBlock,
+      prompt: userPrompt,
+    });
+    const combinedLegalScan = `${userPrompt}\n${contextBlock}`;
+    const shouldFetchLovdata = discipline === 'law'
+      || discipline === 'eiendomsmegling'
+      || combinedLegalScan.includes('§');
+    const liveLovdataBlock = shouldFetchLovdata
+      ? await fetchVerifiedLovdataGrounding(combinedLegalScan, { ctx })
+      : '';
+    const verifiedStatutes = mergeVerifiedStatutes(liveLovdataBlock, clientStatutes);
+    const effectiveContext = verifiedStatutes
+      ? `${contextBlock ? `${contextBlock}\n\n` : ''}## Verified Lovdata Statutory Text (NLOD 2.0)\n${verifiedStatutes}`
+      : contextBlock;
+    const systemInstruction = buildSystemInstruction(
+      action,
+      thinking,
+      effectiveContext,
+      hasAutoImage,
+      hasStudentWorkImage,
+      discipline
+    );
     const geminiKey = typeof env.GEMINI_API_KEY === 'string' ? env.GEMINI_API_KEY.trim() : '';
     const hasCf = Boolean(env.AI && typeof env.AI.run === 'function');
     let triedGemini = false;
@@ -638,7 +987,7 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
     if (wantStream && geminiKey.length > 10) {
       triedGemini = true;
       try {
-        const streamInfo = await openGeminiStream(geminiKey, systemInstruction, contextBlock, history, userPrompt, {
+        const streamInfo = await openGeminiStream(geminiKey, systemInstruction, effectiveContext, history, userPrompt, {
           thinking,
           modelId,
           attachments,
@@ -712,7 +1061,7 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
     let result = null;
     if (!triedGemini && geminiKey.length > 10) {
       try {
-        result = await callGemini(geminiKey, systemInstruction, contextBlock, history, userPrompt, {
+        result = await callGemini(geminiKey, systemInstruction, effectiveContext, history, userPrompt, {
           thinking,
           modelId,
           attachments,
@@ -790,17 +1139,42 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
       ? 'Every question must be kind="written" requiring active recall, derivation, calculation, or structured case analysis.'
       : 'Mix roughly 60% kind="mcq" (4 plausible options, answerIndex 0-3) and 40% kind="written" (active-recall / calculation / short case).';
 
-    const sys = [
-      'You are an expert university exam-prep author creating original, rigorous practice questions for Study-OS.',
-      'Return ONLY valid JSON with this exact shape:',
-      '{"title":"Short Set Title (max 70 chars)","questions":[{"title":"Short Question Title","kind":"mcq"|"written","difficulty":1|2|3,"topic":"Topic name","promptMarkdown":"Question text (use $...$ for math)","options":["A","B","C","D"],"answerIndex":0,"hint":"Focused Socratic hint without spoiling answer","solutionMarkdown":"Step-by-step worked solution & key takeaway"}]}',
-      '- Omit "options" and "answerIndex" for kind="written".',
-      '- difficulty: 1 = Low DLPFC (recall/concept), 2 = Med DLPFC (applied/procedural), 3 = High DLPFC (synthesis/case/multi-step).',
-      `- Create exactly ${count} original, non-trivial exam-grade questions.`,
-      `- ${styleRule}`,
-      `- ${langRule}`,
-      '- Never reproduce copyrighted exam text verbatim; write fresh exam-style questions testing the underlying concepts.',
-    ].join('\n');
+    const setDiscipline = detectStudyDiscipline({
+      discipline: typeof data.discipline === 'string' ? data.discipline.trim().slice(0, 40) : '',
+      course: courseTitle,
+      code: courseCode,
+      major: typeof me?.major === 'string' ? me.major : '',
+      context: topics.join(' '),
+      prompt: sourceText.slice(0, 1_500),
+    });
+    const isLegalSet = setDiscipline === 'law' || setDiscipline === 'eiendomsmegling';
+    const isAccountingSet = setDiscipline === 'accounting';
+
+    const sys = isLegalSet
+      ? [
+          'You are an expert Norwegian law & real estate brokerage (Jus / Eiendomsmegling) university exam author creating original praktikum and statutory-application questions for Study-OS.',
+          'Return ONLY valid JSON with this exact shape:',
+          '{"title":"Short Set Title (max 70 chars)","questions":[{"title":"Short Question Title","kind":"mcq"|"written","difficulty":1|2|3,"topic":"Topic / Rettsområde","promptMarkdown":"Realistic Norwegian praktikum case scenario or statutory question (no forced math formulas)","options":["A","B","C","D"],"answerIndex":0,"hint":"Focused Socratic hint pointing to the right lovhjemmel or problemstilling without spoiling conclusion","solutionMarkdown":"Structured Norwegian Juridisk Metode rubric: 1. Problemstilling -> 2. Lovhjemmel (§ + ledd) -> 3. Vilkår -> 4. Subsumsjon mot faktum -> 5. Konklusjon + 1 exam trap"}]}',
+          '- Omit "options" and "answerIndex" for kind="written".',
+          '- difficulty: 1 = Low DLPFC (lovhjemmel / vilkår recall), 2 = Med DLPFC (standard praktikum / anvendelse), 3 = High DLPFC (complex multi-issue praktikum / competing rettskilder).',
+          `- Create exactly ${count} original, non-trivial exam-grade Norwegian legal questions with realistic parties, facts, and standard short citations (e.g. ${setDiscipline === 'eiendomsmegling' ? 'emgl. § 6-7, emgf. § 6-3, avhl. § 3-9, buofl. § 25, tingl.' : 'avtl. § 36, kjl. § 17, asl. § 3-4, aml. § 15-7, sktl. § 5-1, fvl. § 6'}).`,
+          '- NEVER fabricate verbatim statutory quotes; cite accurate section numbers and legal conditions.',
+          `- ${styleRule}`,
+          `- ${langRule}`,
+          '- Never reproduce copyrighted exam text verbatim; write fresh praktikum scenarios testing the underlying legal rules.',
+        ].join('\n')
+      : [
+          'You are an expert university exam-prep author creating original, rigorous practice questions for Study-OS.',
+          'Return ONLY valid JSON with this exact shape:',
+          '{"title":"Short Set Title (max 70 chars)","questions":[{"title":"Short Question Title","kind":"mcq"|"written","difficulty":1|2|3,"topic":"Topic name","promptMarkdown":"Question text (use $...$ for math)","options":["A","B","C","D"],"answerIndex":0,"hint":"Focused Socratic hint without spoiling answer","solutionMarkdown":"Step-by-step worked solution & key takeaway"}]}',
+          '- Omit "options" and "answerIndex" for kind="written".',
+          '- difficulty: 1 = Low DLPFC (recall/concept), 2 = Med DLPFC (applied/procedural), 3 = High DLPFC (synthesis/case/multi-step).',
+          ...(isAccountingSet ? ['- Enforce NGAAP/IFRS accuracy, balanced journal entries (debet = kredit), and clear Income Statement vs. Balance Sheet impact; cite Regnskapsloven (rskl.) / Skatteloven (sktl.) where relevant.'] : []),
+          `- Create exactly ${count} original, non-trivial exam-grade questions.`,
+          `- ${styleRule}`,
+          `- ${langRule}`,
+          '- Never reproduce copyrighted exam text verbatim; write fresh exam-style questions testing the underlying concepts.',
+        ].join('\n');
 
     const promptParts = [
       courseCode || courseTitle ? `COURSE: ${[courseCode, courseTitle].filter(Boolean).join(' · ')}` : '',

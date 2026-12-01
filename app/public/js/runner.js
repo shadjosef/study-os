@@ -2843,10 +2843,120 @@ window.StudyRunner = (() => {
   const EXAM_REF_PENALTY_CLOSED_BOOK = 0.10; // -10% on closed-book exams if Reference was consulted before reveal
   const EXAM_HINT_PENALTY_MAX = 0.45;        // cap combined hint + reference credit reduction at -45% per question
 
+  const DEFAULT_LAW_RUBRIC_CHECKS = [
+    'Presis rettslig problemstilling',
+    'Riktig lovhjemmel (§ og ledd)',
+    'Vilkår og rettskildetolking',
+    'Konkret subsumsjon mot faktum',
+    'Klar konklusjon',
+  ];
+
+  const DEFAULT_GENERIC_RUBRIC_CHECKS = [
+    'Set up the correct formula / framework independently',
+    'Completed intermediate steps without conceptual errors',
+    'Reached the accurate final result & interpretation',
+  ];
+
+  const LAW_METHOD_STEPS = [
+    { label: 'Problemstilling', heading: '### 1. Rettslig problemstilling' },
+    { label: 'Lovhjemmel (§)', heading: '### 2. Lovhjemmel (§)' },
+    { label: 'Vilkår / Tolking', heading: '### 3. Vilkår og rettskildetolking' },
+    { label: 'Subsumsjon', heading: '### 4. Konkret subsumsjon' },
+    { label: 'Konklusjon', heading: '### 5. Konklusjon' },
+  ];
+
+  function detectQuestionDiscipline(courseMeta, q) {
+    if (typeof window.StudyLovdata?.detectDiscipline === 'function') {
+      return window.StudyLovdata.detectDiscipline({
+        courseId: q?.courseId || courseMeta?.courseId || courseMeta?.id || '',
+        code: courseMeta?.code || '',
+        title: courseMeta?.title || courseMeta?.shortTitle || '',
+        kind: q?.kind || '',
+      }) || 'general';
+    }
+    return 'general';
+  }
+
+  function detectLawQuestion(courseMeta, q) {
+    const disc = detectQuestionDiscipline(courseMeta, q);
+    if (disc === 'law' || disc === 'eiendomsmegling') return true;
+    const kind = String(q?.kind || '').toLowerCase();
+    if (kind === 'praktikum' || kind === 'law') return true;
+    const combined = `${String(q?.contextMarkdown || '')}\n${String(q?.promptMarkdown || '')}`;
+    if (/(?:^|[\s(])§\s*\d+/.test(combined)) {
+      if (typeof window.StudyLovdata?.extractCitations === 'function') {
+        return window.StudyLovdata.extractCitations(combined, 4).length > 0;
+      }
+    }
+    return false;
+  }
+
+  function rubricChecksForQuestion(courseMeta, q) {
+    if (Array.isArray(q?.rubricChecks) && q.rubricChecks.length) return q.rubricChecks;
+    return detectLawQuestion(courseMeta, q) ? DEFAULT_LAW_RUBRIC_CHECKS : DEFAULT_GENERIC_RUBRIC_CHECKS;
+  }
+
+  function renderLovdataStripHtml(courseMeta, q, { compact = false, includeLookupBtn = false } = {}) {
+    const disc = detectQuestionDiscipline(courseMeta, q);
+    const combined = `${String(q?.contextMarkdown || '')}\n${String(q?.promptMarkdown || '')}`;
+    const rawCited = typeof window.StudyLovdata?.extractCitations === 'function'
+      ? window.StudyLovdata.extractCitations(combined, compact ? 4 : 8)
+      : [];
+    const seenKeys = new Set();
+    const pills = [];
+
+    for (const c of Array.isArray(rawCited) ? rawCited : []) {
+      if (!c || !c.lawKey) continue;
+      const sig = `${c.lawKey}:${c.section || ''}`;
+      if (seenKeys.has(sig)) continue;
+      seenKeys.add(sig);
+      const label = String(c.label || [c.shortTitle || c.lawKey, c.section ? `§ ${c.section}` : ''].filter(Boolean).join(' ')).trim();
+      if (!label) continue;
+      pills.push(
+        `<button type="button" class="lovdata-cite-pill is-cited" data-lovdata-law="${esc(c.lawKey)}" data-lovdata-sec="${esc(c.section || '')}"${c.officialUrl ? ` data-lovdata-url="${esc(c.officialUrl)}"` : ''} title="Open ${esc(label)} on Lovdata">${icon('scale', { size: 12 })}<span>${esc(label)}</span></button>`
+      );
+    }
+
+    const rawPinned = typeof window.StudyLovdata?.statutesForCourse === 'function'
+      ? window.StudyLovdata.statutesForCourse({
+          courseId: q?.courseId || courseMeta?.courseId || courseMeta?.id || '',
+          code: courseMeta?.code || '',
+          title: courseMeta?.title || courseMeta?.shortTitle || '',
+          discipline: disc,
+        })
+      : [];
+    const pinnedCap = compact ? (pills.length ? 2 : 3) : 5;
+    let pinnedAdded = 0;
+    for (const s of Array.isArray(rawPinned) ? rawPinned : []) {
+      if (pinnedAdded >= pinnedCap) break;
+      if (!s || !s.key) continue;
+      const sig = `${s.key}:`;
+      if (seenKeys.has(sig)) continue;
+      seenKeys.add(sig);
+      const label = String(s.shortTitle || s.fullTitle || s.key).trim();
+      if (!label) continue;
+      pills.push(
+        `<button type="button" class="lovdata-cite-pill is-pinned" data-lovdata-law="${esc(s.key)}" data-lovdata-sec="" title="Browse ${esc(s.fullTitle || label)} on Lovdata">${icon('book', { size: 12 })}<span>${esc(label)}</span></button>`
+      );
+      pinnedAdded += 1;
+    }
+
+    if (includeLookupBtn) {
+      pills.push(
+        `<button type="button" class="lovdata-cite-pill lovdata-lookup-pill" data-lovdata-search="1" title="Search Norwegian statutes &amp; paragraphs on Lovdata">${icon('scale', { size: 12 })}<span>Look up §</span></button>`
+      );
+    }
+
+    if (!pills.length) return '';
+    return `<div class="lovdata-law-strip${compact ? ' is-compact' : ''}" role="group" aria-label="Lovdata statutes">${pills.join('')}</div>`;
+  }
+
   function isOpenBookExamCourse(courseMeta) {
     if (!courseMeta) return false;
     if (courseMeta.courseId === 'prog-3021') return true;
-    return /home\s*exam|open[- ]?book/i.test(String(courseMeta.examInfo?.format || ''));
+    const disc = detectQuestionDiscipline(courseMeta, null);
+    if (disc === 'law' || disc === 'eiendomsmegling') return true;
+    return /home\s*exam|open[- ]?book|lovsamling|lovdata/i.test(String(courseMeta.examInfo?.format || ''));
   }
 
   function markQuestionRefOpened(q, st, explicit = false) {
@@ -2948,7 +3058,7 @@ window.StudyRunner = (() => {
         const g = st.wfGrade || evaluateWiseflowSheet(q, st);
         acc = Math.max(0, Math.min(1, Number(g.accuracy || 0)));
       } else if (!isAuto && st.revealed && Array.isArray(st.checkedRubrics) && st.checkedRubrics.length > 0) {
-        const totalChecks = Math.max(1, (q.rubricChecks || []).length || 3);
+        const totalChecks = Math.max(1, rubricChecksForQuestion(activeRun.courseMeta, q).length);
         acc = Math.min(1, st.checkedRubrics.length / totalChecks);
       }
 
@@ -3474,6 +3584,7 @@ window.StudyRunner = (() => {
     };
 
     // Answer Workspace by Kind / WISEflow Fields
+    const isLawMode = detectLawQuestion(activeRun.courseMeta, q);
     let workspaceHtml = '';
     if (q.kind === 'mcq' && Array.isArray(q.options) && q.options.length) {
       const useCompactMcqGrid =
@@ -3484,7 +3595,11 @@ window.StudyRunner = (() => {
           const s = String(opt ?? '');
           return s.length <= 46 && !s.includes('$$') && !s.includes('\n');
         });
+      const lawMcqStripHtml = isLawMode
+        ? renderLovdataStripHtml(activeRun.courseMeta, q, { compact: true, includeLookupBtn: true })
+        : '';
       workspaceHtml =
+        lawMcqStripHtml +
         `<div class="mcq-options ${useCompactMcqGrid ? 'mcq-grid-2x2' : ''}">` +
         q.options
           .map((opt, idx) => {
@@ -3688,6 +3803,32 @@ window.StudyRunner = (() => {
             </details>
           </div>
         `;
+      } else if (isLawMode) {
+        const lawStripHtml = renderLovdataStripHtml(activeRun.courseMeta, q, { compact: false, includeLookupBtn: false });
+        const lawPlaceholder =
+          'Drøft etter juridisk metode: 1. Problemstilling · 2. Lovhjemmel (§) · 3. Vilkår / tolking · 4. Subsumsjon · 5. Konklusjon…';
+        workspaceHtml = `
+          <div style="margin:10px 0" class="draft-drop-zone law-praktikum-workspace" id="draft-drop-zone">
+            ${numCheckHtml}
+            <div class="law-praktikum-card">
+              <div class="acct-paper-head law-praktikum-head">
+                <strong>Juridisk Praktikum · Metode</strong>
+                <div class="law-praktikum-head-actions">
+                  <span class="badge">Lovdata · Self-Check</span>
+                  <button type="button" class="mini-tool-btn lovdata-lookup-btn" data-lovdata-search="1" title="Search Norwegian statutes &amp; paragraphs on Lovdata">
+                    ${icon('scale', { size: 13 })}<span>Look up §</span>
+                  </button>
+                </div>
+              </div>
+              ${lawStripHtml}
+              <div class="law-method-bar" role="group" aria-label="Insert Juridisk Metode headings">
+                ${LAW_METHOD_STEPS.map((step) => `<button type="button" class="mini-tool-btn law-method-pill" data-law-method-heading="${esc(step.heading)}" title="Append '${esc(step.heading)}' to your answer">${esc(step.label)}</button>`).join('')}
+              </div>
+            </div>
+            <textarea id="inp-written-draft" style="min-height:${isSplit ? '230px' : '175px'}" placeholder="${esc(lawPlaceholder)}">${esc(st.draft)}</textarea>
+            ${renderDraftMediaBlock(st, autoSaveLabel)}
+          </div>
+        `;
       } else {
         workspaceHtml = `
           <div style="margin:10px 0" class="draft-drop-zone" id="draft-drop-zone">
@@ -3750,14 +3891,7 @@ window.StudyRunner = (() => {
 
       let verificationHtml = '';
       if (isSelfVerified) {
-        const checks =
-          Array.isArray(q.rubricChecks) && q.rubricChecks.length
-            ? q.rubricChecks
-            : [
-                'Set up the correct formula / framework independently',
-                'Completed intermediate steps without conceptual errors',
-                'Reached the accurate final result & interpretation',
-              ];
+        const checks = rubricChecksForQuestion(activeRun.courseMeta, q);
         verificationHtml = `
           <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
             <strong>Self-Verify Your Attempt${st.loggedAttempt ? ' (Logged)' : '<span data-study-help> (Press G if 100% right, or tick partial checks)</span>'}:</strong>
@@ -4247,7 +4381,8 @@ window.StudyRunner = (() => {
       promptSourceKeys.add(resolveSourceEntry({ canvasPath: q.extraReference.path }, q.extraReference.page)?.key);
     }
     window.StudyQuestionCopy.bind(card, {
-      question: q, state: st, course: activeRun.courseMeta.title, topic: questionTopic?.title,
+      question: q, state: st, course: activeRun.courseMeta.title, courseCode: activeRun.courseMeta.code || '',
+      courseMeta: activeRun.courseMeta, topic: questionTopic?.title,
       courseId: activeRun.courseMeta.courseId, blind: isBlindUnfinished,
       noteFile: q.obsidianLink?.file || activeRun.courseMeta.obsidian?.mainReference,
       revealed: st.revealed && !isBlindUnfinished,
@@ -5167,6 +5302,53 @@ window.StudyRunner = (() => {
       });
     }
 
+    // Lovdata statute lookup pills & Juridisk Metode 1-click heading templates
+    card.querySelectorAll('button.lovdata-cite-pill[data-lovdata-law]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const lawKey = btn.dataset.lovdataLaw || '';
+        const section = btn.dataset.lovdataSec || '';
+        if (!lawKey) return;
+        if (typeof window.StudyLovdata?.openModal === 'function') {
+          window.StudyLovdata.openModal(lawKey, section);
+        } else if (btn.dataset.lovdataUrl && btn.dataset.lovdataUrl.startsWith('https://lovdata.no/')) {
+          window.open(btn.dataset.lovdataUrl, '_blank', 'noopener,noreferrer');
+        } else {
+          toast('Lovdata lookup is loading…');
+        }
+      });
+    });
+    card.querySelectorAll('[data-lovdata-search]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof window.StudyLovdata?.openSearchModal === 'function') {
+          window.StudyLovdata.openSearchModal({
+            discipline: detectQuestionDiscipline(activeRun.courseMeta, q),
+            courseMeta: activeRun.courseMeta,
+          });
+        } else {
+          toast('Lovdata search is loading…');
+        }
+      });
+    });
+    card.querySelectorAll('[data-law-method-heading]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const heading = btn.dataset.lawMethodHeading || '';
+        const ta = document.getElementById('inp-written-draft');
+        if (!ta || !heading) return;
+        const cur = String(ta.value || '');
+        const prefix = cur.length === 0 ? '' : cur.endsWith('\n\n') ? '' : cur.endsWith('\n') ? '\n' : '\n\n';
+        ta.value = `${cur}${prefix}${heading}\n`;
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+        ta.focus({ preventScroll: true });
+        const end = ta.value.length;
+        try { ta.setSelectionRange(end, end); } catch {}
+        ta.scrollTop = ta.scrollHeight;
+      });
+    });
+
     if (dropZone) {
       dropZone.addEventListener('dragover', (ev) => {
         if (Array.from(ev.dataTransfer?.types || []).includes('Files')) {
@@ -5773,7 +5955,7 @@ window.StudyRunner = (() => {
       } else if (q.numericCheck && st.numericInput.trim() !== '') {
         const chk = evaluateNumericCheck(st.numericInput, q.numericCheck.expected, Number(q.numericCheck.tolerance || 0.02));
         if (chk.passed && !st.numLiveCheck?.peeked) {
-          const totalChecks = (q.rubricChecks || []).length || 3;
+          const totalChecks = rubricChecksForQuestion(activeRun.courseMeta, q).length;
           st.checkedRubrics = Array.from({ length: totalChecks }, (_, i) => i);
           toast('Numeric answer accepted. Verify your steps below.');
         }
@@ -5793,7 +5975,7 @@ window.StudyRunner = (() => {
     const confirmGotItAndNext = async () => {
       const hasWfLocal = Array.isArray(q.wiseflowFields) && q.wiseflowFields.length > 0;
       if (q.kind !== 'mcq' && !hasWfLocal) {
-        const total = document.querySelectorAll('[data-rubric-idx]').length || (q.rubricChecks || []).length || 3;
+        const total = document.querySelectorAll('[data-rubric-idx]').length || rubricChecksForQuestion(activeRun.courseMeta, q).length;
         st.checkedRubrics = Array.from({ length: total }, (_, i) => i);
         await submitVerifiedAttempt(q, st, 1.0);
         toast('✓ Verified 100% — advancing');
@@ -6195,7 +6377,7 @@ window.StudyRunner = (() => {
       } else if (q.numericCheck && st.numericInput.trim() !== '') {
         const chk = evaluateNumericCheck(st.numericInput, q.numericCheck.expected, Number(q.numericCheck.tolerance || 0.02));
         if (chk.passed) {
-          const totalChecks = (q.rubricChecks || []).length || 3;
+          const totalChecks = rubricChecksForQuestion(activeRun.courseMeta, q).length;
           st.checkedRubrics = Array.from({ length: totalChecks }, (_, i) => i);
           await submitVerifiedAttempt(q, st, 1.0);
         }

@@ -8,7 +8,7 @@
 // - Admin review & Gemini 4 Hydrogen synthesis produces 100% original synthetic practice questions
 //   with automated schema validation before publication to the shared community library.
 
-import { callGemini } from './ai.mjs';
+import { callGemini, detectStudyDiscipline } from './ai.mjs';
 import { isNonCourseShell, cleanDisplayCourseTitle } from './courses.mjs';
 
 const VALID_COURSE_KEY = /^[A-Z0-9][A-Z0-9_-]{1,47}$/;
@@ -200,13 +200,54 @@ function parseJsonLoose(raw) {
   return JSON.parse(fenced ? fenced[1].trim() : txt);
 }
 
-async function generateReferenceSheetMarkdown(env, { code, school, title, topics, syllabusNotes, language }) {
-  const apiKey = typeof env.GEMINI_API_KEY === 'string' ? env.GEMINI_API_KEY.trim() : '';
-  if (apiKey.length <= 10) {
-    throw new Error('AI reference sheet generator is not configured on this server yet.');
-  }
+const LEGAL_REGULATORY_RE = /\b(?:eiendomsmegl\w*|forretningsjus|skatterett|avgiftsrett|revisjon\w*|revisorloven|regnskapsrett|rettslære|rettsvitenskap|selskapsrett|arbeidsrett|avtalerett|kjøpsrett|kontraktsrett|erstatningsrett|forvaltningsrett|strafferett|panterett|konkursrett|tingsrett|obligasjonsrett|skatteloven|merverdiavgiftsloven|hvitvaskingsloven|eiendomsmeglingsloven|avhendingslov\w*|bustadoppføring\w*|juridisk\s+metode|praktikum|auditing|tax\s+law|business\s+law|commercial\s+law|corporate\s+law)\b/i;
+
+function classifyReferenceSheetDomain({ code = '', title = '', topics = [], syllabusNotes = '', sourceSummary = '' }) {
+  const topicText = Array.isArray(topics) ? topics.join(' ') : '';
+  const combined = `${code} ${title} ${topicText} ${syllabusNotes} ${sourceSummary}`;
+  const discipline = detectStudyDiscipline({
+    code,
+    course: title,
+    context: `${topicText}\n${syllabusNotes}\n${sourceSummary}`.slice(0, 4_000),
+  });
+  const isLegalRegulatory = discipline === 'law'
+    || discipline === 'eiendomsmegling'
+    || LEGAL_REGULATORY_RE.test(combined);
+  return { discipline, isLegalRegulatory };
+}
+
+export function buildReferenceSheetSystemPrompt({ code, title, topics = [], syllabusNotes = '', language = 'en' }) {
   const isNo = language === 'nb';
-  const sys = [
+  const { discipline, isLegalRegulatory } = classifyReferenceSheetDomain({ code, title, topics, syllabusNotes });
+
+  if (isLegalRegulatory) {
+    const sampleCitations = discipline === 'eiendomsmegling'
+      ? 'emgl. § 6-3, emgl. § 6-7, emgf. § 6-3, avhl. § 3-9, buofl. § 25, esl., brl., tingl.'
+      : 'emgl. § 6-7, avhl. § 3-9, avtl. § 36, asl. § 3-4, aml. § 15-7, sktl. § 5-1, rskl. § 4-1, revl. § 9-4';
+    return [
+      'You are Study-OS Academic Legal & Regulatory Reference Sheet Architect.',
+      'Generate a crisp, high-yield, 100% original university exam reference sheet in clean GitHub-Flavored Markdown tailored for Norwegian law, real estate brokerage (eiendomsmegling), business law, tax law (skatterett), or auditing (revisjon).',
+      'Do NOT force KaTeX math formulas — only use $...$ if a topic genuinely requires a numeric calculation (e.g. prisavslag, skatteberegning, erstatningsutmåling, vesentlighetsgrense).',
+      `Use standard Norwegian short statutory citations (${sampleCitations}) specifying § and ledd where relevant. NEVER fabricate verbatim statutory quotes or reproduce copyrighted textbook/third-party PDF text; write original explanations, vilkår checklists, and brand-new praktikum mini-cases.`,
+      isNo
+        ? 'Write the entire reference sheet in natural, precise academic Norwegian Bokmål (using standard Norwegian legal terminology).'
+        : 'Write the entire reference sheet in crisp academic English while preserving standard Norwegian statute short forms and legal terms (lovhjemmel, vilkår, subsumsjon) clearly.',
+      'Follow this exact structure:',
+      `1. # ${code} — ${title} (${isNo ? 'Juridisk referanseark' : 'Legal & Regulatory Reference Sheet'})`,
+      `2. ## ${isNo ? 'Emneoversikt' : 'Course Index'} — a clean Markdown table with columns | # | ${isNo ? 'Tema / Rettsområde' : 'Topic / Legal Area'} | ${isNo ? 'Sentrale paragrafer & vilkår' : 'Key Statutes & Conditions'} | covering every main topic.`,
+      '3. One ## Topic N: ... section per major topic containing:',
+      '   - **Rettsgrunnlag & sentrale paragrafer** (exact short citations + core rule)',
+      '   - **Vilkår-sjekkliste** (clear cumulative vs. alternative statutory conditions and key exceptions)',
+      '   - **Sentrale rettskilder & Høyesterettspraksis** (landmark principles, forarbeider, or supervisory standards)',
+      '   - **Kompakt praktikum-eksempel** (brand-new mini-case walked through Problemstilling -> Lovhjemmel -> Vilkår -> Subsumsjon -> Konklusjon)',
+      '   - **1 praktikum-eksamensfelle** (classic exam trap students miss on legal case exams).',
+      `4. ## ${isNo ? 'Eksamensstrategi & praktikum-feller' : 'Exam Strategy & Praktikum Pitfalls'} — high-yield Juridisk Metode checklist.`,
+      `5. ## ${isNo ? 'Hurtigoversikt: Paragrafer, vilkår & rettskilder' : 'Quick Statute, Vilkår & Case-Law Cheat Sheet'} — compact summary table.`,
+      'Output ONLY raw Markdown (no outer ```markdown fence, no raw HTML/scripts).',
+    ].join('\n');
+  }
+
+  return [
     'You are Study-OS Academic Reference Sheet Architect.',
     'Generate a crisp, high-yield, 100% original university exam reference sheet in clean GitHub-Flavored Markdown with KaTeX math ($...$ inline, $$...$$ display).',
     'Never reproduce copyrighted textbook text or third-party PDFs; write original clear explanations, formulas, intuition, and fresh mini-examples with newly invented numbers.',
@@ -221,6 +262,40 @@ async function generateReferenceSheetMarkdown(env, { code, school, title, topics
     `5. ## ${isNo ? 'Hurtigoversikt: Formler & begreper' : 'Quick Formula & Concept Cheat Sheet'} — compact summary table.`,
     'Output ONLY raw Markdown (no outer ```markdown fence, no raw HTML/scripts).',
   ].join('\n');
+}
+
+export function buildSyntheticQuestionsSystemPrompt({ code, title, language = 'en', sourceSummary = '' }) {
+  const isNo = language === 'nb';
+  const { discipline, isLegalRegulatory } = classifyReferenceSheetDomain({ code, title, sourceSummary });
+
+  if (isLegalRegulatory) {
+    const sampleCitations = discipline === 'eiendomsmegling'
+      ? 'emgl. § 6-7, emgf. § 6-3, avhl. § 3-9, buofl. § 25, esl., tingl.'
+      : 'emgl. § 6-7, avhl. § 3-9, avtl. § 36, asl. § 3-4, aml. § 15-7, sktl. § 5-1, revl. § 9-4';
+    return [
+      'You are Study-OS Synthetic Legal & Regulatory Exam Question Architect.',
+      'Given a student-submitted topic outline or study draft, synthesize 8 to 12 100% ORIGINAL Norwegian legal / praktikum practice questions (brand-new parties, facts, and disputes, zero verbatim copying).',
+      isNo ? 'Write questions, options, hints, rubric checks, and solutions in natural academic Norwegian Bokmål.' : 'Write in clear academic English while keeping standard Norwegian statutory short forms exact.',
+      'Return ONLY valid JSON: { "questions": [ { "title": "...", "kind": "mcq"|"written", "difficulty": 1|2|3, "topic": "...", "promptMarkdown": "...", "options": ["...","...","...","..."] (only for mcq), "answerIndex": 0..3 (only for mcq), "rubricChecks": ["...","..."] (for written praktikum), "hint": "...", "solutionMarkdown": "..." } ] }.',
+      `Include a mix of statutory/rettskilder MCQs (4 unambiguous options) and realistic written praktikum cases. Cite standard Norwegian short citations (${sampleCitations}), walk solutions through Norwegian Juridisk Metode (Problemstilling -> Lovhjemmel -> Vilkår -> Subsumsjon -> Konklusjon), include vilkår & praktikum exam traps in rubricChecks, and NEVER force KaTeX math formulas or fabricate verbatim statutory quotes.`,
+    ].join('\n');
+  }
+
+  return [
+    'You are Study-OS Synthetic Exam Question Architect.',
+    'Given a student-submitted topic outline or study draft, synthesize 8 to 12 100% ORIGINAL university practice questions (brand-new scenarios, freshly invented numbers, verified step-by-step solutions, and zero verbatim copying).',
+    isNo ? 'Write questions, options, hints, and solutions in natural academic Norwegian Bokmål.' : 'Write in clear academic English.',
+    'Return ONLY valid JSON: { "questions": [ { "title": "...", "kind": "mcq"|"calculation"|"written", "difficulty": 1|2|3, "topic": "...", "promptMarkdown": "...", "options": ["...","...","...","..."] (only for mcq), "answerIndex": 0..3 (only for mcq), "wiseflowFields": [{"id":"f1","label":"...","expected":123.45,"points":2,"unit":"NOK"}] (optional for numeric calculation Qs), "rubricChecks": ["...","..."] (for written/calc), "hint": "...", "solutionMarkdown": "..." } ] }.',
+    'Include a mix of conceptual MCQs (4 options, unambiguous single answer) and applied calculation/written problems with worked KaTeX solutions.',
+  ].join('\n');
+}
+
+async function generateReferenceSheetMarkdown(env, { code, school, title, topics, syllabusNotes, language }) {
+  const apiKey = typeof env.GEMINI_API_KEY === 'string' ? env.GEMINI_API_KEY.trim() : '';
+  if (apiKey.length <= 10) {
+    throw new Error('AI reference sheet generator is not configured on this server yet.');
+  }
+  const sys = buildReferenceSheetSystemPrompt({ code, title, topics, syllabusNotes, language });
 
   const topicBlock = topics.length
     ? `Course syllabus/module topics:\n${topics.map((t, i) => `${i + 1}. ${t}`).join('\n')}`
@@ -255,14 +330,7 @@ async function synthesizeOriginalQuestions(env, { code, school, title, language,
   if (apiKey.length <= 10) {
     throw new Error('AI synthesis engine is not configured on this server yet.');
   }
-  const isNo = language === 'nb';
-  const sys = [
-    'You are Study-OS Synthetic Exam Question Architect.',
-    'Given a student-submitted topic outline or study draft, synthesize 8 to 12 100% ORIGINAL university practice questions (brand-new scenarios, freshly invented numbers, verified step-by-step solutions, and zero verbatim copying).',
-    isNo ? 'Write questions, options, hints, and solutions in natural academic Norwegian Bokmål.' : 'Write in clear academic English.',
-    'Return ONLY valid JSON: { "questions": [ { "title": "...", "kind": "mcq"|"calculation"|"written", "difficulty": 1|2|3, "topic": "...", "promptMarkdown": "...", "options": ["...","...","...","..."] (only for mcq), "answerIndex": 0..3 (only for mcq), "wiseflowFields": [{"id":"f1","label":"...","expected":123.45,"points":2,"unit":"NOK"}] (optional for numeric calculation Qs), "rubricChecks": ["...","..."] (for written/calc), "hint": "...", "solutionMarkdown": "..." } ] }.',
-    'Include a mix of conceptual MCQs (4 options, unambiguous single answer) and applied calculation/written problems with worked KaTeX solutions.',
-  ].join('\n');
+  const sys = buildSyntheticQuestionsSystemPrompt({ code, title, language, sourceSummary });
 
   const userPrompt = `Course: ${code} — ${title}${school ? ` (${school})` : ''}\nSource topics & learning objectives:\n${sourceSummary.slice(0, 6000)}\n\nSynthesize 10 high-quality, completely original practice questions as strict JSON.`;
   const result = await callGemini(apiKey, sys, '', [], userPrompt, {

@@ -45,6 +45,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
     laptop: '<path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/>',
     external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    scale: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+    search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
   });
 
   function icon(name, { size = 14, stroke = 1.9, cls = '', fill = 'none' } = {}) {
@@ -116,7 +118,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
   function renderMarkdownWithMath(rawMd) {
     const text = String(rawMd || '').trim();
     if (!text) return '';
-    const cacheKey = `${window.StudyApp?.isStaticMode?.() ? 'w' : 'l'}:${text}`;
+    const cacheKey = `${window.StudyApp?.isStaticMode?.() ? 'w' : 'l'}:${window.StudyLovdata ? '1' : '0'}:${text}`;
     const cached = mdRenderCache.get(cacheKey);
     if (cached !== undefined) {
       mdRenderCache.delete(cacheKey);
@@ -235,10 +237,52 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       return item.displayMode ? `<pre>${esc(item.tex)}</pre>` : `<code>${esc(item.tex)}</code>`;
     });
 
-    // 6. Post-process DOM cleanly: heading anchors, scrollable table wrappers, and zero-reload internal links
-    if (html.includes('<table') || html.includes('<h') || html.includes('obsidian://')) {
+    // 6. Post-process DOM cleanly: HTML hardening, heading anchors, scrollable tables, internal links, and Lovdata § citation pills
+    if (html.includes('<') || html.includes('obsidian://') || html.includes('§')) {
       const content = document.createElement('template');
       content.innerHTML = html;
+
+      // Harden HTML output: strip active/unsafe elements, untrusted SVG/MathML, inline on* handlers, and javascript:/vbscript:/data: URLs
+      const DANGEROUS_ELEMENTS = 'script, iframe, object, embed, style, noscript, noembed, noframes, template, base, meta, link, form, textarea, title, xmp, plaintext, foreignobject, animate, set, animatemotion, animatetransform, animatecolor, mpath, use, handler, annotation-xml';
+      for (const badEl of content.content.querySelectorAll(DANGEROUS_ELEMENTS)) {
+        badEl.remove();
+      }
+      for (const svg of content.content.querySelectorAll('svg')) {
+        if (!svg.classList.contains('obs-callout-svg') && !svg.closest('.katex')) svg.remove();
+      }
+      for (const math of content.content.querySelectorAll('math')) {
+        if (!math.closest('.katex')) math.remove();
+      }
+      for (const el of content.content.querySelectorAll('*')) {
+        const attrs = Array.from(el.attributes);
+        for (const attr of attrs) {
+          const attrName = attr.name.toLowerCase();
+          if (attrName.startsWith('on') || attrName === 'srcdoc') {
+            el.removeAttribute(attr.name);
+            continue;
+          }
+          if (attrName === 'href' || attrName === 'src' || attrName === 'xlink:href' || attrName === 'action' || attrName === 'formaction' || attrName === 'poster') {
+            const normUrl = String(attr.value || '').replace(/[\u0000-\u0020\u007F]+/g, '').toLowerCase();
+            if (/^(?:javascript|vbscript|data):/.test(normUrl)) {
+              el.removeAttribute(attr.name);
+            }
+            continue;
+          }
+          if (attrName === 'srcset') {
+            const hasUnsafeSrcset = String(attr.value || '').split(',').some((entry) => {
+              const trimmed = entry.trim();
+              if (!trimmed) return false;
+              const urlToken = trimmed.split(/\s+/)[0] || '';
+              const normToken = urlToken.replace(/[\u0000-\u0020\u007F]+/g, '');
+              const normFull = trimmed.replace(/[\u0000-\u0020\u007F]+/g, '');
+              return /^(?:javascript|vbscript|data):/i.test(normToken) || /^(?:javascript|vbscript|data):/i.test(normFull);
+            });
+            if (hasUnsafeSrcset) {
+              el.removeAttribute(attr.name);
+            }
+          }
+        }
+      }
 
       // Tag headings with clean IDs for Outline click-to-jump and Scroll-Spy
       for (const h of content.content.querySelectorAll('h1, h2, h3, h4')) {
@@ -287,6 +331,54 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
               link.replaceWith(label);
             }
           } catch {}
+        }
+      }
+
+      // Zero-XSS Lovdata § citation pill pass (pure DOM TreeWalker — zero innerHTML interpolation)
+      if (html.includes('§') && typeof window.StudyLovdata?.findCitationMatches === 'function') {
+        const walker = document.createTreeWalker(content.content, NodeFilter.SHOW_TEXT);
+        const candidateNodes = [];
+        let tNode;
+        while ((tNode = walker.nextNode())) {
+          const nodeText = tNode.nodeValue;
+          if (!nodeText || !nodeText.includes('§')) continue;
+          const parentEl = tNode.parentElement;
+          if (parentEl && parentEl.closest('code, pre, .katex, a, button, script, style, svg, math, textarea, .lovdata-cite-pill')) {
+            continue;
+          }
+          candidateNodes.push(tNode);
+        }
+        for (const textNode of candidateNodes) {
+          const rawText = textNode.nodeValue || '';
+          const matches = window.StudyLovdata.findCitationMatches(rawText);
+          if (!matches || !matches.length) continue;
+          const frag = document.createDocumentFragment();
+          let cursor = 0;
+          let linked = 0;
+          for (const m of matches) {
+            if (!m || m.start < cursor || m.end <= m.start) continue;
+            if (!m.url || !m.url.startsWith('https://lovdata.no/')) continue;
+            if (m.start > cursor) {
+              frag.appendChild(document.createTextNode(rawText.slice(cursor, m.start)));
+            }
+            const pill = document.createElement('a');
+            pill.className = 'lovdata-cite-pill';
+            pill.href = m.url;
+            pill.dataset.lovdataLaw = m.lawKey;
+            pill.dataset.lovdataSec = m.section;
+            pill.target = '_blank';
+            pill.rel = 'noopener noreferrer';
+            pill.title = `${m.shortTitle} § ${m.section} — Open in Lovdata Reader`;
+            pill.textContent = m.matchText;
+            frag.appendChild(pill);
+            cursor = m.end;
+            linked++;
+          }
+          if (!linked) continue;
+          if (cursor < rawText.length) {
+            frag.appendChild(document.createTextNode(rawText.slice(cursor)));
+          }
+          textNode.replaceWith(frag);
         }
       }
       return cacheReturn(content.innerHTML);

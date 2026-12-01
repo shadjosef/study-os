@@ -12,6 +12,10 @@ const MAJOR_TRACKS_SRC = readFileSync(
   new URL('../app/public/js/major-tracks.js', import.meta.url),
   'utf8'
 );
+const COMMUNITY_COURSES_SRC = readFileSync(
+  new URL('../community/courses.mjs', import.meta.url),
+  'utf8'
+);
 const EMNEBASE_RAW = readFileSync(
   new URL('../app/public/emnebase.json', import.meta.url),
   'utf8'
@@ -45,10 +49,25 @@ function loadMajorTracks({ fetchImpl = null } = {}) {
   };
 }
 
-test('major-tracks.js performs zero network fetches on script load and exposes expected API', () => {
+test('major-tracks.js performs zero network fetches on script load and exposes expected API + all 17 curated tracks', () => {
   const { api, fetchCalls } = loadMajorTracks();
   assert.ok(api, 'Expected window.StudyMajorTracks to be registered');
-  assert.ok(Array.isArray(api.MAJOR_TRACKS) && api.MAJOR_TRACKS.length >= 8);
+  assert.ok(Array.isArray(api.MAJOR_TRACKS) && api.MAJOR_TRACKS.length === 17, `Expected 17 tracks, got ${api.MAJOR_TRACKS?.length}`);
+  const expectedIds = [
+    'bi-ds', 'bi-bba', 'bi-okad',
+    'bi-eiendomsmegling', 'bi-forretningsjus', 'bi-regnskap', 'bi-finans', 'bi-markedsforing', 'bi-sivilokonom',
+    'uia-okad', 'ntnu-data', 'ntnu-indok', 'nhh-okad', 'uio-inf',
+    'uio-jus', 'uib-jus', 'uit-jus',
+  ];
+  const actualIds = api.MAJOR_TRACKS.map((t) => t.id);
+  assert.equal(new Set(actualIds).size, 17, 'Track IDs must be unique');
+  for (const id of expectedIds) {
+    const tr = api.MAJOR_TRACKS.find((t) => t.id === id);
+    assert.ok(tr, `Missing expected curated track: ${id}`);
+    assert.ok(typeof tr.discipline === 'string' && tr.discipline.length > 0, `Track ${id} must define discipline`);
+    assert.ok(Array.isArray(tr.current) && tr.current.length >= 3, `Track ${id} must have current courses`);
+    assert.ok(Array.isArray(tr.future) && tr.future.length >= 3, `Track ${id} must have future courses`);
+  }
   assert.equal(typeof api.normCode, 'function');
   assert.equal(typeof api.isProgramShellCourse, 'function');
   assert.equal(typeof api.detectMajorFromCourses, 'function');
@@ -59,6 +78,24 @@ test('major-tracks.js performs zero network fetches on script load and exposes e
   assert.equal(fetchCalls.length, 0, 'Must perform zero network fetches on script load');
   assert.equal(api.getDbhEntry('EXC3430', '8241'), null, 'getDbhEntry returns null before index is loaded');
   assert.equal(fetchCalls.length, 0, 'getDbhEntry must not trigger implicit fetches');
+});
+
+test('MAJOR_DETECTION_RULES in major-tracks.js and community/courses.mjs are 100% identical in order and pattern', () => {
+  const extractRules = (src, label) => {
+    const m = src.match(/const MAJOR_DETECTION_RULES\s*=\s*(\[[\s\S]*?\]);/);
+    assert.ok(m, `Could not find MAJOR_DETECTION_RULES in ${label}`);
+    const rules = vm.runInNewContext(`(${m[1]})`);
+    assert.ok(Array.isArray(rules) && rules.length >= 12, `Expected >= 12 detection rules in ${label}`);
+    return Array.from(rules, (r) => ({
+      source: String(r.re.source),
+      flags: String(r.re.flags),
+      major: String(r.major),
+    }));
+  };
+
+  const clientRules = extractRules(MAJOR_TRACKS_SRC, 'app/public/js/major-tracks.js');
+  const workerRules = extractRules(COMMUNITY_COURSES_SRC, 'community/courses.mjs');
+  assert.deepEqual(clientRules, workerRules, 'MAJOR_DETECTION_RULES must be 100% identical between client and worker');
 });
 
 test('isProgramShellCourse and detectMajorFromCourses maintain full parity with community/courses.mjs', () => {
@@ -118,6 +155,64 @@ test('isProgramShellCourse and detectMajorFromCourses maintain full parity with 
       label: 'Datateknologi',
       courses: [{ code: '', name: 'Datateknologi' }],
       expected: 'Datateknologi / Informatikk',
+    },
+    {
+      label: 'Eiendomsmegling precedes generic jus/økonomi',
+      courses: [{ code: '', name: 'Bachelor i eiendomsmegling, jus og økonomi' }],
+      expected: 'Eiendomsmegling',
+    },
+    {
+      label: 'Forretningsjus precedes generic jus/rettsvitenskap',
+      courses: [{ code: '', name: 'Bachelor i forretningsjus og økonomi' }],
+      expected: 'Jus / Forretningsjus',
+    },
+    {
+      label: 'Regnskap og revisjon precedes generic økonomi',
+      courses: [{ code: '', name: 'Bachelor i økonomi, regnskap og revisjon' }],
+      expected: 'Regnskap og revisjon',
+    },
+    {
+      label: 'Master i revisjon',
+      courses: [{ code: '', name: 'Master i revisjon' }],
+      expected: 'Regnskap og revisjon',
+    },
+    {
+      label: 'Siviløkonom (Norwegian)',
+      courses: [{ code: '', name: 'Siviløkonom — BI Oslo' }],
+      expected: 'Siviløkonom',
+    },
+    {
+      label: 'Sivilokonom (ASCII)',
+      courses: [{ code: '', name: 'Bachelor Sivilokonom' }],
+      expected: 'Siviløkonom',
+    },
+    {
+      label: 'Finans',
+      courses: [{ code: '', name: 'Bachelor i finans' }],
+      expected: 'Finans',
+    },
+    {
+      label: 'Markedsføringsledelse -> Markedsføring / Marketing',
+      courses: [{ code: '', name: 'Bachelor i markedsføringsledelse' }],
+      expected: 'Markedsføring / Marketing',
+    },
+    {
+      label: 'Marketing Management -> Markedsføring / Marketing',
+      courses: [{ code: '', name: 'Bachelor in Marketing Management' }],
+      expected: 'Markedsføring / Marketing',
+    },
+    {
+      label: 'Master i rettsvitenskap -> Rettsvitenskap / Jus',
+      courses: [{ code: '', name: 'Master i rettsvitenskap' }],
+      expected: 'Rettsvitenskap / Jus',
+    },
+    {
+      label: 'Real coded law/eiendomsmegling courses only (must not extract major)',
+      courses: [
+        { code: 'EMS3521', name: 'Eiendomsjus I' },
+        { code: 'JUR3420', name: 'Forretningsjus' },
+      ],
+      expected: '',
     },
     {
       label: 'Real coded courses only (must not extract Finance)',
@@ -224,7 +319,108 @@ test('getMajorTrack maps all curated school/major tracks accurately and returns 
   assert.ok(uioInf.current.some((c) => c.code === 'IN1000'));
   assert.equal(api.getMajorTrack('UiO', 'Datateknologi / Informatikk')?.id, 'uio-inf');
 
-  // Unknown, custom, mismatched school, and prefer-not-to-say return null
+  // BI Oslo — 6 new curated flagship tracks
+  const biEmg = api.getMajorTrack('BI Oslo', 'Eiendomsmegling');
+  assert.ok(biEmg);
+  assert.equal(biEmg.id, 'bi-eiendomsmegling');
+  assert.equal(biEmg.inst, '8241');
+  assert.equal(biEmg.discipline, 'eiendomsmegling');
+  assert.deepEqual([...biEmg.catalogCourseIds], ['acct-2527']);
+  assert.deepEqual([...biEmg.pinnedStatutes], ['emgl', 'emgf', 'avhl', 'buofl', 'esl', 'brl', 'tingl', 'husll', 'pbl', 'avtl']);
+  assert.ok(biEmg.current.some((c) => c.code === 'EMS3416'));
+  assert.ok(biEmg.future.some((c) => c.code === 'EMS3670'));
+  assert.equal(api.getMajorTrack('BI Oslo', 'Bachelor i eiendomsmegling, jus og økonomi')?.id, 'bi-eiendomsmegling');
+
+  const biJur = api.getMajorTrack('BI Oslo', 'Jus / Forretningsjus');
+  assert.ok(biJur);
+  assert.equal(biJur.id, 'bi-forretningsjus');
+  assert.equal(biJur.inst, '8241');
+  assert.equal(biJur.discipline, 'law');
+  assert.deepEqual([...biJur.catalogCourseIds], ['acct-2527']);
+  assert.deepEqual([...biJur.pinnedStatutes], ['avtl', 'kjl', 'fkjl', 'asl', 'sktl', 'mval', 'aml', 'mfl', 'krrl', 'skl']);
+  assert.ok(biJur.current.some((c) => c.code === 'JUR3480'));
+  assert.ok(biJur.future.some((c) => c.code === 'JUR3608'));
+  assert.equal(api.getMajorTrack('BI Oslo', 'Forretningsjus og økonomi')?.id, 'bi-forretningsjus');
+
+  const biReg = api.getMajorTrack('BI Oslo', 'Regnskap og revisjon');
+  assert.ok(biReg);
+  assert.equal(biReg.id, 'bi-regnskap');
+  assert.equal(biReg.inst, '8241');
+  assert.equal(biReg.discipline, 'accounting');
+  assert.deepEqual([...biReg.catalogCourseIds], ['acct-2527']);
+  assert.deepEqual([...biReg.pinnedStatutes], ['rskl', 'bfl', 'revl', 'sktl', 'mval', 'sktfvl', 'asl']);
+  assert.ok(biReg.current.some((c) => c.code === 'BØK3532'));
+  assert.ok(biReg.future.some((c) => c.code === 'BØK3632'));
+  assert.equal(api.getMajorTrack('BI Oslo', 'Regnskap')?.id, 'bi-regnskap');
+
+  const biFin = api.getMajorTrack('BI Oslo', 'Finans');
+  assert.ok(biFin);
+  assert.equal(biFin.id, 'bi-finans');
+  assert.equal(biFin.inst, '8241');
+  assert.equal(biFin.discipline, 'finance');
+  assert.deepEqual([...biFin.catalogCourseIds], ['econ-2522', 'acct-2527']);
+  assert.deepEqual([...biFin.pinnedStatutes], ['vphl', 'fal', 'asl', 'sktl']);
+  assert.ok(biFin.current.some((c) => c.code === 'FIN3400'));
+  assert.ok(biFin.future.some((c) => c.code === 'FIN3621'));
+  assert.equal(api.getMajorTrack('BI Oslo', 'MSc Finance / Quantitative Finance')?.id, 'bi-finans');
+
+  const biMrk = api.getMajorTrack('BI Oslo', 'Markedsføring / Marketing');
+  assert.ok(biMrk);
+  assert.equal(biMrk.id, 'bi-markedsforing');
+  assert.equal(biMrk.inst, '8241');
+  assert.equal(biMrk.discipline, 'marketing');
+  assert.deepEqual([...biMrk.catalogCourseIds], ['ob-2537']);
+  assert.deepEqual([...biMrk.pinnedStatutes], ['mfl', 'krrl', 'pop', 'åvl']);
+  assert.ok(biMrk.current.some((c) => c.code === 'MRK3420'));
+  assert.ok(biMrk.future.some((c) => c.code === 'JUR3631'));
+  assert.equal(api.getMajorTrack('BI Oslo', 'Markedsføringsledelse')?.id, 'bi-markedsforing');
+
+  const biSiv = api.getMajorTrack('BI Oslo', 'Siviløkonom');
+  assert.ok(biSiv);
+  assert.equal(biSiv.id, 'bi-sivilokonom');
+  assert.equal(biSiv.inst, '8241');
+  assert.equal(biSiv.discipline, 'econ');
+  assert.deepEqual([...biSiv.catalogCourseIds], ['econ-2522', 'acct-2527', 'ob-2537']);
+  assert.deepEqual([...biSiv.pinnedStatutes], ['asl', 'rskl', 'sktl', 'avtl']);
+  assert.ok(biSiv.current.some((c) => c.code === 'MET1180'));
+  assert.ok(biSiv.future.some((c) => c.code === 'MET1333'));
+  assert.equal(api.getMajorTrack('BI Oslo', 'MSc Business / Siviløkonom')?.id, 'bi-sivilokonom');
+
+  // UiO / UiB / UiT Rettsvitenskap (Master)
+  const uioJus = api.getMajorTrack('UiO', 'Rettsvitenskap / Jus');
+  assert.ok(uioJus);
+  assert.equal(uioJus.id, 'uio-jus');
+  assert.equal(uioJus.inst, '1110');
+  assert.equal(uioJus.discipline, 'law');
+  assert.deepEqual([...uioJus.pinnedStatutes], ['grl', 'avtl', 'kjl', 'fvl', 'skl', 'strl', 'tvl', 'asl']);
+  assert.ok(uioJus.current.some((c) => c.code === 'JUS1111'));
+  assert.ok(uioJus.future.some((c) => c.code === 'JUS4213'));
+  assert.equal(api.getMajorTrack('Universitetet i Oslo', 'Rettsvitenskap')?.id, 'uio-jus');
+
+  const uibJus = api.getMajorTrack('UiB', 'Rettsvitenskap / Jus');
+  assert.ok(uibJus);
+  assert.equal(uibJus.id, 'uib-jus');
+  assert.equal(uibJus.inst, '1120');
+  assert.equal(uibJus.discipline, 'law');
+  assert.deepEqual([...uibJus.pinnedStatutes], ['grl', 'avtl', 'kjl', 'fvl', 'skl', 'strl', 'tvl']);
+  assert.ok(uibJus.current.some((c) => c.code === 'JUS215'));
+  assert.ok(uibJus.future.some((c) => c.code === 'JUS345'));
+  assert.equal(api.getMajorTrack('Universitetet i Bergen', 'Jus')?.id, 'uib-jus');
+
+  const uitJus = api.getMajorTrack('UiT', 'Rettsvitenskap / Jus');
+  assert.ok(uitJus);
+  assert.equal(uitJus.id, 'uit-jus');
+  assert.equal(uitJus.inst, '1130');
+  assert.equal(uitJus.discipline, 'law');
+  assert.deepEqual([...uitJus.pinnedStatutes], ['grl', 'avtl', 'kjl', 'fvl', 'skl', 'strl', 'tvl']);
+  assert.ok(uitJus.current.some((c) => c.code === 'JUR-0500'));
+  assert.ok(uitJus.future.some((c) => c.code === 'JUR-2513'));
+  assert.equal(api.getMajorTrack('Universitetet i Tromsø', 'Master i rettsvitenskap')?.id, 'uit-jus');
+
+  // Unknown, custom, ambiguous, mismatched school, and prefer-not-to-say return null
+  assert.equal(api.getMajorTrack('', 'Rettsvitenskap / Jus'), null);
+  assert.equal(api.getMajorTrack('NTNU', 'Rettsvitenskap / Jus'), null);
+  assert.equal(api.getMajorTrack('UiO', 'Eiendomsmegling'), null);
   assert.equal(api.getMajorTrack('BI Oslo', 'Custom Unknown Major'), null);
   assert.equal(api.getMajorTrack('Unknown University', 'Data Science for Business'), null);
   assert.equal(api.getMajorTrack('NTNU', 'BBA (Business Administration)'), null);
@@ -358,6 +554,29 @@ test('ensureDbhIndex fetches real emnebase.json once and getDbhEntry resolves ta
   assert.equal(in1000.code, 'IN1000');
   assert.equal(in1000.inst, '1110');
   assert.ok(in1000.total > 0);
+
+  // Verify EVERY course in all 9 new curated tracks resolves against real HK-dir DBH emnebase.json
+  const newTrackIds = [
+    'bi-eiendomsmegling',
+    'bi-forretningsjus',
+    'bi-regnskap',
+    'bi-finans',
+    'bi-markedsforing',
+    'bi-sivilokonom',
+    'uio-jus',
+    'uib-jus',
+    'uit-jus',
+  ];
+  for (const id of newTrackIds) {
+    const tr = api.MAJOR_TRACKS.find((t) => t.id === id);
+    assert.ok(tr, `Expected track ${id}`);
+    for (const item of [...tr.current, ...tr.future]) {
+      const hit = api.getDbhEntry(item.code, tr.inst, item.dbhCode || '');
+      assert.ok(hit, `Expected DBH entry in emnebase.json for ${id} course ${item.code} (inst ${tr.inst})`);
+      assert.equal(hit.inst, tr.inst);
+      assert.ok(hit.total > 0, `Expected positive student total for ${item.code} (inst ${tr.inst})`);
+    }
+  }
 
   // Cross-institution isolation & unknown codes
   assert.equal(api.getDbhEntry('EXC3430', '1150'), null);

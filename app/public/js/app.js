@@ -4071,35 +4071,56 @@ window.StudyApp = (() => {
     const renderQuickChips = () => {
       const selSchool = (schoolSel.value || '').trim();
       const selMajor = (majorSel.value || '').trim().toLowerCase();
-      let matching = [];
+      const selInst = selSchool ? (window.StudyMajorTracks?.resolveInstCode?.(selSchool) || '') : '';
+      const matchesSelectedSchool = (tr) => {
+        if (!selSchool) return false;
+        const sLow = selSchool.toLowerCase();
+        const ts = String(tr.school || '').toLowerCase();
+        return ts === sLow || (selInst && tr.inst === selInst);
+      };
+
+      let primaryTracks = [];
+      let otherTracks = [];
       if (allTracks.length) {
         if (selSchool) {
-          const sLow = selSchool.toLowerCase();
-          matching = allTracks.filter((tr) => {
-            const ts = String(tr.school || '').toLowerCase();
-            return ts === sLow || (sLow === 'bi oslo' && tr.inst === '8241');
-          });
+          for (const tr of allTracks) {
+            if (matchesSelectedSchool(tr)) primaryTracks.push(tr);
+            else otherTracks.push(tr);
+          }
         } else {
-          matching = allTracks.slice(0, 8);
+          primaryTracks = allTracks.slice();
         }
       } else if (!selSchool || selSchool.toLowerCase() === 'bi oslo') {
-        matching = FALLBACK_BI_CHIPS;
+        primaryTracks = FALLBACK_BI_CHIPS;
       }
 
-      if (!matching.length) {
+      const orderedTracks = [...primaryTracks, ...otherTracks];
+      if (!orderedTracks.length) {
         quickWrap.hidden = true;
         chipsBox.innerHTML = '';
         return;
       }
       quickWrap.hidden = false;
-      chipsBox.innerHTML = matching.map((tr) => {
+
+      const renderChip = (tr, withSchoolPrefix) => {
         const chipMajor = tr.major || tr.label || '';
         const chipSchool = tr.school || selSchool || '';
-        const chipLabel = selSchool ? (tr.label || chipMajor) : `${chipSchool} · ${tr.label || chipMajor}`;
+        const chipLabel = withSchoolPrefix
+          ? `${chipSchool} · ${tr.label || chipMajor}`
+          : (tr.label || chipMajor);
         const active = chipMajor.toLowerCase() === selMajor
           && (!selSchool || chipSchool.toLowerCase() === selSchool.toLowerCase());
         return `<button type="button" class="major-quick-chip${active ? ' active' : ''}" data-mp-chip-school="${esc(chipSchool)}" data-mp-chip-major="${esc(chipMajor)}" aria-pressed="${active ? 'true' : 'false'}">${esc(chipLabel)}</button>`;
-      }).join('');
+      };
+
+      if (selSchool && primaryTracks.length && otherTracks.length) {
+        chipsBox.innerHTML = primaryTracks.map((tr) => renderChip(tr, false)).join('')
+          + `<div class="major-quick-label" style="flex-basis:100%;margin-top:6px">Other curated tracks</div>`
+          + otherTracks.map((tr) => renderChip(tr, true)).join('');
+      } else {
+        const showPrefix = !selSchool || !primaryTracks.length;
+        chipsBox.innerHTML = orderedTracks.map((tr) => renderChip(tr, showPrefix)).join('');
+      }
 
       chipsBox.querySelectorAll('[data-mp-chip-major]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -5533,6 +5554,169 @@ window.StudyApp = (() => {
     return { count: syncedExtra.length, isBiOrigin };
   }
 
+  const LOVDATA_STATUTE_META = Object.freeze({
+    emgl: { name: 'Eiendomsmeglingsloven', abbr: 'emgl.' },
+    emgf: { name: 'Eiendomsmeglingsforskriften', abbr: 'emgf.' },
+    avhl: { name: 'Avhendingslova', abbr: 'avhl.' },
+    buofl: { name: 'Bustadoppføringslova', abbr: 'buofl.' },
+    esl: { name: 'Eierseksjonsloven', abbr: 'esl.' },
+    brl: { name: 'Burettslagslova', abbr: 'brl.' },
+    tingl: { name: 'Tinglysingsloven', abbr: 'tingl.' },
+    husll: { name: 'Husleieloven', abbr: 'husll.' },
+    pbl: { name: 'Plan- og bygningsloven', abbr: 'pbl.' },
+    odelsl: { name: 'Odelslova', abbr: 'odelsl.' },
+    konsl: { name: 'Konsesjonsloven', abbr: 'konsl.' },
+    tfl: { name: 'Tomtefestelova', abbr: 'tfl.' },
+    grl: { name: 'Grunnloven', abbr: 'grl.' },
+    avtl: { name: 'Avtaleloven', abbr: 'avtl.' },
+    kjl: { name: 'Kjøpsloven', abbr: 'kjl.' },
+    fkjl: { name: 'Forbrukerkjøpsloven', abbr: 'fkjl.' },
+    hvtjl: { name: 'Håndverkertjenesteloven', abbr: 'hvtjl.' },
+    gbl: { name: 'Gjeldsbrevlova', abbr: 'gbl.' },
+    pantel: { name: 'Panteloven', abbr: 'pantel.' },
+    deknl: { name: 'Dekningsloven', abbr: 'deknl.' },
+    asl: { name: 'Aksjeloven', abbr: 'asl.' },
+    asal: { name: 'Allmennaksjeloven', abbr: 'asal.' },
+    sel: { name: 'Selskapsloven', abbr: 'sel.' },
+    fal: { name: 'Finansavtaleloven', abbr: 'fal.' },
+    vphl: { name: 'Verdipapirhandelloven', abbr: 'vphl.' },
+    mfl: { name: 'Markedsføringsloven', abbr: 'mfl.' },
+    krrl: { name: 'Konkurranseloven', abbr: 'krrl.' },
+    skl: { name: 'Skadeserstatningsloven', abbr: 'skl.' },
+    fl: { name: 'Foreldelsesloven', abbr: 'fl.' },
+    rskl: { name: 'Regnskapsloven', abbr: 'rskl.' },
+    bfl: { name: 'Bokføringsloven', abbr: 'bfl.' },
+    revl: { name: 'Revisorloven', abbr: 'revl.' },
+    sktl: { name: 'Skatteloven', abbr: 'sktl.' },
+    sktfvl: { name: 'Skatteforvaltningsloven', abbr: 'sktfvl.' },
+    mval: { name: 'Merverdiavgiftsloven', abbr: 'mval.' },
+    hvitvl: { name: 'Hvitvaskingsloven', abbr: 'hvitvl.' },
+    aml: { name: 'Arbeidsmiljøloven', abbr: 'aml.' },
+    fvl: { name: 'Forvaltningsloven', abbr: 'fvl.' },
+    offl: { name: 'Offentleglova', abbr: 'offl.' },
+    strl: { name: 'Straffeloven', abbr: 'strl.' },
+    tvl: { name: 'Tvisteloven', abbr: 'tvl.' },
+    al: { name: 'Arveloven', abbr: 'al.' },
+    el: { name: 'Ekteskapsloven', abbr: 'el.' },
+    pop: { name: 'Personopplysningsloven', abbr: 'pop.' },
+    'åvl': { name: 'Åndsverkloven', abbr: 'åvl.' },
+  });
+
+  const LOVDATA_SHORT_AMBIGUOUS_KEYS = new Set(['al', 'el', 'fl', 'pop', 'sel', 'fal']);
+
+  function resolveLovdataStatuteMeta(rawKey) {
+    const clean = String(rawKey || '').trim().toLowerCase().replace(/\.$/, '');
+    if (!clean) return null;
+    const ld = window.StudyLovdata;
+    const resolvedKey = (typeof ld?.resolveLawKey === 'function' ? ld.resolveLawKey(clean) : '') || clean;
+    const fromModule = (typeof ld?.getStatute === 'function' ? ld.getStatute(resolvedKey) : null)
+      || ld?.STATUTES?.[resolvedKey]
+      || null;
+    const fallback = Object.hasOwn(LOVDATA_STATUTE_META, resolvedKey) ? LOVDATA_STATUTE_META[resolvedKey] : null;
+    if (!fromModule && !fallback) {
+      return { key: resolvedKey, name: resolvedKey.toUpperCase(), abbr: `${resolvedKey}.`, title: resolvedKey.toUpperCase() };
+    }
+    const name = String(fromModule?.shortTitle || fromModule?.name || fallback?.name || resolvedKey.toUpperCase()).trim();
+    const rawAbbr = String(fromModule?.abbr || fallback?.abbr || `${resolvedKey}.`).trim();
+    const abbr = rawAbbr.endsWith('.') ? rawAbbr : `${rawAbbr}.`;
+    const title = String(fromModule?.fullTitle || fromModule?.title || name).trim();
+    return { key: resolvedKey, name, abbr, title };
+  }
+
+  function queryLovdataStatutesForCourse(code, title) {
+    const fn = window.StudyLovdata?.statutesForCourse;
+    if (typeof fn !== 'function') return [];
+    let res = [];
+    try {
+      res = fn({ code: code || '', title: title || '', name: title || '' });
+    } catch {}
+    if (!Array.isArray(res)) return [];
+    return res.map((entry) => {
+      if (typeof entry === 'string') return entry.trim().toLowerCase();
+      return String(entry?.key || entry?.id || '').trim().toLowerCase();
+    }).filter(Boolean);
+  }
+
+  function parseLovdataCommandCitation(rawQuery) {
+    const q = String(rawQuery || '').trim();
+    if (!q || q.length > 80) return null;
+    const ld = window.StudyLovdata;
+    if (typeof ld?.parseCitationQuery === 'function') {
+      try {
+        const parsed = ld.parseCitationQuery(q);
+        if (parsed && parsed.lawKey) {
+          const sec = String(parsed.section || '').trim();
+          const bare = q.toLowerCase().replace(/\.$/, '').trim();
+          if (!sec && LOVDATA_SHORT_AMBIGUOUS_KEYS.has(parsed.lawKey) && bare === parsed.lawKey && !q.endsWith('.')) {
+            return null;
+          }
+          const meta = resolveLovdataStatuteMeta(parsed.lawKey);
+          return {
+            key: meta.key,
+            section: sec,
+            abbr: meta.abbr,
+            name: parsed.statute?.shortTitle || meta.name,
+            url: parsed.url || '',
+          };
+        }
+      } catch {}
+    }
+
+    // Fallback citation parser when StudyLovdata has not loaded yet
+    const matchLawToken = (token) => {
+      const t = String(token || '').trim().toLowerCase().replace(/\.$/, '').replace(/\s+/g, ' ');
+      if (!t) return '';
+      if (Object.hasOwn(LOVDATA_STATUTE_META, t)) return t;
+      for (const [k, info] of Object.entries(LOVDATA_STATUTE_META)) {
+        if (info.name.toLowerCase() === t) return k;
+      }
+      return '';
+    };
+    const m = q.match(/^([a-zæøå][a-zæøå\-\s]{1,36}?)\.?\s+(?:§§?|par\.?|paragraf)?\s*(\d{1,3}[a-z]?(?:-\d{1,3}[a-z]?)?)(?:\s*\(\d+\))?$/i);
+    if (m) {
+      const key = matchLawToken(m[1]);
+      if (key) {
+        const meta = resolveLovdataStatuteMeta(key);
+        return { key: meta.key, section: m[2].trim().toLowerCase(), abbr: meta.abbr, name: meta.name, url: '' };
+      }
+    }
+    const rev = q.match(/^§§?\s*(\d{1,3}[a-z]?(?:-\d{1,3}[a-z]?)?)\s+(?:i\s+)?([a-zæøå][a-zæøå\-\s]{1,36}?)\.?$/i);
+    if (rev) {
+      const key = matchLawToken(rev[2]);
+      if (key) {
+        const meta = resolveLovdataStatuteMeta(key);
+        return { key: meta.key, section: rev[1].trim().toLowerCase(), abbr: meta.abbr, name: meta.name, url: '' };
+      }
+    }
+    const bareKey = matchLawToken(q);
+    if (bareKey && (!LOVDATA_SHORT_AMBIGUOUS_KEYS.has(bareKey) || q.endsWith('.') || q.trim().length >= 5)) {
+      const meta = resolveLovdataStatuteMeta(bareKey);
+      return { key: meta.key, section: '', abbr: meta.abbr, name: meta.name, url: '' };
+    }
+    return null;
+  }
+
+  function openLovdataStatute(lawKey, section = '') {
+    const ld = window.StudyLovdata;
+    if (typeof ld?.openModal === 'function') {
+      if (section) ld.openModal(lawKey, section);
+      else ld.openModal(lawKey);
+      return;
+    }
+    const meta = resolveLovdataStatuteMeta(lawKey);
+    const q = [meta?.name || lawKey, section ? `§ ${section}` : ''].filter(Boolean).join(' ');
+    window.open(`https://lovdata.no/sok?q=${encodeURIComponent(q)}`, '_blank', 'noopener');
+  }
+
+  function openLovdataSearch(opts = {}) {
+    const ld = window.StudyLovdata;
+    if (typeof ld?.openSearchModal === 'function') {
+      ld.openSearchModal(opts);
+      return;
+    }
+    window.open('https://lovdata.no/sok', '_blank', 'noopener');
+  }
+
   function renderMajorRoadmap(schoolCfgArg = null, activeTrackArg = undefined) {
     const section = document.getElementById('major-roadmap-section');
     if (!section) return;
@@ -5628,7 +5812,30 @@ window.StudyApp = (() => {
       });
     }
 
-    if (!currentItems.length && !futureItems.length && !portalExtraItems.length) {
+    const lovdataKeySet = new Set();
+    const addLovdataKey = (k) => {
+      const clean = String(k || '').trim().toLowerCase().replace(/\.$/, '');
+      if (clean && !lovdataKeySet.has(clean)) lovdataKeySet.add(clean);
+    };
+    if (Array.isArray(activeTrack?.pinnedStatutes)) {
+      for (const k of activeTrack.pinnedStatutes) addLovdataKey(k);
+    }
+    const lovdataCourseCandidates = [
+      ...currentItems,
+      ...futureItems,
+      ...portalExtraItems,
+      ...canvasCoursesRaw
+        .filter((c) => c && !isProgramShellCourseSafe(c))
+        .map((c) => ({ code: c.code || '', title: c.name || c.title || '' })),
+    ];
+    for (const c of lovdataCourseCandidates) {
+      for (const k of queryLovdataStatutesForCourse(c.code, c.title)) {
+        addLovdataKey(k);
+      }
+    }
+    const lovdataKeys = [...lovdataKeySet].slice(0, 12);
+
+    if (!currentItems.length && !futureItems.length && !portalExtraItems.length && !lovdataKeys.length) {
       section.hidden = true;
       section.innerHTML = '';
       return;
@@ -5805,9 +6012,30 @@ window.StudyApp = (() => {
         </div>`);
     }
 
+    const lovdataScaleIcon = uiIco('scale', { size: 14 })
+      || window.StudyLovdata?.uiIconHtml?.('scale', { size: 14 })
+      || uiIco('book', { size: 14 });
+    const lovdataStripHtml = lovdataKeys.length
+      ? `<div class="lovdata-law-strip lovdata-roadmap-strip" id="roadmap-lovdata-strip" role="region" aria-label="Lovdata Quick-Lookup">
+          <div class="lovdata-law-strip-head" style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;flex-basis:100%;margin-bottom:4px">
+            <span class="lovdata-law-strip-title" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;letter-spacing:0.02em;color:var(--ink)">${lovdataScaleIcon}<span>Lovdata Quick-Lookup</span></span>
+            <button type="button" class="lovdata-cite-pill lovdata-lookup-pill" data-lovdata-search="1" title="Search Norwegian statutes &amp; paragraphs on Lovdata">Search §</button>
+          </div>
+          ${lovdataKeys.map((lawKey) => {
+            const meta = resolveLovdataStatuteMeta(lawKey);
+            const label = meta?.name || lawKey;
+            const fullTitle = meta?.title || label;
+            return `<button type="button" class="lovdata-cite-pill is-pinned" data-lovdata-law="${esc(lawKey)}" data-lovdata-sec="" title="Open ${esc(fullTitle)} on Lovdata">${esc(label)}</button>`;
+          }).join('')}
+        </div>`
+      : '';
+
+    const hasCourseGroups = groupsHtml.length > 0;
     const headerTitle = activeTrack
       ? `${activeTrack.school} · ${activeTrack.label} — Current & Upcoming Subjects`
-      : `${trackSchool} — Upcoming & Portal Courses`;
+      : hasCourseGroups
+        ? `${trackSchool} — Upcoming & Portal Courses`
+        : `${trackSchool || 'Your Courses'} — Norwegian Law Quick-Lookup`;
     const uniSlug = emnebaseUniSlugForInst(trackInst, trackSchool);
     const emnebaseHref = resolveStaticWebHref(`./emnebase.html${uniSlug ? `?uni=${encodeURIComponent(uniSlug)}` : ''}`);
 
@@ -5818,13 +6046,14 @@ window.StudyApp = (() => {
           <div class="major-roadmap-summary-left">
             <span class="major-roadmap-chevron" aria-hidden="true">▾</span>
             <strong class="major-roadmap-title">${esc(headerTitle)}</strong>
-            <span class="badge">Pre-synced from Community &amp; HK-dir DBH</span>
+            <span class="badge">${hasCourseGroups ? 'Pre-synced from Community &amp; HK-dir DBH' : 'Lovdata · NLOD 2.0'}</span>
           </div>
           <div class="major-roadmap-summary-right">
             <a class="ghost-btn roadmap-emnebase-link" href="${esc(emnebaseHref)}"${!isStaticWeb ? ' target="_blank" rel="noopener"' : ''} id="btn-roadmap-emnebase">Compare in Emnebase ↗</a>
           </div>
         </summary>
         <div class="major-roadmap-body">
+          ${lovdataStripHtml}
           ${groupsHtml.join('')}
         </div>
       </details>
@@ -5840,6 +6069,18 @@ window.StudyApp = (() => {
 
     bindDbhPillClicks(section);
     bindPensumModalClicks(section);
+
+    section.querySelectorAll('[data-lovdata-search]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openLovdataSearch(activeTrack?.discipline ? { discipline: activeTrack.discipline } : {});
+      });
+    });
+    section.querySelectorAll('[data-lovdata-law]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const lawKey = btn.dataset.lovdataLaw || '';
+        if (lawKey) openLovdataStatute(lawKey);
+      });
+    });
 
     section.querySelectorAll('[data-roadmap-refresh]').forEach((btn) => {
       btn.addEventListener('click', () => openBiSyncHub());
@@ -13724,6 +13965,14 @@ window.StudyApp = (() => {
           keywords: 'adamlite al ai tutor mcp claude codex prompt',
           run: () => window.StudyTutor?.open?.(),
         },
+        {
+          group: 'Tools',
+          icon: 'scale',
+          title: 'Lovdata: Look up Norwegian statute (§)',
+          sub: 'Search & read Norwegian laws, §§ & forskrifter via Lovdata',
+          keywords: 'lovdata lov statute paragraph § paragraf jus rettsvitenskap eiendomsmegling emgl avhl asl rskl grl kjl avtl sktl',
+          run: () => openLovdataSearch(),
+        },
         ...(window.StudyPdfCraft?.isAvailable?.() ? [{
           group: 'Tools',
           title: 'PdfCraft PDF Editor',
@@ -13743,25 +13992,49 @@ window.StudyApp = (() => {
     }
 
     function renderList() {
-      const q = input.value.trim().toLowerCase();
+      const rawQ = input.value.trim();
+      const q = rawQ.toLowerCase();
       const all = buildItems();
-      items = q
+      const matched = q
         ? all.filter((it) => `${it.title} ${it.sub} ${it.keywords}`.toLowerCase().includes(q)).slice(0, 14)
         : all.slice(0, 12);
+      const cite = q ? parseLovdataCommandCitation(rawQ) : null;
+      if (cite) {
+        const directTitle = cite.section
+          ? `Open ${cite.abbr} § ${cite.section} on Lovdata`
+          : `Open ${cite.name} (${cite.abbr}) on Lovdata`;
+        const directSub = cite.section
+          ? `${cite.name} · § ${cite.section} — Live Lovdata lookup (NLOD 2.0)`
+          : `Browse ${cite.name} sections on Lovdata (NLOD 2.0)`;
+        matched.unshift({
+          group: 'Lovdata',
+          icon: 'scale',
+          title: directTitle,
+          sub: directSub,
+          keywords: rawQ,
+          run: () => openLovdataStatute(cite.key, cite.section),
+        });
+      }
+      items = matched.slice(0, 14);
       selectedIdx = Math.min(selectedIdx, Math.max(0, items.length - 1));
       if (!items.length) {
         list.innerHTML = '<p class="cmd-empty muted">No matching courses, notes, or actions.</p>';
         return;
       }
-      list.innerHTML = items.map((it, idx) => `
+      list.innerHTML = items.map((it, idx) => {
+        const icoHtml = it.icon
+          ? (uiIco(it.icon, { size: 13 }) || (it.icon === 'scale' ? (window.StudyLovdata?.uiIconHtml?.('scale', { size: 13 }) || uiIco('book', { size: 13 })) : ''))
+          : '';
+        return `
         <button type="button" class="cmd-item ${idx === selectedIdx ? 'active' : ''}" data-cmd-idx="${idx}" role="option" aria-selected="${idx === selectedIdx ? 'true' : 'false'}">
           <span class="cmd-item-copy">
-            <strong>${it.icon ? `${uiIco(it.icon, { size: 13 })} ` : ''}${esc(it.title)}</strong>
+            <strong>${icoHtml ? `${icoHtml} ` : ''}${esc(it.title)}</strong>
             <small class="muted">${esc(it.sub)}</small>
           </span>
           <span class="cmd-group-pill">${esc(it.group)}</span>
         </button>
-      `).join('');
+      `;
+      }).join('');
       list.querySelectorAll('[data-cmd-idx]').forEach((btn) => {
         btn.addEventListener('click', () => runItem(Number(btn.dataset.cmdIdx)));
         btn.addEventListener('mouseenter', () => {
