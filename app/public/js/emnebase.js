@@ -131,19 +131,24 @@
   }
 
   function getSavedCommunityToken() {
+    let raw = '';
     try {
-      const raw = JSON.parse(localStorage.getItem('study-os-community-v1') || 'null');
-      const tok = typeof raw?.token === 'string' ? raw.token.trim() : '';
-      return /^soc1_[0-9a-f]{64}$/.test(tok) ? tok : '';
-    } catch {
-      return '';
+      raw = localStorage.getItem('study-os-community-profile') || '';
+    } catch {}
+    if (!raw) {
+      try {
+        raw = window.StudyCommunity?.getToken?.() || '';
+      } catch {}
     }
+    const tok = typeof raw === 'string' ? raw.trim() : '';
+    return /^soc1_[0-9a-f]{64}$/.test(tok) ? tok : '';
   }
 
   function getLocalGradeRecord(course) {
     try {
       const all = JSON.parse(localStorage.getItem(MY_GRADES_KEY) || '{}');
-      return all[`${course.inst}:${normCode(course.code)}`] || null;
+      const rec = all[`${course.inst}:${normCode(course.code)}`] || null;
+      return rec && !rec.deleted ? rec : null;
     } catch {
       return null;
     }
@@ -672,7 +677,15 @@
         const out = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
 
-        saveLocalGradeRecord(course, { grade: chosenGrade, term, scorePct: rawScore !== '' ? Number(rawScore) : null });
+        saveLocalGradeRecord(course, {
+          grade: chosenGrade,
+          term,
+          ...(rawScore !== '' ? { scorePct: Number(rawScore) } : {}),
+          credits: course.credits || 7.5,
+          title: course.name,
+          school: course.school,
+          updatedAt: new Date().toISOString(),
+        });
         if (liveSlot && out.stats) {
           liveSlot.innerHTML = renderLiveCohortBlock(course, out.stats);
           liveSummary[`${course.inst}:${normCode(course.code)}`] = {

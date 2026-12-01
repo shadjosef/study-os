@@ -500,6 +500,79 @@ function mergeTelemetryByDevice(existingRaw, incomingRaw) {
   return merged;
 }
 
+const VALID_LOGGED_GRADES = new Set(['A', 'B', 'C', 'D', 'E', 'F', 'PASS', 'FAIL']);
+const LOGGED_GRADE_KEY_RE = /^[0-9]{3,6}:[A-ZÆØÅ0-9-]{2,20}$/;
+const LOGGED_GRADE_TERM_RE = /^20[2-3][0-9]-(?:H|V)$/;
+
+function cleanLoggedGrades(raw) {
+  if (!isObj(raw)) return {};
+  const out = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(raw)) {
+    if (!isSafeKey(k) || !LOGGED_GRADE_KEY_RE.test(k) || !isObj(v)) continue;
+    const updatedAt = isoOrNull(v.updatedAt) || new Date(0).toISOString();
+    if (v.deleted === true) {
+      out[k] = { deleted: true, updatedAt };
+      if (++count >= 80) break;
+      continue;
+    }
+    const grade = typeof v.grade === 'string' ? v.grade.trim().toUpperCase() : '';
+    if (!VALID_LOGGED_GRADES.has(grade)) continue;
+    const term = typeof v.term === 'string' ? v.term.trim().toUpperCase() : '';
+    if (!LOGGED_GRADE_TERM_RE.test(term)) continue;
+    const rawScore = v.scorePct != null && v.scorePct !== '' ? Number(v.scorePct) : NaN;
+    const scorePct = Number.isFinite(rawScore) && rawScore >= 0 && rawScore <= 100
+      ? Math.round(rawScore * 10) / 10
+      : null;
+    const rawCredits = v.credits != null && v.credits !== '' ? Number(v.credits) : NaN;
+    const credits = Number.isFinite(rawCredits) && rawCredits >= 0.5 && rawCredits <= 60
+      ? Math.round(rawCredits * 10) / 10
+      : null;
+    const title = typeof v.title === 'string' ? v.title.trim().slice(0, 120) : '';
+    const school = typeof v.school === 'string' ? v.school.trim().slice(0, 40) : '';
+    out[k] = {
+      grade,
+      term,
+      ...(scorePct != null ? { scorePct } : {}),
+      ...(credits != null ? { credits } : {}),
+      ...(title ? { title } : {}),
+      ...(school ? { school } : {}),
+      updatedAt,
+    };
+    if (++count >= 80) break;
+  }
+  return out;
+}
+
+function mergeLoggedGrades(existingRaw, incomingRaw) {
+  const base = cleanLoggedGrades(existingRaw);
+  const inc = cleanLoggedGrades(incomingRaw);
+  const keys = [...new Set([...Object.keys(base), ...Object.keys(inc)])];
+  const entries = [];
+  for (const k of keys) {
+    const a = base[k];
+    const b = inc[k];
+    if (!a) { entries.push([k, b]); continue; }
+    if (!b) { entries.push([k, a]); continue; }
+    const aAt = Date.parse(a.updatedAt || '') || 0;
+    const bAt = Date.parse(b.updatedAt || '') || 0;
+    if (bAt > aAt) {
+      entries.push([k, b]);
+    } else if (aAt > bAt) {
+      entries.push([k, a]);
+    } else if (b.deleted || a.deleted) {
+      entries.push([k, b.deleted ? b : a]);
+    } else {
+      // Equal timestamps: prefer incoming grade/term while preserving richer metadata
+      entries.push([k, { ...a, ...b }]);
+    }
+  }
+  if (entries.length > 80) {
+    entries.sort((x, y) => (Date.parse(y[1].updatedAt || '') || 0) - (Date.parse(x[1].updatedAt || '') || 0));
+  }
+  return Object.fromEntries(entries.slice(0, 80));
+}
+
 export async function handleSync({ request, db, me, now, data, reply }) {
   if (request.method === 'GET') {
     const row = await db.prepare(
@@ -552,7 +625,7 @@ export async function handleSync({ request, db, me, now, data, reply }) {
       : { enabled: false, prefs: {}, blocks: [], completedEvents: {}, dismissedEvents: {} };
 
     const prevRow = await db.prepare(
-      "SELECT json_extract(payload, '$.screenHistory') AS sh, json_extract(payload, '$.examResults') AS er, json_extract(payload, '$.telemetryByDevice') AS tb FROM study_backups WHERE profile_id = ?"
+      "SELECT json_extract(payload, '$.screenHistory') AS sh, json_extract(payload, '$.examResults') AS er, json_extract(payload, '$.telemetryByDevice') AS tb, json_extract(payload, '$.loggedGrades') AS lg FROM study_backups WHERE profile_id = ?"
     ).bind(me.id).first();
     let existingScreenHistory = {};
     if (prevRow?.sh) {
@@ -566,9 +639,14 @@ export async function handleSync({ request, db, me, now, data, reply }) {
     if (prevRow?.tb) {
       try { existingTelemetryByDevice = JSON.parse(prevRow.tb); } catch {}
     }
+    let existingLoggedGrades = {};
+    if (prevRow?.lg) {
+      try { existingLoggedGrades = JSON.parse(prevRow.lg); } catch {}
+    }
     const screenHistory = mergeScreenHistories(existingScreenHistory, data.screenHistory);
     const examResults = mergeExamResults(existingExamResults, data.examResults);
     const telemetryByDevice = mergeTelemetryByDevice(existingTelemetryByDevice, data.telemetryByDevice);
+    const loggedGrades = mergeLoggedGrades(existingLoggedGrades, data.loggedGrades);
 
     const cleanPayload = {
       format: 'study-os-backup-v1',
@@ -584,6 +662,7 @@ export async function handleSync({ request, db, me, now, data, reply }) {
       screenHistory,
       examResults,
       telemetryByDevice,
+      loggedGrades,
     };
 
     const serialized = JSON.stringify(cleanPayload);

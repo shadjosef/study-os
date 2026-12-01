@@ -1319,6 +1319,9 @@ window.StudyMetrics = (() => {
       <!-- EXAM PACE VS TARGET & ESTIMATED GRADE (BETA) -->
       <section class="panel mc-chart-card mc-exam-forecast-card" id="mc-exam-forecast-card"></section>
 
+      <!-- OFFICIAL GRADES & DBH DISTRIBUTIONS -->
+      <section class="panel mc-chart-card mc-official-grades-card" id="mc-official-grades-card"></section>
+
       <!-- HERO BLOCKWORKS-STYLE DUAL-AXIS INTERACTIVE CHART -->
       <section class="panel mc-chart-card">
         <div class="mc-card-head">
@@ -1721,14 +1724,34 @@ window.StudyMetrics = (() => {
           return `${clean || cut.trimEnd()}…`;
         };
 
+        const loggedOfficial = isPast
+          ? window.StudyGradesMetrics?.getLoggedGradeForCourse?.(c.courseId, c.code)
+          : null;
+        const officialScoreText = loggedOfficial?.grade
+          ? (loggedOfficial.percentile?.shortLabel
+              ? loggedOfficial.percentile.shortLabel
+              : (loggedOfficial.grade === 'F' || loggedOfficial.grade === 'FAIL')
+                ? '—'
+                : (c.projectedPct != null ? `${c.projectedPct}%` : '✓'))
+          : '';
         const estBlock = isPast
-          ? (c.done > 0 || c.mockSitsCount > 0) && c.projectedPct != null
+          ? loggedOfficial?.grade
+            ? `<div class="mc-ef-grade-box is-official">
+                 <div class="mc-ef-grade-top">
+                   <span class="mc-ef-grade-pill grade-${esc(loggedOfficial.grade.toLowerCase())}">Official ${esc(loggedOfficial.grade === 'PASS' ? 'Pass' : loggedOfficial.grade === 'FAIL' ? 'Fail' : loggedOfficial.grade)}</span>
+                   <strong class="mc-ef-score">${esc(officialScoreText)}</strong>
+                 </div>
+                 <div class="mc-ef-grade-sub">${esc(loggedOfficial.term || fmtDateShort(c.examDate))}${c.projectedPct != null ? ` · Est. ${esc(c.estGrade)}` : ''}</div>
+                 <button type="button" class="mc-og-inline-link" data-og-open-course="${esc(c.courseId)}" data-og-open-code="${esc(c.code)}" data-og-open-title="${esc(c.title)}">Stats &amp; edit →</button>
+               </div>`
+            : (c.done > 0 || c.mockSitsCount > 0) && c.projectedPct != null
             ? `<div class="mc-ef-grade-box is-empty">
                  <div class="mc-ef-grade-top">
                    <span class="mc-ef-grade-pill">Passed</span>
                    <strong class="mc-ef-score">${c.projectedPct}%</strong>
                  </div>
                  <div class="mc-ef-grade-sub">Exam finished · ${esc(fmtDateShort(c.examDate))}</div>
+                 <button type="button" class="mc-og-inline-link" data-og-open-course="${esc(c.courseId)}" data-og-open-code="${esc(c.code)}" data-og-open-title="${esc(c.title)}">Log official grade →</button>
                </div>`
             : `<div class="mc-ef-grade-box is-empty">
                  <div class="mc-ef-grade-top">
@@ -1736,6 +1759,7 @@ window.StudyMetrics = (() => {
                    <strong class="mc-ef-score">—</strong>
                  </div>
                  <div class="mc-ef-grade-sub">Exam passed · ${esc(fmtDateShort(c.examDate))}</div>
+                 <button type="button" class="mc-og-inline-link" data-og-open-course="${esc(c.courseId)}" data-og-open-code="${esc(c.code)}" data-og-open-title="${esc(c.title)}">Log official grade →</button>
                </div>`
           : c.projectedPct != null
             ? `<div class="mc-ef-grade-box">
@@ -1854,9 +1878,27 @@ window.StudyMetrics = (() => {
           ctx.onPracticeTopic?.(btn.dataset.efCourse, btn.dataset.efTopic);
         });
       });
+      slot.querySelectorAll('[data-og-open-course]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          window.StudyGradesMetrics?.openModalForCourse?.({
+            courseId: btn.dataset.ogOpenCourse || '',
+            code: btn.dataset.ogOpenCode || '',
+            name: btn.dataset.ogOpenTitle || '',
+          });
+        });
+      });
     };
 
     renderExamForecastCard(root.querySelector('#mc-exam-forecast-card'));
+    const officialGradesSlot = root.querySelector('#mc-official-grades-card');
+    if (officialGradesSlot && typeof window.StudyGradesMetrics?.mount === 'function') {
+      window.StudyGradesMetrics.mount(officialGradesSlot, {
+        ...ctx,
+        onForecastRefresh: () => renderExamForecastCard(root.querySelector('#mc-exam-forecast-card')),
+      });
+    } else if (officialGradesSlot) {
+      officialGradesSlot.hidden = true;
+    }
     paintHero();
     paintScreen();
     paintStack();

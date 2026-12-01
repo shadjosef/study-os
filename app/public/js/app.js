@@ -819,6 +819,9 @@ window.StudyApp = (() => {
       const localMerge = mergeExamResultsMaps(loadExamResultsMap(), data.examResults);
       try { localStorage.setItem(LOCAL_EXAM_RESULTS_KEY, JSON.stringify(localMerge.merged)); } catch {}
     }
+    const loggedGradesMerged = isRecord(data.loggedGrades)
+      ? (window.StudyGradesMetrics?.mergeLoggedGrades?.(data.loggedGrades) || 0)
+      : 0;
     if (!saveWebState(ws)) return '';
 
     const restored = [
@@ -832,6 +835,7 @@ window.StudyApp = (() => {
       addedSets ? `${addedSets} study set${addedSets === 1 ? '' : 's'}` : '',
       (screenMerged || telemetryMerged) ? 'Oslo telemetry history' : '',
       examResMerge.changed ? `${examResMerge.changed} exam grade${examResMerge.changed === 1 ? '' : 's'}` : '',
+      loggedGradesMerged ? `${loggedGradesMerged} official grade${loggedGradesMerged === 1 ? '' : 's'}` : '',
     ].filter(Boolean);
     return restored.length ? `Restored ${restored.join(', ')}.` : 'This backup contains no newer study data.';
   }
@@ -2468,6 +2472,7 @@ window.StudyApp = (() => {
       screenHistory: window.StudyUI?.workClock?.getScreenHistory?.() || {},
       telemetryByDevice: window.StudyUI?.workClock?.getTelemetryByDevice?.() || {},
       examResults: isStaticWeb ? (isRecord(ws.examResults) ? ws.examResults : {}) : loadExamResultsMap(),
+      loggedGrades: window.StudyGradesMetrics?.getAllLoggedGrades?.({ includeDeleted: true }) || {},
     };
   }
 
@@ -2508,6 +2513,16 @@ window.StudyApp = (() => {
       let cloudSetCount = 0;
       let cloudScreenTotal = 0;
       let cloudExamResCount = 0;
+      let cloudLoggedGradesFp = '';
+      const loggedGradesFingerprint = (map) => {
+        if (!isRecord(map)) return '';
+        const keys = Object.keys(map).sort();
+        if (!keys.length) return '';
+        return keys.map((k) => {
+          const v = map[k];
+          return `${k}:${v?.deleted ? 'DEL' : (v?.grade || '')}:${v?.term || ''}:${backupTime(v?.updatedAt)}`;
+        }).join('|');
+      };
       if (!pushOnly) {
         const remote = await window.StudyCommunity.fetchCloudBackup();
         if (remote?.hasBackup && remote.data) {
@@ -2521,6 +2536,7 @@ window.StudyApp = (() => {
           cloudSetCount = Array.isArray(remote.data.customSets) ? remote.data.customSets.length : 0;
           cloudScreenTotal = screenHistoryTotalSec(remote.data.screenHistory);
           cloudExamResCount = isRecord(remote.data.examResults) ? Object.keys(remote.data.examResults).length : 0;
+          cloudLoggedGradesFp = loggedGradesFingerprint(remote.data.loggedGrades);
           const msg = restoreWebBackup(remote.data);
           let localMerged = false;
           if (!isStaticWeb) {
@@ -2551,14 +2567,15 @@ window.StudyApp = (() => {
       const localSetCount = (payload.customSets || []).length;
       const localScreenTotal = screenHistoryTotalSec(payload.screenHistory);
       const localExamResCount = isRecord(payload.examResults) ? Object.keys(payload.examResults).length : 0;
+      const localLoggedGradesFp = loggedGradesFingerprint(payload.loggedGrades);
       const scheduleAt = backupTime(payload.customSchedule.updatedAt);
       const canvasAt = backupTime(payload.canvasSnapshot?.syncedAt);
       const edAt = backupTime(payload.edSnapshot?.syncedAt);
       const portalAt = backupTime(payload.portalSnapshot?.syncedAt);
-      const hasLocalData = localRecCount > 0 || localAttemptCount > 0 || localSessionCount > 0 || localSetCount > 0 || localScreenTotal > 60 || localExamResCount > 0 || scheduleAt > 0 || canvasAt > 0 || edAt > 0 || portalAt > 0;
+      const hasLocalData = localRecCount > 0 || localAttemptCount > 0 || localSessionCount > 0 || localSetCount > 0 || localScreenTotal > 60 || localExamResCount > 0 || Boolean(localLoggedGradesFp) || scheduleAt > 0 || canvasAt > 0 || edAt > 0 || portalAt > 0;
       const shouldPush = pushOnly || interactive || (hasLocalData && (
         localRecCount !== cloudRecCount || localAttemptCount !== cloudAttemptCount || localSessionCount !== cloudSessionCount ||
-        localSetCount !== cloudSetCount || localScreenTotal > cloudScreenTotal + 60 || localExamResCount !== cloudExamResCount || scheduleAt > cloudScheduleAt || canvasAt > cloudCanvasAt || edAt > cloudEdAt || portalAt > cloudPortalAt || mergedFromCloud
+        localSetCount !== cloudSetCount || localScreenTotal > cloudScreenTotal + 60 || localExamResCount !== cloudExamResCount || localLoggedGradesFp !== cloudLoggedGradesFp || scheduleAt > cloudScheduleAt || canvasAt > cloudCanvasAt || edAt > cloudEdAt || portalAt > cloudPortalAt || mergedFromCloud
       ));
       if (shouldPush) {
         const res = await window.StudyCommunity.pushCloudBackup(payload);
@@ -8933,6 +8950,13 @@ window.StudyApp = (() => {
         records: recordsForMetrics,
         questions: questionsForMetrics,
         todayIso: todayKey,
+        canvasSnapshot: wsForMetrics?.canvasSnapshot || null,
+        canvasArchive: !isStaticWeb ? (boot.canvasArchive || null) : null,
+        portalSnapshot: wsForMetrics?.portalSnapshot || null,
+        schoolInfo: getSyncedSchoolInfo(),
+        userSchool: getUserSchoolConfig(),
+        isStaticWeb,
+        onOfficialGradesChanged: () => queueCloudSync(),
         onPracticeTopic: (courseId, topicId) => {
           launchSmartCourseRun(courseId, 45, 'learning', String(topicId), 'auto', false, 0);
         },

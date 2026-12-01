@@ -3069,3 +3069,316 @@ test('POST /sync preserves sanitized portalSnapshot in study_backups and returns
   assert.equal(getBody.hasBackup, true);
   assert.deepEqual(getBody.data.portalSnapshot, stored.portalSnapshot);
 });
+
+// ---------------------------------------------------------------------------
+// Private Cross-Device Logged Grades Sync (/sync loggedGrades)
+// ---------------------------------------------------------------------------
+test('POST /sync persists valid loggedGrades, rejects invalid keys/grades/terms, drops out-of-range fields, and GET /sync round-trips', async () => {
+  let savedRow = null;
+  const env = await makeAuthedEnv({
+    extraDb: {
+      async first(sql) {
+        if (sql.includes("json_extract(payload, '$.loggedGrades')")) {
+          const prev = savedRow ? JSON.parse(savedRow.payload) : null;
+          return {
+            sh: prev?.screenHistory ? JSON.stringify(prev.screenHistory) : null,
+            er: prev?.examResults ? JSON.stringify(prev.examResults) : null,
+            tb: prev?.telemetryByDevice ? JSON.stringify(prev.telemetryByDevice) : null,
+            lg: prev?.loggedGrades ? JSON.stringify(prev.loggedGrades) : null,
+          };
+        }
+        if (sql.includes('FROM study_backups WHERE profile_id = ?')) {
+          return savedRow;
+        }
+        return null;
+      },
+      async run(sql, bound) {
+        if (sql.includes('INSERT INTO study_backups')) {
+          savedRow = {
+            payload: bound[1],
+            updated_at: bound[2],
+            record_count: bound[3],
+            attempt_count: bound[4],
+            session_count: bound[5],
+          };
+          return { meta: { changes: 1 } };
+        }
+        return { meta: { changes: 1 } };
+      },
+    },
+  });
+
+  // Build raw JSON with genuine own "__proto__" property to test prototype-pollution resistance
+  const loggedGradesPayload = JSON.parse(`{
+    "8241:EXC3430": {
+      "grade": "A",
+      "term": "2026-H",
+      "scorePct": 91,
+      "credits": 7.5,
+      "title": "Accounting",
+      "school": "BI Oslo",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+    },
+    "8241:EBA1180": {
+      "grade": "pass",
+      "term": "2026-v",
+      "scorePct": 150,
+      "credits": 0.2,
+      "title": "  Mathematics  ",
+      "school": "BI Oslo",
+      "updatedAt": "2026-11-20T08:00:00.000Z"
+    },
+    "1150:TDT4110": {
+      "grade": "B",
+      "term": "2025-H",
+      "scorePct": -5,
+      "credits": 99,
+      "title": "${'A'.repeat(140)}",
+      "school": "${'N'.repeat(55)}",
+      "updatedAt": "2026-11-10T09:00:00.000Z"
+    },
+    "8241:SØK3420": {
+      "grade": "C",
+      "term": "2026-V",
+      "scorePct": 88.46,
+      "credits": 7.54,
+      "updatedAt": "2026-11-01T12:00:00.000Z"
+    },
+    "bad": { "grade": "A", "term": "2026-H", "updatedAt": "2026-12-01T10:00:00.000Z" },
+    "__proto__": { "grade": "A", "term": "2026-H", "polluted": true, "updatedAt": "2026-12-01T10:00:00.000Z" },
+    "constructor": { "grade": "A", "term": "2026-H", "updatedAt": "2026-12-01T10:00:00.000Z" },
+    "8241:BAD KEY!": { "grade": "A", "term": "2026-H", "updatedAt": "2026-12-01T10:00:00.000Z" },
+    "8241:EXC1001": { "grade": "G", "term": "2026-H", "updatedAt": "2026-12-01T10:00:00.000Z" },
+    "8241:EXC1002": { "grade": "B", "term": "2019-H", "updatedAt": "2026-12-01T10:00:00.000Z" },
+    "8241:EXC1003": { "grade": "B", "term": "2040-V", "updatedAt": "2026-12-01T10:00:00.000Z" }
+  }`);
+
+  const postRes = await worker.fetch(new Request(`${WORKER_URL}/sync`, {
+    method: 'POST',
+    headers: {
+      Origin: ALLOWED_ORIGIN,
+      Authorization: `Bearer ${VALID_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      records: { 'EXC3430:q1': { done: true } },
+      attempts: [],
+      sessions: [],
+      loggedGrades: loggedGradesPayload,
+    }),
+  }), env);
+
+  assert.equal(postRes.status, 200);
+  assert.equal(postRes.headers.get('Cache-Control'), 'no-store');
+  assertBaseSecurityHeaders(postRes);
+  assert.equal(({}).polluted, undefined);
+  assert.ok(savedRow, 'Expected study_backups row to be saved');
+
+  const stored = JSON.parse(savedRow.payload);
+  assert.deepEqual(
+    Object.keys(stored.loggedGrades).sort(),
+    ['1150:TDT4110', '8241:EBA1180', '8241:EXC3430', '8241:SØK3420']
+  );
+  assert.equal(Object.prototype.hasOwnProperty.call(stored.loggedGrades, '__proto__'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(stored.loggedGrades, 'constructor'), false);
+
+  // Valid record persisted verbatim
+  assert.deepEqual(stored.loggedGrades['8241:EXC3430'], {
+    grade: 'A',
+    term: '2026-H',
+    scorePct: 91,
+    credits: 7.5,
+    title: 'Accounting',
+    school: 'BI Oslo',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+  });
+
+  // Out-of-range scorePct (>100 / <0) and credits (<0.5 / >60) are dropped while valid fields stay normalized
+  assert.deepEqual(stored.loggedGrades['8241:EBA1180'], {
+    grade: 'PASS',
+    term: '2026-V',
+    title: 'Mathematics',
+    school: 'BI Oslo',
+    updatedAt: '2026-11-20T08:00:00.000Z',
+  });
+  assert.equal(stored.loggedGrades['1150:TDT4110'].scorePct, undefined);
+  assert.equal(stored.loggedGrades['1150:TDT4110'].credits, undefined);
+  assert.equal(stored.loggedGrades['1150:TDT4110'].title.length, 120);
+  assert.equal(stored.loggedGrades['1150:TDT4110'].school.length, 40);
+
+  // Decimal rounding & Norwegian letters preserved
+  assert.equal(stored.loggedGrades['8241:SØK3420'].scorePct, 88.5);
+  assert.equal(stored.loggedGrades['8241:SØK3420'].credits, 7.5);
+
+  // GET /sync round-trips loggedGrades cleanly
+  const getRes = await worker.fetch(new Request(`${WORKER_URL}/sync`, {
+    method: 'GET',
+    headers: {
+      Origin: ALLOWED_ORIGIN,
+      Authorization: `Bearer ${VALID_TOKEN}`,
+    },
+  }), env);
+  assert.equal(getRes.status, 200);
+  assert.equal(getRes.headers.get('Cache-Control'), 'no-store');
+  assertBaseSecurityHeaders(getRes);
+  const getBody = await getRes.json();
+  assert.equal(getBody.hasBackup, true);
+  assert.deepEqual(getBody.data.loggedGrades, stored.loggedGrades);
+});
+
+test('POST /sync merges loggedGrades newest-wins across devices, preserves existing D1 keys, and caps at 80 records', async () => {
+  let savedRow = null;
+  const env = await makeAuthedEnv({
+    extraDb: {
+      async first(sql) {
+        if (sql.includes("json_extract(payload, '$.loggedGrades')")) {
+          const prev = savedRow ? JSON.parse(savedRow.payload) : null;
+          return {
+            sh: prev?.screenHistory ? JSON.stringify(prev.screenHistory) : null,
+            er: prev?.examResults ? JSON.stringify(prev.examResults) : null,
+            tb: prev?.telemetryByDevice ? JSON.stringify(prev.telemetryByDevice) : null,
+            lg: prev?.loggedGrades ? JSON.stringify(prev.loggedGrades) : null,
+          };
+        }
+        if (sql.includes('FROM study_backups WHERE profile_id = ?')) {
+          return savedRow;
+        }
+        return null;
+      },
+      async run(sql, bound) {
+        if (sql.includes('INSERT INTO study_backups')) {
+          savedRow = {
+            payload: bound[1],
+            updated_at: bound[2],
+            record_count: bound[3],
+            attempt_count: bound[4],
+            session_count: bound[5],
+          };
+          return { meta: { changes: 1 } };
+        }
+        return { meta: { changes: 1 } };
+      },
+    },
+  });
+
+  const postSync = (loggedGrades) => worker.fetch(new Request(`${WORKER_URL}/sync`, {
+    method: 'POST',
+    headers: {
+      Origin: ALLOWED_ORIGIN,
+      Authorization: `Bearer ${VALID_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      records: { 'EXC3430:q1': { done: true } },
+      attempts: [],
+      sessions: [],
+      loggedGrades,
+    }),
+  }), env);
+
+  // 1) Initial device sync persists two courses
+  const res1 = await postSync({
+    '8241:EXC3430': {
+      grade: 'A',
+      term: '2026-H',
+      scorePct: 91,
+      credits: 7.5,
+      title: 'Accounting',
+      school: 'BI Oslo',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    },
+    '8241:EBA1180': {
+      grade: 'B',
+      term: '2026-V',
+      scorePct: 80,
+      credits: 7.5,
+      title: 'Mathematics',
+      school: 'BI Oslo',
+      updatedAt: '2026-11-20T09:00:00.000Z',
+    },
+  });
+  assert.equal(res1.status, 200);
+
+  // 2) Stale device sends an OLDER updatedAt for 8241:EXC3430, omits 8241:EBA1180, and adds 1150:TMA4100
+  const res2 = await postSync({
+    '8241:EXC3430': {
+      grade: 'C',
+      term: '2026-H',
+      scorePct: 68,
+      credits: 7.5,
+      title: 'Accounting (stale)',
+      school: 'BI Oslo',
+      updatedAt: '2026-11-25T08:00:00.000Z',
+    },
+    '1150:TMA4100': {
+      grade: 'A',
+      term: '2026-H',
+      scorePct: 95,
+      credits: 7.5,
+      title: 'Calculus 1',
+      school: 'NTNU',
+      updatedAt: '2026-12-01T12:00:00.000Z',
+    },
+  });
+  assert.equal(res2.status, 200);
+
+  const afterStale = JSON.parse(savedRow.payload).loggedGrades;
+  assert.equal(afterStale['8241:EXC3430'].grade, 'A', 'Older updatedAt must NOT overwrite newer grade');
+  assert.equal(afterStale['8241:EXC3430'].scorePct, 91);
+  assert.equal(afterStale['8241:EXC3430'].updatedAt, '2026-12-01T10:00:00.000Z');
+  assert.equal(afterStale['8241:EBA1180'].grade, 'B', 'Existing D1 key omitted by incoming sync must be preserved');
+  assert.equal(afterStale['1150:TMA4100'].grade, 'A', 'New incoming key must be merged cleanly');
+
+  // 3) Regrade with a NEWER updatedAt updates 8241:EXC3430 cleanly while preserving other D1 keys
+  const res3 = await postSync({
+    '8241:EXC3430': {
+      grade: 'B',
+      term: '2026-H',
+      scorePct: 83,
+      credits: 7.5,
+      title: 'Financial Accounting',
+      school: 'BI Oslo',
+      updatedAt: '2026-12-02T15:30:00.000Z',
+    },
+  });
+  assert.equal(res3.status, 200);
+
+  // 4) GET /sync round-trips the final merged state
+  const getRes = await worker.fetch(new Request(`${WORKER_URL}/sync`, {
+    method: 'GET',
+    headers: {
+      Origin: ALLOWED_ORIGIN,
+      Authorization: `Bearer ${VALID_TOKEN}`,
+    },
+  }), env);
+  assert.equal(getRes.status, 200);
+  const getBody = await getRes.json();
+  assert.equal(getBody.hasBackup, true);
+  assert.deepEqual(Object.keys(getBody.data.loggedGrades).sort(), ['1150:TMA4100', '8241:EBA1180', '8241:EXC3430']);
+  assert.deepEqual(getBody.data.loggedGrades['8241:EXC3430'], {
+    grade: 'B',
+    term: '2026-H',
+    scorePct: 83,
+    credits: 7.5,
+    title: 'Financial Accounting',
+    school: 'BI Oslo',
+    updatedAt: '2026-12-02T15:30:00.000Z',
+  });
+  assert.equal(getBody.data.loggedGrades['8241:EBA1180'].grade, 'B');
+  assert.equal(getBody.data.loggedGrades['1150:TMA4100'].grade, 'A');
+
+  // 5) Merging > 80 total courses caps cleanly at the 80 newest records
+  const bulkGrades = {};
+  for (let i = 1; i <= 80; i++) {
+    const code = `CRS${String(i).padStart(4, '0')}`;
+    const ts = new Date(Date.UTC(2026, 11, 3, 0, i, 0)).toISOString();
+    bulkGrades[`8241:${code}`] = { grade: 'A', term: '2026-H', credits: 7.5, updatedAt: ts };
+  }
+  const res4 = await postSync(bulkGrades);
+  assert.equal(res4.status, 200);
+  const capped = JSON.parse(savedRow.payload).loggedGrades;
+  assert.equal(Object.keys(capped).length, 80);
+  // All 80 newer bulk records (Dec 3) outrank the earlier Dec 1-2 records
+  assert.equal(capped['8241:CRS0080'].grade, 'A');
+  assert.equal(capped['8241:EBA1180'], undefined);
+});
