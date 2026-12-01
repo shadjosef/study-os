@@ -359,64 +359,79 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
   let updatedCount = 0;
   const resolvedOrigin = source === 'canvas' ? cleanCanvasOrigin(canvasOrigin) : '';
   const resolvedSchool = source === 'canvas' ? (cleanText(school, 40) || schoolForOrigin(resolvedOrigin)) : '';
+  const entryList = [...entries];
+  if (!entryList.length) return { createdCount: 0, updatedCount: 0 };
 
-  for (const [key, course] of entries) {
-    const existing = await db.prepare(`
-      SELECT course_key, code, title, canvas_id, canvas_origin, school, status, topics_json, ed_course_id, ed_host
-      FROM community_courses WHERE course_key = ?
-    `).bind(key).first();
+  // 1. Batch-fetch existing course rows in a single D1 round-trip (eliminates N+1 sequential queries)
+  const readStmts = entryList.map(([key]) => db.prepare(`
+    SELECT course_key, code, title, canvas_id, canvas_origin, school, status, topics_json, ed_course_id, ed_host
+    FROM community_courses WHERE course_key = ?
+  `).bind(key));
+  const existingByKey = new Map();
+  if (typeof db.batch === 'function') {
+    const readRes = await db.batch(readStmts);
+    for (const r of (readRes || [])) {
+      const row = r?.results?.[0];
+      if (row?.course_key) existingByKey.set(row.course_key, row);
+    }
+  } else {
+    const rows = await Promise.all(readStmts.map((s) => s.first()));
+    for (const row of rows) {
+      if (row?.course_key) existingByKey.set(row.course_key, row);
+    }
+  }
 
+  // 2. Build all course + contributor upserts and execute in a single D1 batch
+  const writeStmts = [];
+  for (const [key, course] of entryList) {
+    const existing = existingByKey.get(key);
     if (!existing) {
       const topicsJson = JSON.stringify(course.topics || []);
-      await db.prepare(`
+      writeStmts.push(db.prepare(`
         INSERT INTO community_courses(
           course_key, code, title, canvas_id, canvas_origin, school, status, last_seen_at,
           topics_json, ed_course_id, ed_host, contributor_count, sync_count, verified
         ) VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, 1, 1, 0)
+        ON CONFLICT(course_key) DO NOTHING
       `).bind(
         key,
         course.code || '',
         course.name,
         source === 'canvas' ? course.id : '',
-        resolvedOrigin || DEFAULT_CANVAS_ORIGIN,
+        resolvedOrigin,
         resolvedSchool,
         now,
         topicsJson,
         source === 'ed' ? course.id : '',
         source === 'ed' ? (course.host || 'eu.edstem.org') : ''
-      ).run();
-      await db.prepare(`
+      ));
+      writeStmts.push(db.prepare(`
         INSERT INTO community_course_contributors(course_key, profile_id, synced_at)
         VALUES (?, ?, ?)
         ON CONFLICT(course_key, profile_id) DO UPDATE SET synced_at = excluded.synced_at
-      `).bind(key, profileId, now).run();
+      `).bind(key, profileId, now));
       createdCount += 1;
       continue;
     }
 
-    // Existing course found — contribute directly without creating a duplicate!
-    // Never resurrect an admin-rejected course.
+    // Existing course found — contribute directly without creating a duplicate. Never resurrect rejected rows.
     const nextTopics = JSON.stringify(mergeTopics(existing.topics_json, course.topics || []));
     const nextTitle = course.name.length >= (existing.title || '').length && existing.status !== 'rejected'
       ? course.name
       : existing.title;
     const nextCanvasId = source === 'canvas' ? course.id : (existing.canvas_id || '');
-    const nextCanvasOrigin = source === 'canvas' ? resolvedOrigin : (existing.canvas_origin || DEFAULT_CANVAS_ORIGIN);
+    const nextCanvasOrigin = source === 'canvas' ? resolvedOrigin : (existing.canvas_origin || '');
     const nextSchool = source === 'canvas' ? resolvedSchool : (existing.school || '');
     const nextEdId = source === 'ed' ? course.id : (existing.ed_course_id || '');
     const nextEdHost = source === 'ed' ? (course.host || 'eu.edstem.org') : (existing.ed_host || '');
 
-    await db.prepare(`
+    writeStmts.push(db.prepare(`
       INSERT INTO community_course_contributors(course_key, profile_id, synced_at)
       VALUES (?, ?, ?)
       ON CONFLICT(course_key, profile_id) DO UPDATE SET synced_at = excluded.synced_at
-    `).bind(key, profileId, now).run();
+    `).bind(key, profileId, now));
 
-    const cntRow = await db.prepare('SELECT COUNT(*) AS n FROM community_course_contributors WHERE course_key = ?')
-      .bind(key).first();
-    const contributorCount = Math.max(1, Number(cntRow?.n || 1));
-
-    await db.prepare(`
+    writeStmts.push(db.prepare(`
       UPDATE community_courses SET
         code = CASE WHEN ? <> '' THEN ? ELSE code END,
         title = ?,
@@ -426,7 +441,7 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
         ed_course_id = CASE WHEN ? <> '' THEN ? ELSE ed_course_id END,
         ed_host = CASE WHEN ? <> '' THEN ? ELSE ed_host END,
         topics_json = ?,
-        contributor_count = ?,
+        contributor_count = MAX(1, (SELECT COUNT(*) FROM community_course_contributors WHERE course_key = ?)),
         sync_count = sync_count + 1,
         last_seen_at = ?
       WHERE course_key = ?
@@ -439,11 +454,19 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
       nextEdId, nextEdId,
       nextEdHost, nextEdHost,
       nextTopics,
-      contributorCount,
+      key,
       now,
       key
-    ).run();
+    ));
     updatedCount += 1;
+  }
+
+  if (writeStmts.length) {
+    if (typeof db.batch === 'function') {
+      await db.batch(writeStmts);
+    } else {
+      for (const stmt of writeStmts) await stmt.run();
+    }
   }
 
   return { createdCount, updatedCount };
@@ -465,14 +488,15 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
     const courses = (results || []).map((r) => {
       let topics = [];
       try { topics = JSON.parse(r.topicsJson || '[]'); } catch {}
-      const origin = cleanCanvasOrigin(r.canvasOrigin || DEFAULT_CANVAS_ORIGIN);
+      const hasCanvas = Boolean(r.canvasId);
+      const origin = hasCanvas ? cleanCanvasOrigin(r.canvasOrigin || DEFAULT_CANVAS_ORIGIN) : '';
       return {
         id: r.id,
         code: r.code || '',
         title: r.title,
         canvasId: r.canvasId || '',
         canvasOrigin: origin,
-        school: r.school || schoolForOrigin(origin),
+        school: r.school || (origin ? schoolForOrigin(origin) : ''),
         edCourseId: r.edCourseId || '',
         edHost: r.edHost || '',
         topics: Array.isArray(topics) ? topics : [],
@@ -590,14 +614,15 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
         courses: (results || []).map((r) => {
           let topics = [];
           try { topics = JSON.parse(r.topicsJson || '[]'); } catch {}
-          const origin = cleanCanvasOrigin(r.canvasOrigin || DEFAULT_CANVAS_ORIGIN);
+          const hasCanvas = Boolean(r.canvasId);
+          const origin = hasCanvas ? cleanCanvasOrigin(r.canvasOrigin || DEFAULT_CANVAS_ORIGIN) : '';
           return {
             id: r.id,
             code: r.code || '',
             title: r.title,
             canvasId: r.canvasId || '',
             canvasOrigin: origin,
-            school: r.school || schoolForOrigin(origin),
+            school: r.school || (origin ? schoolForOrigin(origin) : ''),
             edCourseId: r.edCourseId || '',
             edHost: r.edHost || '',
             topicCount: Array.isArray(topics) ? topics.length : 0,

@@ -55,9 +55,27 @@ window.StudyUI = (() => {
       .trim();
   }
 
+  const MD_CACHE_MAX = 400;
+  const mdRenderCache = new Map();
+
   function renderMarkdownWithMath(rawMd) {
     const text = String(rawMd || '').trim();
     if (!text) return '';
+    const cacheKey = `${window.StudyApp?.isStaticMode?.() ? 'w' : 'l'}:${text}`;
+    const cached = mdRenderCache.get(cacheKey);
+    if (cached !== undefined) {
+      mdRenderCache.delete(cacheKey);
+      mdRenderCache.set(cacheKey, cached);
+      return cached;
+    }
+    const cacheReturn = (val) => {
+      if (mdRenderCache.size >= MD_CACHE_MAX) {
+        const oldest = mdRenderCache.keys().next().value;
+        if (oldest !== undefined) mdRenderCache.delete(oldest);
+      }
+      mdRenderCache.set(cacheKey, val);
+      return val;
+    };
 
     // 1. Protect fenced code blocks first so callout/math/highlight regexes never touch code
     const codeTokens = [];
@@ -216,10 +234,10 @@ window.StudyUI = (() => {
           } catch {}
         }
       }
-      return content.innerHTML;
+      return cacheReturn(content.innerHTML);
     }
 
-    return html;
+    return cacheReturn(html);
   }
 
   const OUTLINE_STOP_WORDS = new Set([
@@ -1805,15 +1823,23 @@ window.StudyUI = (() => {
     }
   } catch {}
 
+  let cachedLeaderState = { isLeader: true, checkedAt: 0, focused: false };
+
   function claimOrVerifyLeader(now = Date.now()) {
     try {
-      const raw = JSON.parse(localStorage.getItem(LEADER_LEASE_KEY) || 'null');
       const focused = !document.hidden && document.hasFocus();
-      const expired = !raw || !raw.tabId || now - Number(raw.ts || 0) > 5500;
+      // Throttle synchronous localStorage parse+write to every 3s unless focus state changed
+      if (now - cachedLeaderState.checkedAt < 3000 && cachedLeaderState.focused === focused) {
+        return cachedLeaderState.isLeader;
+      }
+      const raw = JSON.parse(localStorage.getItem(LEADER_LEASE_KEY) || 'null');
+      const expired = !raw || !raw.tabId || now - Number(raw.ts || 0) > 6500;
       if (raw?.tabId === TAB_ID || expired || (focused && !raw?.focused)) {
         localStorage.setItem(LEADER_LEASE_KEY, JSON.stringify({ tabId: TAB_ID, ts: now, focused }));
+        cachedLeaderState = { isLeader: true, checkedAt: now, focused };
         return true;
       }
+      cachedLeaderState = { isLeader: false, checkedAt: now, focused };
       return false;
     } catch {
       return true;

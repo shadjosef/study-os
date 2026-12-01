@@ -426,3 +426,52 @@ test('computeNiceAxisMax rounds up cleanly across magnitudes and respects floor'
   assert.equal(analytics.computeNiceAxisMax(42, 5), 50);
   assert.equal(analytics.computeNiceAxisMax(0.2, 5), 5);
 });
+
+test('retake regression guards: completed exams never demote on partial retake and aided bestCleanPct=null never scores 0%', () => {
+  const qIds = ['c1:q1', 'c1:q2', 'c1:q3', 'c1:q4'];
+  // Paper was completed once (4/4), then a partial retake had gradedCount=2 and one question marked revisit
+  const records = {
+    'c1:q1': { status: 'done' },
+    'c1:q2': { status: 'done' },
+    'c1:q3': { status: 'revisit' },
+    'c1:q4': { status: 'done' },
+  };
+  const savedResult = {
+    courseId: 'c1',
+    collectionId: 'exam-1',
+    bestPct: 90,
+    lastPct: 75,
+    bestCleanPct: null, // aided exam! Must NOT be coerced by Number(null) === 0
+    gradedCount: 2,
+    bestGradedCount: 4,
+    totalCount: 4,
+    completedAttempts: 1,
+    attemptHistory: [
+      { sessionId: 's2', pct: 75, gradedCount: 2, totalCount: 4, complete: false, completedAt: '2026-12-01T11:00:00Z' },
+      { sessionId: 's1', pct: 90, gradedCount: 4, totalCount: 4, complete: true, completedAt: '2026-11-30T11:00:00Z' },
+    ],
+  };
+
+  const prog = analytics.computeExamPaperProgress(qIds, records, new Map(), savedResult, { id: 'exam-1', gradingMode: 'auto' });
+  assert.equal(prog.status, 'completed');
+  assert.equal(prog.bestPct, 90);
+  assert.equal(prog.completedAttempts, 1);
+
+  const forecast = analytics.computeExamReadinessForecast({
+    catalog: [{ courseId: 'c1', code: 'EXC 3430', shortTitle: 'Accounting', questionCount: 20, examInfo: { date: '2026-12-20' }, topics: [{ id: 't1' }, { id: 't2' }] }],
+    courseProgress: { c1: { total: 20, done: 14, revisit: 1, dueFsrs: 0, byTier: { 3: { total: 6, done: 5 } } } },
+    topicMatrix: {
+      c1: [
+        { id: 't1', title: 'Topic 1', coveragePct: 70, doneCount: 7, totalCount: 10, avgAccuracy: 0.88 },
+        { id: 't2', title: 'Topic 2', coveragePct: 70, doneCount: 7, totalCount: 10, avgAccuracy: 0.88 },
+      ],
+    },
+    byCourse: { c1: { count: 15, avgAccuracy: 0.88, avgPaceRatio: 1.05, totalActiveMinutes: 120 } },
+    examResults: { 'c1:exam-1': savedResult },
+    fsrsCards: [],
+    todayIso: '2026-12-01',
+    targetGrade: 'A',
+  });
+  const c1 = forecast.courses[0];
+  assert.ok(c1.projectedPct >= 80, `Expected aided 90% mock not to tank forecast via Number(null)===0, got ${c1.projectedPct}%`);
+});

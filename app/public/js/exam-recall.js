@@ -551,8 +551,8 @@ window.StudyExamRecall = (() => {
       return;
     }
 
-    // Calm one-time auto-popup on public web Home (never interrupts deep links, runners, or automated E2E)
-    if (!isStaticWeb || hasDeepLink || navigator.webdriver) return;
+    // Calm one-time auto-popup on desktop public web Home (never interrupts mobile cold visits, deep links, or E2E)
+    if (!isStaticWeb || hasDeepLink || navigator.webdriver || window.innerWidth < 760) return;
     let seen = false;
     try { seen = localStorage.getItem(SEEN_KEY) === '1'; } catch {}
     if (seen) {

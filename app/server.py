@@ -1933,14 +1933,16 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
                 if body.get("checkedRubricIndices") is not None:
                     rec["checkedRubricIndices"] = body["checkedRubricIndices"]
 
-                # Automatic status update (user can still override anytime!)
+                # Automatic status update (preserve prior 'done' on fresh exam retakes so completed bars never drop!)
                 explicit_status = body.get("explicitStatus")
+                is_fresh_retake = bool(body.get("freshExamSit"))
+                prev_status = rec.get("status")
                 if explicit_status in ("not_started", "in_progress", "done", "revisit"):
                     rec["status"] = explicit_status
                 elif ai_assisted:
-                    rec["status"] = "revisit"
+                    rec["status"] = "done" if (is_fresh_retake and prev_status == "done") else "revisit"
                 else:
-                    rec["status"] = "done" if metrics["qualityAccuracy"] >= 0.75 else "revisit"
+                    rec["status"] = "done" if (metrics["qualityAccuracy"] >= 0.75 or (is_fresh_retake and prev_status == "done")) else "revisit"
 
                 if ai_assisted:
                     rec["aiAssisted"] = True
@@ -2164,8 +2166,8 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
                             recs[qid] = incoming
                             merged_records += 1
                             continue
-                        inc_att = int(incoming.get("attempts") or 0)
-                        cur_att = int(existing.get("attempts") or 0)
+                        inc_att = int(incoming.get("attemptCount") or incoming.get("attempts") or 0)
+                        cur_att = int(existing.get("attemptCount") or existing.get("attempts") or 0)
                         inc_ts = str(incoming.get("updatedAt") or incoming.get("lastAttemptAt") or "")
                         cur_ts = str(existing.get("updatedAt") or existing.get("lastAttemptAt") or "")
                         if inc_att > cur_att or (inc_att == cur_att and inc_ts > cur_ts):
@@ -2180,14 +2182,14 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
                 if isinstance(src_attempts, list) and src_attempts:
                     existing_attempts = read_jsonl(store.attempts_path, max_lines=25000)
                     seen_att = {
-                        (str(a.get("ts") or ""), str(a.get("questionId") or ""), str(a.get("sessionId") or ""))
+                        (str(a.get("timestamp") or a.get("ts") or ""), str(a.get("questionId") or ""), str(a.get("sessionId") or ""))
                         for a in existing_attempts
                         if isinstance(a, dict)
                     }
                     for att in src_attempts:
                         if not isinstance(att, dict) or not att.get("questionId"):
                             continue
-                        key = (str(att.get("ts") or ""), str(att.get("questionId") or ""), str(att.get("sessionId") or ""))
+                        key = (str(att.get("timestamp") or att.get("ts") or ""), str(att.get("questionId") or ""), str(att.get("sessionId") or ""))
                         if key in seen_att:
                             continue
                         seen_att.add(key)

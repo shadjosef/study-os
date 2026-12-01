@@ -333,38 +333,38 @@ window.StudyPadSnap = (() => {
     pctx.drawImage(canvas, 0, 0, sw, sh);
     const data = pctx.getImageData(0, 0, sw, sh).data;
 
-    // Estimate paper background color from interior samples (robust against dark/light Goodnotes toolbars)
-    const rs = [];
-    const gs = [];
-    const bs = [];
+    // Estimate paper background color from interior samples (robust against dark/light Goodnotes & StarNote toolbars)
+    const sampleR = [];
+    const sampleG = [];
+    const sampleB = [];
     const stepX = Math.max(1, Math.floor(sw / 16));
     const stepY = Math.max(1, Math.floor(sh / 16));
-    for (let y = Math.floor(sh * 0.14); y < Math.floor(sh * 0.92); y += stepY) {
-      for (let x = Math.floor(sw * 0.08); x < Math.floor(sw * 0.92); x += stepX) {
+    for (let y = Math.floor(sh * 0.14); y < Math.floor(sh * 0.88); y += stepY) {
+      for (let x = Math.floor(sw * 0.1); x < Math.floor(sw * 0.9); x += stepX) {
         const idx = (y * sw + x) * 4;
-        rs.push(data[idx]);
-        gs.push(data[idx + 1]);
-        bs.push(data[idx + 2]);
+        sampleR.push(data[idx]);
+        sampleG.push(data[idx + 1]);
+        sampleB.push(data[idx + 2]);
       }
     }
-    if (!rs.length) return null;
-    rs.sort((a, b) => a - b);
-    gs.sort((a, b) => a - b);
-    bs.sort((a, b) => a - b);
-    const mid = rs.length >> 1;
-    const bgR = rs[mid];
-    const bgG = gs[mid];
-    const bgB = bs[mid];
+    if (!sampleR.length) return null;
+    const sortedR = [...sampleR].sort((a, b) => a - b);
+    const sortedG = [...sampleG].sort((a, b) => a - b);
+    const sortedB = [...sampleB].sort((a, b) => a - b);
+    const mid = sortedR.length >> 1;
+    const bgR = sortedR[mid];
+    const bgG = sortedG[mid];
+    const bgB = sortedB[mid];
 
-    // Check uniformity of paper background (skip auto-crop on busy real-world camera photos with uneven lighting)
+    // Check uniformity of paper background on actual paired RGB pixels (skip auto-crop on uneven real-world photos)
     let bgMatches = 0;
-    for (let i = 0; i < rs.length; i++) {
-      const dist = Math.abs(rs[i] - bgR) + Math.abs(gs[i] - bgG) + Math.abs(bs[i] - bgB);
+    for (let i = 0; i < sampleR.length; i++) {
+      const dist = Math.abs(sampleR[i] - bgR) + Math.abs(sampleG[i] - bgG) + Math.abs(sampleB[i] - bgB);
       if (dist <= 42) bgMatches++;
     }
-    if (bgMatches / rs.length < 0.48) return null;
+    if (bgMatches / sampleR.length < 0.48) return null;
 
-    // Build binary ink mask (threshold 78 Manhattan distance filters faint Goodnotes ruled/grid lines cleanly)
+    // Build binary ink mask (threshold 78 Manhattan distance filters faint ruled/grid lines cleanly)
     const mask = new Uint8Array(sw * sh);
     const rowCounts = new Uint16Array(sh);
     const colCounts = new Uint16Array(sw);
@@ -383,7 +383,7 @@ window.StudyPadSnap = (() => {
     // Suppress full-width horizontal toolbars/rules (> 72% solid across row) and vertical gutters
     const rowLimit = Math.round(sw * 0.72);
     const colLimit = Math.round(sh * 0.72);
-    // Skip top 9% only if top rows are dense toolbar bars (iPadOS status bar + Goodnotes ribbon)
+    // Strip dense edge toolbars on all 4 sides (Goodnotes top ribbon, StarNote/Notein bottom & side docks)
     let startY = 0;
     const topBand = Math.floor(sh * 0.12);
     let topToolbarRows = 0;
@@ -392,14 +392,38 @@ window.StudyPadSnap = (() => {
     }
     if (topToolbarRows >= 3) startY = topBand;
 
+    let endY = sh;
+    const bottomBandStart = Math.floor(sh * 0.88);
+    let bottomToolbarRows = 0;
+    for (let y = bottomBandStart; y < sh; y++) {
+      if (rowCounts[y] > sw * 0.35) bottomToolbarRows++;
+    }
+    if (bottomToolbarRows >= 3) endY = bottomBandStart;
+
+    let startX = 0;
+    const leftBand = Math.floor(sw * 0.10);
+    let leftDockCols = 0;
+    for (let x = 0; x < leftBand; x++) {
+      if (colCounts[x] > sh * 0.35) leftDockCols++;
+    }
+    if (leftDockCols >= 3) startX = leftBand;
+
+    let endX = sw;
+    const rightBandStart = Math.floor(sw * 0.90);
+    let rightDockCols = 0;
+    for (let x = rightBandStart; x < sw; x++) {
+      if (colCounts[x] > sh * 0.35) rightDockCols++;
+    }
+    if (rightDockCols >= 3) endX = rightBandStart;
+
     let minX = sw;
     let maxX = -1;
     let minY = sh;
     let maxY = -1;
     let inkPixels = 0;
-    for (let y = startY; y < sh; y++) {
+    for (let y = startY; y < endY; y++) {
       if (rowCounts[y] > rowLimit) continue;
-      for (let x = 0; x < sw; x++) {
+      for (let x = startX; x < endX; x++) {
         if (colCounts[x] > colLimit) continue;
         if (mask[y * sw + x]) {
           inkPixels++;
@@ -462,23 +486,30 @@ window.StudyPadSnap = (() => {
     octx.drawImage(workCanvas, sx, sy, sw, sh, 0, 0, outCanvas.width, outCanvas.height);
 
     let q = quality;
-    let dataUrl = outCanvas.toDataURL('image/jpeg', q);
+    let finalCanvas = outCanvas;
+    let dataUrl = finalCanvas.toDataURL('image/jpeg', q);
     while (dataUrl.length > MAX_RELAY_B64_LEN && q > 0.46) {
       q -= 0.1;
-      dataUrl = outCanvas.toDataURL('image/jpeg', q);
+      dataUrl = finalCanvas.toDataURL('image/jpeg', q);
     }
-    if (dataUrl.length > MAX_RELAY_B64_LEN) {
-      // Final downscale if still huge (very dense photo)
+    // Guarantee relay byte cap even on ultra-dense camera photos
+    let shrinkPass = 0;
+    while (dataUrl.length > MAX_RELAY_B64_LEN && shrinkPass < 3) {
+      shrinkPass++;
       const tiny = document.createElement('canvas');
-      tiny.width = Math.max(1, Math.round(outCanvas.width * 0.72));
-      tiny.height = Math.max(1, Math.round(outCanvas.height * 0.72));
-      tiny.getContext('2d').drawImage(outCanvas, 0, 0, tiny.width, tiny.height);
-      dataUrl = tiny.toDataURL('image/jpeg', 0.72);
+      tiny.width = Math.max(240, Math.round(finalCanvas.width * 0.74));
+      tiny.height = Math.max(240, Math.round(finalCanvas.height * 0.74));
+      const tctx = tiny.getContext('2d');
+      tctx.fillStyle = '#ffffff';
+      tctx.fillRect(0, 0, tiny.width, tiny.height);
+      tctx.drawImage(finalCanvas, 0, 0, tiny.width, tiny.height);
+      finalCanvas = tiny;
+      dataUrl = finalCanvas.toDataURL('image/jpeg', Math.max(0.45, q - shrinkPass * 0.08));
     }
     return {
       dataUrl,
-      width: outCanvas.width,
-      height: outCanvas.height,
+      width: finalCanvas.width,
+      height: finalCanvas.height,
       cropped: Boolean(crop),
       bytes: Math.round((dataUrl.length * 3) / 4),
     };
@@ -588,10 +619,14 @@ window.StudyPadSnap = (() => {
     }
   }
 
+  let pollSessionCode = '';
   function startPolling(cb) {
     onSnapCallback = cb;
-    if (!loadStoredSession()) return;
+    const sess = loadStoredSession();
+    if (!sess) return;
+    if (pollTimer && pollSessionCode === sess.code) return;
     if (pollTimer) clearInterval(pollTimer);
+    pollSessionCode = sess.code;
     pollTimer = setInterval(pollOnce, 2200);
     pollOnce();
   }
@@ -601,6 +636,7 @@ window.StudyPadSnap = (() => {
       clearInterval(pollTimer);
       pollTimer = null;
     }
+    pollSessionCode = '';
   }
 
   function disconnect() {

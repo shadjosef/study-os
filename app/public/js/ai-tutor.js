@@ -12,6 +12,7 @@ window.StudyAiTutor = (() => {
   const { esc, toast, renderMarkdownWithMath } = window.StudyUI;
   const BYOK_KEY = 'study-os-ai-byok-key-v1';
   const BYOK_MODEL_KEY = 'study-os-ai-byok-model-v1';
+  const PRIMARY_MODEL_ID = 'gemini-4-hydrogen';
   const THINKING_KEY = 'study-os-ai-thinking-v1';
   const SIDE_KEY = 'study-os-ai-side-v2';
   const WIDTH_KEY = 'study-os-ai-width-v1';
@@ -20,13 +21,7 @@ window.StudyAiTutor = (() => {
   const MAX_MSGS_PER_CHAT = 60;
   const AVATAR_SRC = './pwa/adamlite-avatar.jpg';
 
-  const MODELS = [
-    { id: 'auto', label: 'Auto', short: 'Hydrogen', tag: 'Fast' },
-    { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', short: 'Hydrogen', tag: 'New' },
-    { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', short: '3.8 Flash', tag: '' },
-    { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', short: 'Flash-Lite', tag: '' },
-  ];
-
+  // Always run Gemini 4 Hydrogen first (other models remain emergency outage fallbacks only)
   const BYOK_AUTO_CHAIN = [
     { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen' },
     { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
@@ -36,11 +31,14 @@ window.StudyAiTutor = (() => {
   ];
 
   const THINKING_MODES = [
-    { id: 'minimal', label: 'Minimal', hint: 'Fastest · instant replies' },
-    { id: 'low', label: 'Low', hint: 'Quick reasoning' },
-    { id: 'medium', label: 'Medium', hint: 'Balanced depth' },
-    { id: 'high', label: 'High', hint: 'Deep proofs & derivations' },
+    { id: 'minimal', label: 'Minimal', hint: 'Instant' },
+    { id: 'low', label: 'Low', hint: 'Quick' },
+    { id: 'medium', label: 'Medium', hint: 'Balanced' },
+    { id: 'high', label: 'High', hint: 'Deep proofs' },
   ];
+
+  // Clear any legacy localStorage override that could have downgraded users to Flash-Lite
+  try { localStorage.removeItem(BYOK_MODEL_KEY); } catch {}
 
   const AI_PANE_MIN_W = 152;
   const AI_PANE_MAX_W = 640;
@@ -55,7 +53,6 @@ window.StudyAiTutor = (() => {
   let busy = false;
   let serverStatus = null;
   let popoverMode = ''; // '' | 'speed' | 'settings'
-  let hoveredModelId = '';
   let showAllChats = false;
   let contextEnabled = true;
   let pendingAttachments = []; // [{ id, kind: 'image'|'text', name, mimeType, base64, previewUrl, text }]
@@ -203,13 +200,10 @@ window.StudyAiTutor = (() => {
     } catch {}
   }
   function getPreferredModel() {
-    try {
-      const v = localStorage.getItem(BYOK_MODEL_KEY) || 'gemini-4-hydrogen';
-      return MODELS.some((m) => m.id === v) ? v : 'gemini-4-hydrogen';
-    } catch { return 'gemini-4-hydrogen'; }
+    return PRIMARY_MODEL_ID;
   }
-  function setPreferredModel(val) {
-    try { localStorage.setItem(BYOK_MODEL_KEY, val); } catch {}
+  function setPreferredModel() {
+    try { localStorage.removeItem(BYOK_MODEL_KEY); } catch {}
   }
   function getThinkingSpeed() {
     try {
@@ -579,13 +573,8 @@ window.StudyAiTutor = (() => {
     return lines.join('\n');
   }
 
-  async function streamDirectGemini(apiKey, preferredModel, thinking, action, contextBlock, history, userPrompt, attachments, onDelta) {
-    const models = preferredModel === 'auto'
-      ? BYOK_AUTO_CHAIN
-      : [
-          BYOK_AUTO_CHAIN.find((m) => m.id === preferredModel) || BYOK_AUTO_CHAIN[0],
-          ...BYOK_AUTO_CHAIN.filter((m) => m.id !== preferredModel),
-        ];
+  async function streamDirectGemini(apiKey, _preferredModel, thinking, action, contextBlock, history, userPrompt, attachments, onDelta) {
+    const models = BYOK_AUTO_CHAIN;
 
     const hasStudentWork = attachments.some((a) => a.kind === 'image' && a.isStudentWork);
     const hasAutoImage = attachments.some((a) => a.kind === 'image' && !a.isStudentWork);
@@ -815,13 +804,7 @@ window.StudyAiTutor = (() => {
   }
 
   function modelShortLabel() {
-    const pref = getPreferredModel();
-    const m = MODELS.find((x) => x.id === pref);
-    if (pref !== 'auto' && m) return m.short;
-    if (serverStatus?.modelLabel) {
-      return serverStatus.modelLabel.replace(/^Gemini\s+/i, '').replace(/^Cloudflare AI\s*·\s*/i, '');
-    }
-    return '4 Hydrogen';
+    return 'Hydrogen';
   }
 
   function thinkingShortLabel() {
@@ -835,9 +818,6 @@ window.StudyAiTutor = (() => {
   function popoverHtml(byok) {
     if (!popoverMode) return '';
     const speed = getThinkingSpeed();
-    const speedLbl = thinkingShortLabel();
-    const model = getPreferredModel();
-    const focusModelId = hoveredModelId || model;
     const quotaCompact = byok
       ? 'Personal key'
       : serverStatus?.available && Number.isFinite(serverStatus.remaining)
@@ -846,19 +826,21 @@ window.StudyAiTutor = (() => {
 
     if (popoverMode === 'speed') {
       return `
-        <div class="ai-codex-popover ai-menu-pop" id="ai-speed-popover" role="menu" aria-label="Model and thinking effort">
-          <div class="ai-menu-head">Model</div>
-          <div class="ai-menu-list" id="ai-model-list">
-            ${MODELS.map((m) => {
-              const isSelected = model === m.id;
-              const isFocused = focusModelId === m.id;
+        <div class="ai-codex-popover ai-menu-pop ai-speed-compact-pop" id="ai-speed-popover" role="menu" aria-label="Gemini 4 Hydrogen thinking effort">
+          <div class="ai-menu-head ai-menu-head-row">
+            <span>Gemini 4 Hydrogen</span>
+            <span class="ai-menu-pill">Locked</span>
+          </div>
+          <div class="ai-menu-list" id="ai-effort-list">
+            ${THINKING_MODES.map((t) => {
+              const isSelected = speed === t.id;
               return `
-                <button type="button" class="ai-menu-row ${isSelected ? 'is-selected' : ''} ${isFocused ? 'is-focused' : ''}" data-pick-model="${esc(m.id)}" role="menuitemradio" aria-checked="${isSelected ? 'true' : 'false'}">
+                <button type="button" class="ai-menu-row ${isSelected ? 'is-selected' : ''}" data-pick-speed="${esc(t.id)}" role="menuitemradio" aria-checked="${isSelected ? 'true' : 'false'}">
                   <span class="ai-menu-row-main">
-                    <span class="ai-menu-row-name">${esc(m.label)}</span>
-                    <span class="ai-menu-row-effort">${esc(speedLbl)}</span>
-                    ${m.tag ? `<span class="ai-menu-pill">${esc(m.tag)}</span>` : ''}
+                    <span class="ai-menu-row-name">${esc(t.label)}</span>
+                    <span class="ai-menu-row-effort">${esc(t.hint)}</span>
                   </span>
+                  ${isSelected ? '<svg class="ai-opt-check" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4 6.5 11.7 12.8 4.8"/></svg>' : ''}
                 </button>`;
             }).join('')}
           </div>
@@ -874,24 +856,6 @@ window.StudyAiTutor = (() => {
               ${quotaCompact ? `<span class="ai-menu-row-effort">${esc(quotaCompact)}</span>` : ''}
             </span>
           </button>
-
-          <div class="ai-effort-flyout" id="ai-effort-flyout" role="menu" aria-label="Thinking effort">
-            <div class="ai-effort-head">
-              <span>Thinking effort</span>
-              <span class="ai-effort-info" title="Minimal = fastest instant replies · High = deepest step-by-step proofs">
-                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="8" cy="8" r="6"/><path d="M8 7.2v3.5M8 5.2h.01"/>
-                </svg>
-              </span>
-            </div>
-            <div class="ai-effort-list">
-              ${THINKING_MODES.map((t) => `
-                <button type="button" class="ai-effort-row ${speed === t.id ? 'is-selected' : ''}" data-pick-speed="${esc(t.id)}" title="${esc(t.hint)}" role="menuitemradio" aria-checked="${speed === t.id ? 'true' : 'false'}">
-                  <span>${esc(t.label)}</span>
-                  ${speed === t.id ? '<svg class="ai-opt-check" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4 6.5 11.7 12.8 4.8"/></svg>' : ''}
-                </button>`).join('')}
-            </div>
-          </div>
         </div>`;
     }
 
@@ -1714,16 +1678,47 @@ window.StudyAiTutor = (() => {
               </div>`;
           }).join('')}
         </div>`
-      : `
+      : (() => {
+          const isCourseCtx = Boolean(snap?.isCourseOverview);
+          const starterChips = hasQuestion && !isCourseCtx
+            ? [
+                { action: 'hint', label: 'Give me a hint', prompt: 'Give me one focused next-step hint without spoiling the final answer.' },
+                { action: 'check', label: 'Check my working', prompt: 'Check my current working and point out where I went right or wrong.' },
+                { action: 'concept', label: 'Key formula & concept', prompt: 'Explain the key concept and formula needed for this problem.' },
+                { action: 'chat', label: 'Walk through step 1', prompt: 'Walk me through just the first step clearly so I can solve the rest myself.' },
+              ]
+            : isCourseCtx
+            ? [
+                { action: 'concept', label: 'Syllabus overview', prompt: 'Give me a crisp exam-focused overview of the core topics in this course.' },
+                { action: 'chat', label: 'Quiz me (3 Qs)', prompt: 'Give me 3 active-recall exam questions for this course, one at a time.' },
+                { action: 'concept', label: 'Must-know formulas', prompt: 'List the core formulas, definitions, and common exam traps for this course.' },
+                { action: 'chat', label: 'Exam priority plan', prompt: 'Which topics in this course should I drill first for maximum exam impact?' },
+              ]
+            : [
+                { action: 'concept', label: 'Explain a concept', prompt: 'Help me understand a university concept step by step — ask me which course or topic I want to drill.' },
+                { action: 'chat', label: 'Quick formula sheet', prompt: 'Give me a concise formula cheat sheet for my active courses.' },
+                { action: 'chat', label: 'Quiz me (3 Qs)', prompt: 'Quiz me with 3 quick exam-style questions, one at a time.' },
+                { action: 'check', label: 'Check my steps', prompt: 'I want to paste or attach my working so you can check it step by step.' },
+              ];
+          const ctxTag = hasQuestion ? shortContextTag(snap) : '';
+          return `
         <div class="ai-codex-home">
           ${chatsListHtml}
-          <div class="ai-codex-watermark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M10.5 24.5h11a5.5 5.5 0 0 0 .8-10.94A7 7 0 0 0 9.1 11.4 4.8 4.8 0 0 0 10.5 24.5Z"/>
-              <path d="m12.5 16.2 2.4 2.1-2.4 2.1M16.8 20.4h3"/>
-            </svg>
+          <div class="ai-starter-wrap">
+            <div class="ai-starter-head">
+              <span class="ai-starter-title">${ctxTag ? `Ready on ${esc(ctxTag)}` : 'Ask Gemini 4 Hydrogen'}</span>
+              <span class="ai-starter-sub">${hasQuestion && !isCourseCtx ? 'Reads your active exercise, notes &amp; tablet snaps' : 'Instant Socratic hints, checks &amp; exam drills'}</span>
+            </div>
+            <div class="ai-starter-grid">
+              ${starterChips.map((chip, ci) => `
+                <button type="button" class="ai-starter-chip" data-starter-idx="${ci}" data-starter-action="${esc(chip.action)}" data-starter-prompt="${esc(chip.prompt)}" ${busy || snap.mode === 'blind' ? 'disabled' : ''}>
+                  <span>${esc(chip.label)}</span>
+                  <span class="ai-starter-arrow" aria-hidden="true">→</span>
+                </button>`).join('')}
+            </div>
           </div>
         </div>`;
+        })();
 
     const attachChipsHtml = pendingAttachments.length
       ? `<div class="ai-attach-strip">
@@ -1879,7 +1874,6 @@ window.StudyAiTutor = (() => {
     });
     pane.querySelector('#ai-speed-trigger')?.addEventListener('click', () => {
       popoverMode = popoverMode === 'speed' ? '' : 'speed';
-      hoveredModelId = getPreferredModel();
       renderPane({ focusInput: !popoverMode });
     });
     pane.querySelector('#ai-menu-open-usage')?.addEventListener('click', () => {
@@ -1900,48 +1894,27 @@ window.StudyAiTutor = (() => {
       renderPane();
     });
 
-    // Thinking speed & model selectors (Antigravity inside-sidebar cascading card)
-    const speedPop = pane.querySelector('#ai-speed-popover');
-    const effortFly = pane.querySelector('#ai-effort-flyout');
-    const usageRow = pane.querySelector('#ai-menu-open-usage');
-    const positionEffortUnderRow = (rowEl) => {
-      if (!speedPop || !effortFly || !rowEl) return;
-      effortFly.classList.remove('is-hidden');
-      const desiredTop = rowEl.offsetTop + rowEl.offsetHeight + 4;
-      const maxTop = Math.max(32, speedPop.offsetHeight - effortFly.offsetHeight - 10);
-      effortFly.style.top = `${Math.min(desiredTop, maxTop)}px`;
-    };
-    if (speedPop && effortFly) {
-      const initialRow = speedPop.querySelector('.ai-menu-row.is-focused') || speedPop.querySelector('[data-pick-model]');
-      if (initialRow) requestAnimationFrame(() => positionEffortUnderRow(initialRow));
-      usageRow?.addEventListener('mouseenter', () => {
-        effortFly.classList.add('is-hidden');
-      });
-    }
-
-    pane.querySelectorAll('[data-pick-speed]').forEach((btn) => {
+    // 1-tap starter chips (high conversion on empty pane)
+    pane.querySelectorAll('[data-starter-action]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (hoveredModelId && MODELS.some((m) => m.id === hoveredModelId)) {
-          setPreferredModel(hoveredModelId);
+        if (busy) return;
+        if (!canAsk) {
+          window.StudyCommunity?.openAuthDialog?.();
+          return;
         }
-        setThinkingSpeed(btn.dataset.pickSpeed);
-        popoverMode = '';
-        toast(`Adamlite: ${modelShortLabel()} · ${thinkingShortLabel()}`);
-        renderPane({ focusInput: true });
+        const act = btn.dataset.starterAction || 'chat';
+        const prompt = btn.dataset.starterPrompt || '';
+        const lbl = btn.querySelector('span')?.textContent?.trim() || prompt;
+        sendTurn(act, prompt, lbl);
       });
     });
-    pane.querySelectorAll('[data-pick-model]').forEach((btn) => {
-      btn.addEventListener('mouseenter', () => {
-        hoveredModelId = btn.dataset.pickModel || '';
-        pane.querySelectorAll('[data-pick-model]').forEach((row) => {
-          row.classList.toggle('is-focused', row === btn);
-        });
-        positionEffortUnderRow(btn);
-      });
+
+    // Thinking effort selector (Gemini 4 Hydrogen locked — zero hover-to-mutate)
+    pane.querySelectorAll('[data-pick-speed]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        setPreferredModel(btn.dataset.pickModel);
-        hoveredModelId = btn.dataset.pickModel;
+        setThinkingSpeed(btn.dataset.pickSpeed);
         popoverMode = '';
+        toast(`Adamlite: Hydrogen · ${thinkingShortLabel()}`);
         renderPane({ focusInput: true });
       });
     });
@@ -2204,7 +2177,7 @@ window.StudyAiTutor = (() => {
         serverStatus = {
           available: true,
           provider: res.provider,
-          modelLabel: res.modelLabel,
+          modelLabel: 'Gemini 4 Hydrogen',
           used: res.used,
           limit: res.limit,
           remaining: res.remaining,
@@ -2323,8 +2296,58 @@ window.StudyAiTutor = (() => {
     if (isOpen && !busy && paneTab === 'ai') renderPane();
   }
 
+  function openForCourse(course = {}) {
+    const code = String(course.code || '').trim();
+    const title = String(course.title || course.name || code || 'Course').trim();
+    const school = String(course.school || '').trim();
+    const topics = Array.isArray(course.topics) ? course.topics.map((t) => String(t || '').trim()).filter(Boolean).slice(0, 24) : [];
+    const deadlines = Array.isArray(course.assignments)
+      ? course.assignments
+          .filter((a) => a && a.name && a.dueAt)
+          .slice(0, 8)
+          .map((a) => `- ${String(a.dueAt).slice(0, 10)}: ${String(a.name).trim()}`)
+      : [];
+    const ctxLines = [
+      `Course: ${[code, title].filter(Boolean).join(' — ')}`,
+      school ? `University / School: ${school}` : '',
+      topics.length ? `Canvas Modules / Syllabus Topics:\n- ${topics.join('\n- ')}` : '',
+      deadlines.length ? `Upcoming Assignments:\n${deadlines.join('\n')}` : '',
+    ].filter(Boolean).join('\n\n');
+
+    const slug = (code || title).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 48) || 'course';
+    activeConvoId = '';
+    activeKey = `course:${slug}`;
+    open({
+      tab: 'ai',
+      courseContext: {
+        mode: 'practice',
+        isCourseOverview: true,
+        courseId: slug,
+        questionId: 'overview',
+        course: code || title,
+        title: title,
+        context: ctxLines,
+      },
+    });
+  }
+
+  function askAction(action = 'check', prompt = '', displayLabel = '') {
+    open({ tab: 'ai' });
+    const byok = getByokKey();
+    const signedIn = Boolean(window.StudyCommunity?.isSignedIn?.());
+    if (!byok && !signedIn) {
+      window.StudyCommunity?.openAuthDialog?.();
+      return;
+    }
+    if (!busy) {
+      sendTurn(action, prompt, displayLabel || prompt);
+    }
+  }
+
   return {
     open,
+    openForCourse,
+    askAction,
     openChat,
     close,
     toggle,

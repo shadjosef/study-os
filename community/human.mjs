@@ -33,7 +33,12 @@ export async function checkHuman(request, env, path, data, reply) {
   if (!rateAction || request.method !== 'POST') return null;
   const client = request.headers.get('CF-Connecting-IP');
   if (client && env.AUTH_RATE_LIMIT) {
-    const { success } = await env.AUTH_RATE_LIMIT.limit({ key: rateAction + ':' + client });
+    // Scope /pad/push per pairing session so students behind campus Wi-Fi NAT don't share one bucket
+    const padCode = rateAction === 'pad_push' && typeof data?.code === 'string'
+      ? data.code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)
+      : '';
+    const rateKey = padCode ? `${rateAction}:${padCode}:${client}` : `${rateAction}:${client}`;
+    const { success } = await env.AUTH_RATE_LIMIT.limit({ key: rateKey });
     if (!success) return reply({ error: 'Too many attempts. Wait a minute and try again.' }, 429);
   }
   if (!action || !turnstileSiteKey(env)) return null;

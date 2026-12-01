@@ -304,16 +304,16 @@ window.StudySchedule = (() => {
           start = Math.ceil((conflict.end + rest) / (5 * minute)) * 5 * minute;
           continue;
         }
-        // Circadian DLPFC window relative to student's wake-up time (4.5h / 270m daily High DLPFC cap)
+        // Circadian focus window relative to student's wake-up time (4.5h / 270m daily Deep Focus cap)
         const hoursAwake = (start - wakeEpoch) / (60 * minute);
         let dlpfcMode = 'low_dlpfc';
-        let phaseLabel = 'Low DLPFC · Recall';
+        let phaseLabel = 'Light Review · Recall';
         if (hoursAwake < 7.0 && todayHighMin + prefs.blockMinutes <= 270) {
           dlpfcMode = 'high_dlpfc';
-          phaseLabel = 'High DLPFC · Synthesis';
+          phaseLabel = 'Deep Focus · Synthesis';
         } else if (hoursAwake < 11.0) {
           dlpfcMode = 'med_dlpfc';
-          phaseLabel = 'Med DLPFC · Procedural';
+          phaseLabel = 'Applied · Drills';
         }
 
         let weightSum = 0;
@@ -369,19 +369,19 @@ window.StudySchedule = (() => {
   function download(blocks) {
     const escape = value => String(value).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/[,;]/g, c => '\\' + c);
     const stamp = time => new Date(time).toISOString().replace(/[-:]|\.\d{3}/g, '');
-    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Study-OS//Circadian DLPFC Schedule//EN', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Study-OS (DLPFC)'];
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Study-OS//Focus Schedule//EN', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Study-OS Schedule'];
     for (const entry of blocks) {
       if (!['study_block', 'recall_sprint'].includes(entry.blockKind) ||
           !Number.isFinite(Date.parse(entry.startIso)) || !Number.isFinite(Date.parse(entry.endIso))) continue;
       const mode = entry.dlpfcMode || (entry.blockKind === 'recall_sprint' ? 'low_dlpfc' : 'med_dlpfc');
-      const modeTag = mode === 'high_dlpfc' ? '[High DLPFC]' : mode === 'med_dlpfc' ? '[Med DLPFC]' : '[Low DLPFC]';
+      const modeTag = mode === 'high_dlpfc' ? '[Deep Focus]' : mode === 'med_dlpfc' ? '[Applied]' : '[Light Review]';
       const rawSummary = String(entry.summary || 'Study block').trim();
-      const icsSummary = /dlpfc/i.test(rawSummary) ? rawSummary : `${modeTag} ${rawSummary}`;
+      const icsSummary = /\[(?:deep focus|applied|light review|(?:high|med(?:ium)?|low)\s*dlpfc)\]/i.test(rawSummary) ? rawSummary : `${modeTag} ${rawSummary}`;
       const modeDesc = mode === 'high_dlpfc'
-        ? 'High DLPFC peak synthesis window (max ~4.5h/day). Take a real 1:5 off-screen break afterward.'
+        ? 'Deep Focus peak window (max ~4.5h/day). Take a real 1:5 off-screen break afterward.'
         : mode === 'med_dlpfc'
-        ? 'Med DLPFC procedural drills & applied problems. Follow with a 1:5 off-screen break.'
-        : 'Low DLPFC wind-down recall, concept checks & spaced-repetition review.';
+        ? 'Applied drills & standard calculations. Follow with a 1:5 off-screen break.'
+        : 'Light Review wind-down: recall, concept checks & spaced-repetition review.';
       const launchUrl = entry.courseId
         ? `https://studyos.no/?course=${encodeURIComponent(entry.courseId)}&autostart=1&dlpfc=${encodeURIComponent(mode)}`
         : 'https://studyos.no/';

@@ -23,6 +23,24 @@ const cfModels = [
 // Per-isolate fast caches so dead/404 model IDs or unsupported thinking schemas never waste round-trips
 const deadModelUntil = new Map();
 const modelThinkingStyle = new Map(); // modelId -> 'level' | 'level-low' | 'budget' | 'none'
+const recentBurstByProfile = new Map(); // profileId -> timestamp[] (per-minute burst guard)
+
+function checkBurstLimit(profileId, now) {
+  const cutoff = now - 60_000;
+  const list = (recentBurstByProfile.get(profileId) || []).filter((ts) => ts > cutoff);
+  if (list.length >= 12) {
+    recentBurstByProfile.set(profileId, list);
+    return false;
+  }
+  list.push(now);
+  recentBurstByProfile.set(profileId, list);
+  if (recentBurstByProfile.size > 500) {
+    for (const [k, v] of recentBurstByProfile.entries()) {
+      if (!v.length || v[v.length - 1] <= cutoff) recentBurstByProfile.delete(k);
+    }
+  }
+  return true;
+}
 
 function defaultThinkingStyleFor(modelId) {
   // Gemini 3+ and Gemini 4 models use thinkingLevel; only Gemini 2.5 uses thinkingBudget.
@@ -50,7 +68,7 @@ function activeProviderInfo(env) {
   return { available: false, provider: 'none', modelLabel: '', modelId: '' };
 }
 
-function buildSystemInstruction(action, thinking = 'minimal', contextBlock = '', hasAutoImage = false) {
+function buildSystemInstruction(action, thinking = 'minimal', contextBlock = '', hasAutoImage = false, hasStudentWorkImage = false) {
   const formatting = [
     'You are Adamlite, Study-OS\'s fast, concise university study tutor (Economics, Accounting & Finance, Mathematics, OB, Data Science).',
     'Rules:',
@@ -74,6 +92,9 @@ function buildSystemInstruction(action, thinking = 'minimal', contextBlock = '',
   const parts = [...formatting, modeRule];
   if (contextBlock) {
     parts.push(`\nACTIVE STUDY CONTEXT (the student's current problem on screen right now):\n${contextBlock}`);
+  }
+  if (hasStudentWorkImage) {
+    parts.push('\nNote: At least one attached image is the student\'s OWN handwritten tablet/paper working (Goodnotes/StarNote/photo). Inspect their exact steps line by line, praise what is correct, and pinpoint the first algebraic or conceptual slip clearly.');
   }
   if (hasAutoImage) {
     parts.push('\nNote: Image(s) of the visible question prompt / PDF table on the student\'s screen are attached to the latest user message. Read exact numbers, tables, and diagrams directly from those image(s).');
@@ -102,7 +123,7 @@ function sanitizeAttachments(rawList) {
       const b64 = typeof item.base64 === 'string' ? item.base64.trim() : '';
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) continue;
       if (!b64 || b64.length > 1_400_000 || !/^[A-Za-z0-9+/=]+$/.test(b64)) continue;
-      out.push({ kind: 'image', name, mimeType: mime, base64: b64 });
+      out.push({ kind: 'image', name, mimeType: mime, base64: b64, isStudentWork: Boolean(item.isStudentWork) });
     } else if (item.kind === 'text') {
       const text = String(item.text || '').trim().slice(0, 6000);
       if (!text) continue;
@@ -156,11 +177,11 @@ function orderedGeminiModels(preferredModelId) {
   const now = Date.now();
   const alive = geminiModels.filter((m) => (deadModelUntil.get(m.id) || 0) <= now);
   const pool = alive.length ? alive : geminiModels;
-  if (preferredModelId && preferredModelId !== 'auto') {
+  // Always lead with Gemini 4 Hydrogen — never allow stale client localStorage to downgrade to 3.5 Flash-Lite
+  if (preferredModelId && preferredModelId === 'gemini-4-hydrogen') {
     const exact = pool.find((m) => m.id === preferredModelId);
     if (exact) return [exact, ...pool.filter((m) => m.id !== exact.id)];
   }
-  // Always lead with Gemini 4 Hydrogen (never downgrade to 3.5 Flash-Lite unless Hydrogen + 3.8 fail)
   return pool;
 }
 
@@ -172,7 +193,7 @@ function extractVisibleText(parts) {
     .join('');
 }
 
-async function fetchGeminiWithThinkingFallback(apiKey, modelId, endpoint, bodyBase, thinking) {
+async function fetchGeminiWithThinkingFallback(apiKey, modelId, endpoint, bodyBase, thinking, hasImages = false) {
   const preferredStyle = modelThinkingStyle.get(modelId) || defaultThinkingStyleFor(modelId);
   let stylesToTry;
   if (preferredStyle === 'level') {
@@ -188,6 +209,9 @@ async function fetchGeminiWithThinkingFallback(apiKey, modelId, endpoint, bodyBa
   } else {
     stylesToTry = ['none'];
   }
+
+  const baseTimeoutMs = thinking === 'high' ? 45_000 : thinking === 'medium' ? 32_000 : thinking === 'low' ? 24_000 : 18_000;
+  const timeoutMs = baseTimeoutMs + (hasImages ? 8_000 : 0);
 
   let lastRes = null;
   for (const style of stylesToTry) {
@@ -205,15 +229,18 @@ async function fetchGeminiWithThinkingFallback(apiKey, modelId, endpoint, bodyBa
           'x-goog-api-key': apiKey,
         },
         body: JSON.stringify({ ...bodyBase, generationConfig }),
-        signal: AbortSignal.timeout(14_000),
+        signal: AbortSignal.timeout(timeoutMs),
       }
     );
 
     let res = await doReq();
-    // For primary Hydrogen model, give one brief retry on transient 503/429 before downgrading
-    if ((res.status === 503 || res.status === 429) && modelId === 'gemini-4-hydrogen') {
-      await sleep(260);
-      res = await doReq();
+    // For primary Hydrogen model, give up to 2 brief retries on transient 503/429 before ever falling back
+    if (modelId === 'gemini-4-hydrogen' && (res.status === 503 || res.status === 429)) {
+      for (const delayMs of [300, 700]) {
+        await sleep(delayMs);
+        res = await doReq();
+        if (res.ok || (res.status !== 503 && res.status !== 429)) break;
+      }
     }
     lastRes = res;
     if (res.ok) {
@@ -221,7 +248,7 @@ async function fetchGeminiWithThinkingFallback(apiKey, modelId, endpoint, bodyBa
       return res;
     }
     if (res.status === 404) {
-      deadModelUntil.set(modelId, Date.now() + 10 * 60_000);
+      deadModelUntil.set(modelId, Date.now() + 60_000);
       return res;
     }
     if (res.status === 400 && style !== 'none') {
@@ -250,10 +277,11 @@ async function callGemini(apiKey, systemInstruction, contextBlock, history, user
   };
 
   let lastError = 'Gemini request failed.';
+  const hasImages = (opts.attachments || []).some((a) => a.kind === 'image');
   const models = orderedGeminiModels(opts.modelId, thinking);
   for (const model of models) {
     try {
-      const res = await fetchGeminiWithThinkingFallback(apiKey, model.id, 'generateContent', bodyBase, thinking);
+      const res = await fetchGeminiWithThinkingFallback(apiKey, model.id, 'generateContent', bodyBase, thinking, hasImages);
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
         lastError = errBody?.error?.message || `Gemini HTTP ${res.status}`;
@@ -287,6 +315,7 @@ async function openGeminiStream(apiKey, systemInstruction, contextBlock, history
   };
 
   let lastError = 'Gemini stream failed.';
+  const hasImages = (opts.attachments || []).some((a) => a.kind === 'image');
   const models = orderedGeminiModels(opts.modelId, thinking);
   for (const model of models) {
     try {
@@ -295,7 +324,8 @@ async function openGeminiStream(apiKey, systemInstruction, contextBlock, history
         model.id,
         'streamGenerateContent?alt=sse',
         bodyBase,
-        thinking
+        thinking,
+        hasImages
       );
       if (res.ok && res.body) {
         return { upstream: res.body, provider: 'gemini', modelLabel: model.label, modelId: model.id };
@@ -519,14 +549,28 @@ async function getUsage(db, profileId, dayUtc) {
   return Number(row?.used_count || 0);
 }
 
-async function bumpUsage(db, profileId, dayUtc, now) {
-  await db.prepare(`
+async function reserveUsage(db, profileId, dayUtc, limit, now) {
+  const usedBefore = await getUsage(db, profileId, dayUtc);
+  if (usedBefore >= limit) return { allowed: false, used: usedBefore };
+  const res = await db.prepare(`
     INSERT INTO ai_usage(profile_id, day_utc, used_count, updated_at)
     VALUES (?, ?, 1, ?)
     ON CONFLICT(profile_id, day_utc) DO UPDATE SET
-      used_count = used_count + 1,
+      used_count = ai_usage.used_count + 1,
       updated_at = excluded.updated_at
-  `).bind(profileId, dayUtc, now).run();
+    WHERE ai_usage.used_count < ?
+  `).bind(profileId, dayUtc, now, limit).run();
+  if (res?.meta && Number(res.meta.changes) === 0) {
+    return { allowed: false, used: limit };
+  }
+  return { allowed: true, used: usedBefore + 1 };
+}
+
+async function refundUsage(db, profileId, dayUtc, now) {
+  await db.prepare(`
+    UPDATE ai_usage SET used_count = MAX(0, used_count - 1), updated_at = ?
+    WHERE profile_id = ? AND day_utc = ?
+  `).bind(now, profileId, dayUtc).run().catch(() => {});
 }
 
 export async function handleAi({ request, path, db, env, me, isAdmin, now, data, reply, corsHeaders = {} }) {
@@ -566,18 +610,25 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
       .filter((t) => t && (t.role === 'user' || t.role === 'assistant') && typeof t.text === 'string' && t.text.trim())
       .map((t) => ({ role: t.role, text: t.text.trim().slice(0, 1800) }));
 
-    const usedBefore = await getUsage(db, me.id, dayUtc);
-    if (usedBefore >= limit) {
+    if (!checkBurstLimit(me.id, now)) {
+      return reply({ error: 'Slow down a moment — Adamlite allows up to 12 requests per minute.' }, 429);
+    }
+
+    const reservation = await reserveUsage(db, me.id, dayUtc, limit, now);
+    if (!reservation.allowed) {
       return reply({
         error: `Daily Adamlite limit reached (${limit}/day). Resets at 00:00 UTC.`,
-        used: usedBefore,
+        used: reservation.used,
         limit,
         remaining: 0,
       }, 429);
     }
+    const usedAfter = reservation.used;
+    const usedBefore = Math.max(0, usedAfter - 1);
 
-    const hasAutoImage = attachments.some((a) => a.kind === 'image');
-    const systemInstruction = buildSystemInstruction(action, thinking, contextBlock, hasAutoImage);
+    const hasStudentWorkImage = attachments.some((a) => a.kind === 'image' && a.isStudentWork);
+    const hasAutoImage = attachments.some((a) => a.kind === 'image' && !a.isStudentWork);
+    const systemInstruction = buildSystemInstruction(action, thinking, contextBlock, hasAutoImage, hasStudentWorkImage);
     const geminiKey = typeof env.GEMINI_API_KEY === 'string' ? env.GEMINI_API_KEY.trim() : '';
     const hasCf = Boolean(env.AI && typeof env.AI.run === 'function');
     let triedGemini = false;
@@ -594,7 +645,6 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
         });
         const enc = new TextEncoder();
         const dec = new TextDecoder();
-        const usedAfter = usedBefore + 1;
 
         const sseStream = new ReadableStream({
           async start(controller) {
@@ -622,8 +672,8 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
                   } catch {}
                 }
               }
-              if (gotAny) {
-                await bumpUsage(db, me.id, dayUtc, now);
+              if (!gotAny) {
+                await refundUsage(db, me.id, dayUtc, now);
               }
               controller.enqueue(enc.encode(`data: ${JSON.stringify({
                 done: true,
@@ -634,6 +684,7 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
                 remaining: Math.max(0, limit - (gotAny ? usedAfter : usedBefore)),
               })}\n\n`));
             } catch {
+              if (!gotAny) await refundUsage(db, me.id, dayUtc, now);
               controller.enqueue(enc.encode(`data: ${JSON.stringify({ error: 'Stream interrupted.' })}\n\n`));
             } finally {
               controller.close();
@@ -678,18 +729,17 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
       }
     }
     if (!result) {
+      await refundUsage(db, me.id, dayUtc, now);
       return reply({ error: 'Adamlite is temporarily busy. Please try again.' }, 502);
     }
 
-    await bumpUsage(db, me.id, dayUtc, now);
-    const used = usedBefore + 1;
     return reply({
       reply: result.reply,
       provider: result.provider,
       modelLabel: result.modelLabel,
-      used,
+      used: usedAfter,
       limit,
-      remaining: Math.max(0, limit - used),
+      remaining: Math.max(0, limit - usedAfter),
     });
   }
 
@@ -713,15 +763,20 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
       return reply({ error: 'Enter a course name, topic, or paste some lecture notes first.' }, 400);
     }
 
-    const usedBefore = await getUsage(db, me.id, dayUtc);
-    if (usedBefore >= limit) {
+    if (!checkBurstLimit(me.id, now)) {
+      return reply({ error: 'Slow down a moment — try generating again in a few seconds.' }, 429);
+    }
+
+    const reservation = await reserveUsage(db, me.id, dayUtc, limit, now);
+    if (!reservation.allowed) {
       return reply({
         error: `Daily AI limit reached (${limit}/day). Use the "Your Own AI" tab to paste a set from ChatGPT/Claude/Gemini anytime.`,
-        used: usedBefore,
+        used: reservation.used,
         limit,
         remaining: 0,
       }, 429);
     }
+    const usedAfter = reservation.used;
 
     const langRule = language === 'nb'
       ? 'Write ALL questions, options, hints, and solutions in clear Norwegian Bokmål.'
@@ -762,6 +817,7 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
     if (geminiKey.length > 10) {
       try {
         result = await callGemini(geminiKey, sys, '', [], promptParts, {
+          modelId: 'gemini-4-hydrogen',
           jsonMode: true,
           thinking: 'low',
           maxOutputTokens: 4096,
@@ -782,6 +838,7 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
       }
     }
     if (!result) {
+      await refundUsage(db, me.id, dayUtc, now);
       return reply({ error: 'Could not generate set right now. Try again or use "Your Own AI".' }, 502);
     }
 
@@ -790,14 +847,13 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
       const fallbackTitle = [courseCode, courseTitle].filter(Boolean).join(' · ') || 'Custom Study Set';
       parsedSet = parseGeneratedSetJson(result.reply, fallbackTitle);
     } catch (err) {
+      await refundUsage(db, me.id, dayUtc, now);
       const safeMsg = err?.message === 'AI returned no valid practice questions. Try again.'
         ? err.message
         : 'AI output could not be parsed. Please try again.';
       return reply({ error: safeMsg }, 502);
     }
 
-    await bumpUsage(db, me.id, dayUtc, now);
-    const used = usedBefore + 1;
     return reply({
       ok: true,
       set: {
@@ -812,28 +868,33 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
       },
       provider: result.provider,
       modelLabel: result.modelLabel,
-      used,
+      used: usedAfter,
       limit,
-      remaining: Math.max(0, limit - used),
+      remaining: Math.max(0, limit - usedAfter),
     });
   }
 
-  // POST /ai/generate-schedule — Gemini 4 Hydrogen circadian DLPFC study schedule planner
+  // POST /ai/generate-schedule — Gemini 4 Hydrogen circadian focus study schedule planner
   if (path === '/ai/generate-schedule' && request.method === 'POST') {
     const info = activeProviderInfo(env);
     if (!info.available) {
       return reply({ error: 'Gemini 4 Hydrogen is unavailable right now — use Quick auto-plan instead.' }, 503);
     }
 
-    const usedBefore = await getUsage(db, me.id, dayUtc);
-    if (usedBefore >= limit) {
+    if (!checkBurstLimit(me.id, now)) {
+      return reply({ error: 'Slow down a moment — try generating again in a few seconds.' }, 429);
+    }
+
+    const reservation = await reserveUsage(db, me.id, dayUtc, limit, now);
+    if (!reservation.allowed) {
       return reply({
         error: `Daily AI limit reached (${limit}/day). Use Quick auto-plan or try again tomorrow.`,
-        used: usedBefore,
+        used: reservation.used,
         limit,
         remaining: 0,
       }, 429);
     }
+    const usedAfter = reservation.used;
 
     const wakeTime = /^([01]\d|2[0-3]):([0-5]\d)$/.test(String(data.wakeTime || '').trim())
       ? String(data.wakeTime).trim()
@@ -959,6 +1020,7 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
       }
     }
     if (!result) {
+      await refundUsage(db, me.id, dayUtc, now);
       return reply({ error: 'Could not generate schedule right now — try Quick auto-plan.' }, 502);
     }
 
@@ -974,14 +1036,13 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
         sleepHours,
       });
     } catch (err) {
+      await refundUsage(db, me.id, dayUtc, now);
       const safeMsg = typeof err?.message === 'string' && err.message.startsWith('Hydrogen returned no valid study blocks')
         ? err.message
         : 'Could not parse generated schedule. Please try again.';
       return reply({ error: safeMsg }, 502);
     }
 
-    await bumpUsage(db, me.id, dayUtc, now);
-    const used = usedBefore + 1;
     return reply({
       ok: true,
       summary: parsedPlan.summary,
@@ -991,9 +1052,9 @@ export async function handleAi({ request, path, db, env, me, isAdmin, now, data,
       blocks: parsedPlan.blocks,
       provider: result.provider,
       modelLabel: result.modelLabel,
-      used,
+      used: usedAfter,
       limit,
-      remaining: Math.max(0, limit - used),
+      remaining: Math.max(0, limit - usedAfter),
     });
   }
 

@@ -1089,7 +1089,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
           <div class="seo-stat"><strong>{q_count}</strong><small>Practice questions</small></div>
           <div class="seo-stat"><strong>{off_c}</strong><small>Official BI tasks &amp; exams</small></div>
           <div class="seo-stat"><strong>{duration} min</strong><small>Timed exam simulation</small></div>
-          <div class="seo-stat"><strong>{high_c} / {med_c} / {low_c}</strong><small>High / Med / Low DLPFC</small></div>
+          <div class="seo-stat"><strong>{high_c} / {med_c} / {low_c}</strong><small>Deep / Applied / Light</small></div>
         </div>
       </article>
 {exam_block}
@@ -1211,7 +1211,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         ),
         (
             "Does Study-OS simulate WISEflow FLOWmulti and BYOD exams?",
-            "Yes. The Exams Hub includes timed exam simulations modeled on BI's 3-hour WISEflow FLOWmulti and BYOD digital school exams, complete with Oslo exam countdowns, difficulty tiers (Low, Med, High DLPFC), and detailed review analytics.",
+            "Yes. The Exams Hub includes timed exam simulations modeled on BI's 3-hour WISEflow FLOWmulti and BYOD digital school exams, complete with Oslo exam countdowns, difficulty tiers (Light Review, Applied, Deep Focus), and detailed review analytics.",
         ),
         (
             "How does 1-click BI Canvas, TimeEdit, and Ed Discussion sync work?",
@@ -1413,7 +1413,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         <h2>Why BI Oslo students use Study-OS</h2>
         <ul class="seo-topics">
           <li><strong>WISEflow FLOWmulti &amp; BYOD timing:</strong> Practice under realistic 180-minute Oslo exam conditions with automatic score and speed tracking.</li>
-          <li><strong>Circadian DLPFC scheduling:</strong> Match High DLPFC synthesis problems to peak morning focus (08:00–15:00 Oslo) and lighter retrieval drills to evenings.</li>
+          <li><strong>Circadian focus scheduling:</strong> Match Deep Focus synthesis problems to peak morning energy (08:00–15:00 Oslo) and lighter retrieval drills to evenings.</li>
           <li><strong>1-click BI Canvas, TimeEdit &amp; Ed sync:</strong> Pull courses, deadlines, and lectures straight from your open browser tabs with Study-OS Sync v{escape(ext_version)} — zero cookie copying.</li>
           <li><strong>Private curriculum PDFs &amp; AI Tutor:</strong> Drop your own lecture slides or textbooks (up to 260 MB locally) and ask Adamlite AI while solving exercises.</li>
         </ul>
@@ -1610,7 +1610,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         <h2>Alt du trenger til eksamen samlet på ett sted</h2>
         <ul class="seo-topics">
           <li><strong>Nedtelling til eksamen i Oslo-tid:</strong> Se nøyaktig hvor mange dager, timer og minutter som gjenstår til hver eksamen.</li>
-          <li><strong>Døgnrytme og DLPFC-nivåer:</strong> Planlegg krevende regne- og caseoppgaver på formiddagen (08:00–15:00) og lettere repetisjon på kvelden.</li>
+          <li><strong>Døgnrytme og fokusnivåer:</strong> Planlegg krevende regne- og caseoppgaver på formiddagen (08:00–15:00) og lettere repetisjon på kvelden.</li>
           <li><strong>Egne pensum-PDF-er &amp; AI-veileder:</strong> Slipp egne forelesningsnotater (opptil 260 MB lokalt i nettleseren) og få hjelp av Adamlite AI rett ved siden av oppgaven.</li>
           <li><strong>Fungerende offline som app:</strong> Lagre fagene lokalt i nettleseren og øv videre på T-banen eller lesesalen uten nett.</li>
         </ul>

@@ -1,7 +1,7 @@
 // Cross-Device Cloud Progress Sync stored in Cloudflare D1 (EU)
 import { courseMetadata, cleanCanvasOrigin, schoolForOrigin, cleanEdSnapshot } from './courses.mjs';
 
-const MAX_PAYLOAD_BYTES = 500_000;
+const MAX_PAYLOAD_BYTES = 900_000;
 const MAX_RECORDS = 5000;
 const MAX_ATTEMPTS = 5000;
 const MAX_SESSIONS = 500;
@@ -516,7 +516,7 @@ export async function handleSync({ request, db, me, now, data, reply }) {
 
     const serialized = JSON.stringify(cleanPayload);
     if (serialized.length > MAX_PAYLOAD_BYTES) {
-      return reply({ error: 'Sync payload exceeds 500 KB limit.' }, 413);
+      return reply({ error: 'Sync payload exceeds 900 KB limit.' }, 413);
     }
 
     await db.prepare(`

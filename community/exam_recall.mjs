@@ -91,14 +91,23 @@ export async function handlePublicExamRecall({ request, url, db, now, data, head
     }
     if (anon) author = 'Anonymous';
 
-    // Rate-limit by hashed IP (never store raw IP)
+    // Rate-limit signed-in students per profile (20/hr) and anonymous bursts per hashed IP (40/hr for campus Wi-Fi NAT)
     const rawIp = (request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'unknown').split(',')[0].trim();
     const ipHash = await digest(`exam-recall:${rawIp}`);
-    const recent = await db.prepare(
-      'SELECT COUNT(*) AS n FROM exam_recall_entries WHERE ip_hash = ? AND created_at > ?'
-    ).bind(ipHash, now - 3_600_000).first();
-    if (Number(recent?.n || 0) >= 15) {
-      return reply({ error: 'You have submitted several notes this hour — thank you! Try again later.' }, 429);
+    if (profileId) {
+      const recentProfile = await db.prepare(
+        'SELECT COUNT(*) AS n FROM exam_recall_entries WHERE profile_id = ? AND created_at > ?'
+      ).bind(profileId, now - 3_600_000).first();
+      if (Number(recentProfile?.n || 0) >= 20) {
+        return reply({ error: 'You have submitted several notes this hour — thank you! Try again later.' }, 429);
+      }
+    } else {
+      const recent = await db.prepare(
+        'SELECT COUNT(*) AS n FROM exam_recall_entries WHERE ip_hash = ? AND created_at > ?'
+      ).bind(ipHash, now - 3_600_000).first();
+      if (Number(recent?.n || 0) >= 40) {
+        return reply({ error: 'Lots of submissions from this network right now — sign in or try again shortly.' }, 429);
+      }
     }
 
     // Prevent accidental double-click duplicates within 10 minutes

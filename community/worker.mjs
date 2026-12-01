@@ -28,7 +28,7 @@ const avatarDataPattern = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]{
 const avatarPresets = new Set(['owl', 'fox', 'cat', 'penguin', 'rocket', 'book', 'coffee', 'spark', 'mountain', 'cactus']);
 const nicknameCooldownMs = 30 * 86_400_000;
 const maxInputBytes = 65_536;
-const maxSyncBytes = 524_288;
+const maxSyncBytes = 950_000;
 const maxIcsBytes = 2_100_000;
 const chromeExtOriginPattern = /^chrome-extension:\/\/[a-p]{32}$/;
 const chromeExtIdPattern = /^[a-p]{32}$/;
@@ -616,7 +616,7 @@ export default {
     let me = await db.prepare(`
       SELECT profiles.id, profiles.token_hash AS primary_token_hash, nickname, avatar, bio, nickname_changed_at,
         secondary_language, school, major, canvas_origin, newsletter_opt_in, newsletter_opt_in_at, contact_email, tos_accepted_at,
-        study_minutes, break_minutes, break_count, last_break_at,
+        metrics_public, study_minutes, break_minutes, break_count, last_break_at,
         completed, attempts, accuracy, break_ends_at, expires_at
       FROM profiles LEFT JOIN presence ON presence.profile = profiles.id WHERE token_hash = ?
     `).bind(tokenHash).first();
@@ -624,7 +624,7 @@ export default {
       me = await db.prepare(`
         SELECT profiles.id, profiles.token_hash AS primary_token_hash, nickname, avatar, bio, nickname_changed_at,
           secondary_language, school, major, canvas_origin, newsletter_opt_in, newsletter_opt_in_at, contact_email, tos_accepted_at,
-          study_minutes, break_minutes, break_count, last_break_at,
+          metrics_public, study_minutes, break_minutes, break_count, last_break_at,
           completed, attempts, accuracy, break_ends_at, expires_at,
           profile_sessions.created_at AS session_created_at,
           profile_sessions.last_used_at AS session_last_used_at
@@ -755,12 +755,20 @@ export default {
         || welcomeCommunityUntil(me, now) > now
         || (me.break_ends_at > now && me.expires_at > now);
       const canChat = breakAccess && !await runningStudyRoom(db, me.id, now);
-      // Lazily expire overdue duel invites so thread history always shows accurate status
-      await db.prepare(`
-        UPDATE duel_invites SET status = 'expired', updated_at = ?
+      // Lazily expire overdue duel invites only when at least one overdue row exists (avoids D1 writes on read polls)
+      const hasOverdueInvite = await db.prepare(`
+        SELECT 1 AS hit FROM duel_invites
         WHERE status IN ('pending', 'accepted') AND expires_at <= ?
           AND (challenger = ? OR target = ?)
-      `).bind(now, now, me.id, me.id).run();
+        LIMIT 1
+      `).bind(now, me.id, me.id).first();
+      if (hasOverdueInvite) {
+        await db.prepare(`
+          UPDATE duel_invites SET status = 'expired', updated_at = ?
+          WHERE status IN ('pending', 'accepted') AND expires_at <= ?
+            AND (challenger = ? OR target = ?)
+        `).bind(now, now, me.id, me.id).run();
+      }
 
       const msgQuery = canChat
         ? db.prepare(`

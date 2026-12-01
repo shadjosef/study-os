@@ -12,6 +12,7 @@ on:
       - tools/build_public_site.py
       - tools/geo_markdown.py
       - tools/seo_pages.py
+      - tools/showcase_page.py
       - tools/seo_audit.py
       - .github/workflows/pages.yml
   workflow_dispatch:

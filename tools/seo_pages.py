@@ -432,7 +432,7 @@ COMPARE_FAQS: list[tuple[str, str]] = [
     ),
     (
         "How is Study-OS different from Anki or Quizlet?",
-        "Anki is unbeatable for pure vocabulary/medical flashcard memorization. Study-OS uses FSRS spaced repetition like Anki, but adds multi-step calculation & WISEflow FLOWmulti worksheets, 1-click Canvas + TimeEdit/TP timetable sync, instant inline PDF pages, and circadian DLPFC scheduling.",
+        "Anki is unbeatable for pure vocabulary/medical flashcard memorization. Study-OS uses FSRS spaced repetition like Anki, but adds multi-step calculation & WISEflow FLOWmulti worksheets, 1-click Canvas + TimeEdit/TP timetable sync, instant inline PDF pages, and circadian focus-tier scheduling.",
     ),
     (
         "Why is Study-OS free when Quizlet Plus, Studocu, and Norwegian exam portals charge monthly?",

@@ -1147,9 +1147,9 @@ window.StudyMetrics = (() => {
       night_23_06: 'Night (23–06 Oslo)',
     };
     const dlpfcNames = {
-      high_3: 'Hard (High DLPFC)',
-      med_2: 'Medium (Med DLPFC)',
-      low_1: 'Easy (Low DLPFC)',
+      high_3: 'Hard (Deep Focus)',
+      med_2: 'Medium (Applied)',
+      low_1: 'Easy (Light Review)',
     };
 
     const subgroupRows = (obj, labelFn) => {
@@ -1281,7 +1281,7 @@ window.StudyMetrics = (() => {
         </div>
 
         <div class="mc-kpi-card">
-          <div class="mc-kpi-label">DLPFC-Adjusted Output (7d)</div>
+          <div class="mc-kpi-label">Weighted Output (7d)</div>
           <div class="mc-kpi-val-row">
             <b>${l7.adjustedUnits != null ? `${l7.adjustedUnits.toFixed(1)}` : '0.0'}</b>
             ${outDeltaPill}
@@ -1329,7 +1329,7 @@ window.StudyMetrics = (() => {
           <div class="mc-controls">
             <select class="mc-select" id="mc-hero-metric" aria-label="Chart metric">
               <option value="study_vs_efficiency" ${uiState.heroMetric === 'study_vs_efficiency' ? 'selected' : ''}>Study Hours vs Focus %</option>
-              <option value="dlpfc_vs_pace" ${uiState.heroMetric === 'dlpfc_vs_pace' ? 'selected' : ''}>DLPFC Output vs AI-Par Pace</option>
+              <option value="dlpfc_vs_pace" ${uiState.heroMetric === 'dlpfc_vs_pace' ? 'selected' : ''}>Weighted Output vs AI-Par Pace</option>
               <option value="hours_vs_upi" ${uiState.heroMetric === 'hours_vs_upi' ? 'selected' : ''}>Study Hours vs UPI Score</option>
             </select>
             <select class="mc-select" id="mc-hero-gran" aria-label="Time granularity">
@@ -1374,7 +1374,7 @@ window.StudyMetrics = (() => {
           <div class="mc-card-head">
             <div>
               <h3 class="mc-card-title">Hours Worked Breakdown</h3>
-              <p class="mc-card-sub">Compare Oslo study hours across courses or DLPFC difficulty tiers</p>
+              <p class="mc-card-sub">Compare Oslo study hours across courses or difficulty tiers</p>
             </div>
             <div class="mc-controls">
               <div class="mc-seg" role="group" aria-label="Breakdown dimension">
@@ -1507,16 +1507,16 @@ window.StudyMetrics = (() => {
       if (rangeSeg) rangeSeg.hidden = uiState.heroGranularity !== 'daily';
 
       if (uiState.heroMetric === 'dlpfc_vs_pace') {
-        if (titleEl) titleEl.textContent = 'DLPFC-Adjusted Output vs AI-Par Pace';
+        if (titleEl) titleEl.textContent = 'Weighted Output vs AI-Par Pace';
         if (subEl) subEl.textContent = 'Bars = exercises weighted by difficulty × AI Par · Line = speed vs optimal par (1.00× = on par, >1.00× = faster)';
         if (legEl) {
           legEl.innerHTML = `
-            <span class="mc-leg-item"><i style="background:#0ea5e9"></i>DLPFC-Adjusted Output (pts)</span>
+            <span class="mc-leg-item"><i style="background:#0ea5e9"></i>Weighted Output (pts)</span>
             <span class="mc-leg-item"><i style="background:#f59e0b"></i>Pace Ratio vs AI Par (×)</span>
             <span class="mc-leg-item"><i class="is-dash"></i>1.00× Optimal Par</span>`;
         }
         mountComboChart(heroEl, buckets, {
-          ariaLabel: 'DLPFC-Adjusted Output vs AI-Par Pace',
+          ariaLabel: 'Weighted Output vs AI-Par Pace',
           getBar: (b) => b.adjustedUnits,
           getLine: (b) => b.paceRatio,
           barColor: '#0ea5e9',
@@ -1533,7 +1533,7 @@ window.StudyMetrics = (() => {
             const diffTxt = diff == null ? '—' : diff >= 0 ? `+${diff}% faster than par` : `${diff}% slower than par`;
             return `
               <div class="mc-tt-head">${esc(b.tooltipTitle)}</div>
-              <div class="mc-tt-row"><span><i style="background:#0ea5e9"></i>DLPFC Output</span><b>${b.adjustedUnits.toFixed(1)} pts</b></div>
+              <div class="mc-tt-row"><span><i style="background:#0ea5e9"></i>Weighted Output</span><b>${b.adjustedUnits.toFixed(1)} pts</b></div>
               <div class="mc-tt-row"><span><i style="background:#f59e0b"></i>Pace vs AI Par</span><b>${b.paceRatio != null ? `${b.paceRatio.toFixed(2)}×` : '—'}</b></div>
               <div class="mc-tt-sub">${esc(diffTxt)} · ${b.attempts} Qs · ${esc(fmtHours(b.activeMin))}</div>
             `;
@@ -1639,7 +1639,7 @@ window.StudyMetrics = (() => {
       let defs;
       if (uiState.stackMode === 'dlpfc') {
         defs = [
-          { key: 'high', label: 'Hard (High DLPFC)', color: '#ef4444', getValue: (b) => b.highMin / 60 },
+          { key: 'high', label: 'Hard (Deep Focus)', color: '#ef4444', getValue: (b) => b.highMin / 60 },
           { key: 'med', label: 'Medium', color: '#f59e0b', getValue: (b) => b.medMin / 60 },
           { key: 'low', label: 'Easy', color: '#10b981', getValue: (b) => b.lowMin / 60 },
         ];
@@ -1819,7 +1819,7 @@ window.StudyMetrics = (() => {
               <h3 class="mc-card-title">Exam Pace &amp; Estimated Grade</h3>
               <span class="mc-beta-badge">BETA</span>
             </div>
-            <p class="mc-card-sub">Your readiness vs. 28-day target ramp (vertical tick = where you should be today) · syllabus coverage, High-DLPFC mastery, accuracy, pace &amp; FSRS retention</p>
+            <p class="mc-card-sub">Your readiness vs. 28-day target ramp (vertical tick = where you should be today) · syllabus coverage, hard-problem mastery, accuracy, pace &amp; FSRS retention</p>
           </div>
           <div class="mc-controls">
             <div class="mc-seg" role="group" aria-label="Target exam grade">
@@ -1833,10 +1833,10 @@ window.StudyMetrics = (() => {
         <details class="mc-ef-method">
           <summary>How this Beta estimate is calculated (transparent formula)</summary>
           <p>
-            <strong>Pace vs. Target:</strong> Compares your composite readiness (35% target Q volume + 30% High-DLPFC synthesis mastery + 25% chapter breadth + 10% FSRS-5 exam-day retention) against a linear 28-day pre-exam ramp (15% at 28d out → 100% on exam day). Mastered High-DLPFC questions are always counted in full here even after FSRS chunks them down in course filters.
+            <strong>Pace vs. Target:</strong> Compares your composite readiness (35% target Q volume + 30% Deep Focus synthesis mastery + 25% chapter breadth + 10% FSRS-5 exam-day retention) against a linear 28-day pre-exam ramp (15% at 28d out → 100% on exam day). Mastered Deep Focus questions are always counted in full here even after FSRS chunks them down in course filters.
           </p>
           <p>
-            <strong>Estimated Grade (BI / ECTS scale: A ≥ 85%, B ≥ 77%, C ≥ 65%, D ≥ 50%, E ≥ 40%):</strong> Combines chapter-by-chapter coverage (full confidence at 35% of chapter or 6+ completed exercises; untouched chapters anchored at 28% baseline) × accuracy (55%), High-DLPFC synthesis mastery (30%), and overall accuracy (15%), scaled by timed pace vs. AI par and FSRS-5 retention projected to exam day — then anchored up to 45% by any completed timed past exams.
+            <strong>Estimated Grade (BI / ECTS scale: A ≥ 85%, B ≥ 77%, C ≥ 65%, D ≥ 50%, E ≥ 40%):</strong> Combines chapter-by-chapter coverage (full confidence at 35% of chapter or 6+ completed exercises; untouched chapters anchored at 28% baseline) × accuracy (55%), Deep Focus synthesis mastery (30%), and overall accuracy (15%), scaled by timed pace vs. AI par and FSRS-5 retention projected to exam day — then anchored up to 45% by any completed timed past exams.
           </p>
         </details>
       `;

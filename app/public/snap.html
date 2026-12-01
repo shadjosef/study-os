@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Study-OS Snap">
   <meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0b100e" media="(prefers-color-scheme: dark)">
-  <title>Study-OS · iPad &amp; Goodnotes Snap</title>
+  <title>Study-OS · Tablet &amp; Phone Snap</title>
   <link rel="icon" type="image/png" href="./pwa/favicon-48.png" sizes="48x48">
   <link rel="apple-touch-icon" href="./pwa/study-os-192.png">
   <style>
@@ -255,7 +255,7 @@
 
       <div class="drop-zone" id="drop-zone">
         <button type="button" class="primary-btn" id="btn-paste-send">
-          Paste from Goodnotes &amp; Send
+          Paste Screenshot &amp; Send
         </button>
         <div class="btn-row">
           <label class="ghost-btn">
@@ -268,16 +268,16 @@
           </label>
         </div>
         <div style="font-size:12.5px;color:var(--muted)">
-          Or <strong>drag a Goodnotes Lasso selection</strong> straight here in iPad Split View / Slide Over
+          Works with <strong>Goodnotes</strong>, <strong>StarNote</strong>, <strong>Notein</strong>, Notability &amp; paper photos
         </div>
       </div>
 
       <label class="toggle-row">
-        <span>Auto-crop blank Goodnotes margins</span>
+        <span>Auto-crop blank margins &amp; toolbars</span>
         <input type="checkbox" id="chk-autocrop" checked>
       </label>
 
-      <div class="status-line" id="status-line" role="status">Ready — stays paired for 4 hours.</div>
+      <div class="status-line" id="status-line" role="status">Ready — stays paired for 4 hours (even if you switch apps).</div>
 
       <div class="preview-box" id="preview-box" hidden>
         <img id="preview-img" alt="Last sent handwritten work">
@@ -287,18 +287,21 @@
 
     <section class="card unpaired-card" id="unpaired-card" hidden>
       <h1>Scan the QR code in Study-OS</h1>
-      <p>Open a Math or Accounting exercise on your laptop, tap <strong>iPad / Goodnotes</strong>, and scan the QR code with your iPad camera to link this page automatically.</p>
+      <p>Open any exercise on your laptop, tap <strong>Tablet / Phone QR</strong>, and scan the QR code with your iPad, Android tablet, or phone camera to link automatically.</p>
     </section>
 
     <div class="tips">
-      <strong>Fastest Goodnotes workflow:</strong> Open this page in iPad <strong>Slide Over</strong> next to Goodnotes. Lasso your steps → <em>Take Screenshot → Copy</em> (or drag straight onto this box), then tap <strong>Paste from Goodnotes &amp; Send</strong> — it lands right on your active laptop question &amp; Adamlite in ~1s.
+      <strong>Fastest workflows:</strong><br>
+      • <strong>iPad (Goodnotes):</strong> Open in Slide Over → <em>Lasso → Take Screenshot → Copy</em> (or drag in), then tap <strong>Paste Screenshot &amp; Send</strong>.<br>
+      • <strong>Android (StarNote / Notein):</strong> Open in floating window or split screen → screenshot/copy your steps → tap <strong>Paste Screenshot &amp; Send</strong> or pick from <strong>Photos / Camera</strong>.
     </div>
   </div>
 
   <script src="./js/pad-snap.js"></script>
   <script>
     (() => {
-      const STORAGE_KEY = 'study-os-snap-client-v1';
+      const STORAGE_KEY = 'study-os-snap-client-v2';
+      const PAIR_TTL_MS = 4 * 3600 * 1000;
       const $ = (id) => document.getElementById(id);
 
       function parseHashCreds() {
@@ -307,13 +310,15 @@
         const code = (params.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
         const pushKey = (params.get('k') || '').toLowerCase().replace(/[^0-9a-f]/g, '');
         if (code.length === 6 && pushKey.length >= 32) {
-          const creds = { code, pushKey };
-          try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(creds)); } catch {}
+          const creds = { code, pushKey, expiresAt: Date.now() + PAIR_TTL_MS };
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(creds)); } catch {}
           return creds;
         }
         try {
-          const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null');
-          if (saved && saved.code && saved.pushKey) return saved;
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+          if (saved && saved.code && saved.pushKey && (!saved.expiresAt || Number(saved.expiresAt) > Date.now())) {
+            return saved;
+          }
         } catch {}
         return null;
       }
@@ -394,7 +399,7 @@
 
       $('btn-paste-send').addEventListener('click', async () => {
         if (!navigator.clipboard?.read) {
-          setStatus('Tap "Photos / Files" or press ⌘V to paste your Goodnotes screenshot.', 'err');
+          setStatus('Tap "Photos / Files" or press ⌘V / Ctrl+V to paste your screenshot.', 'err');
           return;
         }
         try {
@@ -403,13 +408,13 @@
             const imgType = item.types.find((t) => t.startsWith('image/'));
             if (imgType) {
               const blob = await item.getType(imgType);
-              await sendBlob(blob, 'goodnotes-clipboard.jpg');
+              await sendBlob(blob, 'tablet-clipboard.jpg');
               return;
             }
           }
-          setStatus('No image in clipboard — in Goodnotes, Lasso → Take Screenshot → Copy first.', 'err');
+          setStatus('No image in clipboard — in Goodnotes use Lasso → Take Screenshot → Copy, or copy a screenshot in StarNote.', 'err');
         } catch {
-          setStatus('Allow Paste when iPad asks, or use Photos / drag from Goodnotes.', 'err');
+          setStatus('Allow Paste when prompted, or tap Photos / Camera below.', 'err');
         }
       });
 

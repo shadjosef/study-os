@@ -52,12 +52,20 @@ export async function handleDuels({ request, url, db, me, now, data, reply }) {
   const [, seg1, seg2, extra] = parts;
   if (extra !== undefined) return reply({ error: 'Invalid duel action.' }, 404);
 
-  // Expire stale invites lazily
-  await db.prepare(`
-    UPDATE duel_invites SET status = 'expired', updated_at = ?
+  // Expire stale invites lazily only when at least one overdue row exists (zero D1 writes on idle polls)
+  const hasOverdue = await db.prepare(`
+    SELECT 1 AS hit FROM duel_invites
     WHERE status IN ('pending', 'accepted') AND expires_at <= ?
       AND (challenger = ? OR target = ?)
-  `).bind(now, now, me.id, me.id).run();
+    LIMIT 1
+  `).bind(now, me.id, me.id).first();
+  if (hasOverdue) {
+    await db.prepare(`
+      UPDATE duel_invites SET status = 'expired', updated_at = ?
+      WHERE status IN ('pending', 'accepted') AND expires_at <= ?
+        AND (challenger = ? OR target = ?)
+    `).bind(now, now, me.id, me.id).run();
+  }
 
   // 1. GET /duels/opponents — list classmates with live presence & rating
   if (seg1 === 'opponents' && !seg2 && request.method === 'GET') {

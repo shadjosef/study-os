@@ -1005,16 +1005,23 @@
         (savedResult.bestPct != null || savedResult.lastPct != null) &&
         Number.isFinite(Number(savedResult.bestPct ?? savedResult.lastPct))
     );
+    const savedCompletedAttempts = savedResult ? inferCompletedAttempts(savedResult) : 0;
+    const savedBestGraded = Math.max(
+      Number(savedResult?.bestGradedCount || 0),
+      Number(savedResult?.gradedCount || 0)
+    );
     /** @type {'completed' | 'in_progress' | 'not_started'} */
     const status =
-      (total > 0 && done >= total) || (hasSavedSit && Number(savedResult?.gradedCount || 0) >= Math.max(1, total))
+      savedCompletedAttempts > 0 ||
+      (total > 0 && done >= total) ||
+      (hasSavedSit && savedBestGraded >= Math.max(1, total))
         ? 'completed'
         : touched > 0 || hasSavedSit
         ? 'in_progress'
         : 'not_started';
     const avgAccPct = accCount > 0 ? Math.round((accSum / accCount) * 100) : null;
 
-    const completedAttempts = savedResult ? inferCompletedAttempts(savedResult) : status === 'completed' ? 1 : 0;
+    const completedAttempts = savedResult ? savedCompletedAttempts : status === 'completed' ? 1 : 0;
     const hasCompletedSit = Boolean(hasSavedSit && (completedAttempts > 0 || status === 'completed'));
 
     /** @type {EctsGradeLike | null} */
@@ -2175,15 +2182,17 @@
       /** @type {Array<Record<string, any>>} */ (cardsByCourse.get(cid)).push(card);
     }
 
-    // Group timed exam sits by courseId
+    // Group completed timed exam sits by courseId (guard against null -> Number(null) === 0!)
     /** @type {Map<string, number[]>} */
     const mockPctsByCourse = new Map();
     for (const [key, entry] of Object.entries(examResults)) {
       if (!isPlainRecord(entry)) continue;
+      if (inferCompletedAttempts(entry) === 0) continue;
       const cid = String(entry.courseId || (key.includes(':') ? key.split(':')[0] : ''));
       if (!cid) continue;
-      const bestClean = Number(entry.bestCleanPct);
-      const bestPct = Number(entry.bestPct ?? entry.lastPct);
+      const bestClean = entry.bestCleanPct != null && entry.bestCleanPct !== '' ? Number(entry.bestCleanPct) : NaN;
+      const rawBest = entry.bestPct ?? entry.lastPct;
+      const bestPct = rawBest != null && rawBest !== '' ? Number(rawBest) : NaN;
       const pct = Number.isFinite(bestClean) && bestClean >= 0 ? bestClean : (Number.isFinite(bestPct) && bestPct >= 0 ? bestPct : NaN);
       if (!Number.isFinite(pct)) continue;
       if (!mockPctsByCourse.has(cid)) mockPctsByCourse.set(cid, []);

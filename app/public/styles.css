@@ -14092,7 +14092,73 @@ body.ai-pane-left .ai-codex-pane.is-micro-narrow .ai-codex-popover.ai-menu-pop {
   gap: 2px;
 }
 #ai-speed-popover.ai-menu-pop {
-  min-height: 308px;
+  min-height: 0;
+}
+.ai-menu-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ai-starter-wrap {
+  margin-top: auto;
+  padding: 16px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ai-starter-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ai-starter-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ai-starter-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.ai-starter-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+.ai-starter-chip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 92%, var(--surface));
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+.ai-starter-chip:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+.ai-starter-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ai-starter-arrow {
+  color: var(--muted);
+  font-size: 12px;
+  flex-shrink: 0;
 }
 :root[data-theme="dark"] .ai-codex-popover.ai-menu-pop {
   background: #1a1f24;
@@ -17939,6 +18005,96 @@ dialog.exam-recall-dialog {
 .er-total-row td { background: color-mix(in srgb, var(--accent) 10%, var(--panel)); border-top: 2px solid var(--accent); }
 .er-sol-list { margin: 0; padding-left: 18px; display: grid; gap: 9px; font-size: 13px; line-height: 1.48; }
 .er-empty { padding: 26px 16px; text-align: center; border-radius: 14px; border: 1px dashed var(--line); }
+
+/* Community Synced Courses Directory Filters */
+.comm-dir-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.comm-dir-search {
+  min-width: 210px;
+  max-width: 300px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+/* Tablet Snap -> Adamlite 1-Tap Check Pill */
+.draft-img-ai-btn {
+  align-self: center;
+  background: color-mix(in srgb, var(--accent) 11%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+  color: var(--accent);
+  font-weight: 600;
+  padding: 6px 11px;
+}
+.draft-img-ai-btn:hover {
+  background: color-mix(in srgb, var(--accent) 18%, var(--panel));
+}
+
+/* Runner Provenance & Exam Priority Pills */
+.runner-prov-pill {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  flex-shrink: 0;
+}
+.runner-priority-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10.5px;
+  font-weight: 650;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #d97706 13%, var(--panel));
+  color: #b45309;
+  border: 1px solid color-mix(in srgb, #d97706 32%, transparent);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+:root[data-theme="dark"] .runner-priority-pill {
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+}
+
+/* Touch Numeric Keyboard Helpers (± and . for Norwegian iOS decimal keyboards) */
+.wf-touch-key {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-alt);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+}
+@media (pointer: coarse), (max-width: 720px) {
+  .wf-touch-key {
+    display: inline-flex;
+  }
+  .runner-meta-actions .st-btn,
+  .wf-peek-btn,
+  .wf-choice-btn {
+    min-height: 40px;
+    padding-left: 11px;
+    padding-right: 11px;
+  }
+  .comm-dir-search {
+    width: 100%;
+    max-width: none;
+  }
+}
 
 /* Global Reduced-Motion Accessibility Safety */
 @media (prefers-reduced-motion: reduce) {

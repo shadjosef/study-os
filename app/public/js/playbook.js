@@ -10,12 +10,12 @@ window.StudyPlaybook = (() => {
     {
       badge: 'Core System',
       badgeClass: 'live',
-      title: 'High · Med · Low DLPFC Energy Routing',
-      summary: 'Match task cognitive load to your circadian prefrontal capacity instead of forcing hard derivations when your brain is cooked.',
+      title: 'Deep Focus · Applied · Light Review Routing',
+      summary: 'Match task difficulty to your daily focus energy instead of forcing heavy derivations when your brain is cooked.',
       points: [
-        '<b>High DLPFC (Peak window · Wake +30m to +7h, cap ~4.5h/day):</b> Unseen proofs, multi-step financial statements, coding, and analytical cases while executive control is freshest.',
-        '<b>Med DLPFC (Mid-day · Wake +7h to +11h):</b> Standard single-method calculations, applied scenarios, and speed drills on techniques you already know.',
-        '<b>Low DLPFC (Evening wind-down):</b> Conceptual recall MCQs, definition checks, and spaced-repetition reviews.',
+        '<b>Deep Focus (Peak window · Wake +30m to +7h, cap ~4.5h/day):</b> Unseen proofs, multi-step financial statements, coding, and analytical cases while focus is freshest.',
+        '<b>Applied (Mid-day · Wake +7h to +11h):</b> Standard single-method calculations, applied scenarios, and speed drills on techniques you already know.',
+        '<b>Light Review (Evening wind-down):</b> Conceptual recall MCQs, definition checks, and spaced-repetition reviews.',
       ],
     },
     {
@@ -24,8 +24,8 @@ window.StudyPlaybook = (() => {
       title: '50m / 75m Working Blocks & 1:5 Off-Screen Breaks',
       summary: 'Deep learning happens in uninterrupted blocks followed by real off-screen recovery — not tab-switching every 5 minutes.',
       points: [
-        'Run continuous <b>50m</b> (default) or <b>75m</b> Al-Par blocks so you stay inside flow instead of jumping between tiny sets.',
-        'Take a genuine <b>1:5 off-screen break</b> (walk, water, look outside — no doomscrolling) so prefrontal fatigue actually clears.',
+        'Run continuous <b>50m</b> (default) or <b>75m</b> AI-Par blocks so you stay inside flow instead of jumping between tiny sets.',
+        'Take a genuine <b>1:5 off-screen break</b> (walk, water, look outside — no doomscrolling) so mental fatigue actually clears.',
         'Study-OS Community opens during timed breaks and from 18:00 to 22:30 Oslo time so social features never steal peak study focus.',
       ],
     },
@@ -35,7 +35,7 @@ window.StudyPlaybook = (() => {
       title: 'Habit Anchors: Same Time, Same Place',
       summary: 'Curated habit playbook coming soon — building automaticity so starting your first block costs zero willpower.',
       points: [
-        'Anchor your first High-DLPFC block to the exact same wake-up time and desk setup every study day.',
+        'Anchor your first Deep Focus block to the exact same wake-up time and desk setup every study day.',
         'Use Schedule Studio (TimeEdit + sleep & work hours) to export a repeatable weekly rhythm straight to Google or Apple Calendar.',
         '<i>More notes, research links, and curated study guides will be added here soon.</i>',
       ],
@@ -43,12 +43,12 @@ window.StudyPlaybook = (() => {
     {
       badge: 'Upcoming',
       badgeClass: 'gold',
-      title: 'Active Recall, Al Par & Honest Scoring',
-      summary: 'Set a pace for practice and use Al to check your reasoning.',
+      title: 'Active Recall, AI Par & Honest Scoring',
+      summary: 'Set a pace for practice and use Adamlite to check your reasoning.',
       points: [
         'Attempt every problem cold first before opening a hint or solution — struggle is the signal that builds durable memory.',
-        '<b>UPI rewards High DLPFC (1.22×) and Exam Par (1.08×)</b> while keeping self-graded written weight conservative so your metrics stay honest.',
-        'Use <b>Al</b> for a small nudge or to check your working.',
+        '<b>UPI rewards Deep Focus problems (1.22×) and Exam Par (1.08×)</b> while keeping self-graded written weight conservative so your metrics stay honest.',
+        'Use <b>Adamlite</b> for a small nudge or to check your working.',
       ],
     },
   ];

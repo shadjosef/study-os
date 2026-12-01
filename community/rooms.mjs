@@ -416,12 +416,17 @@ async function roomState(db, code, me, now, canUseCommunity, reply) {
         WHERE room_code = ? AND status IN ('pending', 'accepted')
       `).bind(now, code).run();
     }
-  } else {
-    await db.prepare(`
-      UPDATE study_rooms SET closed_at = ?
-      WHERE code = ? AND starts_at > 0 AND closed_at = 0
-      AND (ends_at <= ? OR NOT EXISTS (SELECT 1 FROM room_members WHERE code = ? AND finished = 0))
-    `).bind(now, code, now, code).run();
+  } else if (room.starts_at > 0 && !room.closed_at) {
+    const shouldClose = room.ends_at <= now || !(await db.prepare(
+      'SELECT 1 AS hit FROM room_members WHERE code = ? AND finished = 0 LIMIT 1'
+    ).bind(code).first());
+    if (shouldClose) {
+      await db.prepare(`
+        UPDATE study_rooms SET closed_at = ?
+        WHERE code = ? AND starts_at > 0 AND closed_at = 0
+        AND (ends_at <= ? OR NOT EXISTS (SELECT 1 FROM room_members WHERE code = ? AND finished = 0))
+      `).bind(now, code, now, code).run();
+    }
   }
 
   const current = await db.prepare('SELECT starts_at, ends_at, closed_at, deck FROM study_rooms WHERE code = ?').bind(code).first();

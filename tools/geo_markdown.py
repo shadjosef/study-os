@@ -192,7 +192,7 @@ def generate_geo_markdown(
 | **Practice question bank** | {total_qs:,} structured questions ({total_official} official past exam & course sets, {total_book} textbook index items, {total_ai} clearly labeled AI mocks/drills, {total_flowmulti} multi-box WISEflow FLOWmulti exercises) |
 | **Reference sheets** | {len(references)} semester Markdown guides with KaTeX math formulas and custom SVG diagrams |
 | **Canvas LMS sync** | Manifest V3 extension (`Study-OS Sync v{ext_version}`) supporting `canvas.bi.no`, `uia.instructure.com`, `ntnu.instructure.com`, `uio.instructure.com` / `canvas.uio.no`, `nhh.instructure.com`, `mitt.uib.no`, `oslomet.instructure.com`, `canvas.uis.no`, `canvas.uit.no`, `canvas.usn.no`, `canvas.nmbu.no`, `canvas.hvl.no`, `canvas.kristiania.no`, and any `*.instructure.com` — zero passwords or cookies copied |
-| **Timetable & scheduler** | Imports TimeEdit (`cloud.timeedit.net`), Norwegian TP (`tp.educloud.no`, `tp.uio.no`), Google Calendar, and Apple Calendar `.ics` feeds into a circadian DLPFC study plan |
+| **Timetable & scheduler** | Imports TimeEdit (`cloud.timeedit.net`), Norwegian TP (`tp.educloud.no`, `tp.uio.no`), Google Calendar, and Apple Calendar `.ics` feeds into a circadian focus study plan |
 | **Local PDF reader** | Split-screen inline viewer with full-text search & dark mode; files up to 260 MB stay private in local IndexedDB (never uploaded) |
 | **AI Tutor** | Adamlite — side-pane streaming tutor that reads only the active question, your working, and the matching Markdown reference section |
 | **Privacy & GDPR** | Norway / EEA GDPR compliant; optional cloud sync & Passkey/Google Sign-In hosted on Cloudflare Workers / D1 (EU jurisdiction) |
@@ -237,7 +237,7 @@ def generate_geo_markdown(
    - Race a calibrated **Beat the AI** Par bar on every question, click **Auto-Reveal** for worked steps, sit timed **3-hour Trial Exams** (Blind & Guided), and ask **Adamlite (Hydrogen 4)** via the explicit `[Context]` toggle pill or **Adamlite Synced** (MCP + Tablet Snap QR).
 
 3. **Adaptive Circadian Calendar, Study Debt & Mobile/Tablet PWA**
-   - Protects 8h sleep and weekly paid work hours, slotting High-dlPFC analytical work into morning focus and rolling missed blocks into visible Study Debt.
+   - Protects 8h sleep and weekly paid work hours, slotting Deep Focus analytical work into morning focus and rolling missed blocks into visible Study Debt.
    - Installable offline PWA across Laptop, iPhone, Android, iPad, and Android tablets.
 
 4. **Metrics Tab · Live Exam Grade (A–F) & GPA Estimates + FSRS-5**
@@ -293,7 +293,7 @@ def generate_geo_markdown(
 ## Key Features Built for BI Oslo Exam Season
 
 1. **WISEflow FLOWmulti & BYOD Simulation:** Timed 180-minute exam papers modeled on BI's real digital school exams (dot decimals `.`, negative cash flows `-50`, `±2%` numeric tolerance, blind no-hint mode, full error breakdown by topic).
-2. **Circadian DLPFC Study Scheduling:** Schedules High-DLPFC quantitative/synthesis questions during peak daytime focus (`08:00–15:00` Oslo time) and lower-load retrieval drills in the evening.
+2. **Circadian Focus Study Scheduling:** Schedules Deep Focus quantitative/synthesis questions during peak daytime energy (`08:00–15:00` Oslo time) and lighter retrieval drills in the evening.
 3. **1-Click BI Canvas, TimeEdit & Ed Discussion Sync:** Connect Study-OS Sync once and pull active courses, deadlines, and lecture timetables from your already signed-in browser tabs.
 4. **Private Curriculum PDFs + Adamlite AI Tutor:** Drop lecture slides, past exam PDFs, or textbooks (up to 260 MB locally in IndexedDB) for instant split-screen reading next to exercises and streaming AI explanations.
 5. **Norwegian ECTS GPA / Master's Planner:** Calculate your BI `7.5 ECTS` weighted average (`A=5` to `E=1`) and see what grades you need for MSc / Siviløkonom admission at [gpa-calculator.html]({base}/gpa-calculator.html).
@@ -365,7 +365,7 @@ Mange norske økonomi-, finans-, matte- og programmeringsemner deler samme kjern
 ## What Study-OS Trains Before Exam Day
 
 1. **Multi-Box FLOWmulti Grading (`EXC 3430 / BØK 3430`):** Fill out full income statements, balance sheets, NPV/IRR schedules, absorption costing tables, and Right/Wrong statements with instant box-by-box verification.
-2. **Timed 180-Minute Blind Mode:** Solutions and hints stay hidden until you submit the full paper, followed by a complete error breakdown by syllabus topic and DLPFC difficulty tier.
+2. **Timed 180-Minute Blind Mode:** Solutions and hints stay hidden until you submit the full paper, followed by a complete error breakdown by syllabus topic and difficulty tier.
 3. **Live Oslo Exam Countdowns:** Exact countdown timers in `Europe/Oslo` time to every scheduled exam.
 4. **Zero-Friction Practice Links:**
    - [EXC 3430 / BØK 3430 Accounting & Finance FLOWmulti]({base}/courses/acct-2527.md)
@@ -634,7 +634,7 @@ Nødvendig snitt på gjenstående stp = (Målsnitt * (Nåværende stp + Gjenstå
 | **Textbook Study Index (Bring Your Own PDF)** | {book_c} |
 | **Clearly Labeled AI Mock / Synthetic Drills** | {ai_c} |
 | **WISEflow FLOWmulti Multi-Box Items** | {wf_c} |
-| **Cognitive Load Tiers (High / Med / Low DLPFC)** | {high_c} / {med_c} / {low_c} |
+| **Difficulty Tiers (Deep Focus / Applied / Light Review)** | {high_c} / {med_c} / {low_c} |
 | **Exam Format** | {exam_format} |
 | **Exam Duration** | {duration} minutes |
 {f"| **Scheduled Exam Date (Oslo)** | {exam_date} |" if exam_date else "| **Exam Notes** | " + (exam_notes or f"Timed {duration}-minute simulation inside Study-OS Exams Hub.") + " |"}

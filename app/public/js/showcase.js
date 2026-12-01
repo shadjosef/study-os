@@ -298,7 +298,7 @@
     const weeklyStudy = Math.max(14, Math.round(42 - hrs * 0.72));
     const peak = Math.max(8, Math.round(weeklyStudy * 0.62));
     const rev = Math.max(4, weeklyStudy - peak);
-    if (peakOut) peakOut.textContent = isNo ? `${peak}t tungt fokus (08:00–15:00)` : `${peak}h Peak High-dlPFC (08:00–15:00)`;
+    if (peakOut) peakOut.textContent = isNo ? `${peak}t tungt fokus (08:00–15:00)` : `${peak}h Peak Deep Focus (08:00–15:00)`;
     if (revOut) revOut.textContent = isNo ? `${rev}t FSRS-repetisjon · 8t søvn låst` : `${rev}h Evening FSRS Review · 8h Sleep Locked`;
   };
   workSlider?.addEventListener('input', updateCalBudget);

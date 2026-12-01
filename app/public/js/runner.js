@@ -1084,7 +1084,25 @@ window.StudyRunner = (() => {
     } catch {}
   }
 
-  async function compressImageBlobToRecord(blob, qid, fileName = '') {
+  async function compressImageBlobToRecord(blob, qid, fileName = '', { autoCrop = false, preProcessed = false } = {}) {
+    if (autoCrop && !preProcessed && window.StudyPadSnap?.processHandwritingImage) {
+      try {
+        const processed = await window.StudyPadSnap.processHandwritingImage(blob, { autoCrop: true, maxEdge: 1400, quality: 0.85 });
+        const id = `dimg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+        return {
+          id,
+          qid: String(qid || ''),
+          name: String(fileName || `paper-work-${new Date().toISOString().slice(11, 19).replace(/:/g, '')}.jpg`).slice(0, 80),
+          mime: 'image/jpeg',
+          width: processed.width,
+          height: processed.height,
+          bytes: processed.bytes,
+          cropped: Boolean(processed.cropped),
+          addedAt: new Date().toISOString(),
+          dataUrl: processed.dataUrl,
+        };
+      } catch {}
+    }
     const dataUrlRaw = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result || ''));
@@ -1097,23 +1115,26 @@ window.StudyRunner = (() => {
       el.onerror = () => reject(new Error('Unsupported image format'));
       el.src = dataUrlRaw;
     });
-    const MAX_DIM = 1600;
     let w = img.naturalWidth || img.width || 1;
     let h = img.naturalHeight || img.height || 1;
-    if (w > MAX_DIM || h > MAX_DIM) {
-      const scale = Math.min(MAX_DIM / w, MAX_DIM / h);
-      w = Math.max(1, Math.round(w * scale));
-      h = Math.max(1, Math.round(h * scale));
+    let dataUrl = dataUrlRaw;
+    let mime = 'image/jpeg';
+    if (!preProcessed || !/^data:image\/jpeg;base64,/i.test(dataUrlRaw)) {
+      const MAX_DIM = 1600;
+      if (w > MAX_DIM || h > MAX_DIM) {
+        const scale = Math.min(MAX_DIM / w, MAX_DIM / h);
+        w = Math.max(1, Math.round(w * scale));
+        h = Math.max(1, Math.round(h * scale));
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      dataUrl = canvas.toDataURL(mime, 0.84);
     }
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, w, h);
-    ctx.drawImage(img, 0, 0, w, h);
-    const mime = 'image/jpeg';
-    const dataUrl = canvas.toDataURL(mime, 0.84);
     const approxBytes = Math.round((dataUrl.length * 3) / 4);
     const id = `dimg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
     return {
@@ -1124,6 +1145,7 @@ window.StudyRunner = (() => {
       width: w,
       height: h,
       bytes: approxBytes,
+      cropped: false,
       addedAt: new Date().toISOString(),
       dataUrl,
     };
@@ -2180,9 +2202,6 @@ window.StudyRunner = (() => {
               Drop / Choose PDF Book
               <input type="file" accept=".pdf,application/pdf" hidden data-local-pdf-input data-course-id="${esc(q.courseId)}" data-source-id="${esc(b.sourceId)}" data-source-kind="book" data-source-title="${esc(b.title)}" data-source-page="${esc(b.page || 1)}">
             </label>
-            ${window.StudyMembers?.enabled && !window.StudyMembers.isUnlocked()
-              ? '<button type="button" class="ghost-btn source-gate-upload-btn" data-open-member-unlock>Enter class code</button>'
-              : ''}
           </div>
         </div>`;
       }
@@ -2707,6 +2726,7 @@ window.StudyRunner = (() => {
             } else {
               controlHtml = `
                 <div class="wf-num-wrap">
+                  ${st.revealed ? '' : `<button type="button" class="wf-touch-key" data-wf-sign-for="${esc(f.id)}" title="Toggle negative sign (−)" aria-label="Toggle negative sign">±</button>`}
                   <input
                     type="text"
                     inputmode="decimal"
@@ -2716,6 +2736,7 @@ window.StudyRunner = (() => {
                      placeholder="0"
                      ${st.revealed ? 'readonly' : ''}
                    >
+                   ${st.revealed ? '' : `<button type="button" class="wf-touch-key" data-wf-dot-for="${esc(f.id)}" title="Insert decimal dot (.)" aria-label="Insert decimal dot">.</button>`}
                    ${f.unit ? `<span class="wf-unit">${esc(f.unit)}</span>` : ''}
                  </div>
                `;
@@ -3337,7 +3358,10 @@ window.StudyRunner = (() => {
           <button type="button" class="draft-img-del" data-dimg-del="${esc(im.id)}" aria-label="Remove image" title="Remove image">×</button>
         </div>`;
       }).join('');
-      return `<div class="draft-images-strip" id="draft-images-strip" ${imgs.length ? '' : 'hidden'}>${thumbsHtml}</div>`;
+      const aiCheckBtn = imgs.length && !isBlindUnfinished
+        ? `<button type="button" class="mini-tool-btn draft-img-ai-btn" id="btn-ask-adamlite-work" title="Send your handwritten working to Adamlite (Gemini 4 Hydrogen) for step-by-step feedback">Ask Adamlite to check →</button>`
+        : '';
+      return `<div class="draft-images-strip" id="draft-images-strip" ${imgs.length ? '' : 'hidden'}>${thumbsHtml}${aiCheckBtn}</div>`;
     };
 
     const padSnapBtnHtml = padSnapState === 'ready'
@@ -3348,30 +3372,30 @@ window.StudyRunner = (() => {
       : '';
     const ipadSess = window.StudyPadSnap?.getActiveSession?.() || null;
     const ipadBtnLabel = ipadSess
-      ? `● iPad paired (${ipadSess.code.slice(0, 3)}-${ipadSess.code.slice(3)})`
-      : 'iPad / Goodnotes';
+      ? `● Tablet paired (${ipadSess.code.slice(0, 3)}-${ipadSess.code.slice(3)})`
+      : 'Tablet / Phone QR';
     const ipadPairBtnHtml = window.StudyPadSnap
-      ? `<button type="button" class="mini-tool-btn ipad-pair-btn${ipadSess ? ' is-live' : ''}" id="btn-ipad-pair" title="Pair your iPad (Goodnotes / Notability / Apple Notes) or phone via QR code">${ipadBtnLabel}</button>`
+      ? `<button type="button" class="mini-tool-btn ipad-pair-btn${ipadSess ? ' is-live' : ''}" id="btn-ipad-pair" title="Pair any iPad (Goodnotes / Notability), Android tablet (StarNote / Notein), or phone via QR code">${ipadBtnLabel}</button>`
       : '';
-    const pasteDraftBtnHtml = `<button type="button" class="mini-tool-btn paste-draft-btn" id="btn-paste-draft-img" title="1-tap paste copied StarNote / Goodnotes / Focus Pen screenshot (auto-crops margins)">📋 Paste</button>`;
+    const pasteDraftBtnHtml = `<button type="button" class="mini-tool-btn paste-draft-btn" id="btn-paste-draft-img" title="1-tap paste copied Goodnotes / StarNote / screenshot (auto-crops margins)">📋 Paste</button>`;
     const ipadPairPanelHtml = (ipadPairOpen && window.StudyPadSnap)
       ? (ipadSess
           ? `<div class="ipad-pair-box" id="ipad-pair-box">
               <div class="ipad-pair-qr">${window.StudyPadSnap.renderQrSvg(ipadSess.pairUrl, 146)}</div>
               <div class="ipad-pair-copy">
                 <div class="ipad-pair-head">
-                  <strong>iPad &amp; Goodnotes Snap</strong>
+                  <strong>Tablet &amp; Phone Snap (Goodnotes · StarNote · Paper)</strong>
                   <span class="badge live">● Live · ${esc(ipadSess.code.slice(0, 3))}-${esc(ipadSess.code.slice(3))}</span>
                 </div>
                 <p class="muted" style="margin:4px 0 8px;font-size:12.5px;line-height:1.45">
-                  Scan once with your iPad camera to open <b>Study-OS Snap</b> (great in Slide Over next to Goodnotes). Lasso → Copy or drag straight in — auto-crops margins and lands on whichever exercise is open here.
+                  Scan once with your iPad, Android tablet, or phone camera to open <b>Study-OS Snap</b>. In Goodnotes, use <b>Lasso → Take Screenshot → Copy</b> (or drag in Slide Over); in StarNote/Notein, copy a screenshot or pick a photo — auto-crops margins and lands right on your open exercise &amp; Adamlite.
                 </p>
                 <div class="row-actions" style="gap:6px;flex-wrap:wrap">
                   <button type="button" class="mini-tool-btn" id="btn-ipad-copy-url">Copy link</button>
                   <button type="button" class="mini-tool-btn" id="btn-ipad-disconnect">Disconnect</button>
                   <button type="button" class="mini-tool-btn" id="btn-ipad-hide">Hide QR</button>
                 </div>
-                <small class="muted" style="display:block;margin-top:6px;font-size:11.5px">Mac + iPad on same Apple ID? You can also just Copy in Goodnotes and press <kbd>⌘V</kbd> here.</small>
+                <small class="muted" style="display:block;margin-top:6px;font-size:11.5px">Mac + iPad on the same Apple ID? In Goodnotes use <b>Lasso → Take Screenshot → Copy</b>, then press <kbd>⌘V</kbd> directly here.</small>
               </div>
             </div>`
           : `<div class="ipad-pair-box" id="ipad-pair-box"><span class="muted" style="font-size:13px">Generating secure QR pairing session…</span></div>`)
@@ -3436,17 +3460,19 @@ window.StudyRunner = (() => {
             </div>`;
           })
           .join('') +
-        `</div>`;
+        `</div>` +
+        ((st.draftImages?.length || ipadSess) ? renderDraftThumbsHtml(st) : '');
     } else if (hasWf) {
       const autoSaveLabel = document.documentElement.dataset.studyMode === 'web'
         ? 'Auto-saved in browser'
         : 'Auto-saved to OneDrive';
       const wfSheetHtml = renderWiseflowWorksheet(q, st, isBlindUnfinished);
+      const wfNotesOpen = ipadPairOpen || (Array.isArray(st.draftImages) && st.draftImages.length > 0) || Boolean(String(st.draft || '').trim());
       workspaceHtml = `
         ${wfSheetHtml}
-        <details style="margin:10px 0">
+        <details style="margin:10px 0"${wfNotesOpen ? ' open' : ''}>
           <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:var(--muted)">
-            Working Notes (optional, auto-saved)
+            Working Notes &amp; Tablet Snap${st.draftImages?.length ? ` (${st.draftImages.length} img${st.draftImages.length === 1 ? '' : 's'})` : ' (optional, auto-saved)'}
           </summary>
           <div style="margin-top:8px" class="draft-drop-zone" id="draft-drop-zone">
             <textarea id="inp-written-draft" style="min-height:90px" placeholder="Intermediate workings, T-accounts, or notes (paste ⌘V images of paper work)…">${esc(
@@ -3502,8 +3528,8 @@ window.StudyRunner = (() => {
             </details>
           </div>
 
-          <details class="coding-scratchpad-details">
-            <summary>Quick scratchpad / notes (optional)</summary>
+          <details class="coding-scratchpad-details"${(ipadPairOpen || (Array.isArray(st.draftImages) && st.draftImages.length > 0) || Boolean(String(st.draft || '').trim())) ? ' open' : ''}>
+            <summary>Quick scratchpad / notes${st.draftImages?.length ? ` (${st.draftImages.length} img${st.draftImages.length === 1 ? '' : 's'})` : ' (optional)'}</summary>
             <div style="margin-top:8px" class="draft-drop-zone" id="draft-drop-zone">
               <textarea id="inp-written-draft" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;min-height:105px" placeholder="# Optional notes, pasted code, or screenshots (⌘V)...">${esc(st.draft)}</textarea>
               ${renderDraftMediaBlock(st, autoSaveLabel)}
@@ -3552,7 +3578,9 @@ window.StudyRunner = (() => {
             </div>
             <div class="wf-input-col">
               <div class="wf-num-wrap">
+                ${st.revealed ? '' : '<button type="button" class="wf-touch-key" data-num-sign-btn title="Toggle negative sign (−)" aria-label="Toggle negative sign">±</button>'}
                 <input type="text" inputmode="decimal" autocomplete="off" id="inp-numeric-ans" value="${esc(st.numericInput)}" placeholder="Enter number" ${st.revealed ? 'readonly' : ''}>
+                ${st.revealed ? '' : '<button type="button" class="wf-touch-key" data-num-dot-btn title="Insert decimal dot (.)" aria-label="Insert decimal dot">.</button>'}
               </div>
               ${canLiveNumCheck ? `<button type="button" class="wf-check-btn ${numLive?.status === 'pass' ? 'is-pass' : ''}" id="btn-check-numeric" title="Verify your numeric answer without revealing the solution (Enter)" ${numHasVal ? '' : 'disabled'}>${numLive?.status === 'pass' ? '✓' : 'Check'}</button>` : ''}
             </div>
@@ -3822,9 +3850,9 @@ window.StudyRunner = (() => {
 
     const swapPlaylistItemHtml =
       !isBlindUnfinished && activeRun.mode === 'practice'
-        ? `<button type="button" class="runner-menu-item" id="btn-swap-playlist-item" title="Switch to another related exercise playlist at the same DLPFC">
+        ? `<button type="button" class="runner-menu-item" id="btn-swap-playlist-item" title="Switch to another related exercise playlist at the same difficulty tier">
              <span>↻ Swap Playlist</span>
-             <small>Same DLPFC</small>
+             <small>Same Tier</small>
            </button>`
         : '';
 
@@ -3860,17 +3888,18 @@ window.StudyRunner = (() => {
            </div>
          </div>`;
 
-    const customTask = window.StudyProvenance?.describe(q, activeRun.bank).synthetic
-      ? `<span class="runner-custom-task" role="img" aria-label="Custom practice task" title="Custom practice task">
-           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-             <path d="m9 4 3 3m-8 4 1-3 6.2-6.2a1 1 0 0 1 1.4 0l1.6 1.6a1 1 0 0 1 0 1.4L8 11l-4 1Zm-1 2h10"/>
-           </svg>
-         </span>`
+    const provInfo = window.StudyProvenance?.describe?.(q, activeRun.bank) || null;
+    const provChipHtml = provInfo
+      ? `<span class="prov-badge ${esc(provInfo.badgeClass || '')} runner-prov-pill" title="${esc(provInfo.tooltip || provInfo.label)}">${esc(provInfo.shortLabel || provInfo.label)}</span>`
+      : '';
+    const examPriorityChipHtml = (provInfo?.category === 'past_exam' || provInfo?.category === 'tutoring')
+      ? '<span class="runner-priority-pill" title="High exam priority official material">★ Exam Priority</span>'
       : '';
     const statusBarHtml = `
       <div class="runner-card-meta-bar">
         <div class="runner-meta-crumb" ${questionCollection ? `title="${esc(examLabel(questionCollection.title))}"` : ''}>
-          ${customTask}
+          ${provChipHtml}
+          ${examPriorityChipHtml}
           <span class="runner-topic-label">${esc(questionTopic?.title || 'Topic ' + q.topicId)}</span>
         </div>
         <div class="runner-meta-actions" role="group" aria-label="Question actions">
@@ -4663,7 +4692,9 @@ window.StudyRunner = (() => {
       el.addEventListener('click', async () => {
         if (st.revealed) return;
         st.choice = Number(el.dataset.mcqIdx);
-        window.StudyApp.saveDraft(q.id, { choice: st.choice, activeElapsedSec: itemActiveSec(st), profile: activeRun.profile });
+        if (!activeRun.freshExamSit) {
+          window.StudyApp.saveDraft(q.id, { choice: st.choice, activeElapsedSec: itemActiveSec(st), profile: activeRun.profile });
+        }
         if (!isBlindUnfinished && isInstantMcqEnabled()) {
           await runMcqCheckNow();
           return;
@@ -4838,11 +4869,13 @@ window.StudyRunner = (() => {
           const curJump = document.querySelector(`#runner-jump-grid [data-jump-idx="${activeRun.index}"]`);
           if (curJump) curJump.classList.add('answered');
         }
-        window.StudyApp.debouncedSaveDraft(q.id, {
-          wiseflowAnswers: st.wiseflow,
-          activeElapsedSec: itemActiveSec(st),
-          profile: activeRun.profile,
-        });
+        if (!activeRun.freshExamSit) {
+          window.StudyApp.debouncedSaveDraft(q.id, {
+            wiseflowAnswers: st.wiseflow,
+            activeElapsedSec: itemActiveSec(st),
+            profile: activeRun.profile,
+          });
+        }
       });
     });
 
@@ -4874,11 +4907,13 @@ window.StudyRunner = (() => {
           updateWfRowInPlace(fid);
           scheduleWfAuto(inp.value);
         }
-        window.StudyApp.debouncedSaveDraft(q.id, {
-          wiseflowAnswers: st.wiseflow,
-          activeElapsedSec: itemActiveSec(st),
-          profile: activeRun.profile,
-        });
+        if (!activeRun.freshExamSit) {
+          window.StudyApp.debouncedSaveDraft(q.id, {
+            wiseflowAnswers: st.wiseflow,
+            activeElapsedSec: itemActiveSec(st),
+            profile: activeRun.profile,
+          });
+        }
       });
       inp.addEventListener('blur', () => {
         const prevT = wfAutoCheckTimers.get(fid);
@@ -4967,43 +5002,52 @@ window.StudyRunner = (() => {
       });
     }
 
-    // Written / Coding draft + Clipboard Image Paste / Drop / Picker
+    // Written / Coding / MCQ Tablet Snap + Clipboard Image Paste / Drop / Picker
     const draftEl = document.getElementById('inp-written-draft');
     const dropZone = document.getElementById('draft-drop-zone');
-    const attachImageBlobs = async (blobs) => {
+    const attachImageBlobs = async (blobs, { autoCrop = true, preProcessed = false, toastMsg = '' } = {}) => {
       const files = Array.from(blobs || []).filter((f) => f && /^image\//i.test(f.type || ''));
       if (!files.length) return;
       if (!Array.isArray(st.draftImages)) st.draftImages = [];
       let added = 0;
       let totalKb = 0;
+      let anyCropped = false;
       for (const file of files) {
         if (st.draftImages.length >= MAX_DRAFT_IMAGES) {
           toast(`Max ${MAX_DRAFT_IMAGES} images per question.`);
           break;
         }
         try {
-          const rec = await compressImageBlobToRecord(file, q.id, file.name || '');
+          const rec = await compressImageBlobToRecord(file, q.id, file.name || '', { autoCrop, preProcessed });
           await saveDraftImageRecord(rec);
           const { dataUrl: _drop, ...metaOnly } = rec;
           st.draftImages.push(metaOnly);
           added++;
           totalKb += Math.max(1, Math.round(rec.bytes / 1024));
+          if (rec.cropped) anyCropped = true;
         } catch (err) {
           toast(err?.message || 'Could not attach image.');
         }
       }
       if (added > 0) {
-        window.StudyApp.debouncedSaveDraft(q.id, {
-          draft: st.draft,
-          draftImages: st.draftImages,
-          activeElapsedSec: itemActiveSec(st),
-          profile: activeRun.profile,
-        });
-        toast(`📎 Attached ${added} image${added === 1 ? '' : 's'} (${totalKb} KB) — saved locally`);
+        if (!activeRun.freshExamSit) {
+          window.StudyApp.debouncedSaveDraft(q.id, {
+            draft: st.draft,
+            draftImages: st.draftImages,
+            activeElapsedSec: itemActiveSec(st),
+            profile: activeRun.profile,
+          });
+        }
+        toast(
+          toastMsg
+            || (anyCropped
+              ? `Attached & auto-cropped ${added} image${added === 1 ? '' : 's'} (${totalKb} KB) — ready for Adamlite`
+              : `Attached ${added} image${added === 1 ? '' : 's'} (${totalKb} KB) — saved locally`)
+        );
         renderRunner();
       }
     };
-    activeRun._attachImageBlobs = draftEl ? attachImageBlobs : null;
+    activeRun._attachImageBlobs = attachImageBlobs;
 
     if (draftEl) {
       const updateWords = () => {
@@ -5018,12 +5062,14 @@ window.StudyRunner = (() => {
       draftEl.addEventListener('input', () => {
         st.draft = draftEl.value;
         updateWords();
-        window.StudyApp.debouncedSaveDraft(q.id, {
-          draft: st.draft,
-          draftImages: st.draftImages || [],
-          activeElapsedSec: itemActiveSec(st),
-          profile: activeRun.profile,
-        });
+        if (!activeRun.freshExamSit) {
+          window.StudyApp.debouncedSaveDraft(q.id, {
+            draft: st.draft,
+            draftImages: st.draftImages || [],
+            activeElapsedSec: itemActiveSec(st),
+            profile: activeRun.profile,
+          });
+        }
       });
       draftEl.addEventListener('paste', (ev) => {
         const items = Array.from(ev.clipboardData?.items || []);
@@ -5062,7 +5108,7 @@ window.StudyRunner = (() => {
       ev.target.value = '';
     });
 
-    // Sync active exercise title to paired iPad (/snap.html) & auto-attach incoming Goodnotes snaps!
+    // Sync active exercise title to paired tablet/phone (/snap.html) & auto-attach incoming snaps!
     if (window.StudyPadSnap?.getActiveSession?.()) {
       window.StudyPadSnap.updateContext({
         activeTitle: String(q.title || q.id || ''),
@@ -5072,9 +5118,12 @@ window.StudyRunner = (() => {
         if (!snap?.dataUrl || !activeRun?._attachImageBlobs) return;
         try {
           ipadPairOpen = false;
-          const file = await dataUrlToFile(snap.dataUrl, snap.name || 'ipad-goodnotes.jpg');
-          await activeRun._attachImageBlobs([file]);
-          toast('Snapped from iPad / Goodnotes — saved to this exercise');
+          const file = await dataUrlToFile(snap.dataUrl, snap.name || 'tablet-snap.jpg');
+          await activeRun._attachImageBlobs([file], {
+            preProcessed: true,
+            autoCrop: false,
+            toastMsg: 'Snapped from tablet — saved to this exercise (ready for Adamlite)',
+          });
         } catch {}
       });
     }
@@ -5153,8 +5202,11 @@ window.StudyRunner = (() => {
           const file = processed
             ? await dataUrlToFile(processed.dataUrl, pdfName.replace(/\.pdf$/i, '') + '.jpg')
             : new File([rawBlob], pdfName.replace(/\.pdf$/i, '') + '.jpg', { type: 'image/jpeg' });
-          await attachImageBlobs([file]);
-          toast(`Snapped latest page from ${pdfName}`);
+          await attachImageBlobs([file], {
+            preProcessed: Boolean(processed),
+            autoCrop: !processed,
+            toastMsg: `Snapped latest page from ${pdfName}`,
+          });
         } catch (err) {
           toast(err?.message || 'Could not capture Goodnotes backup PDF.');
         } finally {
@@ -5192,17 +5244,8 @@ window.StudyRunner = (() => {
             return;
           }
           const shortQid = String(q.id || 'work').replace(/^[^:]+:/, '').replace(/[^a-zA-Z0-9._-]+/g, '_');
-          let file;
-          let cropped = false;
-          if (window.StudyPadSnap?.processHandwritingImage) {
-            const processed = await window.StudyPadSnap.processHandwritingImage(imgBlob, { autoCrop: true, maxEdge: 1200, quality: 0.86 });
-            cropped = Boolean(processed?.cropped);
-            file = await dataUrlToFile(processed.dataUrl, `clipboard-${shortQid}.jpg`);
-          } else {
-            file = new File([imgBlob], `clipboard-${shortQid}.png`, { type: imgBlob.type || 'image/png' });
-          }
-          await attachImageBlobs([file]);
-          if (cropped) toast('Pasted & auto-cropped handwritten work — saved to this exercise');
+          const file = new File([imgBlob], `clipboard-${shortQid}.png`, { type: imgBlob.type || 'image/png' });
+          await attachImageBlobs([file], { autoCrop: true, preProcessed: false });
         } catch (err) {
           const name = String(err?.name || '');
           toast(
@@ -5240,8 +5283,11 @@ window.StudyRunner = (() => {
           const appSlug = String(data.app || 'pad').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 20) || 'pad';
           const shortQid = String(q.id || 'work').replace(/^[^:]+:/, '').replace(/[^a-zA-Z0-9._-]+/g, '_');
           const file = await dataUrlToFile(data.dataUrl, `${appSlug}-${shortQid}.jpg`);
-          await attachImageBlobs([file]);
-          toast(`Snapped from ${data.app || 'Tablet'} — saved to this exercise`);
+          await attachImageBlobs([file], {
+            preProcessed: true,
+            autoCrop: false,
+            toastMsg: `Snapped from ${data.app || 'Tablet'} — saved to this exercise`,
+          });
         } catch {
           toast('Could not reach local Desktop server for Pad Snap.');
         } finally {
@@ -5269,6 +5315,13 @@ window.StudyRunner = (() => {
         if (url) openDraftImageLightbox(url, meta ? `${meta.name} (${meta.width}×${meta.height})` : 'Paper working');
       });
     });
+    document.getElementById('btn-ask-adamlite-work')?.addEventListener('click', () => {
+      window.StudyAiTutor?.askAction?.(
+        'check',
+        'Check my attached handwritten working step by step against this problem. Confirm what is right and pinpoint the first slip if any.',
+        'Check my handwritten working'
+      );
+    });
     document.querySelectorAll('[data-dimg-del]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.dimgDel;
@@ -5285,6 +5338,38 @@ window.StudyRunner = (() => {
     });
 
     const numEl = document.getElementById('inp-numeric-ans');
+    // Mobile touch helpers (± negative sign & . decimal dot for Norwegian iOS decimal keyboards)
+    const toggleSignOnInput = (inpEl) => {
+      if (!inpEl || inpEl.readOnly) return;
+      const cur = String(inpEl.value || '');
+      inpEl.value = cur.startsWith('-') ? cur.slice(1) : `-${cur}`;
+      inpEl.dispatchEvent(new Event('input', { bubbles: true }));
+      inpEl.focus({ preventScroll: true });
+    };
+    const insertDotOnInput = (inpEl) => {
+      if (!inpEl || inpEl.readOnly) return;
+      const cur = String(inpEl.value || '');
+      if (!cur.includes('.')) {
+        inpEl.value = cur ? `${cur}.` : '0.';
+        inpEl.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      inpEl.focus({ preventScroll: true });
+    };
+    document.querySelectorAll('[data-wf-sign-for]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const inpEl = document.querySelector(`[data-wf-num-id="${CSS.escape(btn.dataset.wfSignFor || '')}"]`);
+        toggleSignOnInput(inpEl);
+      });
+    });
+    document.querySelectorAll('[data-wf-dot-for]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const inpEl = document.querySelector(`[data-wf-num-id="${CSS.escape(btn.dataset.wfDotFor || '')}"]`);
+        insertDotOnInput(inpEl);
+      });
+    });
+    document.querySelector('[data-num-sign-btn]')?.addEventListener('click', () => toggleSignOnInput(numEl));
+    document.querySelector('[data-num-dot-btn]')?.addEventListener('click', () => insertDotOnInput(numEl));
+
     if (numEl) {
       const canLiveNum = Boolean(q.numericCheck && activeRun.mode === 'practice' && !isBlindUnfinished && !st.revealed);
       const numSpec = q.numericCheck
@@ -6206,10 +6291,25 @@ window.StudyRunner = (() => {
       const breakPart = ps.breaksCount > 0
         ? ` · ${ps.breaksCount} break${ps.breaksCount === 1 ? '' : 's'}${ps.breakSec >= 60 ? ` (${Math.round(ps.breakSec / 60)}m)` : ''}`
         : '';
+      const prevExamKey = activeRun.courseMeta?.courseId && activeRun.collectionId
+        ? `${activeRun.courseMeta.courseId}:${activeRun.collectionId}`
+        : '';
+      const prevExamRec = prevExamKey ? window.StudyApp?.getExamResultsMap?.()?.[prevExamKey] : null;
+      const prevBestPct = prevExamRec && Number(prevExamRec.completedAttempts || 0) > 0 && Number.isFinite(Number(prevExamRec.bestPct))
+        ? Math.round(Number(prevExamRec.bestPct))
+        : null;
+      const prevBestGrade = prevBestPct != null ? fallbackGradeFromPct(prevBestPct) : null;
       const rawPart = totalAidPen >= 0.05 ? ` (raw ${Math.round(ps.rawPct ?? ps.pct)}%, -${totalAidPen.toFixed(1)} aid adj)` : '';
-      const targetMsg = g.letter === 'A'
+      let targetMsg = g.letter === 'A'
         ? (isClean ? 'Clean Target A achieved! Locked onto your Exams board.' : 'Target A achieved (aided) — retake closed-book with 0 aids for a Clean A!')
         : `+${g.toA}% to hit BI Grade A (85%) — review your weak questions and beat this score.`;
+      if (prevBestPct != null && prevBestGrade) {
+        if (Math.round(ps.pct) > prevBestPct) {
+          targetMsg = `New personal best! Up from ${prevBestGrade.letter} (${prevBestPct}%) — all prior attempts stay saved in History.`;
+        } else {
+          targetMsg = `Personal best safely preserved: ${prevBestGrade.letter === 'A' ? '★ ' : ''}Grade ${prevBestGrade.letter} (${prevBestPct}%). This retake is saved in Attempt History without lowering your progress.`;
+        }
+      }
       examGradeHtml = `
         <div class="exam-result-grade-banner ${g.cls}">
           <div class="exam-result-medal ${g.cls}"><span>${star}${g.letter}</span></div>
@@ -6298,6 +6398,7 @@ window.StudyRunner = (() => {
     const returnTo = activeRun?.returnTo || null;
     clearWfAutoCheckTimers();
     clearInterval(tickInterval);
+    window.StudyPadSnap?.stopPolling?.();
     closeFloatingParBar();
     activeRun = null;
     clearPersistedRun();
@@ -6516,12 +6617,17 @@ window.StudyRunner = (() => {
     renderRunner();
   }
 
+  let stickyOffsetRaf = 0;
   function syncRunnerStickyOffset() {
-    const runnerHeader = document.getElementById('runner-header');
-    if (!runnerHeader || runnerHeader.hidden) return;
-    const h = runnerHeader.offsetHeight || 72;
-    const topGap = window.innerWidth >= 721 ? 16 : 6;
-    document.body.style.setProperty('--runner-sticky-top', `${h + topGap}px`);
+    if (stickyOffsetRaf) return;
+    stickyOffsetRaf = requestAnimationFrame(() => {
+      stickyOffsetRaf = 0;
+      const runnerHeader = document.getElementById('runner-header');
+      if (!runnerHeader || runnerHeader.hidden) return;
+      const h = runnerHeader.offsetHeight || 72;
+      const topGap = window.innerWidth >= 721 ? 16 : 6;
+      document.body.style.setProperty('--runner-sticky-top', `${h + topGap}px`);
+    });
   }
 
   function currentRunShareSpec() {

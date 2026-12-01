@@ -167,11 +167,11 @@ export async function handleTelemetry({ request, db, env, now, data, headers }) 
   const ua = request.headers.get('User-Agent') || '';
   if (!ua || BOT_UA_RE.test(ua)) return noContent();
 
-  // Soft rate-limit to prevent abuse without ever blocking real study bursts.
+  // Soft per-browser rate-limit (keyed by IP + UA slice so campus Wi-Fi NAT never drops real students).
   const ip = request.headers.get('CF-Connecting-IP') || '';
-  if (ip && env?.AUTH_RATE_LIMIT) {
+  if (ip && env?.TELEMETRY_RATE_LIMIT) {
     try {
-      const { success } = await env.AUTH_RATE_LIMIT.limit({ key: `telemetry:${ip}` });
+      const { success } = await env.TELEMETRY_RATE_LIMIT.limit({ key: `telemetry:${ip}:${ua.slice(0, 48)}` });
       if (!success) return noContent();
     } catch {}
   }
@@ -224,7 +224,7 @@ export async function handleTelemetry({ request, db, env, now, data, headers }) 
 
   try {
     const visitorHash = await computeDailyVisitorHash(db, dayOslo, ip, ua);
-    await db.prepare(`
+    const visitorStmt = db.prepare(`
       INSERT INTO web_daily_visitors(
         day_oslo, visitor_hash, country, device, auth_state, first_path, referrer_host,
         first_seen_at, last_seen_at, events, has_run, has_attempt, has_auth_open, has_signup,
@@ -245,28 +245,32 @@ export async function handleTelemetry({ request, db, env, now, data, headers }) 
       dayOslo, visitorHash, country, device, authState, firstPath, referrerHost,
       now, now, Math.max(nonActiveEvents, activeSecDelta > 0 ? 1 : 0),
       hasRun, hasAttempt, hasAuthOpen, hasSignup, activeSecDelta, hasNotes
-    ).run();
+    );
 
-    // Coalesce identical (event, dim) pairs inside the batch before upserting.
+    // Coalesce identical (event, dim) pairs inside the batch before upserting in one D1 batch round-trip.
     const counts = new Map();
     for (const c of cleaned) {
       const k = `${c.event}\0${c.dim}`;
       counts.set(k, (counts.get(k) || 0) + c.val);
     }
-    const writes = [];
+    const stmts = [visitorStmt];
     for (const [k, delta] of counts.entries()) {
       const [ev, dim] = k.split('\0');
-      writes.push(
+      stmts.push(
         db.prepare(`
           INSERT INTO web_daily_events(day_oslo, event, dim, auth_state, count, last_seen_at)
           VALUES (?, ?, ?, ?, ?, ?)
           ON CONFLICT(day_oslo, event, dim, auth_state) DO UPDATE SET
             count = web_daily_events.count + excluded.count,
             last_seen_at = excluded.last_seen_at
-        `).bind(dayOslo, ev, dim, authState, delta, now).run()
+        `).bind(dayOslo, ev, dim, authState, delta, now)
       );
     }
-    await Promise.all(writes);
+    if (typeof db.batch === 'function') {
+      await db.batch(stmts);
+    } else {
+      await Promise.all(stmts.map((s) => s.run()));
+    }
   } catch {
     // Telemetry must never surface errors or break client UX (e.g., before migration runs).
   }

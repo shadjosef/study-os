@@ -3,7 +3,7 @@
 window.StudyLayout = (() => {
   const { esc, workClock } = window.StudyUI;
   const key = 'study-os-layout-v2';
-  const standard = { title: 'DLPFC Focus (Default)', dlpfc: true, budget: true, performance: true, screen: true };
+  const standard = { title: 'Focus Tiers (Default)', dlpfc: true, budget: true, performance: true, screen: true };
   const simple = { title: 'Simple Labels (Easy/Med/Hard)', dlpfc: false, budget: false, performance: true, screen: true };
   const fields = ['dlpfc', 'budget', 'performance', 'screen'];
   const dialog = document.getElementById('layout-dialog');
@@ -16,7 +16,8 @@ window.StudyLayout = (() => {
   let returnToBreak = false;
 
   function clean(preset) {
-    const title = typeof preset?.title === 'string' ? preset.title.trim() : '';
+    let title = typeof preset?.title === 'string' ? preset.title.trim() : '';
+    if (title === 'DLPFC Focus (Default)') title = standard.title;
     if (!title || title.length > 48 || fields.some((field) => typeof preset[field] !== 'boolean')) {
       throw new Error('Enter a valid layout preset.');
     }
@@ -84,7 +85,7 @@ window.StudyLayout = (() => {
   }
 
   function label(tier) {
-    return (active.dlpfc ? ['Low DLPFC', 'Med DLPFC', 'High DLPFC'] : ['Easy', 'Medium', 'Hard'])[tier - 1] || (active.dlpfc ? 'Med DLPFC' : 'Medium');
+    return (active.dlpfc ? ['Light Review', 'Applied', 'Deep Focus'] : ['Easy', 'Medium', 'Hard'])[tier - 1] || (active.dlpfc ? 'Applied' : 'Medium');
   }
 
   function isDlpfc() {

@@ -444,8 +444,14 @@ window.StudyApp = (() => {
           && (incBest > curBest + 0.04 || (Math.abs(incBest - curBest) <= 0.04 && (incAids ?? 9999) < (curAids ?? 9999)));
         const best = incWinsBest ? v : cur;
         const bestPctVal = Math.max(curBest, incBest);
+        const bestGradedCount = Math.max(
+          Number(cur.bestGradedCount || cur.gradedCount || 0),
+          Number(v.bestGradedCount || v.gradedCount || 0)
+        );
         out[k] = {
           ...latest,
+          gradedCount: bestGradedCount || latest.gradedCount,
+          bestGradedCount,
           bestPct: bestPctVal,
           bestRawPct: best.bestRawPct ?? latest.bestRawPct ?? bestPctVal,
           bestGrade: (gradeFromPct(bestPctVal)?.letter) || best.bestGrade || latest.lastGrade,
@@ -507,15 +513,18 @@ window.StudyApp = (() => {
 
     const saveInto = (map) => {
       const prev = isRecord(map[key]) ? map[key] : null;
+      const prevCompleted = inferCompletedAttempts(prev);
       const prevBest = prev ? Number(prev.bestPct ?? prev.lastPct ?? -1) : -1;
       const prevBestAids = prev ? countExamAidUnits(prev.bestHintsUsed, prev.bestRefQCount, Boolean(prev.openBookExam ?? openBookExam)) : null;
       const candAids = countExamAidUnits(hintsUsed, refQCount, openBookExam);
-      const isNewBest = isBetterExamAttempt(pct, candAids, prevBest, prevBestAids);
+      // Never let a partial/abandoned retake overwrite a completed full-paper personal best
+      const canBeatBest = isComplete || prevCompleted === 0;
+      const isNewBest = canBeatBest && isBetterExamAttempt(pct, candAids, prevBest, prevBestAids);
       const bestPct = isNewBest ? pct : prevBest;
       const bestG = gradeFromPct(bestPct);
 
       const prevCleanBest = prev?.bestCleanPct == null ? -1 : Number(prev.bestCleanPct);
-      const isNewCleanBest = isCleanSit && pct >= prevCleanBest;
+      const isNewCleanBest = canBeatBest && isCleanSit && pct >= prevCleanBest;
       const bestCleanPct = isNewCleanBest ? pct : (prevCleanBest >= 0 ? prevCleanBest : null);
       const bestCleanGrade = bestCleanPct != null ? (gradeFromPct(bestCleanPct)?.letter || '') : '';
 
@@ -558,11 +567,14 @@ window.StudyApp = (() => {
         prevAttempts + (incAttempt ? 1 : prev ? 0 : 1),
         attemptHistory.length
       );
-      const prevCompleted = inferCompletedAttempts(prev);
       const incComplete = isComplete && !hadSessionComplete;
       const completedAttempts = Math.max(
         prevCompleted + (incComplete ? 1 : 0),
         attemptHistory.filter((x) => x.complete).length
+      );
+      const bestGradedCount = Math.max(
+        Number(prev?.bestGradedCount || prev?.gradedCount || 0),
+        gradedCount
       );
 
       const entry = {
@@ -596,7 +608,8 @@ window.StudyApp = (() => {
         bestCleanAt: isNewCleanBest ? nowIso : (prev?.bestCleanAt || ''),
         earnedPts,
         totalPts,
-        gradedCount,
+        gradedCount: Math.max(gradedCount, prevCompleted > 0 ? bestGradedCount : gradedCount),
+        bestGradedCount,
         totalCount,
         gradingKind,
         attemptsCount,
@@ -619,6 +632,7 @@ window.StudyApp = (() => {
     const localMap = loadExamResultsMap();
     const saved = saveInto(localMap);
     try { localStorage.setItem(LOCAL_EXAM_RESULTS_KEY, JSON.stringify(localMap)); } catch {}
+    queueCloudSync();
     return saved;
   }
 
@@ -788,6 +802,10 @@ window.StudyApp = (() => {
       ? mergeExamResultsMaps(ws.examResults, data.examResults)
       : { merged: ws.examResults || {}, changed: 0 };
     ws.examResults = examResMerge.merged;
+    if (!isStaticWeb && isRecord(data.examResults)) {
+      const localMerge = mergeExamResultsMaps(loadExamResultsMap(), data.examResults);
+      try { localStorage.setItem(LOCAL_EXAM_RESULTS_KEY, JSON.stringify(localMerge.merged)); } catch {}
+    }
     if (!saveWebState(ws)) return '';
 
     const restored = [
@@ -1582,14 +1600,14 @@ window.StudyApp = (() => {
 
   function inferBlockDlpfc(block) {
     const { mode, tier } = inferBlockDlpfcMode(block, getResolvedFocusMode());
-    const label = window.StudyLayout?.label?.(tier) || (tier === 3 ? 'High DLPFC' : tier === 2 ? 'Med DLPFC' : 'Low DLPFC');
+    const label = window.StudyLayout?.label?.(tier) || (tier === 3 ? 'Deep Focus' : tier === 2 ? 'Applied' : 'Light Review');
     return { mode, tier, label };
   }
 
   function cleanBlockSummary(summary, course) {
     let s = String(summary || '').trim();
-    s = s.replace(/^\[(?:high|med(?:ium)?|low)\s*dlpfc\]\s*/i, '');
-    s = s.replace(/^(?:high|med(?:ium)?|low)\s*dlpfc\s*[·:\-—]\s*/i, '');
+    s = s.replace(/^\[(?:deep focus|applied|light review|(?:high|med(?:ium)?|low)\s*dlpfc)\]\s*/i, '');
+    s = s.replace(/^(?:deep focus|applied|light review|(?:high|med(?:ium)?|low)\s*dlpfc)\s*[·:\-—]\s*/i, '');
     s = s.replace(/^(?:hard|medium|easy|deep|recall)\s*[·:\-—]\s*/i, '');
     if (course?.code) {
       const codeRe = new RegExp(`^${course.code.replace(/\s+/g, '\\s*')}\\s*[·:\\-—]\\s*`, 'i');
@@ -1914,9 +1932,9 @@ window.StudyApp = (() => {
     hydratedBlockCache.set(block.eventId, info);
     applyBlockCardDomUpdate(block, info, meta.course);
     const niceTitle = homeBlockTitle(newTopicLabel, meta.course);
-    const tierShort = effMode === 'high_dlpfc' ? 'High' : effMode === 'med_dlpfc' ? 'Med' : 'Low';
+    const tierShort = effMode === 'high_dlpfc' ? 'Deep Focus' : effMode === 'med_dlpfc' ? 'Applied' : 'Light Review';
     window.StudyWebTelemetry?.track?.('feature_use', 'swap_home');
-    toast(`Swapped (${tierShort} DLPFC${widened ? ' · related topics' : ''}): ${niceTitle} · ${chosenQs.length} ${chosenQs.length === 1 ? 'task' : 'tasks'}`);
+    toast(`Swapped (${tierShort}${widened ? ' · related topics' : ''}): ${niceTitle} · ${chosenQs.length} ${chosenQs.length === 1 ? 'task' : 'tasks'}`);
   }
 
   function isStaticMode() {
@@ -2434,7 +2452,7 @@ window.StudyApp = (() => {
       customSets: window.StudySets?.exportForSync?.() || [],
       screenHistory: window.StudyUI?.workClock?.getScreenHistory?.() || {},
       telemetryByDevice: window.StudyUI?.workClock?.getTelemetryByDevice?.() || {},
-      examResults: isRecord(ws.examResults) ? ws.examResults : {},
+      examResults: isStaticWeb ? (isRecord(ws.examResults) ? ws.examResults : {}) : loadExamResultsMap(),
     };
   }
 
@@ -2576,7 +2594,9 @@ window.StudyApp = (() => {
     const syncTip = document.getElementById('mobile-sync-tip');
     let tipDismissed = false;
     try { tipDismissed = sessionStorage.getItem('study-os-dismiss-mobile-sync') === '1'; } catch {}
+    // Only show desktop-sync tip after user has engaged or signed in (don't tell cold phone visitors to leave!)
     syncTip.hidden = !isStaticWeb || !communityOn || tipDismissed ||
+      (!signedIn && !boot.analytics?.totalAttempts) ||
       (signedIn && boot.scheduleConfig?.enabled && Boolean(loadWebState().canvasSnapshot));
     document.getElementById('mobile-sync-action').textContent = signedIn ? 'Open Schedule' : 'Sign in';
 
@@ -3440,7 +3460,7 @@ window.StudyApp = (() => {
           <div class="hero-queue-side">
             <span class="hero-queue-go">${isDebt ? 'Clear debt →' : isLive ? 'Open live run →' : 'Open run →'}</span>
             <div class="hero-queue-tools">
-              <button type="button" class="ghost-btn sched-tool-btn" id="btn-hero-swap" title="Swap to an alternative related playlist at the same DLPFC">↻ Swap</button>
+              <button type="button" class="ghost-btn sched-tool-btn" id="btn-hero-swap" title="Swap to an alternative related playlist at the same difficulty tier">↻ Swap</button>
               <button type="button" class="ghost-btn sched-tool-btn" id="btn-hero-mark-done" title="${isDebt ? 'Mark overdue block completed' : 'Mark completed ahead of schedule'}">✓ ${isDebt ? 'Clear' : 'Done'}</button>
               ${cMeta ? `<button type="button" class="ghost-btn sched-tool-btn" id="btn-hero-ref">${esc(cMeta.shortTitle)} Ref</button>` : ''}
               <button type="button" class="ghost-btn sched-tool-btn" id="btn-hero-sched">Schedule</button>
@@ -3462,7 +3482,7 @@ window.StudyApp = (() => {
                           ${homeBlockDifficulty(m.dlpfc.tier)}
                         </div>
                         <div class="sched-mini-actions">
-                          <button type="button" class="sched-swap-btn" data-swap-event="${esc(b.eventId)}" title="Swap to an alternative playlist (same DLPFC)" aria-label="Swap to alternative playlist">↻</button>
+                          <button type="button" class="sched-swap-btn" data-swap-event="${esc(b.eventId)}" title="Swap to an alternative playlist (same difficulty tier)" aria-label="Swap to alternative playlist">↻</button>
                           <button type="button" class="sched-check-btn" data-mark-done-event="${esc(b.eventId)}" title="${m.st.isDebt ? 'Mark overdue debt cleared' : 'Mark completed early'}" aria-label="Mark block completed">✓</button>
                         </div>
                       </div>
@@ -3572,12 +3592,18 @@ window.StudyApp = (() => {
             <p class="muted" style="margin:0">${activeCatalog.length} active subjects · ${questionCount.toLocaleString('en-US')} practice questions · ${(boot.references || []).length} formula sheets · WISEflow mocks &amp; Canvas sync</p>
           </div>
           <div class="row-actions">
-            <button type="button" class="primary-btn" id="btn-web-refs">Course notes</button>
+            <button type="button" class="primary-btn" id="btn-web-start-practice">Start practicing</button>
             <button type="button" class="ghost-btn" id="btn-web-exams">Mock exams</button>
-            <button type="button" class="ghost-btn" id="btn-web-tour">▶ 12s Tour</button>
+            <button type="button" class="ghost-btn" id="btn-web-refs">Course notes</button>
+            <button type="button" class="ghost-btn" id="btn-web-tour">▶ Guide</button>
             ${biSyncHeroButtonHtml()}
           </div>
         </div>`;
+      document.getElementById('btn-web-start-practice').onclick = () => {
+        const targetCourse = nextExam?.c || activeCatalog[0];
+        if (targetCourse) navigate('course', { courseId: targetCourse.courseId });
+        else navigate('exams');
+      };
       document.getElementById('btn-web-refs').onclick = () => navigate('references');
       document.getElementById('btn-web-exams').onclick = () => navigate('exams');
       document.getElementById('btn-web-tour').onclick = () => openWorkspaceTour();
@@ -4896,7 +4922,9 @@ window.StudyApp = (() => {
     const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
     const revisitPct = total > 0 ? Math.min(100 - pct, Math.round((revisit / total) * 100)) : 0;
     const hasSavedSit = Boolean(savedResult && Number.isFinite(Number(savedResult.bestPct ?? savedResult.lastPct)));
-    const status = (total > 0 && done >= total) || (hasSavedSit && Number(savedResult.gradedCount || 0) >= Math.max(1, total))
+    const savedCompletedAttempts = savedResult ? inferCompletedAttempts(savedResult) : 0;
+    const savedBestGraded = Math.max(Number(savedResult?.bestGradedCount || 0), Number(savedResult?.gradedCount || 0));
+    const status = savedCompletedAttempts > 0 || (total > 0 && done >= total) || (hasSavedSit && savedBestGraded >= Math.max(1, total))
       ? 'completed'
       : touched > 0 || hasSavedSit
       ? 'in_progress'
@@ -4904,7 +4932,7 @@ window.StudyApp = (() => {
     const avgAccPct = accCount > 0 ? Math.round((accSum / accCount) * 100) : null;
 
     const completedAttempts = savedResult
-      ? inferCompletedAttempts(savedResult)
+      ? savedCompletedAttempts
       : (status === 'completed' ? 1 : 0);
     const hasCompletedSit = Boolean(hasSavedSit && (completedAttempts > 0 || status === 'completed'));
 
@@ -5062,7 +5090,7 @@ window.StudyApp = (() => {
             globalNeedsA++;
           }
           globalQsTotal += p.prog.total;
-          globalQsDone += Math.min(p.prog.total, p.prog.done);
+          globalQsDone += p.prog.status === 'completed' ? p.prog.total : Math.min(p.prog.total, p.prog.done);
           globalCompletedAttempts += Number(p.prog.completedAttempts || 0);
         }
       }
@@ -5272,7 +5300,7 @@ window.StudyApp = (() => {
         const cPapersDone = papers.filter((p) => p.prog.status === 'completed').length;
         const cPastDone = cPastPapers.filter((p) => p.prog.status === 'completed').length;
         const cQsTotal = papers.reduce((s, p) => s + p.prog.total, 0);
-        const cQsDone = papers.reduce((s, p) => s + Math.min(p.prog.total, p.prog.done), 0);
+        const cQsDone = papers.reduce((s, p) => s + (p.prog.status === 'completed' ? p.prog.total : Math.min(p.prog.total, p.prog.done)), 0);
         const cPct = cQsTotal > 0 ? Math.min(100, Math.round((cQsDone / cQsTotal) * 100)) : 0;
         const cGraded = papers.filter((p) => p.prog.grade && p.prog.gradeSource !== 'estimate');
         const cACount = cGraded.filter((p) => p.prog.grade.letter === 'A').length;
@@ -6796,7 +6824,7 @@ window.StudyApp = (() => {
     }
     const qById = new Map(bank.questions.map((q) => [q.id, q]));
     const chosenQs = nextIds.map((id) => qById.get(id)).filter(Boolean);
-    const tierShort = effMode === 'high_dlpfc' ? 'High' : effMode === 'med_dlpfc' ? 'Med' : 'Low';
+    const tierShort = effMode === 'high_dlpfc' ? 'Deep Focus' : effMode === 'med_dlpfc' ? 'Applied' : 'Light Review';
     const label = homeBlockTitle(summarizePlaylistTopicLabel(chosenQs, bank, ''), cMeta);
 
     window.StudyRunner.startRun({
@@ -6812,7 +6840,7 @@ window.StudyApp = (() => {
       swapCycle: nextCycle,
     });
     window.StudyWebTelemetry?.track?.('feature_use', 'swap_runner');
-    toast(`Swapped (${tierShort} DLPFC${widened ? ' · related' : ''}): ${label} · ${chosenQs.length} ${chosenQs.length === 1 ? 'task' : 'tasks'}`);
+    toast(`Swapped (${tierShort}${widened ? ' · related' : ''}): ${label} · ${chosenQs.length} ${chosenQs.length === 1 ? 'task' : 'tasks'}`);
   }
 
   async function launchSmartCourseRun(courseId, budgetMinutes = 75, profile = 'learning', filterTopic = '', effortMode = 'auto', quick = false, exactDifficulty = 0) {
@@ -7083,14 +7111,14 @@ window.StudyApp = (() => {
         <div class="preset-chips-bar exp-composable-filters" role="group" aria-label="Composable source and difficulty filters">
           <div class="exp-filter-row">
             <small class="muted" style="font-weight:700;margin-right:2px">SOURCE:</small>
-            <button type="button" class="preset-chip exp-real-chip" id="chip-real-only" aria-pressed="false" title="Hide all Al mocks &amp; synthetic drills — show only authentic BI course tasks">Real BI Tasks Only</button>
+            <button type="button" class="preset-chip exp-real-chip" id="chip-real-only" aria-pressed="false" title="Hide all AI mocks &amp; synthetic drills — show only authentic BI course tasks">Real BI Tasks Only</button>
             <button type="button" class="preset-chip" data-chip-origin="past_exam" aria-pressed="false">Past Exams</button>
             <button type="button" class="preset-chip" data-chip-origin="exercise_tutoring" aria-pressed="false">Exercises &amp; Tutoring</button>
             ${hasBookItems ? '<button type="button" class="preset-chip" data-chip-origin="book" aria-pressed="false">Book Exercises</button>' : ''}
-            <button type="button" class="preset-chip" data-chip-origin="ai_only" aria-pressed="false">Al Practice</button>
+            <button type="button" class="preset-chip" data-chip-origin="ai_only" aria-pressed="false">AI Practice</button>
           </div>
           <div class="exp-filter-row">
-            <small class="muted" style="font-weight:700;margin-right:2px">DLPFC:</small>
+            <small class="muted" style="font-weight:700;margin-right:2px">FOCUS TIER:</small>
             <button type="button" class="preset-chip" data-chip-diff="3" data-layout-tier="3" aria-pressed="false">${window.StudyLayout.label(3)}</button>
             <button type="button" class="preset-chip" data-chip-diff="2" data-layout-tier="2" aria-pressed="false">${window.StudyLayout.label(2)}</button>
             <button type="button" class="preset-chip" data-chip-diff="1" data-layout-tier="1" aria-pressed="false">${window.StudyLayout.label(1)}</button>
@@ -8197,7 +8225,11 @@ window.StudyApp = (() => {
         };
       }
     }
-    document.getElementById('flt-search').oninput = refreshTable;
+    let fltSearchTimer = null;
+    document.getElementById('flt-search').oninput = () => {
+      clearTimeout(fltSearchTimer);
+      fltSearchTimer = setTimeout(refreshTable, 120);
+    };
     syncFilterChipUi();
 
     if (initialPreset) {
@@ -9161,7 +9193,7 @@ window.StudyApp = (() => {
     const coursesTxt = (boot.catalog || [])
       .map((c) => {
         const cp = boot.analytics?.courseProgress?.[c.courseId] || {};
-        return `- courseId: "${c.courseId}" | ${c.code} · ${c.title} | Exam: ${c.examInfo?.date || 'TBD'} | Done: ${cp.done || 0}/${c.questionCount} | High/Med/Low DLPFC Qs: ${c.highDlpfcCount || 0}/${c.medDlpfcCount || 0}/${c.lowDlpfcCount || 0}`;
+        return `- courseId: "${c.courseId}" | ${c.code} · ${c.title} | Exam: ${c.examInfo?.date || 'TBD'} | Done: ${cp.done || 0}/${c.questionCount} | Deep/Applied/Light Qs: ${c.highDlpfcCount || 0}/${c.medDlpfcCount || 0}/${c.lowDlpfcCount || 0}`;
       })
       .join('\n');
 
@@ -9175,14 +9207,14 @@ window.StudyApp = (() => {
     const targetH = prefs.autoAdjustStudy !== false ? est.recommendedStudyHours : prefs.targetStudyHours || 25;
 
     return [
-      `Design an optimal, sustainable 7-day circadian DLPFC study schedule starting ${todayIso} in Universal Study-OS Calendar JSON format.`,
+      `Design an optimal, sustainable 7-day circadian focus study schedule starting ${todayIso} in Universal Study-OS Calendar JSON format.`,
       '',
-      'STUDENT CONSTRAINTS & CIRCADIAN DLPFC RULES:',
+      'STUDENT CONSTRAINTS & DAILY FOCUS RULES:',
       `- Part-time job hours/week: ${prefs.weeklyWorkHours || 0}h -> Target self-study budget: ~${targetH}h/week`,
       `- Wake up at ${prefs.wakeTime} and go to bed at ${prefs.bedTime}. Leave 30 minutes at each end of the awake window. Use ${prefs.blockMinutes || 50}m focus / ${prefs.breakMinutes || 10}m off-screen break.`,
-      '- High DLPFC peak window (wake +30m to wake +7h, max 4.5h/day cap): schedule heavy synthesis, proofs, coding & financial cases and prefix summaries with "[High DLPFC]".',
-      '- Med DLPFC mid-day window (wake +7h to wake +11h): schedule procedural drills & standard calculations and prefix summaries with "[Med DLPFC]".',
-      '- Low DLPFC evening wind-down (wake +11h to bedtime -30m): schedule conceptual recall MCQs & spaced-repetition reviews and prefix summaries with "[Low DLPFC]".',
+      '- Deep Focus peak window (wake +30m to wake +7h, max 4.5h/day cap): schedule heavy synthesis, proofs, coding & financial cases and prefix summaries with "[Deep Focus]".',
+      '- Applied mid-day window (wake +7h to wake +11h): schedule procedural drills & standard calculations and prefix summaries with "[Applied]".',
+      '- Light Review evening wind-down (wake +11h to bedtime -30m): schedule conceptual recall MCQs & spaced-repetition reviews and prefix summaries with "[Light Review]".',
       customNotes ? `- Personal constraints / shifts / preferences: ${customNotes}` : '',
       '',
       'ACTIVE COURSES (use exact courseId strings):',
@@ -9740,7 +9772,7 @@ window.StudyApp = (() => {
         </div>
         <div class="task-table-wrap">
           <table class="task-table sched-task-table">
-            <thead><tr><th>When</th><th>Course</th><th>Topic &amp; Focus</th><th>DLPFC</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>When</th><th>Course</th><th>Topic &amp; Focus</th><th>Focus Tier</th><th>Status</th><th></th></tr></thead>
             <tbody>
               ${
                 activeRows.length
@@ -10307,55 +10339,149 @@ window.StudyApp = (() => {
   }
 
   // ---------------------------------------------------------------------------
+  let commDirSchoolFilter = 'all';
+  let commDirQuery = '';
+
   async function renderCourseDirectory() {
     try {
       const items = await window.StudyCommunity.approvedCourses();
       const root = document.getElementById('community-course-directory');
-      const grid = root.querySelector('.courses-grid');
+      if (!root) return;
       const currentIds = new Set(boot.catalog.map(course => String(course.canvasId || course.courseId?.split('-').pop() || '')));
       const currentCodes = new Set(boot.catalog.map(course => (course.code || '').toUpperCase().replace(/[\s-]+/g, '')));
-      const shown = items.filter(course => {
+      const allShown = items.filter(course => {
         const hasCanvas = /^[1-9][0-9]{0,19}$/.test(course.canvasId || '');
         const hasEd = /^[1-9][0-9]{0,19}$/.test(course.edCourseId || '');
         if (!hasCanvas && !hasEd) return false;
-        const origin = safeCanvasOrigin(course.canvasOrigin || '');
+        const origin = course.canvasOrigin ? safeCanvasOrigin(course.canvasOrigin) : '';
         const isBi = origin === 'https://canvas.bi.no' || origin === 'https://bi.instructure.com';
         if (hasCanvas && isBi && currentIds.has(course.canvasId)) return false;
         if (course.code && currentCodes.has(course.code.toUpperCase().replace(/[\s-]+/g, ''))) return false;
         return true;
       });
-      grid.innerHTML = shown.map((course, idx) => {
-        const topics = Array.isArray(course.topics) ? course.topics : [];
-        const contrib = Number(course.contributorCount || 1);
-        const origin = safeCanvasOrigin(course.canvasOrigin || '');
-        const schoolName = (typeof course.school === 'string' && course.school.trim())
+      if (!allShown.length) {
+        root.hidden = true;
+        return;
+      }
+
+      const schoolCounts = new Map();
+      for (const c of allShown) {
+        const origin = c.canvasOrigin ? safeCanvasOrigin(c.canvasOrigin) : '';
+        const sName = (typeof c.school === 'string' && c.school.trim())
+          ? c.school.trim()
+          : (origin ? schoolLabelForCanvasOrigin(origin) : 'Other');
+        schoolCounts.set(sName, (schoolCounts.get(sName) || 0) + 1);
+      }
+      const schoolList = [...schoolCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      if (commDirSchoolFilter !== 'all' && !schoolCounts.has(commDirSchoolFilter)) {
+        commDirSchoolFilter = 'all';
+      }
+
+      const qLow = commDirQuery.trim().toLowerCase();
+      const shown = allShown.filter((course) => {
+        const origin = course.canvasOrigin ? safeCanvasOrigin(course.canvasOrigin) : '';
+        const sName = (typeof course.school === 'string' && course.school.trim())
           ? course.school.trim()
-          : schoolLabelForCanvasOrigin(origin);
-        const topicsHtml = topics.length
-          ? `<div class="community-course-topics">${topics.slice(0, 5).map(t => `<span class="topic-mini-chip">${esc(t)}</span>`).join('')}${topics.length > 5 ? `<span class="topic-mini-chip">+${topics.length - 5}</span>` : ''}</div>`
-          : '';
-        const edHost = /^(?:[a-z]{2}\.)?edstem\.org$/.test(course.edHost || '') ? course.edHost : 'eu.edstem.org';
-        return `<article class="course-card">
+          : (origin ? schoolLabelForCanvasOrigin(origin) : 'Other');
+        if (commDirSchoolFilter !== 'all' && sName !== commDirSchoolFilter) return false;
+        if (qLow) {
+          const hay = `${course.code || ''} ${course.title || ''} ${sName} ${(course.topics || []).join(' ')}`.toLowerCase();
+          if (!hay.includes(qLow)) return false;
+        }
+        return true;
+      });
+
+      const schoolPillsHtml = schoolList.length > 1
+        ? `<div class="comm-dir-pills" role="group" aria-label="Filter community courses by school">
+            <button type="button" class="preset-chip ${commDirSchoolFilter === 'all' ? 'active' : ''}" data-comm-school="all">All (${allShown.length})</button>
+            ${schoolList.map(([name, cnt]) => `<button type="button" class="preset-chip ${commDirSchoolFilter === name ? 'active' : ''}" data-comm-school="${esc(name)}">${esc(name)} (${cnt})</button>`).join('')}
+          </div>`
+        : '';
+
+      root.innerHTML = `
+        <div class="row-between" style="flex-wrap:wrap;gap:10px;margin-bottom:10px">
           <div>
-            <div class="row-between" style="margin:0 0 8px;gap:6px">
-              <span class="course-code-pill">${esc(course.code || `${schoolName} Course`)}</span>
-              <div class="row-actions" style="gap:5px">
-                ${schoolName ? `<span class="course-school-pill">${esc(schoolName)}</span>` : ''}
-                <span class="badge ${course.verified ? 'good' : ''}">${course.verified ? 'Verified' : 'Community'}</span>
+            <h2 style="margin:0">Community synced courses</h2>
+            <p class="muted" style="margin:2px 0 0;font-size:13px">Shared by students across universities via Canvas Sync — generate an exam Study Set or ask Adamlite on any syllabus.</p>
+          </div>
+          <input type="search" id="comm-dir-search" class="comm-dir-search" placeholder="Filter courses or modules…" value="${esc(commDirQuery)}" aria-label="Filter community courses">
+        </div>
+        ${schoolPillsHtml}
+        <div class="courses-grid"></div>
+      `;
+
+      const grid = root.querySelector('.courses-grid');
+      if (!shown.length) {
+        grid.innerHTML = '<p class="muted" style="grid-column:1/-1;margin:8px 0">No community courses match that filter.</p>';
+      } else {
+        grid.innerHTML = shown.map((course, idx) => {
+          const topics = Array.isArray(course.topics) ? course.topics : [];
+          const contrib = Number(course.contributorCount || 1);
+          const origin = course.canvasOrigin ? safeCanvasOrigin(course.canvasOrigin) : '';
+          const schoolName = (typeof course.school === 'string' && course.school.trim())
+            ? course.school.trim()
+            : (origin ? schoolLabelForCanvasOrigin(origin) : '');
+          const topicsHtml = topics.length
+            ? `<div class="community-course-topics">${topics.slice(0, 5).map(t => `<span class="topic-mini-chip">${esc(t)}</span>`).join('')}${topics.length > 5 ? `<span class="topic-mini-chip">+${topics.length - 5}</span>` : ''}</div>`
+            : '';
+          const edHost = /^(?:[a-z]{2}\.)?edstem\.org$/.test(course.edHost || '') ? course.edHost : 'eu.edstem.org';
+          const mySets = window.StudySets?.getSetsForCourse?.(course.code || '', course.title || '') || [];
+          const practiceBtnHtml = mySets.length
+            ? `<button type="button" class="primary-btn" data-comm-launch-set="${esc(mySets[0].id)}">Practice Set (${mySets.length})</button>`
+            : '';
+          return `<article class="course-card">
+            <div>
+              <div class="row-between" style="margin:0 0 8px;gap:6px">
+                <span class="course-code-pill">${esc(course.code || `${schoolName || 'Community'} Course`)}</span>
+                <div class="row-actions" style="gap:5px">
+                  ${schoolName ? `<span class="course-school-pill">${esc(schoolName)}</span>` : ''}
+                  <span class="badge ${course.verified ? 'good' : ''}">${course.verified ? 'Verified' : 'Community'}</span>
+                </div>
               </div>
+              <h3 class="course-card-title" style="cursor:default">${esc(course.title)}</h3>
+              <p class="muted course-contrib-meta">${contrib} student${contrib === 1 ? '' : 's'} synced${topics.length ? ` · ${topics.length} module${topics.length === 1 ? '' : 's'}` : ''}</p>
+              ${topicsHtml}
             </div>
-            <h3 class="course-card-title" style="cursor:default">${esc(course.title)}</h3>
-            <p class="muted course-contrib-meta">${contrib} student${contrib === 1 ? '' : 's'} synced${topics.length ? ` · ${topics.length} module${topics.length === 1 ? '' : 's'}` : ''}</p>
-            ${topicsHtml}
-          </div>
-          <div class="course-actions">
-            <button type="button" class="primary-btn" data-comm-gen="${idx}">Study Set</button>
-            <button type="button" class="ghost-btn" data-comm-ai="${idx}">Al</button>
-            ${/^[1-9][0-9]{0,19}$/.test(course.canvasId || '') ? `<a class="ghost-btn" target="_blank" rel="noopener" href="${esc(origin)}/courses/${course.canvasId}">Canvas ↗</a>` : ''}
-            ${/^[1-9][0-9]{0,19}$/.test(course.edCourseId || '') ? `<a class="ghost-btn" target="_blank" rel="noopener" href="https://${edHost}/courses/${course.edCourseId}">Ed ↗</a>` : ''}
-          </div>
-        </article>`;
-      }).join('');
+            <div class="course-actions">
+              ${practiceBtnHtml}
+              <button type="button" class="${practiceBtnHtml ? 'ghost-btn' : 'primary-btn'}" data-comm-gen="${idx}">${practiceBtnHtml ? '+ New Set' : 'Build Study Set'}</button>
+              <button type="button" class="ghost-btn" data-comm-ai="${idx}">Ask Adamlite</button>
+              ${/^[1-9][0-9]{0,19}$/.test(course.canvasId || '') && origin ? `<a class="ghost-btn" target="_blank" rel="noopener" href="${esc(origin)}/courses/${course.canvasId}">Canvas ↗</a>` : ''}
+              ${/^[1-9][0-9]{0,19}$/.test(course.edCourseId || '') ? `<a class="ghost-btn" target="_blank" rel="noopener" href="https://${edHost}/courses/${course.edCourseId}">Ed ↗</a>` : ''}
+            </div>
+          </article>`;
+        }).join('');
+      }
+
+      root.querySelectorAll('[data-comm-school]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          commDirSchoolFilter = btn.dataset.commSchool || 'all';
+          renderCourseDirectory();
+        });
+      });
+      const searchEl = root.querySelector('#comm-dir-search');
+      if (searchEl) {
+        let dirTimer = null;
+        searchEl.addEventListener('input', () => {
+          commDirQuery = searchEl.value;
+          clearTimeout(dirTimer);
+          dirTimer = setTimeout(() => {
+            const selPos = searchEl.selectionStart;
+            renderCourseDirectory().then(() => {
+              const nextInp = document.getElementById('comm-dir-search');
+              if (nextInp) {
+                nextInp.focus({ preventScroll: true });
+                try { nextInp.setSelectionRange(selPos, selPos); } catch {}
+              }
+            });
+          }, 160);
+        });
+      }
+      grid.querySelectorAll('[data-comm-launch-set]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          window.StudySets?.launchSet?.(btn.dataset.commLaunchSet);
+        });
+      });
       grid.querySelectorAll('[data-comm-gen]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const course = shown[Number(btn.dataset.commGen)];
@@ -10374,7 +10500,7 @@ window.StudyApp = (() => {
           if (course && window.StudyAiTutor?.openForCourse) window.StudyAiTutor.openForCourse(course);
         });
       });
-      root.hidden = !shown.length;
+      root.hidden = false;
     } catch {}
   }
 
@@ -10545,12 +10671,13 @@ window.StudyApp = (() => {
         rec.savedDraftImages = payload.draftImages.slice(0, 8);
       }
       if (aiAssisted) {
-        rec.status = payload.explicitStatus || 'revisit';
+        rec.status = payload.explicitStatus || (payload.freshExamSit && rec.status === 'done' ? 'done' : 'revisit');
         rec.aiAssisted = true;
         rec.lastAiAssistedAt = timestamp;
         rec.aiAssistedCount = (rec.aiAssistedCount || 0) + 1;
       } else {
-        rec.status = payload.explicitStatus || (qAcc >= 0.75 ? 'done' : 'revisit');
+        const computedStatus = qAcc >= 0.75 ? 'done' : (payload.freshExamSit && rec.status === 'done' ? 'done' : 'revisit');
+        rec.status = payload.explicitStatus || computedStatus;
         if (!assisted && qAcc >= 0.75) rec.aiAssisted = false;
       }
       delete rec.draftActiveSec;
@@ -10734,6 +10861,7 @@ window.StudyApp = (() => {
             attempts: ws.attempts,
             sessions: ws.sessions,
             customSchedule: ws.customSchedule,
+            examResults: ws.examResults || {},
           },
           null,
           2
@@ -10841,7 +10969,7 @@ window.StudyApp = (() => {
         {
           group: 'Actions',
           title: 'Study Playbook',
-          sub: 'DLPFC energy routing, working blocks & study habits',
+          sub: 'Focus-tier routing, working blocks & study habits',
           keywords: 'study playbook habits dlpfc guide reading method',
           run: () => window.StudyPlaybook?.open?.(),
         },
@@ -11802,7 +11930,11 @@ window.StudyApp = (() => {
       window.addEventListener('pointerup', onUp);
     });
 
-    expFilter?.addEventListener('input', () => renderExplorerTree(expFilter.value));
+    let expFilterTimer = null;
+    expFilter?.addEventListener('input', () => {
+      clearTimeout(expFilterTimer);
+      expFilterTimer = setTimeout(() => renderExplorerTree(expFilter.value), 120);
+    });
     expTree?.addEventListener('click', (ev) => {
       const qBtn = ev.target?.closest?.('[data-exp-queue]');
       if (qBtn) {
@@ -12064,7 +12196,7 @@ window.StudyApp = (() => {
       }
       await refreshBootstrap(false);
       syncSettingsRows();
-      if (isStaticWeb) renderCourseDirectory();
+      renderCourseDirectory();
       if (signedIn) {
         syncCloudProgress().catch(() => {});
         if (isStaticWeb && !sharedExamSignIn && params.get('connect_extension') !== '1' && !members.isUnlocked()) {
@@ -13064,6 +13196,7 @@ window.StudyApp = (() => {
     computeWeightedUpi,
     gradeFromPct,
     recordExamResult,
+    getExamResultsMap: loadExamResultsMap,
     refreshBootstrap,
     refreshArchiveViews,
     syncSettingsRows,

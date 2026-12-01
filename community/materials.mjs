@@ -208,11 +208,51 @@ export async function handleMaterials({ request, url, path, db, me, now, data, r
     if (!ID_RE.test(id)) return reply({ error: 'Invalid material id.' }, 400);
 
     const row = await db.prepare(`
-      SELECT title, mime_type AS mimeType, size_bytes AS sizeBytes
+      SELECT title, mime_type AS mimeType, size_bytes AS sizeBytes, chunk_count AS chunkCount
       FROM user_materials
       WHERE id = ? AND profile_id = ? AND complete = 1
     `).bind(id, me.id).first();
     if (!row) return reply({ error: 'Material not found.' }, 404);
+
+    const meta = ALLOWED_MIMES.get(row.mimeType) || { inline: false };
+    const rawTitle = cleanTitle(row.title) || 'material';
+    const safeAscii = rawTitle.replace(/[^\x20-\x7e]|["\\;]/g, '_') || 'material';
+    const utf8Encoded = encodeURIComponent(rawTitle);
+    const dlHeaders = {
+      ...corsHeaders,
+      'Content-Type': meta.inline ? row.mimeType : 'application/octet-stream',
+      'Content-Disposition': `${meta.inline ? 'inline' : 'attachment'}; filename="${safeAscii}"; filename*=UTF-8''${utf8Encoded}`,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'X-Frame-Options': 'DENY',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+    };
+
+    const chunkCount = Number(row.chunkCount || 0);
+    if (chunkCount > 1) {
+      // Stream chunks one-by-one so large PDFs never buffer 100+ MB inside Worker memory
+      const stream = new ReadableStream({
+        async start(controller) {
+          try {
+            for (let idx = 0; idx < chunkCount; idx++) {
+              const chunk = await db.prepare(
+                'SELECT data_b64 FROM user_material_chunks WHERE material_id = ? AND chunk_index = ?'
+              ).bind(id, idx).first();
+              if (!chunk?.data_b64) {
+                controller.error(new Error('Missing file chunk'));
+                return;
+              }
+              controller.enqueue(decodeBase64ToBytes(chunk.data_b64));
+            }
+            controller.close();
+          } catch (err) {
+            controller.error(err);
+          }
+        },
+      });
+      return new Response(stream, { status: 200, headers: dlHeaders });
+    }
 
     const { results } = await db.prepare(`
       SELECT data_b64 FROM user_material_chunks
@@ -234,22 +274,9 @@ export async function handleMaterials({ request, url, path, db, me, now, data, r
       offset += part.byteLength;
     }
 
-    const meta = ALLOWED_MIMES.get(row.mimeType) || { inline: false };
-    const rawTitle = cleanTitle(row.title) || 'material';
-    const safeAscii = rawTitle.replace(/[^\x20-\x7e]|["\\;]/g, '_') || 'material';
-    const utf8Encoded = encodeURIComponent(rawTitle);
     return new Response(merged, {
       status: 200,
-      headers: {
-        ...corsHeaders,
-        'Content-Type': meta.inline ? row.mimeType : 'application/octet-stream',
-        'Content-Disposition': `${meta.inline ? 'inline' : 'attachment'}; filename="${safeAscii}"; filename*=UTF-8''${utf8Encoded}`,
-        'Cache-Control': 'private, no-store',
-        'X-Content-Type-Options': 'nosniff',
-        'Referrer-Policy': 'strict-origin-when-cross-origin',
-        'X-Frame-Options': 'DENY',
-        'Content-Security-Policy': "default-src 'none'; sandbox",
-      },
+      headers: dlHeaders,
     });
   }
 
