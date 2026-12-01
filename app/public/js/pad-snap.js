@@ -286,10 +286,10 @@ window.StudyPadSnap = (() => {
     return bestGrid;
   }
 
-  function renderQrSvg(text, pxSize = 180) {
+  function renderQrSvg(text, pxSize = 204) {
     const grid = buildQrMatrix(text);
     const n = grid.length;
-    const quiet = 3;
+    const quiet = 4;
     const total = n + quiet * 2;
     let d = '';
     for (let r = 0; r < n; r++) {
@@ -297,7 +297,7 @@ window.StudyPadSnap = (() => {
         if (grid[r][c]) d += `M${c + quiet},${r + quiet}h1v1h-1z`;
       }
     }
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${pxSize}" height="${pxSize}" shape-rendering="crispEdges" role="img" aria-label="QR code to pair iPad or phone"><rect width="${total}" height="${total}" fill="#ffffff" rx="2"/><path d="${d}" fill="#0f172a"/></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${pxSize}" height="${pxSize}" shape-rendering="crispEdges" role="img" aria-label="QR code to pair iPad or phone"><rect width="${total}" height="${total}" fill="#ffffff"/><path d="${d}" fill="#000000"/></svg>`;
   }
 
   // ---------------------------------------------------------------------------
@@ -555,8 +555,36 @@ window.StudyPadSnap = (() => {
     return json;
   }
 
+  function hexToBase64Url(hexStr) {
+    const clean = String(hexStr || '').toLowerCase().replace(/[^0-9a-f]/g, '');
+    if (!clean || clean.length % 2 !== 0) return clean;
+    let bin = '';
+    for (let i = 0; i < clean.length; i += 2) {
+      bin += String.fromCharCode(parseInt(clean.slice(i, i + 2), 16));
+    }
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function base64UrlToHex(b64u) {
+    const clean = String(b64u || '').replace(/[^A-Za-z0-9_-]/g, '');
+    if (!clean) return '';
+    try {
+      const padded = clean.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((clean.length + 3) % 4);
+      const bin = atob(padded);
+      let out = '';
+      for (let i = 0; i < bin.length; i++) {
+        out += bin.charCodeAt(i).toString(16).padStart(2, '0');
+      }
+      return out;
+    } catch {
+      return '';
+    }
+  }
+
   function buildPairUrl(sess) {
-    return `${getSnapPageOrigin()}/snap.html#c=${encodeURIComponent(sess.code)}&k=${encodeURIComponent(sess.pushKey)}`;
+    const compactKey = hexToBase64Url(sess.pushKey);
+    // 50-byte URL fits QR Version 3 (29x29 fat modules — scans reliably even on older iPad cameras)
+    return `${getSnapPageOrigin()}/s/#${sess.code}${compactKey}`;
   }
 
   async function ensureSession({ activeTitle = '', activeCourse = '', forceNew = false } = {}) {
@@ -650,8 +678,110 @@ window.StudyPadSnap = (() => {
     return s ? { ...s, pairUrl: buildPairUrl(s) } : null;
   }
 
+  // ---------------------------------------------------------------------------
+  // 4. BROWSER-NATIVE LIVE WINDOW / iPAD PEEK (getDisplayMedia)
+  //    Zero Tailscale, zero ADB, zero copy-paste: pick Goodnotes/Notability Mac
+  //    window, QuickTime USB-C iPad mirror, AirPlay/Sidecar, or scrcpy once,
+  //    then grab auto-cropped frames with 1 click or Alt+P!
+  // ---------------------------------------------------------------------------
+  let livePeekStream = null;
+  let livePeekVideo = null;
+  let livePeekLabel = '';
+  let livePeekOnEnded = null;
+
+  function canLivePeek() {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getDisplayMedia) return false;
+    try {
+      if (window.innerWidth <= 760 && window.matchMedia?.('(pointer: coarse)').matches) return false;
+    } catch {}
+    return true;
+  }
+
+  function isLivePeekActive() {
+    return Boolean(livePeekStream && livePeekStream.getVideoTracks().some((t) => t.readyState === 'live'));
+  }
+
+  function getLivePeekLabel() {
+    return isLivePeekActive() ? (livePeekLabel || 'iPad / Window') : '';
+  }
+
+  function stopLivePeek() {
+    const cb = livePeekOnEnded;
+    livePeekOnEnded = null;
+    if (livePeekStream) {
+      try { livePeekStream.getTracks().forEach((t) => t.stop()); } catch {}
+      livePeekStream = null;
+    }
+    if (livePeekVideo) {
+      try { livePeekVideo.srcObject = null; } catch {}
+      livePeekVideo = null;
+    }
+    livePeekLabel = '';
+    if (typeof cb === 'function') {
+      try { cb(); } catch {}
+    }
+  }
+
+  async function startLivePeek({ onEnded } = {}) {
+    if (!canLivePeek()) {
+      throw new Error('Live Window Peek requires a desktop browser (Chrome, Safari, Edge, or Arc).');
+    }
+    stopLivePeek();
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { cursor: 'never' },
+      audio: false,
+    });
+    const track = stream.getVideoTracks()[0];
+    if (!track) {
+      stream.getTracks().forEach((t) => t.stop());
+      throw new Error('No video window was selected.');
+    }
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.srcObject = stream;
+    await video.play().catch(() => {});
+    await new Promise((resolve) => {
+      if (video.videoWidth > 0) return resolve();
+      const t = setTimeout(resolve, 1200);
+      video.addEventListener('loadedmetadata', () => { clearTimeout(t); resolve(); }, { once: true });
+    });
+    livePeekStream = stream;
+    livePeekVideo = video;
+    livePeekLabel = String(track.label || 'iPad / Window').slice(0, 36);
+    livePeekOnEnded = typeof onEnded === 'function' ? onEnded : null;
+    track.addEventListener('ended', () => stopLivePeek(), { once: true });
+    return { label: livePeekLabel };
+  }
+
+  async function captureLivePeekFrame({ autoCrop = true, maxEdge = 1360, quality = 0.86 } = {}) {
+    if (!isLivePeekActive() || !livePeekVideo) {
+      throw new Error('Live Peek is not connected. Click Live Peek to pick your iPad or Goodnotes window.');
+    }
+    const vw = livePeekVideo.videoWidth || 0;
+    const vh = livePeekVideo.videoHeight || 0;
+    if (vw < 40 || vh < 40) {
+      throw new Error('Waiting for window video frame — make sure your iPad/Goodnotes window is not minimized.');
+    }
+    const c = document.createElement('canvas');
+    c.width = vw;
+    c.height = vh;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(livePeekVideo, 0, 0, vw, vh);
+    const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', 0.92));
+    if (!blob) throw new Error('Could not grab frame from window.');
+    const processed = await processHandwritingImage(blob, { autoCrop, maxEdge, quality });
+    return {
+      ...processed,
+      name: 'live-peek.jpg',
+      label: livePeekLabel || 'iPad / Window',
+    };
+  }
+
   return {
     getApiBase,
+    hexToBase64Url,
+    base64UrlToHex,
     renderQrSvg,
     buildQrMatrix,
     processHandwritingImage,
@@ -661,5 +791,11 @@ window.StudyPadSnap = (() => {
     stopPolling,
     disconnect,
     getActiveSession,
+    canLivePeek,
+    isLivePeekActive,
+    getLivePeekLabel,
+    startLivePeek,
+    captureLivePeekFrame,
+    stopLivePeek,
   };
 })();

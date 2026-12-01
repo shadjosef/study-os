@@ -306,9 +306,18 @@
 
       function parseHashCreds() {
         const rawHash = (location.hash || '').replace(/^#/, '');
-        const params = new URLSearchParams(rawHash || location.search.replace(/^\?/, ''));
-        const code = (params.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-        const pushKey = (params.get('k') || '').toLowerCase().replace(/[^0-9a-f]/g, '');
+        let code = '';
+        let pushKey = '';
+        // New compact QR format: #<6-char-code><22-char-base64url-key>
+        const compactMatch = rawHash.match(/^([A-Za-z0-9]{6})([A-Za-z0-9_-]{20,44})$/);
+        if (compactMatch && window.StudyPadSnap?.base64UrlToHex) {
+          code = compactMatch[1].toUpperCase();
+          pushKey = window.StudyPadSnap.base64UrlToHex(compactMatch[2]);
+        } else {
+          const params = new URLSearchParams(rawHash || location.search.replace(/^\?/, ''));
+          code = (params.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+          pushKey = (params.get('k') || '').toLowerCase().replace(/[^0-9a-f]/g, '');
+        }
         if (code.length === 6 && pushKey.length >= 32) {
           const creds = { code, pushKey, expiresAt: Date.now() + PAIR_TTL_MS };
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(creds)); } catch {}

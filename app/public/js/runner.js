@@ -3381,41 +3381,70 @@ window.StudyRunner = (() => {
       return `<div class="draft-images-strip" id="draft-images-strip" ${imgs.length ? '' : 'hidden'}>${thumbsHtml}${aiCheckBtn}</div>`;
     };
 
+    const AUTO_CHECK_WORK_KEY = 'study-os-auto-check-work-v1';
+    const isAutoCheckWorkEnabled = () => {
+      try { return localStorage.getItem(AUTO_CHECK_WORK_KEY) !== '0'; } catch { return true; }
+    };
+    const setAutoCheckWorkEnabled = (on) => {
+      try { localStorage.setItem(AUTO_CHECK_WORK_KEY, on ? '1' : '0'); } catch {}
+    };
+    const isPhoneTouch = window.innerWidth <= 760
+      && (Boolean(window.matchMedia?.('(pointer: coarse)')?.matches) || /Mobi|Android|iPhone/i.test(navigator.userAgent || ''));
+
     const padSnapBtnHtml = padSnapState === 'ready'
       ? `<button type="button" class="mini-tool-btn pad-snap-btn" id="btn-snap-from-pad" title="Capture auto-cropped handwritten work from your Android tablet (StarNote / Notein) · Shortcut: Alt+P">Snap from Pad</button>`
       : '';
     const gnBackupBtnHtml = goodnotesBackupState === 'ready'
       ? `<button type="button" class="mini-tool-btn pad-snap-btn" id="btn-snap-goodnotes-backup" title="Grab the latest edited page from your Goodnotes / Notability Auto-Backup PDF folder">Goodnotes PDF</button>`
       : '';
+    const livePeekActive = Boolean(window.StudyPadSnap?.isLivePeekActive?.());
+    const livePeekLabel = window.StudyPadSnap?.getLivePeekLabel?.() || 'iPad / Goodnotes';
+    const livePeekBtnHtml = (!isPhoneTouch && window.StudyPadSnap?.canLivePeek?.())
+      ? (livePeekActive
+          ? `<button type="button" class="mini-tool-btn ipad-pair-btn is-live" id="btn-live-peek-capture" title="Grab auto-cropped frame from ${esc(livePeekLabel)} &amp; check with Adamlite (Alt+P)">👁 Peek &amp; Check</button><button type="button" class="mini-tool-btn" id="btn-live-peek-stop" title="Disconnect Live Peek (${esc(livePeekLabel)})" aria-label="Disconnect Live Peek">×</button>`
+          : `<button type="button" class="mini-tool-btn" id="btn-live-peek-start" title="1-click Live Peek of Goodnotes/Notability Mac app, USB-C QuickTime iPad mirror, AirPlay, or tablet window — zero Tailscale (Alt+P)">👁 Live Peek</button>`)
+      : '';
     const ipadSess = window.StudyPadSnap?.getActiveSession?.() || null;
     const ipadBtnLabel = ipadSess
-      ? `● Tablet paired (${ipadSess.code.slice(0, 3)}-${ipadSess.code.slice(3)})`
-      : 'Tablet / Phone QR';
-    const ipadPairBtnHtml = window.StudyPadSnap
-      ? `<button type="button" class="mini-tool-btn ipad-pair-btn${ipadSess ? ' is-live' : ''}" id="btn-ipad-pair" title="Pair any iPad (Goodnotes / Notability), Android tablet (StarNote / Notein), or phone via QR code">${ipadBtnLabel}</button>`
+      ? `● Paired (${ipadSess.code.slice(0, 3)}-${ipadSess.code.slice(3)})`
+      : '📱 Tablet QR';
+    const ipadPairBtnHtml = (!isPhoneTouch && window.StudyPadSnap)
+      ? `<button type="button" class="mini-tool-btn ipad-pair-btn${ipadSess ? ' is-live' : ''}" id="btn-ipad-pair" title="Pair any iPad (Goodnotes / Notability), Android tablet (StarNote / Notein), or phone via fat-square QR code">${ipadBtnLabel}</button>`
       : '';
-    const pasteDraftBtnHtml = `<button type="button" class="mini-tool-btn paste-draft-btn" id="btn-paste-draft-img" title="1-tap paste copied Goodnotes / StarNote / screenshot (auto-crops margins)">📋 Paste</button>`;
-    const ipadPairPanelHtml = (ipadPairOpen && window.StudyPadSnap)
+    const pasteDraftBtnHtml = !isPhoneTouch
+      ? `<button type="button" class="mini-tool-btn paste-draft-btn" id="btn-paste-draft-img" title="1-tap paste copied Goodnotes / StarNote / screenshot (auto-crops margins)">📋 Paste</button>`
+      : '';
+    const autoCheckOn = isAutoCheckWorkEnabled();
+    const autoCheckToggleHtml = !isBlindUnfinished
+      ? `<label class="mini-tool-btn auto-check-pill${autoCheckOn ? ' is-on' : ''}" title="Automatically evaluate every snapped or pasted handwritten photo with Adamlite (checks steps + gives next-step hint)"><input type="checkbox" id="chk-auto-check-work" ${autoCheckOn ? 'checked' : ''} hidden>⚡ Auto-check</label>`
+      : '';
+    const phoneCameraBtnHtml = isPhoneTouch
+      ? `<label class="primary-btn phone-snap-cta" title="Take a photo of your paper or tablet work — auto-crops &amp; sends straight to Adamlite">
+          📷 Snap work &amp; check
+          <input type="file" id="inp-draft-camera-file" accept="image/*" capture="environment" hidden>
+        </label>`
+      : '';
+    const ipadPairPanelHtml = (!isPhoneTouch && ipadPairOpen && window.StudyPadSnap)
       ? (ipadSess
           ? `<div class="ipad-pair-box" id="ipad-pair-box">
-              <div class="ipad-pair-qr">${window.StudyPadSnap.renderQrSvg(ipadSess.pairUrl, 146)}</div>
+              <div class="ipad-pair-qr">${window.StudyPadSnap.renderQrSvg(ipadSess.pairUrl, 204)}</div>
               <div class="ipad-pair-copy">
                 <div class="ipad-pair-head">
-                  <strong>Tablet &amp; Phone Snap (Goodnotes · StarNote · Paper)</strong>
+                  <strong>Tablet &amp; Phone Snap (Goodnotes · Notability · Paper)</strong>
                   <span class="badge live">● Live · ${esc(ipadSess.code.slice(0, 3))}-${esc(ipadSess.code.slice(3))}</span>
                 </div>
                 <p class="muted" style="margin:4px 0 8px;font-size:12.5px;line-height:1.45">
-                  Scan once with your iPad, Android tablet, or phone camera to open <b>Study-OS Snap</b>. In Goodnotes, use <b>Lasso → Take Screenshot → Copy</b> (or drag in Slide Over); in StarNote/Notein, copy a screenshot or pick a photo — auto-crops margins and lands right on your open exercise &amp; Adamlite.
+                  Scan once with your iPad, Android tablet, or phone camera. Auto-crops blank margins, lands straight on this task, and <b>Adamlite automatically checks your steps &amp; gives a hint</b>.
                 </p>
                 <div class="row-actions" style="gap:6px;flex-wrap:wrap">
                   <button type="button" class="mini-tool-btn" id="btn-ipad-copy-url">Copy link</button>
                   <button type="button" class="mini-tool-btn" id="btn-ipad-disconnect">Disconnect</button>
                   <button type="button" class="mini-tool-btn" id="btn-ipad-hide">Hide QR</button>
                 </div>
-                <small class="muted" style="display:block;margin-top:6px;font-size:11.5px">Mac + iPad on the same Apple ID? In Goodnotes use <b>Lasso → Take Screenshot → Copy</b>, then press <kbd>⌘V</kbd> directly here.</small>
+                <small class="muted" style="display:block;margin-top:6px;font-size:11.5px"><b>Even faster for Goodnotes / Notability on iPad:</b> plug USB-C into Mac (QuickTime → New Movie Recording → iPad) or use AirPlay / Goodnotes Mac app, then click <b>👁 Live Peek</b> once for 0-copy live checking (<kbd>Alt+P</kbd>).</small>
               </div>
             </div>`
-          : `<div class="ipad-pair-box" id="ipad-pair-box"><span class="muted" style="font-size:13px">Generating secure QR pairing session…</span></div>`)
+          : `<div class="ipad-pair-box" id="ipad-pair-box"><span class="muted" style="font-size:13px">Generating high-contrast QR pairing session…</span></div>`)
       : '';
 
     const renderDraftMediaBlock = (stObj, autoSaveTxt, { skipStrip = false, skipFileInput = false } = {}) => {
@@ -3423,16 +3452,19 @@ window.StudyRunner = (() => {
         ${skipStrip ? '' : renderDraftThumbsHtml(stObj)}
         ${skipFileInput ? '' : ipadPairPanelHtml}
         <div class="row-between draft-foot-row">
-          <span class="muted" data-study-help>${autoSaveTxt} · Paste (<kbd>⌘V</kbd>) or drop paper photos</span>
+          <span class="muted" data-study-help>${autoSaveTxt} · ${isPhoneTouch ? 'Snap paper work for instant Adamlite check' : 'Paste (<kbd>⌘V</kbd>) or drop photos'}</span>
           <div class="draft-foot-right">
+            ${skipFileInput ? '' : phoneCameraBtnHtml}
             ${skipFileInput ? '' : padSnapBtnHtml}
             ${skipFileInput ? '' : gnBackupBtnHtml}
+            ${skipFileInput ? '' : livePeekBtnHtml}
             ${skipFileInput ? '' : ipadPairBtnHtml}
             ${skipFileInput ? '' : pasteDraftBtnHtml}
             ${skipFileInput ? '' : `<label class="mini-tool-btn draft-img-add-btn" title="Attach or paste photo of handwritten work">
-              📷 Add image
+              ${isPhoneTouch ? '🖼️ Gallery' : '📷 Photo'}
               <input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden>
             </label>`}
+            ${skipFileInput ? '' : autoCheckToggleHtml}
             <span id="lbl-word-count" class="muted">0 words</span>
           </div>
         </div>
@@ -3630,15 +3662,17 @@ window.StudyRunner = (() => {
               </div>
               <p class="muted" style="margin:4px 0 0;font-size:13px">${cardDesc}</p>
               <div class="acct-paper-actions">
+                ${phoneCameraBtnHtml}
                 ${padSnapBtnHtml}
                 ${gnBackupBtnHtml}
+                ${livePeekBtnHtml}
                 ${ipadPairBtnHtml}
                 ${pasteDraftBtnHtml}
                 <label class="mini-tool-btn draft-img-add-btn" title="Attach or paste photo of handwritten work (⌘V)">
-                  📷 Add photo
+                  ${isPhoneTouch ? '🖼️ Gallery' : '📷 Photo'}
                   <input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden>
                 </label>
-                <span class="muted" style="font-size:11.5px">optional photo (<kbd>⌘V</kbd> / drop)</span>
+                ${autoCheckToggleHtml}
               </div>
               ${ipadPairPanelHtml}
             </div>
@@ -5034,7 +5068,7 @@ window.StudyRunner = (() => {
     // Written / Coding / MCQ Tablet Snap + Clipboard Image Paste / Drop / Picker
     const draftEl = document.getElementById('inp-written-draft');
     const dropZone = document.getElementById('draft-drop-zone');
-    const attachImageBlobs = async (blobs, { autoCrop = true, preProcessed = false, toastMsg = '' } = {}) => {
+    const attachImageBlobs = async (blobs, { autoCrop = true, preProcessed = false, toastMsg = '', autoCheck = true } = {}) => {
       const files = Array.from(blobs || []).filter((f) => f && /^image\//i.test(f.type || ''));
       if (!files.length) return;
       if (!Array.isArray(st.draftImages)) st.draftImages = [];
@@ -5067,13 +5101,31 @@ window.StudyRunner = (() => {
             profile: activeRun.profile,
           });
         }
+        const willAutoCheck = Boolean(
+          autoCheck !== false
+          && !isBlindUnfinished
+          && isAutoCheckWorkEnabled()
+          && window.StudyCommunity?.isSignedIn?.()
+          && window.StudyAiTutor?.askAction
+        );
         toast(
           toastMsg
-            || (anyCropped
-              ? `Attached & auto-cropped ${added} image${added === 1 ? '' : 's'} (${totalKb} KB) — ready for Adamlite`
-              : `Attached ${added} image${added === 1 ? '' : 's'} (${totalKb} KB) — saved locally`)
+            || (willAutoCheck
+              ? `Attached${anyCropped ? ' & cropped' : ''} (${totalKb} KB) — Adamlite is checking your steps…`
+              : (anyCropped
+                  ? `Attached & auto-cropped ${added} image${added === 1 ? '' : 's'} (${totalKb} KB) — ready for Adamlite`
+                  : `Attached ${added} image${added === 1 ? '' : 's'} (${totalKb} KB) — saved locally`))
         );
         renderRunner();
+        if (willAutoCheck) {
+          setTimeout(() => {
+            window.StudyAiTutor?.askAction?.(
+              'check',
+              'Check my attached handwritten working step by step against this problem. Confirm which steps are right, pinpoint the FIRST mistake (sign, algebra, or formula) without spoiling the remaining solution unless I already wrote a final answer, and give one concrete next-step hint.',
+              'Check my handwritten working'
+            );
+          }, 120);
+        }
       }
     };
     activeRun._attachImageBlobs = attachImageBlobs;
@@ -5135,6 +5187,64 @@ window.StudyRunner = (() => {
       const files = ev.target?.files;
       if (files?.length) attachImageBlobs(files);
       ev.target.value = '';
+    });
+    document.getElementById('inp-draft-camera-file')?.addEventListener('change', (ev) => {
+      const files = ev.target?.files;
+      if (files?.length) attachImageBlobs(files, { autoCrop: true, preProcessed: false, autoCheck: true });
+      ev.target.value = '';
+    });
+    document.getElementById('chk-auto-check-work')?.addEventListener('change', (ev) => {
+      const on = Boolean(ev.target?.checked);
+      setAutoCheckWorkEnabled(on);
+      toast(on ? 'Auto-check ON — every snapped photo goes straight to Adamlite!' : 'Auto-check paused — click "Ask Adamlite to check" manually.');
+      renderRunner();
+    });
+
+    // Browser-native Live Window / iPad Peek (Goodnotes / Notability / QuickTime USB-C / AirPlay)
+    document.getElementById('btn-live-peek-start')?.addEventListener('click', async () => {
+      if (!window.StudyPadSnap?.startLivePeek) return;
+      try {
+        const res = await window.StudyPadSnap.startLivePeek({
+          onEnded: () => {
+            toast('Live Peek disconnected.');
+            renderRunner();
+          },
+        });
+        toast(`Live Peek connected (${res.label}) — click "Peek & Check" or press Alt+P anytime!`);
+        renderRunner();
+      } catch (err) {
+        if (String(err?.name || '') !== 'NotAllowedError') {
+          toast(err?.message || 'Could not start Live Peek.');
+        }
+      }
+    });
+    document.getElementById('btn-live-peek-capture')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      if (!btn || btn.disabled || !window.StudyPadSnap?.captureLivePeekFrame) return;
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Peeking…';
+      try {
+        const frame = await window.StudyPadSnap.captureLivePeekFrame({ autoCrop: true });
+        const shortQid = String(q.id || 'work').replace(/^[^:]+:/, '').replace(/[^a-zA-Z0-9._-]+/g, '_');
+        const file = await dataUrlToFile(frame.dataUrl, `peek-${shortQid}.jpg`);
+        await attachImageBlobs([file], {
+          preProcessed: true,
+          autoCrop: false,
+          autoCheck: true,
+        });
+      } catch (err) {
+        toast(err?.message || 'Could not capture frame from Live Peek.');
+      } finally {
+        if (btn.isConnected) {
+          btn.disabled = false;
+          btn.textContent = orig;
+        }
+      }
+    });
+    document.getElementById('btn-live-peek-stop')?.addEventListener('click', () => {
+      window.StudyPadSnap?.stopLivePeek?.();
+      renderRunner();
     });
 
     // Sync active exercise title to paired tablet/phone (/snap.html) & auto-attach incoming snaps!
@@ -6816,11 +6926,11 @@ window.StudyRunner = (() => {
         return;
       }
 
-      // Alt/Option + P -> Snap handwritten work directly from Android tablet (StarNote / Notein)
+      // Alt/Option + P -> Live Window/iPad Peek (or Desktop ADB Pad Snap)
       if (e.altKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyP') {
-        const snap = document.getElementById('btn-snap-from-pad');
-        if (snap && !snap.disabled) {
-          snap.click();
+        const peek = document.getElementById('btn-live-peek-capture') || document.getElementById('btn-snap-from-pad');
+        if (peek && !peek.disabled) {
+          peek.click();
           e.preventDefault();
         }
         return;

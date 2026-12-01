@@ -2068,7 +2068,10 @@ test('Community Reference Sheets & Contributions: copyright guard, strict dedup,
                 if (row) row.request_count += 1;
               } else if (s.startsWith('INSERT INTO community_contributions')) {
                 const [id, course_key, school, code, course_title, kind, title, language, input_hash, payload_json, quality_score, quality_notes, submitted_by, submitter_name, created_at, updated_at] = args;
+                const dupRow = [...contribs.values()].find((c) => c.course_key === course_key && c.input_hash === input_hash);
+                if (dupRow) return { success: true, meta: { changes: 0 } };
                 contribs.set(id, { id, course_key, school, code, course_title, kind, title, language, attestation_checked: 1, input_hash, payload_json, synthesized_json: '', quality_score, quality_notes, status: 'pending', submitted_by, submitter_name, created_at, updated_at });
+                return { success: true, meta: { changes: 1 } };
               } else if (s.startsWith("UPDATE community_contributions SET synthesized_json = ?, quality_score = ?, quality_notes = ?, status = 'approved'")) {
                 const [synthesized_json, quality_score, quality_notes, reviewed_at, updated_at, id] = args;
                 const row = contribs.get(id);

@@ -137,7 +137,7 @@ export function validateSyntheticQuestions(rawList) {
       : [];
 
     const diff = [1, 2, 3].includes(Number(raw.difficulty)) ? Number(raw.difficulty) : 2;
-    out.push({
+    const question = {
       title: String(raw.title || `Practice Question ${out.length + 1}`).trim().slice(0, 110),
       kind: isMcq ? 'mcq' : wfFields.length ? 'calculation' : (raw.kind === 'calculation' ? 'calculation' : 'written'),
       difficulty: diff,
@@ -149,7 +149,8 @@ export function validateSyntheticQuestions(rawList) {
       hint: String(raw.hint || '').trim().slice(0, 360),
       solutionMarkdown,
       origin: 'synthetic_drill',
-    });
+    };
+    if (!hasThirdPartyWatermark(JSON.stringify(question))) out.push(question);
   }
   return out;
 }
@@ -242,6 +243,9 @@ async function generateReferenceSheetMarkdown(env, { code, school, title, topics
     .trim();
   if (md.length < 300) {
     throw new Error('Generated reference sheet was too short. Please try again.');
+  }
+  if (hasThirdPartyWatermark(md)) {
+    throw new Error('Generated output contained a third-party watermark. Retry with clean course topics.');
   }
   return { markdown: md.slice(0, 65_000), modelLabel: result.modelLabel || 'Gemini 4 Hydrogen' };
 }
@@ -530,29 +534,31 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
     }
 
     const inputHash = await digest(`${courseKey}:${kind}:${hashBasis}`);
-    const dup = await db.prepare('SELECT id, status FROM community_contributions WHERE course_key = ? AND input_hash = ?')
-      .bind(courseKey, inputHash).first();
-    if (dup) {
-      return reply({
-        ok: true,
-        deduplicated: true,
-        id: dup.id,
-        status: dup.status,
-        message: 'Already in the Study-OS community review queue (no duplicate created).',
-      });
-    }
-
     const id = `cc_${crypto.randomUUID().replace(/-/g, '').slice(0, 18)}`;
     const preScore = kind === 'study_set' ? scoreSyntheticQuality(payload.questions) : { score: 0, notes: 'Awaiting AI synthesis & admin review' };
 
-    await db.prepare(`
+    const inserted = await db.prepare(`
       INSERT INTO community_contributions
         (id, course_key, school, code, course_title, kind, title, language, attestation_checked, input_hash, payload_json, synthesized_json, quality_score, quality_notes, status, submitted_by, submitter_name, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, '', ?, ?, 'pending', ?, ?, ?, ?)
+      ON CONFLICT(course_key, input_hash) DO NOTHING
     `).bind(
       id, courseKey, school, code, courseTitle, kind, title, language, inputHash,
       JSON.stringify(payload), preScore.score, preScore.notes, me.id, me.nickname || 'Student', now, now
     ).run();
+    if (!inserted.meta?.changes) {
+      const dup = await db.prepare('SELECT id, status FROM community_contributions WHERE course_key = ? AND input_hash = ?')
+        .bind(courseKey, inputHash).first();
+      if (dup) {
+        return reply({
+          ok: true,
+          deduplicated: true,
+          id: dup.id,
+          status: dup.status,
+          message: 'Already in the Study-OS community review queue (no duplicate created).',
+        });
+      }
+    }
 
     return reply({
       ok: true,
