@@ -310,10 +310,15 @@ test('ensureDbhIndex fetches real emnebase.json once and getDbhEntry resolves ta
   assert.ok(exc3430.total > 0);
   assert.ok(exc3430.grade.length > 0);
 
-  // EBA1181 via fallback EBA1180 (BI Oslo / 8241)
-  assert.equal(api.getDbhEntry('EBA1181', '8241'), null, 'EBA1181 should require fallback to EBA1180');
+  // EBA1181 auto-aliases to EBA1180 for BI Oslo (8241); bogus codes still return null
+  const eba1181Auto = api.getDbhEntry('EBA1181', '8241');
+  assert.ok(eba1181Auto, 'Expected EBA1181 to auto-resolve to EBA1180 for BI (8241)');
+  assert.equal(eba1181Auto.code, 'EBA1180');
+  assert.equal(eba1181Auto.inst, '8241');
+  assert.ok(eba1181Auto.total > 0);
+  assert.equal(api.getDbhEntry('EBA9999', '8241'), null, 'Unknown BI code should still return null');
   const eba1181 = api.getDbhEntry('EBA1181', '8241', 'EBA1180');
-  assert.ok(eba1181, 'Expected EBA1181 to resolve via fallback EBA1180');
+  assert.ok(eba1181, 'Expected EBA1181 to resolve via explicit fallback EBA1180');
   assert.equal(eba1181.code, 'EBA1180');
   assert.equal(eba1181.inst, '8241');
   assert.ok(eba1181.total > 0);

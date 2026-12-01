@@ -19,6 +19,7 @@ import { handlePublicExamRecall, handleAdminExamRecall } from './exam_recall.mjs
 import { handlePublicReferenceSheets, handleAuthedReferenceSheets } from './reference_sheets.mjs';
 import { handlePublicGrades } from './grades.mjs';
 import { handlePublicBooks } from './books.mjs';
+import { handlePublicPensum } from './pensum.mjs';
 
 const encoder = new TextEncoder();
 const hex = (bytes) => [...bytes].map((n) => n.toString(16).padStart(2, '0')).join('');
@@ -493,6 +494,10 @@ export default {
     if (path === '/books/prices') {
       if (!isAllowedWeb && !isAllowedDesktop) return reply({ error: 'Origin not allowed.' }, 403);
       return handlePublicBooks({ request, url, env, reply, ctx });
+    }
+    if (path === '/books/pensum') {
+      if (!isAllowedWeb && !isAllowedDesktop) return reply({ error: 'Origin not allowed.' }, 403);
+      return handlePublicPensum({ request, url, env, reply, ctx });
     }
 
     if (path === '/leaderboard/public' && request.method === 'GET') {

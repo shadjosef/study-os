@@ -365,7 +365,7 @@ window.StudyMajorTracks = (() => {
     const lower = raw.toLowerCase();
     if (lower === PREFER_NOT_TO_SAY) return '';
     if (/^\d{3,6}$/.test(raw)) return raw;
-    if (SCHOOL_INST_ALIASES[lower]) return SCHOOL_INST_ALIASES[lower];
+    if (Object.hasOwn(SCHOOL_INST_ALIASES, lower)) return SCHOOL_INST_ALIASES[lower];
     if (dynamicSchoolToInst && dynamicSchoolToInst.has(lower)) {
       return dynamicSchoolToInst.get(lower);
     }
@@ -457,6 +457,9 @@ window.StudyMajorTracks = (() => {
       code: c.code || '',
       name: c.name || '',
       school: c.school || '',
+      pensum: Array.isArray(c.pensum) ? c.pensum : [],
+      prevPensum: c.prevPensum || null,
+      pensumMeta: c.pensumMeta || null,
     };
   }
 
@@ -514,15 +517,22 @@ window.StudyMajorTracks = (() => {
     return dbhPromise;
   }
 
+  const BI_DBH_CODE_ALIASES = Object.assign(Object.create(null), {
+    EBA1181: 'EBA1180',
+    EBA1182: 'EBA1180',
+    EBA2904: 'EXC2904',
+  });
+
   function getDbhEntry(code, inst = '', fallbackCode = '') {
     if (!dbhByCode || !dbhByInstCode) return null;
     const nc = normCode(code);
-    const fb = normCode(fallbackCode);
+    const rawInst = cleanText(String(inst || ''), 80);
+    const hasInst = Boolean(rawInst && rawInst.toLowerCase() !== PREFER_NOT_TO_SAY);
+    const instId = hasInst ? resolveInstCode(rawInst) : '';
+    const fb = normCode(fallbackCode) || ((!hasInst || instId === '8241') ? (BI_DBH_CODE_ALIASES[nc] || '') : '');
     if (!nc && !fb) return null;
 
-    const rawInst = cleanText(String(inst || ''), 80);
-    if (rawInst && rawInst.toLowerCase() !== PREFER_NOT_TO_SAY) {
-      const instId = resolveInstCode(rawInst);
+    if (hasInst) {
       if (!instId) return null;
       if (nc) {
         const hit = dbhByInstCode.get(`${instId}:${nc}`);
@@ -546,6 +556,45 @@ window.StudyMajorTracks = (() => {
     return null;
   }
 
+  function getPensumSummary(inst, code, fallbackCode = '') {
+    let entry = getDbhEntry(code, inst, fallbackCode);
+    if (!entry && inst && code && !resolveInstCode(inst) && resolveInstCode(code)) {
+      entry = getDbhEntry(inst, code, fallbackCode);
+    }
+    if (!entry) return null;
+    const books = Array.isArray(entry.pensum)
+      ? entry.pensum.filter((b) => b && typeof b === 'object' && String(b.title || '').trim())
+      : [];
+    const prevRaw = entry.prevPensum || null;
+    const prevBooks = Array.isArray(prevRaw)
+      ? prevRaw.filter((b) => b && typeof b === 'object' && String(b.title || '').trim())
+      : (Array.isArray(prevRaw?.books)
+          ? prevRaw.books.filter((b) => b && typeof b === 'object' && String(b.title || '').trim())
+          : []);
+    if (!books.length && !prevBooks.length) return null;
+    const meta = entry.pensumMeta && typeof entry.pensumMeta === 'object' ? entry.pensumMeta : null;
+    const firstBook = books[0] || prevBooks[0] || null;
+    const term = String(
+      meta?.term
+      || meta?.currentTerm
+      || meta?.label
+      || (prevRaw && !Array.isArray(prevRaw) ? (prevRaw.label || prevRaw.term || '') : '')
+    ).trim();
+    const diffStatus = String(
+      meta?.diffStatus || meta?.yearDiff?.status || meta?.yearDiffStatus || ''
+    ).trim();
+    return {
+      count: books.length || prevBooks.length,
+      firstTitle: String(firstBook?.title || '').trim(),
+      term,
+      diffStatus,
+      books,
+      prevPensum: prevRaw,
+      pensumMeta: meta,
+      emnebaseId: entry.id || '',
+    };
+  }
+
   function getSyncFreshness(lastSeenAtMs, staleDays = 14) {
     const ts = typeof lastSeenAtMs === 'string' ? Date.parse(lastSeenAtMs) : Number(lastSeenAtMs);
     if (!Number.isFinite(ts) || ts <= 0) {
@@ -567,11 +616,13 @@ window.StudyMajorTracks = (() => {
   return {
     MAJOR_TRACKS,
     normCode,
+    resolveInstCode,
     isProgramShellCourse,
     detectMajorFromCourses,
     getMajorTrack,
     ensureDbhIndex,
     getDbhEntry,
+    getPensumSummary,
     getSyncFreshness,
   };
 })();

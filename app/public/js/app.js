@@ -3236,6 +3236,55 @@ window.StudyApp = (() => {
     });
   }
 
+  function renderPensumBtnHtml(opts = {}, extraClass = '') {
+    const summary = opts.summary || null;
+    const count = Number(summary?.count || 0);
+    const label = count > 0 ? `Books (${count})` : 'Pensum';
+    const cls = ['ghost-btn', extraClass, 'roadmap-pensum-btn', count > 0 ? 'has-pensum' : '']
+      .filter(Boolean)
+      .join(' ');
+    const tip = count > 0 && summary?.firstTitle
+      ? `Required books & live Norli/ARK NOK prices (${summary.firstTitle})`
+      : 'Check required textbooks, last year diff & live Norli/ARK NOK prices';
+    return `<button type="button" class="${cls}" data-pensum-open="1" data-pensum-inst="${esc(opts.inst || '')}" data-pensum-code="${esc(opts.code || '')}" data-pensum-dbh-code="${esc(opts.dbhCode || '')}" data-pensum-name="${esc(opts.name || '')}" data-pensum-school="${esc(opts.school || '')}" data-pensum-term="${esc(opts.termHint || '')}" title="${esc(tip)}">${esc(label)}</button>`;
+  }
+
+  function renderPensumHintHtml(summary) {
+    if (!summary || !(summary.count > 0)) return '';
+    const bookWord = summary.count === 1 ? '1 book' : `${summary.count} books`;
+    let tail = 'Check NOK prices';
+    let cls = '';
+    if (summary.diffStatus === 'unchanged') {
+      tail = 'Same as last year';
+      cls = ' is-unchanged';
+    } else if (summary.diffStatus === 'updated') {
+      tail = 'Updated vs last year';
+      cls = ' is-updated';
+    } else if (summary.books?.[0]?.freeOerUrl) {
+      tail = 'Free Open Access';
+      cls = ' is-unchanged';
+    }
+    return `<div class="roadmap-pensum-hint${cls}" title="${esc(summary.firstTitle || '')}">${esc(bookWord)} · ${esc(tail)}</div>`;
+  }
+
+  function bindPensumModalClicks(container) {
+    if (!container || container.dataset.pensumBound === '1') return;
+    container.dataset.pensumBound = '1';
+    container.addEventListener('click', (ev) => {
+      const btn = ev.target?.closest?.('[data-pensum-open="1"]');
+      if (!btn || !container.contains(btn)) return;
+      ev.stopPropagation();
+      window.StudyPensumModal?.open?.({
+        inst: btn.dataset.pensumInst || '',
+        code: btn.dataset.pensumCode || '',
+        dbhCode: btn.dataset.pensumDbhCode || '',
+        name: btn.dataset.pensumName || '',
+        school: btn.dataset.pensumSchool || '',
+        termHint: btn.dataset.pensumTerm || '',
+      });
+    });
+  }
+
   function ensureHomeDbhReady() {
     if (dbhHomeIndexStarted) return;
     if (!window.StudyMajorTracks?.ensureDbhIndex) return;
@@ -3796,7 +3845,7 @@ window.StudyApp = (() => {
                 </div>
                 <div class="bi-demo-popup">
                   <div class="bi-demo-phead">
-                    <img class="bi-demo-picon" src="./pwa/favicon-48.png" width="16" height="16" alt="">
+                    <img class="bi-demo-picon" src="./pwa/icon-48-v2.png" width="16" height="16" alt="">
                     <b>Study-OS Sync</b>
                     <span class="bi-demo-ppill">3 tabs ready</span>
                   </div>
@@ -3848,7 +3897,7 @@ window.StudyApp = (() => {
               <div class="bi-demo-chrome">
                 <span class="bi-demo-dots"><i></i><i></i><i></i></span>
                 <div class="bi-demo-tab active" style="display:inline-flex;align-items:center;gap:4px">
-                  <img class="bi-demo-picon" src="./pwa/favicon-48.png" width="12" height="12" alt="" style="width:12px;height:12px">
+                  <img class="bi-demo-picon" src="./pwa/icon-48-v2.png" width="12" height="12" alt="" style="width:12px;height:12px">
                   studyos.no · 3-Pane Runner
                 </div>
                 <div class="bi-demo-tab">Adamlite Par 18:00</div>
@@ -4535,10 +4584,11 @@ window.StudyApp = (() => {
           : '';
         const noItemsInDiff = homeDifficulty !== 'all' && cp.total === 0;
         const provMixHtml = '';
+        const dbhFallbackCode = c.courseId === 'math-2588' ? 'EBA1180' : '';
         const dbhEntry = window.StudyMajorTracks?.getDbhEntry?.(
           c.code,
           '8241',
-          c.courseId === 'math-2588' ? 'EBA1180' : ''
+          dbhFallbackCode
         ) || null;
         const dbhPillHtml = dbhEntry
           ? renderDbhPillHtml(dbhEntry, {
@@ -4549,6 +4599,16 @@ window.StudyApp = (() => {
               school: 'BI Oslo',
             })
           : '';
+        const pensumSummary = window.StudyMajorTracks?.getPensumSummary?.('8241', c.code, dbhFallbackCode) || null;
+        const pensumBtnHtml = renderPensumBtnHtml({
+          summary: pensumSummary,
+          inst: '8241',
+          code: c.code,
+          dbhCode: dbhFallbackCode || dbhEntry?.code || '',
+          name: c.title,
+          school: 'BI Oslo',
+          termHint: c.semester || 'Current',
+        });
 
         const maint = getCourseMaintenance(c.courseId);
         const maintLocked = Boolean(maint && !canBypassCourseMaintenance());
@@ -4569,6 +4629,7 @@ window.StudyApp = (() => {
             <div class="course-actions">
               <button type="button" class="ghost-btn" disabled aria-disabled="true">${esc(maint.badge)}</button>
               <button type="button" class="ghost-btn" data-ref-course="${esc(c.courseId)}">Notes</button>
+              ${pensumBtnHtml}
             </div>
           </article>`;
         }
@@ -4596,12 +4657,14 @@ window.StudyApp = (() => {
             <button type="button" class="ghost-btn" data-open-course="${esc(c.courseId)}">${isStaticWeb ? 'Topics' : `All (${c.questionCount})`}</button>
             <button type="button" class="ghost-btn" data-exam-course="${esc(c.courseId)}">Exams</button>
             <button type="button" class="ghost-btn" data-ref-course="${esc(c.courseId)}">Notes</button>
+            ${pensumBtnHtml}
           </div>
         </article>`;
       })
       .join('');
 
     bindDbhPillClicks(grid);
+    bindPensumModalClicks(grid);
 
     grid.querySelectorAll('[data-smart-course]').forEach((b) => {
       b.addEventListener('click', async () => {
@@ -4732,6 +4795,19 @@ window.StudyApp = (() => {
                 school: schoolInfo.school || dbhEntry.school,
               })
             : '';
+          const syncedPensumCode = c.code || dbhEntry?.code || '';
+          const syncedPensumSummary = syncedPensumCode
+            ? (window.StudyMajorTracks?.getPensumSummary?.(dbhEntry?.inst || courseInst, syncedPensumCode) || null)
+            : null;
+          const syncedPensumBtnHtml = renderPensumBtnHtml({
+            summary: syncedPensumSummary,
+            inst: dbhEntry?.inst || courseInst,
+            code: syncedPensumCode,
+            dbhCode: dbhEntry?.code || '',
+            name: c.name || dbhEntry?.name || '',
+            school: schoolInfo.school || dbhEntry?.school || '',
+            termHint: 'Current',
+          });
 
           return `<article class="course-card synced-course-card" style="--course-accent:${esc(accent)}">
             <div>
@@ -4768,6 +4844,7 @@ window.StudyApp = (() => {
                    <button type="button" class="ghost-btn" data-synced-gen="${idx}" title="Build a new custom study set for this course">+ Study Set</button>`
                 : `<button type="button" class="primary-btn" data-synced-gen="${idx}">Build Study Set</button>`}
               <button type="button" class="ghost-btn" data-synced-ai="${idx}">Ask Adamlite</button>
+              ${syncedPensumBtnHtml}
               <a class="ghost-btn" href="${esc(courseUrl)}" target="_blank" rel="noopener">Canvas ↗</a>
             </div>
           </article>`;
@@ -4776,6 +4853,7 @@ window.StudyApp = (() => {
     `;
 
     bindDbhPillClicks(section);
+    bindPensumModalClicks(section);
 
     section.querySelector('#btn-synced-manage')?.addEventListener('click', () => openBiSyncHub());
     section.querySelectorAll('[data-synced-launch-set]').forEach((btn) => {
@@ -4995,6 +5073,21 @@ window.StudyApp = (() => {
             school: item.school || dbhEntry.school,
           })
         : '';
+      const pensumSummary = window.StudyMajorTracks?.getPensumSummary?.(
+        dbhEntry?.inst || item.inst,
+        item.code,
+        item.dbhCode || ''
+      ) || null;
+      const pensumHintHtml = renderPensumHintHtml(pensumSummary);
+      const pensumBtnHtml = renderPensumBtnHtml({
+        summary: pensumSummary,
+        inst: dbhEntry?.inst || item.inst,
+        code: item.code,
+        dbhCode: item.dbhCode || dbhEntry?.code || '',
+        name: item.title || dbhEntry?.name || '',
+        school: item.school || dbhEntry?.school || '',
+        termHint: item.termHint || '',
+      }, 'roadmap-act-btn');
 
       let syncBlockHtml = '';
       if (comm) {
@@ -5033,6 +5126,7 @@ window.StudyApp = (() => {
           ? `<button type="button" class="primary-btn roadmap-act-btn" data-roadmap-approved="${esc(matchedApproved[0].id)}">Practice (${Number(matchedApproved[0].questionCount || 0)} Qs)</button>`
           : '',
         `<button type="button" class="ghost-btn roadmap-act-btn" data-dbh-open="1" data-dbh-code="${esc(modalCode)}" data-dbh-inst="${esc(dbhEntry?.inst || item.inst)}" data-dbh-name="${esc(item.title)}" data-dbh-school="${esc(item.school)}">Grades</button>`,
+        pensumBtnHtml,
         canvasHref
           ? `<a class="ghost-btn roadmap-act-btn" href="${esc(canvasHref)}" target="_blank" rel="noopener">${canvasLinkLabel}</a>`
           : '',
@@ -5046,6 +5140,7 @@ window.StudyApp = (() => {
           </div>
           <h3 class="roadmap-tile-title">${esc(item.title)}</h3>
           ${dbhPillHtml ? `<div class="course-dbh-row">${dbhPillHtml}</div>` : ''}
+          ${pensumHintHtml}
           <div class="roadmap-sync-wrap">${syncBlockHtml}</div>
         </div>
         <div class="roadmap-tile-actions">${actionsHtml}</div>
@@ -5112,6 +5207,7 @@ window.StudyApp = (() => {
     });
 
     bindDbhPillClicks(section);
+    bindPensumModalClicks(section);
 
     section.querySelectorAll('[data-roadmap-refresh]').forEach((btn) => {
       btn.addEventListener('click', () => openBiSyncHub());

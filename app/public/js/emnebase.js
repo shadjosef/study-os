@@ -59,8 +59,12 @@
   let detailOpenSeq = 0;
   let nbFetchSeq = 0;
   let pricesFetchSeq = 0;
-  const BOOK_PRICES_CACHE_MAX = 60;
+  const BOOK_PRICES_CACHE_MAX = 80;
   const bookPricesCache = new Map();
+  const bookPricesInflight = new Map();
+  const slotPriceSeqMap = new WeakMap();
+  const PENSUM_API_CACHE_MAX = 60;
+  const pensumApiCache = new Map();
 
   const esc = (s) => String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -633,7 +637,19 @@
 
   function renderCard(c) {
     const hasPractice = Boolean(c.practice);
-    const pensum = Array.isArray(c.pensum) && c.pensum.length ? c.pensum[0] : null;
+    const pensumList = Array.isArray(c.pensum) ? c.pensum.filter((b) => b && (b.title || b.isbn)) : [];
+    const pensumCount = pensumList.length;
+    const primaryPensum = pensumCount ? pensumList[0] : null;
+    const hasFreeOer = pensumList.some((b) => isSafeHttpsUrl(b?.freeOerUrl));
+    const diffStatus = String(c.pensumMeta?.diffStatus || '').trim();
+    const diffChipHtml = diffStatus === 'unchanged'
+      ? '<span class="eb-pensum-diff-chip is-unchanged">Samme som i fjor</span>'
+      : diffStatus === 'updated'
+        ? '<span class="eb-pensum-diff-chip is-updated">Oppdatert pensum</span>'
+        : '';
+    const pensumPreviewHtml = pensumCount
+      ? `<p class="eb-pensum-hint"><span class="eb-pensum-count">📚 ${fmtInt(pensumCount)} ${pensumCount === 1 ? 'pensumbok' : 'pensumbøker'}</span>${primaryPensum?.title ? ` <span class="eb-pensum-title-preview">· <strong>${esc(primaryPensum.title)}</strong></span>` : ''}${hasFreeOer ? '<span class="eb-free-tag">0 kr Open Access</span>' : ''}${diffChipHtml}</p>`
+      : '';
     const highFail = Number(c.failPct || 0) >= 15;
     const avgTxt = c.avg != null ? `Snitt ${c.grade} (${Number(c.avg).toFixed(2)})` : c.grade;
     const live = liveSummary[`${c.inst}:${normCode(c.code)}`] || null;
@@ -675,7 +691,7 @@
         </div>
         <h2 class="eb-title"><button type="button" class="eb-title-btn" data-open-detail="${esc(c.id)}">${esc(c.name)}</button></h2>
         <p class="eb-sub">${esc(metaParts.join(' · '))}${officialLinks ? ` · <a href="${esc(officialLinks.examUrl)}" target="_blank" rel="noopener" class="eb-inline-link">Offisiell eksamen ↗</a>` : ''}</p>
-        ${pensum ? `<p class="eb-pensum-hint">Pensum: <strong>${esc(pensum.title)}</strong>${isSafeHttpsUrl(pensum.freeOerUrl) ? '<span class="eb-free-tag">0 kr Open Access</span>' : ''}</p>` : ''}
+        ${pensumPreviewHtml}
         ${ratingChips.length ? `<div class="eb-ratings-row">${ratingChips.join('')}</div>` : ''}
       </div>
       <button type="button" class="eb-stats-btn" data-open-detail="${esc(c.id)}" title="Åpne karakterfordeling, 5-års trend og studenttall">
@@ -1434,6 +1450,25 @@
   }
 
   function prepareBookPriceQuery(raw, courseCode = '') {
+    if (raw && typeof raw === 'object') {
+      const explicitIsbn = extractIsbn13(raw.isbn || '');
+      const rawTitleStr = String(raw.title ?? raw.q ?? '').trim().replace(/\s+/g, ' ');
+      const titleAsIsbn = extractIsbn13(rawTitleStr);
+      const isbn = explicitIsbn || titleAsIsbn;
+      const cleanedQ = titleAsIsbn
+        ? ''
+        : (raw.title ? rawTitleStr : stripLeadingCourseCode(rawTitleStr, courseCode));
+      if (!isbn && !cleanedQ) {
+        return { q: '', isbn: '', display: '', cacheKey: '' };
+      }
+      return {
+        q: cleanedQ,
+        isbn,
+        display: cleanedQ || isbn,
+        cacheKey: `${isbn}|${cleanedQ.toLowerCase()}`,
+      };
+    }
+
     const trimmed = String(raw || '').trim();
     if (!trimmed) return { q: '', isbn: '', display: '', cacheKey: '' };
 
@@ -1443,7 +1478,7 @@
         q: '',
         isbn,
         display: isbn,
-        cacheKey: `isbn:${isbn}`,
+        cacheKey: `${isbn}|`,
       };
     }
 
@@ -1452,12 +1487,12 @@
       q: cleanedQ,
       isbn: '',
       display: cleanedQ,
-      cacheKey: `q:${cleanedQ.toLowerCase()}`,
+      cacheKey: `|${cleanedQ.toLowerCase()}`,
     };
   }
 
   function getCachedBookPrices(cacheKey) {
-    if (!bookPricesCache.has(cacheKey)) return null;
+    if (!cacheKey || !bookPricesCache.has(cacheKey)) return null;
     const val = bookPricesCache.get(cacheKey);
     bookPricesCache.delete(cacheKey);
     bookPricesCache.set(cacheKey, val);
@@ -1465,6 +1500,7 @@
   }
 
   function setCachedBookPrices(cacheKey, data) {
+    if (!cacheKey) return;
     if (bookPricesCache.has(cacheKey)) {
       bookPricesCache.delete(cacheKey);
     } else if (bookPricesCache.size >= BOOK_PRICES_CACHE_MAX) {
@@ -1472,6 +1508,14 @@
       if (oldestKey !== undefined) bookPricesCache.delete(oldestKey);
     }
     bookPricesCache.set(cacheKey, data);
+  }
+
+  function getSortedValidOffers(data) {
+    const rawOffers = Array.isArray(data?.offers) ? data.offers : [];
+    return rawOffers
+      .filter((o) => o && typeof o === 'object' && Number.isFinite(Number(o.priceNok)) && Number(o.priceNok) > 0)
+      .slice()
+      .sort((a, b) => ((b.inStock ? 1 : 0) - (a.inStock ? 1 : 0)) || (Number(a.priceNok) - Number(b.priceNok)));
   }
 
   function formatStoreName(raw) {
@@ -1552,13 +1596,132 @@
     `;
   }
 
+  function renderBookPricesCompactSkeleton(slotEl) {
+    if (!slotEl) return;
+    slotEl.innerHTML = `
+      <div class="eb-book-live-prices is-loading" aria-busy="true">
+        <div class="eb-book-price-skel-line">
+          <span class="eb-store-pill is-norli">Norli</span>
+          <span class="eb-store-pill is-ark">ARK</span>
+          <span class="eb-skel-box eb-skel-compact-price" aria-hidden="true"></span>
+          <span class="eb-book-live-status">Sjekker live NOK-pris…</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderBookPricesCompactEmpty(slotEl, book) {
+    if (!slotEl) return;
+    if (isSafeHttpsUrl(book?.freeOerUrl)) {
+      slotEl.innerHTML = `
+        <div class="eb-book-live-prices is-oer">
+          <div class="eb-book-oer-strip">
+            <span class="eb-book-oer-msg"><strong>0 kr</strong> · Gratis Open Access-utgave på nett</span>
+            <a class="eb-price-cta eb-price-cta-sm is-oer" href="${esc(book.freeOerUrl.trim())}" target="_blank" rel="noopener noreferrer">Les gratis ↗</a>
+          </div>
+        </div>
+      `;
+      return;
+    }
+    slotEl.innerHTML = `
+      <div class="eb-book-live-prices is-empty">
+        <span class="eb-book-empty-msg">Ikke direkte på lager hos Norli/ARK akkurat nå — lån gratis i Oria eller sjekk brukt under.</span>
+      </div>
+    `;
+  }
+
+  function renderBookPricesCompact(slotEl, data, parsedQuery, book, expanded = false) {
+    if (!slotEl) return;
+    const offers = getSortedValidOffers(data);
+    if (!offers.length) {
+      renderBookPricesCompactEmpty(slotEl, book);
+      return;
+    }
+
+    const hasAffiliated = offers.some((o) => o.affiliated === true);
+    const inStockIdx = offers.findIndex((o) => o.inStock === true);
+    const cheapestIdx = offers.length >= 2 ? (inStockIdx >= 0 ? inStockIdx : 0) : -1;
+
+    let visibleEntries;
+    if (expanded) {
+      visibleEntries = offers.slice(0, 6).map((o, idx) => ({ o, idx }));
+    } else {
+      const picked = [];
+      const seenStores = new Set();
+      for (let i = 0; i < offers.length; i++) {
+        const stKey = formatStoreName(offers[i].store).toLowerCase();
+        if (!seenStores.has(stKey)) {
+          seenStores.add(stKey);
+          picked.push({ o: offers[i], idx: i });
+        }
+      }
+      if (picked.length === 1 && offers.length >= 2) {
+        picked.push({ o: offers[1], idx: 1 });
+      }
+      visibleEntries = picked.slice(0, 3);
+    }
+
+    const rowsHtml = visibleEntries.map(({ o, idx }) => {
+      const storeLabel = formatStoreName(o.store);
+      const slug = storeCssSlug(storeLabel);
+      const isCheapest = idx === cheapestIdx;
+      const inStock = Boolean(o.inStock);
+      const safeBuy = isSafeHttpsUrl(o.buyUrl) ? o.buyUrl.trim() : '';
+      const priceNum = Number(o.priceNok);
+      const oldPriceNum = Number(o.oldPriceNok);
+      const savingsNum = Number(o.savingsNok);
+      const hasSavings = Number.isFinite(savingsNum) && savingsNum > 0;
+      const showOldPrice = hasSavings && Number.isFinite(oldPriceNum) && oldPriceNum > priceNum;
+      const relAttr = o.affiliated ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
+      const showFallbackTitle = data?.matchMode === 'title_fallback' && o.title && normBookText(o.title) !== normBookText(book?.title || parsedQuery.display);
+
+      return `
+        <div class="eb-book-offer-row${isCheapest ? ' is-cheapest' : ''}">
+          <div class="eb-book-offer-left">
+            <div class="eb-book-offer-badges">
+              ${isCheapest ? '<span class="eb-price-best-pill">Billigst</span>' : ''}
+              <span class="eb-store-pill is-${slug}">${esc(storeLabel)}</span>
+              <span class="eb-stock-pill ${inStock ? 'is-in' : 'is-order'}">${inStock ? 'På lager' : 'Bestillingsvare'}</span>
+            </div>
+            ${showFallbackTitle ? `<div class="eb-book-offer-sub" title="${esc(o.title)}">${esc(o.title)}</div>` : ''}
+          </div>
+          <div class="eb-book-offer-right">
+            <div class="eb-book-offer-nums">
+              <strong class="eb-book-offer-price">${esc(fmtNok(priceNum))}</strong>
+              ${hasSavings ? `
+                <span class="eb-price-discount">
+                  ${showOldPrice ? `<s class="eb-price-old">${esc(fmtNok(oldPriceNum))}</s>` : ''}
+                  <span class="eb-price-save">−${esc(fmtNok(savingsNum))}</span>
+                </span>
+              ` : ''}
+            </div>
+            ${safeBuy ? `<a class="eb-price-cta eb-price-cta-sm" href="${esc(safeBuy)}" target="_blank" rel="${relAttr}">Til ${esc(storeLabel)} ↗</a>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const showMoreBtn = !expanded && offers.length > visibleEntries.length;
+    slotEl.innerHTML = `
+      <div class="eb-book-live-prices has-offers">
+        <div class="eb-book-offers-list">${rowsHtml}</div>
+        ${(showMoreBtn || hasAffiliated) ? `
+          <div class="eb-book-offers-foot">
+            ${showMoreBtn ? `<button type="button" class="eb-book-offers-more" data-compact-expand>Vis alle ${fmtInt(offers.length)} tilbud</button>` : '<span></span>'}
+            ${hasAffiliated ? '<span class="eb-book-ad-note">Annonselenke</span>' : ''}
+          </div>
+        ` : ''}
+      </div>
+    `;
+
+    slotEl.querySelector('[data-compact-expand]')?.addEventListener('click', () => {
+      renderBookPricesCompact(slotEl, data, parsedQuery, book, true);
+    });
+  }
+
   function renderBookPricesCard(slotEl, data, parsedQuery, expanded = false) {
     if (!slotEl) return;
-    const rawOffers = Array.isArray(data?.offers) ? data.offers : [];
-    const offers = rawOffers
-      .filter((o) => o && typeof o === 'object' && Number.isFinite(Number(o.priceNok)) && Number(o.priceNok) > 0)
-      .slice()
-      .sort((a, b) => (Number(a.priceNok) - Number(b.priceNok)) || ((b.inStock ? 1 : 0) - (a.inStock ? 1 : 0)));
+    const offers = getSortedValidOffers(data);
 
     if (!offers.length) {
       renderBookPricesEmpty(slotEl, parsedQuery.display);
@@ -1650,40 +1813,479 @@
     });
   }
 
+  function fetchBookPricesShared(parsed) {
+    const cached = getCachedBookPrices(parsed.cacheKey);
+    if (cached) return Promise.resolve(cached);
+
+    if (bookPricesInflight.has(parsed.cacheKey)) {
+      return bookPricesInflight.get(parsed.cacheKey);
+    }
+
+    const qsParts = [];
+    if (parsed.isbn) qsParts.push(`isbn=${encodeURIComponent(parsed.isbn)}`);
+    if (parsed.q) qsParts.push(`q=${encodeURIComponent(parsed.q)}`);
+    const url = `${API_BASE}/books/prices?${qsParts.join('&')}`;
+
+    const promise = (async () => {
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
+      try {
+        const res = await fetch(url, {
+          headers: { Accept: 'application/json' },
+          ...(ctrl ? { signal: ctrl.signal } : {}),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || data.ok === false || data.configured === false) return null;
+        if (!data.degraded) {
+          setCachedBookPrices(parsed.cacheKey, data);
+        }
+        return data;
+      } catch {
+        return null;
+      } finally {
+        if (timer) clearTimeout(timer);
+        bookPricesInflight.delete(parsed.cacheKey);
+      }
+    })();
+
+    bookPricesInflight.set(parsed.cacheKey, promise);
+    return promise;
+  }
+
   async function fetchAndRenderBookPrices(rawQuery, slotEl, opts = {}) {
-    if (!slotEl) return;
-    const { courseCode = '', openSeq = detailOpenSeq, dialogEl = null } = opts;
+    if (!slotEl) return null;
+    const {
+      courseCode = '',
+      openSeq = detailOpenSeq,
+      dialogEl = null,
+      skipGlobalSeq = false,
+      compact = false,
+      book = null,
+      onResolved = null,
+    } = opts;
+
     const parsed = prepareBookPriceQuery(rawQuery, courseCode);
     if (!parsed.q && !parsed.isbn) {
       slotEl.innerHTML = '';
-      return;
+      if (typeof onResolved === 'function') {
+        onResolved({ offers: [], cheapestOffer: null, cheapestPriceNok: null, cheapestStore: '', affiliated: false });
+      }
+      return null;
     }
 
-    const myPricesSeq = ++pricesFetchSeq;
+    const myGlobalSeq = skipGlobalSeq ? null : ++pricesFetchSeq;
+    const mySlotSeq = (slotPriceSeqMap.get(slotEl) || 0) + 1;
+    slotPriceSeqMap.set(slotEl, mySlotSeq);
+
     const isStillCurrent = () => (
       openSeq === detailOpenSeq
-      && myPricesSeq === pricesFetchSeq
+      && (skipGlobalSeq || myGlobalSeq === pricesFetchSeq)
+      && slotPriceSeqMap.get(slotEl) === mySlotSeq
       && slotEl.isConnected
       && (!dialogEl || dialogEl.open)
     );
 
+    const notify = (data) => {
+      if (typeof onResolved !== 'function') return;
+      const offers = getSortedValidOffers(data);
+      const best = offers.find((o) => o.inStock) || offers[0] || null;
+      onResolved({
+        offers,
+        cheapestOffer: best,
+        cheapestPriceNok: best ? Number(best.priceNok) : null,
+        cheapestStore: best ? formatStoreName(best.store) : '',
+        affiliated: offers.some((o) => o.affiliated === true),
+      });
+    };
+
+    const renderData = (data) => {
+      const validOffers = getSortedValidOffers(data);
+      if (!data || data.ok === false || data.configured === false || validOffers.length === 0) {
+        if (compact) renderBookPricesCompactEmpty(slotEl, book);
+        else renderBookPricesEmpty(slotEl, parsed.display);
+        notify(null);
+        return;
+      }
+      if (compact) renderBookPricesCompact(slotEl, data, parsed, book, false);
+      else renderBookPricesCard(slotEl, data, parsed, false);
+      notify(data);
+    };
+
     const cached = getCachedBookPrices(parsed.cacheKey);
     if (cached) {
-      if (!isStillCurrent()) return;
-      renderBookPricesCard(slotEl, cached, parsed, false);
-      return;
+      if (!isStillCurrent()) return null;
+      renderData(cached);
+      return cached;
     }
 
-    renderBookPricesSkeleton(slotEl);
+    if (compact) renderBookPricesCompactSkeleton(slotEl);
+    else renderBookPricesSkeleton(slotEl);
 
-    const qsParts = [];
-    if (parsed.q) qsParts.push(`q=${encodeURIComponent(parsed.q)}`);
-    if (parsed.isbn) qsParts.push(`isbn=${encodeURIComponent(parsed.isbn)}`);
-    const url = `${API_BASE}/books/prices?${qsParts.join('&')}`;
+    const data = await fetchBookPricesShared(parsed);
+    if (!isStillCurrent()) return null;
+    renderData(data);
+    return data;
+  }
 
+  /* =========================================================================
+   * Official Reading List (Pensum) Cache, Normalization, Merge & Year Diff
+   * ========================================================================= */
+  function getCachedPensum(cacheKey) {
+    if (!cacheKey || !pensumApiCache.has(cacheKey)) return null;
+    const val = pensumApiCache.get(cacheKey);
+    pensumApiCache.delete(cacheKey);
+    pensumApiCache.set(cacheKey, val);
+    return val;
+  }
+
+  function setCachedPensum(cacheKey, data) {
+    if (!cacheKey) return;
+    if (pensumApiCache.has(cacheKey)) {
+      pensumApiCache.delete(cacheKey);
+    } else if (pensumApiCache.size >= PENSUM_API_CACHE_MAX) {
+      const oldestKey = pensumApiCache.keys().next().value;
+      if (oldestKey !== undefined) pensumApiCache.delete(oldestKey);
+    }
+    pensumApiCache.set(cacheKey, data);
+  }
+
+  function extractYearFromLabel(label) {
+    const m = String(label || '').match(/\b(20\d{2})\b/);
+    return m ? Number(m[1]) : null;
+  }
+
+  function normBookText(s) {
+    return String(s || '')
+      .toLowerCase()
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function bookIdentityKey(b) {
+    const isbn13 = extractIsbn13(b?.isbn13 || b?.isbn || '');
+    if (isbn13) return `isbn:${isbn13}`;
+    const t = normBookText(b?.title || '');
+    return t ? `t:${t}` : '';
+  }
+
+  function booksLikelyMatch(a, b) {
+    if (!a || !b) return false;
+    const ia = extractIsbn13(a.isbn13 || a.isbn || '');
+    const ib = extractIsbn13(b.isbn13 || b.isbn || '');
+    if (ia && ib) return ia === ib;
+
+    const ta = normBookText(a.title);
+    const tb = normBookText(b.title);
+    if (!ta || !tb) return false;
+    if (ta === tb) return true;
+    const minLen = Math.min(ta.length, tb.length);
+    if (minLen >= 10 && (ta.includes(tb) || tb.includes(ta))) return true;
+
+    const toksA = new Set(ta.split(' ').filter((w) => w.length >= 3));
+    const toksB = new Set(tb.split(' ').filter((w) => w.length >= 3));
+    if (toksA.size < 2 || toksB.size < 2) return false;
+    let overlap = 0;
+    for (const w of toksA) {
+      if (toksB.has(w)) overlap += 1;
+    }
+    return overlap >= 2 && (overlap / Math.min(toksA.size, toksB.size)) >= 0.6;
+  }
+
+  function formatPensumSourceLabel(source, sourceLabel, school) {
+    const explicit = String(sourceLabel || '').trim();
+    if (explicit) return explicit;
+    const s = String(source || '').trim().toLowerCase();
+    if (s === 'talis' || s === 'bi_talis') return 'BI Talis';
+    if (s === 'leganto' || s === 'sikt_leganto') return school ? `Sikt Leganto (${school})` : 'Sikt Leganto';
+    if (s === 'emnebase' || s === 'curated') return 'Emnebase';
+    return school ? `Offisiell (${school})` : 'Emnebase';
+  }
+
+  function normalizePensumBook(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const title = String(raw.title || '').trim();
+    const isbn13 = extractIsbn13(raw.isbn || '');
+    const rawIsbnClean = String(raw.isbn || '').replace(/[^0-9Xx-]/g, '').trim();
+    const isbn = isbn13 || rawIsbnClean;
+    if (!title && !isbn) return null;
+    const rawImp = String(raw.importance || '').trim();
+    const required = typeof raw.required === 'boolean'
+      ? raw.required
+      : !/anbefalt|støtte|supplerende|recommended|optional|further|bakgrunn/i.test(rawImp);
+    const importance = rawImp || (required ? 'Obligatorisk' : 'Anbefalt');
+    return {
+      title: title || `ISBN ${isbn}`,
+      author: String(raw.author || '').trim(),
+      isbn,
+      isbn13,
+      edition: String(raw.edition || '').trim(),
+      pubYear: String(raw.pubYear ?? '').trim(),
+      publisher: String(raw.publisher || '').trim(),
+      required,
+      importance,
+      note: String(raw.note || '').trim(),
+      freeOerUrl: isSafeHttpsUrl(raw.freeOerUrl) ? raw.freeOerUrl.trim() : '',
+    };
+  }
+
+  function normalizePensumTerm(raw, idx = 0) {
+    if (!raw || typeof raw !== 'object') return null;
+    const books = Array.isArray(raw.books)
+      ? raw.books.map(normalizePensumBook).filter(Boolean)
+      : [];
+    const yearNum = Number(raw.year);
+    const year = Number.isFinite(yearNum) && yearNum > 1990 ? yearNum : extractYearFromLabel(raw.label);
+    const semester = String(raw.semester || '').trim();
+    const label = String(raw.label || '').trim() || [year || '', semester].filter(Boolean).join(' ') || (idx === 0 ? 'Gjeldende' : 'Forrige år');
+    return {
+      label,
+      year: year || null,
+      semester,
+      isCurrent: typeof raw.isCurrent === 'boolean' ? raw.isCurrent : idx === 0,
+      publishedAt: String(raw.publishedAt || '').trim(),
+      readingListUrl: isSafeHttpsUrl(raw.readingListUrl) ? raw.readingListUrl.trim() : '',
+      books,
+    };
+  }
+
+  function computeYearDiffFromTerms(terms) {
+    if (!Array.isArray(terms) || terms.length === 0) {
+      return { status: 'none', currentTerm: '', previousTerm: '', summary: '', added: [], removed: [], kept: [] };
+    }
+    if (terms.length === 1) {
+      return { status: 'single_year', currentTerm: terms[0].label, previousTerm: '', summary: '', added: [], removed: [], kept: [] };
+    }
+    const currBooks = terms[0].books || [];
+    const prevBooks = terms[1].books || [];
+    const matchedPrevIdx = new Set();
+    const added = [];
+    const kept = [];
+
+    for (const cb of currBooks) {
+      const mIdx = prevBooks.findIndex((pb, i) => !matchedPrevIdx.has(i) && booksLikelyMatch(cb, pb));
+      if (mIdx >= 0) {
+        matchedPrevIdx.add(mIdx);
+        kept.push({ title: cb.title, isbn: cb.isbn });
+      } else {
+        added.push({ title: cb.title, isbn: cb.isbn });
+      }
+    }
+    const removed = prevBooks
+      .filter((_, i) => !matchedPrevIdx.has(i))
+      .map((pb) => ({ title: pb.title, isbn: pb.isbn }));
+
+    if (added.length === 0 && removed.length === 0 && kept.length > 0) {
+      return {
+        status: 'unchanged',
+        currentTerm: terms[0].label,
+        previousTerm: terms[1].label,
+        summary: '',
+        added: [],
+        removed: [],
+        kept,
+      };
+    }
+
+    const parts = [];
+    if (added.length) parts.push(`${added.length} ${added.length === 1 ? 'ny bok' : 'nye bøker'}`);
+    if (removed.length) parts.push(`${removed.length} ${removed.length === 1 ? 'utgått bok' : 'utgåtte bøker'}`);
+    if (kept.length) parts.push(`${kept.length} beholdt`);
+
+    return {
+      status: 'updated',
+      currentTerm: terms[0].label,
+      previousTerm: terms[1].label,
+      summary: parts.length ? `${parts.join(' · ')} — dobbeltsjekk utgave før du kjøper brukt.` : '',
+      added,
+      removed,
+      kept,
+    };
+  }
+
+  function normalizeYearDiff(rawDiff, terms) {
+    const validStatuses = new Set(['unchanged', 'updated', 'single_year', 'none']);
+    if (!rawDiff || typeof rawDiff !== 'object' || !validStatuses.has(rawDiff.status)) {
+      return computeYearDiffFromTerms(terms);
+    }
+    const normList = (arr) => (Array.isArray(arr) ? arr : [])
+      .filter((x) => x && typeof x === 'object' && (x.title || x.isbn))
+      .map((x) => ({ title: String(x.title || '').trim(), isbn: String(x.isbn || '').trim() }));
+
+    let added = normList(rawDiff.added);
+    let removed = normList(rawDiff.removed);
+    let kept = normList(rawDiff.kept);
+
+    if (terms.length >= 2 && rawDiff.status === 'updated' && !added.length && !removed.length) {
+      const computed = computeYearDiffFromTerms(terms);
+      added = computed.added;
+      removed = computed.removed;
+      kept = computed.kept;
+    }
+
+    return {
+      status: rawDiff.status,
+      currentTerm: String(rawDiff.currentTerm || terms[0]?.label || '').trim(),
+      previousTerm: String(rawDiff.previousTerm || terms[1]?.label || '').trim(),
+      summary: String(rawDiff.summary || '').trim(),
+      added,
+      removed,
+      kept,
+    };
+  }
+
+  function buildSeedPensumPayload(course) {
+    const officialFallback = getOfficialCourseLinks(course);
+    const meta = (course?.pensumMeta && typeof course.pensumMeta === 'object') ? course.pensumMeta : {};
+    const currBooks = Array.isArray(course?.pensum) ? course.pensum.map(normalizePensumBook).filter(Boolean) : [];
+    const prevRaw = course?.prevPensum;
+    const prevBooksRaw = Array.isArray(prevRaw) ? prevRaw : (Array.isArray(prevRaw?.books) ? prevRaw.books : []);
+    const prevBooks = prevBooksRaw.map(normalizePensumBook).filter(Boolean);
+
+    const terms = [];
+    if (currBooks.length) {
+      const currTermLabel = String(meta.term || '').trim() || 'Gjeldende pensum';
+      terms.push({
+        label: currTermLabel,
+        year: extractYearFromLabel(currTermLabel),
+        semester: '',
+        isCurrent: true,
+        publishedAt: '',
+        readingListUrl: isSafeHttpsUrl(meta.readingListUrl) ? meta.readingListUrl.trim() : '',
+        books: currBooks,
+      });
+    }
+    if (prevBooks.length) {
+      const prevTermLabel = String((!Array.isArray(prevRaw) && prevRaw?.term) || meta.prevTerm || '').trim() || 'Forrige år';
+      terms.push({
+        label: prevTermLabel,
+        year: extractYearFromLabel(prevTermLabel),
+        semester: '',
+        isCurrent: false,
+        publishedAt: '',
+        readingListUrl: '',
+        books: prevBooks,
+      });
+    }
+
+    const rawDiff = meta.diffStatus
+      ? {
+          status: meta.diffStatus,
+          currentTerm: meta.term || terms[0]?.label || '',
+          previousTerm: meta.prevTerm || terms[1]?.label || '',
+          summary: meta.diffSummary || '',
+        }
+      : null;
+
+    const officialLinks = {
+      readingListUrl: isSafeHttpsUrl(meta.readingListUrl) ? meta.readingListUrl.trim() : '',
+      currentCurriculumUrl: isSafeHttpsUrl(meta.currentCurriculumUrl)
+        ? meta.currentCurriculumUrl.trim()
+        : (isSafeHttpsUrl(officialFallback?.syllabusUrl) ? officialFallback.syllabusUrl.trim() : ''),
+      previousCurriculumUrl: isSafeHttpsUrl(meta.previousCurriculumUrl) ? meta.previousCurriculumUrl.trim() : '',
+    };
+
+    const source = String(meta.source || (currBooks.length ? 'emnebase' : '')).trim();
+    return {
+      ok: true,
+      isSeed: true,
+      source,
+      sourceLabel: formatPensumSourceLabel(source, meta.sourceLabel, course?.school),
+      officialLinks,
+      terms,
+      yearDiff: normalizeYearDiff(rawDiff, terms),
+      note: '',
+    };
+  }
+
+  function mergePensumPayloads(liveRaw, seedPayload, course) {
+    const seedBooks = [];
+    for (const t of (seedPayload?.terms || [])) {
+      for (const b of (t.books || [])) seedBooks.push(b);
+    }
+
+    const liveTermsRaw = Array.isArray(liveRaw?.terms) ? liveRaw.terms : [];
+    const liveTerms = liveTermsRaw
+      .map((t, idx) => normalizePensumTerm(t, idx))
+      .filter((t) => t && t.books.length > 0);
+
+    // Preserve freeOerUrl (and fallback notes) from curated course.pensum onto matching live books
+    for (const term of liveTerms) {
+      for (const lb of term.books) {
+        const match = seedBooks.find((sb) => booksLikelyMatch(lb, sb));
+        if (match) {
+          if (!lb.freeOerUrl && match.freeOerUrl) lb.freeOerUrl = match.freeOerUrl;
+          if (!lb.note && match.note) lb.note = match.note;
+        }
+      }
+    }
+
+    const useLiveTerms = liveTerms.length > 0;
+    const effectiveTerms = useLiveTerms ? liveTerms : (seedPayload?.terms || []);
+    const liveLinks = (liveRaw?.officialLinks && typeof liveRaw.officialLinks === 'object') ? liveRaw.officialLinks : {};
+    const seedLinks = seedPayload?.officialLinks || {};
+    const fallbackLinks = getOfficialCourseLinks(course);
+
+    const pickUrl = (...candidates) => {
+      for (const c of candidates) {
+        if (isSafeHttpsUrl(c)) return c.trim();
+      }
+      return '';
+    };
+
+    const officialLinks = {
+      readingListUrl: pickUrl(liveLinks.readingListUrl, liveTerms[0]?.readingListUrl, seedLinks.readingListUrl),
+      currentCurriculumUrl: pickUrl(liveLinks.currentCurriculumUrl, seedLinks.currentCurriculumUrl, fallbackLinks?.syllabusUrl),
+      previousCurriculumUrl: pickUrl(liveLinks.previousCurriculumUrl, seedLinks.previousCurriculumUrl),
+    };
+
+    const source = useLiveTerms
+      ? String(liveRaw?.source || '').trim()
+      : (seedPayload?.source || String(liveRaw?.source || '').trim());
+    const sourceLabel = useLiveTerms
+      ? formatPensumSourceLabel(liveRaw?.source, liveRaw?.sourceLabel, course?.school)
+      : (seedPayload?.terms?.length ? seedPayload.sourceLabel : formatPensumSourceLabel(liveRaw?.source, liveRaw?.sourceLabel, course?.school));
+
+    return {
+      ok: true,
+      isSeed: !useLiveTerms && Boolean(seedPayload?.terms?.length),
+      source,
+      sourceLabel,
+      officialLinks,
+      terms: effectiveTerms,
+      yearDiff: useLiveTerms
+        ? normalizeYearDiff(liveRaw?.yearDiff, effectiveTerms)
+        : (seedPayload?.yearDiff || computeYearDiffFromTerms(effectiveTerms)),
+      note: String(liveRaw?.note || '').trim(),
+    };
+  }
+
+  function pensumRenderSignature(d) {
+    if (!d) return '';
+    return JSON.stringify({
+      source: d.source,
+      sourceLabel: d.sourceLabel,
+      officialLinks: d.officialLinks,
+      yearDiff: d.yearDiff,
+      note: d.note,
+      terms: (d.terms || []).map((t) => ({
+        label: t.label,
+        readingListUrl: t.readingListUrl,
+        books: (t.books || []).map((b) => [b.title, b.author, b.isbn, b.edition, b.pubYear, b.publisher, b.required, b.importance, b.freeOerUrl, b.note]),
+      })),
+    });
+  }
+
+  async function fetchPensumFromApi(course) {
+    const cacheKey = `${course.inst}:${normCode(course.code)}`;
+    const cached = getCachedPensum(cacheKey);
+    if (cached) return { ok: true, data: cached, fromCache: true };
+
+    const url = `${API_BASE}/books/pensum?inst=${encodeURIComponent(course.inst)}&code=${encodeURIComponent(course.code)}`;
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
-
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
     try {
       const res = await fetch(url, {
         headers: { Accept: 'application/json' },
@@ -1691,33 +2293,117 @@
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      if (!isStillCurrent()) return;
-
-      if (!data || data.ok === false || data.configured === false) {
-        renderBookPricesEmpty(slotEl, parsed.display);
-        return;
-      }
-
-      const validOfferCount = Array.isArray(data.offers)
-        ? data.offers.filter((o) => o && typeof o === 'object' && Number.isFinite(Number(o.priceNok)) && Number(o.priceNok) > 0).length
-        : 0;
-
+      if (!data || data.ok === false) throw new Error('Invalid pensum payload');
       if (!data.degraded) {
-        setCachedBookPrices(parsed.cacheKey, data);
+        setCachedPensum(cacheKey, data);
       }
-
-      if (validOfferCount === 0) {
-        renderBookPricesEmpty(slotEl, parsed.display);
-        return;
-      }
-
-      renderBookPricesCard(slotEl, data, parsed, false);
+      return { ok: true, data, fromCache: false };
     } catch {
-      if (!isStillCurrent()) return;
-      renderBookPricesEmpty(slotEl, parsed.display);
+      return { ok: false, data: null, fromCache: false };
     } finally {
       if (timer) clearTimeout(timer);
     }
+  }
+
+  function formatTermTabLabel(term, idx) {
+    const raw = String(term?.label || '').trim();
+    if (idx === 0) return raw ? `I år (${raw})` : 'I år';
+    if (idx === 1) return raw ? `Forrige år (${raw})` : 'Forrige år';
+    return raw || `År ${idx + 1}`;
+  }
+
+  function buildOfficialLinksStripHtml(pensumData, activeTerm) {
+    const links = [];
+    const seen = new Set();
+    const addLink = (rawUrl, label, primary = false) => {
+      if (!isSafeHttpsUrl(rawUrl)) return;
+      const clean = rawUrl.trim();
+      if (seen.has(clean)) return;
+      seen.add(clean);
+      links.push({ url: clean, label, primary });
+    };
+
+    addLink(activeTerm?.readingListUrl || pensumData?.officialLinks?.readingListUrl, 'Offisiell pensumliste ↗', true);
+    addLink(pensumData?.officialLinks?.currentCurriculumUrl, 'Emnebeskrivelse i år ↗', false);
+    addLink(pensumData?.officialLinks?.previousCurriculumUrl, 'Forrige års versjon ↗', false);
+
+    if (!links.length) return '';
+    return `<div class="eb-official-links-strip" aria-label="Offisielle kildelenker">
+      ${links.map((lk) => `<a class="eb-official-link-pill${lk.primary ? ' is-primary' : ''}" href="${esc(lk.url)}" target="_blank" rel="noopener noreferrer">${esc(lk.label)}</a>`).join('')}
+    </div>`;
+  }
+
+  function buildYearDiffBannerHtml(pensumData, activeTerm) {
+    const diff = pensumData?.yearDiff;
+    if (!diff || diff.status === 'none') return '';
+
+    if (diff.status === 'unchanged') {
+      const prevLbl = diff.previousTerm ? `i ${diff.previousTerm}` : 'forrige år';
+      return `<div class="eb-pensum-diff is-unchanged" role="status">
+        <div class="eb-pensum-diff-head">
+          <span class="eb-pensum-diff-icon" aria-hidden="true">✓</span>
+          <strong>Samme pensumbøker som ${esc(prevLbl)} — trygt å kjøpe brukt!</strong>
+        </div>
+        ${diff.summary && !/^samme\s+pensumb/i.test(diff.summary) ? `<p class="eb-pensum-diff-sub">${esc(diff.summary)}</p>` : ''}
+      </div>`;
+    }
+
+    if (diff.status === 'updated') {
+      const prevLbl = diff.previousTerm || 'forrige år';
+      const added = Array.isArray(diff.added) ? diff.added : [];
+      const removed = Array.isArray(diff.removed) ? diff.removed : [];
+      const pills = [
+        ...added.slice(0, 6).map((b) => `<span class="eb-diff-pill is-added">+ Ny: ${esc(b.title || b.isbn || 'Ny bok')}</span>`),
+        ...removed.slice(0, 6).map((b) => `<span class="eb-diff-pill is-removed">− Utgått: ${esc(b.title || b.isbn || 'Utgått bok')}</span>`),
+      ];
+      if (added.length > 6) pills.push(`<span class="eb-diff-pill is-added">+${added.length - 6} flere nye</span>`);
+      if (removed.length > 6) pills.push(`<span class="eb-diff-pill is-removed">−${removed.length - 6} flere utgåtte</span>`);
+
+      return `<div class="eb-pensum-diff is-updated" role="alert">
+        <div class="eb-pensum-diff-head">
+          <span class="eb-pensum-diff-icon" aria-hidden="true">⚠</span>
+          <strong>Pensum endret siden ${esc(prevLbl)}</strong>
+        </div>
+        ${diff.summary ? `<p class="eb-pensum-diff-sub">${esc(diff.summary)}</p>` : ''}
+        ${pills.length ? `<div class="eb-diff-pills">${pills.join('')}</div>` : ''}
+      </div>`;
+    }
+
+    if (diff.status === 'single_year') {
+      const books = Array.isArray(activeTerm?.books) ? activeTerm.books : [];
+      const pubYears = [...new Set(books.map((b) => b.pubYear).filter(Boolean))];
+      const termLabel = diff.currentTerm || activeTerm?.label || '';
+      const prevUrl = isSafeHttpsUrl(pensumData?.officialLinks?.previousCurriculumUrl)
+        ? pensumData.officialLinks.previousCurriculumUrl.trim()
+        : '';
+      if (!pubYears.length && !prevUrl) return '';
+      const parts = [];
+      if (termLabel) parts.push(`Offisiell liste: ${termLabel}`);
+      if (pubYears.length) parts.push(`Utgaveår: ${pubYears.slice(0, 3).join(', ')}`);
+      return `<div class="eb-pensum-diff is-single">
+        <span class="eb-pensum-diff-single-txt">${esc(parts.join(' · '))}</span>
+        ${prevUrl ? `<a class="eb-pensum-diff-link" href="${esc(prevUrl)}" target="_blank" rel="noopener noreferrer">Sjekk forrige års arkiv ↗</a>` : ''}
+      </div>`;
+    }
+
+    return '';
+  }
+
+  function buildBookQuickLinksHtml(book, instObj) {
+    const qStr = book.isbn13 || book.isbn || book.title;
+    const qEnc = encodeURIComponent(qStr);
+    const safeOriaBase = isSafeHttpsUrl(instObj?.oria) ? instObj.oria.trim().replace(/\/+$/, '') : '';
+    const oriaUrl = safeOriaBase
+      ? `${safeOriaBase}/discovery/search?query=any,contains,${qEnc}`
+      : `https://oria.no/?q=${qEnc}`;
+    const bookisUrl = `https://bookis.com/no/search?query=${qEnc}`;
+    const finnUrl = `https://www.finn.no/recommerce/forsale/search?q=${qEnc}`;
+
+    return `<div class="eb-book-quick-links" aria-label="Hurtigsøk for ${esc(book.title)}">
+      <a class="eb-quick-link is-free" href="${esc(oriaUrl)}" target="_blank" rel="noopener noreferrer">Oria 0 kr ↗</a>
+      <a class="eb-quick-link" href="${esc(bookisUrl)}" target="_blank" rel="noopener noreferrer">Bookis brukt ↗</a>
+      <a class="eb-quick-link" href="${esc(finnUrl)}" target="_blank" rel="noopener noreferrer">Finn.no ↗</a>
+    </div>`;
   }
 
   function buildPriceSources(searchTerm, instObj, freeOerUrl, oerNote) {
@@ -1950,14 +2636,17 @@
       { key: 'relevance', label: 'Relevans', lo: 'Lav', hi: 'Svært relevant' },
     ];
 
-    const primaryBook = Array.isArray(course.pensum) && course.pensum.length ? course.pensum[0] : null;
+    const seedPensum = buildSeedPensumPayload(course);
+    const primaryBook = seedPensum.terms[0]?.books?.[0] || null;
     const defaultBookQuery = primaryBook
       ? (primaryBook.isbn || primaryBook.title)
       : `${course.code} ${course.name}`;
+    const initialManualInputVal = seedPensum.terms.length ? '' : defaultBookQuery;
 
-    const renderSourcesHtml = (qStr) => {
-      const useOer = Boolean(isSafeHttpsUrl(primaryBook?.freeOerUrl) && qStr === defaultBookQuery);
-      const rows = buildPriceSources(qStr, instObj, useOer ? primaryBook.freeOerUrl : '', primaryBook?.note || '');
+    const renderSourcesHtml = (qStr, oerBook = null) => {
+      const oerSrc = oerBook || (qStr === defaultBookQuery ? primaryBook : null);
+      const useOer = Boolean(isSafeHttpsUrl(oerSrc?.freeOerUrl));
+      const rows = buildPriceSources(qStr, instObj, useOer ? oerSrc.freeOerUrl : '', oerSrc?.note || '');
       if (officialLinks) {
         rows.unshift({
           name: officialLinks.examLabel,
@@ -1968,7 +2657,7 @@
         });
       }
       return rows.map((r) => `
-        <a class="eb-source-row" href="${esc(r.url)}" target="_blank" rel="noopener">
+        <a class="eb-source-row" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">
           <div>
             <div style="font-weight:650;font-size:13.5px">${esc(r.name)}</div>
             <div class="muted" style="font-size:12px">${esc(r.sub)}</div>
@@ -2124,17 +2813,23 @@
         </div>
 
         <div class="eb-tab-panel" role="tabpanel" id="eb-panel-pensum" aria-labelledby="eb-tab-btn-pensum"${startTab !== 'pensum' ? ' hidden' : ''}>
-          <section class="eb-section-box">
+          <section class="eb-section-box eb-official-pensum-section" id="eb-official-pensum-slot" aria-live="polite"></section>
+
+          <section class="eb-section-box eb-manual-book-section">
+            <h3 class="eb-section-title">
+              <span>Søk etter annen bok eller ISBN-13</span>
+              <span class="muted" style="font-weight:500;font-size:11.5px">Norli · ARK · Oria · NB.no · brukt</span>
+            </h3>
             <div>
-              <label for="eb-book-q" style="display:block;font-size:12.5px;font-weight:650;margin-bottom:6px">Søk pensumbok eller ISBN (finner gratis bibliotek, brukt &amp; nypris)</label>
+              <label for="eb-book-q" class="eb-sr-only">Søk etter annen bok eller ISBN-13</label>
               <form class="eb-book-form" id="eb-book-form">
-                <input type="search" id="eb-book-q" value="${esc(defaultBookQuery)}" placeholder="Tittel eller ISBN-13 (f.eks. 9781292411552)…">
+                <input type="search" id="eb-book-q" value="${esc(initialManualInputVal)}" placeholder="Tittel eller ISBN-13 (f.eks. 9781292411552)…">
                 <button type="submit" class="primary-btn">Søk bok</button>
               </form>
             </div>
             <div id="eb-prices-slot" class="eb-prices-slot" aria-live="polite"></div>
             <div id="eb-nb-slot"></div>
-            <div class="eb-source-grid" id="eb-sources-slot">${renderSourcesHtml(defaultBookQuery)}</div>
+            <div class="eb-source-grid" id="eb-sources-slot">${renderSourcesHtml(defaultBookQuery, primaryBook)}</div>
             <p class="muted" style="margin:0;font-size:12px;line-height:1.45">
               Har du allerede din egen kjøpte PDF? Dra og slipp den privat inn i <a href="./">Study-OS</a> for lokal side-ved-side-lesing mens du løser oppgaver (filer forlater aldri nettleseren din).
             </p>
@@ -2148,17 +2843,293 @@
 
     let liveLoaded = false;
     let pensumLoaded = false;
+    let pensumSyncing = false;
+    let manualBookSearched = false;
+    let fallbackPricesStarted = false;
+    let currentPensumData = null;
+    let activePensumTermIdx = 0;
 
     const liveSlot = dlg.querySelector('#eb-live-cohort-slot');
+    const officialPensumSlot = dlg.querySelector('#eb-official-pensum-slot');
     const pricesSlot = dlg.querySelector('#eb-prices-slot');
     const nbSlot = dlg.querySelector('#eb-nb-slot');
     const ratingTile = dlg.querySelector('#eb-kpi-rating-tile');
+    const bookForm = dlg.querySelector('#eb-book-form');
+    const bookInp = dlg.querySelector('#eb-book-q');
+    const sourcesSlot = dlg.querySelector('#eb-sources-slot');
 
     const loadBookPrices = (rawQuery) => fetchAndRenderBookPrices(rawQuery, pricesSlot, {
       courseCode: course.code,
       openSeq: openId,
       dialogEl: dlg,
     });
+
+    const runFallbackCourseBookSearch = () => {
+      if (fallbackPricesStarted || manualBookSearched) return;
+      fallbackPricesStarted = true;
+      const fallbackQuery = course.name || defaultBookQuery;
+      if (bookInp && !bookInp.value.trim()) {
+        bookInp.value = defaultBookQuery;
+      }
+      loadBookPrices(fallbackQuery);
+      lookupNbLive(course.name || defaultBookQuery, nbSlot);
+    };
+
+    const renderOfficialPensumLoading = () => {
+      if (!officialPensumSlot) return;
+      officialPensumSlot.innerHTML = `
+        <div class="eb-pensum-header">
+          <h3 class="eb-section-title eb-pensum-heading">
+            <span>Offisiell pensumliste</span>
+            <span class="eb-pensum-source-pill">${esc(course.school)}</span>
+          </h3>
+          <span class="eb-pensum-syncing">Henter fra offisiell kilde…</span>
+        </div>
+        <div class="eb-pensum-skeleton" aria-busy="true" aria-label="Laster offisiell pensumliste">
+          <div class="eb-pensum-skel-card">
+            <div class="eb-skel-box eb-skel-line is-short"></div>
+            <div class="eb-skel-box eb-skel-line is-wide"></div>
+            <div class="eb-skel-box eb-skel-line is-med"></div>
+          </div>
+          <div class="eb-pensum-skel-card">
+            <div class="eb-skel-box eb-skel-line is-short"></div>
+            <div class="eb-skel-box eb-skel-line is-med"></div>
+          </div>
+        </div>
+      `;
+    };
+
+    const renderOfficialPensumSection = (pensumData, { syncing = false, apiError = false } = {}) => {
+      if (!officialPensumSlot) return;
+      currentPensumData = pensumData;
+      const terms = Array.isArray(pensumData?.terms) ? pensumData.terms : [];
+
+      if (!terms.length) {
+        const linksHtml = buildOfficialLinksStripHtml(pensumData, null);
+        const noteTxt = pensumData?.note
+          || (apiError
+            ? `Kunne ikke kontakte offisiell pensumtjeneste for ${course.code} akkurat nå — bruker live Norli/ARK-søk og hurtiglenker under.`
+            : `Ingen digital pensumliste registrert for ${course.code} ennå — åpne emnebeskrivelsen eller bruk live boksøk under.`);
+        officialPensumSlot.innerHTML = `
+          <div class="eb-pensum-header">
+            <h3 class="eb-section-title eb-pensum-heading">
+              <span>Offisiell pensumliste</span>
+              <span class="eb-pensum-source-pill">${esc(course.school)}</span>
+            </h3>
+          </div>
+          ${linksHtml}
+          <p class="eb-pensum-empty-note">${esc(noteTxt)}</p>
+        `;
+        return;
+      }
+
+      if (activePensumTermIdx < 0 || activePensumTermIdx >= terms.length) {
+        activePensumTermIdx = 0;
+      }
+      const activeTerm = terms[activePensumTermIdx];
+      const books = activeTerm.books || [];
+      const diff = pensumData.yearDiff;
+      const isViewingCurrent = activePensumTermIdx === 0;
+      const isViewingPrevious = activePensumTermIdx === 1;
+
+      const linksHtml = buildOfficialLinksStripHtml(pensumData, activeTerm);
+      const diffHtml = buildYearDiffBannerHtml(pensumData, activeTerm);
+      const termSwitcherHtml = terms.length >= 2
+        ? `<div class="eb-term-switcher" role="tablist" aria-label="Velg studieår">
+            ${terms.map((t, idx) => {
+              const active = idx === activePensumTermIdx;
+              return `<button type="button" class="eb-term-tab${active ? ' active' : ''}" role="tab" aria-selected="${active ? 'true' : 'false'}" data-pensum-term-idx="${idx}">
+                <span>${esc(formatTermTabLabel(t, idx))}</span>
+                <span class="eb-term-cnt">${fmtInt(t.books.length)}</span>
+              </button>`;
+            }).join('')}
+          </div>`
+        : '';
+
+      const cardsHtml = books.map((b, idx) => {
+        const metaLine = [b.author, b.edition, b.pubYear, b.publisher].filter(Boolean).join(' · ');
+        const qObj = prepareBookPriceQuery({ isbn: b.isbn13 || '', title: b.title }, course.code);
+        const isCached = Boolean(qObj.cacheKey && (bookPricesCache.has(qObj.cacheKey) || bookPricesInflight.has(qObj.cacheKey)));
+        const needsManualCheck = idx >= 4 && !isCached;
+
+        let diffTagHtml = '';
+        if (diff?.status === 'updated') {
+          if (isViewingCurrent && (diff.added || []).some((x) => booksLikelyMatch(b, x))) {
+            diffTagHtml = '<span class="eb-book-diff-tag is-new">Ny i år</span>';
+          } else if (isViewingPrevious && (diff.removed || []).some((x) => booksLikelyMatch(b, x))) {
+            diffTagHtml = '<span class="eb-book-diff-tag is-removed">Utgått i år</span>';
+          }
+        }
+
+        return `
+          <article class="eb-pensum-book${b.required ? ' is-required' : ' is-recommended'}">
+            <div class="eb-pensum-book-top">
+              <div class="eb-pensum-book-badges">
+                <span class="eb-imp-badge ${b.required ? 'is-required' : 'is-recommended'}">${esc(b.importance)}</span>
+                ${b.freeOerUrl ? `<a class="eb-oer-badge" href="${esc(b.freeOerUrl)}" target="_blank" rel="noopener noreferrer">Gratis OER ↗</a>` : ''}
+                ${diffTagHtml}
+              </div>
+              ${b.isbn ? `<span class="eb-isbn-chip">ISBN ${esc(b.isbn)}</span>` : ''}
+            </div>
+            <h4 class="eb-pensum-book-title">${esc(b.title)}</h4>
+            ${metaLine ? `<p class="eb-pensum-book-meta">${esc(metaLine)}</p>` : ''}
+            ${b.note ? `<p class="eb-pensum-book-note">${esc(b.note)}</p>` : ''}
+            <div class="eb-book-live-prices-slot" data-book-price-slot="${idx}">
+              ${needsManualCheck ? `<div class="eb-book-live-prices is-deferred"><button type="button" class="eb-check-price-btn" data-check-book-idx="${idx}">Sjekk live NOK-pris</button></div>` : ''}
+            </div>
+            ${buildBookQuickLinksHtml(b, instObj)}
+          </article>
+        `;
+      }).join('');
+
+      officialPensumSlot.innerHTML = `
+        <div class="eb-pensum-header">
+          <h3 class="eb-section-title eb-pensum-heading">
+            <span>Offisiell pensumliste</span>
+            <span class="eb-pensum-source-pill">${esc(pensumData.sourceLabel || 'Emnebase')}</span>
+          </h3>
+          ${syncing ? '<span class="eb-pensum-syncing">Sjekker oppdateringer…</span>' : ''}
+        </div>
+        <div id="eb-pensum-total-pill" class="eb-pensum-total-pill" hidden></div>
+        ${termSwitcherHtml}
+        ${linksHtml}
+        ${diffHtml}
+        <div class="eb-pensum-books">${cardsHtml}</div>
+        ${pensumData.note ? `<p class="eb-pensum-api-note">${esc(pensumData.note)}</p>` : ''}
+      `;
+
+      // Sync quick-sources directory below with the active term's first official book unless user searched manually
+      if (!manualBookSearched && books.length && sourcesSlot) {
+        const firstBook = books[0];
+        sourcesSlot.innerHTML = renderSourcesHtml(firstBook.isbn13 || firstBook.isbn || firstBook.title, firstBook);
+        if (bookInp && bookInp.value.trim() === defaultBookQuery && document.activeElement !== bookInp) {
+          bookInp.value = '';
+        }
+      }
+
+      // Wire term toggle tabs (click + keyboard navigation)
+      const termTabs = [...officialPensumSlot.querySelectorAll('[data-pensum-term-idx]')];
+      const selectTermTab = (nextIdx, focusAfter = false) => {
+        if (!Number.isInteger(nextIdx) || nextIdx < 0 || nextIdx >= terms.length || nextIdx === activePensumTermIdx) return;
+        activePensumTermIdx = nextIdx;
+        renderOfficialPensumSection(currentPensumData, { syncing: pensumSyncing });
+        if (focusAfter) {
+          officialPensumSlot.querySelector(`[data-pensum-term-idx="${nextIdx}"]`)?.focus();
+        }
+      };
+      termTabs.forEach((btn, idx) => {
+        btn.addEventListener('click', () => selectTermTab(Number(btn.dataset.pensumTermIdx), false));
+        btn.addEventListener('keydown', (ev) => {
+          if (ev.key === 'ArrowRight') {
+            ev.preventDefault();
+            selectTermTab((idx + 1) % termTabs.length, true);
+          } else if (ev.key === 'ArrowLeft') {
+            ev.preventDefault();
+            selectTermTab((idx - 1 + termTabs.length) % termTabs.length, true);
+          }
+        });
+      });
+
+      // Track live NOK prices across required books in active term for #eb-pensum-total-pill
+      const resolvedPrices = new Map();
+      const requiredIndices = books
+        .map((b, i) => (b.required !== false ? i : -1))
+        .filter((i) => i >= 0);
+      const targetIndices = requiredIndices.length ? requiredIndices : books.map((_, i) => i);
+      const targetSet = new Set(targetIndices);
+
+      const updateTotalCostPill = () => {
+        const pillEl = officialPensumSlot.querySelector('#eb-pensum-total-pill');
+        if (!pillEl) return;
+        let sumNok = 0;
+        let pricedCount = 0;
+        let freeOerCount = 0;
+        let pendingCount = 0;
+        const stores = new Set();
+
+        for (const idx of targetIndices) {
+          const b = books[idx];
+          if (isSafeHttpsUrl(b.freeOerUrl)) {
+            freeOerCount += 1;
+            continue;
+          }
+          const rec = resolvedPrices.get(idx);
+          if (!rec || rec.state === 'loading') {
+            pendingCount += 1;
+          } else if (rec.cheapestPriceNok > 0) {
+            sumNok += rec.cheapestPriceNok;
+            pricedCount += 1;
+            if (rec.cheapestStore) stores.add(rec.cheapestStore);
+          }
+        }
+
+        const paidTargetCount = targetIndices.length - freeOerCount;
+        if (pricedCount > 0) {
+          const storeTxt = stores.size ? [...stores].join('/') : 'Norli/ARK';
+          const partialNote = pricedCount < paidTargetCount
+            ? ` (${pricedCount} av ${paidTargetCount} bøker)`
+            : '';
+          const oerExtra = freeOerCount > 0 ? ` + ${freeOerCount} gratis OER` : '';
+          pillEl.hidden = false;
+          pillEl.className = 'eb-pensum-total-pill is-priced';
+          pillEl.textContent = `Estimert nytt pensum${partialNote}: fra ${fmtNok(sumNok)} (${storeTxt})${oerExtra} · eller gratis via Oria`;
+        } else if (freeOerCount > 0 && paidTargetCount === 0) {
+          pillEl.hidden = false;
+          pillEl.className = 'eb-pensum-total-pill is-free';
+          pillEl.textContent = 'Pensum: 0 kr · Gratis Open Access (OER)';
+        } else if (pendingCount === 0 && paidTargetCount > 0) {
+          pillEl.hidden = false;
+          pillEl.className = 'eb-pensum-total-pill is-neutral';
+          pillEl.textContent = 'Bibliotek & brukt: lån gratis via Oria eller sammenlign på Bookis/Finn.no';
+        }
+      };
+
+      const triggerBookPriceFetch = (idx) => {
+        const b = books[idx];
+        const priceSlot = officialPensumSlot.querySelector(`[data-book-price-slot="${idx}"]`);
+        if (!b || !priceSlot) return;
+        resolvedPrices.set(idx, { state: 'loading', cheapestPriceNok: null, cheapestStore: '' });
+        fetchAndRenderBookPrices(
+          { isbn: b.isbn13 || '', title: b.title },
+          priceSlot,
+          {
+            courseCode: course.code,
+            openSeq: openId,
+            dialogEl: dlg,
+            skipGlobalSeq: true,
+            compact: true,
+            book: b,
+            onResolved: (res) => {
+              if (openId !== detailOpenSeq || !priceSlot.isConnected || !dlg.open) return;
+              resolvedPrices.set(idx, {
+                state: res?.cheapestPriceNok > 0 ? 'found' : 'empty',
+                cheapestPriceNok: res?.cheapestPriceNok || null,
+                cheapestStore: res?.cheapestStore || '',
+              });
+              if (targetSet.has(idx)) updateTotalCostPill();
+            },
+          }
+        );
+      };
+
+      officialPensumSlot.querySelectorAll('[data-check-book-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.checkBookIdx);
+          if (Number.isInteger(idx)) triggerBookPriceFetch(idx);
+        });
+      });
+
+      books.forEach((b, idx) => {
+        const qObj = prepareBookPriceQuery({ isbn: b.isbn13 || '', title: b.title }, course.code);
+        const isCached = Boolean(qObj.cacheKey && (bookPricesCache.has(qObj.cacheKey) || bookPricesInflight.has(qObj.cacheKey)));
+        if (idx < 4 || isCached) {
+          triggerBookPriceFetch(idx);
+        } else {
+          resolvedPrices.set(idx, { state: 'idle', cheapestPriceNok: null, cheapestStore: '' });
+        }
+      });
+      updateTotalCostPill();
+    };
 
     const loadLiveIfNeeded = async (force = false) => {
       if (liveLoaded && !force) return;
@@ -2186,12 +3157,58 @@
       }
     };
 
-    const loadPensumIfNeeded = () => {
+    const loadPensumIfNeeded = async () => {
       if (pensumLoaded) return;
       pensumLoaded = true;
-      const initialLookup = primaryBook ? (primaryBook.isbn || primaryBook.title) : (course.name || defaultBookQuery);
-      loadBookPrices(initialLookup);
-      lookupNbLive(primaryBook ? (primaryBook.isbn || primaryBook.title) : course.name, nbSlot);
+
+      const cacheKey = `${course.inst}:${normCode(course.code)}`;
+      const cachedLive = getCachedPensum(cacheKey);
+      if (cachedLive) {
+        pensumSyncing = false;
+        const merged = mergePensumPayloads(cachedLive, seedPensum, course);
+        renderOfficialPensumSection(merged, { syncing: false });
+        if (!merged.terms.length) {
+          runFallbackCourseBookSearch();
+        }
+        return;
+      }
+
+      const hasSeed = seedPensum.terms.length > 0;
+      pensumSyncing = true;
+      if (hasSeed) {
+        renderOfficialPensumSection(seedPensum, { syncing: true });
+      } else {
+        renderOfficialPensumLoading();
+      }
+
+      let apiRes;
+      try {
+        apiRes = await fetchPensumFromApi(course);
+      } finally {
+        pensumSyncing = false;
+      }
+      if (openId !== detailOpenSeq || !officialPensumSlot?.isConnected || !dlg.open) return;
+
+      if (!apiRes.ok || apiRes.data?.degraded) {
+        if (hasSeed) {
+          officialPensumSlot.querySelector('.eb-pensum-syncing')?.remove();
+        } else {
+          renderOfficialPensumSection(seedPensum, { syncing: false, apiError: true });
+          runFallbackCourseBookSearch();
+        }
+        return;
+      }
+
+      const merged = mergePensumPayloads(apiRes.data, seedPensum, course);
+      if (hasSeed && pensumRenderSignature(merged) === pensumRenderSignature(currentPensumData)) {
+        officialPensumSlot.querySelector('.eb-pensum-syncing')?.remove();
+        return;
+      }
+
+      renderOfficialPensumSection(merged, { syncing: false });
+      if (!merged.terms.length) {
+        runFallbackCourseBookSearch();
+      }
     };
 
     const tabBtns = [...dlg.querySelectorAll('.eb-tab')];
@@ -2399,15 +3416,12 @@
     });
 
     // Tab 3: Book search form, live bookstore prices & NB.no one-click ISBN lookup
-    const bookForm = dlg.querySelector('#eb-book-form');
-    const bookInp = dlg.querySelector('#eb-book-q');
-    const sourcesSlot = dlg.querySelector('#eb-sources-slot');
     bookForm?.addEventListener('submit', (ev) => {
       ev.preventDefault();
       const val = (bookInp?.value || '').trim();
       if (!val) return;
+      manualBookSearched = true;
       if (sourcesSlot) sourcesSlot.innerHTML = renderSourcesHtml(val);
-      pensumLoaded = true;
       loadBookPrices(val);
       const nbQuery = extractIsbn13(val) || stripLeadingCourseCode(val, course.code) || val;
       lookupNbLive(nbQuery, nbSlot);
@@ -2418,9 +3432,9 @@
       if (!btn) return;
       const isbn = (btn.dataset.isbnLookup || '').trim();
       if (!isbn) return;
+      manualBookSearched = true;
       if (bookInp) bookInp.value = isbn;
       if (sourcesSlot) sourcesSlot.innerHTML = renderSourcesHtml(isbn);
-      pensumLoaded = true;
       loadBookPrices(isbn);
       pricesSlot?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
     });
@@ -3047,7 +4061,7 @@
         c._major = classifyMajor(c);
         c._codeNorm = normCode(c.code);
         c._nameLower = String(c.name || '').toLowerCase();
-        c._haystack = `${c.code} ${c.name} ${c.school} ${c.dept || ''} ${(c.pensum || []).map((p) => `${p.title} ${p.author} ${p.isbn}`).join(' ')}`.toLowerCase();
+        c._haystack = `${c.code} ${c.name} ${c.school} ${c.dept || ''} ${(c.pensum || []).map((p) => `${p?.title || ''} ${p?.author || ''} ${p?.isbn || ''}`).join(' ')}`.toLowerCase();
         courseById.set(c.id, c);
       }
 

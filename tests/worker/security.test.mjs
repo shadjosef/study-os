@@ -29,6 +29,23 @@ import {
   normalizeAndRankOffers,
   resetApprovedProgramsCache,
 } from '../../community/books.mjs';
+import {
+  handlePublicPensum,
+  toBiCourseSlug,
+  getBiSlugCandidates,
+  extractIsbn13,
+  cleanPubYear,
+  parseCsv,
+  parseRis,
+  mergeBiCsvAndRis,
+  parseBiCourseRdf,
+  parseBiSearchResults,
+  matchesLegantoCourseCode,
+  parseLegantoCourseTerm,
+  parseLegantoCitations,
+  computePensumYearDiff,
+  buildOfficialCurriculumLinks,
+} from '../../community/pensum.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const COMMUNITY_DIR = path.resolve(__dirname, '../../community');
@@ -4220,5 +4237,592 @@ test('GET /books/prices Edge Cache caches under canonical internal key without a
     if (origCaches === undefined) delete globalThis.caches;
     else globalThis.caches = origCaches;
     resetApprovedProgramsCache();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 26. Multi-Year Official Pensum & Curriculum (BI Talis Aspire + Sikt Leganto)
+// ---------------------------------------------------------------------------
+test('pensum helpers: BI slugs/aliases, CSV+RIS merge, Leganto exact code boundary, placeholder filter, yearDiff & official links', () => {
+  // BI slug transliteration & alias fallback candidates
+  assert.equal(toBiCourseSlug('BØK 3430'), 'bok3430');
+  assert.equal(toBiCourseSlug('SØK 3420'), 'sok3420');
+  assert.equal(toBiCourseSlug('EXC 3430'), 'exc3430');
+  assert.equal(toBiCourseSlug('ÆØÅ-101'), 'aeoa101');
+  assert.deepEqual(getBiSlugCandidates('EBA1181'), ['eba1181', 'eba1180']);
+  assert.deepEqual(getBiSlugCandidates('EBA 1182'), ['eba1182', 'eba1180']);
+  assert.deepEqual(getBiSlugCandidates('EBA2904'), ['eba2904', 'exc2904']);
+  assert.deepEqual(getBiSlugCandidates('EXC3430'), ['exc3430']);
+
+  // ISBN-13 extraction & publication year cleanup
+  assert.equal(extractIsbn13('9781119638292; 1119498694; 9781119498698'), '9781119638292');
+  assert.equal(extractIsbn13('978-1-119-05655-3'), '9781119056553');
+  assert.equal(extractIsbn13('109810403X'), '');
+  assert.equal(cleanPubYear('[2020]'), '2020');
+  assert.equal(cleanPubYear('cop. 2019'), '2019');
+  assert.equal(cleanPubYear('Oct 04, 2022'), '2022');
+  assert.equal(cleanPubYear('unknown'), '');
+
+  // BI CSV + RIS parsing & merge (BOM, quoted commas, multiple AU/SN, importance sorting)
+  const sampleCsv = '\uFEFF"Date Added",Title,Type,"Item Link","Local Control Number",ISBN10,ISBN13,ISSN,EISSN,DOI,Importance,"Note for Student","Part of"\r\n' +
+    '"15/11/2024 09:52:34","Python for Data Analysis",Book,http://readinglist.bi.edu/items/1.html,9991,109810403X,9781098104030,,,,Anbefalt/Recommended,"Great reference, ch. 1-6",\r\n' +
+    '"09/05/2023 10:22:06","Accounting and finance for non-specialists",Book,http://readinglist.bi.edu/items/2.html,9992,,9781292738666,,,,Obligatorisk/Compulsory,,\r\n' +
+    '"01/01/2025 10:00:00","",Book,http://readinglist.bi.edu/items/blank.html,,,,,,,,,\r\n';
+  const sampleRis = [
+    'TY  - BOOK',
+    'TI  - Python for Data Analysis',
+    'U1  - Anbefalt/Recommended',
+    'AU  - Wes McKinney',
+    'PB  - O\'Reilly Media',
+    'PY  - Oct 04, 2022',
+    'SN  - 109810403X',
+    'SN  - 9781098104030',
+    'ET  - Third edition',
+    'U3  - 9991',
+    'ER  - ',
+    '',
+    'TY  - BOOK',
+    'TI  - Accounting and finance for non-specialists',
+    'U1  - Obligatorisk/Compulsory',
+    'AU  - Atrill, Peter',
+    'AU  - McLaney, E. J.',
+    'AU  - Extra, Ignored',
+    'PB  - Pearson Education Limited',
+    'PY  - 2025',
+    'SN  - 9781292738666',
+    'ET  - Thirteenth edition',
+    'U3  - 9992',
+    'ER  - ',
+  ].join('\r\n');
+
+  assert.equal(parseCsv(sampleCsv).length, 3);
+  assert.equal(parseRis(sampleRis).length, 2);
+  const merged = mergeBiCsvAndRis(sampleCsv, sampleRis);
+  assert.equal(merged.books.length, 2);
+  // Required book sorted BEFORE recommended book
+  assert.equal(merged.books[0].title, 'Accounting and finance for non-specialists');
+  assert.equal(merged.books[0].author, 'Peter Atrill & E. J. McLaney');
+  assert.equal(merged.books[0].isbn, '9781292738666');
+  assert.equal(merged.books[0].edition, 'Thirteenth edition');
+  assert.equal(merged.books[0].pubYear, '2025');
+  assert.equal(merged.books[0].required, true);
+  assert.equal(merged.books[0].importance, 'Obligatorisk');
+  assert.equal(merged.books[1].title, 'Python for Data Analysis');
+  assert.equal(merged.books[1].author, 'Wes McKinney');
+  assert.equal(merged.books[1].pubYear, '2022');
+  assert.equal(merged.books[1].required, false);
+  assert.equal(merged.books[1].importance, 'Anbefalt');
+  assert.equal(merged.books[1].note, 'Great reference, ch. 1-6');
+
+  // Leganto strict exact course-code boundary matching
+  assert.equal(matchesLegantoCourseCode('UE_185_IN1000_1_2026_HØST_1', 'IN1000'), true);
+  assert.equal(matchesLegantoCourseCode('UE_185_ECFIN1000_1_2026_HØST_1', 'IN1000'), false);
+  assert.equal(matchesLegantoCourseCode('UE_185_IN10000_1_2026_HØST_1', 'IN1000'), false);
+  assert.equal(matchesLegantoCourseCode('UE_201_BE-111_1_2026_HØST_1', 'BE-111'), true);
+  assert.equal(matchesLegantoCourseCode('UE_201_BE-111_1_2026_HØST_1', 'BE111'), true);
+  assert.equal(matchesLegantoCourseCode('UE_201_BE111_1_2026_HØST_1', 'BE-111'), true);
+  assert.equal(matchesLegantoCourseCode('2026V-ECON110-0', 'ECON110'), true);
+  assert.equal(matchesLegantoCourseCode('UE_191_SAM1_1_2024_HØST_1', 'SAM1'), true);
+  assert.equal(matchesLegantoCourseCode('UE_191_SAM15_1_2024_HØST_1', 'SAM1'), false);
+
+  // Leganto term extraction (including UiB empty year fallback)
+  const uibTerm = parseLegantoCourseTerm({ code: '2026V-ECON110-0', year: '', term: [{ value: 'SPRING', desc: 'Spring' }] });
+  assert.equal(uibTerm.year, 2026);
+  assert.equal(uibTerm.semester, 'VÅR');
+  assert.equal(uibTerm.label, '2026 VÅR');
+  const uioAutumn = parseLegantoCourseTerm({ code: 'UE_185_IN1000_1_2026_HØST_1', year: '2026', term: [{ value: 'AUTUMN' }] });
+  assert.ok(uioAutumn.termOrder > uibTerm.termOrder);
+
+  // Leganto citation parsing: placeholder note extracted instead of fake book; HTML stripped; recommended detected
+  const parsedCits = parseLegantoCitations([
+    {
+      section_info: { name: 'Obligatorisk pensum' },
+      metadata: {
+        title: 'The syllabus in this course will be made available digitally in Canvas throughout the semester.',
+      },
+    },
+    {
+      section_info: { name: 'Anbefalt tilleggslitteratur' },
+      public_note: '<p>Nyttig <strong>norsk</strong> alternativ.</p>',
+      metadata: {
+        title: 'Objektorientert programmering med Python',
+        author: 'Løvold, Henrik Hillestad',
+        isbn: '978-82-450-5156-8',
+        edition: '1. utgave',
+        year: '[2024]',
+        publisher: 'Fagbokforlaget',
+      },
+    },
+    {
+      section_info: { name: 'Pensum' },
+      metadata: {
+        title: 'Python for everyone',
+        author: 'Horstmann, Cay S.',
+        additional_person_name: 'Necaise, Rance D.',
+        isbn: '9781119638292; 1119498694',
+        edition: '3/e',
+        year: 'cop. 2019',
+        publisher: 'Wiley',
+      },
+    },
+  ]);
+  assert.equal(parsedCits.books.length, 2);
+  assert.ok(parsedCits.note.includes('available digitally in Canvas'));
+  assert.equal(parsedCits.books[0].title, 'Python for everyone');
+  assert.equal(parsedCits.books[0].author, 'Cay S. Horstmann & Rance D. Necaise');
+  assert.equal(parsedCits.books[0].isbn, '9781119638292');
+  assert.equal(parsedCits.books[0].pubYear, '2019');
+  assert.equal(parsedCits.books[0].required, true);
+  assert.equal(parsedCits.books[1].required, false);
+  assert.equal(parsedCits.books[1].importance, 'Anbefalt');
+  assert.equal(parsedCits.books[1].note, 'Nyttig norsk alternativ.');
+
+  // computePensumYearDiff: none, single_year, unchanged, updated (including edition bump)
+  assert.equal(computePensumYearDiff([]).status, 'none');
+  const single = computePensumYearDiff([{ label: '2026–2027', books: [{ title: 'Book A', isbn: '9788245057133' }] }]);
+  assert.equal(single.status, 'single_year');
+  assert.equal(single.summary, 'Offisiell pensumliste for 2026–2027.');
+
+  const unchanged = computePensumYearDiff([
+    { label: '2026 HØST', books: [{ title: 'Book A: Sub', isbn: '9788245057133' }, { title: 'Open Book: Part 1', isbn: '' }] },
+    { label: '2025 HØST', books: [{ title: 'Book A', isbn: '9788245057133' }, { title: 'Open Book: Updated Sub', isbn: '' }] },
+  ]);
+  assert.equal(unchanged.status, 'unchanged');
+  assert.equal(unchanged.summary, 'Samme pensumbøker som i 2025 HØST — trygt å kjøpe brukt!');
+  assert.equal(unchanged.kept.length, 2);
+
+  const updated = computePensumYearDiff([
+    { label: '2026 HØST', books: [{ title: 'Grunnleggende regnskap', isbn: '9788205607538', edition: '4. utg.' }] },
+    { label: '2025 HØST', books: [{ title: 'Årsregnskapet', isbn: '9788245047417', edition: '7. utg.' }] },
+  ]);
+  assert.equal(updated.status, 'updated');
+  assert.equal(updated.added.length, 1);
+  assert.equal(updated.removed.length, 1);
+  assert.equal(updated.summary, 'Pensum endret siden 2025 HØST (1 ny, 1 utgått) — sjekk utgave før du kjøper brukt.');
+
+  const editionBump = computePensumYearDiff([
+    { label: '2026 HØST', books: [{ title: 'Accounting and Finance', isbn: '9781292738666', edition: '13th ed.' }] },
+    { label: '2025 HØST', books: [{ title: 'Accounting and Finance', isbn: '9781292411552', edition: '12th ed.' }] },
+  ]);
+  assert.equal(editionBump.status, 'updated');
+  assert.equal(editionBump.added.length, 1);
+  assert.equal(editionBump.removed.length, 1);
+
+  // Official curriculum URLs across all 8 institutions must be safe https:
+  for (const [inst, sampleCode] of [
+    ['8241', 'BØK 3430'], ['1150', 'TDT4110'], ['1110', 'IN1000'], ['1120', 'ECON110'],
+    ['1171', 'BE-111'], ['1240', 'BED1'], ['1175', 'DATA1100'], ['1130', 'FIL-0700'],
+  ]) {
+    const links = buildOfficialCurriculumLinks(inst, sampleCode);
+    assert.ok(links.currentCurriculumUrl.startsWith('https://'), `Expected https currentCurriculumUrl for ${inst}`);
+    if (inst === '1150' || inst === '1171' || inst === '1175') {
+      assert.ok(links.previousCurriculumUrl.startsWith('https://'), `Expected https previousCurriculumUrl for ${inst}`);
+    }
+  }
+});
+
+test('GET /books/pensum via worker.fetch enforces CORS, method, and strict parameter validation', async () => {
+  const env = makeEnv();
+
+  // Untrusted origin -> 403 without ACAO
+  const evilRes = await worker.fetch(new Request(`${WORKER_URL}/books/pensum?inst=1171&code=BE-111`, {
+    method: 'GET',
+    headers: { Origin: 'https://evil.example' },
+  }), env);
+  assert.equal(evilRes.status, 403);
+  assert.equal(evilRes.headers.get('Access-Control-Allow-Origin'), null);
+  assertBaseSecurityHeaders(evilRes);
+
+  // POST rejected with 405
+  const postRes = await worker.fetch(new Request(`${WORKER_URL}/books/pensum?inst=1171&code=BE-111`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  }), env);
+  assert.equal(postRes.status, 405);
+  assertBaseSecurityHeaders(postRes);
+
+  // Strict inst & code validation -> 400
+  const badQueries = [
+    '',
+    '?inst=9999&code=BE-111',
+    '?inst=bi&code=EXC3430',
+    '?inst=1171&code=',
+    '?inst=1171&code=A',
+    `?inst=1171&code=${'A'.repeat(21)}`,
+    '?inst=1171&code=BE;DROP',
+    '?inst=1171&code=---',
+  ];
+  for (const qs of badQueries) {
+    const badRes = await worker.fetch(new Request(`${WORKER_URL}/books/pensum${qs}`, {
+      method: 'GET',
+      headers: { Origin: ALLOWED_ORIGIN },
+    }), env);
+    assert.equal(badRes.status, 400, `Expected 400 for /books/pensum${qs}`);
+    assert.equal(badRes.headers.get('Access-Control-Allow-Origin'), ALLOWED_ORIGIN);
+    assertBaseSecurityHeaders(badRes);
+  }
+});
+
+test('handlePublicPensum: BI Talis alias+search fallback, Leganto multi-year diff, NTNU fallback, and degraded handling', async () => {
+  const makeReply = (origin = ALLOWED_ORIGIN) => (data, status = 200) => Response.json(data, {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': origin,
+      'Vary': 'Origin',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'X-Frame-Options': 'DENY',
+    },
+  });
+
+  // 1) BI Talis alias fallback: eba1181 -> 404, falls back to eba1180.json, fetches CSV + RIS
+  const biUuid = '829214A1-7280-F2D1-BF72-9DA92CC8C28A';
+  const biUrls = [];
+  const biFetch = async (u) => {
+    const s = String(u);
+    biUrls.push(s);
+    if (s.endsWith('/courses/eba1181.json')) return new Response('Not Found', { status: 404 });
+    if (s.endsWith('/courses/eba1180.json')) {
+      return Response.json({
+        'http://readinglist.bi.edu/courses/eba1180': {
+          'http://purl.org/vocab/resourcelist/schema#usesList': [{ value: `http://readinglist.bi.edu/lists/${biUuid}` }],
+        },
+        [`http://readinglist.bi.edu/lists/${biUuid}`]: {
+          'http://rdfs.org/sioc/spec/name': [{ value: 'EBA 1180 Mathematics for Data Science' }],
+          'http://purl.org/vocab/resourcelist/schema#lastPublished': [{ value: '2026-05-13T11:00:00+00:00' }],
+          'http://lists.talis.com/schema/temp#hasTimePeriod': [{ value: 'http://readinglist.bi.edu/config/tp26' }],
+        },
+        'http://readinglist.bi.edu/config/tp26': {
+          'http://purl.org/dc/terms/title': [{ value: 'Academic year 2026-2027' }],
+        },
+      });
+    }
+    if (s.endsWith(`/lists/${biUuid}.csv`)) {
+      return new Response(
+        '"Date Added",Title,Type,"Item Link","Local Control Number",ISBN10,ISBN13,ISSN,EISSN,DOI,Importance,"Note for Student","Part of"\n' +
+        '"28/01/2019","Essential mathematics for economic analysis",Book,http://readinglist.bi.edu/items/1.html,777,,9781292755755,,,,Obligatorisk/Compulsory,,\n'
+      );
+    }
+    if (s.endsWith(`/lists/${biUuid}.ris`)) {
+      return new Response(
+        'TY  - BOOK\r\nTI  - Essential mathematics for economic analysis\r\nAU  - Sydsaeter, Knut\r\nAU  - Hammond, Peter\r\nPB  - Pearson Education\r\nPY  - 2026\r\nSN  - 9781292755755\r\nET  - 7th edition\r\nU1  - Obligatorisk/Compulsory\r\nU3  - 777\r\nER  - \r\n'
+      );
+    }
+    return new Response('Not Found', { status: 404 });
+  };
+
+  const biReqUrl = new URL(`${WORKER_URL}/books/pensum?inst=8241&code=EBA1181`);
+  const biRes = await handlePublicPensum({
+    request: new Request(biReqUrl, { method: 'GET' }),
+    url: biReqUrl,
+    env: makeEnv(),
+    reply: makeReply(),
+    fetchImpl: biFetch,
+  });
+  assert.equal(biRes.status, 200);
+  assert.equal(biRes.headers.get('Cache-Control'), 'public, max-age=86400');
+  const biBody = await biRes.json();
+  assert.equal(biBody.ok, true);
+  assert.equal(biBody.inst, '8241');
+  assert.equal(biBody.school, 'BI Oslo');
+  assert.equal(biBody.source, 'talis');
+  assert.equal(biBody.officialLinks.readingListUrl, `https://binorway.rl.talis.com/lists/${biUuid}.html`);
+  assert.equal(biBody.terms.length, 1);
+  assert.equal(biBody.terms[0].books[0].isbn, '9781292755755');
+  assert.equal(biBody.terms[0].books[0].author, 'Knut Sydsaeter & Peter Hammond');
+  assert.equal(biBody.yearDiff.status, 'single_year');
+  assert.ok(biUrls.some((u) => u.endsWith('/courses/eba1181.json')));
+  assert.ok(biUrls.some((u) => u.endsWith('/courses/eba1180.json')));
+
+  // 2) BI Talis search.json fallback when course JSON returns 404
+  const searchUuid = '11111111-2222-3333-4444-555555555555';
+  const searchParsed = parseBiSearchResults({
+    lists: {
+      results: [
+        { title: 'EXC 34301 Wrong Course', link: 'http://readinglist.bi.edu/lists/99999999-9999-9999-9999-999999999999', timePeriodTitle: 'Academic year 2026-2027' },
+        { title: 'EXC 3430 Fundamentals of Accounting', link: `http://readinglist.bi.edu/lists/${searchUuid}`, timePeriodTitle: 'Academic year 2026-2027', lastUpdated: '2026-05-01T00:00:00Z' },
+      ],
+    },
+  }, ['exc3430']);
+  assert.equal(searchParsed.length, 1);
+  assert.equal(searchParsed[0].uuid, searchUuid);
+  assert.equal(parseBiCourseRdf(null, 'exc3430').length, 0);
+
+  // 3) Sikt Leganto: ignores ECFIN1000 false match, skips DRAFT without id, diffs 2026 vs 2025
+  const legantoFetch = async (u) => {
+    const s = String(u);
+    if (s.includes('/courses?institution=uio&q=code~IN1000')) {
+      return Response.json({
+        course: [
+          { id: 'bad1', code: 'UE_185_ECFIN1000_1_2026_HØST_1', year: '2026', term: [{ value: 'AUTUMN' }] },
+          { id: 'draft27', code: 'UE_185_IN1000_1_2027_VÅR_1', year: '2027', term: [{ value: 'SPRING' }] },
+          { id: 'c26', code: 'UE_185_IN1000_1_2026_HØST_1', year: '2026', term: [{ value: 'AUTUMN' }] },
+          { id: 'c25', code: 'UE_185_IN1000_1_2025_HØST_1', year: '2025', term: [{ value: 'AUTUMN' }] },
+        ],
+      });
+    }
+    if (s.includes('/courses/draft27/reading-lists')) {
+      return Response.json({ reading_list: [{ name: 'IN1000 V27', publishingStatus: { value: 'DRAFT' } }] });
+    }
+    if (s.includes('/courses/c26/reading-lists?')) {
+      return Response.json({ reading_list: [{ id: 'rl26', last_modified_date: '2026-08-18T09:15:20Z' }] });
+    }
+    if (s.includes('/courses/c25/reading-lists?')) {
+      return Response.json({ reading_list: [{ id: 'rl25', last_modified_date: '2025-08-10T09:00:00Z' }] });
+    }
+    if (s.includes('/reading-lists/rl26/citations')) {
+      return Response.json({
+        citation: [
+          { section_info: { name: 'Bøker' }, metadata: { title: 'Python for everyone', author: 'Horstmann, Cay S.', isbn: '9781119638292', edition: '3/e', year: '[2019]', publisher: 'Wiley' } },
+        ],
+      });
+    }
+    if (s.includes('/reading-lists/rl25/citations')) {
+      return Response.json({
+        citation: [
+          { section_info: { name: 'Bøker' }, metadata: { title: 'Python for everyone', author: 'Horstmann, Cay S.', isbn: '9781119638292', edition: '3/e', year: '[2019]', publisher: 'Wiley' } },
+        ],
+      });
+    }
+    throw new Error(`Unexpected Leganto URL: ${s}`);
+  };
+
+  const uioUrl = new URL(`${WORKER_URL}/books/pensum?inst=1110&code=IN1000`);
+  const uioRes = await handlePublicPensum({
+    request: new Request(uioUrl, { method: 'GET' }),
+    url: uioUrl,
+    env: makeEnv(),
+    reply: makeReply(),
+    fetchImpl: legantoFetch,
+  });
+  assert.equal(uioRes.status, 200);
+  const uioBody = await uioRes.json();
+  assert.equal(uioBody.source, 'leganto');
+  assert.equal(uioBody.sourceLabel, 'Sikt Leganto (UiO)');
+  assert.equal(uioBody.terms.length, 2);
+  assert.equal(uioBody.terms[0].label, '2026 HØST');
+  assert.equal(uioBody.terms[0].isCurrent, true);
+  assert.equal(uioBody.terms[1].label, '2025 HØST');
+  assert.equal(uioBody.terms[1].isCurrent, false);
+  assert.equal(uioBody.yearDiff.status, 'unchanged');
+  assert.equal(uioBody.yearDiff.summary, 'Samme pensumbøker som i 2025 HØST — trygt å kjøpe brukt!');
+
+  // 4) NTNU fallback when Leganto has 0 published reading lists
+  const ntnuFetch = async (u) => {
+    if (String(u).includes('/courses?')) return Response.json({ course: [{ id: 'n1', code: 'UE_194_TDT4110_1_2026_HØST_1', year: '2026', term: [{ value: 'AUTUMN' }] }] });
+    return Response.json({ reading_list: null });
+  };
+  const ntnuUrl = new URL(`${WORKER_URL}/books/pensum?inst=1150&code=TDT4110`);
+  const ntnuRes = await handlePublicPensum({
+    request: new Request(ntnuUrl, { method: 'GET' }),
+    url: ntnuUrl,
+    env: makeEnv(),
+    reply: makeReply(),
+    fetchImpl: ntnuFetch,
+  });
+  assert.equal(ntnuRes.status, 200);
+  assert.equal(ntnuRes.headers.get('Cache-Control'), 'public, max-age=86400');
+  const ntnuBody = await ntnuRes.json();
+  assert.deepEqual(ntnuBody.terms, []);
+  assert.equal(ntnuBody.yearDiff.status, 'none');
+  assert.equal(ntnuBody.note, 'NTNU publiserer pensum direkte i emnebeskrivelsen / ved semesterstart.');
+  assert.equal(ntnuBody.officialLinks.currentCurriculumUrl, 'https://www.ntnu.no/studier/emner/TDT4110/2026');
+  assert.equal(ntnuBody.officialLinks.previousCurriculumUrl, 'https://www.ntnu.no/studier/emner/TDT4110/2025');
+
+  // 5) Upstream 503 outage degrades silently with no-store
+  const failFetch = async () => new Response('Service Unavailable', { status: 503 });
+  const failUrl = new URL(`${WORKER_URL}/books/pensum?inst=1171&code=BE-111`);
+  const failRes = await handlePublicPensum({
+    request: new Request(failUrl, { method: 'GET' }),
+    url: failUrl,
+    env: makeEnv(),
+    reply: makeReply(),
+    fetchImpl: failFetch,
+  });
+  assert.equal(failRes.status, 200);
+  assert.equal(failRes.headers.get('Cache-Control'), 'no-store');
+  const failBody = await failRes.json();
+  assert.equal(failBody.ok, true);
+  assert.equal(failBody.degraded, true);
+  assert.deepEqual(failBody.terms, []);
+});
+
+test('GET /books/pensum Edge Cache uses canonical 24h key without CORS/auth leakage, preserves per-origin ACAO, and never caches degraded errors', async () => {
+  const store = new Map();
+  const savedKeys = [];
+  const savedResponses = [];
+  const mockEdgeCache = {
+    async match(req) {
+      const key = typeof req === 'string' ? req : req.url;
+      const entry = store.get(key);
+      return entry ? entry.clone() : undefined;
+    },
+    async put(req, res) {
+      const key = typeof req === 'string' ? req : req.url;
+      savedKeys.push({ url: key, hasAuth: req instanceof Request ? req.headers.has('Authorization') : false });
+      savedResponses.push(res.clone());
+      store.set(key, res.clone());
+    },
+  };
+
+  let upstreamCalls = 0;
+  const origFetch = globalThis.fetch;
+  const origCaches = globalThis.caches;
+  try {
+    globalThis.caches = { default: mockEdgeCache };
+    globalThis.fetch = async (u) => {
+      upstreamCalls += 1;
+      const s = String(u);
+      if (s.includes('code~FAIL-999')) return new Response('Down', { status: 503 });
+      if (s.includes('/courses?institution=uia')) {
+        return Response.json({ course: [{ id: 'uia26', code: 'UE_201_BE-111_1_2026_HØST_1', year: '2026', term: [{ value: 'AUTUMN' }] }] });
+      }
+      if (s.includes('/courses/uia26/reading-lists?')) {
+        return Response.json({ reading_list: [{ id: 'rl1', last_modified_date: '2026-08-01T00:00:00Z' }] });
+      }
+      return Response.json({
+        citation: [{ section_info: { name: 'Pensum' }, metadata: { title: 'Grunnleggende regnskap', author: 'Baksaas, Kjell Magne', isbn: '9788205607538', edition: '4. utgave', year: '2025' } }],
+      });
+    };
+
+    const env = makeEnv();
+
+    // 1) First request from ALLOWED_ORIGIN warms 24h Edge Cache
+    const res1 = await worker.fetch(new Request(`${WORKER_URL}/books/pensum?inst=1171&code=BE-111`, {
+      method: 'GET',
+      headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${VALID_TOKEN}` },
+    }), env);
+    assert.equal(res1.status, 200);
+    assert.equal(res1.headers.get('Access-Control-Allow-Origin'), ALLOWED_ORIGIN);
+    assert.equal(res1.headers.get('Cache-Control'), 'public, max-age=86400');
+    assertBaseSecurityHeaders(res1);
+    const body1 = await res1.json();
+    assert.equal(body1.terms.length, 1);
+    assert.equal(body1.terms[0].books[0].isbn, '9788205607538');
+    const callsAfterWarm = upstreamCalls;
+    assert.equal(callsAfterWarm, 3);
+
+    // Canonical cache key has NO auth and cached entry has NO ACAO
+    assert.equal(savedKeys.length, 1);
+    assert.equal(savedKeys[0].url, 'https://studyos.internal/books/pensum?inst=1171&code=BE-111');
+    assert.equal(savedKeys[0].hasAuth, false);
+    assert.equal(savedResponses[0].headers.get('Access-Control-Allow-Origin'), null);
+    assert.equal(savedResponses[0].headers.get('Cache-Control'), 'public, max-age=86400');
+
+    // 2) Second request from ALT_ORIGIN with lowercase code hits cache (0 extra upstream calls) and gets ALT_ORIGIN ACAO
+    const res2 = await worker.fetch(new Request(`${WORKER_URL}/books/pensum?inst=1171&code=be-111`, {
+      method: 'GET',
+      headers: { Origin: ALT_ORIGIN },
+    }), env);
+    assert.equal(res2.status, 200);
+    assert.equal(res2.headers.get('Access-Control-Allow-Origin'), ALT_ORIGIN);
+    assert.equal(res2.headers.get('Vary'), 'Origin');
+    assert.equal(res2.headers.get('Cache-Control'), 'public, max-age=86400');
+    assertBaseSecurityHeaders(res2);
+    const body2 = await res2.json();
+    assert.equal(body2.terms[0].books[0].isbn, '9788205607538');
+    assert.equal(upstreamCalls, callsAfterWarm);
+
+    // 3) Degraded upstream failure must NEVER be written into Edge Cache
+    const degRes = await worker.fetch(new Request(`${WORKER_URL}/books/pensum?inst=1171&code=FAIL-999`, {
+      method: 'GET',
+      headers: { Origin: ALLOWED_ORIGIN },
+    }), env);
+    assert.equal(degRes.status, 200);
+    assert.equal(degRes.headers.get('Cache-Control'), 'no-store');
+    const degBody = await degRes.json();
+    assert.equal(degBody.degraded, true);
+    assert.equal(savedKeys.length, 1, 'Degraded responses must never be cached');
+  } finally {
+    globalThis.fetch = origFetch;
+    if (origCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = origCaches;
+  }
+});
+
+test('GET /books/pensum regression: prototype-key guards (inst/code=constructor) and Leganto hyphen-fallback network failure degrades without caching', async () => {
+  const store = new Map();
+  const savedKeys = [];
+  const mockEdgeCache = {
+    async match(req) {
+      const key = typeof req === 'string' ? req : req.url;
+      const entry = store.get(key);
+      return entry ? entry.clone() : undefined;
+    },
+    async put(req, res) {
+      const key = typeof req === 'string' ? req : req.url;
+      savedKeys.push(key);
+      store.set(key, res.clone());
+    },
+  };
+
+  const fetchedUrls = [];
+  const origFetch = globalThis.fetch;
+  const origCaches = globalThis.caches;
+  try {
+    globalThis.caches = { default: mockEdgeCache };
+    globalThis.fetch = async (u) => {
+      const s = String(u);
+      fetchedUrls.push(s);
+      if (s.startsWith('https://binorway.rl.talis.com/')) {
+        return new Response('Not Found', { status: 404 });
+      }
+      if (s.includes('q=code~BE111')) {
+        return Response.json({ course: [] });
+      }
+      if (s.includes('q=code~BE-111')) {
+        throw new Error('simulated network failure on hyphen retry');
+      }
+      return new Response('Unexpected', { status: 500 });
+    };
+
+    const env = makeEnv();
+
+    // 1) Prototype keys on inst must return 400 (never bypass INST_META guard)
+    for (const badInst of ['constructor', 'toString', '__proto__']) {
+      const res = await worker.fetch(new Request(`${WORKER_URL}/books/pensum?inst=${badInst}&code=EXPH0300`, {
+        method: 'GET',
+        headers: { Origin: ALLOWED_ORIGIN },
+      }), env);
+      assert.equal(res.status, 400, `Expected 400 for inst=${badInst}`);
+      assertBaseSecurityHeaders(res);
+    }
+    assert.equal(fetchedUrls.length, 0, 'Prototype-key inst values must not trigger upstream fetches');
+
+    // 2) BI code=constructor must NOT throw 500 via BI_SLUG_ALIASES prototype lookup
+    assert.deepEqual(getBiSlugCandidates('constructor'), ['constructor']);
+    const biRes = await worker.fetch(new Request(`${WORKER_URL}/books/pensum?inst=8241&code=constructor`, {
+      method: 'GET',
+      headers: { Origin: ALLOWED_ORIGIN },
+    }), env);
+    assert.equal(biRes.status, 200);
+    assertBaseSecurityHeaders(biRes);
+    const biBody = await biRes.json();
+    assert.equal(biBody.ok, true);
+    assert.equal(biBody.inst, '8241');
+
+    // 3) Leganto hyphen-fallback network failure must return degraded: true and NOT be cached
+    const savedBeforeLeganto = savedKeys.length;
+    const legRes = await worker.fetch(new Request(`${WORKER_URL}/books/pensum?inst=1171&code=BE111`, {
+      method: 'GET',
+      headers: { Origin: ALLOWED_ORIGIN },
+    }), env);
+    assert.equal(legRes.status, 200);
+    assert.equal(legRes.headers.get('Cache-Control'), 'no-store');
+    assertBaseSecurityHeaders(legRes);
+    const legBody = await legRes.json();
+    assert.equal(legBody.ok, true);
+    assert.equal(legBody.degraded, true);
+    assert.deepEqual(legBody.terms, []);
+    assert.ok(fetchedUrls.some((u) => u.includes('q=code~BE111')));
+    assert.ok(fetchedUrls.some((u) => u.includes('q=code~BE-111')));
+    assert.equal(savedKeys.length, savedBeforeLeganto, 'Leganto hyphen-fallback failure must never be cached');
+  } finally {
+    globalThis.fetch = origFetch;
+    if (origCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = origCaches;
   }
 });
