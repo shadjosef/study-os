@@ -2,6 +2,7 @@
 
 window.StudyRooms = (() => {
   const { esc, clockSec, toast, workClock } = window.StudyUI;
+  const uiIco = (name, opts) => (window.StudyUI && typeof window.StudyUI.icon === 'function' ? window.StudyUI.icon(name, opts) : '');
   const { enabled, avatarHtml, roomRequest } = window.StudyCommunity;
   const root = document.getElementById('study-room-root');
   const sessionKey = 'study-os-room';
@@ -383,7 +384,7 @@ window.StudyRooms = (() => {
           <div class="room-create-grid">
             <div class="room-create-card room-create-group">
               <div class="row-between" style="margin:0 0 6px">
-                <strong>📚 Study Together</strong>
+                <strong>${uiIco('book', { size: 14 })} Study Together</strong>
                 <span class="badge good">Calm · Synced Playlist</span>
               </div>
               <p class="muted" style="margin:0 0 10px;font-size:12.5px">Pick exercises together, hop in whenever you want, and quietly see each other’s progress — zero scoreboard pressure.</p>
@@ -399,7 +400,7 @@ window.StudyRooms = (() => {
 
             <div class="room-create-card room-create-duel">
               <div class="row-between" style="margin:0 0 6px">
-                <strong>⚔️ Rated BI Duel</strong>
+                <strong>${uiIco('swords', { size: 14 })} Rated BI Duel</strong>
                 <span class="badge gold">1v1 · 5m · Elo</span>
               </div>
               <p class="muted" style="margin:0 0 10px;font-size:12.5px">Head-to-head procedural exam calculations with live Elo updates &amp; instant rematch.</p>
@@ -407,9 +408,9 @@ window.StudyRooms = (() => {
               <div class="row-between" style="margin-top:10px;gap:8px;flex-wrap:wrap">
                 <label class="room-vis-toggle"><input type="checkbox" id="duel-open-toggle" checked> Open in lobby</label>
                 <div class="row-actions" style="gap:6px;flex-wrap:wrap">
-                  <button class="ghost-btn" type="button" id="btn-challenge-classmate" style="padding:7px 11px;font-size:12.5px">⚔️ Challenge…</button>
+                  <button class="ghost-btn" type="button" id="btn-challenge-classmate" style="padding:7px 11px;font-size:12.5px">${uiIco('swords', { size: 13 })} Challenge…</button>
                   <button class="ghost-btn" type="button" data-new-room="duel" style="padding:7px 11px;font-size:12.5px">Live Lobby</button>
-                  <button class="primary-btn" type="button" data-new-room="duel-async">⚡ Play 24h Async →</button>
+                  <button class="primary-btn" type="button" data-new-room="duel-async">${uiIco('zap', { size: 13 })} Play 24h Async →</button>
                 </div>
               </div>
             </div>
@@ -466,12 +467,12 @@ window.StudyRooms = (() => {
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                 <strong>${esc(r.hostName)}</strong>
                 ${isDuel ? `<span class="lb-title-tag ${t.cls}">${t.code}</span><small class="muted">${r.hostRating} Elo</small>` : ''}
-                <span class="badge">${isAsync ? '⚡ 24h Async' : isDuel ? '⚔️ Live Duel' : '📚 Study Together'} · ${r.players}/${r.maxPlayers}</span>
+                <span class="badge">${isAsync ? `${uiIco('zap', { size: 12 })} 24h Async` : isDuel ? `${uiIco('swords', { size: 12 })} Live Duel` : `${uiIco('book', { size: 12 })} Study Together`} · ${r.players}/${r.maxPlayers}</span>
               </div>
               <small class="muted">${esc(sub)}</small>
             </div>
           </div>
-          <button type="button" class="primary-btn" style="padding:5px 12px;font-size:12.5px" data-join-open="${esc(r.code)}">${r.joined ? 'Open →' : isAsync ? '⚡ Beat Ghost Run →' : isDuel ? 'Accept Duel →' : 'Join Pod →'}</button>
+          <button type="button" class="primary-btn" style="padding:5px 12px;font-size:12.5px" data-join-open="${esc(r.code)}">${r.joined ? 'Open →' : isAsync ? `${uiIco('zap', { size: 13 })} Beat Ghost Run →` : isDuel ? 'Accept Duel →' : 'Join Pod →'}</button>
         </div>`;
       }).join('');
       listEl.querySelectorAll('[data-join-open]').forEach((btn) => {
@@ -565,9 +566,18 @@ window.StudyRooms = (() => {
         }
         panel.querySelector('#duel-ratings-list').innerHTML = (ratings || []).map((row, i) => {
           const t = eloTitle(row.rating);
-          const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`;
+          const podiumStyle = i === 0
+            ? 'width:auto;min-width:26px;display:inline-flex;align-items:center;justify-content:center;gap:2px;padding:1px 6px;border-radius:999px;font-size:11px;font-variant-numeric:tabular-nums;background:color-mix(in srgb, #f59e0b 18%, transparent);color:var(--gold, #d97706);border:1px solid color-mix(in srgb, #f59e0b 34%, transparent)'
+            : i === 1
+              ? 'width:auto;min-width:26px;display:inline-flex;align-items:center;justify-content:center;gap:2px;padding:1px 6px;border-radius:999px;font-size:11px;font-variant-numeric:tabular-nums;background:color-mix(in srgb, var(--ink) 9%, transparent);color:var(--ink);border:1px solid color-mix(in srgb, var(--ink) 18%, transparent)'
+              : i === 2
+                ? 'width:auto;min-width:26px;display:inline-flex;align-items:center;justify-content:center;gap:2px;padding:1px 6px;border-radius:999px;font-size:11px;font-variant-numeric:tabular-nums;background:color-mix(in srgb, #d97706 14%, transparent);color:color-mix(in srgb, #d97706 78%, var(--ink));border:1px solid color-mix(in srgb, #d97706 28%, transparent)'
+                : '';
+          const rankHtml = i < 3
+            ? `<span class="room-elo-rank is-podium is-rank-${i + 1}" style="${podiumStyle}">${uiIco('medal', { size: 11 })}<span>${i + 1}</span></span>`
+            : `<span class="room-elo-rank">${i + 1}.</span>`;
           return `<li class="${row.isMe ? 'is-me' : ''}">
-            <span class="room-elo-rank">${medal}</span>
+            ${rankHtml}
             <span class="community-member-inline">${avatarHtml(row.nickname, row.avatar, 24)}<span class="lb-title-tag ${t.cls}">${t.code}</span><strong>${esc(row.nickname)}</strong>${row.isMe ? ' <span class="badge good">You</span>' : ''}</span>
             <span class="room-elo-score"><strong>${row.rating}</strong> Elo <small class="muted">· ${row.matches}m</small></span>
           </li>`;
@@ -615,11 +625,11 @@ window.StudyRooms = (() => {
             </li>`;
           }
           const t = eloTitle(player.rating);
-          let detailHtml = `<span class="badge ${player.ready ? 'good' : ''}">${player.ready ? 'Ready ✓' : 'Not ready'}</span>`;
+          let detailHtml = `<span class="badge ${player.ready ? 'good' : ''}">${player.ready ? `${uiIco('check', { size: 12 })} Ready` : 'Not ready'}</span>`;
           if (state.phase === 'running') {
             detailHtml = `${renderProgressDots(player.progress, state.questions.length)} <small class="muted">${player.progress}/${state.questions.length}${player.finished ? ' · Done' : ''}</small>`;
           } else if (state.phase === 'waiting_opponent' && player.current) {
-            detailHtml = `<strong>${player.score}/${state.questions.length}</strong> <span class="badge good">Locked in ✓</span>`;
+            detailHtml = `<strong>${player.score}/${state.questions.length}</strong> <span class="badge good">${uiIco('check', { size: 12 })} Locked in</span>`;
           } else if (state.phase === 'finished') {
             const delta = player.ratingChange != null
               ? `<span class="badge ${player.ratingChange > 0 ? 'good' : player.ratingChange < 0 ? 'debt' : ''}">${player.ratingChange > 0 ? '+' : ''}${player.ratingChange} Elo</span>`
@@ -742,7 +752,7 @@ window.StudyRooms = (() => {
           </span>
           <span class="pod-item-right">
             <span class="pod-partner-dots"></span>
-            ${myDone ? '<span class="badge good" title="You completed this">✓</span>' : ''}
+            ${myDone ? `<span class="badge good" title="You completed this" aria-label="Completed">${uiIco('check', { size: 12 })}</span>` : ''}
           </span>
         </button>`;
       }).join('')}</div>`;
@@ -851,7 +861,7 @@ window.StudyRooms = (() => {
             <strong>${esc(q.title)}</strong>
             ${topic ? `<small class="muted">${esc(topic)}</small>` : ''}
           </span>
-          ${myDone ? '<span class="badge good" style="font-size:10px">✓</span>' : ''}
+          ${myDone ? `<span class="badge good" style="font-size:10px" aria-label="Completed">${uiIco('check', { size: 11 })}</span>` : ''}
         </label>`;
       }).join('');
       listEl.querySelectorAll('[data-pick-qid]').forEach((cb) => {
@@ -980,7 +990,7 @@ window.StudyRooms = (() => {
           </div>
           <p class="muted" style="font-size:13px;margin:10px 0 12px">Two players · 5 minutes · 6 BI exam-style calculations. Each answer is final; highest score wins (ties draw).</p>
           <div class="row-actions" style="flex-wrap:wrap">
-            <button type="button" class="primary-btn" id="room-ready">${me?.ready ? '✓ Ready (click to unready)' : 'Mark Ready'}</button>
+            <button type="button" class="primary-btn" id="room-ready">${me?.ready ? `${uiIco('check', { size: 13 })} Ready (click to unready)` : 'Mark Ready'}</button>
             ${state.host ? '<button type="button" class="primary-btn" id="room-start">Start round →</button>' : '<span class="muted" style="font-size:12.5px">Waiting for host to start once everyone is ready…</span>'}
             <button type="button" class="ghost-btn" id="room-leave">${state.host ? 'Close lobby' : 'Leave lobby'}</button>
           </div>`;
@@ -1025,7 +1035,7 @@ window.StudyRooms = (() => {
             return `<li class="duel-review-item ${cls}">
               <div class="row-between" style="gap:8px;align-items:flex-start">
                 <span>${question.tag ? `<span class="badge" style="margin-right:6px">${esc(question.tag)}</span>` : ''}${esc(question.prompt)}</span>
-                <span class="badge ${hit?.correct ? 'good' : 'debt'}">${hit ? (hit.correct ? '✓ Correct' : '✕ Wrong') : 'Skipped'}</span>
+                <span class="badge ${hit?.correct ? 'good' : 'debt'}">${hit ? (hit.correct ? `${uiIco('check', { size: 12 })} Correct` : `${uiIco('x', { size: 12 })} Wrong`) : 'Skipped'}</span>
               </div>
               <div class="duel-review-ans">
                 <span>Correct: <strong>${esc(String(question.answer))}</strong></span>
@@ -1036,7 +1046,7 @@ window.StudyRooms = (() => {
         activity = `
           <div class="duel-verdict-banner is-win">
             <div>
-              <h2 style="margin:0">⚡ Run Locked In · ${myScore}/${questions.length}</h2>
+              <h2 style="margin:0">${uiIco('zap', { size: 18 })} Run Locked In · ${myScore}/${questions.length}</h2>
               <small class="muted">${state.targetName ? `Challenge sent to ${esc(state.targetName)} · ` : 'Open 24h Ghost Challenge · '}${remHours}h left for opponent to play the exact same 6 Qs. Elo settles automatically!</small>
             </div>
             <span class="badge good">24h Active</span>
@@ -1060,9 +1070,9 @@ window.StudyRooms = (() => {
           const myScore = Number(me.score || 0);
           const verdict = oppScore == null
             ? 'Duel Complete'
-            : myScore > oppScore ? '🏆 Victory!'
+            : myScore > oppScore ? `${uiIco('trophy', { size: 18 })} Victory!`
             : myScore < oppScore ? 'Defeat — Run it back!'
-            : '🤝 Draw!';
+            : `${uiIco('handshake', { size: 18 })} Draw!`;
           const vCls = oppScore == null ? '' : myScore > oppScore ? 'is-win' : myScore < oppScore ? 'is-loss' : 'is-draw';
           const delta = me.ratingChange != null
             ? `<span class="badge ${me.ratingChange > 0 ? 'good' : me.ratingChange < 0 ? 'debt' : ''}">${me.ratingChange > 0 ? '+' : ''}${me.ratingChange} Elo</span>`
@@ -1083,7 +1093,7 @@ window.StudyRooms = (() => {
             return `<li class="duel-review-item ${cls}">
               <div class="row-between" style="gap:8px;align-items:flex-start">
                 <span>${question.tag ? `<span class="badge" style="margin-right:6px">${esc(question.tag)}</span>` : ''}${esc(question.prompt)}</span>
-                <span class="badge ${hit?.correct ? 'good' : 'debt'}">${hit ? (hit.correct ? '✓ Correct' : '✕ Wrong') : 'Skipped'}</span>
+                <span class="badge ${hit?.correct ? 'good' : 'debt'}">${hit ? (hit.correct ? `${uiIco('check', { size: 12 })} Correct` : `${uiIco('x', { size: 12 })} Wrong`) : 'Skipped'}</span>
               </div>
               <div class="duel-review-ans">
                 <span>Correct: <strong>${esc(String(question.answer))}</strong></span>
@@ -1095,11 +1105,11 @@ window.StudyRooms = (() => {
           ${verdictHtml}
           <div id="room-rematch-banner" class="room-rematch-banner" ${state.rematchCode ? '' : 'hidden'}>
             <strong>Rematch lobby ${esc(state.rematchCode || '')} is open!</strong>
-            <button type="button" class="primary-btn" id="room-accept-rematch" style="padding:6px 12px;font-size:12.5px">Accept Rematch ⚔️</button>
+            <button type="button" class="primary-btn" id="room-accept-rematch" style="padding:6px 12px;font-size:12.5px">${uiIco('swords', { size: 13 })} Accept Rematch</button>
           </div>
           ${reviewHtml}
           <div class="row-actions" style="margin-top:14px;flex-wrap:wrap">
-            <button type="button" class="primary-btn" id="room-rematch">Rematch ⚔️</button>
+            <button type="button" class="primary-btn" id="room-rematch">${uiIco('swords', { size: 14 })} Rematch</button>
             <button type="button" class="ghost-btn" id="room-back-community">Back to Community</button>
             <button type="button" class="ghost-btn" id="room-close">Home</button>
           </div>`;
@@ -1140,7 +1150,7 @@ window.StudyRooms = (() => {
 
       const footerActions = phase === 'finished'
         ? `<div class="duel-verdict-banner is-win" style="margin-top:12px">
-             <div><h2 style="margin:0;font-size:17px">Study Together session wrapped up ✓</h2><small class="muted">You can still open any exercise above solo anytime.</small></div>
+             <div><h2 style="margin:0;font-size:17px">${uiIco('check', { size: 16 })} Study Together session wrapped up</h2><small class="muted">You can still open any exercise above solo anytime.</small></div>
            </div>
            <div class="row-actions" style="margin-top:12px;flex-wrap:wrap">
              ${pl ? `<button type="button" class="primary-btn" id="room-practice">${esc(startLabel)}</button>` : ''}
@@ -1163,7 +1173,7 @@ window.StudyRooms = (() => {
             <span class="eyebrow">${isDuel ? 'Rated BI Duel · Beta' : 'Study Together · Quiet Progress'}</span>
             <h1 style="margin:2px 0 0;font-size:21px">${esc(roomSubtitle)}</h1>
           </div>
-          <span class="badge">${phase === 'lobby' ? (isDuel ? 'Lobby' : 'Ready') : phase === 'waiting_opponent' ? '⏳ 24h Waiting' : phase === 'running' ? (isDuel ? (state.isAsync ? '⚡ 24h Sprint' : '● Live') : '● Synced') : 'Finished'}</span>
+          <span class="badge${phase === 'running' ? ' live' : ''}">${phase === 'lobby' ? (isDuel ? 'Lobby' : 'Ready') : phase === 'waiting_opponent' ? `${uiIco('clock', { size: 12 })} 24h Waiting` : phase === 'running' ? (isDuel ? (state.isAsync ? `${uiIco('zap', { size: 12 })} 24h Sprint` : 'Live') : 'Synced') : 'Finished'}</span>
         </div>
         <ul id="room-players" class="room-players-grid ${isDuel ? 'is-duel' : 'is-group'}"></ul>
         ${activity}
@@ -1195,8 +1205,8 @@ window.StudyRooms = (() => {
     });
     bind('#room-share-chat', async () => {
       const msg = isDuel
-        ? `⚔️ Open ${state.subjectLabel || 'BI'} Duel (5m) — join room ${code}! ${inviteUrlFor(code)}`
-        : `📚 Open Study Together pod${pl?.title ? ` (${pl.title})` : state.courseLabel ? ` (${state.courseLabel})` : ''} — join ${code}! ${shareInviteUrl(code)}`;
+        ? `Open ${state.subjectLabel || 'BI'} Duel (5m) — join room ${code}! ${inviteUrlFor(code)}`
+        : `Open Study Together pod${pl?.title ? ` (${pl.title})` : state.courseLabel ? ` (${state.courseLabel})` : ''} — join ${code}! ${shareInviteUrl(code)}`;
       await window.StudyCommunity.postChatMessage(msg);
       toast('Posted invite to Global Chat!');
     });

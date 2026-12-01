@@ -254,7 +254,10 @@ CREATE TABLE IF NOT EXISTS community_courses (
   ed_host TEXT NOT NULL DEFAULT '',
   contributor_count INTEGER NOT NULL DEFAULT 1,
   sync_count INTEGER NOT NULL DEFAULT 1,
-  verified INTEGER NOT NULL DEFAULT 0
+  verified INTEGER NOT NULL DEFAULT 0,
+  official_exam_url TEXT NOT NULL DEFAULT '',
+  exam_links_json TEXT NOT NULL DEFAULT '[]',
+  syllabus_url TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS community_course_contributors (
@@ -395,6 +398,7 @@ CREATE INDEX IF NOT EXISTS duel_results_second_idx ON duel_results(second_player
 CREATE INDEX IF NOT EXISTS duel_invites_room_idx ON duel_invites(room_code);
 CREATE INDEX IF NOT EXISTS duel_ratings_rank_idx ON duel_ratings(rating DESC, matches DESC);
 CREATE INDEX IF NOT EXISTS community_courses_dir_idx ON community_courses(status, verified DESC, contributor_count DESC);
+CREATE INDEX IF NOT EXISTS community_courses_school_idx ON community_courses(school, status, verified DESC, contributor_count DESC);
 
 CREATE TABLE IF NOT EXISTS community_reference_sheets (
   course_key TEXT PRIMARY KEY,

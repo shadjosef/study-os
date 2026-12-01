@@ -291,7 +291,7 @@
         <button type="button" class="explorer-icon-btn" id="explorer-cmd-btn" title="Quick Search (⌘K)" aria-label="Quick Search">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         </button>
-        <button type="button" class="explorer-icon-btn" id="explorer-close-btn" title="Close Explorer (Esc)" aria-label="Close Explorer">✕</button>
+        <button type="button" class="explorer-icon-btn" id="explorer-close-btn" title="Close Explorer (Esc)" aria-label="Close"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
       </div>
     </div>
     <div class="explorer-filter-bar">
@@ -1349,10 +1349,16 @@
           </button>
 
           <button type="button" class="ios-row ios-row-btn" id="settings-bi-sync-btn" hidden data-settings-item="canvas timeedit ed discussion chrome extension sync courses deadlines schedule">
-            <span class="ios-icon ios-icon-blue" aria-hidden="true">↻</span>
+            <span class="ios-icon ios-icon-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <polyline points="1 20 1 14 7 14"></polyline>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+              </svg>
+            </span>
             <span class="ios-row-copy">
               <span class="ios-row-label">Canvas · TimeEdit · Ed Sync</span>
-              <small class="ios-row-sub" id="settings-bi-sync-sub">1-click Chrome extension for BI Canvas, TimeEdit &amp; Ed</small>
+              <small class="ios-row-sub" id="settings-bi-sync-sub">1-click Chrome extension for Canvas, TimeEdit/TP &amp; Ed</small>
             </span>
             <span class="ios-row-trailing">
               <span class="ios-chevron" aria-hidden="true">›</span>
@@ -1360,10 +1366,16 @@
           </button>
 
           <a class="ios-row ios-row-btn" id="settings-canvas-browser-link" href="./canvas-connect.html" target="_blank" rel="noopener nofollow" hidden data-settings-item="canvas browser extension courses assignments deadlines">
-            <span class="ios-icon ios-icon-blue" aria-hidden="true">↻</span>
+            <span class="ios-icon ios-icon-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <polyline points="1 20 1 14 7 14"></polyline>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+              </svg>
+            </span>
             <span class="ios-row-copy">
               <span class="ios-row-label">Canvas Browser Sync</span>
-              <small class="ios-row-sub">Update courses and deadlines from BI Canvas</small>
+              <small class="ios-row-sub">Update courses and deadlines from Canvas</small>
             </span>
             <span class="ios-row-trailing">
               <span class="ios-chevron" aria-hidden="true">↗</span>
@@ -1403,7 +1415,25 @@
             </span>
           </button>
 
-          <a class="ios-row ios-row-btn" id="settings-desktop-setup-link" href="https://github.com/shadjosef/study-os#desktop-setup" target="_blank" rel="noopener" hidden data-settings-item="desktop setup canvas obsidian local app">
+          <button type="button" class="ios-row ios-row-btn" id="btn-install-pwa" hidden data-settings-item="install desktop app pwa dock home screen macos windows standalone">
+            <span class="ios-icon ios-icon-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+            </span>
+            <span class="ios-row-copy">
+              <span class="ios-row-label" id="settings-pwa-label">Install as Desktop App</span>
+              <small class="ios-row-sub" id="settings-pwa-sub">1-click app window · auto-updates from studyos.no</small>
+            </span>
+            <span class="ios-row-trailing">
+              <span class="ios-row-val" id="settings-pwa-value">Install</span>
+              <span class="ios-chevron" aria-hidden="true">›</span>
+            </span>
+          </button>
+
+          <a class="ios-row ios-row-btn" id="settings-desktop-setup-link" href="https://github.com/shadjosef/study-os#get-started" target="_blank" rel="noopener" hidden data-settings-item="desktop setup focus shield obsidian mcp local companion">
             <span class="ios-icon ios-icon-slate" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
@@ -1413,7 +1443,7 @@
             </span>
             <span class="ios-row-copy">
               <span class="ios-row-label">Desktop App Setup</span>
-              <small class="ios-row-sub">Connect Canvas Sync &amp; Obsidian locally</small>
+              <small class="ios-row-sub">Local companion for Focus Shield, Obsidian &amp; MCP</small>
             </span>
             <span class="ios-row-trailing">
               <span class="ios-chevron" aria-hidden="true">↗</span>
@@ -1668,7 +1698,7 @@
       <div class="img-lightbox-actions">
         <button type="button" class="ghost-btn img-lightbox-zoom-pill" id="img-lightbox-zoom-reset" hidden title="Reset zoom to 100%">100%</button>
         <button type="button" class="ghost-btn" id="img-lightbox-action-btn" hidden></button>
-        <button type="button" class="ghost-btn img-lightbox-close" id="img-lightbox-close">✕ Close (Esc)</button>
+        <button type="button" class="ghost-btn img-lightbox-close" id="img-lightbox-close" aria-label="Close"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>Close (Esc)</button>
       </div>
     </div>
     <div class="img-lightbox-stage" id="img-lightbox-stage">

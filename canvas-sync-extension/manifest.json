@@ -1,10 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Study-OS Sync",
-  "version": "1.7.6",
+  "version": "1.7.7",
   "description": "One-click & auto-sync for Canvas LMS, BI Portal, TimeEdit/TP timetables, Ed Discussion & opt-in local focus stats.",
   "icons": {
     "16": "icons/icon-16.png",
+    "24": "icons/icon-24.png",
+    "32": "icons/icon-32.png",
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
   },
@@ -26,6 +28,15 @@
     "https://canvas.nmbu.no/*",
     "https://canvas.hvl.no/*",
     "https://canvas.kristiania.no/*",
+    "https://canvas.nord.no/*",
+    "https://canvas.inn.no/*",
+    "https://canvas.hiof.no/*",
+    "https://canvas.vid.no/*",
+    "https://canvas.mf.no/*",
+    "https://canvas.aho.no/*",
+    "https://canvas.nih.no/*",
+    "https://canvas.khio.no/*",
+    "https://instructure-uploads-fra.s3.eu-central-1.amazonaws.com/*",
     "https://instructure-uploads-eu.s3.eu-west-1.amazonaws.com/*",
     "https://instructure-uploads-eu.s3.amazonaws.com/*",
     "https://instructure-uploads.s3.amazonaws.com/*",
@@ -46,6 +57,8 @@
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon-16.png",
+      "24": "icons/icon-24.png",
+      "32": "icons/icon-32.png",
       "48": "icons/icon-48.png",
       "128": "icons/icon-128.png"
     }

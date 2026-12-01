@@ -7,6 +7,7 @@ window.StudyCommunity = (() => {
   const pendingCodeKey = 'study-os-pending-access-code';
   const oauthFlowKey = 'study-os-oauth-flow-v1';
   const { esc, toast, clockSec, workClock } = window.StudyUI;
+  const uiIco = (name, opts) => (window.StudyUI && typeof window.StudyUI.icon === 'function' ? window.StudyUI.icon(name, opts) : '');
   let pendingOAuthJoin = null;
   function setPendingAccessCode(code) {
     const clean = String(code || '').trim().slice(0, 120);
@@ -198,19 +199,27 @@ window.StudyCommunity = (() => {
   }
 
   const SCHOOL_CATALOG = [
-    { name: 'BI Oslo', short: 'BI', aliases: ['BI Norwegian Business School', 'Handelshøyskolen BI'], canvasOrigin: 'https://canvas.bi.no', timetableUrl: 'https://cloud.timeedit.net/bi/web/public/ri1Q7.html', timetableLabel: 'BI TimeEdit' },
-    { name: 'HVL', short: 'HVL', aliases: ['Høgskulen på Vestlandet'], canvasOrigin: 'https://hvl.instructure.com', timetableUrl: 'https://tp.educloud.no/hvl/', timetableLabel: 'HVL TP' },
-    { name: 'Kristiania', short: 'Kristiania', aliases: ['Høyskolen Kristiania'], canvasOrigin: 'https://kristiania.instructure.com', timetableUrl: 'https://cloud.timeedit.net/kristiania/web/', timetableLabel: 'Kristiania TimeEdit' },
-    { name: 'NHH', short: 'NHH', aliases: ['Norges Handelshøyskole', 'Norwegian School of Economics'], canvasOrigin: 'https://nhh.instructure.com', timetableUrl: 'https://cloud.timeedit.net/nhh/web/', timetableLabel: 'NHH TimeEdit' },
-    { name: 'NMBU', short: 'NMBU', aliases: ['Norges miljø- og biovitenskapelige universitet'], canvasOrigin: 'https://nmbu.instructure.com', timetableUrl: 'https://cloud.timeedit.net/nmbu/web/', timetableLabel: 'NMBU TimeEdit' },
-    { name: 'NTNU', short: 'NTNU', aliases: ['Norges teknisk-naturvitenskapelige universitet'], canvasOrigin: 'https://ntnu.instructure.com', timetableUrl: 'https://tp.educloud.no/ntnu/', timetableLabel: 'NTNU TP' },
-    { name: 'OsloMet', short: 'OsloMet', aliases: ['Oslo Metropolitan University'], canvasOrigin: 'https://oslomet.instructure.com', timetableUrl: 'https://tp.educloud.no/oslomet/', timetableLabel: 'OsloMet TP' },
-    { name: 'UiA', short: 'UiA', aliases: ['Universitetet i Agder', 'University of Agder'], canvasOrigin: 'https://uia.instructure.com', timetableUrl: 'https://tp.educloud.no/uia/', timetableLabel: 'UiA TP' },
-    { name: 'UiB', short: 'UiB', aliases: ['Universitetet i Bergen', 'University of Bergen'], canvasOrigin: 'https://mitt.uib.no', timetableUrl: 'https://tp.educloud.no/uib/', timetableLabel: 'UiB TP' },
-    { name: 'UiO', short: 'UiO', aliases: ['Universitetet i Oslo', 'University of Oslo'], canvasOrigin: 'https://uio.instructure.com', timetableUrl: 'https://tp.educloud.no/uio/', timetableLabel: 'UiO TP' },
-    { name: 'UiS', short: 'UiS', aliases: ['Universitetet i Stavanger', 'University of Stavanger'], canvasOrigin: 'https://uis.instructure.com', timetableUrl: 'https://tp.educloud.no/uis/', timetableLabel: 'UiS TP' },
-    { name: 'UiT', short: 'UiT', aliases: ['Universitetet i Tromsø'], canvasOrigin: 'https://uit.instructure.com', timetableUrl: 'https://tp.educloud.no/uit/', timetableLabel: 'UiT TP' },
-    { name: 'USN', short: 'USN', aliases: ['Universitetet i Sørøst-Norge'], canvasOrigin: 'https://usn.instructure.com', timetableUrl: 'https://cloud.timeedit.net/usn/web/', timetableLabel: 'USN TimeEdit' },
+    { name: 'BI Oslo', short: 'BI', aliases: ['BI Norwegian Business School', 'Handelshøyskolen BI'], canvasOrigin: 'https://canvas.bi.no', canvasAliases: ['bi.instructure.com'], timetableUrl: 'https://cloud.timeedit.net/bi/web/public/ri1Q7.html', timetableLabel: 'BI TimeEdit' },
+    { name: 'AHO', short: 'AHO', aliases: ['Arkitektur- og designhøgskolen i Oslo', 'Oslo School of Architecture and Design'], canvasOrigin: 'https://aho.instructure.com', canvasAliases: ['canvas.aho.no'], timetableUrl: 'https://cloud.timeedit.net/aho/web/', timetableLabel: 'AHO TimeEdit' },
+    { name: 'HiØ', short: 'HiØ', aliases: ['Høgskolen i Østfold', 'Østfold University College', 'Hiof'], canvasOrigin: 'https://hiof.instructure.com', canvasAliases: ['canvas.hiof.no'], timetableUrl: 'https://tp.educloud.no/hiof/', timetableLabel: 'HiØ TP' },
+    { name: 'HVL', short: 'HVL', aliases: ['Høgskulen på Vestlandet'], canvasOrigin: 'https://hvl.instructure.com', canvasAliases: ['canvas.hvl.no'], timetableUrl: 'https://tp.educloud.no/hvl/', timetableLabel: 'HVL TP' },
+    { name: 'INN', short: 'INN', aliases: ['Universitetet i Innlandet', 'Høgskolen i Innlandet', 'Inland Norway University'], canvasOrigin: 'https://inn.instructure.com', canvasAliases: ['canvas.inn.no'], timetableUrl: 'https://cloud.timeedit.net/inn/web/', timetableLabel: 'INN TimeEdit' },
+    { name: 'KHiO', short: 'KHiO', aliases: ['Kunsthøgskolen i Oslo', 'Oslo National Academy of the Arts'], canvasOrigin: 'https://khio.instructure.com', canvasAliases: ['canvas.khio.no'], timetableUrl: 'https://cloud.timeedit.net/khio/web/', timetableLabel: 'KHiO TimeEdit' },
+    { name: 'Kristiania', short: 'Kristiania', aliases: ['Høyskolen Kristiania', 'Kristiania University College'], canvasOrigin: 'https://kristiania.instructure.com', canvasAliases: ['canvas.kristiania.no'], timetableUrl: 'https://cloud.timeedit.net/kristiania/web/', timetableLabel: 'Kristiania TimeEdit' },
+    { name: 'MF', short: 'MF', aliases: ['MF vitenskapelig høyskole', 'MF Norwegian School of Theology'], canvasOrigin: 'https://mf.instructure.com', canvasAliases: ['canvas.mf.no'], timetableUrl: 'https://cloud.timeedit.net/mf/web/', timetableLabel: 'MF TimeEdit' },
+    { name: 'NHH', short: 'NHH', aliases: ['Norges Handelshøyskole', 'Norwegian School of Economics'], canvasOrigin: 'https://canvas.nhh.no', canvasAliases: ['nhh.instructure.com'], timetableUrl: 'https://cloud.timeedit.net/nhh/web/', timetableLabel: 'NHH TimeEdit' },
+    { name: 'NIH', short: 'NIH', aliases: ['Norges idrettshøgskole', 'Norwegian School of Sport Sciences'], canvasOrigin: 'https://nih.instructure.com', canvasAliases: ['canvas.nih.no'], timetableUrl: 'https://cloud.timeedit.net/nih/web/', timetableLabel: 'NIH TimeEdit' },
+    { name: 'NMBU', short: 'NMBU', aliases: ['Norges miljø- og biovitenskapelige universitet'], canvasOrigin: 'https://nmbu.instructure.com', canvasAliases: ['canvas.nmbu.no'], timetableUrl: 'https://cloud.timeedit.net/nmbu/web/', timetableLabel: 'NMBU TimeEdit' },
+    { name: 'Nord', short: 'Nord', aliases: ['Nord universitet', 'Nord University'], canvasOrigin: 'https://nord.instructure.com', canvasAliases: ['canvas.nord.no'], timetableUrl: 'https://cloud.timeedit.net/nord/web/', timetableLabel: 'Nord TimeEdit' },
+    { name: 'NTNU', short: 'NTNU', aliases: ['Norges teknisk-naturvitenskapelige universitet'], canvasOrigin: 'https://canvas.ntnu.no', canvasAliases: ['ntnu.instructure.com'], timetableUrl: 'https://tp.educloud.no/ntnu/', timetableLabel: 'NTNU TP' },
+    { name: 'OsloMet', short: 'OsloMet', aliases: ['Oslo Metropolitan University'], canvasOrigin: 'https://oslomet.instructure.com', canvasAliases: ['canvas.oslomet.no'], timetableUrl: 'https://tp.educloud.no/oslomet/', timetableLabel: 'OsloMet TP' },
+    { name: 'UiA', short: 'UiA', aliases: ['Universitetet i Agder', 'University of Agder'], canvasOrigin: 'https://uia.instructure.com', canvasAliases: ['canvas.uia.no'], timetableUrl: 'https://tp.educloud.no/uia/', timetableLabel: 'UiA TP' },
+    { name: 'UiB', short: 'UiB', aliases: ['Universitetet i Bergen', 'University of Bergen'], canvasOrigin: 'https://mitt.uib.no', canvasAliases: ['uib.instructure.com'], timetableUrl: 'https://tp.educloud.no/uib/', timetableLabel: 'UiB TP' },
+    { name: 'UiO', short: 'UiO', aliases: ['Universitetet i Oslo', 'University of Oslo'], canvasOrigin: 'https://canvas.uio.no', canvasAliases: ['uio.instructure.com'], timetableUrl: 'https://tp.educloud.no/uio/', timetableLabel: 'UiO TP' },
+    { name: 'UiS', short: 'UiS', aliases: ['Universitetet i Stavanger', 'University of Stavanger'], canvasOrigin: 'https://uis.instructure.com', canvasAliases: ['stavanger.instructure.com', 'canvas.uis.no'], timetableUrl: 'https://tp.educloud.no/uis/', timetableLabel: 'UiS TP' },
+    { name: 'UiT', short: 'UiT', aliases: ['Universitetet i Tromsø', 'UiT Norges arktiske universitet'], canvasOrigin: 'https://uit.instructure.com', canvasAliases: ['canvas.uit.no'], timetableUrl: 'https://tp.educloud.no/uit/', timetableLabel: 'UiT TP' },
+    { name: 'USN', short: 'USN', aliases: ['Universitetet i Sørøst-Norge'], canvasOrigin: 'https://usn.instructure.com', canvasAliases: ['canvas.usn.no'], timetableUrl: 'https://cloud.timeedit.net/usn/web/', timetableLabel: 'USN TimeEdit' },
+    { name: 'VID', short: 'VID', aliases: ['VID vitenskapelige høgskole', 'VID Specialized University'], canvasOrigin: 'https://vid.instructure.com', canvasAliases: ['canvas.vid.no'], timetableUrl: 'https://cloud.timeedit.net/vid/web/', timetableLabel: 'VID TimeEdit' },
   ];
   const MAJOR_CATALOG = [
     'BBA (Business Administration)',
@@ -341,13 +350,20 @@ window.StudyCommunity = (() => {
     const normName = String(name || '').trim().toLowerCase();
     const normOrigin = normalizeCanvasUrl(origin);
     if (normName) {
-      const byName = SCHOOL_CATALOG.find((s) => s.name.toLowerCase() === normName || s.short.toLowerCase() === normName);
+      const byName = SCHOOL_CATALOG.find((s) =>
+        s.name.toLowerCase() === normName
+        || s.short.toLowerCase() === normName
+        || (Array.isArray(s.aliases) && s.aliases.some((a) => a.toLowerCase() === normName))
+      );
       if (byName) return { ...byName, canvasOrigin: normOrigin || byName.canvasOrigin };
     }
     if (normOrigin) {
       const host = new URL(normOrigin).hostname;
       const byOrigin = SCHOOL_CATALOG.find((s) => {
-        try { return new URL(s.canvasOrigin).hostname === host; } catch { return false; }
+        try {
+          if (new URL(s.canvasOrigin).hostname === host) return true;
+        } catch {}
+        return Array.isArray(s.canvasAliases) && s.canvasAliases.includes(host);
       });
       if (byOrigin) return { ...byOrigin, name: String(name || '').trim() || byOrigin.name };
     }
@@ -1260,14 +1276,14 @@ window.StudyCommunity = (() => {
       <div class="auth-card" data-auth-step="entry">
         <!-- STEP 1: CALM FLAGSHIP ENTRY (zero scroll, 1-click primary actions) -->
         <div class="auth-step-pane" data-step-pane="entry">
-          ${onDemo ? '<button type="button" class="auth-close-x" id="auth-close-x" title="Continue with limited preview" aria-label="Close sign in">✕</button>' : ''}
+          ${onDemo ? `<button type="button" class="auth-close-x" id="auth-close-x" title="Continue with limited preview" aria-label="Close sign in">${uiIco('x', { size: 15 }) || '×'}</button>` : ''}
           <div class="auth-hero-center">
             <div class="auth-emblem" aria-hidden="true">${bookMarkSvg}</div>
             <h1 class="auth-title">Welcome to Study-OS</h1>
             <p class="muted auth-sub" id="community-signup-intro">Save your progress and sync your university courses.</p>
           </div>
 
-          ${cleanPrefill ? `<div class="auth-pass-ready-pill" role="status"><span>✓ Class code <strong>${esc(cleanPrefill)}</strong> applied — sign in to unlock PDFs</span> <button type="button" class="auth-link-btn" id="community-edit-code" style="margin-left:6px;text-decoration:underline;font-size:11.5px">Change</button></div>` : ''}
+          ${cleanPrefill ? `<div class="auth-pass-ready-pill" role="status"><span>${uiIco('check', { size: 13 })} Class code <strong>${esc(cleanPrefill)}</strong> applied — sign in to unlock PDFs</span> <button type="button" class="auth-link-btn" id="community-edit-code" style="margin-left:6px;text-decoration:underline;font-size:11.5px">Change</button></div>` : ''}
 
           <div id="community-top-code-wrap" class="auth-access-code-box" hidden>
             <label class="field-label" style="margin:0">
@@ -1381,7 +1397,7 @@ window.StudyCommunity = (() => {
         <div class="auth-step-pane" id="community-google-complete-wrap" data-step-pane="google" hidden>
           <div class="auth-step-nav">
             <button type="button" class="auth-back-btn" id="community-google-back">← Back</button>
-            <span class="badge good" id="community-oauth-badge">Google verified ✓</span>
+            <span class="badge good" id="community-oauth-badge">${uiIco('check', { size: 12 })} Google verified</span>
           </div>
           <div class="auth-step-heading">
             <h2>Finish your profile</h2>
@@ -1546,7 +1562,7 @@ window.StudyCommunity = (() => {
       form.elements.ticket.value = res.ticket;
       form.elements.nickname.value = res.suggestedName || '';
       const badge = root.querySelector('#community-oauth-badge');
-      if (badge) badge.textContent = `${provName} verified ✓`;
+      if (badge) badge.innerHTML = `${uiIco('check', { size: 12 })} ${esc(provName)} verified`;
       const note = root.querySelector('#community-google-complete-note');
       if (note) {
         note.textContent = res.detectedSchool?.school
@@ -3363,7 +3379,7 @@ window.StudyCommunity = (() => {
         <form id="feedback-modal-form" class="playbook-card" style="display:flex;flex-direction:column;gap:10px">
           <label class="field-label" style="margin:0">Category
             <select name="category">
-              ${adminMode ? `<option value="prompt" ${activeCat === 'prompt' ? 'selected' : ''}>🌙 Evening prompt (private · 18:30 Oslo)</option>` : ''}
+              ${adminMode ? `<option value="prompt" ${activeCat === 'prompt' ? 'selected' : ''}>Evening prompt (private · 18:30 Oslo)</option>` : ''}
               <option value="bug" ${activeCat === 'bug' ? 'selected' : ''}>Bug / issue</option>
               <option value="idea" ${activeCat === 'idea' ? 'selected' : ''}>Feature idea</option>
               <option value="course" ${activeCat === 'course' ? 'selected' : ''}>Course / exam request</option>
@@ -3453,7 +3469,7 @@ window.StudyCommunity = (() => {
           meta: autoMeta,
           ...(pastedShot ? { screenshot: pastedShot } : {}),
         });
-        toast(chosenCat === 'prompt' ? 'Queued for 18:30 Oslo ✓ — back to studying.' : 'Feedback sent — thank you!');
+        toast(chosenCat === 'prompt' ? 'Queued for 18:30 Oslo — back to studying.' : 'Feedback sent — thank you!');
         dlg.close();
       } catch (err) {
         if (status) status.textContent = err?.message || 'Could not send feedback.';
@@ -3771,7 +3787,7 @@ window.StudyCommunity = (() => {
                   : `<strong>${esc(row.nickname)}</strong>`}
                 ${isPublicBadgeVal(row.school) ? `<span class="leaderboard-school-pill">${esc(row.school)}</span>` : ''}
                 ${isPublicBadgeVal(row.major) ? `<span class="leaderboard-major-pill">${esc(row.major)}</span>` : ''}
-                ${row.id === meId && meId ? '<span class="badge good">You</span>' : (!isDemo && !isPublicGuest && row.id ? `<button type="button" class="lb-duel-btn" data-challenge-member-id="${esc(row.id)}" data-challenge-member-name="${esc(row.nickname)}" title="Send break-aware 1v1 duel request to ${esc(row.nickname)}">⚔️ Duel</button>` : '')}
+                ${row.id === meId && meId ? '<span class="badge good">You</span>' : (!isDemo && !isPublicGuest && row.id ? `<button type="button" class="lb-duel-btn" data-challenge-member-id="${esc(row.id)}" data-challenge-member-name="${esc(row.nickname)}" title="Send break-aware 1v1 duel request to ${esc(row.nickname)}">${uiIco('swords', { size: 12 })} Duel</button>` : '')}
               </div>
               ${row.bio ? `<small class="community-bio-sub">${esc(row.bio)}</small>` : ''}
             </div>
@@ -3891,7 +3907,7 @@ window.StudyCommunity = (() => {
       const h2h = m.headToHead;
       const h2hHtml = h2h
         ? `<div class="mp-h2h-banner">
-            <span>⚔️ Head-to-head vs you</span>
+            <span>${uiIco('swords', { size: 14 })} Head-to-head vs you</span>
             <strong>${h2h.myWins > h2h.theirWins ? `You lead ${h2h.myWins}–${h2h.theirWins}` : h2h.theirWins > h2h.myWins ? `${esc(m.nickname)} leads ${h2h.theirWins}–${h2h.myWins}` : `Tied ${h2h.myWins}–${h2h.theirWins}`}${h2h.draws ? ` (${h2h.draws} draw${h2h.draws === 1 ? '' : 's'})` : ''}</strong>
           </div>`
         : '';
@@ -3966,29 +3982,29 @@ window.StudyCommunity = (() => {
         : '';
       const metricsSectionHtml = !loading
         ? (!metricsPublic && !isSelf)
-          ? '<p class="muted mp-private-note">🔒 Detailed study metrics &amp; live subject are hidden by this member.</p>'
+          ? `<p class="muted mp-private-note">${uiIco('lock', { size: 13 })} Detailed study metrics &amp; live subject are hidden by this member.</p>`
           : mt
             ? `<div class="mp-section mp-metrics-section">
                 <div class="mp-section-head">
                   <span class="mp-section-title" style="margin:0">Study Metrics${!metricsPublic && isSelf ? ' (Hidden from others)' : ''}</span>
-                  ${isSelf ? `<button type="button" class="mini-tool-btn" id="mp-toggle-metrics-public">${metricsPublic ? '🌐 Public' : '🔒 Hidden'}</button>` : ''}
+                  ${isSelf ? `<button type="button" class="mini-tool-btn" id="mp-toggle-metrics-public">${metricsPublic ? `${uiIco('globe', { size: 12 })} Public` : `${uiIco('lock', { size: 12 })} Hidden`}</button>` : ''}
                 </div>
                 <div class="mp-metric-pills">
-                  <span>🔥 <b>${Number(mt.streakDays) || 0}d</b> streak</span>
-                  <span>⚡ <b>${Number(mt.last7Upi || mt.upi) || 0}</b> UPI</span>
-                  <span>⏱️ <b>${Number(mt.last7Hours || 0).toFixed(1)}h</b> / 7d</span>
-                  <span>🎯 <b>${Number(mt.beatAiRate) || 0}%</b> Beat AI</span>
+                  <span>${uiIco('flame', { size: 13 })} <b>${Number(mt.streakDays) || 0}d</b> streak</span>
+                  <span>${uiIco('zap', { size: 13 })} <b>${Number(mt.last7Upi || mt.upi) || 0}</b> UPI</span>
+                  <span>${uiIco('clock', { size: 13 })} <b>${Number(mt.last7Hours || 0).toFixed(1)}h</b> / 7d</span>
+                  <span>${uiIco('target', { size: 13 })} <b>${Number(mt.beatAiRate) || 0}%</b> Beat AI</span>
                 </div>
                 ${sparkHtml}
                 ${coursesHtml}
               </div>`
-            : (isSelf ? `<div class="mp-section-head" style="margin-top:12px"><span class="muted" style="font-size:12px">Study metrics sync automatically when you practice.</span><button type="button" class="mini-tool-btn" id="mp-toggle-metrics-public">${metricsPublic ? '🌐 Public' : '🔒 Hidden'}</button></div>` : '')
+            : (isSelf ? `<div class="mp-section-head" style="margin-top:12px"><span class="muted" style="font-size:12px">Study metrics sync automatically when you practice.</span><button type="button" class="mini-tool-btn" id="mp-toggle-metrics-public">${metricsPublic ? `${uiIco('globe', { size: 12 })} Public` : `${uiIco('lock', { size: 12 })} Hidden`}</button></div>` : '')
         : '';
 
       const footerHtml = signedIn && !isSelf && m.id
         ? `<div class="mp-actions">
-            <button type="button" class="primary-btn" id="mp-act-duel">⚔️ Challenge to Duel</button>
-            <button type="button" class="ghost-btn" id="mp-act-dm">💬 Message</button>
+            <button type="button" class="primary-btn" id="mp-act-duel">${uiIco('swords', { size: 14 })} Challenge to Duel</button>
+            <button type="button" class="ghost-btn" id="mp-act-dm">${uiIco('message', { size: 14 })} Message</button>
             <button type="button" class="ghost-btn mp-act-danger" id="mp-act-block">Block</button>
           </div>`
         : isSelf
@@ -4100,7 +4116,7 @@ window.StudyCommunity = (() => {
             const raw = await request('/sets?id=' + encodeURIComponent(btn.dataset.mpImportSet));
             const normalized = window.StudySets?.normalizeSet ? window.StudySets.normalizeSet(raw) : raw;
             window.StudySets?.save?.(normalized);
-            btn.textContent = 'Saved ✓';
+            btn.innerHTML = `${uiIco('check', { size: 12 })} Saved`;
             toast('Saved under My Study Sets on Home.');
           } catch (err) {
             toast(err?.message || 'Could not save study set.');
@@ -4188,7 +4204,7 @@ window.StudyCommunity = (() => {
                     <strong>Jonas</strong>
                     <span class="lb-title-tag lb-title-fm">FM</span>
                     <small class="muted">1384 Elo</small>
-                    <span class="badge">⚔️ Duel · 1/2</span>
+                    <span class="badge">${uiIco('swords', { size: 12 })} Duel · 1/2</span>
                   </div>
                   <small class="muted">Accounting &amp; Finance (EXC 3430) · 5m · 6 Qs</small>
                 </div>
@@ -4201,7 +4217,7 @@ window.StudyCommunity = (() => {
                 <div>
                   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                     <strong>Mira</strong>
-                    <span class="badge">📚 Pod · 3/8</span>
+                    <span class="badge">${uiIco('book', { size: 12 })} Pod · 3/8</span>
                   </div>
                   <small class="muted">50m Study Pod · EXC 3420 Economics</small>
                 </div>
@@ -4273,7 +4289,7 @@ window.StudyCommunity = (() => {
     if (token || !root.isConnected) return;
     const isLive = Boolean(data.live);
     const liveBadges = isLive
-      ? `<span class="badge good">Public · Live</span>${data.totalMembers ? `<span class="badge">${data.totalMembers} students</span>` : ''}${data.activeNow ? `<span class="badge lb-live-pulse">● ${data.activeNow} studying now</span>` : ''}`
+      ? `<span class="badge good">Public · Live</span>${data.totalMembers ? `<span class="badge">${data.totalMembers} students</span>` : ''}${data.activeNow ? `<span class="badge lb-live-pulse"><span class="live-dot" aria-hidden="true"></span> ${data.activeNow} studying now</span>` : ''}`
       : '<span class="badge">Leaderboard Preview</span>';
     root.innerHTML = `
       <section class="panel community-public-hero" id="community-public-view">
@@ -4458,7 +4474,7 @@ window.StudyCommunity = (() => {
     const share = extractPlaylistShare(text);
     if (share) {
       return `<div class="chat-playlist-card">
-        <span class="chat-playlist-tag">${share.isPod ? '📚 Study Together + Playlist' : '📚 Study Playlist'}</span>
+        <span class="chat-playlist-tag">${uiIco('book', { size: 13 })} ${share.isPod ? 'Study Together + Playlist' : 'Study Playlist'}</span>
         <button type="button" class="primary-btn" style="padding:4px 11px;font-size:12px" data-chat-open-playlist="${esc(share.url)}">${share.isPod ? 'Open & Join Pod →' : 'Open Playlist →'}</button>
       </div>`;
     }
@@ -4515,7 +4531,7 @@ window.StudyCommunity = (() => {
     const share = extractPlaylistShare(row.message);
     if (!share) return;
     activeSharePopupId = row.id;
-    const label = share.cleanText.replace(/^📚\s*(?:Shared playlist|Study Together invite)\s*:\s*/i, '') || 'Study-OS Playlist';
+    const label = share.cleanText.replace(/^(?:📚\s*)?(?:Shared playlist|Study Together invite)\s*:\s*/i, '') || 'Study-OS Playlist';
     const ageMin = Math.max(0, Math.round((Date.now() - Number(row.createdAt || Date.now())) / 60_000));
     const ageTxt = ageMin < 1 ? 'Just now' : ageMin < 60 ? `${ageMin}m ago` : ageMin < 1440 ? `${Math.round(ageMin / 60)}h ago` : `${Math.round(ageMin / 1440)}d ago`;
 
@@ -4524,7 +4540,7 @@ window.StudyCommunity = (() => {
         <div class="duel-card-top">
           ${avatarHtml(row.senderName, row.senderAvatar, 34)}
           <div class="duel-card-copy">
-            <div class="share-card-eyebrow">${share.isPod ? '📚 Study Together Invite' : '📚 Playlist Shared With You'} · ${esc(ageTxt)}</div>
+            <div class="share-card-eyebrow">${uiIco('book', { size: 12 })} ${share.isPod ? 'Study Together Invite' : 'Playlist Shared With You'} · ${esc(ageTxt)}</div>
             <strong>${esc(row.senderName)} sent you a set</strong>
             <small class="muted">${esc(label.slice(0, 110))}</small>
           </div>
@@ -4629,7 +4645,7 @@ window.StudyCommunity = (() => {
     } catch (err) {
       // Fallback to /message if the Worker hasn't been redeployed with /shares yet
       if (err?.status === 404) {
-        const prefix = /[?&]join_room=[A-F0-9]{8}\b/i.test(url) ? '📚 Study Together invite' : '📚 Shared playlist';
+        const prefix = /[?&]join_room=[A-F0-9]{8}\b/i.test(url) ? 'Study Together invite' : 'Shared playlist';
         const msg = `${prefix}: ${String(title || 'Playlist').slice(0, 90)}${note ? ` — “${String(note).slice(0, 140)}”` : ''}\n${url}`;
         try {
           await request('/message', { recipient: recipientId, message: msg.slice(0, 1500) });

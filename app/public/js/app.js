@@ -8,6 +8,7 @@
 
 window.StudyApp = (() => {
   const { esc, examLabel, clockSec, minLabel, toast, openReferenceDrawer, bindGlobalChrome } = window.StudyUI;
+  const uiIco = (name, opts) => (window.StudyUI && typeof window.StudyUI.icon === 'function' ? window.StudyUI.icon(name, opts) : '');
   const {
     HIGH_DLPFC_CAP_MIN,
     SCHED_DEBT_WINDOW_MS,
@@ -75,6 +76,112 @@ window.StudyApp = (() => {
     return Boolean(getCourseMaintenance(courseId) && !canBypassCourseMaintenance());
   }
   let offlineStatus = navigator.serviceWorker?.controller ? 'Saved for offline' : '';
+  let lastSyncedMatchedAssets = {};
+
+  const isLoopbackHost = () => /^(?:127\.0\.0\.1|localhost|\[::1\])$/i.test(String(location.hostname || ''));
+  const isStandalonePwa = () => Boolean(
+    window.matchMedia?.('(display-mode: standalone)')?.matches
+    || window.matchMedia?.('(display-mode: window-controls-overlay)')?.matches
+    || window.navigator?.standalone === true
+  );
+  const isMacSafariBrowser = () => {
+    const ua = String(navigator.userAgent || '');
+    const isMac = /Macintosh|Mac OS X/i.test(ua) && !/iPhone|iPad|iPod/i.test(ua);
+    const isSafari = /Safari\//i.test(ua) && !/(?:Chrome|CriOS|Chromium|Edg|EdgA|OPR|Brave|Vivaldi|FxiOS|Firefox)\//i.test(ua);
+    return isMac && isSafari;
+  };
+  let deferredInstallPrompt = null;
+  let pwaInstalledThisSession = false;
+
+  function notifyPwaReady() {
+    try { syncSettingsRows(); } catch {}
+    try {
+      window.dispatchEvent(new CustomEvent('studyos:pwa-ready', {
+        detail: {
+          canInstall: Boolean(deferredInstallPrompt),
+          isStandalone: isStandalonePwa() || pwaInstalledThisSession,
+          isMacSafari: isMacSafariBrowser(),
+        },
+      }));
+    } catch {}
+  }
+
+  async function installDesktopPwa() {
+    if (isStandalonePwa() || pwaInstalledThisSession) {
+      toast('Study-OS is already installed as an app.');
+      return { outcome: 'already_installed' };
+    }
+    if (deferredInstallPrompt) {
+      const promptEv = deferredInstallPrompt;
+      deferredInstallPrompt = null;
+      notifyPwaReady();
+      try {
+        await promptEv.prompt();
+        const choice = await promptEv.userChoice;
+        if (choice?.outcome === 'accepted') {
+          pwaInstalledThisSession = true;
+          notifyPwaReady();
+          return { outcome: 'accepted' };
+        }
+        return { outcome: choice?.outcome || 'dismissed' };
+      } catch {
+        return { outcome: 'error' };
+      }
+    }
+    if (isMacSafariBrowser()) {
+      toast('In Safari on macOS: choose File → Add to Dock to install Study-OS as a desktop app.');
+      return { outcome: 'manual_safari' };
+    }
+    if (/iPhone|iPad|iPod/i.test(String(navigator.userAgent || ''))) {
+      toast('Tap Share → Add to Home Screen to install Study-OS.');
+      return { outcome: 'manual_ios' };
+    }
+    toast('Use your browser’s address-bar install icon (or Menu → Install Study-OS) to install as a desktop app.');
+    return { outcome: 'unavailable' };
+  }
+
+  window.StudyPWA = {
+    canInstall: () => Boolean(deferredInstallPrompt),
+    install: installDesktopPwa,
+    isStandalone: () => isStandalonePwa() || pwaInstalledThisSession,
+    isMacSafari: isMacSafariBrowser,
+  };
+
+  if (isStaticWeb && !isLoopbackHost()) {
+    window.addEventListener('beforeinstallprompt', (ev) => {
+      ev.preventDefault();
+      deferredInstallPrompt = ev;
+      notifyPwaReady();
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      pwaInstalledThisSession = true;
+      notifyPwaReady();
+      toast('Study-OS installed as a desktop app — updates apply automatically.');
+    });
+    try {
+      window.matchMedia?.('(display-mode: standalone)')?.addEventListener?.('change', notifyPwaReady);
+    } catch {}
+  }
+
+  const STATIC_WEB_ONLY_PAGES_RE = /^\.\/(welcome|emnebase|bi-oslo|gpa-calculator|notes|study-os)\.html(?:[?#].*)?$/i;
+  function resolveStaticWebHref(rawHref) {
+    const href = String(rawHref || '').trim();
+    if (!isStaticWeb && STATIC_WEB_ONLY_PAGES_RE.test(href)) {
+      return `https://studyos.no/${href.replace(/^\.\//, '')}`;
+    }
+    return href;
+  }
+  function rewriteLocalStaticLinks(root = document) {
+    if (isStaticWeb || !root?.querySelectorAll) return;
+    root.querySelectorAll('a[href]').forEach((a) => {
+      const raw = a.getAttribute('href') || '';
+      if (!STATIC_WEB_ONLY_PAGES_RE.test(raw)) return;
+      a.setAttribute('href', `https://studyos.no/${raw.replace(/^\.\//, '')}`);
+      a.setAttribute('target', '_blank');
+      a.setAttribute('rel', 'noopener');
+    });
+  }
 
   let currentView = 'home';
   let desktopImport = null;
@@ -1518,7 +1625,7 @@ window.StudyApp = (() => {
       }
       if (currentView === 'home') renderHome();
       else if (currentView === 'schedule') renderScheduleStudio();
-      toast(done ? (wasDebt ? 'Dev Sandbox · Debt cleared ✓' : isEarly ? 'Dev Sandbox · Completed early ✓' : 'Dev Sandbox · Marked done ✓') : 'Dev Sandbox · Returned to queue');
+      toast(done ? (wasDebt ? 'Dev Sandbox · Debt cleared' : isEarly ? 'Dev Sandbox · Completed early' : 'Dev Sandbox · Marked done') : 'Dev Sandbox · Returned to queue');
       return;
     }
 
@@ -1551,7 +1658,7 @@ window.StudyApp = (() => {
     }
 
     if (method === 'manual') {
-      toast(done ? (wasDebt ? 'Study debt cleared ✓' : isEarly ? 'Completed ahead of schedule ✓' : 'Block marked done ✓') : 'Returned to active queue.');
+      toast(done ? (wasDebt ? 'Study debt cleared' : isEarly ? 'Completed ahead of schedule' : 'Block marked done') : 'Returned to active queue.');
       if (currentView === 'home') renderHome();
       else if (currentView === 'schedule') renderScheduleStudio();
     }
@@ -2740,6 +2847,37 @@ window.StudyApp = (() => {
     const adminBtn = document.getElementById('btn-study-admin');
     if (adminBtn) adminBtn.hidden = isStaticWeb;
 
+    const installPwaBtn = document.getElementById('btn-install-pwa');
+    if (installPwaBtn) {
+      const showPwaRow = isStaticWeb && !isLoopbackHost();
+      installPwaBtn.hidden = !showPwaRow;
+      if (showPwaRow) {
+        const standalone = window.StudyPWA?.isStandalone?.();
+        const canPrompt = window.StudyPWA?.canInstall?.();
+        const macSafari = window.StudyPWA?.isMacSafari?.();
+        const lblEl = document.getElementById('settings-pwa-label');
+        const subEl = document.getElementById('settings-pwa-sub');
+        const valEl = document.getElementById('settings-pwa-value');
+        if (standalone) {
+          if (lblEl) lblEl.textContent = 'Desktop App (Installed)';
+          if (subEl) subEl.textContent = 'Running standalone · auto-updates from studyos.no';
+          if (valEl) { valEl.textContent = 'Installed'; valEl.classList.add('ios-val-live'); }
+        } else if (canPrompt) {
+          if (lblEl) lblEl.textContent = 'Install as Desktop App';
+          if (subEl) subEl.textContent = '1-click app window · auto-updates from studyos.no';
+          if (valEl) { valEl.textContent = 'Install'; valEl.classList.add('ios-val-live'); }
+        } else if (macSafari) {
+          if (lblEl) lblEl.textContent = 'Add to Dock';
+          if (subEl) subEl.textContent = 'Safari → File → Add to Dock for native macOS app';
+          if (valEl) { valEl.textContent = 'Guide'; valEl.classList.remove('ios-val-live'); }
+        } else {
+          if (lblEl) lblEl.textContent = 'Install as Desktop App';
+          if (subEl) subEl.textContent = 'Install from browser bar · auto-updates from studyos.no';
+          if (valEl) { valEl.textContent = 'Install'; valEl.classList.remove('ios-val-live'); }
+        }
+      }
+    }
+
     const desktopSetup = document.getElementById('settings-desktop-setup-link');
     if (desktopSetup) desktopSetup.hidden = !isStaticWeb;
 
@@ -3001,30 +3139,47 @@ window.StudyApp = (() => {
   const KNOWN_CANVAS_SCHOOL_LABELS = {
     'canvas.bi.no': 'BI Oslo',
     'bi.instructure.com': 'BI Oslo',
-    'uia.instructure.com': 'UiA',
-    'canvas.uia.no': 'UiA',
+    'canvas.ntnu.no': 'NTNU',
+    'ntnu.instructure.com': 'NTNU',
+    'canvas.uio.no': 'UiO',
+    'uio.instructure.com': 'UiO',
     'mitt.uib.no': 'UiB',
     'uib.instructure.com': 'UiB',
-    'uio.instructure.com': 'UiO',
-    'canvas.uio.no': 'UiO',
-    'ntnu.instructure.com': 'NTNU',
-    'canvas.ntnu.no': 'NTNU',
+    'uia.instructure.com': 'UiA',
+    'canvas.uia.no': 'UiA',
+    'canvas.nhh.no': 'NHH',
+    'nhh.instructure.com': 'NHH',
     'oslomet.instructure.com': 'OsloMet',
     'canvas.oslomet.no': 'OsloMet',
-    'nhh.instructure.com': 'NHH',
-    'canvas.nhh.no': 'NHH',
-    'uis.instructure.com': 'UiS',
-    'canvas.uis.no': 'UiS',
     'uit.instructure.com': 'UiT',
     'canvas.uit.no': 'UiT',
-    'usn.instructure.com': 'USN',
-    'canvas.usn.no': 'USN',
     'nmbu.instructure.com': 'NMBU',
     'canvas.nmbu.no': 'NMBU',
+    'uis.instructure.com': 'UiS',
+    'stavanger.instructure.com': 'UiS',
+    'canvas.uis.no': 'UiS',
+    'usn.instructure.com': 'USN',
+    'canvas.usn.no': 'USN',
     'hvl.instructure.com': 'HVL',
     'canvas.hvl.no': 'HVL',
     'kristiania.instructure.com': 'Kristiania',
     'canvas.kristiania.no': 'Kristiania',
+    'nord.instructure.com': 'Nord',
+    'canvas.nord.no': 'Nord',
+    'inn.instructure.com': 'INN',
+    'canvas.inn.no': 'INN',
+    'hiof.instructure.com': 'HiØ',
+    'canvas.hiof.no': 'HiØ',
+    'mf.instructure.com': 'MF',
+    'canvas.mf.no': 'MF',
+    'vid.instructure.com': 'VID',
+    'canvas.vid.no': 'VID',
+    'aho.instructure.com': 'AHO',
+    'canvas.aho.no': 'AHO',
+    'nih.instructure.com': 'NIH',
+    'canvas.nih.no': 'NIH',
+    'khio.instructure.com': 'KHiO',
+    'canvas.khio.no': 'KHiO',
   };
 
   function safeCanvasOrigin(raw) {
@@ -3033,7 +3188,7 @@ window.StudyApp = (() => {
       const u = new URL(raw.trim());
       if (u.protocol !== 'https:') return 'https://canvas.bi.no';
       const host = u.hostname.toLowerCase();
-      if (KNOWN_CANVAS_SCHOOL_LABELS[host]) return `https://${host}`;
+      if (Object.hasOwn(KNOWN_CANVAS_SCHOOL_LABELS, host)) return `https://${host}`;
       if (/^canvas\.[a-z0-9-]+\.no$/.test(host)) return `https://${host}`;
       const m = host.match(/^([a-z0-9-]+)\.instructure\.com$/);
       if (m && !['login', 'sso', 'sso-login', 'cdn', 'canvas-cdn', 'community', 'www', 'status'].includes(m[1])) {
@@ -3056,10 +3211,56 @@ window.StudyApp = (() => {
     return 'https://portal.bi.no/';
   }
 
+  function safeHttpsUrl(raw) {
+    if (typeof raw !== 'string' || !raw.trim()) return '';
+    try {
+      const u = new URL(raw.trim());
+      if (u.protocol !== 'https:' || u.username || u.password) return '';
+      return u.toString();
+    } catch {
+      return '';
+    }
+  }
+
+  const OFFICIAL_ACADEMIC_URL_SUFFIXES = [
+    'bi.no', 'ntnu.no', 'uio.no', 'uib.no', 'uia.no', 'nhh.no', 'oslomet.no',
+    'uit.no', 'uis.no', 'nmbu.no', 'usn.no', 'hvl.no', 'kristiania.no',
+    'nord.no', 'inn.no', 'hiof.no', 'mf.no', 'vid.no', 'aho.no', 'nih.no', 'khio.no',
+    'mitt.uib.no', 'oria.no', 'leganto.exlibrisgroup.com', 'talis.com',
+    'timeedit.net', 'educloud.no',
+  ];
+  const OFFICIAL_INSTRUCTURE_SKIP_SUBS = new Set([
+    'www', 'login', 'sso', 'sso-login', 'auth', 'cdn', 'canvas-cdn',
+    'community', 'docs', 'help', 'status', 'canvas', 'instructure',
+  ]);
+
+  function safeOfficialAcademicUrl(raw) {
+    if (typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > 600 || /[\u0000-\u001f\u007f\s]/.test(trimmed)) return '';
+    try {
+      const u = new URL(trimmed);
+      if (u.protocol !== 'https:' || u.username || u.password || u.port) return '';
+      const host = u.hostname.toLowerCase();
+      const instMatch = host.match(/^([a-z0-9-]+)\.instructure\.com$/);
+      if (instMatch) {
+        if (OFFICIAL_INSTRUCTURE_SKIP_SUBS.has(instMatch[1])) return '';
+        return u.toString().slice(0, 600);
+      }
+      if (host === 'instructure.com') return '';
+      for (const suffix of OFFICIAL_ACADEMIC_URL_SUFFIXES) {
+        if (host === suffix || host.endsWith('.' + suffix)) {
+          return u.toString().slice(0, 600);
+        }
+      }
+    } catch {}
+    return '';
+  }
+
   function schoolLabelForCanvasOrigin(raw) {
     try {
       const host = new URL(safeCanvasOrigin(raw)).hostname.toLowerCase();
-      if (KNOWN_CANVAS_SCHOOL_LABELS[host]) return KNOWN_CANVAS_SCHOOL_LABELS[host];
+      if (Object.hasOwn(KNOWN_CANVAS_SCHOOL_LABELS, host)) return KNOWN_CANVAS_SCHOOL_LABELS[host];
       const mNo = host.match(/^canvas\.([a-z0-9-]+)\.no$/);
       if (mNo) return mNo[1].toUpperCase();
       const m = host.match(/^([a-z0-9-]+)\.instructure\.com$/);
@@ -3074,36 +3275,393 @@ window.StudyApp = (() => {
     ['bi norwegian', '8241', 'bi-oslo'],
     ['bi', '8241', 'bi-oslo'],
     ['ntnu', '1150', 'ntnu'],
+    ['norges teknisk-naturvitenskapelige', '1150', 'ntnu'],
     ['uio', '1110', 'uio'],
     ['universitetet i oslo', '1110', 'uio'],
+    ['university of oslo', '1110', 'uio'],
     ['uib', '1120', 'uib'],
     ['universitetet i bergen', '1120', 'uib'],
+    ['university of bergen', '1120', 'uib'],
     ['uia', '1171', 'uia'],
     ['universitetet i agder', '1171', 'uia'],
+    ['university of agder', '1171', 'uia'],
     ['nhh', '1240', 'nhh'],
     ['norges handelshøyskole', '1240', 'nhh'],
+    ['norwegian school of economics', '1240', 'nhh'],
     ['oslomet', '1175', 'oslomet'],
+    ['oslo metropolitan', '1175', 'oslomet'],
     ['uit', '1130', 'uit'],
+    ['universitetet i tromsø', '1130', 'uit'],
+    ['norges arktiske universitet', '1130', 'uit'],
+    ['nmbu', '1173', 'nmbu'],
+    ['miljø- og biovitenskapelige', '1173', 'nmbu'],
+    ['uis', '1160', 'uis'],
+    ['universitetet i stavanger', '1160', 'uis'],
+    ['university of stavanger', '1160', 'uis'],
+    ['usn', '1176', 'usn'],
+    ['universitetet i sørøst-norge', '1176', 'usn'],
+    ['hvl', '0238', 'hvl'],
+    ['høgskulen på vestlandet', '0238', 'hvl'],
+    ['kristiania', '8253', 'kristiania'],
+    ['høyskolen kristiania', '8253', 'kristiania'],
+    ['nord', '1174', 'nord'],
+    ['nord universitet', '1174', 'nord'],
+    ['inn', '1177', 'inn'],
+    ['innlandet', '1177', 'inn'],
+    ['hiø', '0256', 'hiof'],
+    ['hiof', '0256', 'hiof'],
+    ['høgskolen i østfold', '0256', 'hiof'],
+    ['mf', '8221', 'mf'],
+    ['mf vitenskapelig', '8221', 'mf'],
+    ['vid', '8208', 'vid'],
+    ['vid vitenskapelige', '8208', 'vid'],
+    ['aho', '1220', 'aho'],
+    ['arkitektur- og designhøgskolen', '1220', 'aho'],
+    ['nih', '1260', 'nih'],
+    ['norges idrettshøgskole', '1260', 'nih'],
+    ['khio', '6220', 'khio'],
+    ['kunsthøgskolen i oslo', '6220', 'khio'],
   ];
 
   const HOST_DBH_INST_MAP = [
     ['canvas.bi.no', '8241'],
     ['bi.instructure.com', '8241'],
-    ['ntnu.instructure.com', '1150'],
     ['canvas.ntnu.no', '1150'],
-    ['uio.instructure.com', '1110'],
+    ['ntnu.instructure.com', '1150'],
     ['canvas.uio.no', '1110'],
+    ['uio.instructure.com', '1110'],
     ['mitt.uib.no', '1120'],
     ['uib.instructure.com', '1120'],
     ['uia.instructure.com', '1171'],
     ['canvas.uia.no', '1171'],
-    ['nhh.instructure.com', '1240'],
     ['canvas.nhh.no', '1240'],
+    ['nhh.instructure.com', '1240'],
     ['oslomet.instructure.com', '1175'],
     ['canvas.oslomet.no', '1175'],
     ['uit.instructure.com', '1130'],
     ['canvas.uit.no', '1130'],
+    ['nmbu.instructure.com', '1173'],
+    ['canvas.nmbu.no', '1173'],
+    ['uis.instructure.com', '1160'],
+    ['stavanger.instructure.com', '1160'],
+    ['canvas.uis.no', '1160'],
+    ['usn.instructure.com', '1176'],
+    ['canvas.usn.no', '1176'],
+    ['hvl.instructure.com', '0238'],
+    ['canvas.hvl.no', '0238'],
+    ['kristiania.instructure.com', '8253'],
+    ['canvas.kristiania.no', '8253'],
+    ['nord.instructure.com', '1174'],
+    ['canvas.nord.no', '1174'],
+    ['inn.instructure.com', '1177'],
+    ['canvas.inn.no', '1177'],
+    ['hiof.instructure.com', '0256'],
+    ['canvas.hiof.no', '0256'],
+    ['mf.instructure.com', '8221'],
+    ['canvas.mf.no', '8221'],
+    ['vid.instructure.com', '8208'],
+    ['canvas.vid.no', '8208'],
+    ['aho.instructure.com', '1220'],
+    ['canvas.aho.no', '1220'],
+    ['nih.instructure.com', '1260'],
+    ['canvas.nih.no', '1260'],
+    ['khio.instructure.com', '6220'],
+    ['canvas.khio.no', '6220'],
   ];
+
+  const SCHOOL_SLUG_META = {
+    BI: { label: 'BI Oslo', timetableUrl: 'https://cloud.timeedit.net/bi/web/public/ri1Q7.html', timetableLabel: 'BI TimeEdit', examUrl: () => 'https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/' },
+    NTNU: { label: 'NTNU', timetableUrl: 'https://tp.educloud.no/ntnu/', timetableLabel: 'NTNU TP', examUrl: (cEnc) => `https://www.ntnu.no/studier/emner/${cEnc}` },
+    UIO: { label: 'UiO', timetableUrl: 'https://tp.educloud.no/uio/', timetableLabel: 'UiO TP', examUrl: (cEnc) => `https://www.uio.no/studier/emner/alle/?query=${cEnc}` },
+    UIB: { label: 'UiB', timetableUrl: 'https://tp.educloud.no/uib/', timetableLabel: 'UiB TP', examUrl: (cEnc) => `https://www.uib.no/emne/${cEnc}` },
+    UIA: { label: 'UiA', timetableUrl: 'https://tp.educloud.no/uia/', timetableLabel: 'UiA TP', examUrl: (cEnc) => `https://www.uia.no/studier/emner/?q=${cEnc}` },
+    NHH: { label: 'NHH', timetableUrl: 'https://cloud.timeedit.net/nhh/web/', timetableLabel: 'NHH TimeEdit', examUrl: (cEnc) => `https://www.nhh.no/en/search/?q=${cEnc}` },
+    OSLOMET: { label: 'OsloMet', timetableUrl: 'https://tp.educloud.no/oslomet/', timetableLabel: 'OsloMet TP', examUrl: (cEnc) => `https://student.oslomet.no/studier/-/studieinfo/emne/${cEnc}` },
+    UIT: { label: 'UiT', timetableUrl: 'https://tp.educloud.no/uit/', timetableLabel: 'UiT TP', examUrl: (cEnc) => `https://uit.no/utdanning/emner?search=${cEnc}` },
+    NMBU: { label: 'NMBU', timetableUrl: 'https://cloud.timeedit.net/nmbu/web/', timetableLabel: 'NMBU TimeEdit', examUrl: (cEnc) => `https://www.nmbu.no/emne/${cEnc}` },
+    UIS: { label: 'UiS', timetableUrl: 'https://tp.educloud.no/uis/', timetableLabel: 'UiS TP', examUrl: (cEnc) => `https://www.uis.no/nb/course/${cEnc}` },
+    USN: { label: 'USN', timetableUrl: 'https://cloud.timeedit.net/usn/web/', timetableLabel: 'USN TimeEdit', examUrl: (cEnc) => `https://www.usn.no/studier/emner/?q=${cEnc}` },
+    HVL: { label: 'HVL', timetableUrl: 'https://tp.educloud.no/hvl/', timetableLabel: 'HVL TP', examUrl: (cEnc) => `https://www.hvl.no/studier/studieprogram/emne/${cEnc}` },
+    HK: { label: 'Kristiania', timetableUrl: 'https://cloud.timeedit.net/kristiania/web/', timetableLabel: 'Kristiania TimeEdit', examUrl: (cEnc) => `https://www.kristiania.no/sok/?q=${cEnc}` },
+    NORD: { label: 'Nord', timetableUrl: 'https://cloud.timeedit.net/nord/web/', timetableLabel: 'Nord TimeEdit', examUrl: (cEnc) => `https://www.nord.no/studier/emner/${cEnc}` },
+    INN: { label: 'INN', timetableUrl: 'https://cloud.timeedit.net/inn/web/', timetableLabel: 'INN TimeEdit', examUrl: (cEnc) => `https://www.inn.no/studier/emner/?q=${cEnc}` },
+    HIOF: { label: 'HiØ', timetableUrl: 'https://tp.educloud.no/hiof/', timetableLabel: 'HiØ TP', examUrl: (cEnc) => `https://www.hiof.no/studier/emner/?q=${cEnc}` },
+    MF: { label: 'MF', timetableUrl: 'https://cloud.timeedit.net/mf/web/', timetableLabel: 'MF TimeEdit', examUrl: (cEnc) => `https://www.mf.no/studier/emner/${cEnc}` },
+    VID: { label: 'VID', timetableUrl: 'https://cloud.timeedit.net/vid/web/', timetableLabel: 'VID TimeEdit', examUrl: (cEnc) => `https://www.vid.no/studier/emner/?q=${cEnc}` },
+    AHO: { label: 'AHO', timetableUrl: 'https://cloud.timeedit.net/aho/web/', timetableLabel: 'AHO TimeEdit', examUrl: (cEnc) => `https://aho.no/en/search?q=${cEnc}` },
+    NIH: { label: 'NIH', timetableUrl: 'https://cloud.timeedit.net/nih/web/', timetableLabel: 'NIH TimeEdit', examUrl: (cEnc) => `https://www.nih.no/studier/emner/?q=${cEnc}` },
+    KHIO: { label: 'KHiO', timetableUrl: 'https://cloud.timeedit.net/khio/web/', timetableLabel: 'KHiO TimeEdit', examUrl: (cEnc) => `https://khio.no/search?q=${cEnc}` },
+  };
+
+  const SCHOOL_NAME_TO_SLUG = {
+    'bi': 'BI', 'bi oslo': 'BI', 'bi-oslo': 'BI', 'handelshøyskolen bi': 'BI', 'bi norwegian business school': 'BI',
+    'ntnu': 'NTNU', 'norges teknisk-naturvitenskapelige universitet': 'NTNU',
+    'uio': 'UIO', 'universitetet i oslo': 'UIO', 'university of oslo': 'UIO',
+    'uib': 'UIB', 'universitetet i bergen': 'UIB', 'university of bergen': 'UIB',
+    'uia': 'UIA', 'universitetet i agder': 'UIA', 'university of agder': 'UIA',
+    'nhh': 'NHH', 'norges handelshøyskole': 'NHH', 'norwegian school of economics': 'NHH',
+    'oslomet': 'OSLOMET', 'oslo metropolitan university': 'OSLOMET',
+    'uit': 'UIT', 'universitetet i tromsø': 'UIT', 'uit norges arktiske universitet': 'UIT',
+    'nmbu': 'NMBU', 'norges miljø- og biovitenskapelige universitet': 'NMBU',
+    'uis': 'UIS', 'universitetet i stavanger': 'UIS', 'university of stavanger': 'UIS',
+    'usn': 'USN', 'universitetet i sørøst-norge': 'USN',
+    'hvl': 'HVL', 'høgskulen på vestlandet': 'HVL',
+    'kristiania': 'HK', 'hk': 'HK', 'høyskolen kristiania': 'HK', 'kristiania university college': 'HK',
+    'nord': 'NORD', 'nord universitet': 'NORD', 'nord university': 'NORD',
+    'inn': 'INN', 'universitetet i innlandet': 'INN', 'høgskolen i innlandet': 'INN', 'inland norway university': 'INN',
+    'hiø': 'HIOF', 'hiof': 'HIOF', 'høgskolen i østfold': 'HIOF', 'østfold university college': 'HIOF',
+    'mf': 'MF', 'mf vitenskapelig høyskole': 'MF', 'mf norwegian school of theology': 'MF',
+    'vid': 'VID', 'vid vitenskapelige høgskole': 'VID', 'vid specialized university': 'VID',
+    'aho': 'AHO', 'arkitektur- og designhøgskolen i oslo': 'AHO', 'oslo school of architecture and design': 'AHO',
+    'nih': 'NIH', 'norges idrettshøgskole': 'NIH', 'norwegian school of sport sciences': 'NIH',
+    'khio': 'KHIO', 'kunsthøgskolen i oslo': 'KHIO', 'oslo national academy of the arts': 'KHIO',
+  };
+
+  function canonicalSchoolSlug(schoolName = '', canvasOrigin = '') {
+    const sLow = String(schoolName || '').trim().toLowerCase();
+    if (sLow) {
+      if (Object.hasOwn(SCHOOL_NAME_TO_SLUG, sLow)) return SCHOOL_NAME_TO_SLUG[sLow];
+      for (const [k, slug] of Object.entries(SCHOOL_NAME_TO_SLUG)) {
+        if (k.length > 2 && sLow.includes(k)) return slug;
+      }
+    }
+    if (canvasOrigin) {
+      try {
+        const host = new URL(safeCanvasOrigin(canvasOrigin)).hostname.toLowerCase();
+        if (Object.hasOwn(KNOWN_CANVAS_SCHOOL_LABELS, host)) {
+          const lbl = KNOWN_CANVAS_SCHOOL_LABELS[host].toLowerCase();
+          if (Object.hasOwn(SCHOOL_NAME_TO_SLUG, lbl)) return SCHOOL_NAME_TO_SLUG[lbl];
+        }
+        const m = host.match(/^(?:canvas\.)?([a-z0-9-]+)\.(?:instructure\.com|no)$/);
+        if (m) {
+          const sub = m[1].toLowerCase();
+          if (Object.hasOwn(SCHOOL_NAME_TO_SLUG, sub)) return SCHOOL_NAME_TO_SLUG[sub];
+          return sub.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 10);
+        }
+      } catch {}
+    }
+    return '';
+  }
+
+  function slugFromCourseKey(courseKey = '') {
+    const ck = String(courseKey || '').trim().toUpperCase();
+    const dash = ck.indexOf('-');
+    if (dash <= 0) return '';
+    const prefix = ck.slice(0, dash);
+    if (Object.hasOwn(SCHOOL_SLUG_META, prefix)) return prefix;
+    if (Object.hasOwn(SCHOOL_NAME_TO_SLUG, prefix.toLowerCase())) return SCHOOL_NAME_TO_SLUG[prefix.toLowerCase()];
+    return '';
+  }
+
+  function sameSchoolOrUnspecified(schoolA, originA, schoolB, originB) {
+    const slugA = canonicalSchoolSlug(schoolA, originA);
+    const slugB = canonicalSchoolSlug(schoolB, originB);
+    if (!slugA || !slugB) return true;
+    return slugA === slugB;
+  }
+
+  function defaultTimetableForSchool(schoolName = '', canvasOrigin = '') {
+    const slug = canonicalSchoolSlug(schoolName, canvasOrigin);
+    if (slug && Object.hasOwn(SCHOOL_SLUG_META, slug)) {
+      const m = SCHOOL_SLUG_META[slug];
+      return { timetableUrl: m.timetableUrl, timetableLabel: m.timetableLabel };
+    }
+    return { timetableUrl: 'https://cloud.timeedit.net/', timetableLabel: 'TimeEdit / TP' };
+  }
+
+  function resolveCourseExamInfo(course, schoolName = '', canvasOrigin = '') {
+    const linksRaw = Array.isArray(course?.examLinks) ? course.examLinks : [];
+    const validLinks = linksRaw
+      .map((l) => ({
+        label: String(l?.label || '').trim(),
+        url: safeOfficialAcademicUrl(l?.url),
+        year: l?.year ? String(l.year).trim() : '',
+        semester: l?.semester ? String(l.semester).trim() : '',
+        kind: l?.kind ? String(l.kind).trim() : '',
+      }))
+      .filter((l) => Boolean(l.url));
+    const sharedOfficial = safeOfficialAcademicUrl(course?.officialExamUrl);
+    const syllabusUrl = safeOfficialAcademicUrl(course?.syllabusUrl);
+    if (validLinks.length > 0) {
+      const primary = sharedOfficial || validLinks[0].url;
+      const tip = validLinks.length > 1
+        ? `${validLinks.length} official past exam links shared (${validLinks[0].label || 'Official exam archive'})`
+        : (validLinks[0].label || 'Official university exam archive');
+      return { url: primary, count: validLinks.length, links: validLinks, isShared: true, syllabusUrl, tooltip: tip };
+    }
+    if (sharedOfficial) {
+      return { url: sharedOfficial, count: 1, links: [], isShared: true, syllabusUrl, tooltip: 'Verified official university exam archive' };
+    }
+    const cTrim = String(course?.code || '').trim();
+    if (!cTrim) return { url: '', count: 0, links: [], isShared: false, syllabusUrl, tooltip: '' };
+    const slug = canonicalSchoolSlug(schoolName || course?.school || '', canvasOrigin || course?.canvasOrigin || '');
+    if (slug && Object.hasOwn(SCHOOL_SLUG_META, slug)) {
+      const url = SCHOOL_SLUG_META[slug].examUrl(encodeURIComponent(cTrim));
+      return { url, count: 0, links: [], isShared: false, syllabusUrl, tooltip: `Official ${SCHOOL_SLUG_META[slug].label} course & exam page` };
+    }
+    return { url: '', count: 0, links: [], isShared: false, syllabusUrl, tooltip: '' };
+  }
+
+  function buildCommunityAssetIndex(commSheets = [], approvedSets = [], commCourses = []) {
+    const sheetByKey = new Map();
+    const sheetsByBareCode = new Map();
+    for (const sh of commSheets || []) {
+      if (!sh) continue;
+      const ck = String(sh.courseKey || '').trim().toUpperCase();
+      const nc = normCourseCodeSafe(sh.code);
+      const shSlug = canonicalSchoolSlug(sh.school || '', sh.canvasOrigin || '') || slugFromCourseKey(ck);
+      if (ck && !sheetByKey.has(ck)) sheetByKey.set(ck, sh);
+      if (shSlug && nc) {
+        const scKey = `${shSlug}:${nc}`;
+        if (!sheetByKey.has(scKey)) sheetByKey.set(scKey, sh);
+        const dashKey = `${shSlug}-${nc}`;
+        if (!sheetByKey.has(dashKey)) sheetByKey.set(dashKey, sh);
+      }
+      if (nc) {
+        if (!sheetsByBareCode.has(nc)) sheetsByBareCode.set(nc, []);
+        sheetsByBareCode.get(nc).push(sh);
+      }
+    }
+
+    const approvedByKey = new Map();
+    const approvedByBareCode = new Map();
+    for (const s of approvedSets || []) {
+      if (!s) continue;
+      const ck = String(s.courseKey || '').trim().toUpperCase();
+      const nc = normCourseCodeSafe(s.code);
+      const sSlug = canonicalSchoolSlug(s.school || '', s.canvasOrigin || '') || slugFromCourseKey(ck);
+      if (ck) {
+        if (!approvedByKey.has(ck)) approvedByKey.set(ck, []);
+        approvedByKey.get(ck).push(s);
+      }
+      if (sSlug && nc) {
+        const scKey = `${sSlug}:${nc}`;
+        if (!approvedByKey.has(scKey)) approvedByKey.set(scKey, []);
+        approvedByKey.get(scKey).push(s);
+      }
+      if (nc) {
+        if (!approvedByBareCode.has(nc)) approvedByBareCode.set(nc, []);
+        approvedByBareCode.get(nc).push(s);
+      }
+    }
+
+    const courseByKey = new Map();
+    const coursesByBareCode = new Map();
+    for (const c of commCourses || []) {
+      if (!c) continue;
+      const ck = String(c.courseKey || c.id || '').trim().toUpperCase();
+      const nc = normCourseCodeSafe(c.code);
+      const cOrigin = c.canvasOrigin ? safeCanvasOrigin(c.canvasOrigin) : '';
+      const cSchool = (typeof c.school === 'string' && c.school.trim())
+        ? c.school.trim()
+        : (cOrigin ? schoolLabelForCanvasOrigin(cOrigin) : '');
+      const cSlug = canonicalSchoolSlug(cSchool, cOrigin) || slugFromCourseKey(ck);
+      if (ck && !courseByKey.has(ck)) courseByKey.set(ck, c);
+      if (cSlug && nc) {
+        const scKey = `${cSlug}:${nc}`;
+        if (!courseByKey.has(scKey)) courseByKey.set(scKey, c);
+      }
+      if (nc) {
+        if (!coursesByBareCode.has(nc)) coursesByBareCode.set(nc, []);
+        coursesByBareCode.get(nc).push(c);
+      }
+    }
+
+    const findMatchedSheet = (code, { courseKey = '', school = '', canvasOrigin = '', fallbackCode = '' } = {}) => {
+      const ck = String(courseKey || '').trim().toUpperCase();
+      if (ck && sheetByKey.has(ck)) return sheetByKey.get(ck);
+      const targetSlug = canonicalSchoolSlug(school, canvasOrigin) || slugFromCourseKey(ck);
+      const codes = [normCourseCodeSafe(code), normCourseCodeSafe(fallbackCode)].filter(Boolean);
+      for (const nc of codes) {
+        if (targetSlug) {
+          const hit = sheetByKey.get(`${targetSlug}:${nc}`) || sheetByKey.get(`${targetSlug}-${nc}`);
+          if (hit) return hit;
+        }
+        const candidates = sheetsByBareCode.get(nc) || [];
+        const safeHit = candidates.find((sh) => {
+          const shSlug = canonicalSchoolSlug(sh.school || '', sh.canvasOrigin || '') || slugFromCourseKey(sh.courseKey);
+          return !targetSlug || !shSlug || shSlug === targetSlug;
+        });
+        if (safeHit) return safeHit;
+      }
+      return null;
+    };
+
+    const findMatchedApprovedSets = (code, { courseKey = '', school = '', canvasOrigin = '', fallbackCode = '' } = {}) => {
+      const ck = String(courseKey || '').trim().toUpperCase();
+      const targetSlug = canonicalSchoolSlug(school, canvasOrigin) || slugFromCourseKey(ck);
+      const out = [];
+      const seen = new Set();
+      const pushList = (arr) => {
+        for (const item of arr || []) {
+          if (!item || seen.has(item.id)) continue;
+          seen.add(item.id);
+          out.push(item);
+        }
+      };
+      if (ck && approvedByKey.has(ck)) pushList(approvedByKey.get(ck));
+      const codes = [normCourseCodeSafe(code), normCourseCodeSafe(fallbackCode)].filter(Boolean);
+      for (const nc of codes) {
+        if (targetSlug) pushList(approvedByKey.get(`${targetSlug}:${nc}`));
+        const candidates = approvedByBareCode.get(nc) || [];
+        pushList(candidates.filter((s) => {
+          const sSlug = canonicalSchoolSlug(s.school || '', s.canvasOrigin || '') || slugFromCourseKey(s.courseKey);
+          return !targetSlug || !sSlug || sSlug === targetSlug;
+        }));
+      }
+      return out;
+    };
+
+    const findMatchedCourse = (code, { courseKey = '', school = '', canvasOrigin = '' } = {}) => {
+      const ck = String(courseKey || '').trim().toUpperCase();
+      if (ck && courseByKey.has(ck)) return courseByKey.get(ck);
+      const targetSlug = canonicalSchoolSlug(school, canvasOrigin) || slugFromCourseKey(ck);
+      const nc = normCourseCodeSafe(code);
+      if (!nc) return null;
+      if (targetSlug && courseByKey.has(`${targetSlug}:${nc}`)) return courseByKey.get(`${targetSlug}:${nc}`);
+      const candidates = coursesByBareCode.get(nc) || [];
+      return candidates.find((c) => {
+        const cOrigin = c.canvasOrigin ? safeCanvasOrigin(c.canvasOrigin) : '';
+        const cSchool = c.school || (cOrigin ? schoolLabelForCanvasOrigin(cOrigin) : '');
+        const cSlug = canonicalSchoolSlug(cSchool, cOrigin) || slugFromCourseKey(c.courseKey || c.id);
+        return !targetSlug || !cSlug || cSlug === targetSlug;
+      }) || null;
+    };
+
+    return { findMatchedSheet, findMatchedApprovedSets, findMatchedCourse };
+  }
+
+  function summarizeMatchedCommunityAssets(matchedAssets, syncedCourseCount = 0) {
+    if (!matchedAssets || typeof matchedAssets !== 'object') return { matchedCount: 0, text: '' };
+    const entries = Object.entries(matchedAssets).filter(([, v]) => v && typeof v === 'object');
+    let readyCount = 0;
+    let hasSheet = false;
+    let hasSets = false;
+    let hasExams = false;
+    for (const [, info] of entries) {
+      const sheetOk = Boolean(info.hasReferenceSheet);
+      const setOk = Number(info.approvedSetCount || 0) > 0;
+      const examOk = Number(info.examLinkCount || 0) > 0 || Boolean(safeOfficialAcademicUrl(info.officialExamUrl));
+      if (sheetOk || setOk || examOk || info.verified) {
+        readyCount += 1;
+        if (sheetOk) hasSheet = true;
+        if (setOk) hasSets = true;
+        if (examOk) hasExams = true;
+      }
+    }
+    if (!readyCount) return { matchedCount: 0, text: '' };
+    const parts = [];
+    if (hasSheet) parts.push('sheets');
+    if (hasSets) parts.push('study sets');
+    if (hasExams) parts.push('exam links');
+    const assetNoun = parts.length ? parts.join('/') : 'course assets';
+    const totalCourses = Math.max(Number(syncedCourseCount || 0), entries.length);
+    const prefix = totalCourses > 0 ? `Synced ${totalCourses} course${totalCourses === 1 ? '' : 's'} — ` : '';
+    return {
+      matchedCount: readyCount,
+      text: `${prefix}${readyCount} already ${readyCount === 1 ? 'has' : 'have'} verified community ${assetNoun} ready`,
+    };
+  }
 
   function isPublicProfileVal(val) {
     const s = String(val || '').trim();
@@ -3343,6 +3901,7 @@ window.StudyApp = (() => {
         else if (primaryOk && Array.isArray(approvedSets)) cachedApprovedSets = approvedSets;
         if (communityCachePromise === p) communityCachePromise = null;
         if (currentView === 'home') {
+          renderSyncedCoursesSection();
           renderMajorRoadmap();
         }
         return {
@@ -3395,8 +3954,7 @@ window.StudyApp = (() => {
           name: rawName,
           short: rawName === 'BI Oslo' ? 'BI' : rawName,
           canvasOrigin: rawOrigin,
-          timetableUrl: 'https://cloud.timeedit.net/',
-          timetableLabel: 'TimeEdit / TP',
+          ...defaultTimetableForSchool(rawName, rawOrigin),
         };
     return { ...base, major, detectedMajor };
   }
@@ -3796,7 +4354,7 @@ window.StudyApp = (() => {
     if (st.isStale) {
       return `<button type="button" class="ghost-btn bi-sync-cta-stale" id="btn-web-bi-sync"><span class="bi-sync-stale-dot" aria-hidden="true"></span>Sync ${esc(label)} · ${st.daysSinceSync}d ago</button>`;
     }
-    return `<button type="button" class="ghost-btn" id="btn-web-bi-sync">${esc(label)} Synced ✓</button>`;
+    return `<button type="button" class="ghost-btn" id="btn-web-bi-sync">${esc(label)} Synced ${uiIco('check', { size: 12 })}</button>`;
   }
 
   function maybePromptFirstLoginBiSync() {
@@ -3832,16 +4390,16 @@ window.StudyApp = (() => {
               <div class="bi-demo-chrome">
                 <span class="bi-demo-dots"><i></i><i></i><i></i></span>
                 <div class="bi-demo-tab active">studyos.no</div>
-                <div class="bi-demo-tab">● your Canvas</div>
-                <div class="bi-demo-tab">● TimeEdit / TP</div>
-                <div class="bi-demo-tab">● eu.edstem.org</div>
+                <div class="bi-demo-tab"><span class="live-dot" aria-hidden="true"></span> your Canvas</div>
+                <div class="bi-demo-tab"><span class="live-dot" aria-hidden="true"></span> TimeEdit / TP</div>
+                <div class="bi-demo-tab"><span class="live-dot" aria-hidden="true"></span> eu.edstem.org</div>
               </div>
               <div class="bi-demo-canvas">
                 <div class="bi-demo-left">
                   <div class="bi-demo-eyebrow">Study-OS · Sync</div>
                   <div class="bi-demo-h">Connect Study-OS Sync</div>
                   <div class="bi-demo-code-btn">${quickConnect ? 'Connect extension' : 'Generate 6-char code'}</div>
-                  <div class="bi-demo-code-pill">${quickConnect ? 'Connected ✓' : 'K7M-9P2'}</div>
+                  <div class="bi-demo-code-pill">${quickConnect ? `Connected ${uiIco('check', { size: 11 })}` : 'K7M-9P2'}</div>
                 </div>
                 <div class="bi-demo-popup">
                   <div class="bi-demo-phead">
@@ -3850,15 +4408,15 @@ window.StudyApp = (() => {
                     <span class="bi-demo-ppill">3 tabs ready</span>
                   </div>
                   <div class="bi-demo-pchips">
-                    <span>Canvas LMS<i>● Ready</i></span>
-                    <span>Timetable<i>● Ready</i></span>
-                    <span>Ed<i>● Ready</i></span>
+                    <span>Canvas LMS<i><span class="live-dot" aria-hidden="true"></span> Ready</i></span>
+                    <span>Timetable<i><span class="live-dot" aria-hidden="true"></span> Ready</i></span>
+                    <span>Ed<i><span class="live-dot" aria-hidden="true"></span> Ready</i></span>
                   </div>
                   <div class="bi-demo-pbtn">Sync all 3 open tabs</div>
                   <div class="bi-demo-presults">
-                    <div class="bi-demo-res r1">✓ Canvas: 5 courses, 18 deadlines</div>
-                    <div class="bi-demo-res r2">✓ TimeEdit: 42 classes synced</div>
-                    <div class="bi-demo-res r3">✓ Ed: 2 courses · Auto-sync ON</div>
+                    <div class="bi-demo-res r1">${uiIco('check', { size: 11 })} Canvas: 5 courses, 18 deadlines</div>
+                    <div class="bi-demo-res r2">${uiIco('check', { size: 11 })} TimeEdit: 42 classes synced</div>
+                    <div class="bi-demo-res r3">${uiIco('check', { size: 11 })} Ed: 2 courses · Auto-sync ON</div>
                   </div>
                 </div>
               </div>
@@ -3873,7 +4431,7 @@ window.StudyApp = (() => {
           <div class="bi-demo-caption">
             <span class="bi-demo-cap c1">1. Click <b>${quickConnect ? 'Connect extension' : 'Generate 6-char code'}</b> on studyos.no</span>
             <span class="bi-demo-cap c2">2. ${quickConnect ? 'Open your school tabs and click <b>Sync</b>' : 'Paste once in <b>Study-OS Sync</b> &amp; click Sync'}</span>
-            <span class="bi-demo-cap c3">3. <b>Canvas, TimeEdit &amp; Ed</b> stay synced automatically ✓</span>
+            <span class="bi-demo-cap c3">3. <b>Canvas, TimeEdit &amp; Ed</b> stay synced automatically</span>
           </div>
           <div class="bi-demo-progress"><i></i></div>
         </div>
@@ -3917,10 +4475,10 @@ window.StudyApp = (() => {
                 </div>
                 <div class="ws-demo-pane p-ans">
                   <span class="ws-demo-ptag">Answer &amp; AI</span>
-                  <div class="ws-demo-field"><span>Post-tariff MC: 92</span><i>✓</i></div>
-                  <div class="ws-demo-field"><span>Hint 1/2 · Adamlite AI</span><i>✓</i></div>
+                  <div class="ws-demo-field"><span>Post-tariff MC: 92</span><i>${uiIco('check', { size: 11 })}</i></div>
+                  <div class="ws-demo-field"><span>Hint 1/2 · Adamlite AI</span><i>${uiIco('check', { size: 11 })}</i></div>
                   <div class="ws-demo-checkbtn">Reveal Solution</div>
-                  <div class="ws-demo-passed">✓ Mastered · Beat-AI Pace</div>
+                  <div class="ws-demo-passed">${uiIco('check', { size: 11 })} Mastered · Beat-AI Pace</div>
                 </div>
               </div>
             </div>
@@ -3934,7 +4492,7 @@ window.StudyApp = (() => {
           <div class="bi-demo-caption">
             <span class="bi-demo-cap ws-demo-cap1">1. Context-matched <b>KaTeX Notes &amp; PDFs</b> open beside the task</span>
             <span class="bi-demo-cap ws-demo-cap2">2. Draft answers, pull <b>Hints / Adamlite AI</b> &amp; reveal official solutions</span>
-            <span class="bi-demo-cap ws-demo-cap3">3. Track <b>FSRS-5 mastery</b>, adaptive schedule &amp; Canvas sync ✓</span>
+            <span class="bi-demo-cap ws-demo-cap3">3. Track <b>FSRS-5 mastery</b>, adaptive schedule &amp; Canvas sync</span>
           </div>
           <div class="bi-demo-progress"><i class="ws-demo-bar"></i></div>
         </div>
@@ -4166,8 +4724,8 @@ window.StudyApp = (() => {
           <div class="hero-queue-side">
             <span class="hero-queue-go">${isDebt ? 'Clear debt →' : isLive ? 'Open live run →' : 'Open run →'}</span>
             <div class="hero-queue-tools">
-              <button type="button" class="ghost-btn sched-tool-btn" id="btn-hero-swap" title="Swap to an alternative related playlist at the same difficulty tier">↻ Swap</button>
-              <button type="button" class="ghost-btn sched-tool-btn" id="btn-hero-mark-done" title="${isDebt ? 'Mark overdue block completed' : 'Mark completed ahead of schedule'}">✓ ${isDebt ? 'Clear' : 'Done'}</button>
+              <button type="button" class="ghost-btn sched-tool-btn" id="btn-hero-swap" title="Swap to an alternative related playlist at the same difficulty tier">${uiIco('refresh', { size: 13 })} Swap</button>
+              <button type="button" class="ghost-btn sched-tool-btn" id="btn-hero-mark-done" title="${isDebt ? 'Mark overdue block completed' : 'Mark completed ahead of schedule'}">${uiIco('check', { size: 13 })} ${isDebt ? 'Clear' : 'Done'}</button>
               ${cMeta ? `<button type="button" class="ghost-btn sched-tool-btn" id="btn-hero-ref">${esc(cMeta.shortTitle)} Ref</button>` : ''}
               <button type="button" class="ghost-btn sched-tool-btn" id="btn-hero-sched">Schedule</button>
               ${isStaticWeb ? biSyncHeroButtonHtml() : ''}
@@ -4188,8 +4746,8 @@ window.StudyApp = (() => {
                           ${homeBlockDifficulty(m.dlpfc.tier)}
                         </div>
                         <div class="sched-mini-actions">
-                          <button type="button" class="sched-swap-btn" data-swap-event="${esc(b.eventId)}" title="Swap to an alternative playlist (same difficulty tier)" aria-label="Swap to alternative playlist">↻</button>
-                          <button type="button" class="sched-check-btn" data-mark-done-event="${esc(b.eventId)}" title="${m.st.isDebt ? 'Mark overdue debt cleared' : 'Mark completed early'}" aria-label="Mark block completed">✓</button>
+                          <button type="button" class="sched-swap-btn" data-swap-event="${esc(b.eventId)}" title="Swap to an alternative playlist (same difficulty tier)" aria-label="Swap to alternative playlist">${uiIco('refresh', { size: 13 })}</button>
+                          <button type="button" class="sched-check-btn" data-mark-done-event="${esc(b.eventId)}" title="${m.st.isDebt ? 'Mark overdue debt cleared' : 'Mark completed early'}" aria-label="Mark block completed">${uiIco('check', { size: 13 })}</button>
                         </div>
                       </div>
                       <strong class="sched-mini-title" data-sched-topic-for="${esc(b.eventId)}">${esc(homeBlockTitle(m.topicLabel, bc))}</strong>
@@ -4307,7 +4865,7 @@ window.StudyApp = (() => {
           <div class="row-actions home-hero-actions">
             <button type="button" class="primary-btn" id="btn-web-quick-5m" title="Start a fast 5-minute sprint (3 quick questions) right now">Quick 5m</button>
             ${biSyncHeroButtonHtml()}
-            <button type="button" class="ghost-btn home-guide-btn" id="btn-web-tour">▶ Guide</button>
+            <button type="button" class="ghost-btn home-guide-btn" id="btn-web-tour">${uiIco('play', { size: 12 })} Guide</button>
           </div>
         </div>`;
       document.getElementById('btn-web-quick-5m').onclick = async () => {
@@ -4736,7 +5294,7 @@ window.StudyApp = (() => {
       const cid = String(c.id || '');
       const normCode = normCourseCodeSafe(c.code);
       if (isBiOrigin && cid && catalogCanvasIds.has(cid)) return false;
-      if (normCode && catalogCodes.has(normCode)) return false;
+      if (isBiOrigin && normCode && catalogCodes.has(normCode)) return false;
       return true;
     });
 
@@ -4745,6 +5303,11 @@ window.StudyApp = (() => {
       section.innerHTML = '';
       return { count: 0, isBiOrigin };
     }
+
+    if (!communityCacheLoaded && !communityCachePromise) {
+      fetchCommunityDirectoryData(false);
+    }
+    const commAssets = buildCommunityAssetIndex(cachedCommunitySheets, cachedApprovedSets, cachedCommunityCourses);
 
     const nowMs = Date.now();
     const fmtShortDate = (isoStr) => {
@@ -4787,6 +5350,35 @@ window.StudyApp = (() => {
           const codeLabel = c.code || (schoolInfo.shortSchool ? `${schoolInfo.shortSchool} Course` : 'Canvas Course');
           const courseInst = resolveDbhInstForSchool(schoolInfo.school, courseOrigin) || schoolInst;
           const dbhEntry = c.code ? (window.StudyMajorTracks?.getDbhEntry?.(c.code, courseInst) || null) : null;
+          const matchedComm = commAssets.findMatchedCourse(c.code, { school: schoolInfo.school, canvasOrigin: courseOrigin });
+          const matchedSheet = commAssets.findMatchedSheet(c.code, {
+            courseKey: matchedComm?.courseKey || matchedComm?.id || '',
+            school: schoolInfo.school,
+            canvasOrigin: courseOrigin,
+            fallbackCode: dbhEntry?.code || '',
+          });
+          const matchedApproved = commAssets.findMatchedApprovedSets(c.code, {
+            courseKey: matchedComm?.courseKey || matchedComm?.id || '',
+            school: schoolInfo.school,
+            canvasOrigin: courseOrigin,
+            fallbackCode: dbhEntry?.code || '',
+          });
+          const slugNow = canonicalSchoolSlug(schoolInfo.school, courseOrigin);
+          const ncNow = normCourseCodeSafe(c.code);
+          const assetHit = (matchedComm?.id && Object.hasOwn(lastSyncedMatchedAssets, matchedComm.id) && lastSyncedMatchedAssets[matchedComm.id])
+            || (slugNow && ncNow && Object.hasOwn(lastSyncedMatchedAssets, `${slugNow}-${ncNow}`) && lastSyncedMatchedAssets[`${slugNow}-${ncNow}`])
+            || (ncNow && Object.hasOwn(lastSyncedMatchedAssets, ncNow) && lastSyncedMatchedAssets[ncNow])
+            || null;
+          const mergedExamSource = {
+            ...(matchedComm || {}),
+            code: c.code || matchedComm?.code || dbhEntry?.code || '',
+            school: schoolInfo.school || matchedComm?.school || '',
+            canvasOrigin: courseOrigin,
+            officialExamUrl: matchedComm?.officialExamUrl || c.officialExamUrl || assetHit?.officialExamUrl || '',
+            examLinks: (Array.isArray(matchedComm?.examLinks) && matchedComm.examLinks.length) ? matchedComm.examLinks : c.examLinks,
+            syllabusUrl: matchedComm?.syllabusUrl || c.syllabusUrl || '',
+          };
+          const examInfo = resolveCourseExamInfo(mergedExamSource, schoolInfo.school, courseOrigin);
           const dbhPillHtml = dbhEntry
             ? renderDbhPillHtml(dbhEntry, {
                 code: c.code || dbhEntry.code,
@@ -4814,6 +5406,7 @@ window.StudyApp = (() => {
               <div class="row-between" style="margin:0 0 8px;gap:6px">
                 <span class="course-code-pill" style="--pill-color:${esc(accent)}">${esc(codeLabel)}</span>
                 <div class="row-actions" style="gap:5px">
+                  ${matchedComm?.verified ? `<span class="badge good">${uiIco('check', { size: 11 })} Verified</span>` : ''}
                   ${mySets.length ? `<span class="badge good">${mySets.length} set${mySets.length === 1 ? '' : 's'}</span>` : ''}
                   ${upcoming.length
                     ? `<span class="badge ${Date.parse(nextDue.dueAt) - nowMs <= 7 * 86_400_000 ? 'warn' : ''}">${upcoming.length} due</span>`
@@ -4842,9 +5435,18 @@ window.StudyApp = (() => {
               ${latestSet
                 ? `<button type="button" class="primary-btn" data-synced-launch-set="${esc(latestSet.id)}">Practice Set (${latestSet.questions.length} Qs) →</button>
                    <button type="button" class="ghost-btn" data-synced-gen="${idx}" title="Build a new custom study set for this course">+ Study Set</button>`
+                : matchedApproved.length
+                ? `<button type="button" class="primary-btn" data-synced-approved="${esc(matchedApproved[0].id)}">Practice (${Number(matchedApproved[0].questionCount || 0)} Qs) →</button>
+                   <button type="button" class="ghost-btn" data-synced-gen="${idx}" title="Build a new custom study set for this course">+ Study Set</button>`
                 : `<button type="button" class="primary-btn" data-synced-gen="${idx}">Build Study Set</button>`}
+              ${matchedSheet
+                ? `<button type="button" class="ghost-btn" data-synced-sheet="${esc(matchedSheet.courseKey)}">${matchedSheet.status === 'verified' ? `${uiIco('star', { size: 12 })} Ref Sheet` : 'Ref Sheet'}</button>`
+                : ''}
               <button type="button" class="ghost-btn" data-synced-ai="${idx}">Ask Adamlite</button>
               ${syncedPensumBtnHtml}
+              ${examInfo.url
+                ? `<a class="ghost-btn" href="${esc(examInfo.url)}" target="_blank" rel="noopener" title="${esc(examInfo.tooltip)}">${uiIco('external', { size: 12 })} Past Exams${examInfo.count > 1 ? ` (${examInfo.count})` : ''}</a>`
+                : ''}
               <a class="ghost-btn" href="${esc(courseUrl)}" target="_blank" rel="noopener">Canvas ↗</a>
             </div>
           </article>`;
@@ -4856,6 +5458,31 @@ window.StudyApp = (() => {
     bindPensumModalClicks(section);
 
     section.querySelector('#btn-synced-manage')?.addEventListener('click', () => openBiSyncHub());
+    section.querySelectorAll('[data-synced-sheet]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        navigate('references', { refDoc: `comm:${btn.dataset.syncedSheet}` });
+      });
+    });
+    section.querySelectorAll('[data-synced-approved]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const found = (cachedApprovedSets || []).find((s) => s.id === btn.dataset.syncedApproved);
+        if (!found || !window.StudySets?.launchSet) return;
+        const setPayload = {
+          id: found.id,
+          title: found.title,
+          courseCode: found.code,
+          courseTitle: found.courseTitle,
+          school: found.school,
+          modelLabel: 'Community Verified',
+          questions: found.questions,
+        };
+        let toLaunch = setPayload;
+        try {
+          if (window.StudySets?.save) toLaunch = window.StudySets.save(setPayload, { sync: false });
+        } catch {}
+        window.StudySets.launchSet(toLaunch);
+      });
+    });
     section.querySelectorAll('[data-synced-launch-set]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const set = (window.StudySets?.list?.() || []).find((s) => s.id === btn.dataset.syncedLaunchSet);
@@ -5032,20 +5659,7 @@ window.StudyApp = (() => {
       }
     }
 
-    const sheetByCode = new Map();
-    for (const sh of cachedCommunitySheets || []) {
-      const nc = normCourseCodeSafe(sh.code);
-      if (nc && !sheetByCode.has(nc)) sheetByCode.set(nc, sh);
-      if (sh.courseKey) sheetByCode.set(String(sh.courseKey).toUpperCase(), sh);
-    }
-
-    const approvedByCode = new Map();
-    for (const s of cachedApprovedSets || []) {
-      const nc = normCourseCodeSafe(s.code);
-      if (!nc) continue;
-      if (!approvedByCode.has(nc)) approvedByCode.set(nc, []);
-      approvedByCode.get(nc).push(s);
-    }
+    const commAssets = buildCommunityAssetIndex(cachedCommunitySheets, cachedApprovedSets, cachedCommunityCourses);
 
     const renderTile = (item) => {
       const nc = normCourseCodeSafe(item.code);
@@ -5059,8 +5673,18 @@ window.StudyApp = (() => {
           return fallback;
         })();
 
-      const matchedSheet = (nc && sheetByCode.get(nc)) || (dbhNc && sheetByCode.get(dbhNc)) || null;
-      const matchedApproved = (nc && approvedByCode.get(nc)) || (dbhNc && approvedByCode.get(dbhNc)) || [];
+      const matchedSheet = commAssets.findMatchedSheet(item.code, {
+        courseKey: comm?.courseKey || comm?.id || '',
+        school: item.school || comm?._school || '',
+        canvasOrigin: comm?._origin || '',
+        fallbackCode: dbhNc,
+      });
+      const matchedApproved = commAssets.findMatchedApprovedSets(item.code, {
+        courseKey: comm?.courseKey || comm?.id || '',
+        school: item.school || comm?._school || '',
+        canvasOrigin: comm?._origin || '',
+        fallbackCode: dbhNc,
+      });
       const mySets = window.StudySets?.getSetsForCourse?.(item.code || '', item.title || '') || [];
 
       const dbhEntry = window.StudyMajorTracks?.getDbhEntry?.(item.code, item.inst, item.dbhCode || '') || null;
@@ -5094,15 +5718,15 @@ window.StudyApp = (() => {
         const contrib = Number(comm.contributorCount || 1);
         const topicCount = Array.isArray(comm.topics) ? comm.topics.length : 0;
         const fresh = getSyncFreshnessSafe(comm.lastSeenAt, 14);
-        syncBlockHtml = `<div class="roadmap-sync-status is-synced">✓ Community synced (${contrib} student${contrib === 1 ? '' : 's'}${topicCount ? ` · ${topicCount} module${topicCount === 1 ? '' : 's'}` : ''})</div>`;
+        syncBlockHtml = `<div class="roadmap-sync-status is-synced">${uiIco('check', { size: 12 })} Community synced (${contrib} student${contrib === 1 ? '' : 's'}${topicCount ? ` · ${topicCount} module${topicCount === 1 ? '' : 's'}` : ''})</div>`;
         if (fresh.stale || topicCount === 0) {
           const staleText = fresh.stale && fresh.ageDays != null
-            ? `Synced ${fresh.ageDays}d ago · Refresh via Canvas ↻`
-            : '0 modules synced · Refresh via Canvas ↻';
-          syncBlockHtml += `<button type="button" class="stale-sync-chip" data-roadmap-refresh="${esc(item.code)}">${esc(staleText)}</button>`;
+            ? `Synced ${fresh.ageDays}d ago · Refresh via Canvas`
+            : '0 modules synced · Refresh via Canvas';
+          syncBlockHtml += `<button type="button" class="stale-sync-chip" data-roadmap-refresh="${esc(item.code)}">${esc(staleText)} ${uiIco('refresh', { size: 12 })}</button>`;
         }
       } else {
-        syncBlockHtml = `<button type="button" class="stale-sync-chip is-seed" data-roadmap-refresh="${esc(item.code)}">Not synced yet · Be first via Canvas ↻</button>`;
+        syncBlockHtml = `<button type="button" class="stale-sync-chip is-seed" data-roadmap-refresh="${esc(item.code)}">Not synced yet · Be first via Canvas ${uiIco('refresh', { size: 12 })}</button>`;
       }
 
       let canvasHref = '';
@@ -5115,10 +5739,15 @@ window.StudyApp = (() => {
         canvasHref = safePortalLink(item.portalMatch.portalExamUrl);
         canvasLinkLabel = 'Past Exams ↗';
       }
+      const examInfo = resolveCourseExamInfo(
+        comm || { code: item.code, school: item.school },
+        item.school || comm?._school || '',
+        comm?._origin || ''
+      );
 
       const actionsHtml = [
         matchedSheet
-          ? `<button type="button" class="ghost-btn roadmap-act-btn" data-roadmap-sheet="${esc(matchedSheet.courseKey)}">${matchedSheet.status === 'verified' ? '★ Ref Sheet' : 'Ref Sheet'}</button>`
+          ? `<button type="button" class="ghost-btn roadmap-act-btn" data-roadmap-sheet="${esc(matchedSheet.courseKey)}">${matchedSheet.status === 'verified' ? `${uiIco('star', { size: 12 })} Ref Sheet` : 'Ref Sheet'}</button>`
           : '',
         mySets.length
           ? `<button type="button" class="primary-btn roadmap-act-btn" data-roadmap-local-set="${esc(mySets[0].id)}">Practice (${mySets[0].questions.length} Qs)</button>`
@@ -5127,6 +5756,9 @@ window.StudyApp = (() => {
           : '',
         `<button type="button" class="ghost-btn roadmap-act-btn" data-dbh-open="1" data-dbh-code="${esc(modalCode)}" data-dbh-inst="${esc(dbhEntry?.inst || item.inst)}" data-dbh-name="${esc(item.title)}" data-dbh-school="${esc(item.school)}">Grades</button>`,
         pensumBtnHtml,
+        examInfo.isShared && examInfo.url
+          ? `<a class="ghost-btn roadmap-act-btn" href="${esc(examInfo.url)}" target="_blank" rel="noopener" title="${esc(examInfo.tooltip)}">${uiIco('external', { size: 12 })} Past Exams${examInfo.count > 1 ? ` (${examInfo.count})` : ''}</a>`
+          : '',
         canvasHref
           ? `<a class="ghost-btn roadmap-act-btn" href="${esc(canvasHref)}" target="_blank" rel="noopener">${canvasLinkLabel}</a>`
           : '',
@@ -5177,7 +5809,7 @@ window.StudyApp = (() => {
       ? `${activeTrack.school} · ${activeTrack.label} — Current & Upcoming Subjects`
       : `${trackSchool} — Upcoming & Portal Courses`;
     const uniSlug = emnebaseUniSlugForInst(trackInst, trackSchool);
-    const emnebaseHref = `./emnebase.html${uniSlug ? `?uni=${encodeURIComponent(uniSlug)}` : ''}`;
+    const emnebaseHref = resolveStaticWebHref(`./emnebase.html${uniSlug ? `?uni=${encodeURIComponent(uniSlug)}` : ''}`);
 
     section.hidden = false;
     section.innerHTML = `
@@ -5189,7 +5821,7 @@ window.StudyApp = (() => {
             <span class="badge">Pre-synced from Community &amp; HK-dir DBH</span>
           </div>
           <div class="major-roadmap-summary-right">
-            <a class="ghost-btn roadmap-emnebase-link" href="${esc(emnebaseHref)}" id="btn-roadmap-emnebase">Compare in Emnebase ↗</a>
+            <a class="ghost-btn roadmap-emnebase-link" href="${esc(emnebaseHref)}"${!isStaticWeb ? ' target="_blank" rel="noopener"' : ''} id="btn-roadmap-emnebase">Compare in Emnebase ↗</a>
           </div>
         </summary>
         <div class="major-roadmap-body">
@@ -5272,7 +5904,7 @@ window.StudyApp = (() => {
               </div>
               <div class="row-actions" style="flex-wrap:wrap">
                 <button type="button" class="primary-btn" id="btn-banner-bi-setup">Set up Canvas Sync →</button>
-                <button type="button" class="ghost-btn" id="btn-banner-bi-demo">▶ 10s Demo</button>
+                <button type="button" class="ghost-btn" id="btn-banner-bi-demo">${uiIco('play', { size: 12 })} 10s Demo</button>
                 <button type="button" class="ghost-btn" id="btn-banner-bi-snooze" title="Hide for 3 days">Later</button>
               </div>
             </div>
@@ -6331,7 +6963,7 @@ window.StudyApp = (() => {
 
       let rightBadgeHtml = '';
       if (isOfficialOrFullGrade) {
-        const star = g.letter === 'A' ? '★ ' : '';
+        const star = g.letter === 'A' ? `${uiIco('star', { size: 11 })} ` : '';
         const aidBits = [];
         if (isCleanBest) aidBits.push(openBook ? 'Clean (0 hints)' : 'Clean closed-book');
         if (bestHints > 0) aidBits.push(`${bestHints} hint${bestHints === 1 ? '' : 's'}`);
@@ -6358,16 +6990,16 @@ window.StudyApp = (() => {
       // Best attempt + hint/reference status + completed attempts strip
       let bestSummaryHtml = '';
       if (hasBestAttempt) {
-        const bestStar = g.letter === 'A' ? '★ ' : '';
+        const bestStar = g.letter === 'A' ? `${uiIco('star', { size: 11 })} ` : '';
         const chips = [];
         if (isCleanBest) {
-          chips.push(`<span class="exam-hint-chip is-clean" title="${openBook ? 'Best attempt completed with 0 hints' : 'Best attempt completed closed-book with 0 hints & 0 reference opens'}">✓ Clean</span>`);
+          chips.push(`<span class="exam-hint-chip is-clean" title="${openBook ? 'Best attempt completed with 0 hints' : 'Best attempt completed closed-book with 0 hints & 0 reference opens'}">${uiIco('check', { size: 11 })} Clean</span>`);
         }
         if (bestHints > 0) {
-          chips.push(`<span class="exam-hint-chip is-assisted" title="Best attempt used ${bestHints} hint${bestHints === 1 ? '' : 's'}${prog.bestRawPct && prog.bestRawPct !== prog.bestPct ? ` (raw ${prog.bestRawPct}% → ${prog.bestPct}%)` : ''}${prog.bestCleanGrade ? ` · Clean best: ${prog.bestCleanGrade.letter} ${prog.bestCleanPct}%` : ''}">💡 ${bestHints} hint${bestHints === 1 ? '' : 's'}</span>`);
+          chips.push(`<span class="exam-hint-chip is-assisted" title="Best attempt used ${bestHints} hint${bestHints === 1 ? '' : 's'}${prog.bestRawPct && prog.bestRawPct !== prog.bestPct ? ` (raw ${prog.bestRawPct}% → ${prog.bestPct}%)` : ''}${prog.bestCleanGrade ? ` · Clean best: ${prog.bestCleanGrade.letter} ${prog.bestCleanPct}%` : ''}">${uiIco('lightbulb', { size: 12 })} ${bestHints} hint${bestHints === 1 ? '' : 's'}</span>`);
         }
         if (bestRefs > 0) {
-          chips.push(`<span class="exam-hint-chip ${openBook ? 'is-info' : 'is-assisted'}" title="Reference consulted on ${bestRefs} Q${bestRefs === 1 ? '' : 's'}${prog.bestRefSec ? ` (${formatAttemptDuration(prog.bestRefSec)})` : ''}${openBook ? ' · open-book exam (0% penalty)' : ' · -10%/Q closed-book adjustment'}">📖 ${bestRefs} ref</span>`);
+          chips.push(`<span class="exam-hint-chip ${openBook ? 'is-info' : 'is-assisted'}" title="Reference consulted on ${bestRefs} Q${bestRefs === 1 ? '' : 's'}${prog.bestRefSec ? ` (${formatAttemptDuration(prog.bestRefSec)})` : ''}${openBook ? ' · open-book exam (0% penalty)' : ' · -10%/Q closed-book adjustment'}">${uiIco('book', { size: 12 })} ${bestRefs} ref</span>`);
         }
         bestSummaryHtml = `<span class="exam-best-label">Best <b class="exam-inline-grade ${g.cls}">${bestStar}${g.letter} · ${prog.bestPct}%</b></span>${chips.join('')}`;
       } else if (prog.status === 'in_progress') {
@@ -6409,22 +7041,28 @@ window.StudyApp = (() => {
 
       let slotLeft = '';
       let slotRight = '';
+      let slotRightHtml = '';
       if (prog.isGradeA) {
         const countDone = Math.min(prog.total, Math.max(prog.done, Number(prog.savedResult?.gradedCount || 0)));
-        slotLeft = `<strong>★ Grade A · ${prog.bestPct}%</strong><span>${prog.total ? `${countDone}/${prog.total} ${prog.done >= countDone ? 'done' : 'graded'}` : 'Mastered'}</span>`;
-        slotRight = 'Retake ↻';
+        slotLeft = `<strong>${uiIco('star', { size: 12 })} Grade A · ${prog.bestPct}%</strong><span>${prog.total ? `${countDone}/${prog.total} ${prog.done >= countDone ? 'done' : 'graded'}` : 'Mastered'}</span>`;
+        slotRight = 'Retake';
+        slotRightHtml = `Retake ${uiIco('refresh', { size: 12 })}`;
       } else if (isOfficialOrFullGrade) {
         slotLeft = `<strong>Grade ${g.letter} · ${prog.bestPct}%</strong><span>+${g.toA}% to A</span>`;
         slotRight = 'Aim for A →';
+        slotRightHtml = esc(slotRight);
       } else if (prog.status === 'completed') {
-        slotLeft = `<strong>✓ Completed</strong><span>${prog.total}/${prog.total} done</span>`;
-        slotRight = 'Retake ↻';
+        slotLeft = `<strong>${uiIco('check', { size: 12 })} Completed</strong><span>${prog.total}/${prog.total} done</span>`;
+        slotRight = 'Retake';
+        slotRightHtml = `Retake ${uiIco('refresh', { size: 12 })}`;
       } else if (prog.status === 'in_progress') {
         slotLeft = `<strong>${prog.pct}%</strong><span>${prog.done}/${prog.total} done</span>`;
         slotRight = 'Continue →';
+        slotRightHtml = esc(slotRight);
       } else {
         slotLeft = `<strong>0%</strong><span>${meta.qCount ? `0/${meta.qCount} ${qUnit}` : 'Ready'} · Target A</span>`;
         slotRight = 'Play →';
+        slotRightHtml = esc(slotRight);
       }
 
       const isPausedThisPaper = Boolean(
@@ -6437,6 +7075,7 @@ window.StudyApp = (() => {
       );
       if (isPausedThisPaper) {
         slotRight = 'Resume paused →';
+        slotRightHtml = esc(slotRight);
       }
 
       const barPct = prog.status === 'completed' ? 100 : prog.pct;
@@ -6456,7 +7095,7 @@ window.StudyApp = (() => {
         <div class="exam-card-prog-cta ${prog.isGradeA ? 'is-grade-a' : prog.status === 'in_progress' ? 'is-active' : ''}">
           <div class="exam-card-prog-row">
             <span class="exam-card-prog-stat">${slotLeft}</span>
-            <span class="exam-card-prog-cue">${esc(slotRight)}</span>
+            <span class="exam-card-prog-cue">${slotRightHtml}</span>
           </div>
           <div class="exam-prog-track is-card-cta" role="progressbar" aria-valuenow="${barPct}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(examLabel(col.title))} progress">
             <div class="exam-prog-fill ${fillClass}" style="width:${barPct}%"></div>
@@ -6550,7 +7189,7 @@ window.StudyApp = (() => {
                 <h2>${esc(c.title)}</h2>
                 <div class="exam-course-prog">
                   <div class="exam-course-prog-meta">
-                    <span><strong>${cPapersDone}/${papers.length}</strong> papers done${cCompletedAttempts > 0 ? ` · <strong>${cCompletedAttempts}</strong> completed attempt${cCompletedAttempts === 1 ? '' : 's'}` : ''}${cPastPapers.length ? ` · <strong>${cPastDone}/${cPastPapers.length}</strong> past exams` : ''} · ${cQsDone}/${cQsTotal} Qs${cGraded.length ? ` · <strong class="exam-inline-grade ${cAvgGrade.cls}">★ ${cACount}/${papers.length} A · Avg ${cAvgGrade.letter} (${cAvgPct}%)</strong>` : ''}</span>
+                    <span><strong>${cPapersDone}/${papers.length}</strong> papers done${cCompletedAttempts > 0 ? ` · <strong>${cCompletedAttempts}</strong> completed attempt${cCompletedAttempts === 1 ? '' : 's'}` : ''}${cPastPapers.length ? ` · <strong>${cPastDone}/${cPastPapers.length}</strong> past exams` : ''} · ${cQsDone}/${cQsTotal} Qs${cGraded.length ? ` · <strong class="exam-inline-grade ${cAvgGrade.cls}">${uiIco('star', { size: 11 })} ${cACount}/${papers.length} A · Avg ${cAvgGrade.letter} (${cAvgPct}%)</strong>` : ''}</span>
                     <strong>${cPct}%</strong>
                   </div>
                   <div class="exam-prog-track"><div class="exam-prog-fill ${cACount === papers.length && papers.length > 0 ? 'is-grade-a' : cPct >= 100 ? 'is-done' : ''}" style="width:${cPct}%"></div></div>
@@ -6563,7 +7202,7 @@ window.StudyApp = (() => {
               </div>
               <div class="row-actions">
                 ${c.courseId === 'acct-2527' ? '<button type="button" class="primary-btn" data-open-exam-recall="exc3430-2026" style="padding:7px 12px;font-size:12.5px">2026 Exam Recall &amp; Solutions</button>' : ''}
-                ${daysLeft !== null && daysLeft <= 0 && c.code ? `<a class="ghost-btn" href="./emnebase.html?q=${encodeURIComponent(String(c.code).replace(/\s+/g, ''))}&amp;report=1" style="padding:7px 12px;font-size:12.5px">${window.StudyI18n?.getLang?.() === 'nb' ? 'Logg karakter (anonymt) →' : 'Log exam grade (anon) →'}</a>` : ''}
+                ${daysLeft !== null && daysLeft <= 0 && c.code ? `<a class="ghost-btn" href="${esc(resolveStaticWebHref(`./emnebase.html?q=${encodeURIComponent(String(c.code).replace(/\s+/g, ''))}&report=1`))}"${!isStaticWeb ? ' target="_blank" rel="noopener"' : ''} style="padding:7px 12px;font-size:12.5px">${window.StudyI18n?.getLang?.() === 'nb' ? 'Logg karakter (anonymt) →' : 'Log exam grade (anon) →'}</a>` : ''}
                 ${maintBadgeHtml}
                 ${daysPill}
                 <button type="button" class="ghost-btn" data-exam-ref="${esc(c.courseId)}">Reference</button>
@@ -6648,7 +7287,7 @@ window.StudyApp = (() => {
 
         <div class="exam-summary-bar">
           <div class="exam-summary-stats">
-            <div class="exam-stat-chip ${globalAGrades > 0 ? 'is-gold' : ''}"><b>★ ${globalAGrades} / ${globalPapersTotal}</b><span>A-Grades Earned</span></div>
+            <div class="exam-stat-chip ${globalAGrades > 0 ? 'is-gold' : ''}"><b>${uiIco('star', { size: 13 })} ${globalAGrades} / ${globalPapersTotal}</b><span>A-Grades Earned</span></div>
             <div class="exam-stat-chip"><b>${globalCompletedAttempts}</b><span>Completed Attempts</span></div>
             <div class="exam-stat-chip"><b>${globalPapersDone} / ${globalPapersTotal}</b><span>Papers Completed</span></div>
             <div class="exam-stat-chip"><b>${globalFullPastDone} / ${globalFullPastTotal}</b><span>Full Past Exams</span></div>
@@ -6860,13 +7499,13 @@ window.StudyApp = (() => {
 
       const bestAidBadges = [];
       if (bestIsClean) {
-        bestAidBadges.push(`<span class="exam-hint-chip is-clean">✓ Clean (${openBook ? '0 hints' : 'closed-book'})</span>`);
+        bestAidBadges.push(`<span class="exam-hint-chip is-clean">${uiIco('check', { size: 11 })} Clean (${openBook ? '0 hints' : 'closed-book'})</span>`);
       }
       if (bestHints > 0) {
-        bestAidBadges.push(`<span class="exam-hint-chip is-assisted">💡 ${bestHints} hint${bestHints === 1 ? '' : 's'}</span>`);
+        bestAidBadges.push(`<span class="exam-hint-chip is-assisted">${uiIco('lightbulb', { size: 12 })} ${bestHints} hint${bestHints === 1 ? '' : 's'}</span>`);
       }
       if (bestRefs > 0) {
-        bestAidBadges.push(`<span class="exam-hint-chip ${openBook ? 'is-info' : 'is-assisted'}">📖 Ref: ${bestRefs} Q${bestRefs === 1 ? '' : 's'}${bestRefSec >= 10 ? ` · ${formatAttemptDuration(bestRefSec)}` : ''}</span>`);
+        bestAidBadges.push(`<span class="exam-hint-chip ${openBook ? 'is-info' : 'is-assisted'}">${uiIco('book', { size: 12 })} Ref: ${bestRefs} Q${bestRefs === 1 ? '' : 's'}${bestRefSec >= 10 ? ` · ${formatAttemptDuration(bestRefSec)}` : ''}</span>`);
       }
       if (bestRaw !== bestPct) {
         bestAidBadges.push(`<span class="exam-hint-chip">Raw ${bestRaw}%</span>`);
@@ -6887,15 +7526,15 @@ window.StudyApp = (() => {
                 && (bestRefs == null || (a.refQCount || 0) === bestRefs)
                 && idx === hist.findIndex((x) => Math.round(x.pct) === bestPct && (bestHints == null || x.hintsUsed === bestHints) && (bestRefs == null || (x.refQCount || 0) === bestRefs));
               const chips = [];
-              if (rowClean) chips.push(`<span class="exam-hint-chip is-clean">✓ Clean</span>`);
-              if (a.hintsUsed > 0) chips.push(`<span class="exam-hint-chip is-assisted" title="Raw ${Math.round(a.rawPct)}% · -${a.hintPenaltyPts.toFixed(1)} pts">💡 ${a.hintsUsed} hint${a.hintsUsed === 1 ? '' : 's'}</span>`);
-              if ((a.refQCount || 0) > 0) chips.push(`<span class="exam-hint-chip ${rowOpen ? 'is-info' : 'is-assisted'}" title="Reference consulted on ${a.refQCount} Q${a.refQCount === 1 ? '' : 's'}${a.refSec ? ` (${formatAttemptDuration(a.refSec)})` : ''}${!rowOpen && a.refPenaltyPts ? ` · -${a.refPenaltyPts.toFixed(1)} pts` : ''}">📖 ${a.refQCount} ref${a.refSec >= 60 ? ` (${Math.round(a.refSec / 60)}m)` : ''}</span>`);
-              const brkTxt = a.breaksCount > 0 ? ` · ☕ ${a.breaksCount} break${a.breaksCount === 1 ? '' : 's'}` : '';
+              if (rowClean) chips.push(`<span class="exam-hint-chip is-clean">${uiIco('check', { size: 11 })} Clean</span>`);
+              if (a.hintsUsed > 0) chips.push(`<span class="exam-hint-chip is-assisted" title="Raw ${Math.round(a.rawPct)}% · -${a.hintPenaltyPts.toFixed(1)} pts">${uiIco('lightbulb', { size: 12 })} ${a.hintsUsed} hint${a.hintsUsed === 1 ? '' : 's'}</span>`);
+              if ((a.refQCount || 0) > 0) chips.push(`<span class="exam-hint-chip ${rowOpen ? 'is-info' : 'is-assisted'}" title="Reference consulted on ${a.refQCount} Q${a.refQCount === 1 ? '' : 's'}${a.refSec ? ` (${formatAttemptDuration(a.refSec)})` : ''}${!rowOpen && a.refPenaltyPts ? ` · -${a.refPenaltyPts.toFixed(1)} pts` : ''}">${uiIco('book', { size: 12 })} ${a.refQCount} ref${a.refSec >= 60 ? ` (${Math.round(a.refSec / 60)}m)` : ''}</span>`);
+              const brkTxt = a.breaksCount > 0 ? ` · ${uiIco('coffee', { size: 12 })} ${a.breaksCount} break${a.breaksCount === 1 ? '' : 's'}` : '';
               const statusTxt = a.complete ? 'Completed' : `Partial (${a.gradedCount}/${a.totalCount})`;
               const hasRawDiff = Math.round(a.rawPct) !== Math.round(a.pct);
               return `<div class="exam-history-row ${isBestRow ? 'is-best' : ''}">
                 <div class="exam-history-row-left">
-                  <span class="exam-grade-medal ${ag.cls}"><b>${ag.letter === 'A' ? '★ ' : ''}${ag.letter}</b><small>${Math.round(a.pct)}%</small></span>
+                  <span class="exam-grade-medal ${ag.cls}"><b>${ag.letter === 'A' ? `${uiIco('star', { size: 11 })} ` : ''}${ag.letter}</b><small>${Math.round(a.pct)}%</small></span>
                   ${chips.join('')}
                   ${isBestRow ? '<span class="badge good" style="font-size:10.5px;padding:1px 6px">Best</span>' : ''}
                 </div>
@@ -6911,7 +7550,7 @@ window.StudyApp = (() => {
       body.innerHTML = `
         <div class="exam-history-best ${bestG ? bestG.cls : ''}">
           <div class="exam-history-best-top">
-            <span class="exam-grade-medal ${bestG ? bestG.cls : ''}"><b>${bestG?.letter === 'A' ? '★ ' : ''}${bestG?.letter || '—'}</b><small>${bestPct}%</small></span>
+            <span class="exam-grade-medal ${bestG ? bestG.cls : ''}"><b>${bestG?.letter === 'A' ? `${uiIco('star', { size: 11 })} ` : ''}${bestG?.letter || '—'}</b><small>${bestPct}%</small></span>
             ${bestAidBadges.join('')}
             ${cleanBestG && !bestIsClean ? `<span class="exam-hint-chip is-clean">Clean best: ${cleanBestG.letter} ${Math.round(res.bestCleanPct)}%</span>` : ''}
           </div>
@@ -7177,7 +7816,7 @@ window.StudyApp = (() => {
         </span>
         <span class="playlist-row-meta">
           ${isStart ? '<span class="badge">Start here</span>' : ''}
-          ${isDone ? '<span class="badge good">✓ Done</span>' : ''}
+          ${isDone ? `<span class="badge good">${uiIco('check', { size: 11 })} Done</span>` : ''}
         </span>
       </button>`;
     }).join('');
@@ -7444,7 +8083,7 @@ window.StudyApp = (() => {
                 <small class="muted">${esc(stLbl)}</small>
               </div>
             </div>
-            <button type="button" class="${isSent ? 'ghost-btn' : 'primary-btn'} share-send-btn" data-sr-send-to="${esc(m.id)}" data-sr-send-name="${esc(m.nickname)}" ${isSent ? 'disabled' : ''}>${isSent ? 'Sent ✓' : 'Send →'}</button>
+            <button type="button" class="${isSent ? 'ghost-btn' : 'primary-btn'} share-send-btn" data-sr-send-to="${esc(m.id)}" data-sr-send-name="${esc(m.nickname)}" ${isSent ? 'disabled' : ''}>${isSent ? `${uiIco('check', { size: 12 })} Sent` : 'Send →'}</button>
           </div>`;
         }).join('');
 
@@ -7482,7 +8121,7 @@ window.StudyApp = (() => {
                   if (dlg.open) dlg.close();
                   window.StudyAiTutor?.openChat?.({ peerId: targetId, peerName: targetName });
                 };
-                toast(`Sent to ${targetName} ✓ — opened in side Chat`);
+                toast(`Sent to ${targetName} — opened in side Chat`);
                 if (dlg.open) dlg.close();
                 window.StudyAiTutor?.openChat?.({ peerId: targetId, peerName: targetName });
               } else if (res?.fallbackCopy) {
@@ -8391,7 +9030,7 @@ window.StudyApp = (() => {
 
         <div class="preset-chips-bar exp-composable-filters exp-clean-filters" role="group" aria-label="Course difficulty and priority filters">
           <div class="exp-filter-row">
-            <button type="button" class="preset-chip exp-priority-chip" id="chip-exam-priority" aria-pressed="true" title="Put Exam Priority tasks first, then continue smoothly into core practice">★ Exam Priority</button>
+            <button type="button" class="preset-chip exp-priority-chip" id="chip-exam-priority" aria-pressed="true" title="Put Exam Priority tasks first, then continue smoothly into core practice">${uiIco('star', { size: 12 })} Exam Priority</button>
             <span class="exp-filter-sep" aria-hidden="true"></span>
             <small class="muted exp-filter-lbl">Difficulty:</small>
             <button type="button" class="preset-chip" data-chip-diff="3" data-layout-tier="3" aria-pressed="false">${window.StudyLayout.label(3)}</button>
@@ -8712,11 +9351,12 @@ window.StudyApp = (() => {
       return rec.status === 'done' ? Math.max(1, c) : c;
     };
 
-    const masteryStarsLabel = (rec) => {
+    const masteryStarsHtml = (rec) => {
       const c = getClearCount(rec);
-      if (c >= 3) return `★★★ ${c}×`;
-      if (c === 2) return '★★ 2×';
-      if (c === 1) return '★';
+      const starSvg = uiIco('star', { size: 11 });
+      if (c >= 3) return `${starSvg}${starSvg}${starSvg} ${c}×`;
+      if (c === 2) return `${starSvg}${starSvg} 2×`;
+      if (c === 1) return starSvg || '1×';
       return '';
     };
 
@@ -9208,7 +9848,7 @@ window.StudyApp = (() => {
       const nextTitleEl = document.getElementById('exp-next-up-title');
       if (nextTitleEl) {
         if (sVal === 'done') {
-          nextTitleEl.textContent = `Replay Completed · Mastery mode (keeps ✓ Done)`;
+          nextTitleEl.textContent = `Replay Completed · Mastery mode (keeps Done)`;
         } else if (sVal === 'solo_retry' || sVal === 'revisit') {
           nextTitleEl.textContent = `Revisit queue · ${matches.length} to retry closed-book`;
         } else if (topicMetaSel) {
@@ -9216,9 +9856,9 @@ window.StudyApp = (() => {
           const tDone = tAll.filter((q) => getProgressRecord(q.id)?.status === 'done').length;
           nextTitleEl.textContent = `${topicMetaSel.shortLabel} · ${tDone}/${tAll.length} done`;
         } else if (sortVal === 'exam_relevance' && prioAll.length) {
-          nextTitleEl.textContent = prioDone >= prioAll.length
-            ? `★ Exam Priority cleared (${prioDone}/${prioAll.length}) · Next best practice`
-            : `★ Exam Priority · ${prioDone}/${prioAll.length} done`;
+          nextTitleEl.innerHTML = prioDone >= prioAll.length
+            ? `${uiIco('star', { size: 13 })} Exam Priority cleared (${prioDone}/${prioAll.length}) · Next best practice`
+            : `${uiIco('star', { size: 13 })} Exam Priority · ${prioDone}/${prioAll.length} done`;
         } else {
           const totalDone = allAvail.filter((q) => getProgressRecord(q.id)?.status === 'done').length;
           nextTitleEl.textContent = `Course progress · ${totalDone}/${allAvail.length} done`;
@@ -9262,7 +9902,7 @@ window.StudyApp = (() => {
         if (!list.length) {
           startBtn.textContent = 'No Exercises Queued';
         } else if (isReplayTab) {
-          startBtn.textContent = `Replay Next ${list.length} ★${minsTxt} →`;
+          startBtn.innerHTML = `Replay Next ${list.length} ${uiIco('star', { size: 12 })}${esc(minsTxt)} →`;
         } else {
           startBtn.textContent = `Play Next ${list.length}${minsTxt} →`;
         }
@@ -9289,11 +9929,11 @@ window.StudyApp = (() => {
           : '';
         const relScore = examRelevanceScore(q, bank);
         const priorityPill = relScore >= 88
-          ? `<span class="exam-priority-pill" title="High exam relevance: official BI exam, tutoring, lecture slide, or assignment task">★ Exam Priority</span>`
+          ? `<span class="exam-priority-pill" title="High exam relevance: official BI exam, tutoring, lecture slide, or assignment task">${uiIco('star', { size: 11 })} Exam Priority</span>`
           : '';
-        const starsTxt = isDone ? masteryStarsLabel(rec) : '';
-        const masteryPill = starsTxt
-          ? `<span class="exp-mastery-pill" title="Completed ${getClearCount(rec)}× — replaying keeps your ✓ Done status and levels up your stars">✓ ${esc(starsTxt)}</span>`
+        const starsHtml = isDone ? masteryStarsHtml(rec) : '';
+        const masteryPill = starsHtml
+          ? `<span class="exp-mastery-pill" title="Completed ${getClearCount(rec)}× — replaying keeps your Done status and levels up your mastery">${uiIco('check', { size: 11 })} ${starsHtml}</span>`
           : '';
         const aiPill = rec?.aiAssisted
           ? `<span class="ai-assisted-pill" title="Solved with AI help — retry closed-book to clear">AI-Assisted</span>`
@@ -9303,6 +9943,8 @@ window.StudyApp = (() => {
         const topicShort = tMeta?.shortLabel || `T${q.topicId}`;
         const topicFull = tMeta?.fullTitle || `Topic ${q.topicId}`;
         const actLabel = isDone ? 'Replay →' : 'Open →';
+        const stOpenSvg = '<svg class="st-ico" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/></svg>';
+        const stHalfSvg = '<svg class="st-ico" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 0 0 11z" fill="currentColor" stroke="none"/></svg>';
         return `<tr class="exp-task-row${isDone ? ' is-done-row' : ''}" data-launch-qid="${esc(q.id)}">
           <td class="exp-col-q">
             <button type="button" class="exp-row-title-btn" data-solo-qid="${esc(q.id)}">${esc(q.title)}</button>
@@ -9316,13 +9958,13 @@ window.StudyApp = (() => {
           <td class="exp-col-best"><small>${pb}</small></td>
           <td class="exp-col-status">
             <div class="status-group">
-              <button type="button" class="st-btn ${st === 'not_started' ? 'active-not_started' : ''}" data-row-qid="${esc(q.id)}" data-row-st="not_started" title="Mark Uncomplete">○</button>
-              <button type="button" class="st-btn ${st === 'in_progress' ? 'active-in_progress' : ''}" data-row-qid="${esc(q.id)}" data-row-st="in_progress" title="In Progress">◐</button>
-              <button type="button" class="st-btn ${st === 'done' ? 'active-done' : ''}" data-row-qid="${esc(q.id)}" data-row-st="done" title="Done">✓</button>
-              <button type="button" class="st-btn ${st === 'revisit' ? 'active-revisit' : ''}" data-row-qid="${esc(q.id)}" data-row-st="revisit" title="Revisit">⚑</button>
+              <button type="button" class="st-btn ${st === 'not_started' ? 'active-not_started' : ''}" data-row-qid="${esc(q.id)}" data-row-st="not_started" title="Mark Uncomplete" aria-label="Not started">${stOpenSvg}</button>
+              <button type="button" class="st-btn ${st === 'in_progress' ? 'active-in_progress' : ''}" data-row-qid="${esc(q.id)}" data-row-st="in_progress" title="In Progress" aria-label="In progress">${stHalfSvg}</button>
+              <button type="button" class="st-btn ${st === 'done' ? 'active-done' : ''}" data-row-qid="${esc(q.id)}" data-row-st="done" title="Done" aria-label="Done">${uiIco('check', { size: 12 })}</button>
+              <button type="button" class="st-btn ${st === 'revisit' ? 'active-revisit' : ''}" data-row-qid="${esc(q.id)}" data-row-st="revisit" title="Revisit" aria-label="Revisit">${uiIco('flag', { size: 12 })}</button>
             </div>
           </td>
-          <td class="exp-col-act"><button type="button" class="ghost-btn exp-open-btn${isDone ? ' exp-replay-btn' : ''}" data-solo-qid="${esc(q.id)}" title="${isDone ? 'Replay fresh without losing ✓ Done progress' : 'Open exercise'}">${actLabel}</button></td>
+          <td class="exp-col-act"><button type="button" class="ghost-btn exp-open-btn${isDone ? ' exp-replay-btn' : ''}" data-solo-qid="${esc(q.id)}" title="${isDone ? 'Replay fresh without losing Done progress' : 'Open exercise'}">${actLabel}</button></td>
         </tr>`;
       };
 
@@ -9353,7 +9995,7 @@ window.StudyApp = (() => {
           const headTitle = tMeta?.fullTitle || `Topic ${tid}`;
           const topicAllDone = allInTopic.length > 0 && topicDoneTotal >= allInTopic.length;
           const playLabel = topicAllDone || sVal === 'done'
-            ? `Replay ${esc(unitCapitalized)} ★`
+            ? `Replay ${esc(unitCapitalized)} ${uiIco('star', { size: 11 })}`
             : `Play ${esc(unitCapitalized)} (${qs.length}) →`;
           return `<tr class="exp-chapter-group-row">
             <td colspan="8">
@@ -9362,7 +10004,7 @@ window.StudyApp = (() => {
                   <strong>${esc(headTitle)}</strong>
                   <span class="exp-level-bar-wrap" title="${topicDoneTotal} of ${allInTopic.length} completed (${pct}%)">
                     <span class="exp-level-bar"><span class="exp-level-fill" style="width:${pct}%"></span></span>
-                    <small class="muted">${topicDoneTotal}/${allInTopic.length}${topicAllDone ? ' ★' : ''}</small>
+                    <small class="muted">${topicDoneTotal}/${allInTopic.length}${topicAllDone ? ` ${uiIco('star', { size: 11 })}` : ''}</small>
                   </span>
                 </div>
                 <span class="exp-chapter-group-right">
@@ -9379,7 +10021,7 @@ window.StudyApp = (() => {
         const rowsHtml = [];
         const hasAnyBand0 = showTierDivider && visibleMatches.some((q) => examRelevanceBand(q, bank) === 0);
         if (showTierDivider && !hasAnyBand0 && prioAll.length > 0 && prioDone >= prioAll.length) {
-          rowsHtml.push(`<tr class="exp-tier-divider-row is-cleared"><td colspan="8">★ All ${prioAll.length} Exam Priority tasks completed — continuing smoothly with next-best practice exercises.</td></tr>`);
+          rowsHtml.push(`<tr class="exp-tier-divider-row is-cleared"><td colspan="8">${uiIco('star', { size: 12 })} All ${prioAll.length} Exam Priority tasks completed — continuing smoothly with next-best practice exercises.</td></tr>`);
           insertedNextBestDivider = true;
         }
         for (const q of visibleMatches) {
@@ -10598,13 +11240,13 @@ window.StudyApp = (() => {
           if (docSel) docSel.hidden = true;
           if (titleEl) {
             const provBits = [];
-            if (sheetMeta.status === 'verified') provBits.push('<span class="badge good" style="font-size:10.5px">✓ Official Syllabus</span>');
-            if (Array.isArray(sheetMeta.topics) && sheetMeta.topics.length) provBits.push('<span class="badge" style="font-size:10.5px">✓ Canvas Modules</span>');
+            if (sheetMeta.status === 'verified') provBits.push(`<span class="badge good" style="font-size:10.5px">${uiIco('check', { size: 11 })} Official Syllabus</span>`);
+            if (Array.isArray(sheetMeta.topics) && sheetMeta.topics.length) provBits.push(`<span class="badge" style="font-size:10.5px">${uiIco('check', { size: 11 })} Canvas Modules</span>`);
             titleEl.innerHTML = `
               <span class="ref-breadcrumb-code" style="--note-dot:var(--accent)">${esc(sheetMeta.code || sheetMeta.courseKey)}</span>
               <span class="ref-breadcrumb-sep" aria-hidden="true">/</span>
               <strong class="ref-breadcrumb-name">${esc(sheetMeta.title)}</strong>
-              <span class="badge ${sheetMeta.status === 'verified' ? 'good' : ''}" style="margin-left:6px;font-size:11px">${sheetMeta.status === 'verified' ? '★ Verified' : esc(sheetMeta.modelLabel || 'Community')}</span>
+              <span class="badge ${sheetMeta.status === 'verified' ? 'good' : ''}" style="margin-left:6px;font-size:11px">${sheetMeta.status === 'verified' ? `${uiIco('star', { size: 11 })} Verified` : esc(sheetMeta.modelLabel || 'Community')}</span>
               ${provBits.join('')}
             `;
           }
@@ -10658,7 +11300,7 @@ window.StudyApp = (() => {
                 <span class="obs-file-code" style="--note-dot:var(--accent)">${esc(s.code || s.courseKey)}</span>
                 <span class="obs-file-title">${esc(s.title)}</span>
               </span>
-              ${s.status === 'verified' ? '<span class="obs-file-tag">★</span>' : ''}
+              ${s.status === 'verified' ? `<span class="obs-file-tag" aria-label="Verified">${uiIco('star', { size: 11 })}</span>` : ''}
             </button>`;
           }).join('');
           listEl.querySelectorAll('[data-comm-sheet-key]').forEach((btn) => {
@@ -10954,11 +11596,11 @@ window.StudyApp = (() => {
         const rAge = formatRelativePostAge(r.createdAt);
         const isOfficial = Boolean(r.isStaff || r.isEndorsed);
         const roleBadge = r.isEndorsed && r.isStaff
-          ? '<span class="badge good">★ Staff · Endorsed</span>'
+          ? `<span class="badge good">${uiIco('star', { size: 11 })} Staff · Endorsed</span>`
           : r.isStaff
-          ? '<span class="badge good">★ Staff Answer</span>'
+          ? `<span class="badge good">${uiIco('star', { size: 11 })} Staff Answer</span>`
           : r.isEndorsed
-          ? '<span class="badge good">✓ Endorsed Answer</span>'
+          ? `<span class="badge good">${uiIco('check', { size: 11 })} Endorsed Answer</span>`
           : r.isAnswer
           ? '<span class="badge">Answer</span>'
           : '<span class="topic-mini-chip">Comment</span>';
@@ -11038,7 +11680,7 @@ window.StudyApp = (() => {
                   ${snippet ? `<div class="ed-feed-snippet ${isLong && !isOpen ? 'is-clamped' : ''}" data-ed-snippet="${idx}">${esc(snippet)}</div>` : ''}
                   ${!isOpen && topOfficial ? `
                     <button type="button" class="ed-reply-preview-btn" data-ed-replies-toggle="${esc(tKey)}" title="Click to read full reply thread">
-                      <span class="ed-reply-preview-tag">${topOfficial.isStaff ? '★ Staff' : topOfficial.isEndorsed ? '✓ Endorsed' : 'Reply'}</span>
+                      <span class="ed-reply-preview-tag">${topOfficial.isStaff ? `${uiIco('star', { size: 11 })} Staff` : topOfficial.isEndorsed ? `${uiIco('check', { size: 11 })} Endorsed` : 'Reply'}</span>
                       <span class="ed-reply-preview-text"><strong>${esc(topOfficial.author || 'Anonymous')}:</strong> ${esc(topOfficial.text.replace(/\s+/g, ' ').slice(0, 125))}${topOfficial.text.length > 125 ? '…' : ''}</span>
                     </button>` : ''}
                   ${isOpen ? `
@@ -11442,7 +12084,7 @@ window.StudyApp = (() => {
             ${qState.debtBlocks.length
               ? `<span class="badge debt">Debt: ${qState.debtBlocks.length} overdue (+${esc(formatDurationShort(qState.debtMinutes))})</span>
                  <button type="button" class="ghost-btn" id="btn-forgive-all-debt" style="padding:4px 10px;font-size:12px">Forgive all debt</button>`
-              : '<span class="badge good">0 Study Debt ✓</span>'}
+              : `<span class="badge good">${uiIco('check', { size: 11 })} 0 Study Debt</span>`}
             <span class="badge">${qState.completedBlocks.length} done${qState.earlyCount ? ` (${qState.earlyCount} early)` : ''}</span>
           </div>
         </div>
@@ -11478,7 +12120,7 @@ window.StudyApp = (() => {
                           <td style="white-space:nowrap">${
                             isStudy
                               ? `<div class="row-actions" style="gap:5px;justify-content:flex-end">
-                                  <button type="button" class="ghost-btn" style="padding:3px 8px;font-size:12px" data-sched-mark-done="${esc(b.eventId)}" title="${m.st.isDebt ? 'Mark debt cleared' : 'Mark completed early'}">✓</button>
+                                  <button type="button" class="ghost-btn" style="padding:3px 8px;font-size:12px" data-sched-mark-done="${esc(b.eventId)}" title="${m.st.isDebt ? 'Mark debt cleared' : 'Mark completed early'}" aria-label="Mark completed">${uiIco('check', { size: 12 })}</button>
                                   ${m.st.isDebt ? `<button type="button" class="ghost-btn" style="padding:3px 8px;font-size:12px" data-sched-dismiss="${esc(b.eventId)}" title="Forgive this overdue block">Skip</button>` : ''}
                                 </div>`
                               : '<small class="muted">Fixed</small>'
@@ -11493,7 +12135,7 @@ window.StudyApp = (() => {
         </div>
         ${doneRows.length ? `
           <details style="margin-top:12px">
-            <summary style="cursor:pointer;font-size:13px;font-weight:600">Completed blocks (${doneRows.length}${qState.earlyCount ? ` · ${qState.earlyCount} finished early ✓` : ''})</summary>
+            <summary style="cursor:pointer;font-size:13px;font-weight:600">Completed blocks (${doneRows.length}${qState.earlyCount ? ` · ${qState.earlyCount} finished early` : ''})</summary>
             <div class="task-table-wrap" style="margin-top:8px">
               <table class="task-table">
                 <tbody>
@@ -11504,7 +12146,7 @@ window.StudyApp = (() => {
                       <td><small class="muted">${esc(b.date)} ${esc(b.startLabel || '')}</small></td>
                       <td>${bc ? `<span class="sched-course-pill compact" style="--sched-accent:${esc(bc.color)}"><i aria-hidden="true"></i><b>${esc(bc.code)}</b></span>` : ''}</td>
                       <td><span class="muted" style="text-decoration:line-through">${esc(m.displayTitle)}</span></td>
-                      <td><span class="badge good">${m.st.completedEarly ? 'Done early ✓' : 'Done ✓'}</span></td>
+                      <td><span class="badge good">${uiIco('check', { size: 11 })} ${m.st.completedEarly ? 'Done early' : 'Done'}</span></td>
                       <td><button type="button" class="ghost-btn" style="padding:2px 8px;font-size:11.5px" data-sched-undo="${esc(b.eventId)}">Undo</button></td>
                     </tr>`;
                   }).join('')}
@@ -12258,19 +12900,7 @@ window.StudyApp = (() => {
   async function renderCourseDirectory(targetRoot = null, opts = {}) {
     try {
       const { items, commSheets, approvedSets } = await fetchCommunityDirectoryData(!opts?.fromFilter);
-      const sheetByCode = new Map();
-      for (const sh of commSheets || []) {
-        const nc = (sh.code || '').toUpperCase().replace(/[^A-Z0-9ÆØÅ]/g, '');
-        if (nc) sheetByCode.set(nc, sh);
-        if (sh.courseKey) sheetByCode.set(sh.courseKey.toUpperCase(), sh);
-      }
-      const approvedByCode = new Map();
-      for (const s of approvedSets || []) {
-        const nc = (s.code || '').toUpperCase().replace(/[^A-Z0-9ÆØÅ]/g, '');
-        if (!nc) continue;
-        if (!approvedByCode.has(nc)) approvedByCode.set(nc, []);
-        approvedByCode.get(nc).push(s);
-      }
+      const commAssets = buildCommunityAssetIndex(commSheets, approvedSets, items);
       const root = targetRoot || document.getElementById('community-course-directory');
       if (!root) return;
       const isCompact = Boolean(opts && opts.compact);
@@ -12286,15 +12916,29 @@ window.StudyApp = (() => {
       const allShown = items.filter(course => {
         const hasCanvas = /^[1-9][0-9]{0,19}$/.test(course.canvasId || '');
         const hasEd = /^[1-9][0-9]{0,19}$/.test(course.edCourseId || '');
-        if (!hasCanvas && !hasEd) return false;
+        const hasSharedLinks = Boolean(
+          String(course.code || '').trim()
+          && String(course.title || '').trim()
+          && (
+            safeOfficialAcademicUrl(course.officialExamUrl)
+            || safeOfficialAcademicUrl(course.syllabusUrl)
+            || (Array.isArray(course.examLinks) && course.examLinks.some((l) => safeOfficialAcademicUrl(l?.url)))
+          )
+        );
+        if (!hasCanvas && !hasEd && !hasSharedLinks) return false;
         if (isProgramShellCourseSafe(course)) return false;
         if (isFillerTitle(course.title, course.code)) return false;
         const origin = course.canvasOrigin ? safeCanvasOrigin(course.canvasOrigin) : '';
-        const isBi = origin === 'https://canvas.bi.no' || origin === 'https://bi.instructure.com';
+        const filterSchool = (typeof course.school === 'string' && course.school.trim())
+          ? course.school.trim()
+          : (origin ? schoolLabelForCanvasOrigin(origin) : '');
+        const isBi = origin === 'https://canvas.bi.no'
+          || origin === 'https://bi.instructure.com'
+          || canonicalSchoolSlug(filterSchool, origin) === 'BI';
         if (hasCanvas && isBi && currentIds.has(course.canvasId)) return false;
         const normCode = (course.code || '').toUpperCase().replace(/[\s-]+/g, '');
-        if (normCode && currentCodes.has(normCode)) return false;
-        const dedupeKey = normCode ? `${(course.school || '').toLowerCase()}:${normCode}` : `${(course.school || '').toLowerCase()}:${String(course.title || '').toLowerCase()}`;
+        if (isBi && normCode && currentCodes.has(normCode)) return false;
+        const dedupeKey = normCode ? `${(filterSchool || '').toLowerCase()}:${normCode}` : `${(filterSchool || '').toLowerCase()}:${String(course.title || '').toLowerCase()}`;
         if (seenNormCodes.has(dedupeKey)) return false;
         seenNormCodes.add(dedupeKey);
         return true;
@@ -12383,44 +13027,39 @@ window.StudyApp = (() => {
             ? getSyncFreshnessSafe(lastSeenMs, 14)
             : null;
           const staleChipHtml = fresh?.stale && fresh.ageDays != null
-            ? `<button type="button" class="stale-sync-chip" data-comm-resync="${idx}" title="Syllabus last synced ${Number(fresh.ageDays)} days ago — refresh via Canvas">Synced ${Number(fresh.ageDays)}d ago · Refresh ↻</button>`
+            ? `<button type="button" class="stale-sync-chip" data-comm-resync="${idx}" title="Syllabus last synced ${Number(fresh.ageDays)} days ago — refresh via Canvas">Synced ${Number(fresh.ageDays)}d ago · Refresh ${uiIco('refresh', { size: 12 })}</button>`
             : '';
           const topicsHtml = topics.length
             ? `<div class="community-course-topics">${topics.slice(0, 5).map(t => `<span class="topic-mini-chip">${esc(t)}</span>`).join('')}${topics.length > 5 ? `<span class="topic-mini-chip">+${topics.length - 5}</span>` : ''}</div>`
             : '';
           const edHost = /^(?:[a-z]{2}\.)?edstem\.org$/.test(course.edHost || '') ? course.edHost : 'eu.edstem.org';
           const mySets = window.StudySets?.getSetsForCourse?.(course.code || '', course.title || '') || [];
-          const normCodeKey = (course.code || '').toUpperCase().replace(/[^A-Z0-9ÆØÅ]/g, '');
-          const ckUpper = String(course.courseKey || course.id || '').toUpperCase();
-          const matchedSheet = (ckUpper ? sheetByCode.get(ckUpper) : null) || (normCodeKey ? sheetByCode.get(normCodeKey) : null);
-          const commApproved = normCodeKey ? (approvedByCode.get(normCodeKey) || []) : [];
+          const matchedSheet = commAssets.findMatchedSheet(course.code, {
+            courseKey: course.courseKey || course.id || '',
+            school: schoolName,
+            canvasOrigin: origin,
+          });
+          const commApproved = commAssets.findMatchedApprovedSets(course.code, {
+            courseKey: course.courseKey || course.id || '',
+            school: schoolName,
+            canvasOrigin: origin,
+          });
           const practiceBtnHtml = mySets.length
             ? `<button type="button" class="primary-btn" data-comm-launch-set="${esc(mySets[0].id)}">Practice Set (${mySets.length})</button>`
             : commApproved.length
               ? `<button type="button" class="primary-btn" data-comm-launch-approved="${esc(commApproved[0].id)}">Practice (${commApproved[0].questionCount} Qs)</button>`
               : '';
           const refSheetBtnHtml = matchedSheet
-            ? `<button type="button" class="ghost-btn" data-comm-open-sheet="${esc(matchedSheet.courseKey)}">${matchedSheet.status === 'verified' ? '★ Reference Sheet' : 'Reference Sheet'}</button>`
+            ? `<button type="button" class="ghost-btn" data-comm-open-sheet="${esc(matchedSheet.courseKey)}">${matchedSheet.status === 'verified' ? `${uiIco('star', { size: 12 })} Reference Sheet` : 'Reference Sheet'}</button>`
             : `<button type="button" class="ghost-btn" data-comm-gen-sheet="${idx}">+ Ref Sheet</button>`;
-          const officialExamUrl = (() => {
-            const cTrim = String(course.code || '').trim();
-            const cEnc = encodeURIComponent(cTrim);
-            const sLow = (schoolName || '').toLowerCase();
-            if (!cTrim) return '';
-            if (/\bbi\b/.test(sLow)) return 'https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/';
-            if (sLow.includes('ntnu')) return `https://www.ntnu.no/studier/emner/${cEnc}`;
-            if (/\buio\b/.test(sLow)) return `https://www.uio.no/studier/emner/alle/?query=${cEnc}`;
-            if (/\buib\b/.test(sLow)) return `https://www.uib.no/emne/${cEnc}`;
-            if (/\buia\b/.test(sLow)) return `https://www.uia.no/studier/emner/?q=${cEnc}`;
-            if (/\bnhh\b/.test(sLow)) return `https://www.nhh.no/en/search/?q=${cEnc}`;
-            if (sLow.includes('oslomet')) return `https://student.oslomet.no/studier/-/studieinfo/emne/${cEnc}`;
-            if (/\buit\b/.test(sLow)) return `https://uit.no/utdanning/emner?search=${cEnc}`;
-            return '';
-          })();
+          const examInfo = resolveCourseExamInfo(course, schoolName, origin);
           const provChipsHtml = [
-            matchedSheet?.status === 'verified' ? '<span class="topic-mini-chip" style="color:var(--accent)">✓ Official Syllabus</span>' : '',
-            topics.length ? '<span class="topic-mini-chip">✓ Canvas Modules</span>' : '',
-            commApproved.length ? '<span class="topic-mini-chip" style="color:var(--accent)">✓ Verified Original Drills</span>' : '',
+            matchedSheet?.status === 'verified' ? `<span class="topic-mini-chip" style="color:var(--accent)">${uiIco('check', { size: 11 })} Official Syllabus</span>` : '',
+            topics.length ? `<span class="topic-mini-chip">${uiIco('check', { size: 11 })} Canvas Modules</span>` : '',
+            commApproved.length ? `<span class="topic-mini-chip" style="color:var(--accent)">${uiIco('check', { size: 11 })} Verified Original Drills</span>` : '',
+            examInfo.isShared && examInfo.url
+              ? `<a class="topic-mini-chip" style="color:var(--accent);text-decoration:none" target="_blank" rel="noopener" href="${esc(examInfo.url)}" title="${esc(examInfo.tooltip)}">${uiIco('external', { size: 11 })} Past Exams${examInfo.count > 1 ? ` (${examInfo.count})` : ''}</a>`
+              : '',
           ].filter(Boolean).join('');
           return `<article class="course-card">
             <div>
@@ -12436,7 +13075,8 @@ window.StudyApp = (() => {
                 ${contrib} student${contrib === 1 ? '' : 's'} synced${topics.length ? ` · ${topics.length} module${topics.length === 1 ? '' : 's'}` : ''}
                 ${/^[1-9][0-9]{0,19}$/.test(course.canvasId || '') && origin ? ` · <a target="_blank" rel="noopener" href="${esc(origin)}/courses/${course.canvasId}">Canvas ↗</a>` : ''}
                 ${/^[1-9][0-9]{0,19}$/.test(course.edCourseId || '') ? ` · <a target="_blank" rel="noopener" href="https://${edHost}/courses/${course.edCourseId}">Ed ↗</a>` : ''}
-                ${officialExamUrl ? ` · <a target="_blank" rel="noopener" href="${esc(officialExamUrl)}">Past Exams ↗</a>` : ''}
+                ${examInfo.url ? ` · <a target="_blank" rel="noopener" href="${esc(examInfo.url)}" title="${esc(examInfo.tooltip)}">${uiIco('external', { size: 12 })} Past Exams${examInfo.count > 1 ? ` (${examInfo.count})` : ''}</a>` : ''}
+                ${examInfo.syllabusUrl && examInfo.syllabusUrl !== examInfo.url ? ` · <a target="_blank" rel="noopener" href="${esc(examInfo.syllabusUrl)}">Syllabus ↗</a>` : ''}
               </p>
               ${(dbhPillHtml || staleChipHtml) ? `<div class="course-dbh-row">${dbhPillHtml}${staleChipHtml}</div>` : ''}
               ${provChipsHtml ? `<div class="community-course-topics" style="margin-bottom:5px">${provChipsHtml}</div>` : ''}
@@ -13071,7 +13711,8 @@ window.StudyApp = (() => {
         },
         ...(window.StudyCommunity?.enabled ? [{
           group: 'Actions',
-          title: '⚔️ Challenge Classmate to Duel',
+          icon: 'swords',
+          title: 'Challenge Classmate to Duel',
           sub: 'Send a break-aware 1v1 BI duel invite (pops up with 1 min left on their break)',
           keywords: 'duel challenge invite battle 1v1 classmate elo break',
           run: () => window.StudyDuels?.openChallengeModal?.(),
@@ -13115,7 +13756,7 @@ window.StudyApp = (() => {
       list.innerHTML = items.map((it, idx) => `
         <button type="button" class="cmd-item ${idx === selectedIdx ? 'active' : ''}" data-cmd-idx="${idx}" role="option" aria-selected="${idx === selectedIdx ? 'true' : 'false'}">
           <span class="cmd-item-copy">
-            <strong>${esc(it.title)}</strong>
+            <strong>${it.icon ? `${uiIco(it.icon, { size: 13 })} ` : ''}${esc(it.title)}</strong>
             <small class="muted">${esc(it.sub)}</small>
           </span>
           <span class="cmd-group-pill">${esc(it.group)}</span>
@@ -13622,12 +14263,12 @@ window.StudyApp = (() => {
           }
 
           const statusDot = entry.st === 'done'
-            ? '<span class="exp-st-mark is-done" title="Done">✓</span>'
+            ? `<span class="exp-st-mark is-done" title="Done">${uiIco('check', { size: 11 })}</span>`
             : entry.isRetry
-            ? '<span class="exp-st-mark is-retry" title="Needs Solo Retry">⚑</span>'
+            ? `<span class="exp-st-mark is-retry" title="Needs Solo Retry">${uiIco('flag', { size: 11 })}</span>`
             : runIndex >= 0
             ? `<span class="exp-st-idx">${runIndex + 1}</span>`
-            : '<span class="exp-st-mark">○</span>';
+            : '<span class="exp-st-mark"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg></span>';
 
           const metaParts = [
             showTopic ? shortTopicBadgeFor(entry.topicObj, entry.q.topicId) : '',
@@ -13867,7 +14508,7 @@ window.StudyApp = (() => {
         { label: 'Metrics & UPI', meta: '', active: currentView === 'analytics', hay: 'metrics analytics upi', run: () => { leaveRunnerForExplorer(); navigate('analytics'); } },
         ...(window.StudyCommunity?.enabled ? [
           { label: 'Community & Leaderboard', meta: '', active: currentView === 'community', hay: 'community leaderboard chat rooms ed', run: () => { leaveRunnerForExplorer(); navigate('community'); } },
-          { label: '⚔️ Challenge to Duel', meta: '1v1', active: false, hay: 'duel challenge invite battle 1v1 break', run: () => window.StudyDuels?.openChallengeModal?.() },
+          { label: 'Challenge to Duel', icon: 'swords', meta: '1v1', active: false, hay: 'duel challenge invite battle 1v1 break', run: () => window.StudyDuels?.openChallengeModal?.() },
         ] : []),
         ...(window.StudyPdfCraft?.isAvailable?.() ? [{ label: 'PdfCraft PDF Editor', meta: 'WASM', active: false, hay: 'pdf pdfcraft edit highlight sign merge ocr', run: () => window.StudyPdfCraft.openBlank() }] : []),
         ...(window.StudyJournal?.isAvailable?.() ? [{ label: 'Evening Debrief', meta: 'E2E', active: false, hay: 'journal evening debrief voice log notes reflection private', run: () => window.StudyJournal.open() }] : []),
@@ -13877,7 +14518,7 @@ window.StudyApp = (() => {
 
       const toolItems = toolEntries.map((it) => `
         <button type="button" class="exp-row exp-file-row ${it.active ? 'is-active' : ''}" data-exp-act="${reg(it.run)}">
-          ${fileIcon}
+          ${it.icon ? uiIco(it.icon, { size: 13, cls: 'exp-svg' }) : fileIcon}
           <span class="exp-name">${esc(it.label)}</span>
           ${it.meta ? `<span class="exp-meta">${esc(it.meta)}</span>` : ''}
         </button>`).join('');
@@ -14057,14 +14698,48 @@ window.StudyApp = (() => {
       if (window.StudyCommunity.isSignedIn() ||
           await window.StudyCommunity.requireProfile({ allowDemo: true, forcePrompt: true })) navigate('schedule');
     };
+    let lastSwUpdateCheckAt = 0;
+    const ensureStaticServiceWorker = () => {
+      if (!isStaticWeb || !navigator.serviceWorker) return;
+      const run = () => {
+        navigator.serviceWorker.getRegistration?.('./')
+          .then((existing) => {
+            if (existing) {
+              lastSwUpdateCheckAt = Date.now();
+              return existing.update?.().catch(() => {});
+            }
+            return navigator.serviceWorker.register('./offline-worker.js').then(() => {
+              lastSwUpdateCheckAt = Date.now();
+              offlineStatus = 'Saved for offline';
+              syncSettingsRows();
+            });
+          })
+          .catch(() => {});
+      };
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(run, { timeout: 4000 });
+      } else {
+        setTimeout(run, 1500);
+      }
+    };
     if (isStaticWeb && navigator.serviceWorker) {
-      navigator.serviceWorker.getRegistration?.().then((reg) => reg?.update?.()).catch(() => {});
+      ensureStaticServiceWorker();
     }
     const globalHeader = document.getElementById('global-header');
     new ResizeObserver(() => {
       document.documentElement.style.setProperty('--notes-header-height', `${globalHeader.offsetHeight}px`);
     }).observe(globalHeader);
     if (!isStaticWeb) {
+      rewriteLocalStaticLinks(document);
+      document.addEventListener('click', (ev) => {
+        const a = ev.target?.closest?.('a[href]');
+        if (!a) return;
+        const raw = a.getAttribute('href') || '';
+        if (!STATIC_WEB_ONLY_PAGES_RE.test(raw)) return;
+        a.setAttribute('href', `https://studyos.no/${raw.replace(/^\.\//, '')}`);
+        a.setAttribute('target', '_blank');
+        a.setAttribute('rel', 'noopener');
+      }, true);
       openCanvasSync = bindCanvasSync();
       openCanvasFiles = bindCanvasFiles();
       bindStudyAdmin();
@@ -14087,6 +14762,10 @@ window.StudyApp = (() => {
     if (isStaticWeb) window.addEventListener('pagehide', flushPendingDrafts);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) return;
+      if (isStaticWeb && navigator.serviceWorker && Date.now() - lastSwUpdateCheckAt >= 30 * 60_000) {
+        lastSwUpdateCheckAt = Date.now();
+        navigator.serviceWorker.getRegistration?.('./').then((reg) => reg?.update?.()).catch(() => {});
+      }
       if (window.StudyCommunity?.isSignedIn?.()) {
         if (Date.now() - cloudSyncMeta.updatedAt >= 60_000) {
           syncCloudProgress().catch(() => {});
@@ -14113,6 +14792,9 @@ window.StudyApp = (() => {
       window.StudyTutor?.open?.();
     });
     document.getElementById('btn-save-offline')?.addEventListener('click', saveForOffline);
+    document.getElementById('btn-install-pwa')?.addEventListener('click', () => {
+      window.StudyPWA?.install?.();
+    });
     document.getElementById('settings-profile-card')?.addEventListener('click', async () => {
       if (!window.StudyCommunity?.enabled) return;
       window.StudyUI.closeSettings?.();
@@ -14651,8 +15333,17 @@ window.StudyApp = (() => {
       }
       if (res?.ok || res?.state === 'synced' || res?.state === 'linked') {
         markBiSyncedNow();
-        await syncCloudProgress({ interactive: false }).catch(() => {});
+        const incomingMatched = res?.matchedCommunityAssets || res?.syncResult?.matchedCommunityAssets || res?.summary?.matchedCommunityAssets || null;
+        if (incomingMatched && typeof incomingMatched === 'object') {
+          lastSyncedMatchedAssets = { ...lastSyncedMatchedAssets, ...incomingMatched };
+        }
+        await Promise.all([
+          syncCloudProgress({ interactive: false }).catch(() => {}),
+          fetchCommunityDirectoryData(true).catch(() => {}),
+        ]);
         const afterWs = loadWebState();
+        const syncedCourseList = Array.isArray(afterWs.canvasSnapshot?.courses) ? afterWs.canvasSnapshot.courses : [];
+        const matchedSummary = summarizeMatchedCommunityAssets(incomingMatched || lastSyncedMatchedAssets, syncedCourseList.length);
         const hi = getCanvasSyncHighlights(afterWs.canvasSnapshot);
         const latestPub = hi.newItems[0]?.publishedAt || hi.newItems[0]?.updatedAt;
         const pubNote = latestPub ? ` · latest published ${formatCanvasTimeShort(latestPub)}` : '';
@@ -14663,9 +15354,11 @@ window.StudyApp = (() => {
             pill.querySelector('#btn-sync-nudge-view')?.addEventListener('click', () => { pill.remove(); openBiSyncHub(); });
             pill.querySelector('#btn-sync-nudge-done-x')?.addEventListener('click', () => pill.remove());
           } else {
-            pill.innerHTML = `<span class="sync-nudge-dot is-ok" aria-hidden="true"></span><span>Synced with Study-OS · Up to date</span>`;
-            setTimeout(() => pill.remove(), 2600);
+            pill.innerHTML = `<span class="sync-nudge-dot is-ok" aria-hidden="true"></span><span>${esc(matchedSummary.text || 'Synced with Study-OS · Up to date')}</span>`;
+            setTimeout(() => pill.remove(), matchedSummary.matchedCount ? 4800 : 2600);
           }
+        } else if (matchedSummary.text) {
+          toast(matchedSummary.text);
         } else if (hi.newItems.length > 0) {
           toast(`Synced · ${hi.newItems.length} new on Canvas${pubNote}`);
         }
@@ -14878,12 +15571,14 @@ window.StudyApp = (() => {
         if (k === 'assignment') return 'Assignment';
         return 'Module';
       };
+      const matchedCacheBanner = summarizeMatchedCommunityAssets(lastSyncedMatchedAssets, syncedCourses);
       const syncUpdatesCardHtml = syncedCourses > 0 ? `
           <article class="playbook-card sync-updates-card">
             <div class="row-between" style="margin:0 0 8px;gap:8px;flex-wrap:wrap">
               <h3 style="margin:0;font-size:15px">${esc(syncFeedHeading)}</h3>
               <span class="badge ${syncHi.newItems.length ? 'live' : ''}">${syncHi.lastSyncedAt ? `Synced ${esc(formatCanvasTimeShort(syncHi.lastSyncedAt))}` : 'Synced'}</span>
             </div>
+            ${matchedCacheBanner.text ? `<p style="margin:0 0 10px;padding:8px 10px;border-radius:10px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.28);font-size:12.5px;font-weight:600;color:var(--accent)">${uiIco('check', { size: 12 })} ${esc(matchedCacheBanner.text)}</p>` : ''}
             ${syncFeedItems.length ? `
               <ul class="sync-feed-list">
                 ${syncFeedItems.slice(0, 8).map((it) => {
@@ -14897,7 +15592,7 @@ window.StudyApp = (() => {
                       <span class="sync-feed-title">${esc(it.title)}</span>
                     </div>
                     <div class="sync-feed-meta">
-                      ${lockTxt ? `<span class="sync-lock-time">🔒 ${esc(lockTxt)}</span>` : ''}
+                      ${lockTxt ? `<span class="sync-lock-time">${uiIco('lock', { size: 12 })} ${esc(lockTxt)}</span>` : ''}
                       ${timeTxt ? `<span class="muted">${esc(timeTxt)}</span>` : ''}
                       ${it.url && /^https:\/\//.test(it.url) ? `<a href="${esc(it.url)}" target="_blank" rel="noopener" class="sync-feed-link">Open ↗</a>` : ''}
                     </div>
@@ -14907,14 +15602,14 @@ window.StudyApp = (() => {
             ` : `<p class="muted" style="margin:0;font-size:13px">No new items since your last sync — resync after lectures or announcements to see newly published files and assignments with exact publish dates.</p>`}
             ${syncHi.lockedItems.length ? `
               <details class="sync-locked-radar">
-                <summary>🔒 Upcoming &amp; Locked on Canvas (${syncHi.lockedItems.length})</summary>
+                <summary>${uiIco('lock', { size: 13 })} Upcoming &amp; Locked on Canvas (${syncHi.lockedItems.length})</summary>
                 <p class="muted" style="margin:6px 0 8px;font-size:12px">Official student-visible scheduled modules, assignments &amp; files queued by your professors on Canvas.</p>
                 <ul class="sync-feed-list">
                   ${syncHi.lockedItems.map((l) => {
                     const unlockTxt = l.unlockAt ? formatCanvasTimeShort(l.unlockAt, { future: true }) : (l.lockReason || 'Locked on Canvas');
                     return `<li class="sync-feed-row is-locked-row">
                       <div class="sync-feed-main">
-                        <span class="sync-kind-tag sync-kind-locked">🔒 ${esc(l.kind)}</span>
+                        <span class="sync-kind-tag sync-kind-locked">${uiIco('lock', { size: 11 })} ${esc(l.kind)}</span>
                         ${l.courseCode ? `<strong class="sync-feed-course">${esc(l.courseCode)}</strong>` : ''}
                         <span class="sync-feed-title">${esc(l.title)}${l.itemsCount ? ` <small class="muted">(${l.itemsCount} items)</small>` : ''}</span>
                       </div>
@@ -15153,12 +15848,21 @@ window.StudyApp = (() => {
           extensionConnected = true;
           currentLinkCode = null;
           const didSync = Boolean(result?.syncResult?.ok || result?.syncResult?.state === 'synced');
+          const connectMatched = result?.matchedCommunityAssets || result?.syncResult?.matchedCommunityAssets || null;
+          if (connectMatched && typeof connectMatched === 'object') {
+            lastSyncedMatchedAssets = { ...lastSyncedMatchedAssets, ...connectMatched };
+          }
           if (didSync) {
             markBiSyncedNow();
-            await syncCloudProgress({ interactive: false }).catch(() => {});
+            await Promise.all([
+              syncCloudProgress({ interactive: false }).catch(() => {}),
+              fetchCommunityDirectoryData(true).catch(() => {}),
+            ]);
           }
           if (dlg.open && !connectionListeners.signal.aborted) {
-            toast(didSync ? 'Connected & synced your open tabs!' : 'Study-OS Sync connected — open Canvas and click Sync now.');
+            const afterCourses = Array.isArray(loadWebState().canvasSnapshot?.courses) ? loadWebState().canvasSnapshot.courses.length : 0;
+            const mSum = summarizeMatchedCommunityAssets(connectMatched || lastSyncedMatchedAssets, afterCourses);
+            toast(didSync ? (mSum.text || 'Connected & synced your open tabs!') : 'Study-OS Sync connected — open Canvas and click Sync now.');
           }
         } catch (err) {
           if (dlg.open && !connectionListeners.signal.aborted) toast(err?.message || 'Could not connect the extension.');
@@ -15448,19 +16152,57 @@ window.StudyApp = (() => {
     if (msg.type === 'STUDY_OS_SYNC_COMPLETE') {
       markBiSyncedNow();
       document.getElementById('sync-nudge-pill')?.remove();
+      const incomingMatched = msg.matchedCommunityAssets || msg.syncResult?.matchedCommunityAssets || msg.summary?.matchedCommunityAssets || null;
+      if (incomingMatched && typeof incomingMatched === 'object') {
+        lastSyncedMatchedAssets = { ...lastSyncedMatchedAssets, ...incomingMatched };
+      }
       if (isDevSandbox()) {
         toast('Sync completed in cloud (turn off Dev Sandbox to pull live updates into this tab).');
         return;
       }
       if (window.StudyCommunity?.isSignedIn?.()) {
-        syncCloudProgress({ interactive: false }).then(() => {
+        Promise.all([
+          syncCloudProgress({ interactive: false }).catch(() => {}),
+          fetchCommunityDirectoryData(true).catch(() => {}),
+        ]).then(() => {
+          const syncedCourses = Array.isArray(loadWebState().canvasSnapshot?.courses) ? loadWebState().canvasSnapshot.courses : [];
+          let matchedMap = incomingMatched;
+          if (!matchedMap && syncedCourses.length) {
+            const sInfoNow = getSyncedSchoolInfo();
+            const idxNow = buildCommunityAssetIndex(cachedCommunitySheets, cachedApprovedSets, cachedCommunityCourses);
+            const synthetic = {};
+            for (const sc of syncedCourses) {
+              if (!sc?.code || isProgramShellCourseSafe(sc)) continue;
+              const mc = idxNow.findMatchedCourse(sc.code, { school: sInfoNow.school, canvasOrigin: sInfoNow.origin });
+              const ms = idxNow.findMatchedSheet(sc.code, { courseKey: mc?.courseKey || mc?.id || '', school: sInfoNow.school, canvasOrigin: sInfoNow.origin });
+              const ma = idxNow.findMatchedApprovedSets(sc.code, { courseKey: mc?.courseKey || mc?.id || '', school: sInfoNow.school, canvasOrigin: sInfoNow.origin });
+              const exLinks = Array.isArray(mc?.examLinks) ? mc.examLinks.filter((l) => safeOfficialAcademicUrl(l?.url)).length : 0;
+              const offUrl = safeOfficialAcademicUrl(mc?.officialExamUrl);
+              if (ms || ma.length || exLinks > 0 || offUrl) {
+                const key = String(mc?.courseKey || mc?.id || sc.code).toUpperCase();
+                synthetic[key] = {
+                  hasReferenceSheet: Boolean(ms),
+                  approvedSetCount: ma.length,
+                  examLinkCount: exLinks,
+                  officialExamUrl: offUrl,
+                  verified: Boolean(mc?.verified || ms?.status === 'verified'),
+                  contributorCount: Number(mc?.contributorCount || 1),
+                };
+              }
+            }
+            if (Object.keys(synthetic).length) {
+              matchedMap = synthetic;
+              lastSyncedMatchedAssets = { ...lastSyncedMatchedAssets, ...synthetic };
+            }
+          }
           if (currentView === 'home') {
             renderHome();
             renderCourseDirectory();
           } else if (currentView === 'schedule') renderScheduleStudio();
           else if (currentView === 'exams') renderExamsHub();
+          const mSum = summarizeMatchedCommunityAssets(matchedMap, syncedCourses.length);
           const sInfo = getSyncedSchoolInfo();
-          toast(`${sInfo.shortSchool ? `${sInfo.shortSchool} ` : ''}Canvas & Schedule updated from Study-OS Sync!`);
+          toast(mSum.text || `${sInfo.shortSchool ? `${sInfo.shortSchool} ` : ''}Canvas & Schedule updated from Study-OS Sync!`);
         }).catch(() => {});
       }
     }

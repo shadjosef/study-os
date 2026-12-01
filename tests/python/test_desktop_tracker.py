@@ -6,7 +6,7 @@ They NEVER read from or write to live `data/` and NEVER hide real user applicati
 from __future__ import annotations
 
 import ast
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import hashlib
 import http.client
 from http.server import ThreadingHTTPServer
@@ -16,7 +16,8 @@ import sys
 import tempfile
 import threading
 import unittest
-from zoneinfo import ZoneInfo
+from unittest import mock
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 APP_DIR = REPO_ROOT / "app"
@@ -26,8 +27,9 @@ if str(APP_DIR) not in sys.path:
 import desktop_tracker  # noqa: E402
 from desktop_tracker import DesktopTracker, compute_payload_sha256, compute_source_sha256  # noqa: E402
 import server as study_server  # noqa: E402
+import tz as study_tz  # noqa: E402
 
-OSLO_TZ = ZoneInfo("Europe/Oslo")
+OSLO_TZ = study_tz.oslo_tz()
 
 
 class TestDesktopTrackerUnit(unittest.TestCase):
@@ -283,6 +285,69 @@ class TestDesktopTrackerUnit(unittest.TestCase):
         tampered["summary"]["activeSec"] = 9999.0
         self.assertNotEqual(compute_payload_sha256(tampered), claimed)
 
+    def test_oslo_tz_pure_stdlib_dst_fallback(self) -> None:
+        """Verify pure-stdlib Europe/Oslo CET/CEST fallback works without tzdata (Windows)."""
+        fb = study_tz.OsloFallbackTZ()
+
+        # Winter CET (+01:00) and Summer CEST (+02:00)
+        winter = datetime(2026, 1, 15, 12, 0, 0, tzinfo=fb)
+        summer = datetime(2026, 7, 15, 12, 0, 0, tzinfo=fb)
+        self.assertEqual(winter.utcoffset(), timedelta(hours=1))
+        self.assertEqual(winter.dst(), timedelta(0))
+        self.assertEqual(winter.tzname(), "CET")
+        self.assertEqual(summer.utcoffset(), timedelta(hours=2))
+        self.assertEqual(summer.dst(), timedelta(hours=1))
+        self.assertEqual(summer.tzname(), "CEST")
+
+        # Exact EU spring-forward: last Sunday of March 2026 = 2026-03-29 01:00 UTC
+        pre_spring = datetime(2026, 3, 29, 0, 59, 59, tzinfo=timezone.utc).astimezone(fb)
+        at_spring = datetime(2026, 3, 29, 1, 0, 0, tzinfo=timezone.utc).astimezone(fb)
+        self.assertEqual(pre_spring.isoformat(), "2026-03-29T01:59:59+01:00")
+        self.assertEqual(at_spring.isoformat(), "2026-03-29T03:00:00+02:00")
+
+        # PEP 495 nonexistent spring-forward gap hour [02:00, 03:00): 2025-03-30 02:30
+        gap_f0 = datetime(2025, 3, 30, 2, 30, tzinfo=fb, fold=0)
+        gap_f1 = datetime(2025, 3, 30, 2, 30, tzinfo=fb, fold=1)
+        self.assertEqual(gap_f0.utcoffset(), timedelta(hours=1))
+        self.assertEqual(gap_f0.dst(), timedelta(0))
+        self.assertEqual(gap_f0.tzname(), "CET")
+        self.assertEqual(gap_f1.utcoffset(), timedelta(hours=2))
+        self.assertEqual(gap_f1.dst(), timedelta(hours=1))
+        self.assertEqual(gap_f1.tzname(), "CEST")
+        try:
+            zi = ZoneInfo("Europe/Oslo")
+        except ZoneInfoNotFoundError:
+            zi = None
+        if zi is not None:
+            zi_f0 = datetime(2025, 3, 30, 2, 30, tzinfo=zi, fold=0)
+            zi_f1 = datetime(2025, 3, 30, 2, 30, tzinfo=zi, fold=1)
+            self.assertEqual(gap_f0.utcoffset(), zi_f0.utcoffset())
+            self.assertEqual(gap_f0.dst(), zi_f0.dst())
+            self.assertEqual(gap_f1.utcoffset(), zi_f1.utcoffset())
+            self.assertEqual(gap_f1.dst(), zi_f1.dst())
+
+        # Exact EU fall-back: last Sunday of October 2026 = 2026-10-25 01:00 UTC
+        pre_fall = datetime(2026, 10, 25, 0, 30, 0, tzinfo=timezone.utc).astimezone(fb)
+        during_fall = datetime(2026, 10, 25, 1, 30, 0, tzinfo=timezone.utc).astimezone(fb)
+        post_fall = datetime(2026, 10, 25, 2, 0, 0, tzinfo=timezone.utc).astimezone(fb)
+        self.assertEqual(pre_fall.isoformat(), "2026-10-25T02:30:00+02:00")
+        self.assertEqual(pre_fall.fold, 0)
+        self.assertEqual(during_fall.isoformat(), "2026-10-25T02:30:00+01:00")
+        self.assertEqual(during_fall.fold, 1)
+        self.assertEqual(post_fall.isoformat(), "2026-10-25T03:00:00+01:00")
+        self.assertEqual(post_fall.fold, 0)
+
+        # Verify oslo_tz() seamlessly falls back when ZoneInfoNotFoundError is raised
+        study_tz.oslo_tz.cache_clear()
+        try:
+            with mock.patch("tz.ZoneInfo", side_effect=ZoneInfoNotFoundError("Europe/Oslo")):
+                resolved = study_tz.oslo_tz()
+                self.assertIsInstance(resolved, study_tz.OsloFallbackTZ)
+                self.assertEqual(datetime(2026, 1, 15, 9, 0, tzinfo=resolved).utcoffset(), timedelta(hours=1))
+                self.assertEqual(datetime(2026, 7, 15, 9, 0, tzinfo=resolved).utcoffset(), timedelta(hours=2))
+        finally:
+            study_tz.oslo_tz.cache_clear()
+
 
 class TestDesktopEndpointsHttp(unittest.TestCase):
     def setUp(self) -> None:
@@ -458,6 +523,136 @@ class TestDesktopEndpointsHttp(unittest.TestCase):
         unsigned = {k: v for k, v in bundle.items() if k not in ("integrity", "payloadSha256")}
         self.assertEqual(compute_payload_sha256(unsigned), bundle["payloadSha256"])
         self.assertGreaterEqual(bundle["summary"]["activeSec"], 20.0)
+
+    def test_web_to_desktop_bridge_cors_and_private_network_access(self) -> None:
+        # 1. Preflight OPTIONS /api/desktop/config from https://studyos.no emits CORS + PNA
+        st_opt, hdrs_opt, _ = self._request(
+            "OPTIONS",
+            "/api/desktop/config",
+            headers={
+                "Origin": "https://studyos.no",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+                "Access-Control-Request-Private-Network": "true",
+            },
+        )
+        self.assertEqual(st_opt, 204)
+        self._assert_security_headers(hdrs_opt)
+        self.assertEqual(hdrs_opt.get("access-control-allow-origin"), "https://studyos.no")
+        self.assertEqual(hdrs_opt.get("access-control-allow-methods"), "POST, OPTIONS")
+        self.assertEqual(hdrs_opt.get("access-control-allow-headers"), "Content-Type")
+        self.assertEqual(hdrs_opt.get("access-control-allow-private-network"), "true")
+        self.assertEqual(hdrs_opt.get("vary"), "Origin")
+
+        # 2. Preflight OPTIONS /api/desktop/status from https://shadjosef.github.io emits CORS + PNA
+        st_opt2, hdrs_opt2, _ = self._request(
+            "OPTIONS",
+            "/api/desktop/status",
+            headers={
+                "Origin": "https://shadjosef.github.io",
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Private-Network": "true",
+            },
+        )
+        self.assertEqual(st_opt2, 204)
+        self.assertEqual(hdrs_opt2.get("access-control-allow-origin"), "https://shadjosef.github.io")
+        self.assertEqual(hdrs_opt2.get("access-control-allow-methods"), "GET, OPTIONS")
+        self.assertEqual(hdrs_opt2.get("access-control-allow-private-network"), "true")
+
+        # 3. GET /api/desktop/status from https://studyos.no succeeds with ACAO
+        st_get, hdrs_get, raw_get = self._request(
+            "GET",
+            "/api/desktop/status",
+            headers={"Origin": "https://studyos.no"},
+        )
+        self.assertEqual(st_get, 200)
+        self.assertEqual(hdrs_get.get("access-control-allow-origin"), "https://studyos.no")
+        self.assertTrue(json.loads(raw_get)["available"])
+
+        # 4. POST /api/desktop/config from https://studyos.no requires application/json
+        st_plain, _, _ = self._request(
+            "POST",
+            "/api/desktop/config",
+            body=json.dumps({"enabled": True}).encode(),
+            headers={"Content-Type": "text/plain", "Origin": "https://studyos.no"},
+        )
+        self.assertEqual(st_plain, 400)
+
+        st_post, hdrs_post, raw_post = self._request(
+            "POST",
+            "/api/desktop/config",
+            body=json.dumps({"enabled": True, "focusShieldEnabled": True}).encode(),
+            headers={"Content-Type": "application/json", "Origin": "https://studyos.no"},
+        )
+        self.assertEqual(st_post, 200)
+        self.assertEqual(hdrs_post.get("access-control-allow-origin"), "https://studyos.no")
+        post_data = json.loads(raw_post)
+        self.assertTrue(post_data["enabled"])
+        self.assertTrue(post_data["focusShieldEnabled"])
+
+        # Disable cleanly after test
+        self._request(
+            "POST",
+            "/api/desktop/config",
+            body=json.dumps({"enabled": False}).encode(),
+            headers={"Content-Type": "application/json", "Origin": "https://studyos.no"},
+        )
+
+        # 5. GET /api/desktop/export from https://studyos.no succeeds with ACAO
+        st_exp, hdrs_exp, raw_exp = self._request(
+            "GET",
+            "/api/desktop/export",
+            headers={"Origin": "https://studyos.no"},
+        )
+        self.assertEqual(st_exp, 200)
+        self.assertEqual(hdrs_exp.get("access-control-allow-origin"), "https://studyos.no")
+        self.assertEqual(json.loads(raw_exp)["schemaVersion"], "study-os-desktop-telemetry-v1")
+
+        # 6. Untrusted origin https://evil.example gets NO CORS/PNA headers and 403 on GET/POST
+        st_evil_opt, hdrs_evil_opt, _ = self._request(
+            "OPTIONS",
+            "/api/desktop/config",
+            headers={
+                "Origin": "https://evil.example",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Private-Network": "true",
+            },
+        )
+        self.assertEqual(st_evil_opt, 204)
+        self.assertIsNone(hdrs_evil_opt.get("access-control-allow-origin"))
+        self.assertIsNone(hdrs_evil_opt.get("access-control-allow-private-network"))
+
+        for method, path, body, hdrs in [
+            ("GET", "/api/desktop/status", None, {"Origin": "https://evil.example"}),
+            ("GET", "/api/desktop/export", None, {"Origin": "https://evil.example"}),
+            (
+                "POST",
+                "/api/desktop/config",
+                json.dumps({"enabled": True}).encode(),
+                {"Content-Type": "application/json", "Origin": "https://evil.example"},
+            ),
+        ]:
+            st_e, hdrs_e, _ = self._request(method, path, body=body, headers=hdrs)
+            self.assertEqual(st_e, 403, f"Expected 403 for untrusted {method} {path}")
+            self.assertIsNone(hdrs_e.get("access-control-allow-origin"))
+            self.assertIsNone(hdrs_e.get("access-control-allow-private-network"))
+
+    def test_goodnotes_latest_pdf_returns_pdf_with_security_headers(self) -> None:
+        gn_dir = self.tmp_path / "goodnotes_backup"
+        gn_dir.mkdir()
+        self.tmp_data.mkdir(parents=True, exist_ok=True)
+        pdf_bytes = b"%PDF-1.4\n%Study-OS test\n%%EOF\n"
+        (gn_dir / "lecture-notes.pdf").write_bytes(pdf_bytes)
+        (self.tmp_data / "pad_config.json").write_text(
+            json.dumps({"goodnotesFolder": str(gn_dir)}),
+            encoding="utf-8",
+        )
+        st, hdrs, raw = self._request("GET", "/api/pad/goodnotes/latest")
+        self.assertEqual(st, 200)
+        self._assert_security_headers(hdrs)
+        self.assertEqual(hdrs.get("content-type"), "application/pdf")
+        self.assertEqual(hdrs.get("x-goodnotes-file"), "lecture-notes.pdf")
+        self.assertEqual(raw, pdf_bytes)
 
     def test_turnkey_bundled_public_courses_and_references_without_data_dir(self) -> None:
         import urllib.parse

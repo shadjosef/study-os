@@ -27,9 +27,10 @@ import subprocess
 import sys
 import threading
 from typing import Any, Callable
-from zoneinfo import ZoneInfo
 
-OSLO_TZ = ZoneInfo("Europe/Oslo")
+from tz import oslo_tz
+
+OSLO_TZ = oslo_tz()
 SOURCE_FILE = Path(__file__).resolve()
 REPO_ROOT = SOURCE_FILE.parent.parent
 SOURCE_REL_PATH = "app/desktop_tracker.py"

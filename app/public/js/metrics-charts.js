@@ -12,6 +12,8 @@ window.StudyMetrics = (() => {
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  const uiIco = (name, opts) => (window.StudyUI && typeof window.StudyUI.icon === 'function' ? window.StudyUI.icon(name, opts) : '');
+  const paperModeBtnHtml = (on) => `${uiIco('pen', { size: 13 })} <span>${on ? 'Paper / IDE Mode: ON' : 'Paper / IDE Mode'}</span>`;
 
   const TARGET_GRADE_KEY = 'study-os-metrics-target-grade-v1';
   const uiState = {
@@ -1228,7 +1230,7 @@ window.StudyMetrics = (() => {
         </div>
         <div class="mc-top-actions">
           <button type="button" class="mini-tool-btn ${paperOn ? 'active' : ''}" id="btn-mc-paper-mode" title="Keep active solving time running while working on paper or in an IDE without counting as AFK">
-            ${paperOn ? '📝 Paper / IDE Mode: ON' : '📝 Paper / IDE Mode'}
+            ${paperModeBtnHtml(paperOn)}
           </button>
           <button type="button" class="mini-tool-btn" id="btn-mc-export-telemetry" title="Download verifiable Telemetry Ledger JSON with SHA-256 integrity digest">
             Export Telemetry JSON
@@ -1421,10 +1423,10 @@ window.StudyMetrics = (() => {
               <div class="mc-aid-gap-list">
                 ${aid.recallGaps.map((g) => {
                   const refPart = g.refCount > 0
-                    ? `<span class="exam-hint-chip ${g.openBook ? 'is-info' : 'is-assisted'}">📖 Ref ${g.refCount}×${g.refSec >= 10 ? ` (${g.refSec >= 60 ? `${Math.round(g.refSec / 60)}m` : `${Math.round(g.refSec)}s`})` : ''}</span>`
+                    ? `<span class="exam-hint-chip ${g.openBook ? 'is-info' : 'is-assisted'}">${uiIco('book', { size: 12 })} Ref ${g.refCount}×${g.refSec >= 10 ? ` (${g.refSec >= 60 ? `${Math.round(g.refSec / 60)}m` : `${Math.round(g.refSec)}s`})` : ''}</span>`
                     : '';
                   const hintPart = g.hintCount > 0
-                    ? `<span class="exam-hint-chip is-assisted">💡 ${g.hintCount} hint${g.hintCount === 1 ? '' : 's'}</span>`
+                    ? `<span class="exam-hint-chip is-assisted">${uiIco('lightbulb', { size: 12 })} ${g.hintCount} hint${g.hintCount === 1 ? '' : 's'}</span>`
                     : '';
                   return `<div class="mc-aid-gap-row">
                     <div class="mc-aid-gap-info">
@@ -1967,7 +1969,7 @@ window.StudyMetrics = (() => {
       const next = !window.StudyUI?.workClock?.isPaperMode?.();
       window.StudyUI?.workClock?.setPaperMode?.(next);
       ev.currentTarget.classList.toggle('active', next);
-      ev.currentTarget.textContent = next ? '📝 Paper / IDE Mode: ON' : '📝 Paper / IDE Mode';
+      ev.currentTarget.innerHTML = paperModeBtnHtml(next);
     });
 
     root.querySelector('#btn-mc-export-telemetry')?.addEventListener('click', async () => {

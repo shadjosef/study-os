@@ -1,18 +1,18 @@
 """Universal & Subgroup Productivity Metrics, FSRS-5 Scheduler, and Correlation Engine."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 import json
 import math
 import os
 from pathlib import Path
 import threading
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from dlpfc import HIGH_DLPFC_DAILY_CAP_MIN, circadian_dlpfc_target, classify_intrinsic_dlpfc
+from tz import oslo_tz
 
-OSLO_TZ = ZoneInfo("Europe/Oslo")
+OSLO_TZ = oslo_tz()
 
 
 def _safe_float(val: Any, default: float = 0.0) -> float:
@@ -35,7 +35,7 @@ def _safe_int(val: Any, default: int = 0) -> int:
         return default
 
 
-def _parse_iso_aware(raw: Any, default_tz: ZoneInfo = OSLO_TZ) -> datetime | None:
+def _parse_iso_aware(raw: Any, default_tz: tzinfo = OSLO_TZ) -> datetime | None:
     if not isinstance(raw, str):
         return None
     cleaned = raw.strip()

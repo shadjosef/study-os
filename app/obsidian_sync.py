@@ -13,9 +13,10 @@ from pathlib import Path
 import re
 from typing import Any
 import urllib.parse
-from zoneinfo import ZoneInfo
 
-OSLO_TZ = ZoneInfo("Europe/Oslo")
+from tz import oslo_tz
+
+OSLO_TZ = oslo_tz()
 
 
 def vault_root(study_os_root: Path, data_dir: Path | None = None) -> Path:

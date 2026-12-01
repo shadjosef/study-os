@@ -20,6 +20,9 @@
       --bg: #f3f5f7;
       --panel: #ffffff;
       --panel-alt: #f6f8fa;
+      --glass-bg: rgba(255, 255, 255, 0.82);
+      --glass-edge: rgba(15, 23, 42, 0.09);
+      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.92);
       --ink: #0f172a;
       --muted: #526071;
       --line: rgba(15, 23, 42, 0.11);
@@ -30,9 +33,12 @@
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #0b100e;
+        --bg: #090d0c;
         --panel: #131a18;
         --panel-alt: #18221f;
+        --glass-bg: rgba(21, 30, 27, 0.84);
+        --glass-edge: rgba(255, 255, 255, 0.11);
+        --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.09);
         --ink: #eef4f2;
         --muted: #9aaea7;
         --line: rgba(255, 255, 255, 0.11);
@@ -44,15 +50,30 @@
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     [hidden] { display: none !important; }
+    .ui-ico {
+      display: inline-block;
+      flex-shrink: 0;
+      pointer-events: none;
+    }
     body {
       margin: 0;
       min-height: 100dvh;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
-      background: var(--bg);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 85% 42% at 50% -14%, rgba(15, 118, 110, 0.09), transparent 68%),
+        radial-gradient(ellipse 50% 35% at 88% 8%, rgba(56, 189, 248, 0.055), transparent 65%);
       color: var(--ink);
       display: flex;
       flex-direction: column;
       padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+    @media (prefers-color-scheme: dark) {
+      body {
+        background-image:
+          radial-gradient(ellipse 80% 38% at 50% -12%, rgba(52, 211, 153, 0.11), transparent 66%),
+          radial-gradient(ellipse 45% 32% at 85% 6%, rgba(45, 160, 220, 0.055), transparent 64%);
+      }
     }
     .wrap {
       width: 100%;
@@ -70,8 +91,11 @@
       gap: 10px;
       padding: 10px 14px;
       border-radius: 999px;
-      background: var(--panel);
-      border: 1px solid var(--line);
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid var(--glass-edge);
+      box-shadow: var(--glass-highlight), 0 4px 16px rgba(15, 23, 21, 0.05);
     }
     .brand {
       display: inline-flex;
@@ -98,21 +122,25 @@
       height: 7px;
       border-radius: 50%;
       background: currentColor;
+      box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent);
     }
     .card {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 20px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid var(--glass-edge);
+      box-shadow: var(--glass-highlight), 0 6px 24px rgba(15, 23, 21, 0.06);
+      border-radius: 22px;
       padding: 16px;
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
     .active-ex {
-      padding: 10px 12px;
-      border-radius: 13px;
-      background: var(--panel-alt);
-      border: 1px solid var(--line);
+      padding: 10px 13px;
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--panel-alt) 82%, transparent);
+      border: 1px solid var(--glass-edge);
       font-size: 13px;
     }
     .active-ex small {
@@ -130,15 +158,15 @@
       line-height: 1.3;
     }
     .drop-zone {
-      border: 2px dashed color-mix(in srgb, var(--accent) 45%, var(--line));
-      background: color-mix(in srgb, var(--accent) 5%, var(--panel));
+      border: 1.5px dashed color-mix(in srgb, var(--accent) 42%, var(--line));
+      background: color-mix(in srgb, var(--accent) 4%, transparent);
       border-radius: 18px;
-      padding: 20px 16px;
+      padding: 18px 15px;
       text-align: center;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 12px;
+      gap: 11px;
       transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
     }
     .drop-zone.is-over {
@@ -148,17 +176,24 @@
     }
     .primary-btn {
       width: 100%;
-      min-height: 54px;
-      border: 0;
-      border-radius: 14px;
+      min-height: 50px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid color-mix(in srgb, var(--accent) 85%, transparent);
+      border-radius: 999px;
       background: var(--accent);
       color: #ffffff;
-      font-size: 16px;
-      font-weight: 700;
-      padding: 12px 18px;
+      font-size: 15.5px;
+      font-weight: 680;
+      padding: 12px 20px;
       cursor: pointer;
       touch-action: manipulation;
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.15s ease, opacity 0.15s ease;
     }
+    .primary-btn:active:not(:disabled) { transform: scale(0.975); }
     @media (prefers-color-scheme: dark) {
       .primary-btn { color: #052019; }
     }
@@ -170,20 +205,29 @@
       gap: 8px;
     }
     .ghost-btn {
-      min-height: 46px;
+      min-height: 44px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      border-radius: 13px;
-      border: 1px solid var(--line);
-      background: var(--panel);
+      gap: 7px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-edge);
+      background: color-mix(in srgb, var(--panel) 84%, transparent);
       color: var(--ink);
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 600;
-      padding: 10px 12px;
+      padding: 10px 14px;
       cursor: pointer;
       touch-action: manipulation;
+      box-shadow: var(--glass-highlight), 0 1px 3px rgba(15, 23, 21, 0.04);
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .ghost-btn:active { transform: scale(0.97); }
+    @media (prefers-color-scheme: dark) {
+      .ghost-btn {
+        background: rgba(255, 255, 255, 0.065);
+        border-color: rgba(255, 255, 255, 0.12);
+      }
     }
     .toggle-row {
       display: flex;
@@ -199,6 +243,10 @@
       accent-color: var(--accent);
     }
     .status-line {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
       font-size: 13.5px;
       font-weight: 600;
       min-height: 20px;
@@ -259,15 +307,18 @@
 
       <div class="drop-zone" id="drop-zone">
         <button type="button" class="primary-btn" id="btn-paste-send">
-          Paste Screenshot &amp; Send
+          <svg class="ui-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+          <span class="btn-lbl">Paste Screenshot &amp; Send</span>
         </button>
         <div class="btn-row">
           <label class="ghost-btn">
-            📷 Photos / Files
+            <svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+            <span>Photos / Files</span>
             <input type="file" id="inp-photo" accept="image/*" hidden>
           </label>
           <label class="ghost-btn">
-            📸 Camera
+            <svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+            <span>Camera</span>
             <input type="file" id="inp-camera" accept="image/*" capture="environment" hidden>
           </label>
         </div>
@@ -348,10 +399,20 @@
       const apiBase = window.StudyPadSnap.getApiBase();
       let busy = false;
 
-      function setStatus(msg, cls = '') {
+      const CHECK_SVG = '<svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+
+      function setStatus(msg, cls = '', withCheck = false) {
         const el = $('status-line');
-        el.textContent = msg;
         el.className = 'status-line' + (cls ? ' ' + cls : '');
+        el.textContent = '';
+        if (withCheck) {
+          el.insertAdjacentHTML('beforeend', CHECK_SVG);
+          const span = document.createElement('span');
+          span.textContent = msg;
+          el.appendChild(span);
+        } else {
+          el.textContent = msg;
+        }
       }
 
       async function postApi(path, body) {
@@ -383,9 +444,11 @@
         if (busy || !blob) return;
         busy = true;
         const btn = $('btn-paste-send');
-        const prevTxt = btn.textContent;
+        const lbl = btn.querySelector('.btn-lbl');
+        const prevTxt = lbl ? lbl.textContent : btn.textContent;
         btn.disabled = true;
-        btn.textContent = 'Cropping & sending…';
+        if (lbl) lbl.textContent = 'Cropping & sending…';
+        else btn.textContent = 'Cropping & sending…';
         setStatus('Auto-cropping & sending to your laptop…');
         try {
           const autoCrop = $('chk-autocrop').checked;
@@ -400,13 +463,14 @@
           $('preview-img').src = processed.dataUrl;
           $('preview-meta').textContent = `Snap #${res.snapSeq} · ${processed.width}×${processed.height} · ${kb} KB${processed.cropped ? ' (auto-cropped)' : ''}`;
           $('preview-box').hidden = false;
-          setStatus(`✓ Sent to laptop (${kb} KB) — attached to active exercise!`, 'ok');
+          setStatus(`Sent to laptop (${kb} KB) — attached to active exercise!`, 'ok', true);
         } catch (err) {
           setStatus(err?.message || 'Could not send image.', 'err');
         } finally {
           busy = false;
           btn.disabled = false;
-          btn.textContent = prevTxt;
+          if (lbl) lbl.textContent = prevTxt;
+          else btn.textContent = prevTxt;
         }
       }
 

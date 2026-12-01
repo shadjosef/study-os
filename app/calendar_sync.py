@@ -14,13 +14,13 @@ import shutil
 import subprocess
 import threading
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from canvas_bridge import resolve_canvas_archive
 from dlpfc import circadian_dlpfc_target, effective_dlpfc_tier
 from timetable_planner import load_custom_schedule, match_course_for_text
+from tz import oslo_tz
 
-OSLO_TZ = ZoneInfo("Europe/Oslo")
+OSLO_TZ = oslo_tz()
 
 COURSE_MATCHERS = [
     {

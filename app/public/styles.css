@@ -913,6 +913,10 @@ html[data-theme="dark"][data-pdf-dark="1"] .pdf-figure img {
   gap: 6px;
 }
 .jump-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   min-width: 34px;
   height: 32px;
   padding: 0 9px;
@@ -925,6 +929,10 @@ html[data-theme="dark"][data-pdf-dark="1"] .pdf-figure img {
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+.jump-flag-ico {
+  color: var(--gold);
+  margin-left: 1px;
 }
 .jump-btn:hover {
   color: var(--ink);
@@ -1970,18 +1978,45 @@ html[data-theme="dark"] .reader-tab-btn.active {
   gap: 4px;
   flex-wrap: wrap;
 }
+.ui-ico {
+  display: inline-block;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--good);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 24%, transparent);
+  flex-shrink: 0;
+}
+
 .mini-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   border: 1px solid var(--line);
   background: var(--panel);
   color: var(--ink);
-  border-radius: 6px;
-  padding: 3px 8px;
+  border-radius: 999px;
+  padding: 4px 10px;
   font-size: 11.5px;
   font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.mini-tool-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 .mini-tool-btn.active {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--line));
   color: var(--accent);
   background: var(--accent-soft);
 }
@@ -6189,13 +6224,76 @@ html[data-theme="dark"] .course-code-pill {
   gap: 6px;
 }
 
+.runner-notice-bits {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.runner-notice-bit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.runner-notice-sep {
+  opacity: 0.5;
+}
+
+.runner-menu-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
 .runner-pill-tool,
 .runner-more-btn {
-  border-radius: 6px;
-  padding: 4px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  border-radius: 999px;
+  padding: 0 11px;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 560;
+  line-height: 1;
   list-style: none;
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 1px 2px rgba(15, 23, 21, 0.035);
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.runner-more-btn {
+  padding: 0 9px;
+  min-width: 32px;
+}
+
+.runner-pill-tool:not(.active-revisit):hover:not(:disabled),
+.runner-more-btn:hover:not(:disabled) {
+  background: var(--panel);
+  border-color: color-mix(in srgb, var(--ink) 16%, var(--line));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 2px 6px rgba(15, 23, 21, 0.06);
+}
+
+.runner-pill-tool:active:not(:disabled),
+.runner-more-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+:where(html[data-theme="dark"]) .runner-pill-tool:not(.active-revisit),
+:where(html[data-theme="dark"]) .runner-more-btn {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+:where(html[data-theme="dark"]) .runner-pill-tool:not(.active-revisit):hover:not(:disabled),
+:where(html[data-theme="dark"]) .runner-more-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.105);
+  border-color: rgba(255, 255, 255, 0.17);
 }
 
 .runner-more-btn::-webkit-details-marker { display: none; }
@@ -8369,6 +8467,9 @@ dialog.playbook-sheet:focus { outline: none; }
   border-top: 1px solid var(--line);
 }
 .exam-countdown-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -13916,14 +14017,14 @@ html[data-theme="dark"] .exp-rel-pill.is-exam-soft {
 /* Zero-Penalty Final Answers Check Tray (Runner) */
 .ans-check-toggle-btn.active {
   background: color-mix(in srgb, var(--accent) 12%, var(--panel));
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
   color: var(--accent);
 }
 .ans-check-tray {
   margin-top: 10px;
   padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border));
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
   background: color-mix(in srgb, var(--accent) 4%, var(--panel));
   display: flex;
   flex-direction: column;
@@ -13974,8 +14075,8 @@ html[data-theme="dark"] .exp-rel-pill.is-exam-soft {
   gap: 7px;
   max-width: 100%;
   padding: 6px 10px;
-  border-radius: 9px;
-  border: 1px solid var(--border);
+  border-radius: 10px;
+  border: 1px solid var(--line);
   background: var(--panel);
   color: var(--ink);
   font-size: 13px;
@@ -13989,10 +14090,10 @@ html[data-theme="dark"] .exp-rel-pill.is-exam-soft {
 }
 .ans-chip.is-revealed {
   background: color-mix(in srgb, var(--accent) 9%, var(--panel));
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
 }
 .ans-chip.is-revealed.is-auto {
-  border-color: color-mix(in srgb, #d4a02c 55%, var(--border));
+  border-color: color-mix(in srgb, #d4a02c 55%, var(--line));
 }
 .ans-chip-lbl {
   font-weight: 700;
@@ -15920,6 +16021,9 @@ html[data-theme="dark"] .prov-badge.exam-type-ai { color: #c4b5fd; }
   border: 1px solid var(--line);
 }
 .exam-grade-medal b {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-weight: 800;
   letter-spacing: 0.01em;
 }
@@ -16340,6 +16444,12 @@ html[data-theme="dark"] .exam-hint-chip.is-info { color: #60a5fa; }
   font-size: 20px;
   font-weight: 850;
   border: 1px solid var(--line);
+}
+.exam-medal-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
 }
 .exam-result-medal.grade-a { background: linear-gradient(135deg, #10b981, #eab308); color: #fff; border-color: transparent; box-shadow: 0 6px 18px -6px rgba(234, 179, 8, 0.55); }
 .exam-result-medal.grade-b { background: #0d9488; color: #fff; border-color: transparent; }
@@ -16854,15 +16964,15 @@ html[data-theme="dark"] .exam-hint-chip.is-info { color: #60a5fa; }
 .draft-foot-right {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 7px;
 }
 .draft-img-add-btn {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 11.5px;
-  padding: 3px 8px;
+  justify-content: center;
+  gap: 6px;
 }
 .draft-images-strip {
   display: flex;
@@ -18093,9 +18203,14 @@ button, a, [role="button"], select, input {
   }
   .pdf-inline-jump-pill,
   .acct-paper-actions .mini-tool-btn,
+  .draft-foot-right .mini-tool-btn,
+  .ipad-pair-btn,
+  .auto-check-pill,
+  .pad-snap-btn,
+  .draft-img-add-btn,
   .paste-draft-btn {
     min-height: 36px;
-    padding: 5px 10px !important;
+    padding: 0 13px;
   }
   .wf-check-btn {
     padding: 6px 12px !important;
@@ -18195,50 +18310,164 @@ dialog.ios-settings-dialog {
   font-weight: 700;
 }
 .acct-paper-card {
-  padding: 13px 15px;
-  border-radius: 13px;
-  border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--accent) 4%, var(--panel));
+  padding: 15px 16px;
+  border-radius: 18px;
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  box-shadow: var(--glass-highlight), 0 4px 18px rgba(15, 23, 21, 0.045);
   margin-bottom: 10px;
+}
+html[data-theme="dark"] .acct-paper-card {
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: var(--glass-highlight), 0 6px 22px rgba(0, 0, 0, 0.3);
 }
 .acct-paper-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.acct-paper-head > strong {
+  min-width: 0;
+  flex: 1 1 180px;
+  font-size: 14.5px;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+.acct-paper-head .badge {
+  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 100%;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel-alt) 82%, transparent);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  color: var(--muted);
+}
+html[data-theme="dark"] .acct-paper-head .badge {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 .acct-paper-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
+  gap: 7px;
+  margin-top: 12px;
+}
+.acct-paper-actions .mini-tool-btn,
+.draft-foot-right .mini-tool-btn,
+.ipad-pair-btn,
+.auto-check-pill,
+.pad-snap-btn,
+.draft-img-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 560;
+  line-height: 1;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  border: 1px solid var(--glass-edge);
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 1px 2px rgba(15, 23, 21, 0.04);
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease, transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.acct-paper-actions .mini-tool-btn:hover:not(:disabled),
+.draft-foot-right .mini-tool-btn:hover:not(:disabled),
+.ipad-pair-btn:hover:not(:disabled),
+.auto-check-pill:hover:not(:disabled),
+.draft-img-add-btn:hover:not(:disabled) {
+  background: var(--panel);
+  border-color: color-mix(in srgb, var(--ink) 16%, var(--line));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 3px 8px rgba(15, 23, 21, 0.065);
+  transform: translateY(-0.5px);
+}
+.acct-paper-actions .mini-tool-btn:active:not(:disabled),
+.draft-foot-right .mini-tool-btn:active:not(:disabled),
+.ipad-pair-btn:active:not(:disabled),
+.auto-check-pill:active:not(:disabled),
+.pad-snap-btn:active:not(:disabled),
+.draft-img-add-btn:active:not(:disabled),
+.phone-snap-cta:active:not(:disabled) {
+  transform: scale(0.97);
+}
+html[data-theme="dark"] .acct-paper-actions .mini-tool-btn,
+html[data-theme="dark"] .draft-foot-right .mini-tool-btn,
+html[data-theme="dark"] .ipad-pair-btn,
+html[data-theme="dark"] .auto-check-pill,
+html[data-theme="dark"] .draft-img-add-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+html[data-theme="dark"] .acct-paper-actions .mini-tool-btn:hover:not(:disabled),
+html[data-theme="dark"] .draft-foot-right .mini-tool-btn:hover:not(:disabled),
+html[data-theme="dark"] .ipad-pair-btn:hover:not(:disabled),
+html[data-theme="dark"] .auto-check-pill:hover:not(:disabled),
+html[data-theme="dark"] .draft-img-add-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 3px 10px rgba(0, 0, 0, 0.3);
+}
+.ipad-pair-stop-btn {
+  min-width: 32px;
+  padding: 0 8px !important;
+  color: var(--muted) !important;
+}
+.ipad-pair-stop-btn:hover:not(:disabled) {
+  color: var(--ink) !important;
 }
 .pad-snap-btn {
   background: var(--accent-soft) !important;
   color: var(--accent) !important;
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--line)) !important;
-  font-weight: 700 !important;
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--line)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 1px 3px color-mix(in srgb, var(--accent) 12%, transparent) !important;
+  font-weight: 620 !important;
 }
 .pad-snap-btn:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 18%, var(--panel)) !important;
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--line)) !important;
+  transform: translateY(-0.5px);
 }
 .ipad-pair-btn.is-live {
-  background: color-mix(in srgb, var(--good) 14%, var(--panel)) !important;
+  background: var(--good-soft) !important;
   color: var(--good) !important;
-  border-color: color-mix(in srgb, var(--good) 45%, var(--line)) !important;
-  font-weight: 700 !important;
+  border-color: color-mix(in srgb, var(--good) 42%, var(--line)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 1px 3px color-mix(in srgb, var(--good) 14%, transparent) !important;
+  font-weight: 620 !important;
+}
+.ipad-pair-btn.is-live:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--good) 18%, var(--panel)) !important;
+  border-color: color-mix(in srgb, var(--good) 54%, var(--line)) !important;
 }
 .ipad-pair-box {
-  margin-top: 10px;
-  padding: 12px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--panel);
+  margin-top: 12px;
+  padding: 13px;
+  border-radius: 14px;
+  border: 1px solid var(--glass-edge);
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  box-shadow: var(--glass-highlight), 0 2px 10px rgba(15, 23, 21, 0.04);
   display: flex;
   align-items: center;
   gap: 14px;
   flex-wrap: wrap;
+}
+html[data-theme="dark"] .ipad-pair-box {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 .ipad-pair-qr {
   flex: 0 0 auto;
@@ -18254,21 +18483,25 @@ dialog.ios-settings-dialog {
   cursor: pointer;
 }
 .auto-check-pill.is-on {
-  background: color-mix(in srgb, var(--accent) 13%, var(--panel)) !important;
+  background: var(--accent-soft) !important;
   color: var(--accent) !important;
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--line)) !important;
-  font-weight: 700 !important;
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 1px 3px color-mix(in srgb, var(--accent) 12%, transparent) !important;
+  font-weight: 620 !important;
+}
+.auto-check-pill.is-on:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 18%, var(--panel)) !important;
 }
 .phone-snap-cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 44px;
-  padding: 9px 15px;
-  font-size: 13.5px;
-  font-weight: 700;
-  border-radius: 12px;
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 650;
+  border-radius: 999px;
   cursor: pointer;
 }
 .ipad-pair-copy {
@@ -18283,14 +18516,57 @@ dialog.ios-settings-dialog {
   flex-wrap: wrap;
 }
 .acct-scratch-details {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 .acct-scratch-details > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px 5px 7px;
+  border-radius: 999px;
   cursor: pointer;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 560;
   color: var(--muted);
   user-select: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.acct-scratch-details > summary::-webkit-details-marker {
+  display: none;
+}
+.acct-scratch-details > summary::marker {
+  content: '';
+}
+.acct-scratch-details > summary:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--panel-alt) 80%, transparent);
+}
+.acct-scratch-chevron {
+  color: var(--muted);
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.15s ease;
+}
+.acct-scratch-details[open] > summary .acct-scratch-chevron {
+  transform: rotate(90deg);
+  color: var(--accent);
+}
+@media (any-pointer: coarse), (max-width: 820px) {
+  .acct-paper-actions .mini-tool-btn,
+  .draft-foot-right .mini-tool-btn,
+  .ipad-pair-btn,
+  .auto-check-pill,
+  .pad-snap-btn,
+  .draft-img-add-btn {
+    min-height: 36px;
+    padding: 0 13px;
+  }
+  .ipad-pair-stop-btn {
+    min-width: 36px;
+  }
+  .phone-snap-cta {
+    min-height: 44px;
+    padding: 0 18px;
+  }
 }
 
 .lb-elo-pill.is-rated {
@@ -19056,38 +19332,57 @@ dialog.exam-recall-dialog {
 /* Tablet Snap -> Adamlite 1-Tap Check Pill */
 .draft-img-ai-btn {
   align-self: center;
-  background: color-mix(in srgb, var(--accent) 11%, var(--panel));
-  border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+  min-height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
   color: var(--accent);
-  font-weight: 600;
-  padding: 6px 11px;
+  font-weight: 620;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
-.draft-img-ai-btn:hover {
+.draft-img-ai-btn:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 18%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
 }
 
 /* Runner Provenance & Exam Priority Pills */
 .runner-prov-pill {
-  font-size: 10.5px;
-  padding: 2px 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  padding: 3px 9px;
+  border-radius: 999px;
   flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+html[data-theme="dark"] .runner-prov-pill {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 .runner-priority-pill {
   display: inline-flex;
   align-items: center;
-  font-size: 10.5px;
+  gap: 4px;
+  font-size: 11px;
   font-weight: 650;
-  padding: 2px 7px;
+  line-height: 1.25;
+  padding: 3px 9px;
   border-radius: 999px;
-  background: color-mix(in srgb, #d97706 13%, var(--panel));
+  background: color-mix(in srgb, #d97706 12%, var(--glass-bg-strong));
   color: #b45309;
-  border: 1px solid color-mix(in srgb, #d97706 32%, transparent);
+  border: 1px solid color-mix(in srgb, #d97706 30%, var(--glass-edge));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
   white-space: nowrap;
   flex-shrink: 0;
 }
 :root[data-theme="dark"] .runner-priority-pill {
   color: #fbbf24;
   background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 /* Touch Numeric Keyboard Helpers (± and . for Norwegian iOS decimal keyboards) */

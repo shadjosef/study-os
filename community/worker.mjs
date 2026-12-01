@@ -479,7 +479,7 @@ export default {
     if (path.startsWith('/pad/')) {
       return handlePadRelay({ path, request, db, now: Date.now(), data, digest, equalProof, reply });
     }
-    if (path === '/courses' && request.method === 'GET') return handleCourses({ path, request, db, reply });
+    if (path === '/courses' && request.method === 'GET') return handleCourses({ path, request, url, db, reply });
     if ((path === '/reference-sheets' || path.startsWith('/reference-sheets/') || path === '/contributions/approved') && request.method === 'GET') {
       return handlePublicReferenceSheets({ path, request, db, reply });
     }
@@ -663,7 +663,7 @@ export default {
     if (path === '/schedule/timeedit-feed' && request.method === 'GET') return getTimeEditFeed(db, me.id, reply);
     const isAdmin = isAdminMember(env, me, tokenHash);
     if (path === '/courses/sync' || path === '/courses/propose' || path === '/admin/courses') {
-      return handleCourses({ path, request, db, data, me, isAdmin, now, reply });
+      return handleCourses({ path, request, url, db, data, me, isAdmin, now, reply });
     }
     if (path === '/auth/redeem-code' && request.method === 'POST') {
       const check = await verifyInviteCodeOnly(db, data.proof, data.proofUpper || '', now);

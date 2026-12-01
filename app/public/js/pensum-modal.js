@@ -75,6 +75,18 @@ window.StudyPensumModal = (() => {
       .replace(/'/g, '&#39;');
   }
 
+  const FALLBACK_SVGS = {
+    alert: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    check: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+  };
+
+  function uiIco(name, opts) {
+    if (window.StudyUI && typeof window.StudyUI.icon === 'function') {
+      return window.StudyUI.icon(name, opts);
+    }
+    return Object.hasOwn(FALLBACK_SVGS, name) ? FALLBACK_SVGS[name] : '';
+  }
+
   function isSafeHttpsUrl(raw) {
     if (typeof raw !== 'string') return false;
     const trimmed = raw.trim();
@@ -622,7 +634,7 @@ window.StudyPensumModal = (() => {
         ? `<div class="pm-diff-sub">${esc(diff.summary)}</div>`
         : '';
       slot.innerHTML = `<div class="pm-diff-banner is-unchanged" role="status">
-        <div class="pm-diff-title">✓ Same required books as ${esc(prevLabel)} — safe to buy used!</div>
+        <div class="pm-diff-title" style="display:inline-flex;align-items:center;gap:6px">${uiIco('check', { size: 14 })}<span>Same required books as ${esc(prevLabel)} — safe to buy used!</span></div>
         ${extra}
       </div>`;
       return;
@@ -647,7 +659,7 @@ window.StudyPensumModal = (() => {
       : '';
 
     slot.innerHTML = `<div class="pm-diff-banner is-updated" role="status">
-      <div class="pm-diff-title">⚠ Curriculum changed since ${esc(prevLabel)}</div>
+      <div class="pm-diff-title" style="display:inline-flex;align-items:center;gap:6px">${uiIco('alert', { size: 14 })}<span>Curriculum changed since ${esc(prevLabel)}</span></div>
       ${diff.summary ? `<div class="pm-diff-sub">${esc(diff.summary)}</div>` : '<div class="pm-diff-sub">Check edition &amp; ISBN carefully before buying a used copy.</div>'}
       ${chipsHtml}
     </div>`;

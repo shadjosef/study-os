@@ -6,85 +6,122 @@
 <style>
   :root {
     color-scheme: light dark;
-    font: 13.5px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-    --bg: #f5f7f8;
-    --card: #ffffff;
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+    --bg: #eff4f2;
+    --bg-grad: radial-gradient(120% 90% at 0% 0%, rgba(16, 185, 129, 0.14), transparent 55%), radial-gradient(110% 80% at 100% 100%, rgba(15, 118, 110, 0.10), transparent 60%);
+    --card: rgba(255, 255, 255, 0.80);
+    --card-solid: #ffffff;
+    --chip-bg: rgba(255, 255, 255, 0.72);
+    --inset-bg: rgba(15, 23, 42, 0.04);
     --ink: #0f172a;
     --muted: #64748b;
-    --line: rgba(15, 23, 42, 0.10);
+    --line: rgba(15, 23, 42, 0.09);
+    --highlight: rgba(255, 255, 255, 0.85);
+    --shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.05);
     --accent: #0f766e;
+    --accent-bright: #10b981;
     --good: #15803d;
     --bad: #be123c;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0f1419;
-      --card: #171f27;
+      --bg: #0b1115;
+      --bg-grad: radial-gradient(120% 90% at 0% 0%, rgba(16, 185, 129, 0.16), transparent 55%), radial-gradient(110% 80% at 100% 100%, rgba(15, 118, 110, 0.14), transparent 60%);
+      --card: rgba(22, 31, 39, 0.78);
+      --card-solid: #161f27;
+      --chip-bg: rgba(25, 36, 45, 0.72);
+      --inset-bg: rgba(255, 255, 255, 0.05);
       --ink: #f1f5f9;
       --muted: #94a3b8;
-      --line: rgba(255, 255, 255, 0.11);
+      --line: rgba(255, 255, 255, 0.10);
+      --highlight: rgba(255, 255, 255, 0.09);
+      --shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.55), 0 1px 2px rgba(0, 0, 0, 0.35);
       --accent: #10b981;
+      --accent-bright: #34d399;
       --good: #34d399;
       --bad: #fb7185;
     }
   }
   * { box-sizing: border-box; }
   body {
-    width: 344px;
+    width: 350px;
     margin: 0;
     padding: 14px;
-    background: var(--bg);
+    background-color: var(--bg);
+    background-image: var(--bg-grad);
     color: var(--ink);
+    -webkit-font-smoothing: antialiased;
   }
   .head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
   .brand {
     display: flex;
     align-items: center;
     gap: 8px;
   }
-  .dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--accent);
+  .brand-mark {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    display: block;
+    box-shadow: 0 2px 6px rgba(15, 118, 110, 0.28);
   }
   h1 {
-    font-size: 15px;
+    font-size: 14.5px;
+    font-weight: 700;
     margin: 0;
     letter-spacing: -0.02em;
   }
   .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     font-size: 11px;
     font-weight: 600;
-    padding: 3px 8px;
+    padding: 4px 9px;
     border-radius: 999px;
     background: var(--card);
     border: 1px solid var(--line);
+    box-shadow: inset 0 1px 0 var(--highlight);
     color: var(--muted);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
   }
   .pill.live {
     color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+    background: color-mix(in srgb, var(--accent) 10%, var(--card));
+  }
+  .live-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent-bright);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-bright) 24%, transparent);
+    flex-shrink: 0;
   }
   .card {
     background: var(--card);
     border: 1px solid var(--line);
-    border-radius: 16px;
-    padding: 12px;
+    border-radius: 18px;
+    padding: 13px;
     margin-bottom: 10px;
+    box-shadow: var(--shadow), inset 0 1px 0 var(--highlight);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
   }
   p { margin: 0; line-height: 1.45; }
-  .muted { color: var(--muted); font-size: 12px; }
+  .muted { color: var(--muted); font-size: 11.5px; }
   .tabs-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
+    gap: 7px;
     margin-bottom: 10px;
   }
   .tabs-grid.four-up {
@@ -94,53 +131,87 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 2px;
+    gap: 3px;
     text-decoration: none;
-    padding: 8px 9px;
-    border-radius: 12px;
+    padding: 9px 10px;
+    border-radius: 14px;
     border: 1px solid var(--line);
-    background: var(--card);
+    background: var(--chip-bg);
+    box-shadow: inset 0 1px 0 var(--highlight), 0 2px 8px -6px rgba(15, 23, 42, 0.18);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     color: var(--ink);
     font-size: 12px;
     font-weight: 600;
+    transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+  }
+  .tab-chip:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+    transform: translateY(-1px);
   }
   .tab-chip.detected {
     border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
-    background: color-mix(in srgb, var(--accent) 9%, var(--card));
+    background: color-mix(in srgb, var(--accent) 11%, var(--card));
   }
   .tab-chip-sub {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     font-size: 10.5px;
     font-weight: 500;
     color: var(--muted);
+    line-height: 1.25;
   }
   .tab-chip.detected .tab-chip-sub {
     color: var(--accent);
-    font-weight: 650;
+    font-weight: 600;
+  }
+  .inline-ico {
+    width: 11px;
+    height: 11px;
+    flex-shrink: 0;
+    display: inline-block;
   }
   .results-list {
-    margin: 8px 0 0;
+    margin: 9px 0 0;
     padding: 0;
     list-style: none;
     display: grid;
-    gap: 5px;
+    gap: 6px;
     font-size: 12px;
   }
   .results-list li {
-    padding: 6px 8px;
-    border-radius: 10px;
-    background: var(--bg);
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    padding: 7px 9px;
+    border-radius: 12px;
+    background: var(--inset-bg);
     border: 1px solid var(--line);
     line-height: 1.4;
   }
-  .results-list li.ok { border-color: color-mix(in srgb, var(--good) 40%, var(--line)); }
-  .results-list li.err { border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); color: var(--bad); }
+  .results-list li.ok {
+    border-color: color-mix(in srgb, var(--good) 38%, var(--line));
+  }
+  .results-list li.err {
+    border-color: color-mix(in srgb, var(--bad) 40%, var(--line));
+    color: var(--bad);
+  }
+  .res-ico {
+    width: 14px;
+    height: 14px;
+    margin-top: 1px;
+    flex-shrink: 0;
+  }
+  .results-list li.ok .res-ico { color: var(--good); }
+  .results-list li.err .res-ico { color: var(--bad); }
   label.field { display: grid; gap: 5px; font-weight: 600; font-size: 12.5px; }
   input[type="text"] {
     width: 100%;
     padding: 9px 11px;
     border-radius: 12px;
     border: 1px solid var(--line);
-    background: var(--bg);
+    background: var(--inset-bg);
     color: var(--ink);
     font: 600 14px ui-monospace, SFMono-Regular, monospace;
     letter-spacing: 0.08em;
@@ -149,44 +220,61 @@
   .check-row {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
+    gap: 9px;
     margin-top: 10px;
     padding-top: 10px;
     border-top: 1px solid var(--line);
     font-size: 12px;
     cursor: pointer;
   }
-  .check-row input { margin-top: 2px; }
+  .check-row input {
+    margin-top: 2px;
+    accent-color: var(--accent);
+  }
   .btn {
     width: 100%;
-    padding: 9px 12px;
+    padding: 10px 14px;
     border-radius: 999px;
     border: 1px solid transparent;
-    font: 600 13.5px inherit;
+    font: 600 13px inherit;
     cursor: pointer;
-    margin-top: 10px;
+    margin-top: 11px;
+    transition: opacity 120ms ease, transform 120ms ease, box-shadow 140ms ease;
   }
   .btn-primary {
-    background: var(--accent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent-bright) 32%, var(--accent)), var(--accent));
     color: #fff;
+    box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 75%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+  .btn-primary:hover:not(:disabled) {
+    transform: translateY(-0.5px);
   }
   a.btn {
     display: block;
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 600;
     text-align: center;
     text-decoration: none;
   }
-  .btn:disabled { opacity: 0.5; cursor: wait; }
+  .btn:disabled { opacity: 0.55; cursor: wait; }
+  details summary {
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
   .foot {
     display: flex;
     align-items: center;
     justify-content: space-between;
     font-size: 12px;
     color: var(--muted);
-    margin-top: 4px;
+    padding: 2px 4px 0;
   }
   .foot a, .foot button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     color: var(--accent);
     background: none;
     border: none;
@@ -200,7 +288,7 @@
 <body>
   <div class="head">
     <div class="brand">
-      <span class="dot"></span>
+      <img class="brand-mark" src="icons/icon-32.png" width="22" height="22" alt="">
       <h1>Study-OS Sync</h1>
     </div>
     <span class="pill" id="site-pill">Checking…</span>
@@ -209,19 +297,19 @@
   <div class="tabs-grid" id="tabs-grid">
     <a class="tab-chip" id="chip-canvas" href="https://canvas.bi.no/" target="_blank" rel="noopener">
       <span class="tab-chip-title">Canvas LMS</span>
-      <span class="tab-chip-sub">Open tab ↗</span>
+      <span class="tab-chip-sub">Open tab</span>
     </a>
     <a class="tab-chip" id="chip-portal" href="https://portal.bi.no/" target="_blank" rel="noopener" hidden>
       <span class="tab-chip-title">BI Portal</span>
-      <span class="tab-chip-sub">Open tab ↗</span>
+      <span class="tab-chip-sub">Open tab</span>
     </a>
     <a class="tab-chip" id="chip-timeedit" href="https://cloud.timeedit.net/" target="_blank" rel="noopener">
       <span class="tab-chip-title">Timetable</span>
-      <span class="tab-chip-sub">Open tab ↗</span>
+      <span class="tab-chip-sub">Open tab</span>
     </a>
     <a class="tab-chip" id="chip-ed" href="https://eu.edstem.org/" target="_blank" rel="noopener">
       <span class="tab-chip-title">Ed</span>
-      <span class="tab-chip-sub">Open tab ↗</span>
+      <span class="tab-chip-sub">Open tab</span>
     </a>
   </div>
 
@@ -254,7 +342,7 @@
       <input type="checkbox" id="share-public" checked>
       <span>
         <b>Share course catalog to Community</b><br>
-        <span class="muted">Merges course codes &amp; module titles without duplicating. Deadlines &amp; TimeEdit stay private.</span>
+        <span class="muted">Merges course codes, module titles &amp; official exam links without duplicating. Deadlines &amp; timetables stay private.</span>
       </span>
     </label>
 
@@ -270,7 +358,13 @@
   </div>
 
   <div class="foot">
-    <a href="https://studyos.no/" target="_blank" rel="noopener">Open studyos.no ↗</a>
+    <a href="https://studyos.no/" target="_blank" rel="noopener">
+      <span>Open studyos.no</span>
+      <svg class="inline-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 11L11 5"></path>
+        <path d="M6 5h5v5"></path>
+      </svg>
+    </a>
     <button type="button" id="disconnect-btn" hidden>Disconnect</button>
   </div>
   <script src="popup.js"></script>

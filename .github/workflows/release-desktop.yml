@@ -34,16 +34,16 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Verify Python bytecode and desktop tracker tests
+      - name: Verify Python bytecode, Linux launcher & desktop tracker tests
         run: |
+          bash -n OPEN_STUDY_OS.sh
           python3 -Werror -m py_compile app/*.py tests/python/test_desktop_tracker.py
           python3 -m unittest discover -s tests/python -p "test_desktop_tracker.py" -v
 
-      - name: Build deterministic copyright-safe macOS & Windows Desktop archives
+      - name: Build deterministic copyright-safe macOS, Windows & Linux Desktop archives
         run: |
           python3 - <<'PY'
           import hashlib
-          import os
           from pathlib import Path
           import stat
           from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -52,15 +52,11 @@ jobs:
           OUT = ROOT / "release-dist"
           OUT.mkdir(parents=True, exist_ok=True)
 
-          # Private/web-deploy/copyright-risk builders strictly excluded from desktop packages
-          EXCLUDED_TOOLS = {
-              "build_member_library.py",
-              "build_public_site.py",
-              "geo_markdown.py",
-              "seo_audit.py",
-              "seo_pages.py",
-              "smoke_test_e2e.mjs",
-              "offline-worker.js",
+          # Explicit allowlist for tools/ so internal scraping, curation, SEO, and web-deploy scripts never leak
+          ALLOWED_TOOLS = {
+              "cli.py",
+              "study_os_mcp.py",
+              "study-os-vscode",
           }
           EXCLUDED_DIRS = {".git", "__pycache__", "data", "community", "pdfcraft", ".pytest_cache"}
           EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".DS_Store"}
@@ -75,11 +71,9 @@ jobs:
                   return True
               if rel_path.name == ".DS_Store" or rel_path.suffix in EXCLUDED_SUFFIXES:
                   return True
-              if parts[0] == "tools" and len(parts) == 2 and parts[1] in EXCLUDED_TOOLS:
+              if parts[0] == "tools" and (len(parts) < 2 or parts[1] not in ALLOWED_TOOLS):
                   return True
               if parts[0] == "site-pack" and len(parts) == 2 and parts[1] not in ("community.json", "static-data"):
-                  return True
-              if platform_kind == "windows" and parts[0] == "tools" and rel_path.suffix == ".swift":
                   return True
               return False
 
@@ -99,7 +93,7 @@ jobs:
                           raise FileNotFoundError(f"Required release asset missing: {item_name}")
                       if src_root.is_file():
                           rel = src_root.relative_to(ROOT)
-                          is_exec = bool(src_root.stat().st_mode & 0o111) or rel.suffix == ".command"
+                          is_exec = bool(src_root.stat().st_mode & 0o111) or rel.suffix in (".command", ".sh")
                           add_entry(zf, src_root, f"{top_folder}/{rel.as_posix()}", executable=is_exec)
                           continue
                       for path in sorted(src_root.rglob("*")):
@@ -109,14 +103,12 @@ jobs:
                           if should_skip(rel, platform_kind=platform_kind):
                               continue
                           is_exec = bool(path.stat().st_mode & 0o111) or rel.as_posix().endswith(
-                              ("Study OS.app/Contents/MacOS/StudyOS", ".command")
+                              ("Study OS.app/Contents/MacOS/StudyOS", ".command", ".sh")
                           )
                           add_entry(zf, path, f"{top_folder}/{rel.as_posix()}", executable=is_exec)
               return target
 
-          mac_items = [
-              "Study OS.app",
-              "OPEN_STUDY_OS.command",
+          shared_items = [
               "app",
               "site-pack/static-data",
               "site-pack/community.json",
@@ -127,42 +119,50 @@ jobs:
               "SECURITY.md",
               "README.md",
           ]
-          win_items = [
-              "OPEN_STUDY_OS.cmd",
-              "app",
-              "site-pack/static-data",
-              "site-pack/community.json",
-              "tools",
-              "examples",
-              "docs",
-              "LICENSE",
-              "SECURITY.md",
-              "README.md",
-          ]
+          mac_items = ["Study OS.app", "OPEN_STUDY_OS.command", *shared_items]
+          win_items = ["OPEN_STUDY_OS.cmd", *shared_items]
+          linux_items = ["OPEN_STUDY_OS.sh", *shared_items]
 
           mac_zip = build_archive("Study-OS-Desktop-macOS.zip", "Study-OS-Desktop", mac_items, platform_kind="macos")
           win_zip = build_archive("Study-OS-Desktop-Windows.zip", "Study-OS-Desktop", win_items, platform_kind="windows")
+          linux_zip = build_archive("Study-OS-Desktop-Linux.zip", "Study-OS-Desktop", linux_items, platform_kind="linux")
 
-          # Safety audit: guarantee zero personal data/, private builders, or bytecode leaked into archives
-          for zpath in (mac_zip, win_zip):
+          # Safety audit: guarantee zero personal data/, disallowed tools/, private builders, or bytecode leaked into archives
+          for zpath in (mac_zip, win_zip, linux_zip):
               with ZipFile(zpath) as zf:
                   names = zf.namelist()
                   assert names, f"Archive {zpath.name} is empty"
                   for n in names:
                       assert "/data/" not in f"/{n}", f"Forbidden data/ entry in {zpath.name}: {n}"
-                      assert not n.endswith("build_member_library.py"), f"Forbidden private builder in {zpath.name}: {n}"
                       assert not n.endswith("member-archive.json"), f"Forbidden member-archive.json in {zpath.name}: {n}"
                       assert "__pycache__" not in n and not n.endswith(".pyc"), f"Bytecode leaked into {zpath.name}: {n}"
+                      parts = Path(n).parts
+                      if len(parts) >= 3 and parts[1] == "tools":
+                          assert parts[2] in ALLOWED_TOOLS, f"Disallowed tools/ entry in {zpath.name}: {n}"
+                  assert any(n.endswith("/app/tz.py") for n in names), f"Missing tz.py in {zpath.name}"
                   assert any(n.endswith("/app/desktop_tracker.py") for n in names), f"Missing desktop_tracker.py in {zpath.name}"
+                  assert any(n.endswith("/tools/cli.py") for n in names), f"Missing tools/cli.py in {zpath.name}"
+                  assert any(n.endswith("/tools/study_os_mcp.py") for n in names), f"Missing tools/study_os_mcp.py in {zpath.name}"
                   assert any(n.endswith("/site-pack/static-data/courses/acct-2527.json") for n in names), f"Missing bundled public courses in {zpath.name}"
                   if zpath == mac_zip:
                       assert any(n.endswith("/Study OS.app/Contents/Resources/StudyOS.icns") for n in names), "Missing Retina StudyOS.icns in macOS bundle"
+                      assert any(n.endswith("/OPEN_STUDY_OS.command") for n in names), "Missing OPEN_STUDY_OS.command in macOS bundle"
+                      assert not any(n.endswith(("/OPEN_STUDY_OS.cmd", "/OPEN_STUDY_OS.sh")) for n in names), "Non-macOS launcher leaked into macOS bundle"
+                  elif zpath == win_zip:
+                      assert any(n.endswith("/OPEN_STUDY_OS.cmd") for n in names), "Missing OPEN_STUDY_OS.cmd in Windows bundle"
+                      assert not any("Study OS.app" in n or n.endswith(("/OPEN_STUDY_OS.command", "/OPEN_STUDY_OS.sh")) for n in names), "Non-Windows launcher leaked into Windows bundle"
+                  elif zpath == linux_zip:
+                      assert any(n.endswith("/OPEN_STUDY_OS.sh") for n in names), "Missing OPEN_STUDY_OS.sh in Linux bundle"
+                      sh_info = zf.getinfo("Study-OS-Desktop/OPEN_STUDY_OS.sh")
+                      assert bool((sh_info.external_attr >> 16) & 0o111), "OPEN_STUDY_OS.sh is missing executable mode bits"
+                      assert not any("Study OS.app" in n or n.endswith(("/OPEN_STUDY_OS.command", "/OPEN_STUDY_OS.cmd")) for n in names), "Non-Linux launcher leaked into Linux bundle"
 
-          # Generate verifiable SHA256SUMS.txt covering the exact uploaded release archives
+          # Generate verifiable SHA256SUMS.txt covering all 3 uploaded release archives
           checksum_lines = []
           for label, file_path in [
               ("Study-OS-Desktop-macOS.zip", mac_zip),
               ("Study-OS-Desktop-Windows.zip", win_zip),
+              ("Study-OS-Desktop-Linux.zip", linux_zip),
           ]:
               digest = hashlib.sha256(file_path.read_bytes()).hexdigest()
               checksum_lines.append(f"{digest}  {label}")
@@ -182,6 +182,7 @@ jobs:
           path: |
             release-dist/Study-OS-Desktop-macOS.zip
             release-dist/Study-OS-Desktop-Windows.zip
+            release-dist/Study-OS-Desktop-Linux.zip
             release-dist/SHA256SUMS.txt
           retention-days: 30
 
@@ -191,6 +192,7 @@ jobs:
           subject-path: |
             release-dist/Study-OS-Desktop-macOS.zip
             release-dist/Study-OS-Desktop-Windows.zip
+            release-dist/Study-OS-Desktop-Linux.zip
             release-dist/SHA256SUMS.txt
 
       - name: Publish GitHub Release assets on version tag
@@ -203,12 +205,14 @@ jobs:
             gh release upload "$RELEASE_TAG" \
               release-dist/Study-OS-Desktop-macOS.zip \
               release-dist/Study-OS-Desktop-Windows.zip \
+              release-dist/Study-OS-Desktop-Linux.zip \
               release-dist/SHA256SUMS.txt \
               --clobber
           else
             gh release create "$RELEASE_TAG" \
               release-dist/Study-OS-Desktop-macOS.zip \
               release-dist/Study-OS-Desktop-Windows.zip \
+              release-dist/Study-OS-Desktop-Linux.zip \
               release-dist/SHA256SUMS.txt \
               --title "Study-OS Desktop $RELEASE_TAG" \
               --generate-notes

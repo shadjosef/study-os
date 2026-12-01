@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — Study-OS Sync
 
-> Last Updated: 2026-12-01 (v1.7.3 · Live on Chrome Web Store: `fmicoggjnplakkankhdjfdebbclohmih`)
+> Last Updated: 2026-12-01 (v1.7.7 · Live on Chrome Web Store: `fmicoggjnplakkankhdjfdebbclohmih`)
 
 ## Store Listing
 
@@ -8,21 +8,22 @@
 Study-OS Sync
 
 **Short Description** [REQUIRED]
-One-click & auto-sync for university Canvas LMS courses, TimeEdit/TP timetables, Ed Discussion & opt-in local focus stats.
+One-click & auto-sync for Canvas LMS, BI Portal, TimeEdit/TP timetables, Ed Discussion & opt-in local focus stats.
 
 **Detailed Description** [REQUIRED]
-Study-OS Sync connects your signed-in university Canvas LMS, TimeEdit or TP class timetable, and Ed Discussion tabs directly to your Study-OS dashboard in one click.
+Study-OS Sync connects your signed-in university Canvas LMS (across all 21 Norwegian universities & colleges plus any Instructure Canvas school), BI Portal, TimeEdit or TP class timetable, and Ed Discussion tabs directly to your Study-OS dashboard in one click.
 
 Key Features
-One-click sync across Norwegian universities and any Instructure Canvas school, TimeEdit and Norwegian TP timetables, and Ed Discussion.
-Automatic background refreshes whenever you open your signed-in school tabs (Canvas and Ed every 12 hours, timetables every 3 days), with a one-click toggle to pause auto-sync anytime.
+One-click sync across all 21 Norwegian universities and colleges (BI, NTNU, UiO, UiB, UiA, NHH, OsloMet, UiT, NMBU, UiS, USN, HVL, Kristiania, Nord, INN, HiØ, MF, VID, AHO, NIH, KHiO) and any Instructure Canvas school, plus BI Portal, TimeEdit and Norwegian TP timetables, and Ed Discussion.
+Automatic background refreshes whenever you open your signed-in school tabs (Canvas, BI Portal, and Ed every 12 hours; timetables every 3 days), with a one-click toggle to pause auto-sync anytime.
+Legal official exam & syllabus link discovery: extracts only official university links to course syllabi and past-exam archive pages without ever downloading, scraping, or re-hosting copyrighted exam PDFs.
 Direct in-browser Canvas PDF viewing inside Study-OS: opens your lecture slides using your own signed-in browser session so copyrighted course files never touch external servers.
 Opt-in on-device browser focus stats: when explicitly enabled by you, tallies daily Study vs. Distraction vs. Other category minutes locally on your device without storing URLs, page titles, or browsing history.
-Toggleable community course catalog sharing (can be switched off anytime in one click) that contributes non-personal course codes and module headings while keeping your personal deadlines and timetable strictly private.
+Toggleable community course catalog sharing (can be switched off anytime in one click) that contributes non-personal course codes, module headings, and official university exam/syllabus URLs while keeping your personal deadlines, campus events, and timetable strictly private.
 
 How to Use It
 1. Sign in at studyos.no, open Sync Canvas, and click Connect extension.
-2. Open your signed-in Canvas, TimeEdit/TP, or Ed Discussion tab and click Sync — your courses, module topics, deadlines, and lecture schedule appear in Study-OS.
+2. Open your signed-in Canvas, BI Portal, TimeEdit/TP, or Ed Discussion tab and click Sync — your courses, module topics, official exam links, deadlines, and lecture schedule appear in Study-OS.
 
 Privacy & Security
 Study-OS Sync works strictly through your existing signed-in browser tabs and never asks for your school username, password, or Feide login. Your Canvas session cookies and Ed Discussion session tokens are never stored or transmitted to Study-OS servers, Canvas PDF files stay strictly on your own device, and opt-in focus categories store only daily numeric totals locally.
@@ -34,7 +35,7 @@ Questions, school requests, or bug reports: visit https://studyos.no or contact 
 Productivity
 
 **Single Purpose** [REQUIRED]
-Syncs a student's signed-in university Canvas LMS courses and deadlines, TimeEdit/TP class timetables, Ed Discussion courses, and optional local study-focus category totals into their Study-OS dashboard.
+Syncs a student's signed-in university Canvas LMS courses and deadlines, BI Portal courses and official exam links, TimeEdit/TP class timetables, Ed Discussion courses, and optional local study-focus category totals into their Study-OS dashboard.
 
 **Primary Language** [REQUIRED]
 English
@@ -60,8 +61,9 @@ English
 | `storage` | `permissions` | Stores the Study-OS pairing token, display nickname, auto-sync preference, community-catalog opt-in, last synced timestamps, and optional local daily focus category totals on-device (`chrome.storage.local` / `chrome.storage.session`). |
 | `alarms` | `permissions` | Schedules reliable periodic checks when the user opts into on-device study focus category totals (30-second sampling) and clears sync-confirmation badges cleanly after background sleep. |
 | `tabs` | `optional_permissions` | Requested **only** if the student explicitly turns on "Browser Focus Categories" in the popup; inspects only the active tab's hostname in memory to increment a local Study/Distraction/Other counter without ever saving URLs, paths, or page titles. |
-| `https://canvas.bi.no/*`, `https://*.instructure.com/*`, `https://canvas.uia.no/*`, `https://mitt.uib.no/*`, `https://canvas.uio.no/*`, `https://canvas.ntnu.no/*`, `https://canvas.oslomet.no/*`, `https://canvas.nhh.no/*`, `https://canvas.uis.no/*`, `https://canvas.uit.no/*`, `https://canvas.usn.no/*`, `https://canvas.nmbu.no/*`, `https://canvas.hvl.no/*`, `https://canvas.kristiania.no/*` | `host_permissions` | Detects open Canvas LMS tabs across Norwegian universities and Instructure Canvas schools, reads active course titles, module headings, and assignment deadlines, and fetches Canvas PDF lecture slides locally inside the browser. |
-| `https://instructure-uploads-eu.s3.eu-west-1.amazonaws.com/*`, `https://instructure-uploads-eu.s3.amazonaws.com/*`, `https://instructure-uploads.s3.amazonaws.com/*` | `host_permissions` | Canvas redirects PDF downloads to temporary signed Instructure S3 URLs; allows following those redirects to return PDF bytes strictly to the student's local `studyos.no` tab without uploading copyrighted files to any server. |
+| `https://canvas.bi.no/*`, `https://*.instructure.com/*`, `https://canvas.uia.no/*`, `https://mitt.uib.no/*`, `https://canvas.uio.no/*`, `https://canvas.ntnu.no/*`, `https://canvas.oslomet.no/*`, `https://canvas.nhh.no/*`, `https://canvas.uis.no/*`, `https://canvas.uit.no/*`, `https://canvas.usn.no/*`, `https://canvas.nmbu.no/*`, `https://canvas.hvl.no/*`, `https://canvas.kristiania.no/*`, `https://canvas.nord.no/*`, `https://canvas.inn.no/*`, `https://canvas.hiof.no/*`, `https://canvas.vid.no/*`, `https://canvas.mf.no/*`, `https://canvas.aho.no/*`, `https://canvas.nih.no/*`, `https://canvas.khio.no/*` | `host_permissions` | Detects open Canvas LMS tabs across all 21 Norwegian universities & colleges and Instructure Canvas schools, reads active course titles, module headings, official syllabus/exam archive links, and assignment deadlines, and fetches Canvas PDF lecture slides locally inside the browser. |
+| `https://portal.bi.no/*` | `host_permissions` | Read-only DOM extraction inside the student's already signed-in BI Student Portal tab to sync enrolled courses, official BI deadlines, campus events, and direct official links to BI's "Tidligere eksamensoppgaver" archive without ever downloading or re-hosting PDFs. |
+| `https://instructure-uploads-fra.s3.eu-central-1.amazonaws.com/*`, `https://instructure-uploads-eu.s3.eu-west-1.amazonaws.com/*`, `https://instructure-uploads-eu.s3.amazonaws.com/*`, `https://instructure-uploads.s3.amazonaws.com/*` | `host_permissions` | Canvas redirects PDF downloads to temporary signed Instructure S3 URLs (EU Frankfurt, EU Ireland, and global buckets); allows following those redirects to return PDF bytes strictly to the student's local `studyos.no` tab without uploading copyrighted files to any server. |
 | `https://cloud.timeedit.net/*`, `https://tp.educloud.no/*`, `https://tp.uio.no/*` | `host_permissions` | Detects open TimeEdit or Norwegian TP timetable tabs and reads their `.ics` / iCal schedule feeds to populate the student's Study-OS class schedule. |
 | `https://edstem.org/*`, `https://eu.edstem.org/*`, `https://us.edstem.org/*`, `https://au.edstem.org/*` | `host_permissions` | Detects signed-in Ed Discussion tabs and reads enrolled course titles and category headings. Any in-tab Ed session token is read strictly in memory to query Ed's own `/api/user` endpoint and is never saved or sent to Study-OS servers. |
 | `https://shadjosef-study-os.shadjosef-study-os.workers.dev/*` | `host_permissions` | Official Study-OS backend API used to exchange a one-time pairing code (via one-click Connect extension or manual 6-char fallback) and sync course metadata, deadlines, and timetables to the student's Study-OS account. |
@@ -140,7 +142,8 @@ Study-OS
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 1.7.1 | 2026-11-24 | Fixed CWS-blocking `manifest.json` description >132 chars (177 → 124 chars); fixed `focusTelemetryEnabled` missing from `status` storage fetch so the toggle persists in popup; added MV3 `chrome.storage.session` sync locks + alarm-backed stale badge clearing; converted all `onMessage` handlers to `async/await` with `try/catch`; guarded popup checkbox rejections; added `CHROMEWEBSTORE.md` & clean ZIP packaging script (`package-extension.sh`). | Ready to Submit |
+| 1.7.7 | 2026-12-01 | Regenerated all 5 toolbar/store icons (`16`, `24`, `32`, `48`, `128`) as crisp 32-bit RGBA rounded squircles; expanded universal Canvas & telemetry coverage to all 21 Norwegian universities (including `stavanger.instructure.com` -> UiS, Nord, INN, HiØ, VID, MF, AHO, NIH, KHiO, and Frankfurt S3 PDF uploads); added legal official past-exam & syllabus link discovery in Canvas sync; polished popup with Liquid Glass styling and SVG/CSS indicators. | Ready to Submit |
+| 1.7.1 | 2026-11-24 | Fixed CWS-blocking `manifest.json` description >132 chars (177 → 124 chars); fixed `focusTelemetryEnabled` missing from `status` storage fetch so the toggle persists in popup; added MV3 `chrome.storage.session` sync locks + alarm-backed stale badge clearing; converted all `onMessage` handlers to `async/await` with `try/catch`; guarded popup checkbox rejections; added `CHROMEWEBSTORE.md` & clean ZIP packaging script (`package-extension.sh`). | Superseded |
 | 1.7.0 | 2026-11-23 | Added opt-in on-device Browser Focus Categories (`alarms` + optional `tabs` permission) bridged to Study-OS dashboard. | Superseded |
 | 1.6.0 | 2026-11-21 | Multi-university Norwegian Canvas support, TP timetables, front-page topic fallback, and local Canvas PDF bridge. | Submitted / In Review |
 | 1.5.1 | 2026-11-20 | Initial Chrome Web Store submission. | Superseded |

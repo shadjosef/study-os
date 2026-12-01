@@ -2963,11 +2963,14 @@ test('POST /courses/sync (source: portal) stores portalSnapshot privately, hides
   assert.equal(stored1.portalSnapshot.pastExamLinks.length, 1);
   assert.equal(stored1.portalSnapshot.pastExamLinks[0].url, 'https://portal.bi.no/eksamen/exc3430-h25.pdf');
 
-  // Verify NO private events/deadlines/pastExamLinks were written to public community_courses or exposed by GET /courses
+  // Verify NO private events/deadlines/evil URLs were written to public community_courses or exposed by GET /courses,
+  // while allowlisted official academic exam archive links ARE collaboratively shared when sharePublic is true.
   const serializedPublicWrites = JSON.stringify(publicWriteStatements);
   assert.ok(!serializedPublicWrites.includes('PRIVATE_EVENT_EXAM_ROOM_A2'));
+  assert.ok(!serializedPublicWrites.includes('PRIVATE_ADVISOR_MEETING'));
   assert.ok(!serializedPublicWrites.includes('PRIVATE_DEADLINE_TUITION_FEE'));
-  assert.ok(!serializedPublicWrites.includes('exc3430-h25.pdf'));
+  assert.ok(!serializedPublicWrites.includes('evil.example'));
+  assert.ok(serializedPublicWrites.includes('https://portal.bi.no/eksamen/exc3430-h25.pdf'));
 
   const publicRes = await worker.fetch(new Request(`${WORKER_URL}/courses`, {
     method: 'GET',
@@ -2980,7 +2983,7 @@ test('POST /courses/sync (source: portal) stores portalSnapshot privately, hides
   assert.ok(!publicSerialized.includes('PRIVATE_EVENT_EXAM_ROOM_A2'));
   assert.ok(!publicSerialized.includes('PRIVATE_ADVISOR_MEETING'));
   assert.ok(!publicSerialized.includes('PRIVATE_DEADLINE_TUITION_FEE'));
-  assert.ok(!publicSerialized.includes('exc3430-h25.pdf'));
+  assert.ok(!publicSerialized.includes('evil.example'));
   assert.equal(publicBody.courses[0].events, undefined);
   assert.equal(publicBody.courses[0].deadlines, undefined);
   assert.equal(publicBody.courses[0].pastExamLinks, undefined);

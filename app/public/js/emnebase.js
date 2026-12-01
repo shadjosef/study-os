@@ -73,6 +73,19 @@
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+  const EB_SVG_PATHS = {
+    book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+    alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+    star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+    check: '<polyline points="20 6 9 17 4 12"/>',
+  };
+
+  function ebIcon(name, size = 14) {
+    if (!Object.hasOwn(EB_SVG_PATHS, name)) return '';
+    const sz = Number(size) || 14;
+    return `<svg class="eb-ico" width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${EB_SVG_PATHS[name]}</svg>`;
+  }
+
   const normCode = (raw) => String(raw || '').trim().toUpperCase().replace(/[\s-]+/g, '');
 
   const fmtInt = (n) => Number(n || 0).toLocaleString('nb-NO');
@@ -245,71 +258,297 @@
     } catch {}
   }
 
+  const OFFICIAL_INST_ALIASES = {
+    '8241': '8241',
+    bi: '8241',
+    'bi oslo': '8241',
+    'bi-oslo': '8241',
+    'handelshøyskolen bi': '8241',
+    'bi norwegian business school': '8241',
+    'canvas.bi.no': '8241',
+    'bi.instructure.com': '8241',
+    'portal.bi.no': '8241',
+    '1150': '1150',
+    ntnu: '1150',
+    'norges teknisk-naturvitenskapelige universitet': '1150',
+    'ntnu.instructure.com': '1150',
+    'canvas.ntnu.no': '1150',
+    '1110': '1110',
+    uio: '1110',
+    'universitetet i oslo': '1110',
+    'university of oslo': '1110',
+    'uio.instructure.com': '1110',
+    'canvas.uio.no': '1110',
+    '1120': '1120',
+    uib: '1120',
+    'universitetet i bergen': '1120',
+    'university of bergen': '1120',
+    'mitt.uib.no': '1120',
+    'uib.instructure.com': '1120',
+    'canvas.uib.no': '1120',
+    '1171': '1171',
+    uia: '1171',
+    'universitetet i agder': '1171',
+    'university of agder': '1171',
+    'uia.instructure.com': '1171',
+    'canvas.uia.no': '1171',
+    '1240': '1240',
+    nhh: '1240',
+    'norges handelshøyskole': '1240',
+    'norwegian school of economics': '1240',
+    'nhh.instructure.com': '1240',
+    'canvas.nhh.no': '1240',
+    '1175': '1175',
+    oslomet: '1175',
+    'oslomet – storbyuniversitetet': '1175',
+    'oslomet - storbyuniversitetet': '1175',
+    'oslo metropolitan university': '1175',
+    'oslomet.instructure.com': '1175',
+    'canvas.oslomet.no': '1175',
+    '1130': '1130',
+    uit: '1130',
+    'uit norges arktiske universitet': '1130',
+    'universitetet i tromsø': '1130',
+    'uit.instructure.com': '1130',
+    'canvas.uit.no': '1130',
+    '1173': '1173',
+    nmbu: '1173',
+    'norges miljø- og biovitenskapelige universitet': '1173',
+    'nmbu.instructure.com': '1173',
+    'canvas.nmbu.no': '1173',
+    '1160': '1160',
+    uis: '1160',
+    'universitetet i stavanger': '1160',
+    'university of stavanger': '1160',
+    'uis.instructure.com': '1160',
+    'stavanger.instructure.com': '1160',
+    'canvas.uis.no': '1160',
+    '1176': '1176',
+    usn: '1176',
+    'universitetet i sørøst-norge': '1176',
+    'university of south-eastern norway': '1176',
+    'usn.instructure.com': '1176',
+    'canvas.usn.no': '1176',
+    '0238': '0238',
+    '238': '0238',
+    hvl: '0238',
+    'høgskulen på vestlandet': '0238',
+    'western norway university of applied sciences': '0238',
+    'hvl.instructure.com': '0238',
+    'canvas.hvl.no': '0238',
+    '8253': '8253',
+    kristiania: '8253',
+    'høyskolen kristiania': '8253',
+    'kristiania university college': '8253',
+    'kristiania.instructure.com': '8253',
+    'canvas.kristiania.no': '8253',
+    '1174': '1174',
+    nord: '1174',
+    'nord universitet': '1174',
+    'nord university': '1174',
+    'nord.instructure.com': '1174',
+    'canvas.nord.no': '1174',
+    '1177': '1177',
+    '0260': '1177',
+    '0266': '1177',
+    inn: '1177',
+    'universitetet i innlandet': '1177',
+    'høgskolen i innlandet': '1177',
+    'inn.instructure.com': '1177',
+    'canvas.inn.no': '1177',
+    '0256': '0256',
+    '256': '0256',
+    'hiø': '0256',
+    hiof: '0256',
+    'høgskolen i østfold': '0256',
+    'østfold university college': '0256',
+    'hiof.instructure.com': '0256',
+    'canvas.hiof.no': '0256',
+    '8221': '8221',
+    mf: '8221',
+    'mf vitenskapelig høyskole': '8221',
+    'mf.instructure.com': '8221',
+    'canvas.mf.no': '8221',
+    '8208': '8208',
+    vid: '8208',
+    'vid vitenskapelige høgskole': '8208',
+    'vid.instructure.com': '8208',
+    'canvas.vid.no': '8208',
+    '1220': '1220',
+    aho: '1220',
+    'arkitektur- og designhøgskolen i oslo': '1220',
+    'aho.instructure.com': '1220',
+    'canvas.aho.no': '1220',
+    '1260': '1260',
+    nih: '1260',
+    'norges idrettshøgskole': '1260',
+    'nih.instructure.com': '1260',
+    'canvas.nih.no': '1260',
+    '6220': '6220',
+    khio: '6220',
+    'kunsthøgskolen i oslo': '6220',
+    'khio.instructure.com': '6220',
+    'canvas.khio.no': '6220',
+  };
+
+  const OFFICIAL_INST_LINK_BUILDERS = {
+    '8241': (enc) => ({
+      examUrl: 'https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/',
+      examLabel: 'BI Portal · Tidligere eksamensoppgaver',
+      syllabusUrl: `https://www.bi.no/finn/?q=${enc}`,
+      syllabusLabel: 'BI emnebeskrivelse',
+    }),
+    '1150': (enc) => ({
+      examUrl: `https://www.ntnu.no/studier/emner/${enc}`,
+      examLabel: 'NTNU · Emneside & tidligere eksamener',
+      syllabusUrl: `https://www.ntnu.no/studier/emner/${enc}#tab=omEmnet`,
+      syllabusLabel: 'NTNU emnebeskrivelse',
+    }),
+    '1110': (enc, _encLower, code) => ({
+      examUrl: `https://www.uio.no/studier/emner/alle/?query=${enc}`,
+      examLabel: 'UiO · Emneside & eksamensoppgaver',
+      syllabusUrl: `https://www.uio.no/studier/emner/alle/?query=${enc}`,
+      syllabusLabel: 'UiO emnebeskrivelse',
+      archiveUrl: `https://www.uio.no/sok/?qt=${encodeURIComponent(`${code} tidligere eksamensoppgaver`)}&qp=${encodeURIComponent('url:www.uio.no/studier/emner/')}`,
+      archiveLabel: 'UiO · Eksamensarkiv (uio.no/studier/emner)',
+    }),
+    '1120': (enc) => ({
+      examUrl: `https://www.uib.no/emne/${enc}`,
+      examLabel: 'UiB · Emneside & eksamen',
+      syllabusUrl: `https://www.uib.no/emne/${enc}`,
+      syllabusLabel: 'UiB emnebeskrivelse',
+    }),
+    '1171': (enc) => ({
+      examUrl: `https://www.uia.no/studier/emner/?q=${enc}`,
+      examLabel: 'UiA · Emnebeskrivelse & eksamen',
+      syllabusUrl: `https://www.uia.no/studier/emner/?q=${enc}`,
+      syllabusLabel: 'UiA emnebeskrivelse',
+    }),
+    '1240': (enc, encLower) => ({
+      examUrl: `https://www.nhh.no/emner/${encLower}/`,
+      examLabel: 'NHH · Emneside & eksamen',
+      syllabusUrl: `https://www.nhh.no/en/search/?q=${enc}`,
+      syllabusLabel: 'NHH emnesøk',
+    }),
+    '1175': (enc) => ({
+      examUrl: `https://student.oslomet.no/studier/-/studieinfo/emne/${enc}`,
+      examLabel: 'OsloMet · Emneplan & eksamen',
+      syllabusUrl: `https://student.oslomet.no/studier/-/studieinfo/emne/${enc}`,
+      syllabusLabel: 'OsloMet emneplan',
+    }),
+    '1130': (enc) => ({
+      examUrl: `https://uit.no/utdanning/emner?search=${enc}`,
+      examLabel: 'UiT · Emnekatalog & eksamen',
+      syllabusUrl: `https://uit.no/utdanning/emner?search=${enc}`,
+      syllabusLabel: 'UiT emnekatalog',
+    }),
+    '1173': (enc) => ({
+      examUrl: `https://www.nmbu.no/emner/${enc}`,
+      examLabel: 'NMBU · Emneside & eksamen',
+      syllabusUrl: `https://www.nmbu.no/emner?search=${enc}`,
+      syllabusLabel: 'NMBU emnekatalog',
+    }),
+    '1160': (enc) => ({
+      examUrl: `https://www.uis.no/nb/emne-og-studiesok?q=${enc}`,
+      examLabel: 'UiS · Emneside & eksamen',
+      syllabusUrl: `https://www.uis.no/nb/emne-og-studiesok?q=${enc}`,
+      syllabusLabel: 'UiS emne- og studiesøk',
+    }),
+    '1176': (enc) => ({
+      examUrl: `https://www.usn.no/studier/studie-og-emneplaner/?q=${enc}`,
+      examLabel: 'USN · Studie- og emneplaner',
+      syllabusUrl: `https://www.usn.no/studier/studie-og-emneplaner/?q=${enc}`,
+      syllabusLabel: 'USN emneplan',
+    }),
+    '0238': (enc) => ({
+      examUrl: `https://www.hvl.no/studier/studietilbud/emne/${enc}/`,
+      examLabel: 'HVL · Emneplan & eksamen',
+      syllabusUrl: `https://www.hvl.no/studier/studietilbud/emne/?q=${enc}`,
+      syllabusLabel: 'HVL emnesøk',
+    }),
+    '8253': (enc, encLower) => ({
+      examUrl: `https://www.kristiania.no/studier/emnebeskrivelse/${encLower}/`,
+      examLabel: 'Kristiania · Emnebeskrivelse & eksamen',
+      syllabusUrl: `https://www.kristiania.no/sok/?q=${enc}`,
+      syllabusLabel: 'Kristiania emnesøk',
+    }),
+    '1174': (enc, encLower) => ({
+      examUrl: `https://www.nord.no/studier/emner/${encLower}`,
+      examLabel: 'Nord · Emnebeskrivelse & eksamen',
+      syllabusUrl: `https://www.nord.no/studier/emner?q=${enc}`,
+      syllabusLabel: 'Nord emnekatalog',
+    }),
+    '1177': (enc) => ({
+      examUrl: `https://www.inn.no/studier/emner/?q=${enc}`,
+      examLabel: 'INN · Emnekatalog & eksamen',
+      syllabusUrl: `https://www.inn.no/studier/emner/?q=${enc}`,
+      syllabusLabel: 'INN emnebeskrivelse',
+    }),
+    '0256': (enc) => ({
+      examUrl: `https://www.hiof.no/studier/emner/?q=${enc}`,
+      examLabel: 'HiØ · Emnebeskrivelse & eksamen',
+      syllabusUrl: `https://www.hiof.no/studier/emner/?q=${enc}`,
+      syllabusLabel: 'HiØ emnekatalog',
+    }),
+    '8221': (enc) => ({
+      examUrl: `https://www.mf.no/studier/emner?q=${enc}`,
+      examLabel: 'MF · Emnebeskrivelse & eksamen',
+      syllabusUrl: `https://www.mf.no/studier/emner?q=${enc}`,
+      syllabusLabel: 'MF emnekatalog',
+    }),
+    '8208': (enc) => ({
+      examUrl: `https://www.vid.no/studier/emner/?q=${enc}`,
+      examLabel: 'VID · Emnebeskrivelse & eksamen',
+      syllabusUrl: `https://www.vid.no/studier/emner/?q=${enc}`,
+      syllabusLabel: 'VID emnekatalog',
+    }),
+    '1220': (enc) => ({
+      examUrl: `https://www.aho.no/no/studier/emne?q=${enc}`,
+      examLabel: 'AHO · Emnebeskrivelse & eksamen',
+      syllabusUrl: `https://www.aho.no/no/studier/emne?q=${enc}`,
+      syllabusLabel: 'AHO emnekatalog',
+    }),
+    '1260': (enc) => ({
+      examUrl: `https://www.nih.no/studier/emner/?q=${enc}`,
+      examLabel: 'NIH · Emnebeskrivelse & eksamen',
+      syllabusUrl: `https://www.nih.no/studier/emner/?q=${enc}`,
+      syllabusLabel: 'NIH emnekatalog',
+    }),
+    '6220': (enc) => ({
+      examUrl: `https://khio.no/studier?q=${enc}`,
+      examLabel: 'KHiO · Studier & emneplan',
+      syllabusUrl: `https://khio.no/studier?q=${enc}`,
+      syllabusLabel: 'KHiO emneoversikt',
+    }),
+  };
+
+  function resolveOfficialInstKey(course) {
+    const candidates = typeof course === 'string'
+      ? [course]
+      : [course?.inst, course?.school, course?.slug, course?.canvasOrigin, course?.origin];
+    for (const raw of candidates) {
+      const s = String(raw || '').trim();
+      if (!s) continue;
+      const low = s.toLowerCase();
+      if (Object.hasOwn(OFFICIAL_INST_ALIASES, low)) return OFFICIAL_INST_ALIASES[low];
+      if (/^https?:\/\//i.test(s)) {
+        try {
+          const host = new URL(s).hostname.toLowerCase();
+          if (Object.hasOwn(OFFICIAL_INST_ALIASES, host)) return OFFICIAL_INST_ALIASES[host];
+        } catch {}
+      }
+    }
+    return '';
+  }
+
   function getOfficialCourseLinks(course) {
     const code = String(course?.code || '').trim();
-    const inst = String(course?.inst || '');
+    const inst = resolveOfficialInstKey(course);
+    if (!inst || !Object.hasOwn(OFFICIAL_INST_LINK_BUILDERS, inst)) return null;
     if (!code && inst !== '8241') return null;
     const enc = encodeURIComponent(code);
-    switch (inst) {
-      case '8241':
-        return {
-          examUrl: 'https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/',
-          examLabel: 'BI Portal · Tidligere eksamensoppgaver',
-          syllabusUrl: `https://www.bi.no/finn/?q=${enc}`,
-          syllabusLabel: 'BI emnebeskrivelse',
-        };
-      case '1150':
-        return {
-          examUrl: `https://www.ntnu.no/studier/emner/${enc}`,
-          examLabel: 'NTNU · Emneside & tidligere eksamener',
-          syllabusUrl: `https://www.ntnu.no/studier/emner/${enc}#tab=omEmnet`,
-          syllabusLabel: 'NTNU emnebeskrivelse',
-        };
-      case '1110':
-        return {
-          examUrl: `https://www.uio.no/studier/emner/alle/?query=${enc}`,
-          examLabel: 'UiO · Emneside & eksamensoppgaver',
-          syllabusUrl: `https://www.uio.no/studier/emner/alle/?query=${enc}`,
-          syllabusLabel: 'UiO emnebeskrivelse',
-        };
-      case '1120':
-        return {
-          examUrl: `https://www.uib.no/emne/${enc}`,
-          examLabel: 'UiB · Emneside & eksamen',
-          syllabusUrl: `https://www.uib.no/emne/${enc}`,
-          syllabusLabel: 'UiB emnebeskrivelse',
-        };
-      case '1171':
-        return {
-          examUrl: `https://www.uia.no/studier/emner/?q=${enc}`,
-          examLabel: 'UiA · Emnebeskrivelse & eksamen',
-          syllabusUrl: `https://www.uia.no/studier/emner/?q=${enc}`,
-          syllabusLabel: 'UiA emnebeskrivelse',
-        };
-      case '1240':
-        return {
-          examUrl: `https://www.nhh.no/en/search/?q=${enc}`,
-          examLabel: 'NHH · Emneside & eksamen',
-          syllabusUrl: `https://www.nhh.no/en/search/?q=${enc}`,
-          syllabusLabel: 'NHH emnebeskrivelse',
-        };
-      case '1175':
-        return {
-          examUrl: `https://student.oslomet.no/studier/-/studieinfo/emne/${enc}`,
-          examLabel: 'OsloMet · Emneplan & eksamen',
-          syllabusUrl: `https://student.oslomet.no/studier/-/studieinfo/emne/${enc}`,
-          syllabusLabel: 'OsloMet emneplan',
-        };
-      case '1130':
-        return {
-          examUrl: `https://uit.no/utdanning/emner?search=${enc}`,
-          examLabel: 'UiT · Emnekatalog & eksamen',
-          syllabusUrl: `https://uit.no/utdanning/emner?search=${enc}`,
-          syllabusLabel: 'UiT emnekatalog',
-        };
-      default:
-        return null;
-    }
+    const encLower = encodeURIComponent(code.toLowerCase());
+    return OFFICIAL_INST_LINK_BUILDERS[inst](enc, encLower, code);
   }
 
   function isSafeHttpsUrl(raw) {
@@ -648,7 +887,7 @@
         ? '<span class="eb-pensum-diff-chip is-updated">Oppdatert pensum</span>'
         : '';
     const pensumPreviewHtml = pensumCount
-      ? `<p class="eb-pensum-hint"><span class="eb-pensum-count">📚 ${fmtInt(pensumCount)} ${pensumCount === 1 ? 'pensumbok' : 'pensumbøker'}</span>${primaryPensum?.title ? ` <span class="eb-pensum-title-preview">· <strong>${esc(primaryPensum.title)}</strong></span>` : ''}${hasFreeOer ? '<span class="eb-free-tag">0 kr Open Access</span>' : ''}${diffChipHtml}</p>`
+      ? `<p class="eb-pensum-hint"><span class="eb-pensum-count">${ebIcon('book', 13)} ${fmtInt(pensumCount)} ${pensumCount === 1 ? 'pensumbok' : 'pensumbøker'}</span>${primaryPensum?.title ? ` <span class="eb-pensum-title-preview">· <strong>${esc(primaryPensum.title)}</strong></span>` : ''}${hasFreeOer ? '<span class="eb-free-tag">0 kr Open Access</span>' : ''}${diffChipHtml}</p>`
       : '';
     const highFail = Number(c.failPct || 0) >= 15;
     const avgTxt = c.avg != null ? `Snitt ${c.grade} (${Number(c.avg).toFixed(2)})` : c.grade;
@@ -686,7 +925,7 @@
         <div class="eb-card-badges">
           <span class="eb-code-pill">${esc(c.code)}</span>
           <span class="eb-uni-pill">${esc(c.school)}</span>
-          ${hasPractice ? `<span class="eb-practice-badge">★ Study-OS Øvingsbank</span>` : ''}
+          ${hasPractice ? `<span class="eb-practice-badge">${ebIcon('star', 12)} Study-OS Øvingsbank</span>` : ''}
           ${hasPractice ? `<span class="eb-uni-pill" title="Bygget på offisiell emnebeskrivelse, Canvas-moduler og HK-dir DBH">✓ Emnebeskrivelse &amp; DBH</span>` : ''}
         </div>
         <h2 class="eb-title"><button type="button" class="eb-title-btn" data-open-detail="${esc(c.id)}">${esc(c.name)}</button></h2>
@@ -2341,7 +2580,7 @@
       const prevLbl = diff.previousTerm ? `i ${diff.previousTerm}` : 'forrige år';
       return `<div class="eb-pensum-diff is-unchanged" role="status">
         <div class="eb-pensum-diff-head">
-          <span class="eb-pensum-diff-icon" aria-hidden="true">✓</span>
+          <span class="eb-pensum-diff-icon" aria-hidden="true">${ebIcon('check', 14)}</span>
           <strong>Samme pensumbøker som ${esc(prevLbl)} — trygt å kjøpe brukt!</strong>
         </div>
         ${diff.summary && !/^samme\s+pensumb/i.test(diff.summary) ? `<p class="eb-pensum-diff-sub">${esc(diff.summary)}</p>` : ''}
@@ -2361,7 +2600,7 @@
 
       return `<div class="eb-pensum-diff is-updated" role="alert">
         <div class="eb-pensum-diff-head">
-          <span class="eb-pensum-diff-icon" aria-hidden="true">⚠</span>
+          <span class="eb-pensum-diff-icon" aria-hidden="true">${ebIcon('alert', 14)}</span>
           <strong>Pensum endret siden ${esc(prevLbl)}</strong>
         </div>
         ${diff.summary ? `<p class="eb-pensum-diff-sub">${esc(diff.summary)}</p>` : ''}
@@ -2746,6 +2985,7 @@
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <a class="ghost-btn eb-btn-sm" href="${esc(officialLinks.examUrl)}" target="_blank" rel="noopener">${esc(officialLinks.examLabel)} ↗</a>
                 ${officialLinks.syllabusUrl !== officialLinks.examUrl ? `<a class="ghost-btn eb-btn-sm" href="${esc(officialLinks.syllabusUrl)}" target="_blank" rel="noopener">${esc(officialLinks.syllabusLabel)} ↗</a>` : ''}
+                ${officialLinks.archiveUrl && officialLinks.archiveUrl !== officialLinks.examUrl && officialLinks.archiveUrl !== officialLinks.syllabusUrl ? `<a class="ghost-btn eb-btn-sm" href="${esc(officialLinks.archiveUrl)}" target="_blank" rel="noopener">${esc(officialLinks.archiveLabel || 'Eksamensarkiv')} ↗</a>` : ''}
               </div>
               ${syncedPortalLinks.length ? `
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px">
@@ -3941,7 +4181,7 @@
     pillsEl.innerHTML = `
       <button type="button" class="eb-pill${selectedUni === 'all' ? ' active' : ''}" data-eb-uni="all" aria-pressed="${selectedUni === 'all' ? 'true' : 'false'}">Alle <span class="eb-pill-cnt">${fmtInt(total)}</span></button>
       ${uniBtns}
-      <button type="button" class="eb-pill eb-pill-practice${practiceOnly ? ' active' : ''}" id="eb-practice-only" aria-pressed="${practiceOnly ? 'true' : 'false'}">★ Med Study-OS øving</button>
+      <button type="button" class="eb-pill eb-pill-practice${practiceOnly ? ' active' : ''}" id="eb-practice-only" aria-pressed="${practiceOnly ? 'true' : 'false'}">${ebIcon('star', 13)} Med Study-OS øving</button>
     `;
 
     pillsEl.querySelectorAll('[data-eb-uni]').forEach((btn) => {

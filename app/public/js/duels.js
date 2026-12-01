@@ -9,6 +9,12 @@
 
 window.StudyDuels = (() => {
   const { esc, clockSec, toast, workClock } = window.StudyUI;
+  const uiIco = (name, opts) => (window.StudyUI && typeof window.StudyUI.icon === 'function' ? window.StudyUI.icon(name, opts) : '');
+  const sendDuelBtnHtml = (mode) => (
+    mode === 'async'
+      ? `${uiIco('zap', { size: 14 })} <span>${esc('Play & Send 24h Duel →')}</span>`
+      : `${uiIco('swords', { size: 14 })} <span>${esc('Send Live Duel Request →')}</span>`
+  );
   const DUEL_SUBJECTS = [
     { id: 'mixed', label: 'Mixed BI', hint: 'Accounting + Econ + Maths' },
     { id: 'accounting', label: 'Accounting', hint: 'EXC 3430' },
@@ -119,7 +125,7 @@ window.StudyDuels = (() => {
       launchedRoomCodes.add(startedInv.roomCode);
       const breakDlg = document.getElementById('break-modal');
       if (breakDlg?.open) breakDlg.close();
-      toast(`⚔️ Duel started vs ${startedInv.opponent?.nickname || 'opponent'}!`);
+      toast(`Duel started vs ${startedInv.opponent?.nickname || 'opponent'}!`);
       window.StudyRooms?.enterDuelRoom?.(startedInv.roomCode);
       return;
     }
@@ -199,7 +205,7 @@ window.StudyDuels = (() => {
           <div class="duel-card-top">
             ${avatarHtml(opp.nickname, opp.avatar, 36)}
             <div class="duel-card-copy">
-              <div class="duel-card-eyebrow">⚔️ Duel accepted · Ready now</div>
+              <div class="duel-card-eyebrow">${uiIco('swords', { size: 12 })} Duel accepted · Ready now</div>
               <strong>${esc(opp.nickname)} accepted your duel!</strong>
               <small class="muted">${esc(subj)} · 1v1 · 5 min · 6 Qs</small>
             </div>
@@ -220,7 +226,7 @@ window.StudyDuels = (() => {
           <div class="duel-card-top">
             ${avatarHtml(opp.nickname, opp.avatar, 34)}
             <div class="duel-card-copy">
-              <div class="duel-card-eyebrow">⚔️ Ready for duel${remTag}</div>
+              <div class="duel-card-eyebrow">${uiIco('swords', { size: 12 })} Ready for duel${remTag}</div>
               <strong>Waiting for ${esc(opp.nickname)} to start…</strong>
               <small class="muted">${esc(subj)} · You'll jump in automatically</small>
             </div>
@@ -238,14 +244,14 @@ window.StudyDuels = (() => {
           <div class="duel-card-top">
             ${avatarHtml(opp.nickname, opp.avatar, 32)}
             <div class="duel-card-copy">
-              <div class="duel-card-eyebrow">${isAsync ? '⚡ 24h Async Duel · Same 6 Qs' : '⚔️ Queued duel · Pop-up at 1:00 left'}</div>
+              <div class="duel-card-eyebrow">${isAsync ? `${uiIco('zap', { size: 12 })} 24h Async Duel · Same 6 Qs` : `${uiIco('swords', { size: 12 })} Queued duel · Pop-up at 1:00 left`}</div>
               <strong>${esc(opp.nickname)} challenged you</strong>
               <small class="muted">${esc(subj)} · <span class="duel-break-cd">${clockSec(view.breakRemSec)}</span> left on break</small>
             </div>
           </div>
           ${noteHtml}
           <div class="duel-card-actions">
-            <button type="button" class="primary-btn duel-act-btn" data-duel-act="${isAsync ? 'play-async' : 'accept'}" data-duel-id="${esc(inv.id)}">${isAsync ? '⚡ Play Same 6 Qs →' : 'Accept early ✓'}</button>
+            <button type="button" class="primary-btn duel-act-btn" data-duel-act="${isAsync ? 'play-async' : 'accept'}" data-duel-id="${esc(inv.id)}">${isAsync ? `${uiIco('zap', { size: 13 })} Play Same 6 Qs →` : `Accept early ${uiIco('check', { size: 13 })}`}</button>
             <button type="button" class="ghost-btn duel-act-btn" data-duel-act="decline" data-duel-id="${esc(inv.id)}">Decline</button>
           </div>
         </div>`;
@@ -254,10 +260,10 @@ window.StudyDuels = (() => {
     // target-popup (1 min left on break OR idle)
     const isAsync = Boolean(inv.isAsync && inv.roomCode);
     const badgeTxt = isAsync
-      ? '⚡ 24h Async Duel · Ghost Run Locked In'
+      ? `${uiIco('zap', { size: 12 })} 24h Async Duel · Ghost Run Locked In`
       : view.breakRemSec > 0
-        ? `⚔️ Break ending (<span class="duel-break-cd">${clockSec(view.breakRemSec)}</span> left) · Duel Invite`
-        : '⚔️ Live Duel Challenge';
+        ? `${uiIco('swords', { size: 12 })} Break ending (<span class="duel-break-cd">${clockSec(view.breakRemSec)}</span> left) · Duel Invite`
+        : `${uiIco('swords', { size: 12 })} Live Duel Challenge`;
     return `
       <div class="duel-live-card is-popup" data-duel-id="${esc(inv.id)}" role="alertdialog" aria-label="Duel invite from ${esc(opp.nickname)}">
         <div class="duel-card-top">
@@ -270,7 +276,7 @@ window.StudyDuels = (() => {
         </div>
         ${noteHtml}
         <div class="duel-card-actions">
-          <button type="button" class="primary-btn duel-act-btn" data-duel-act="${isAsync ? 'play-async' : 'accept'}" data-duel-id="${esc(inv.id)}">${isAsync ? '⚡ Play Same 6 Qs →' : 'Accept Duel ✓'}</button>
+          <button type="button" class="primary-btn duel-act-btn" data-duel-act="${isAsync ? 'play-async' : 'accept'}" data-duel-id="${esc(inv.id)}">${isAsync ? `${uiIco('zap', { size: 13 })} Play Same 6 Qs →` : `Accept Duel ${uiIco('check', { size: 13 })}`}</button>
           <button type="button" class="ghost-btn duel-act-btn" data-duel-act="decline" data-duel-id="${esc(inv.id)}">Decline</button>
         </div>
       </div>`;
@@ -336,7 +342,7 @@ window.StudyDuels = (() => {
     try {
       if (act === 'accept' || act === 'decline') {
         await window.StudyCommunity.duelRequest(`/${inviteId}/respond`, { action: act });
-        toast(act === 'accept' ? '⚔️ Duel accepted! Notifying challenger…' : 'Duel invite declined.');
+        toast(act === 'accept' ? 'Duel accepted! Notifying challenger…' : 'Duel invite declined.');
       } else if (act === 'play-async') {
         const res = await window.StudyCommunity.duelRequest(`/${inviteId}/play`, {});
         if (res?.code) {
@@ -402,7 +408,7 @@ window.StudyDuels = (() => {
     dlg.innerHTML = `
       <div class="duel-dlg-head">
         <div>
-          <h2 id="duel-challenge-title" style="margin:0">⚔️ Challenge to a Duel</h2>
+          <h2 id="duel-challenge-title" style="margin:0">${uiIco('swords', { size: 18 })} Challenge to a Duel</h2>
           <p class="muted" style="margin:3px 0 0;font-size:12.5px">Play your 6 Qs right now (24h ghost run) or send a break-aware live invite — both update real Elo.</p>
         </div>
         <button type="button" class="ios-done-btn" id="duel-dlg-close">Close</button>
@@ -478,11 +484,11 @@ window.StudyDuels = (() => {
         <span class="field-label" style="display:block;margin-bottom:6px">Duel mode</span>
         <div class="duel-mode-grid" role="radiogroup" aria-label="Duel mode">
           <button type="button" class="duel-mode-opt ${challengeMode === 'async' ? 'is-active' : ''}" data-challenge-mode="async" role="radio" aria-checked="${challengeMode === 'async'}">
-            <strong>⚡ Play Now · 24h Challenge</strong>
+            <strong>${uiIco('zap', { size: 14 })} Play Now · 24h Challenge</strong>
             <small class="muted">Play your 6 Qs now — classmate has 24h to beat your score on the exact same set.</small>
           </button>
           <button type="button" class="duel-mode-opt ${challengeMode === 'live' ? 'is-active' : ''}" data-challenge-mode="live" role="radio" aria-checked="${challengeMode === 'live'}">
-            <strong>⏱ Live Break Duel</strong>
+            <strong>${uiIco('clock', { size: 14 })} Live Break Duel</strong>
             <small class="muted">Pops up quietly on their break; both race simultaneously once accepted.</small>
           </button>
         </div>
@@ -503,7 +509,7 @@ window.StudyDuels = (() => {
 
       <div class="row-between" style="margin-top:6px;gap:8px">
         <small id="duel-dlg-status" class="muted" role="status"></small>
-        <button type="button" class="primary-btn" id="duel-send-btn" ${!cachedOpponents.length ? 'disabled' : ''}>${challengeMode === 'async' ? '⚡ Play &amp; Send 24h Duel →' : 'Send Live Duel Request →'}</button>
+        <button type="button" class="primary-btn" id="duel-send-btn" ${!cachedOpponents.length ? 'disabled' : ''}>${sendDuelBtnHtml(challengeMode)}</button>
       </div>
     `;
 
@@ -552,7 +558,7 @@ window.StudyDuels = (() => {
           b.setAttribute('aria-checked', String(active));
         });
         const sendBtn = body.querySelector('#duel-send-btn');
-        if (sendBtn) sendBtn.textContent = challengeMode === 'async' ? '⚡ Play & Send 24h Duel →' : 'Send Live Duel Request →';
+        if (sendBtn) sendBtn.innerHTML = sendDuelBtnHtml(challengeMode);
       });
     });
     body.querySelectorAll('[data-challenge-subj]').forEach((btn) => {
@@ -586,10 +592,10 @@ window.StudyDuels = (() => {
         dlg.close();
         if (isAsync && res?.code) {
           launchedRoomCodes.add(res.code);
-          toast(`⚡ 24h Duel created vs ${oppName}! Finish your 6 Qs to lock in your score.`);
+          toast(`24h Duel created vs ${oppName}! Finish your 6 Qs to lock in your score.`);
           window.StudyRooms?.enterDuelRoom?.(res.code);
         } else {
-          toast(`⚔️ Duel request sent to ${oppName}! Keep studying — we'll alert you when they accept.`);
+          toast(`Duel request sent to ${oppName}! Keep studying — we'll alert you when they accept.`);
         }
       } catch (err) {
         if (statusEl) statusEl.textContent = err?.message || 'Could not send invite.';

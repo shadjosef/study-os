@@ -8,30 +8,86 @@ LOG_DIR="$HOME/Library/Logs/StudyOS"
 /bin/mkdir -p "$LOG_DIR"
 LOG_FILE="$LOG_DIR/server.log"
 
+# Detect macOS App Translocation (Gatekeeper quarantining unsigned .app into a read-only path)
+if [[ "$STUDY_ROOT" == *"/AppTranslocation/"* || ! -f "$STUDY_ROOT/app/server.py" ]]; then
+  CHOICE=$(/usr/bin/osascript -e 'button returned of (display dialog "macOS opened Study OS.app from a temporary quarantine folder (App Translocation), so it cannot find app/server.py beside it.\n\nFix:\n1. Drag Study OS.app out and back into the Study-OS-Desktop folder (next to app/), or run OPEN_STUDY_OS.command in Terminal.\n2. Or install the auto-updating Desktop App directly from https://studyos.no/." with title "Study OS — Move App Beside Folder" buttons {"Open studyos.no", "OK"} default button "OK")' 2>/dev/null || true)
+  if [[ "$CHOICE" == "Open studyos.no" ]]; then
+    /usr/bin/open "https://studyos.no/"
+  fi
+  exit 1
+fi
+
 if /usr/bin/curl -fsS --max-time 1 "$SERVER_URL/api/ping" >/dev/null 2>&1; then
   /usr/bin/open "$SERVER_URL"
   exit 0
 fi
 
+# Prefer real Homebrew / Python.org / pyenv / conda installs BEFORE /usr/bin/python3
+# (calling /usr/bin/python3 without Xcode Command Line Tools triggers an Apple install popup).
+PATH_PY="$(command -v python3 2>/dev/null || true)"
+CANDIDATES=(
+  "/opt/homebrew/bin/python3"
+  "/usr/local/bin/python3"
+  "/Library/Frameworks/Python.framework/Versions/Current/bin/python3"
+  "$HOME/.pyenv/shims/python3"
+  "/opt/anaconda3/bin/python3"
+  "$HOME/anaconda3/bin/python3"
+  "$HOME/miniconda3/bin/python3"
+  "/opt/miniconda3/bin/python3"
+)
+
+for fw_py in /Library/Frameworks/Python.framework/Versions/3.*/bin/python3(N); do
+  CANDIDATES+=("$fw_py")
+done
+
+if [[ -n "$PATH_PY" && "$PATH_PY" != "/usr/bin/python3" ]]; then
+  CANDIDATES+=("$PATH_PY")
+fi
+
+# Only check /usr/bin/python3 if Xcode Command Line Tools are already installed
+if /usr/bin/xcode-select -p >/dev/null 2>&1; then
+  CANDIDATES+=("/usr/bin/python3")
+fi
+
 PYTHON_BIN=""
-for candidate in \
-  "/opt/anaconda3/bin/python3" \
-  "/opt/homebrew/bin/python3" \
-  "/usr/local/bin/python3" \
-  "/usr/bin/python3"; do
-  if [[ -x "$candidate" ]]; then
-    if "$candidate" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1; then
-      PYTHON_BIN="$candidate"
+for cand in "${CANDIDATES[@]}"; do
+  if [[ -n "$cand" && -x "$cand" ]]; then
+    if "$cand" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1 </dev/null; then
+      PYTHON_BIN="$cand"
       break
     fi
   fi
 done
 
 if [[ -z "$PYTHON_BIN" ]]; then
-  /usr/bin/osascript -e 'display alert "Study OS requires Python 3.9+" message "Install Python 3 or run OPEN_STUDY_OS.command in Terminal."' >/dev/null 2>&1
+  CHOICE=$(/usr/bin/osascript -e 'button returned of (display dialog "Study OS requires Python 3.9 or newer.\n\nInstall Python 3 from https://www.python.org/downloads/ (or via Homebrew: brew install python), or install the auto-updating Desktop App directly from https://studyos.no/." with title "Study OS — Python 3.9+ Required" buttons {"Open studyos.no", "Download Python", "OK"} default button "OK")' 2>/dev/null || true)
+  if [[ "$CHOICE" == "Open studyos.no" ]]; then
+    /usr/bin/open "https://studyos.no/"
+  elif [[ "$CHOICE" == "Download Python" ]]; then
+    /usr/bin/open "https://www.python.org/downloads/"
+  fi
   exit 1
 fi
 
 cd "$STUDY_ROOT" || exit 1
 /usr/bin/nohup "$PYTHON_BIN" "$STUDY_ROOT/app/server.py" --open >> "$LOG_FILE" 2>&1 </dev/null &
+SERVER_PID=$!
+
+READY=0
+for _ in {1..15}; do
+  if /usr/bin/curl -fsS --max-time 1 "$SERVER_URL/api/ping" >/dev/null 2>&1; then
+    READY=1
+    break
+  fi
+  if ! kill -0 "$SERVER_PID" >/dev/null 2>&1; then
+    break
+  fi
+  /bin/sleep 0.2
+done
+
+if [[ "$READY" -ne 1 ]]; then
+  /usr/bin/osascript -e "display alert \"Study OS did not start\" message \"The local Study-OS server failed to respond on $SERVER_URL within 3 seconds.\n\nCheck the log at:\n$LOG_FILE\n\nYou can also run OPEN_STUDY_OS.command in Terminal or open https://studyos.no/.\" as warning" >/dev/null 2>&1
+  exit 1
+fi
+
 exit 0

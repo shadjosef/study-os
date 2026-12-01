@@ -10,6 +10,7 @@
 
 window.StudyAiTutor = (() => {
   const { esc, toast, renderMarkdownWithMath } = window.StudyUI;
+  const uiIco = (name, opts) => (window.StudyUI && typeof window.StudyUI.icon === 'function' ? window.StudyUI.icon(name, opts) : '');
   const BYOK_KEY = 'study-os-ai-byok-key-v1';
   const BYOK_MODEL_KEY = 'study-os-ai-byok-model-v1';
   const PRIMARY_MODEL_ID = 'gemini-4-hydrogen';
@@ -1032,7 +1033,7 @@ window.StudyAiTutor = (() => {
         t.lastTs = ts;
         const prefix = m.sender === meId ? 'You: ' : '';
         t.preview = parsed.share
-          ? `${prefix}📚 ${parsed.cleanText.replace(/^📚\s*(?:Shared playlist|Study Together invite)\s*:\s*/i, '') || 'Shared task'}`
+          ? `${prefix}${parsed.share.isPod ? 'Pod: ' : 'Shared: '}${parsed.cleanText.replace(/^(?:📚\s*)?(?:Shared playlist|Study Together invite)\s*:\s*/i, '') || 'Shared task'}`
           : `${prefix}${parsed.cleanText}`;
       }
     }
@@ -1047,7 +1048,8 @@ window.StudyAiTutor = (() => {
       if (ts >= t.lastTs) {
         t.lastTs = ts;
         const sm = duelStatusMeta(d.status);
-        t.preview = `⚔️ Duel (${DUEL_SUBJ_LABELS[d.subject] || 'Mixed BI'}) · ${sm.label}`;
+        const isAsyncDuel = Boolean(d.isAsync && d.roomCode);
+        t.preview = `${isAsyncDuel ? 'Async Duel' : 'Duel'}: ${Object.hasOwn(DUEL_SUBJ_LABELS, d.subject) ? DUEL_SUBJ_LABELS[d.subject] : 'Mixed BI'} · ${sm.label}`;
       }
     }
 
@@ -1137,7 +1139,7 @@ window.StudyAiTutor = (() => {
       subbarHtml = `<div class="ai-codex-subbar"><span class="ai-codex-sub-title">Messages &amp; Shares</span></div>`;
       bodyHtml = `
         <div class="sc-empty-state">
-          <div class="sc-empty-ico" aria-hidden="true">💬</div>
+          <div class="sc-empty-ico" aria-hidden="true">${uiIco('message', { size: 28, stroke: 1.6 })}</div>
           <h3>Study Chat &amp; Shared Tasks</h3>
           <p class="muted">Sign in free to message classmates on breaks, keep a history of shared tasks, and track live &amp; past 1v1 duel invites.</p>
           <button type="button" class="primary-btn" id="sc-signin-btn">Sign in free →</button>
@@ -1146,7 +1148,7 @@ window.StudyAiTutor = (() => {
       subbarHtml = `<div class="ai-codex-subbar"><span class="ai-codex-sub-title">Messages &amp; Shares</span></div>`;
       bodyHtml = `<div class="sc-empty-state"><p class="muted">Loading your messages, shared tasks &amp; duel history…</p></div>`;
     } else if (!inboxData && inboxError) {
-      subbarHtml = `<div class="ai-codex-subbar"><span class="ai-codex-sub-title">Messages &amp; Shares</span><button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Retry">↻</button></div>`;
+      subbarHtml = `<div class="ai-codex-subbar"><span class="ai-codex-sub-title">Messages &amp; Shares</span><button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Retry" aria-label="Retry">${uiIco('refresh', { size: 14 })}</button></div>`;
       bodyHtml = `<div class="sc-empty-state"><p class="muted">${esc(inboxError)}</p><button type="button" class="ghost-btn" id="sc-retry-btn">Try again</button></div>`;
     } else if (chatView === 'community') {
       const msgs = [...(inboxData?.communityChat || [])].reverse();
@@ -1158,13 +1160,13 @@ window.StudyAiTutor = (() => {
             <span class="sc-pill ${canChat ? 'is-live' : 'is-lock'}">${canChat ? 'Live' : 'Break / 18:00'}</span>
           </div>
           <div class="ai-codex-sub-actions">
-            <button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Refresh chat" aria-label="Refresh">↻</button>
+            <button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Refresh chat" aria-label="Refresh">${uiIco('refresh', { size: 14 })}</button>
           </div>
         </div>`;
       if (!canChat) {
         bodyHtml = `
           <div class="sc-empty-state">
-            <div class="sc-empty-ico" aria-hidden="true">🔒</div>
+            <div class="sc-empty-ico" aria-hidden="true">${uiIco('lock', { size: 28, stroke: 1.6 })}</div>
             <h3>Community Chat opens on break</h3>
             <p class="muted">Global chat unlocks during timed breaks or 18:00–22:30 Oslo time. Your shared tasks &amp; duel history stay open in Inbox.</p>
           </div>`;
@@ -1223,8 +1225,8 @@ window.StudyAiTutor = (() => {
             </span>
           </button>
           <div class="ai-codex-sub-actions">
-            <button type="button" class="mini-tool-btn sc-duel-mini-btn" id="sc-dm-duel-btn" title="Challenge ${esc(peerName)} to a 1v1 Duel">⚔️ Duel</button>
-            <button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Refresh thread" aria-label="Refresh">↻</button>
+            <button type="button" class="mini-tool-btn sc-duel-mini-btn" id="sc-dm-duel-btn" title="Challenge ${esc(peerName)} to a 1v1 Duel">${uiIco('swords', { size: 13 })} Duel</button>
+            <button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Refresh thread" aria-label="Refresh">${uiIco('refresh', { size: 14 })}</button>
           </div>
         </div>`;
 
@@ -1242,16 +1244,16 @@ window.StudyAiTutor = (() => {
                 : isAsync && d.status === 'pending'
                   ? { label: '24h Async', cls: 'is-pending' }
                   : duelStatusMeta(d.status);
-              const subj = DUEL_SUBJ_LABELS[d.subject] || 'Mixed BI';
+              const subj = Object.hasOwn(DUEL_SUBJ_LABELS, d.subject) ? DUEL_SUBJ_LABELS[d.subject] : 'Mixed BI';
               const eloTag = d.roomClosed && d.myEloDelta != null
                 ? ` · <strong>${d.myEloDelta > 0 ? '+' : ''}${d.myEloDelta} Elo</strong>`
                 : '';
               const acts = [];
               if (d.direction === 'incoming' && d.status === 'pending' && isAsync) {
-                acts.push(`<button type="button" class="primary-btn sc-mini-act" data-sc-duel-act="play-async" data-sc-duel-id="${esc(d.id)}">⚡ Play Same 6 Qs →</button>`);
+                acts.push(`<button type="button" class="primary-btn sc-mini-act" data-sc-duel-act="play-async" data-sc-duel-id="${esc(d.id)}">${uiIco('zap', { size: 13 })} Play Same 6 Qs →</button>`);
                 acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-act="decline" data-sc-duel-id="${esc(d.id)}">Decline</button>`);
               } else if (d.direction === 'incoming' && d.status === 'pending') {
-                acts.push(`<button type="button" class="primary-btn sc-mini-act" data-sc-duel-act="accept" data-sc-duel-id="${esc(d.id)}">Accept ✓</button>`);
+                acts.push(`<button type="button" class="primary-btn sc-mini-act" data-sc-duel-act="accept" data-sc-duel-id="${esc(d.id)}">Accept ${uiIco('check', { size: 13 })}</button>`);
                 acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-act="decline" data-sc-duel-id="${esc(d.id)}">Decline</button>`);
               } else if (d.direction === 'outgoing' && d.status === 'accepted') {
                 acts.push(`<button type="button" class="primary-btn sc-mini-act" data-sc-duel-act="proceed" data-sc-duel-id="${esc(d.id)}">Start Duel →</button>`);
@@ -1265,13 +1267,13 @@ window.StudyAiTutor = (() => {
                 if (d.roomCode && (d.roomClosed || d.status === 'started')) {
                   acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-view="${esc(d.roomCode)}">View Review</button>`);
                 }
-                acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-rematch="${esc(d.subject || 'mixed')}">⚔️ Rematch</button>`);
+                acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-rematch="${esc(d.subject || 'mixed')}">${uiIco('swords', { size: 13 })} Rematch</button>`);
               }
               return `
                 <div class="sc-event-row ${ev.fromMe ? 'is-me' : 'is-them'}">
                   <div class="sc-duel-card ${sm.cls}">
                     <div class="sc-duel-top">
-                      <span>${isAsync ? '⚡' : '⚔️'} ${d.direction === 'incoming' ? `${esc(peerName)} challenged you` : 'You sent a duel'}</span>
+                      <span>${isAsync ? uiIco('zap', { size: 13 }) : uiIco('swords', { size: 13 })} ${d.direction === 'incoming' ? `${esc(peerName)} challenged you` : 'You sent a duel'}</span>
                       <span class="sc-duel-pill ${sm.cls}">${esc(sm.label)}</span>
                     </div>
                     <div class="sc-duel-sub">${esc(subj)}${eloTag} · <small>${esc(formatRelativeShort(d.updatedAt || d.createdAt, nowTs))}</small></div>
@@ -1283,12 +1285,12 @@ window.StudyAiTutor = (() => {
             const m = ev.data;
             const parsed = window.StudyCommunity?.parseMessageDisplay?.(m.message) || { cleanText: m.message, share: null, roomCode: '' };
             if (parsed.share) {
-              const cleanTitle = parsed.cleanText.replace(/^📚\s*(?:Shared playlist|Study Together invite)\s*:\s*/i, '').trim() || 'Shared Study Task';
+              const cleanTitle = parsed.cleanText.replace(/^(?:📚\s*)?(?:Shared playlist|Study Together invite)\s*:\s*/i, '').trim() || 'Shared Study Task';
               return `
                 <div class="sc-event-row ${ev.fromMe ? 'is-me' : 'is-them'}">
                   <div class="sc-share-card">
                     <div class="sc-share-head">
-                      <span>${parsed.share.isPod ? '📚 Study Together Invite' : '📚 Shared Task / Playlist'}</span>
+                      <span>${uiIco('book', { size: 13 })} ${parsed.share.isPod ? 'Study Together Invite' : 'Shared Task / Playlist'}</span>
                       <small class="muted">${esc(formatRelativeShort(m.createdAt, nowTs))}</small>
                     </div>
                     <div class="sc-share-title">${esc(cleanTitle)}</div>
@@ -1324,7 +1326,7 @@ window.StudyAiTutor = (() => {
               </div>
             </form>
           </div>`
-        : `<div class="sc-locked-composer"><span>🔒 Live messaging opens on break or 18:00–22:30 Oslo</span></div>`;
+        : `<div class="sc-locked-composer"><span>${uiIco('lock', { size: 13 })} Live messaging opens on break or 18:00–22:30 Oslo</span></div>`;
     } else {
       const threads = buildDirectThreads(inboxData);
       const lastGlobal = (inboxData?.communityChat || [])[0];
@@ -1339,7 +1341,7 @@ window.StudyAiTutor = (() => {
           <span class="ai-codex-sub-title">Messages</span>
           <div class="ai-codex-sub-actions">
             <button type="button" class="mini-tool-btn ${chatNewPickerOpen ? 'is-active' : ''}" id="sc-new-dm-btn" title="Start chat with a classmate">+ New</button>
-            <button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Refresh inbox" aria-label="Refresh">↻</button>
+            <button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Refresh inbox" aria-label="Refresh">${uiIco('refresh', { size: 14 })}</button>
           </div>
         </div>`;
 
@@ -1386,7 +1388,7 @@ window.StudyAiTutor = (() => {
               <span class="sc-thread-copy">
                 <span class="sc-thread-top">
                   <strong>${esc(t.name)}</strong>
-                  ${t.pendingDuels > 0 ? `<span class="sc-tab-badge">⚔️ ${t.pendingDuels}</span>` : `<small class="muted">${esc(formatRelativeShort(t.lastTs, nowTs))}</small>`}
+                  ${t.pendingDuels > 0 ? `<span class="sc-tab-badge">${uiIco('swords', { size: 11 })} ${t.pendingDuels}</span>` : `<small class="muted">${esc(formatRelativeShort(t.lastTs, nowTs))}</small>`}
                 </span>
                 <small class="muted sc-thread-prev">${esc(t.preview || 'Open thread')}</small>
               </span>
@@ -1501,7 +1503,7 @@ window.StudyAiTutor = (() => {
         try {
           if (act === 'accept' || act === 'decline') {
             await window.StudyCommunity.duelRequest(`/${id}/respond`, { action: act });
-            toast(act === 'accept' ? 'Duel accepted ✓' : 'Duel declined.');
+            toast(act === 'accept' ? 'Duel accepted.' : 'Duel declined.');
           } else if (act === 'play-async') {
             const res = await window.StudyCommunity.duelRequest(`/${id}/play`, {});
             if (res?.code) {
@@ -1659,7 +1661,7 @@ window.StudyAiTutor = (() => {
           ${messages.map((m, idx) => {
             if (m.role === 'user') {
               const attTags = (m.attachments || []).length
-                ? `<div class="ai-msg-atts">${m.attachments.map((a) => `<span class="ai-msg-att-pill">${a.kind === 'image' ? '🖼' : '📄'} ${esc(a.name)}</span>`).join('')}</div>`
+                ? `<div class="ai-msg-atts">${m.attachments.map((a) => `<span class="ai-msg-att-pill">${a.kind === 'image' ? uiIco('image', { size: 12 }) : uiIco('file', { size: 12 })} ${esc(a.name)}</span>`).join('')}</div>`
                 : '';
               return `<div class="ai-turn ai-turn-user"><div class="ai-user-bubble">${attTags}${esc(m.text)}</div></div>`;
             }
@@ -1742,7 +1744,7 @@ window.StudyAiTutor = (() => {
       ? `<div class="ai-attach-strip">
           ${pendingAttachments.map((a) => `
             <span class="ai-attach-chip">
-              ${a.kind === 'image' && a.previewUrl ? `<img class="ai-attach-thumb" src="${a.previewUrl}" alt="">` : '<span class="ai-attach-ico">📄</span>'}
+              ${a.kind === 'image' && a.previewUrl ? `<img class="ai-attach-thumb" src="${a.previewUrl}" alt="">` : `<span class="ai-attach-ico">${uiIco('file', { size: 13 })}</span>`}
               <span class="ai-attach-name">${esc(a.name)}</span>
               <button type="button" class="ai-attach-rm" data-rm-att="${esc(a.id)}" aria-label="Remove attachment">×</button>
             </span>`).join('')}

@@ -11,34 +11,75 @@ const DESKTOP = 'http://127.0.0.1:8765';
 const STUDY_OS_ORIGIN = 'https://studyos.no';
 const STUDY_OS_CONNECT_URL = `${STUDY_OS_ORIGIN}/?connect_extension=1`;
 
-const KNOWN_CANVAS_SCHOOLS = {
+const KNOWN_CANVAS_SCHOOLS = Object.assign(Object.create(null), {
   'canvas.bi.no': 'BI Oslo',
   'bi.instructure.com': 'BI Oslo',
-  'uia.instructure.com': 'UiA',
-  'canvas.uia.no': 'UiA',
+  'canvas.ntnu.no': 'NTNU',
+  'ntnu.instructure.com': 'NTNU',
+  'canvas.uio.no': 'UiO',
+  'uio.instructure.com': 'UiO',
   'mitt.uib.no': 'UiB',
   'uib.instructure.com': 'UiB',
-  'uio.instructure.com': 'UiO',
-  'canvas.uio.no': 'UiO',
-  'ntnu.instructure.com': 'NTNU',
-  'canvas.ntnu.no': 'NTNU',
-  'oslomet.instructure.com': 'OsloMet',
-  'canvas.oslomet.no': 'OsloMet',
-  'nhh.instructure.com': 'NHH',
+  'canvas.uib.no': 'UiB',
+  'canvas.uia.no': 'UiA',
+  'uia.instructure.com': 'UiA',
   'canvas.nhh.no': 'NHH',
-  'uis.instructure.com': 'UiS',
-  'canvas.uis.no': 'UiS',
-  'uit.instructure.com': 'UiT',
+  'nhh.instructure.com': 'NHH',
+  'canvas.oslomet.no': 'OsloMet',
+  'oslomet.instructure.com': 'OsloMet',
+  'hioa.instructure.com': 'OsloMet',
   'canvas.uit.no': 'UiT',
-  'usn.instructure.com': 'USN',
-  'canvas.usn.no': 'USN',
-  'nmbu.instructure.com': 'NMBU',
+  'uit.instructure.com': 'UiT',
   'canvas.nmbu.no': 'NMBU',
-  'hvl.instructure.com': 'HVL',
+  'nmbu.instructure.com': 'NMBU',
+  'canvas.uis.no': 'UiS',
+  'uis.instructure.com': 'UiS',
+  'stavanger.instructure.com': 'UiS',
+  'canvas.usn.no': 'USN',
+  'usn.instructure.com': 'USN',
   'canvas.hvl.no': 'HVL',
-  'kristiania.instructure.com': 'Kristiania',
+  'hvl.instructure.com': 'HVL',
   'canvas.kristiania.no': 'Kristiania',
-};
+  'kristiania.instructure.com': 'Kristiania',
+  'hk.instructure.com': 'Kristiania',
+  'canvas.nord.no': 'Nord',
+  'nord.instructure.com': 'Nord',
+  'canvas.inn.no': 'INN',
+  'inn.instructure.com': 'INN',
+  'hinn.instructure.com': 'INN',
+  'canvas.hiof.no': 'HiØ',
+  'hiof.instructure.com': 'HiØ',
+  'canvas.mf.no': 'MF',
+  'mf.instructure.com': 'MF',
+  'canvas.vid.no': 'VID',
+  'vid.instructure.com': 'VID',
+  'canvas.aho.no': 'AHO',
+  'aho.instructure.com': 'AHO',
+  'canvas.nih.no': 'NIH',
+  'nih.instructure.com': 'NIH',
+  'canvas.khio.no': 'KHiO',
+  'khio.instructure.com': 'KHiO',
+});
+
+const TIMETABLE_URL_BY_SCHOOL = Object.assign(Object.create(null), {
+  'BI Oslo': 'https://cloud.timeedit.net/bi/web/public/',
+  NTNU: 'https://tp.educloud.no/ntnu/',
+  UiO: 'https://tp.uio.no/',
+  UiB: 'https://tp.educloud.no/uib/',
+  UiA: 'https://tp.educloud.no/uia/',
+  NHH: 'https://cloud.timeedit.net/nhh/web/public/',
+  OsloMet: 'https://tp.educloud.no/oslomet/',
+  UiT: 'https://tp.educloud.no/uit/',
+  NMBU: 'https://tp.educloud.no/nmbu/',
+  UiS: 'https://tp.educloud.no/uis/',
+  USN: 'https://tp.educloud.no/usn/',
+  HVL: 'https://tp.educloud.no/hvl/',
+  Kristiania: 'https://cloud.timeedit.net/kristiania/web/public/',
+  Nord: 'https://tp.educloud.no/nord/',
+  INN: 'https://tp.educloud.no/inn/',
+  'HiØ': 'https://tp.educloud.no/hiof/',
+  NIH: 'https://tp.educloud.no/nih/',
+});
 
 const INSTRUCTURE_SKIP_SUBS = new Set(['login', 'sso', 'sso-login', 'cdn', 'canvas-cdn', 'community', 'www', 'status']);
 
@@ -48,7 +89,8 @@ function isCanvasOrigin(originStr) {
     const u = new URL(originStr);
     if (u.protocol !== 'https:') return false;
     const host = u.hostname.toLowerCase();
-    if (KNOWN_CANVAS_SCHOOLS[host]) return true;
+    if (Object.hasOwn(KNOWN_CANVAS_SCHOOLS, host)) return true;
+    if (/^canvas\.[a-z0-9-]+\.no$/.test(host)) return true;
     const m = host.match(/^([a-z0-9-]+)\.instructure\.com$/);
     if (m && !INSTRUCTURE_SKIP_SUBS.has(m[1])) return true;
   } catch {}
@@ -58,7 +100,9 @@ function isCanvasOrigin(originStr) {
 function schoolLabelForOrigin(originStr) {
   try {
     const host = new URL(originStr).hostname.toLowerCase();
-    if (KNOWN_CANVAS_SCHOOLS[host]) return KNOWN_CANVAS_SCHOOLS[host];
+    if (Object.hasOwn(KNOWN_CANVAS_SCHOOLS, host)) return KNOWN_CANVAS_SCHOOLS[host];
+    const mNo = host.match(/^canvas\.([a-z0-9-]+)\.no$/);
+    if (mNo) return mNo[1].toUpperCase();
     const m = host.match(/^([a-z0-9-]+)\.instructure\.com$/);
     if (m) {
       const sub = m[1];
@@ -84,6 +128,14 @@ const TARGET_URL_PATTERNS = [
   'https://canvas.nmbu.no/*',
   'https://canvas.hvl.no/*',
   'https://canvas.kristiania.no/*',
+  'https://canvas.nord.no/*',
+  'https://canvas.inn.no/*',
+  'https://canvas.hiof.no/*',
+  'https://canvas.vid.no/*',
+  'https://canvas.mf.no/*',
+  'https://canvas.aho.no/*',
+  'https://canvas.nih.no/*',
+  'https://canvas.khio.no/*',
   'https://cloud.timeedit.net/*',
   'https://tp.educloud.no/*',
   'https://tp.uio.no/*',
@@ -135,9 +187,103 @@ async function collectCanvas() {
     return '';
   }
 
+  const OFFICIAL_ACADEMIC_SUFFIXES = [
+    'bi.no', 'ntnu.no', 'uio.no', 'uib.no', 'uia.no', 'nhh.no', 'oslomet.no',
+    'uit.no', 'uis.no', 'nmbu.no', 'usn.no', 'hvl.no', 'kristiania.no',
+    'nord.no', 'inn.no', 'hiof.no', 'mf.no', 'vid.no', 'aho.no', 'nih.no', 'khio.no',
+    'instructure.com', 'oria.no', 'leganto.exlibrisgroup.com', 'talis.com',
+  ];
+  const INSTRUCTURE_SKIP_SUBS = new Set(['login', 'sso', 'sso-login', 'cdn', 'canvas-cdn', 'community', 'www', 'status']);
+  const GUIDE_RE = /sensorveiledning|grading\s*guide|scoring\s*guide|solution\s*guide|løsningsforslag|losningsforslag|_EG\b/i;
+  const EXAM_RE = /tidligere\s*eksam|eksamensoppgav|eksamensarkiv|eksamen|past\s*exam|previous\s*exam|old\s*exam|sample\s*exam|prøveeksamen|proveeksamen|mock\s*exam|exam\s*(?:archive|paper|papers|set|sets|bank)/i;
+  const SYLLABUS_RE = /pensum|litteraturliste|reading\s*list|syllabus|emnebeskrivelse|emneside|course\s*(?:description|outline|catalog|catalogue|page)|studieplan|leganto|talis|oria\.no|\/emner\/|\/studier\/emner\//i;
+
+  function isOfficialAcademicUrl(rawHref) {
+    if (typeof rawHref !== 'string' || !rawHref.trim()) return null;
+    try {
+      const u = new URL(rawHref.trim(), canvasOrigin);
+      if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
+      const h = u.hostname.toLowerCase();
+      if (h === 'mitt.uib.no') return u;
+      const instMatch = h.match(/^([a-z0-9-]+)\.instructure\.com$/);
+      if (instMatch) {
+        if (INSTRUCTURE_SKIP_SUBS.has(instMatch[1])) return null;
+        return u;
+      }
+      if (h === 'instructure.com') return null;
+      for (const suffix of OFFICIAL_ACADEMIC_SUFFIXES) {
+        if (suffix === 'instructure.com') continue;
+        if (h === suffix || h.endsWith('.' + suffix)) return u;
+      }
+    } catch {}
+    return null;
+  }
+
+  function classifyOfficialLink(label, urlStr, { allowCanvasModulePointer = false } = {}) {
+    const combined = `${label || ''} ${urlStr || ''}`;
+    if (GUIDE_RE.test(combined)) return 'guide';
+    if (EXAM_RE.test(combined)) return 'exam';
+    if (!allowCanvasModulePointer && SYLLABUS_RE.test(combined)) return 'syllabus';
+    if (allowCanvasModulePointer && /(?:pensum|syllabus|emnebeskrivelse|reading\s*list)/i.test(label || '')) return 'syllabus';
+    return '';
+  }
+
+  function extractYearAndSemester(text) {
+    const str = String(text || '');
+    const ym = str.match(/\b(20[12]\d)\b/);
+    const sm = str.match(/\b(Vår|Høst|Spring|Fall|Autumn|Som(?:mer)?|Summer)\b/i);
+    let semester = '';
+    if (sm) {
+      const raw = sm[1].toLowerCase();
+      if (raw.startsWith('vår') || raw === 'spring') semester = 'Vår';
+      else if (raw.startsWith('høst') || raw === 'fall' || raw === 'autumn') semester = 'Høst';
+      else semester = 'Sommer';
+    }
+    return { year: ym ? ym[1] : '', semester };
+  }
+
+  function addExamLink(targetList, seenUrls, { label, url, contextText = '', allowCanvasModulePointer = false, forceKind = '' }) {
+    if (targetList.length >= 12) return;
+    const parsed = isOfficialAcademicUrl(url);
+    if (!parsed) return;
+    const href = parsed.href.slice(0, 420);
+    // Avoid generic Canvas course root URLs or file download endpoints (never re-host/scrape copyrighted Canvas files)
+    if (parsed.origin === canvasOrigin && /\/files\/\d+(?:\/download)?/i.test(parsed.pathname)) return;
+    const cleanLabel = String(label || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    if (!cleanLabel || cleanLabel.length < 2) return;
+    const kind = forceKind || classifyOfficialLink(cleanLabel, href, { allowCanvasModulePointer });
+    if (!kind) return;
+    const canon = href.replace(/\/$/, '').toLowerCase();
+    if (seenUrls.has(canon)) return;
+    seenUrls.add(canon);
+    const { year, semester } = extractYearAndSemester(`${cleanLabel} ${contextText} ${href}`);
+    targetList.push({
+      label: cleanLabel,
+      url: href,
+      kind,
+      year,
+      semester,
+    });
+  }
+
+  function extractLinksFromHtml(html, targetList, seenUrls) {
+    if (typeof html !== 'string' || !html.trim() || targetList.length >= 12) return;
+    try {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      doc.querySelectorAll('a[href]').forEach((a) => {
+        if (targetList.length >= 12) return;
+        const href = a.getAttribute('href') || '';
+        const text = (a.textContent || '').replace(/\s+/g, ' ').trim();
+        const block = a.closest('li, tr, p, div, section');
+        const ctx = (block?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+        addExamLink(targetList, seenUrls, { label: text || href, url: href, contextText: ctx });
+      });
+    } catch {}
+  }
+
   async function list(path, params, maximum) {
     let page = new URL(path, canvasOrigin);
-    page.search = new URLSearchParams({ ...params, per_page: 100 });
+    page.search = new URLSearchParams({ per_page: 100, ...params });
     const seen = new Set();
     const rows = [];
     while (page) {
@@ -174,14 +320,27 @@ async function collectCanvas() {
   }
 
   try {
-    let all = await list('/api/v1/courses', { enrollment_type: 'student', enrollment_state: 'active' }, 80);
-    if (!all.length) {
-      all = await list('/api/v1/courses', { enrollment_state: 'active' }, 80);
+    let all = [];
+    try {
+      all = await list('/api/v1/courses', { enrollment_type: 'student', enrollment_state: 'active', 'include[]': 'syllabus_body' }, 80);
+    } catch {
+      all = await list('/api/v1/courses', { enrollment_type: 'student', enrollment_state: 'active' }, 80);
     }
+    if (!all.length) {
+      try {
+        all = await list('/api/v1/courses', { enrollment_state: 'active', 'include[]': 'syllabus_body' }, 80);
+      } catch {
+        all = await list('/api/v1/courses', { enrollment_state: 'active' }, 80);
+      }
+    }
+    const syllabusByCourseId = new Map();
     const courses = all
       .filter((course) => typeof course.name === 'string' && course.name.trim() && course.workflow_state !== 'deleted')
       .map((course) => {
         const cid = id(course.id);
+        if (typeof course.syllabus_body === 'string' && course.syllabus_body.trim()) {
+          syllabusByCourseId.set(cid, course.syllabus_body);
+        }
         return {
           id: cid,
           name: course.name.trim().slice(0, 300),
@@ -191,6 +350,9 @@ async function collectCanvas() {
           assignments: [],
           recentFeed: [],
           lockedItems: [],
+          examLinks: [],
+          officialExamUrl: '',
+          syllabusUrl: '',
         };
       });
 
@@ -203,6 +365,13 @@ async function collectCanvas() {
     for (const course of courses) {
       const lockedItems = [];
       const recentFeed = [];
+      const examLinks = [];
+      const seenExamUrls = new Set();
+
+      const rawSyllabus = syllabusByCourseId.get(course.id);
+      if (rawSyllabus) {
+        extractLinksFromHtml(rawSyllabus, examLinks, seenExamUrls);
+      }
 
       try {
         const assignments = await list(`/api/v1/courses/${course.id}/assignments`, {}, remaining);
@@ -241,19 +410,62 @@ async function collectCanvas() {
       } catch {}
 
       try {
-        const modules = await list(`/api/v1/courses/${course.id}/modules`, {}, 40);
+        let modules = [];
+        try {
+          modules = await list(`/api/v1/courses/${course.id}/modules`, { 'include[]': 'items', per_page: 50 }, 50);
+        } catch {
+          modules = await list(`/api/v1/courses/${course.id}/modules`, {}, 40);
+        }
         course.topics = modules
           .map((m) => (typeof m?.name === 'string' ? m.name.trim().slice(0, 100) : ''))
           .filter(Boolean)
           .slice(0, 35);
         for (const m of modules) {
-          if (!m || lockedItems.length >= 12) break;
+          if (!m) continue;
+          const mName = String(m.name || '').trim();
+          const mId = String(m.id || '').trim();
+          // Detect Canvas "Tidligere eksamen" / "Past Exams" module pointers (link to official Canvas module URL only)
+          if (mName && (EXAM_RE.test(mName) || GUIDE_RE.test(mName))) {
+            const modUrl = /^\d+$/.test(mId)
+              ? `${canvasOrigin}/courses/${course.id}/modules#module_${mId}`
+              : `${canvasOrigin}/courses/${course.id}/modules`;
+            addExamLink(examLinks, seenExamUrls, {
+              label: mName,
+              url: modUrl,
+              allowCanvasModulePointer: true,
+            });
+          }
+          if (Array.isArray(m.items)) {
+            for (const item of m.items) {
+              if (!item || examLinks.length >= 12) break;
+              const iTitle = String(item.title || '').trim();
+              if (item.type === 'ExternalUrl' && typeof item.external_url === 'string') {
+                const modExamKind = GUIDE_RE.test(mName) ? 'guide' : EXAM_RE.test(mName) ? 'exam' : '';
+                addExamLink(examLinks, seenExamUrls, {
+                  label: iTitle || mName,
+                  url: item.external_url,
+                  contextText: mName,
+                  forceKind: classifyOfficialLink(iTitle, item.external_url) || modExamKind,
+                });
+              } else if (item.type === 'Page' && typeof item.html_url === 'string' && item.html_url.startsWith(canvasOrigin + '/')) {
+                if (EXAM_RE.test(iTitle) || GUIDE_RE.test(iTitle) || EXAM_RE.test(mName)) {
+                  addExamLink(examLinks, seenExamUrls, {
+                    label: iTitle || mName,
+                    url: item.html_url,
+                    contextText: mName,
+                    allowCanvasModulePointer: true,
+                  });
+                }
+              }
+            }
+          }
+          if (lockedItems.length >= 12) continue;
           const mUnlock = m.unlock_at ?? null;
           const mUnlockMs = mUnlock ? Date.parse(mUnlock) : NaN;
           if (m.state === 'locked' || (Number.isFinite(mUnlockMs) && mUnlockMs > nowMs)) {
             lockedItems.push({
               kind: 'module',
-              id: String(m.id || ''),
+              id: mId,
               title: String(m.name || 'Locked module').trim().slice(0, 140),
               unlockAt: Number.isFinite(mUnlockMs) ? new Date(mUnlockMs).toISOString() : null,
               itemsCount: Number(m.items_count || 0) || null,
@@ -320,7 +532,7 @@ async function collectCanvas() {
       course.recentFeed = recentFeed.slice(0, 12);
       course.lockedItems = lockedItems.slice(0, 12);
 
-      if (!course.topics.length) {
+      if (!course.topics.length || !examLinks.length) {
         try {
           const fpRes = await fetch(`${canvasOrigin}/api/v1/courses/${course.id}/front_page`, {
             credentials: 'same-origin',
@@ -331,24 +543,31 @@ async function collectCanvas() {
           if (fpRes.ok && fpRes.headers.get('Content-Type')?.includes('json')) {
             const fp = JSON.parse((await fpRes.text()).replace(/^\s*while\s*\(1\)\s*;\s*/, ''));
             if (typeof fp?.body === 'string' && fp.body.trim()) {
-              const doc = new DOMParser().parseFromString(fp.body, 'text/html');
-              const extracted = [];
-              const seen = new Set();
-              doc.querySelectorAll('h2, h3, li, p').forEach((el) => {
-                if (extracted.length >= 25) return;
-                const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
-                const m = txt.match(/^(?:Lecture|Forelesning|Week|Uke|Module|Modul|Topic|Tema|Session|Øving)\s*\d+[^.!?\n]{0,75}/i);
-                const candidate = m ? m[0].replace(/\bDownload\b.*$/i, '').trim() : (el.tagName === 'H2' || el.tagName === 'H3' ? txt : '');
-                if (candidate && candidate.length >= 4 && candidate.length <= 95 && !seen.has(candidate.toLowerCase())) {
-                  seen.add(candidate.toLowerCase());
-                  extracted.push(candidate);
-                }
-              });
-              if (extracted.length) course.topics = extracted.slice(0, 25);
+              extractLinksFromHtml(fp.body, examLinks, seenExamUrls);
+              if (!course.topics.length) {
+                const doc = new DOMParser().parseFromString(fp.body, 'text/html');
+                const extracted = [];
+                const seen = new Set();
+                doc.querySelectorAll('h2, h3, li, p').forEach((el) => {
+                  if (extracted.length >= 25) return;
+                  const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+                  const m = txt.match(/^(?:Lecture|Forelesning|Week|Uke|Module|Modul|Topic|Tema|Session|Øving)\s*\d+[^.!?\n]{0,75}/i);
+                  const candidate = m ? m[0].replace(/\bDownload\b.*$/i, '').trim() : (el.tagName === 'H2' || el.tagName === 'H3' ? txt : '');
+                  if (candidate && candidate.length >= 4 && candidate.length <= 95 && !seen.has(candidate.toLowerCase())) {
+                    seen.add(candidate.toLowerCase());
+                    extracted.push(candidate);
+                  }
+                });
+                if (extracted.length) course.topics = extracted.slice(0, 25);
+              }
             }
           }
         } catch {}
       }
+
+      course.examLinks = examLinks.slice(0, 12);
+      course.officialExamUrl = (course.examLinks.find((l) => l.kind === 'exam' || l.kind === 'guide')?.url) || '';
+      course.syllabusUrl = (course.examLinks.find((l) => l.kind === 'syllabus')?.url) || '';
     }
     return { snapshot: { version: 2, canvasOrigin, capturedAt, courses } };
   } catch (error) {
@@ -1053,6 +1272,8 @@ async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken
     if (!cloudSummary && !desktopSummary) {
       throw new Error('Pair your Study-OS account first (paste a 6-char code from studyos.no).');
     }
+    const discoveredExamLinks = (Array.isArray(result.snapshot?.courses) ? result.snapshot.courses : [])
+      .reduce((acc, c) => acc + (Array.isArray(c?.examLinks) ? c.examLinks.length : 0), 0);
     await chrome.storage.local.set({ lastCanvasOrigin: canvasOrigin, lastCanvasSchool: school }).catch(() => {});
     return {
       site: 'canvas',
@@ -1060,11 +1281,13 @@ async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken
       canvasOrigin,
       courses: cloudSummary?.syncedCourses ?? desktopSummary?.courses ?? result.snapshot.courses.length,
       deadlines: cloudSummary?.deadlineCount ?? desktopSummary?.assignments ?? 0,
+      examLinks: cloudSummary?.examLinkCount ?? discoveredExamLinks,
       newCount: cloudSummary?.newCount ?? 0,
       lockedCount: cloudSummary?.lockedCount ?? 0,
       createdCount: cloudSummary?.createdCount ?? 0,
       updatedCount: cloudSummary?.updatedCount ?? 0,
       sharedPublic: Boolean(cloudSummary?.sharedPublic),
+      matchedCommunityAssets: cloudSummary?.matchedCommunityAssets || {},
       syncedDesktop: Boolean(desktopSummary),
     };
   }
@@ -1096,6 +1319,7 @@ async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken
       createdCount: pushed.createdCount || 0,
       updatedCount: pushed.updatedCount || 0,
       sharedPublic: Boolean(pushed.sharedPublic),
+      matchedCommunityAssets: pushed.matchedCommunityAssets || {},
     };
   }
 
@@ -1140,6 +1364,7 @@ async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken
       createdCount: pushed.createdCount || 0,
       updatedCount: pushed.updatedCount || 0,
       sharedPublic: Boolean(pushed.sharedPublic),
+      matchedCommunityAssets: pushed.matchedCommunityAssets || {},
     };
   }
 
@@ -1429,10 +1654,8 @@ async function handle(message) {
     const canvasSchool = isCanvasOrigin(activeCanvasOrigin)
       ? schoolLabelForOrigin(activeCanvasOrigin)
       : (stored.lastCanvasSchool || '');
-    const defaultTimetableUrl = canvasSchool === 'UiA'
-      ? 'https://tp.educloud.no/uia/'
-      : canvasSchool === 'BI Oslo'
-      ? 'https://cloud.timeedit.net/bi/web/public/'
+    const defaultTimetableUrl = Object.hasOwn(TIMETABLE_URL_BY_SCHOOL, canvasSchool)
+      ? TIMETABLE_URL_BY_SCHOOL[canvasSchool]
       : 'https://cloud.timeedit.net/';
     return {
       connectedCloud: Boolean(stored.cloudToken),
@@ -1585,7 +1808,7 @@ function isTrustedBridgeSender(sender) {
 }
 
 // Tier 2 Opt-In On-Device Browser Focus Telemetry (strictly domain category totals — zero URLs/titles stored)
-const STUDY_HOST_RE = /(?:^|\.)(?:studyos\.no|canvas\.|instructure\.com|wiseflow\.net|bi\.no|edstem\.org|timeedit\.net|tp\.educloud\.no|colab\.research\.google\.com|github\.com|docs\.python\.org|pandas\.pydata\.org|matplotlib\.org|seaborn\.pydata\.org|dr-eriksen\.no|core-econ\.org|localhost|127\.0\.0\.1)$/i;
+const STUDY_HOST_RE = /^(?:canvas\.[a-z0-9-]+\.no|(?:[a-z0-9-]+\.)*(?:studyos\.no|instructure\.com|mitt\.uib\.no|wiseflow\.net|inspera\.no|inspera\.com|oria\.no|leganto\.exlibrisgroup\.com|talis\.com|bi\.no|ntnu\.no|uio\.no|uib\.no|uia\.no|nhh\.no|oslomet\.no|uit\.no|uis\.no|nmbu\.no|usn\.no|hvl\.no|kristiania\.no|nord\.no|inn\.no|hiof\.no|mf\.no|vid\.no|aho\.no|nih\.no|khio\.no|edstem\.org|timeedit\.net|tp\.educloud\.no|tp\.uio\.no|colab\.research\.google\.com|github\.com|docs\.python\.org|pandas\.pydata\.org|matplotlib\.org|seaborn\.pydata\.org|dr-eriksen\.no|core-econ\.org|localhost|127\.0\.0\.1))$/i;
 const DISTRACT_HOST_RE = /(?:^|\.)(?:youtube\.com|youtu\.be|tiktok\.com|instagram\.com|x\.com|twitter\.com|reddit\.com|twitch\.tv|netflix\.com|facebook\.com|snapchat\.com|9gag\.com|vg\.no|dagbladet\.no)$/i;
 
 function osloDateKeyExt(now = Date.now()) {

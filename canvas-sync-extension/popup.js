@@ -13,6 +13,8 @@ const telemetryCheckbox = document.getElementById('focus-telemetry');
 const syncBtn = document.getElementById('sync-btn');
 const disconnectBtn = document.getElementById('disconnect-btn');
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
 const CHIP_MAP = {
   canvas: document.getElementById('chip-canvas'),
   portal: document.getElementById('chip-portal'),
@@ -21,6 +23,54 @@ const CHIP_MAP = {
 };
 
 let openCount = 0;
+
+function createSvgIcon(kind) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', kind === 'arrow' ? 'inline-ico' : 'res-ico');
+
+  const addPath = (d) => {
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    svg.appendChild(p);
+  };
+
+  if (kind === 'ok') {
+    addPath('M3.5 8.5L6.5 11.5L12.5 4.8');
+  } else if (kind === 'err') {
+    addPath('M4.5 4.5L11.5 11.5');
+    addPath('M11.5 4.5L4.5 11.5');
+  } else if (kind === 'arrow') {
+    svg.setAttribute('stroke-width', '1.8');
+    addPath('M5 11L11 5');
+    addPath('M6 5h5v5');
+  }
+  return svg;
+}
+
+function createLiveDot() {
+  const dot = document.createElement('span');
+  dot.className = 'live-dot';
+  dot.setAttribute('aria-hidden', 'true');
+  return dot;
+}
+
+function setPillStatus(count) {
+  sitePill.replaceChildren();
+  if (count > 0) {
+    sitePill.appendChild(createLiveDot());
+    sitePill.appendChild(document.createTextNode(`${count} tab${count === 1 ? '' : 's'} ready`));
+  } else {
+    sitePill.textContent = 'No school tab open';
+  }
+  sitePill.classList.toggle('live', count > 0);
+}
 
 function formatAge(ms) {
   if (!ms || !Number.isFinite(ms)) return '';
@@ -68,13 +118,19 @@ function updateTabChips(openSites = {}, lastSiteSyncAt = {}, meta = {}) {
     const sub = chip.querySelector('.tab-chip-sub');
     const age = formatAge(Number(lastSiteSyncAt?.[key] || 0));
     if (sub) {
-      sub.textContent = detected
-        ? (age ? `● Ready · ${age}` : '● Tab ready')
-        : (age ? `Synced ${age}` : 'Open tab ↗');
+      sub.replaceChildren();
+      if (detected) {
+        sub.appendChild(createLiveDot());
+        sub.appendChild(document.createTextNode(age ? `Ready · ${age}` : 'Tab ready'));
+      } else if (age) {
+        sub.textContent = `Synced ${age}`;
+      } else {
+        sub.appendChild(document.createTextNode('Open tab'));
+        sub.appendChild(createSvgIcon('arrow'));
+      }
     }
   }
-  sitePill.textContent = openCount ? `${openCount} tab${openCount === 1 ? '' : 's'} ready` : 'No school tab open';
-  sitePill.classList.toggle('live', openCount > 0);
+  setPillStatus(openCount);
 }
 
 function showPair(message = 'Connect Study-OS Sync to your account.') {
@@ -92,7 +148,7 @@ function formatResultLine(item) {
   const s = item.summary || {};
   if (!item.ok) {
     const name = item.site === 'canvas' ? 'Canvas' : item.site === 'portal' ? 'BI Portal' : item.site === 'timeedit' ? 'Timetable' : 'Ed';
-    return { cls: 'err', text: `✕ ${name}: ${item.error}` };
+    return { cls: 'err', text: `${name}: ${item.error}` };
   }
   if (item.site === 'portal') {
     const bits = [];
@@ -100,21 +156,22 @@ function formatResultLine(item) {
     if (s.events) bits.push(`${s.events} event${s.events === 1 ? '' : 's'}`);
     if (s.deadlines) bits.push(`${s.deadlines} deadline${s.deadlines === 1 ? '' : 's'}`);
     if (s.examLinks) bits.push(`${s.examLinks} exam link${s.examLinks === 1 ? '' : 's'}`);
-    return { cls: 'ok', text: `✓ BI Portal: ${bits.join(', ') || 'synced'}` };
+    return { cls: 'ok', text: `BI Portal: ${bits.join(', ') || 'synced'}` };
   }
   if (item.site === 'timeedit') {
-    return { cls: 'ok', text: `✓ Timetable: ${s.eventCount || 0} classes synced to Schedule` };
+    return { cls: 'ok', text: `Timetable: ${s.eventCount || 0} classes synced to Schedule` };
   }
   if (item.site === 'ed') {
     const posts = s.threads ? `, ${s.threads} post${s.threads === 1 ? '' : 's'}` : '';
     const note = s.sharedPublic ? ` (${s.createdCount} new, ${s.updatedCount} merged)` : ' (private)';
-    return { cls: 'ok', text: `✓ Ed: ${s.courses} course${s.courses === 1 ? '' : 's'}${posts}${note}` };
+    return { cls: 'ok', text: `Ed: ${s.courses} course${s.courses === 1 ? '' : 's'}${posts}${note}` };
   }
   const school = s.school ? `${s.school} Canvas` : 'Canvas';
+  const examBits = s.examLinks ? `, ${s.examLinks} exam link${s.examLinks === 1 ? '' : 's'}` : '';
   const note = s.sharedPublic ? ` · ${s.createdCount} new, ${s.updatedCount} merged` : ' · private';
   return {
     cls: 'ok',
-    text: `✓ ${school}: ${s.courses} course${s.courses === 1 ? '' : 's'}, ${s.deadlines} deadlines${note}`,
+    text: `${school}: ${s.courses} course${s.courses === 1 ? '' : 's'}, ${s.deadlines} deadlines${examBits}${note}`,
   };
 }
 
@@ -142,7 +199,7 @@ async function refreshState(autoSync = false) {
 
   if (openCount === 0) {
     const who = info.nickname ? `Connected as ${info.nickname}. ` : 'Connected to Study-OS. ';
-    statusEl.textContent = `${who}Open your signed-in Canvas (BI, UiA, UiO, NTNU, etc.), TimeEdit/TP, or Ed tab, then click this extension once.`;
+    statusEl.textContent = `${who}Open your signed-in Canvas (BI, NTNU, UiO, UiB, UiA, etc.), TimeEdit/TP, or Ed tab, then click this extension once.`;
     syncBtn.hidden = true;
     return;
   }
@@ -181,12 +238,15 @@ async function runSync() {
     statusEl.textContent = okCount === items.length
       ? 'Sync complete! Refresh studyos.no to see your updated courses & schedule.'
       : `Synced ${okCount}/${items.length} tabs — check details below.`;
-    resultsList.innerHTML = '';
+    resultsList.replaceChildren();
     for (const item of items) {
       const { cls, text } = formatResultLine(item);
       const li = document.createElement('li');
       li.className = cls;
-      li.textContent = text;
+      li.appendChild(createSvgIcon(cls));
+      const span = document.createElement('span');
+      span.textContent = text;
+      li.appendChild(span);
       resultsList.appendChild(li);
     }
     resultsList.hidden = items.length === 0;

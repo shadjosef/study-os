@@ -26,7 +26,7 @@
 
 <p>
   <a href="https://studyos.no/"><img src="https://img.shields.io/badge/OPEN%20STUDYOS.NO-147d64?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Open Study-OS on studyos.no" /></a>
-  <a href="https://github.com/shadjosef/study-os/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD%20DESKTOP%20v1.0.0-334155?style=for-the-badge&logo=apple&logoColor=white" alt="Download Study-OS Desktop Edition" /></a>
+  <a href="https://github.com/shadjosef/study-os/releases/latest"><img src="https://img.shields.io/github/v/release/shadjosef/study-os?style=for-the-badge&label=DOWNLOAD%20DESKTOP&color=334155&labelColor=1e293b" alt="Download Latest Study-OS Desktop Edition" /></a>
 </p>
 
 <p>
@@ -223,17 +223,25 @@ flowchart LR
 
 ## Get started
 
-**Web (instant, no install):** Open **[studyos.no](https://studyos.no/)** — works immediately without signing up, installable as an offline PWA.
+**Web & Auto-Updating Desktop App (recommended, zero install):** Open **[studyos.no](https://studyos.no/)** — works immediately without signing up, and installs as a native macOS, Windows, or Linux Desktop PWA (or Safari *File → Add to Dock*) that stays up to date automatically on every deploy.
 
-**Desktop (Python 3.9+ stdlib, zero pip packages):**
+### Desktop Setup
+
+Run the optional open-source local companion on `127.0.0.1:8765` for OS-level app telemetry, Focus Shield, local Obsidian/Canvas folders, and MCP tooling — **100% Python 3.9+ stdlib with zero pip packages required on macOS, Windows, or Linux** (Windows includes a built-in `Europe/Oslo` DST fallback in `app/tz.py`, so `pip install tzdata` is no longer required):
 
 ```bash
 git clone https://github.com/shadjosef/study-os.git
 cd study-os
-python3 app/server.py
+python3 app/server.py --open
 ```
 
-*(On Windows, install `tzdata` once via `py -3 -m pip install tzdata`. Double-click `Study OS.app` / `OPEN_STUDY_OS.command` on macOS or `OPEN_STUDY_OS.cmd` on Windows. See [Canvas Browser Sync](docs/canvas-browser-sync.md) and [`community/README.md`](community/README.md) for extension and backend details.)*
+Or download a SHA-256 verifiable archive from [GitHub Releases](https://github.com/shadjosef/study-os/releases/latest):
+- **macOS:** `Study-OS-Desktop-macOS.zip` — open `Study OS.app` or `OPEN_STUDY_OS.command` (unsigned open-source app: right-click → **Open** on first run).
+- **Windows:** `Study-OS-Desktop-Windows.zip` — double-click `OPEN_STUDY_OS.cmd` (click **More info → Run anyway** if SmartScreen prompts; no `pip install tzdata` needed).
+- **Linux:** `Study-OS-Desktop-Linux.zip` — run `./OPEN_STUDY_OS.sh`.
+- **Zero-Rebuild Live Bridge:** Keep using live **[studyos.no](https://studyos.no/)** or your installed PWA and click **Connect Local Companion (`127.0.0.1:8765`)** in **Metrics** to control Focus Shield and OS telemetry without ever updating or rebuilding the local companion.
+
+*(See [Canvas Browser Sync](docs/canvas-browser-sync.md) and [`community/README.md`](community/README.md) for extension and backend details.)*
 
 **Build, test, audit & CLI tools:**
 

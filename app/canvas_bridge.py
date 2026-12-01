@@ -28,11 +28,11 @@ import threading
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
-from zoneinfo import ZoneInfo
 
 from dlpfc import classify_intrinsic_dlpfc
+from tz import oslo_tz
 
-OSLO_TZ = ZoneInfo("Europe/Oslo")
+OSLO_TZ = oslo_tz()
 _RESYNC_URLS: dict[Path, str] = {}
 _RESYNC_LOCK = threading.Lock()
 COURSE_DOCUMENT_TYPES = {".pdf", ".epub", ".ppt", ".pptx"}

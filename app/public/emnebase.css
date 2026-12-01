@@ -485,9 +485,15 @@ html[data-theme="dark"] .eb-card:hover {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   color: var(--muted);
 }
+.eb-ico {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: -0.15em;
+}
 .eb-practice-badge {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 11px;
@@ -543,6 +549,9 @@ html[data-theme="dark"] .eb-card:hover {
   line-height: 1.4;
 }
 .eb-pensum-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-weight: 700;
   color: var(--ink);
   white-space: nowrap;
@@ -2081,7 +2090,11 @@ html[data-theme="dark"] .eb-rate-pill.active {
   font-weight: 700;
 }
 .eb-pensum-diff-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  margin-top: 1px;
   font-weight: 800;
 }
 .eb-pensum-diff-sub {

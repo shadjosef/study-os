@@ -7,7 +7,7 @@
 'use strict';
 
 window.StudyRunner = (() => {
-  const { esc, examLabel, clockSec, minLabel, renderMarkdownWithMath, toast, openReferenceDrawer, workClock, devMode } = window.StudyUI;
+  const { esc, examLabel, clockSec, minLabel, renderMarkdownWithMath, toast, openReferenceDrawer, workClock, devMode, icon } = window.StudyUI;
   const {
     parseWiseflowNumber,
     formatWfNum,
@@ -251,7 +251,7 @@ window.StudyRunner = (() => {
 
     const dsBarHtml = parsed.dataset
       ? `<div class="coding-ds-banner">
-           <span class="coding-ds-pill">📊 ${esc(parsed.dataset)}</span>
+           <span class="coding-ds-pill">${icon('chart', { size: 13 })}<span>${esc(parsed.dataset)}</span></span>
            ${parsed.datasetCols ? `<span class="coding-ds-cols">${esc(parsed.datasetCols)}</span>` : ''}
          </div>`
       : '';
@@ -283,7 +283,7 @@ window.StudyRunner = (() => {
     return `
       <div class="coding-structured-prompt">
         <div class="coding-prompt-meta-bar">
-          ${dsBarHtml || '<span class="coding-ds-pill">🐍 Python / Jupyter Task</span>'}
+          ${dsBarHtml || `<span class="coding-ds-pill">${icon('code', { size: 13 })}<span>Python / Jupyter Task</span></span>`}
           <span class="coding-subpart-counter" id="coding-subpart-counter"><strong>${doneSub}/${totalSub}</strong> subparts checked · ~${perPartMin}m each</span>
         </div>
         ${introHtml}
@@ -571,7 +571,7 @@ window.StudyRunner = (() => {
     const hintEl = document.querySelector('.wf-practice-hint');
     if (hintEl) {
       hintEl.innerHTML = enabled
-        ? 'Auto-check ON · verifies each box ~2s after typing or on <kbd>Tab</kbd> (no spoilers · toggle in •••)'
+        ? 'Auto-check ON · verifies each box ~2s after typing or on <kbd>Tab</kbd> (no spoilers · toggle in More)'
         : 'Step-by-step check · click <strong>Check</strong> (or press <kbd>Enter</kbd>) on any box to verify before continuing';
     }
     toast(enabled
@@ -2080,9 +2080,9 @@ window.StudyRunner = (() => {
               </span>
               <button type="button" class="mini-tool-btn" data-pdf-fit="toggle" title="Toggle auto-trim blank margins" aria-pressed="true">Trim</button>
               <button type="button" class="mini-tool-btn" data-inline-crop-toggle hidden>Full page</button>
-              <button type="button" class="mini-tool-btn" data-inline-invert title="Invert PDF colors (dark mode)" aria-label="Invert PDF colors">◐</button>
+              <button type="button" class="mini-tool-btn" data-inline-invert title="Invert PDF colors (dark mode)" aria-label="Invert PDF colors">${icon('contrast', { size: 13 })}</button>
               ${window.StudyPdfCraft?.isAvailable?.() ? `<button type="button" class="mini-tool-btn pdf-edit-craft-btn" data-edit-inline-pdf="${esc(entry.key)}" title="Edit, highlight, annotate, sign, or OCR in PdfCraft (pure Rust WASM)">Edit</button>` : ''}
-              <button type="button" class="mini-tool-btn" data-open-inline-pdf="${esc(entry.key)}" data-open-inline-page="${esc(startPage)}" title="Open full multi-page PDF reader (p.${esc(startPage)})" aria-label="Open full PDF">⤢</button>
+              <button type="button" class="mini-tool-btn" data-open-inline-pdf="${esc(entry.key)}" data-open-inline-page="${esc(startPage)}" title="Open full multi-page PDF reader (p.${esc(startPage)})" aria-label="Open full PDF">${icon('maximize', { size: 13 })}</button>
             </span>
           </figcaption>
           <p class="muted pdf-status pdf-inline-loading" data-pdf-status role="status" hidden></p>
@@ -2682,7 +2682,7 @@ window.StudyRunner = (() => {
         ? `<div class="wf-practice-bar">
              <span class="wf-practice-hint">${
                isWfAutoCheckEnabled()
-                 ? 'Auto-check ON · verifies each box ~2s after typing or on <kbd>Tab</kbd> (no spoilers · toggle in •••)'
+                 ? 'Auto-check ON · verifies each box ~2s after typing or on <kbd>Tab</kbd> (no spoilers · toggle in More)'
                  : 'Step-by-step check · click <strong>Check</strong> (or press <kbd>Enter</kbd>) on any box to verify before continuing'
              }</span>
              <span class="wf-practice-progress" id="wf-practice-progress">${verifiedCount} / ${fields.length} checked</span>
@@ -3051,21 +3051,23 @@ window.StudyRunner = (() => {
       const { answeredCount, total } = computeRunSummary();
       const flagged = Object.values(activeRun.items).filter((item) => item.flagged).length;
       const bits = [
-        `${answeredCount} / ${total} answered`,
-        flagged ? `${flagged} flagged` : '',
+        `<span>${answeredCount} / ${total} answered</span>`,
+        flagged ? `<span>${flagged} flagged</span>` : '',
         liveAids.hintsTotal > 0
-          ? `💡 ${liveAids.hintsTotal} hint${liveAids.hintsTotal === 1 ? '' : 's'} tracked`
+          ? `<span class="runner-notice-bit">${icon('lightbulb', { size: 12 })}<span>${liveAids.hintsTotal} hint${liveAids.hintsTotal === 1 ? '' : 's'} tracked</span></span>`
           : '',
         liveAids.refQCount > 0
-          ? `📖 Ref: ${liveAids.refQCount} Q${liveAids.refQCount === 1 ? '' : 's'}${openBookExam ? '' : ' (-10%/Q)'}`
+          ? `<span class="runner-notice-bit">${icon('book', { size: 12 })}<span>Ref: ${liveAids.refQCount} Q${liveAids.refQCount === 1 ? '' : 's'}${openBookExam ? '' : ' (-10%/Q)'}</span></span>`
           : '',
-        breaksCount > 0 ? `☕ ${breaksCount} break${breaksCount === 1 ? '' : 's'}` : '',
+        breaksCount > 0
+          ? `<span class="runner-notice-bit">${icon('coffee', { size: 12 })}<span>${breaksCount} break${breaksCount === 1 ? '' : 's'}</span></span>`
+          : '',
       ].filter(Boolean);
-      notice.innerHTML = `<span>${esc(bits.join(' · '))}</span><button type="button" class="mini-tool-btn" id="btn-notice-switch-guided" title="Switch this run to Guided Exam so you can check answers &amp; solutions right away without losing entered work">Show answers (Guided)</button>`;
+      notice.innerHTML = `<span class="runner-notice-bits">${bits.join('<span class="runner-notice-sep" aria-hidden="true">·</span>')}</span><button type="button" class="mini-tool-btn" id="btn-notice-switch-guided" title="Switch this run to Guided Exam so you can check answers &amp; solutions right away without losing entered work">Show answers (Guided)</button>`;
       document.getElementById('btn-notice-switch-guided')?.addEventListener('click', switchActiveExamToGuided);
     } else if (score && score.totalPts > 0 && score.gradedCount > 0) {
       const g = score.grade || fallbackGradeFromPct(score.pct);
-      const star = g.letter === 'A' ? '★ ' : '';
+      const star = g.letter === 'A' ? icon('star', { size: 11, fill: 'currentColor' }) : '';
       const modeTag = score.gradingKind === 'auto' ? 'Auto-graded' : score.gradingKind === 'rubric' ? 'Rubric-graded' : 'Auto + Rubric';
       const pendingTag = score.manualCount > 0 ? ` · ${score.manualCount} written left` : g.toA > 0 ? ` · +${g.toA}% to A` : ' · Target A hit!';
       const hTotal = Math.max(Number(score.hintsTotal || 0), liveAids.hintsTotal);
@@ -3076,21 +3078,21 @@ window.StudyRunner = (() => {
       const isCleanNow = hTotal === 0 && (openBookExam || rCount === 0);
       const aidChips = [];
       if (isCleanNow) {
-        aidChips.push(`<span class="exam-hint-chip is-clean" title="${openBookExam ? '0 hints used' : '0 hints & 0 reference opens — true closed-book attempt'}">✓ Clean</span>`);
+        aidChips.push(`<span class="exam-hint-chip is-clean" title="${openBookExam ? '0 hints used' : '0 hints & 0 reference opens — true closed-book attempt'}">${icon('check', { size: 12 })}<span>Clean</span></span>`);
       }
       if (hTotal > 0) {
         const hQs = Math.max(1, Number(score.hintedQCount || liveAids.hintedQCount || 1));
-        aidChips.push(`<span class="exam-hint-chip is-assisted" title="Raw score ${Math.round(score.rawPct ?? score.pct)}% · -${hPen.toFixed(1)} pts hint adjustment (${hTotal} hint${hTotal === 1 ? '' : 's'} across ${hQs} Q${hQs === 1 ? '' : 's'})">💡 ${hTotal} hint${hTotal === 1 ? '' : 's'}${hPen >= 0.05 ? ` (-${hPen.toFixed(1)} pts)` : ''}</span>`);
+        aidChips.push(`<span class="exam-hint-chip is-assisted" title="Raw score ${Math.round(score.rawPct ?? score.pct)}% · -${hPen.toFixed(1)} pts hint adjustment (${hTotal} hint${hTotal === 1 ? '' : 's'} across ${hQs} Q${hQs === 1 ? '' : 's'})">${icon('lightbulb', { size: 12 })}<span>${hTotal} hint${hTotal === 1 ? '' : 's'}${hPen >= 0.05 ? ` (-${hPen.toFixed(1)} pts)` : ''}</span></span>`);
       }
       if (rCount > 0) {
         const refCls = openBookExam ? 'is-info' : 'is-assisted';
         const refTip = openBookExam
           ? `Reference consulted on ${rCount} Q${rCount === 1 ? '' : 's'} (${clockSec(rSec)}) — tracked on attempt, 0% penalty (open-book exam)`
           : `Reference consulted on ${rCount} Q${rCount === 1 ? '' : 's'} (${clockSec(rSec)}) · -${rPen.toFixed(1)} pts closed-book adjustment`;
-        aidChips.push(`<span class="exam-hint-chip ${refCls}" title="${esc(refTip)}">📖 ${rCount} ref${!openBookExam && rPen >= 0.05 ? ` (-${rPen.toFixed(1)} pts)` : ''}</span>`);
+        aidChips.push(`<span class="exam-hint-chip ${refCls}" title="${esc(refTip)}">${icon('book', { size: 12 })}<span>${rCount} ref${!openBookExam && rPen >= 0.05 ? ` (-${rPen.toFixed(1)} pts)` : ''}</span></span>`);
       }
-      const breakTag = breaksCount > 0 ? ` · ☕ ${breaksCount} break${breaksCount === 1 ? '' : 's'}` : '';
-      notice.innerHTML = `<span class="exam-grade-medal is-inline ${g.cls}"><b>${star}${g.letter}</b><small>${Math.round(score.pct)}%</small></span>${aidChips.join('')}<span>${score.earnedPts.toFixed(1)} / ${score.totalPts} pts · ${modeTag}${pendingTag}${breakTag}</span>`;
+      const breakTag = breaksCount > 0 ? `<span class="runner-notice-sep" aria-hidden="true">·</span><span class="runner-notice-bit">${icon('coffee', { size: 12 })}<span>${breaksCount} break${breaksCount === 1 ? '' : 's'}</span></span>` : '';
+      notice.innerHTML = `<span class="exam-grade-medal is-inline ${g.cls}"><b>${star}${g.letter}</b><small>${Math.round(score.pct)}%</small></span>${aidChips.join('')}<span class="runner-notice-bits"><span>${score.earnedPts.toFixed(1)} / ${score.totalPts} pts · ${modeTag}${pendingTag}</span>${breakTag}</span>`;
     } else if (score) {
       notice.textContent = score.manualCount > 0
         ? `Paper submitted — tick your marking checklist steps (${score.manualCount} written problem${score.manualCount === 1 ? '' : 's'}) to calculate your BI grade.`
@@ -3098,12 +3100,12 @@ window.StudyRunner = (() => {
     } else if (activeRun.mode === 'exam' && (liveAids.hintsTotal > 0 || liveAids.refQCount > 0 || breaksCount > 0)) {
       const parts = [
         liveAids.hintsTotal > 0
-          ? `<span class="exam-hint-chip is-assisted">💡 ${liveAids.hintsTotal} hint${liveAids.hintsTotal === 1 ? '' : 's'} tracked (-15% Q credit/hint)</span>`
+          ? `<span class="exam-hint-chip is-assisted">${icon('lightbulb', { size: 12 })}<span>${liveAids.hintsTotal} hint${liveAids.hintsTotal === 1 ? '' : 's'} tracked (-15% Q credit/hint)</span></span>`
           : '',
         liveAids.refQCount > 0
-          ? `<span class="exam-hint-chip ${openBookExam ? 'is-info' : 'is-assisted'}">📖 Ref: ${liveAids.refQCount} Q${liveAids.refQCount === 1 ? '' : 's'}${openBookExam ? ' (open-book)' : ' (-10% Q credit)'}</span>`
+          ? `<span class="exam-hint-chip ${openBookExam ? 'is-info' : 'is-assisted'}">${icon('book', { size: 12 })}<span>Ref: ${liveAids.refQCount} Q${liveAids.refQCount === 1 ? '' : 's'}${openBookExam ? ' (open-book)' : ' (-10% Q credit)'}</span></span>`
           : '',
-        breaksCount > 0 ? `<span>☕ ${breaksCount} break${breaksCount === 1 ? '' : 's'} taken</span>` : '',
+        breaksCount > 0 ? `<span class="runner-notice-bit">${icon('coffee', { size: 12 })}<span>${breaksCount} break${breaksCount === 1 ? '' : 's'} taken</span></span>` : '',
       ].filter(Boolean);
       notice.innerHTML = parts.join('');
     } else if (suggestBreak) {
@@ -3392,35 +3394,35 @@ window.StudyRunner = (() => {
       && (Boolean(window.matchMedia?.('(pointer: coarse)')?.matches) || /Mobi|Android|iPhone/i.test(navigator.userAgent || ''));
 
     const padSnapBtnHtml = padSnapState === 'ready'
-      ? `<button type="button" class="mini-tool-btn pad-snap-btn" id="btn-snap-from-pad" title="Capture auto-cropped handwritten work from your Android tablet (StarNote / Notein) · Shortcut: Alt+P">Snap from Pad</button>`
+      ? `<button type="button" class="mini-tool-btn pad-snap-btn" id="btn-snap-from-pad" title="Capture auto-cropped handwritten work from your Android tablet (StarNote / Notein) · Shortcut: Alt+P">${icon('tablet', { size: 14 })}<span class="btn-lbl">Snap from Pad</span></button>`
       : '';
     const gnBackupBtnHtml = goodnotesBackupState === 'ready'
-      ? `<button type="button" class="mini-tool-btn pad-snap-btn" id="btn-snap-goodnotes-backup" title="Grab the latest edited page from your Goodnotes / Notability Auto-Backup PDF folder">Goodnotes PDF</button>`
+      ? `<button type="button" class="mini-tool-btn pad-snap-btn" id="btn-snap-goodnotes-backup" title="Grab the latest edited page from your Goodnotes / Notability Auto-Backup PDF folder">${icon('file', { size: 14 })}<span class="btn-lbl">Goodnotes PDF</span></button>`
       : '';
     const livePeekActive = Boolean(window.StudyPadSnap?.isLivePeekActive?.());
     const livePeekLabel = window.StudyPadSnap?.getLivePeekLabel?.() || 'iPad / Goodnotes';
     const livePeekBtnHtml = (!isPhoneTouch && window.StudyPadSnap?.canLivePeek?.())
       ? (livePeekActive
-          ? `<button type="button" class="mini-tool-btn ipad-pair-btn is-live" id="btn-live-peek-capture" title="Grab auto-cropped frame from ${esc(livePeekLabel)} &amp; check with Adamlite (Alt+P)">👁 Peek &amp; Check</button><button type="button" class="mini-tool-btn" id="btn-live-peek-stop" title="Disconnect Live Peek (${esc(livePeekLabel)})" aria-label="Disconnect Live Peek">×</button>`
-          : `<button type="button" class="mini-tool-btn" id="btn-live-peek-start" title="1-click Live Peek of Goodnotes/Notability Mac app, USB-C QuickTime iPad mirror, AirPlay, or tablet window — zero Tailscale (Alt+P)">👁 Live Peek</button>`)
+          ? `<button type="button" class="mini-tool-btn ipad-pair-btn is-live" id="btn-live-peek-capture" title="Grab auto-cropped frame from ${esc(livePeekLabel)} &amp; check with Adamlite (Alt+P)">${icon('eye', { size: 14 })}<span class="btn-lbl">Peek &amp; Check</span></button><button type="button" class="mini-tool-btn ipad-pair-stop-btn" id="btn-live-peek-stop" title="Disconnect Live Peek (${esc(livePeekLabel)})" aria-label="Disconnect Live Peek">${icon('x', { size: 13 })}</button>`
+          : `<button type="button" class="mini-tool-btn" id="btn-live-peek-start" title="1-click Live Peek of Goodnotes/Notability Mac app, USB-C QuickTime iPad mirror, AirPlay, or tablet window — zero Tailscale (Alt+P)">${icon('eye', { size: 14 })}<span class="btn-lbl">Live Peek</span></button>`)
       : '';
     const ipadSess = window.StudyPadSnap?.getActiveSession?.() || null;
     const ipadBtnLabel = ipadSess
-      ? `● Paired (${ipadSess.code.slice(0, 3)}-${ipadSess.code.slice(3)})`
-      : '📱 Tablet QR';
+      ? `<span class="live-dot" aria-hidden="true"></span><span class="btn-lbl">Paired (${esc(ipadSess.code.slice(0, 3))}-${esc(ipadSess.code.slice(3))})</span>`
+      : `${icon('tablet', { size: 14 })}<span class="btn-lbl">Tablet QR</span>`;
     const ipadPairBtnHtml = (!isPhoneTouch && window.StudyPadSnap)
       ? `<button type="button" class="mini-tool-btn ipad-pair-btn${ipadSess ? ' is-live' : ''}" id="btn-ipad-pair" title="Pair any iPad (Goodnotes / Notability), Android tablet (StarNote / Notein), or phone via fat-square QR code">${ipadBtnLabel}</button>`
       : '';
     const pasteDraftBtnHtml = !isPhoneTouch
-      ? `<button type="button" class="mini-tool-btn paste-draft-btn" id="btn-paste-draft-img" title="1-tap paste copied Goodnotes / StarNote / screenshot (auto-crops margins)">📋 Paste</button>`
+      ? `<button type="button" class="mini-tool-btn paste-draft-btn" id="btn-paste-draft-img" title="1-tap paste copied Goodnotes / StarNote / screenshot (auto-crops margins)">${icon('clipboard', { size: 14 })}<span class="btn-lbl">Paste</span></button>`
       : '';
     const autoCheckOn = isAutoCheckWorkEnabled();
     const autoCheckToggleHtml = !isBlindUnfinished
-      ? `<label class="mini-tool-btn auto-check-pill${autoCheckOn ? ' is-on' : ''}" title="Automatically evaluate every snapped or pasted handwritten photo with Adamlite (checks steps + gives next-step hint)"><input type="checkbox" id="chk-auto-check-work" ${autoCheckOn ? 'checked' : ''} hidden>⚡ Auto-check</label>`
+      ? `<label class="mini-tool-btn auto-check-pill${autoCheckOn ? ' is-on' : ''}" title="Automatically evaluate every snapped or pasted handwritten photo with Adamlite (checks steps + gives next-step hint)"><input type="checkbox" id="chk-auto-check-work" ${autoCheckOn ? 'checked' : ''} hidden>${icon('zap', { size: 13 })}<span>Auto-check</span></label>`
       : '';
     const phoneCameraBtnHtml = isPhoneTouch
       ? `<label class="primary-btn phone-snap-cta" title="Take a photo of your paper or tablet work — auto-crops &amp; sends straight to Adamlite">
-          📷 Snap work &amp; check
+          ${icon('camera', { size: 15 })}<span>Snap work &amp; check</span>
           <input type="file" id="inp-draft-camera-file" accept="image/*" capture="environment" hidden>
         </label>`
       : '';
@@ -3431,7 +3433,7 @@ window.StudyRunner = (() => {
               <div class="ipad-pair-copy">
                 <div class="ipad-pair-head">
                   <strong>Tablet &amp; Phone Snap (Goodnotes · Notability · Paper)</strong>
-                  <span class="badge live">● Live · ${esc(ipadSess.code.slice(0, 3))}-${esc(ipadSess.code.slice(3))}</span>
+                  <span class="badge live"><span class="live-dot" aria-hidden="true"></span><span>Live · ${esc(ipadSess.code.slice(0, 3))}-${esc(ipadSess.code.slice(3))}</span></span>
                 </div>
                 <p class="muted" style="margin:4px 0 8px;font-size:12.5px;line-height:1.45">
                   Scan once with your iPad, Android tablet, or phone camera. Auto-crops blank margins, lands straight on this task, and <b>Adamlite automatically checks your steps &amp; gives a hint</b>.
@@ -3441,7 +3443,7 @@ window.StudyRunner = (() => {
                   <button type="button" class="mini-tool-btn" id="btn-ipad-disconnect">Disconnect</button>
                   <button type="button" class="mini-tool-btn" id="btn-ipad-hide">Hide QR</button>
                 </div>
-                <small class="muted" style="display:block;margin-top:6px;font-size:11.5px"><b>Even faster for Goodnotes / Notability on iPad:</b> plug USB-C into Mac (QuickTime → New Movie Recording → iPad) or use AirPlay / Goodnotes Mac app, then click <b>👁 Live Peek</b> once for 0-copy live checking (<kbd>Alt+P</kbd>).</small>
+                <small class="muted" style="display:block;margin-top:6px;font-size:11.5px"><b>Even faster for Goodnotes / Notability on iPad:</b> plug USB-C into Mac (QuickTime → New Movie Recording → iPad) or use AirPlay / Goodnotes Mac app, then click <b>Live Peek</b> once for 0-copy live checking (<kbd>Alt+P</kbd>).</small>
               </div>
             </div>`
           : `<div class="ipad-pair-box" id="ipad-pair-box"><span class="muted" style="font-size:13px">Generating high-contrast QR pairing session…</span></div>`)
@@ -3461,7 +3463,7 @@ window.StudyRunner = (() => {
             ${skipFileInput ? '' : ipadPairBtnHtml}
             ${skipFileInput ? '' : pasteDraftBtnHtml}
             ${skipFileInput ? '' : `<label class="mini-tool-btn draft-img-add-btn" title="Attach or paste photo of handwritten work">
-              ${isPhoneTouch ? '🖼️ Gallery' : '📷 Photo'}
+              ${isPhoneTouch ? `${icon('image', { size: 14 })}<span>Gallery</span>` : `${icon('camera', { size: 14 })}<span>Photo</span>`}
               <input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden>
             </label>`}
             ${skipFileInput ? '' : autoCheckToggleHtml}
@@ -3559,12 +3561,12 @@ window.StudyRunner = (() => {
               ${ideSynced ? `Re-open in ${esc(ideLabel)}` : `Open in ${esc(ideLabel)}${pipSupported ? ' + Top Bar' : ''}`}
             </button>
             ${pipSupported ? `<button type="button" class="ghost-btn" id="btn-coding-float-bar" title="Pin a draggable AI-Par timer bar at the top of your screen">Top AI-Par Bar</button>` : ''}
-            <button type="button" class="ghost-btn" id="btn-coding-open-ref" title="Open EBA 3400 Programming Reference & 7-Package Cheat Sheet (O)">📖 Reference Book</button>
+            <button type="button" class="ghost-btn" id="btn-coding-open-ref" title="Open EBA 3400 Programming Reference & 7-Package Cheat Sheet (O)">${icon('book', { size: 14 })}<span>Reference Book</span></button>
             <button type="button" class="ghost-btn" id="btn-coding-download-ipynb" title="Download an exam-format Jupyter notebook (.ipynb) with Markdown prompt cells and Python code cells">Download .ipynb</button>
           </div>
 
           <div class="coding-ide-foot">
-            <span class="badge live" id="coding-ide-live-pill" ${ideSynced ? '' : 'hidden'}>● IDE timer active — switching to ${esc(ideLabel)} won't pause</span>
+            <span class="badge live" id="coding-ide-live-pill" ${ideSynced ? '' : 'hidden'}><span class="live-dot" aria-hidden="true"></span><span>IDE timer active — switching to ${esc(ideLabel)} won't pause</span></span>
             <details class="coding-ide-setup">
               <summary>1-time IDE Companion v0.3.1 setup (per-subpart CodeLens HUD + 1-click Sync)</summary>
               <div class="coding-ide-setup-body">
@@ -3669,7 +3671,7 @@ window.StudyRunner = (() => {
                 ${ipadPairBtnHtml}
                 ${pasteDraftBtnHtml}
                 <label class="mini-tool-btn draft-img-add-btn" title="Attach or paste photo of handwritten work (⌘V)">
-                  ${isPhoneTouch ? '🖼️ Gallery' : '📷 Photo'}
+                  ${isPhoneTouch ? `${icon('image', { size: 14 })}<span>Gallery</span>` : `${icon('camera', { size: 14 })}<span>Photo</span>`}
                   <input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden>
                 </label>
                 ${autoCheckToggleHtml}
@@ -3678,7 +3680,7 @@ window.StudyRunner = (() => {
             </div>
             ${renderDraftThumbsHtml(st)}
             <details class="acct-scratch-details"${(isMathPaper || String(st.draft || '').trim()) ? ' open' : ''}>
-              <summary>${isMathPaper ? 'Typed answer / scratchpad (no tablet needed)' : 'Optional typed notes / scratchpad'}</summary>
+              <summary>${icon('chevron-right', { size: 14, cls: 'acct-scratch-chevron' })}<span>${isMathPaper ? 'Typed answer / scratchpad (no tablet needed)' : 'Optional typed notes / scratchpad'}</span></summary>
               <div style="margin-top:8px">
                 <textarea id="inp-written-draft" style="min-height:96px" placeholder="${isMathPaper ? 'Type your final expression, numbers, or steps here…' : 'Optional quick numbers or notes…'}">${esc(st.draft)}</textarea>
                 ${renderDraftMediaBlock(st, autoSaveLabel, { skipStrip: true, skipFileInput: true })}
@@ -3902,14 +3904,14 @@ window.StudyRunner = (() => {
     const swapPlaylistItemHtml =
       !isBlindUnfinished && activeRun.mode === 'practice'
         ? `<button type="button" class="runner-menu-item" id="btn-swap-playlist-item" title="Switch to another related exercise playlist at the same difficulty tier">
-             <span>↻ Swap Playlist</span>
+             <span class="runner-menu-lbl">${icon('refresh', { size: 14 })}<span>Swap Playlist</span></span>
              <small>Same Tier</small>
            </button>`
         : '';
 
     const toolsMenuHtml = isBlindUnfinished
       ? `<div class="runner-tools-menu">
-           <button type="button" class="st-btn runner-more-btn" id="btn-runner-tools" popovertarget="runner-tools-popover" title="Question tools" aria-label="More question tools">•••</button>
+           <button type="button" class="st-btn runner-more-btn" id="btn-runner-tools" popovertarget="runner-tools-popover" title="Question tools" aria-label="More question tools">${icon('more', { size: 15 })}</button>
            <div class="runner-tools-popover" id="runner-tools-popover" popover="auto">
              <button type="button" class="runner-menu-item" id="btn-switch-exam-guided"><span>Switch to Guided (Show Answers)</span></button>
              <button type="button" class="runner-menu-item" id="btn-share-run-item"><span>Share / Study together</span></button>
@@ -3917,7 +3919,7 @@ window.StudyRunner = (() => {
            </div>
          </div>`
       : `<div class="runner-tools-menu">
-           <button type="button" class="st-btn runner-more-btn" id="btn-runner-tools" popovertarget="runner-tools-popover" title="Question tools" aria-label="More question tools">•••</button>
+           <button type="button" class="st-btn runner-more-btn" id="btn-runner-tools" popovertarget="runner-tools-popover" title="Question tools" aria-label="More question tools">${icon('more', { size: 15 })}</button>
            <div class="runner-tools-popover" id="runner-tools-popover" popover="auto">
              ${swapPlaylistItemHtml}
              <button type="button" class="runner-menu-item" id="btn-share-run-item"><span>Share / Study together</span></button>
@@ -3945,7 +3947,7 @@ window.StudyRunner = (() => {
       ? `<span class="prov-badge ${esc(provInfo.badgeClass || '')} runner-prov-pill" title="${esc(provInfo.tooltip || provInfo.label)}">${esc(provInfo.shortLabel || provInfo.label)}</span>`
       : '';
     const examPriorityChipHtml = (provInfo?.category === 'past_exam' || provInfo?.category === 'tutoring')
-      ? '<span class="runner-priority-pill" title="High exam priority official material">★ Exam Priority</span>'
+      ? `<span class="runner-priority-pill" title="High exam priority official material">${icon('star', { size: 11, fill: 'currentColor' })}<span>Exam Priority</span></span>`
       : '';
     const replayChipHtml = activeRun.replayMastered
       ? `<span class="runner-replay-pill" title="Replay mode — your ✓ Done progress is kept and mastery stars level up on clear">Replay · ✓ Kept</span>`
@@ -4234,7 +4236,7 @@ window.StudyRunner = (() => {
             else if (rs === 'revisit') stateCls = 'revisit';
           }
           const cls = ['jump-btn', i === activeRun.index ? 'current' : '', stateCls].filter(Boolean).join(' ');
-          return `<button type="button" class="${cls}" data-jump-idx="${i}" aria-label="Question ${i + 1}"${i === activeRun.index ? ' aria-current="step"' : ''}>${i + 1}${it?.flagged && isBlindUnfinished ? '⚑' : ''}</button>`;
+          return `<button type="button" class="${cls}" data-jump-idx="${i}" aria-label="Question ${i + 1}"${i === activeRun.index ? ' aria-current="step"' : ''}><span>${i + 1}</span>${it?.flagged && isBlindUnfinished ? icon('flag', { size: 11, cls: 'jump-flag-ico' }) : ''}</button>`;
         })
         .join('');
 
@@ -4285,7 +4287,7 @@ window.StudyRunner = (() => {
       });
     });
 
-    // Quick figure "📄 In-App PDF" button -> jumps directly to that PDF & page in Left Pane!
+    // Quick figure "In-App PDF" button -> jumps directly to that PDF & page in Left Pane!
     document.querySelectorAll('[data-open-inline-pdf]').forEach((btn) => {
       btn.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -4320,7 +4322,7 @@ window.StudyRunner = (() => {
       });
     });
 
-    // "🖥 Open in PDF App" button -> launches native macOS Preview / PDFcraft / PDFgear without leaving Study-OS!
+    // "Open in PDF App" button -> launches native macOS Preview / PDFcraft / PDFgear without leaving Study-OS!
     document.querySelectorAll('[data-open-native-pdf]').forEach((btn) => {
       btn.addEventListener('click', async (ev) => {
         ev.stopPropagation();
@@ -5221,9 +5223,11 @@ window.StudyRunner = (() => {
     document.getElementById('btn-live-peek-capture')?.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;
       if (!btn || btn.disabled || !window.StudyPadSnap?.captureLivePeekFrame) return;
-      const orig = btn.textContent;
+      const lbl = btn.querySelector('.btn-lbl');
+      const orig = lbl ? lbl.textContent : btn.innerHTML;
       btn.disabled = true;
-      btn.textContent = 'Peeking…';
+      if (lbl) lbl.textContent = 'Peeking…';
+      else btn.textContent = 'Peeking…';
       try {
         const frame = await window.StudyPadSnap.captureLivePeekFrame({ autoCrop: true });
         const shortQid = String(q.id || 'work').replace(/^[^:]+:/, '').replace(/[^a-zA-Z0-9._-]+/g, '_');
@@ -5238,7 +5242,8 @@ window.StudyRunner = (() => {
       } finally {
         if (btn.isConnected) {
           btn.disabled = false;
-          btn.textContent = orig;
+          if (lbl) lbl.textContent = orig;
+          else btn.innerHTML = orig;
         }
       }
     });
@@ -5322,9 +5327,11 @@ window.StudyRunner = (() => {
     if (gnBackupBtn) {
       gnBackupBtn.addEventListener('click', async () => {
         if (gnBackupBtn.disabled) return;
-        const origText = gnBackupBtn.textContent;
+        const lbl = gnBackupBtn.querySelector('.btn-lbl');
+        const orig = lbl ? lbl.textContent : gnBackupBtn.innerHTML;
         gnBackupBtn.disabled = true;
-        gnBackupBtn.textContent = 'Loading PDF…';
+        if (lbl) lbl.textContent = 'Loading PDF…';
+        else gnBackupBtn.textContent = 'Loading PDF…';
         try {
           const res = await fetch('/api/pad/goodnotes/latest');
           if (!res.ok) {
@@ -5351,7 +5358,8 @@ window.StudyRunner = (() => {
         } finally {
           if (gnBackupBtn.isConnected) {
             gnBackupBtn.disabled = false;
-            gnBackupBtn.textContent = origText;
+            if (lbl) lbl.textContent = orig;
+            else gnBackupBtn.innerHTML = orig;
           }
         }
       });
@@ -5365,9 +5373,11 @@ window.StudyRunner = (() => {
           toast('Clipboard image read is unavailable in this browser — use ⌘V or tap Add photo.');
           return;
         }
-        const origText = pasteDraftBtn.textContent;
+        const lbl = pasteDraftBtn.querySelector('.btn-lbl');
+        const orig = lbl ? lbl.textContent : pasteDraftBtn.innerHTML;
         pasteDraftBtn.disabled = true;
-        pasteDraftBtn.textContent = 'Pasting…';
+        if (lbl) lbl.textContent = 'Pasting…';
+        else pasteDraftBtn.textContent = 'Pasting…';
         try {
           const items = await navigator.clipboard.read();
           let imgBlob = null;
@@ -5395,7 +5405,8 @@ window.StudyRunner = (() => {
         } finally {
           if (pasteDraftBtn.isConnected) {
             pasteDraftBtn.disabled = false;
-            pasteDraftBtn.textContent = origText;
+            if (lbl) lbl.textContent = orig;
+            else pasteDraftBtn.innerHTML = orig;
           }
         }
       });
@@ -5405,9 +5416,11 @@ window.StudyRunner = (() => {
     if (snapBtn) {
       snapBtn.addEventListener('click', async () => {
         if (snapBtn.disabled) return;
-        const origText = snapBtn.textContent;
+        const lbl = snapBtn.querySelector('.btn-lbl');
+        const orig = lbl ? lbl.textContent : snapBtn.innerHTML;
         snapBtn.disabled = true;
-        snapBtn.textContent = 'Snapping…';
+        if (lbl) lbl.textContent = 'Snapping…';
+        else snapBtn.textContent = 'Snapping…';
         try {
           const res = await fetch('/api/pad/snap', {
             method: 'POST',
@@ -5432,7 +5445,8 @@ window.StudyRunner = (() => {
         } finally {
           if (snapBtn.isConnected) {
             snapBtn.disabled = false;
-            snapBtn.textContent = origText;
+            if (lbl) lbl.textContent = orig;
+            else snapBtn.innerHTML = orig;
           }
         }
       });
@@ -6199,7 +6213,7 @@ window.StudyRunner = (() => {
     toast(
       summary.manualCount > 0
         ? `Check off your marking checklist on ${summary.manualCount} written problem(s) to finalize your BI Grade (currently ${g.letter} · ${Math.round(summary.pct)}%).`
-        : `${g.letter === 'A' ? '★ ' : ''}BI Grade ${g.letter} · ${Math.round(summary.pct)}% (${summary.earnedPts.toFixed(1)} / ${summary.totalPts} pts)${g.toA > 0 ? ` · +${g.toA}% to A` : ' — Target A achieved!'}`
+        : `BI Grade ${g.letter} · ${Math.round(summary.pct)}% (${summary.earnedPts.toFixed(1)} / ${summary.totalPts} pts)${g.toA > 0 ? ` · +${g.toA}% to A` : ' — Target A achieved!'}`
     );
   }
 
@@ -6390,7 +6404,12 @@ window.StudyRunner = (() => {
     if (examCd && activeRun.examBudgetSec && !activeRun.paperSubmitted) {
       const remSec = Math.max(0, activeRun.examBudgetSec - totalExamActiveSec());
       const isPausedExam = workClock?.getState?.().mode === 'break' || st.runningSince === null;
-      examCd.textContent = `${isPausedExam ? '⏸ ' : ''}${clockSec(remSec)} left`;
+      const cdText = `${clockSec(remSec)} left`;
+      const cdState = `${isPausedExam ? 'p:' : 'r:'}${cdText}`;
+      if (examCd.dataset.cdState !== cdState) {
+        examCd.dataset.cdState = cdState;
+        examCd.innerHTML = `${isPausedExam ? icon('pause', { size: 12 }) : ''}<span>${esc(cdText)}</span>`;
+      }
       examCd.classList.toggle('urgent', remSec <= 600);
       examCd.classList.toggle('paused', isPausedExam);
     }
@@ -6420,7 +6439,7 @@ window.StudyRunner = (() => {
     let examGradeHtml = '';
     if (activeRun.mode === 'exam' && ps && ps.totalPts > 0 && ps.gradedCount > 0) {
       const g = ps.grade || fallbackGradeFromPct(ps.pct);
-      const star = g.letter === 'A' ? '★ ' : '';
+      const star = g.letter === 'A' ? icon('star', { size: 15, fill: 'currentColor' }) : '';
       const modeTag = ps.gradingKind === 'auto' ? 'Auto-graded' : ps.gradingKind === 'rubric' ? 'Rubric-graded' : 'Auto + Rubric';
       const hTotal = Number(ps.hintsTotal || 0);
       const hQs = Number(ps.hintedQCount || 0);
@@ -6432,13 +6451,13 @@ window.StudyRunner = (() => {
       const isClean = Boolean(ps.cleanRun);
       const aidChips = [];
       if (isClean) {
-        aidChips.push(`<span class="exam-hint-chip is-clean">✓ Clean (${ps.openBookExam ? '0 hints' : 'closed-book'})</span>`);
+        aidChips.push(`<span class="exam-hint-chip is-clean">${icon('check', { size: 12 })}<span>Clean (${ps.openBookExam ? '0 hints' : 'closed-book'})</span></span>`);
       }
       if (hTotal > 0) {
-        aidChips.push(`<span class="exam-hint-chip is-assisted">💡 ${hTotal} hint${hTotal === 1 ? '' : 's'} (${hQs} Q${hQs === 1 ? '' : 's'})</span>`);
+        aidChips.push(`<span class="exam-hint-chip is-assisted">${icon('lightbulb', { size: 12 })}<span>${hTotal} hint${hTotal === 1 ? '' : 's'} (${hQs} Q${hQs === 1 ? '' : 's'})</span></span>`);
       }
       if (rQs > 0) {
-        aidChips.push(`<span class="exam-hint-chip ${ps.openBookExam ? 'is-info' : 'is-assisted'}">📖 Ref: ${rQs} Q${rQs === 1 ? '' : 's'}${rSec >= 10 ? ` · ${clockSec(rSec)}` : ''}</span>`);
+        aidChips.push(`<span class="exam-hint-chip ${ps.openBookExam ? 'is-info' : 'is-assisted'}">${icon('book', { size: 12 })}<span>Ref: ${rQs} Q${rQs === 1 ? '' : 's'}${rSec >= 10 ? ` · ${clockSec(rSec)}` : ''}</span></span>`);
       }
       const breakPart = ps.breaksCount > 0
         ? ` · ${ps.breaksCount} break${ps.breaksCount === 1 ? '' : 's'}${ps.breakSec >= 60 ? ` (${Math.round(ps.breakSec / 60)}m)` : ''}`
@@ -6459,12 +6478,12 @@ window.StudyRunner = (() => {
         if (Math.round(ps.pct) > prevBestPct) {
           targetMsg = `New personal best! Up from ${prevBestGrade.letter} (${prevBestPct}%) — all prior attempts stay saved in History.`;
         } else {
-          targetMsg = `Personal best safely preserved: ${prevBestGrade.letter === 'A' ? '★ ' : ''}Grade ${prevBestGrade.letter} (${prevBestPct}%). This retake is saved in Attempt History without lowering your progress.`;
+          targetMsg = `Personal best safely preserved: Grade ${prevBestGrade.letter} (${prevBestPct}%). This retake is saved in Attempt History without lowering your progress.`;
         }
       }
       examGradeHtml = `
         <div class="exam-result-grade-banner ${g.cls}">
-          <div class="exam-result-medal ${g.cls}"><span>${star}${g.letter}</span></div>
+          <div class="exam-result-medal ${g.cls}"><span class="exam-medal-inner">${star}<span>${g.letter}</span></span></div>
           <div class="exam-result-grade-copy">
             <div class="exam-result-grade-top">
               <strong>BI Grade ${g.letter} · ${Math.round(ps.pct)}%</strong>

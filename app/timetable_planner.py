@@ -14,7 +14,7 @@ Supports three seamless scheduling workflows in Study-OS:
 """
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 import hashlib
 import ipaddress
 import json
@@ -28,7 +28,9 @@ import urllib.parse
 import urllib.request
 from zoneinfo import ZoneInfo
 
-OSLO_TZ = ZoneInfo("Europe/Oslo")
+from tz import oslo_tz
+
+OSLO_TZ = oslo_tz()
 _ICS_UNESCAPE_RE = re.compile(r"\\([nN,;\\])")
 
 
@@ -203,15 +205,19 @@ def _unescape_ics_value(val: str) -> str:
     ).strip()
 
 
-def _parse_ics_dt(raw_val: str, params: str = "", default_tz: ZoneInfo = OSLO_TZ) -> datetime | None:
+def _parse_ics_dt(raw_val: str, params: str = "", default_tz: tzinfo = OSLO_TZ) -> datetime | None:
     val = raw_val.strip()
     tz = default_tz
     tz_m = re.search(r"TZID=([^;:]+)", params or "", re.I)
     if tz_m:
-        try:
-            tz = ZoneInfo(tz_m.group(1).strip().strip('"'))
-        except Exception:
-            tz = default_tz
+        tz_name = tz_m.group(1).strip().strip('"')
+        if tz_name.lower() == "europe/oslo":
+            tz = oslo_tz()
+        else:
+            try:
+                tz = ZoneInfo(tz_name)
+            except Exception:
+                tz = default_tz
 
     try:
         if re.fullmatch(r"\d{8}T\d{6}Z", val):
@@ -228,7 +234,7 @@ def _parse_ics_dt(raw_val: str, params: str = "", default_tz: ZoneInfo = OSLO_TZ
     return None
 
 
-def parse_ics_events(ics_text: str, tz: ZoneInfo = OSLO_TZ) -> list[dict[str, Any]]:
+def parse_ics_events(ics_text: str, tz: tzinfo = OSLO_TZ) -> list[dict[str, Any]]:
     """Parse RFC 5545 `VEVENT` entries from a TimeEdit or calendar `.ics` file."""
     if not isinstance(ics_text, str) or not ics_text.strip():
         return []

@@ -50,22 +50,31 @@ const MAX_SESSIONS_PER_PROFILE = 25;
 let googleJwksCache = { keys: [], fetchedAt: 0 };
 let microsoftJwksCache = { keys: [], fetchedAt: 0 };
 
-const SCHOOL_DOMAIN_HINTS = [
+export const SCHOOL_DOMAIN_HINTS = [
   ['bi.no', { school: 'BI Oslo', canvasOrigin: 'https://canvas.bi.no' }],
-  ['nhh.no', { school: 'NHH', canvasOrigin: 'https://nhh.instructure.com' }],
-  ['ntnu.no', { school: 'NTNU', canvasOrigin: 'https://ntnu.instructure.com' }],
-  ['uio.no', { school: 'UiO', canvasOrigin: 'https://uio.instructure.com' }],
+  ['ntnu.no', { school: 'NTNU', canvasOrigin: 'https://canvas.ntnu.no' }],
+  ['uio.no', { school: 'UiO', canvasOrigin: 'https://canvas.uio.no' }],
   ['uib.no', { school: 'UiB', canvasOrigin: 'https://mitt.uib.no' }],
   ['uia.no', { school: 'UiA', canvasOrigin: 'https://uia.instructure.com' }],
+  ['nhh.no', { school: 'NHH', canvasOrigin: 'https://canvas.nhh.no' }],
   ['oslomet.no', { school: 'OsloMet', canvasOrigin: 'https://oslomet.instructure.com' }],
-  ['nmbu.no', { school: 'NMBU', canvasOrigin: 'https://nmbu.instructure.com' }],
-  ['uis.no', { school: 'UiS', canvasOrigin: 'https://uis.instructure.com' }],
   ['uit.no', { school: 'UiT', canvasOrigin: 'https://uit.instructure.com' }],
+  ['nmbu.no', { school: 'NMBU', canvasOrigin: 'https://nmbu.instructure.com' }],
+  ['uis.no', { school: 'UiS', canvasOrigin: 'https://stavanger.instructure.com' }],
+  ['usn.no', { school: 'USN', canvasOrigin: 'https://usn.instructure.com' }],
   ['hvl.no', { school: 'HVL', canvasOrigin: 'https://hvl.instructure.com' }],
   ['kristiania.no', { school: 'Kristiania', canvasOrigin: 'https://kristiania.instructure.com' }],
+  ['nord.no', { school: 'Nord', canvasOrigin: 'https://canvas.nord.no' }],
+  ['inn.no', { school: 'INN', canvasOrigin: 'https://canvas.inn.no' }],
+  ['hiof.no', { school: 'HiØ', canvasOrigin: 'https://canvas.hiof.no' }],
+  ['mf.no', { school: 'MF', canvasOrigin: 'https://canvas.mf.no' }],
+  ['vid.no', { school: 'VID', canvasOrigin: 'https://canvas.vid.no' }],
+  ['aho.no', { school: 'AHO', canvasOrigin: 'https://canvas.aho.no' }],
+  ['nih.no', { school: 'NIH', canvasOrigin: 'https://canvas.nih.no' }],
+  ['khio.no', { school: 'KHiO', canvasOrigin: 'https://canvas.khio.no' }],
 ];
 
-function detectSchoolFromEmail(email) {
+export function detectSchoolFromEmail(email) {
   if (typeof email !== 'string' || !email.includes('@')) return null;
   const domain = email.trim().toLowerCase().split('@').pop() || '';
   for (const [suffix, info] of SCHOOL_DOMAIN_HINTS) {

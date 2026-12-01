@@ -10,35 +10,177 @@ const skipCode2Prefix = new Set(['WEEK', 'UKE', 'KAP', 'DEL', 'PART', 'MOD', 'SE
 const validEdHosts = new Set(['edstem.org', 'eu.edstem.org', 'us.edstem.org', 'au.edstem.org']);
 
 const DEFAULT_CANVAS_ORIGIN = 'https://canvas.bi.no';
-const KNOWN_CANVAS_SCHOOLS = {
-  'canvas.bi.no': { school: 'BI Oslo', slug: 'BI' },
-  'bi.instructure.com': { school: 'BI Oslo', slug: 'BI' },
-  'uia.instructure.com': { school: 'UiA', slug: 'UIA' },
-  'canvas.uia.no': { school: 'UiA', slug: 'UIA' },
-  'mitt.uib.no': { school: 'UiB', slug: 'UIB' },
-  'uib.instructure.com': { school: 'UiB', slug: 'UIB' },
-  'uio.instructure.com': { school: 'UiO', slug: 'UIO' },
-  'canvas.uio.no': { school: 'UiO', slug: 'UIO' },
-  'ntnu.instructure.com': { school: 'NTNU', slug: 'NTNU' },
-  'canvas.ntnu.no': { school: 'NTNU', slug: 'NTNU' },
-  'oslomet.instructure.com': { school: 'OsloMet', slug: 'OSLOMET' },
-  'canvas.oslomet.no': { school: 'OsloMet', slug: 'OSLOMET' },
-  'nhh.instructure.com': { school: 'NHH', slug: 'NHH' },
-  'canvas.nhh.no': { school: 'NHH', slug: 'NHH' },
-  'uis.instructure.com': { school: 'UiS', slug: 'UIS' },
-  'canvas.uis.no': { school: 'UiS', slug: 'UIS' },
-  'uit.instructure.com': { school: 'UiT', slug: 'UIT' },
-  'canvas.uit.no': { school: 'UiT', slug: 'UIT' },
-  'usn.instructure.com': { school: 'USN', slug: 'USN' },
-  'canvas.usn.no': { school: 'USN', slug: 'USN' },
-  'nmbu.instructure.com': { school: 'NMBU', slug: 'NMBU' },
-  'canvas.nmbu.no': { school: 'NMBU', slug: 'NMBU' },
-  'hvl.instructure.com': { school: 'HVL', slug: 'HVL' },
-  'canvas.hvl.no': { school: 'HVL', slug: 'HVL' },
-  'kristiania.instructure.com': { school: 'Kristiania', slug: 'HK' },
-  'canvas.kristiania.no': { school: 'Kristiania', slug: 'HK' },
-};
+
+export const SCHOOL_META = Object.freeze([
+  { school: 'BI Oslo', slug: 'BI', primaryOrigin: 'https://canvas.bi.no', hosts: ['canvas.bi.no', 'bi.instructure.com'], aliases: ['bi', 'bi oslo', 'bi norwegian business school', 'handelshøyskolen bi'] },
+  { school: 'NTNU', slug: 'NTNU', primaryOrigin: 'https://canvas.ntnu.no', hosts: ['canvas.ntnu.no', 'ntnu.instructure.com'], aliases: ['ntnu'] },
+  { school: 'UiO', slug: 'UIO', primaryOrigin: 'https://canvas.uio.no', hosts: ['canvas.uio.no', 'uio.instructure.com'], aliases: ['uio', 'universitetet i oslo'] },
+  { school: 'UiB', slug: 'UIB', primaryOrigin: 'https://mitt.uib.no', hosts: ['mitt.uib.no', 'uib.instructure.com', 'canvas.uib.no'], aliases: ['uib', 'universitetet i bergen'] },
+  { school: 'UiA', slug: 'UIA', primaryOrigin: 'https://uia.instructure.com', hosts: ['canvas.uia.no', 'uia.instructure.com'], aliases: ['uia', 'universitetet i agder'] },
+  { school: 'NHH', slug: 'NHH', primaryOrigin: 'https://canvas.nhh.no', hosts: ['canvas.nhh.no', 'nhh.instructure.com'], aliases: ['nhh', 'norges handelshøyskole'] },
+  { school: 'OsloMet', slug: 'OSLOMET', primaryOrigin: 'https://oslomet.instructure.com', hosts: ['canvas.oslomet.no', 'oslomet.instructure.com', 'hioa.instructure.com'], aliases: ['oslomet', 'hioa'] },
+  { school: 'UiT', slug: 'UIT', primaryOrigin: 'https://uit.instructure.com', hosts: ['canvas.uit.no', 'uit.instructure.com'], aliases: ['uit', 'norges arktiske universitet'] },
+  { school: 'NMBU', slug: 'NMBU', primaryOrigin: 'https://nmbu.instructure.com', hosts: ['canvas.nmbu.no', 'nmbu.instructure.com'], aliases: ['nmbu'] },
+  { school: 'UiS', slug: 'UIS', primaryOrigin: 'https://stavanger.instructure.com', hosts: ['canvas.uis.no', 'uis.instructure.com', 'stavanger.instructure.com'], aliases: ['uis', 'stavanger', 'universitetet i stavanger'] },
+  { school: 'USN', slug: 'USN', primaryOrigin: 'https://usn.instructure.com', hosts: ['canvas.usn.no', 'usn.instructure.com'], aliases: ['usn', 'universitetet i sørøst-norge'] },
+  { school: 'HVL', slug: 'HVL', primaryOrigin: 'https://hvl.instructure.com', hosts: ['canvas.hvl.no', 'hvl.instructure.com'], aliases: ['hvl', 'høgskulen på vestlandet'] },
+  { school: 'Kristiania', slug: 'HK', primaryOrigin: 'https://kristiania.instructure.com', hosts: ['canvas.kristiania.no', 'kristiania.instructure.com', 'hk.instructure.com'], aliases: ['kristiania', 'hk', 'høyskolen kristiania', 'høyskole kristiania'] },
+  { school: 'Nord', slug: 'NORD', primaryOrigin: 'https://canvas.nord.no', hosts: ['canvas.nord.no', 'nord.instructure.com'], aliases: ['nord', 'nord universitet'] },
+  { school: 'INN', slug: 'INN', primaryOrigin: 'https://canvas.inn.no', hosts: ['canvas.inn.no', 'inn.instructure.com', 'hinn.instructure.com'], aliases: ['inn', 'hinn', 'universitetet i innlandet', 'høgskolen i innlandet'] },
+  { school: 'HiØ', slug: 'HIOF', primaryOrigin: 'https://canvas.hiof.no', hosts: ['canvas.hiof.no', 'hiof.instructure.com'], aliases: ['hiø', 'hiof', 'hio', 'høgskolen i østfold'] },
+  { school: 'MF', slug: 'MF', primaryOrigin: 'https://canvas.mf.no', hosts: ['canvas.mf.no', 'mf.instructure.com'], aliases: ['mf', 'mf vitenskapelig høyskole'] },
+  { school: 'VID', slug: 'VID', primaryOrigin: 'https://canvas.vid.no', hosts: ['canvas.vid.no', 'vid.instructure.com'], aliases: ['vid', 'vid vitenskapelige høgskole'] },
+  { school: 'AHO', slug: 'AHO', primaryOrigin: 'https://canvas.aho.no', hosts: ['canvas.aho.no', 'aho.instructure.com'], aliases: ['aho'] },
+  { school: 'NIH', slug: 'NIH', primaryOrigin: 'https://canvas.nih.no', hosts: ['canvas.nih.no', 'nih.instructure.com'], aliases: ['nih', 'norges idrettshøgskole'] },
+  { school: 'KHiO', slug: 'KHIO', primaryOrigin: 'https://canvas.khio.no', hosts: ['canvas.khio.no', 'khio.instructure.com'], aliases: ['khio', 'khiø', 'kunsthøgskolen i oslo'] },
+]);
+
+const KNOWN_CANVAS_SCHOOLS = Object.create(null);
+const SCHOOL_ALIAS_MAP = new Map();
+const SCHOOL_SLUG_MAP = new Map();
+for (const entry of SCHOOL_META) {
+  for (const h of entry.hosts) {
+    KNOWN_CANVAS_SCHOOLS[h] = { school: entry.school, slug: entry.slug };
+  }
+  SCHOOL_ALIAS_MAP.set(entry.school.toLowerCase(), entry);
+  SCHOOL_ALIAS_MAP.set(entry.slug.toLowerCase(), entry);
+  for (const a of entry.aliases) {
+    SCHOOL_ALIAS_MAP.set(a.toLowerCase(), entry);
+  }
+  SCHOOL_SLUG_MAP.set(entry.school.toLowerCase(), entry.slug);
+}
+
 const INSTRUCTURE_SKIP_SUBS = new Set(['login', 'sso', 'sso-login', 'cdn', 'canvas-cdn', 'community', 'www', 'status']);
+
+const OFFICIAL_ACADEMIC_SUFFIXES = [
+  'bi.no', 'ntnu.no', 'uio.no', 'uib.no', 'uia.no', 'nhh.no', 'oslomet.no',
+  'uit.no', 'uis.no', 'nmbu.no', 'usn.no', 'hvl.no', 'kristiania.no',
+  'nord.no', 'inn.no', 'hiof.no', 'mf.no', 'vid.no', 'aho.no', 'nih.no', 'khio.no',
+  'instructure.com', 'oria.no', 'leganto.exlibrisgroup.com', 'talis.com',
+];
+
+export function normalizeSchoolName(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return '';
+  const cleaned = raw.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim();
+  const hit = SCHOOL_ALIAS_MAP.get(cleaned.toLowerCase());
+  return hit ? hit.school : cleaned.slice(0, 48);
+}
+
+export function schoolSlugForName(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return '';
+  const cleaned = raw.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim();
+  const hit = SCHOOL_ALIAS_MAP.get(cleaned.toLowerCase());
+  if (hit) return hit.slug;
+  const fallback = cleaned.toUpperCase()
+    .replace(/Æ/g, 'AE').replace(/Ø/g, 'O').replace(/Å/g, 'AA')
+    .replace(/[^A-Z0-9]/g, '').slice(0, 10);
+  return fallback;
+}
+
+export function cleanOfficialAcademicUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 420 || /[\u0000-\u001f\u007f\s]/.test(trimmed)) return '';
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== 'https:' || u.username || u.password || u.port) return '';
+    const host = u.hostname.toLowerCase();
+    if (host === 'mitt.uib.no') return u.toString().slice(0, 420);
+    const instMatch = host.match(/^([a-z0-9-]+)\.instructure\.com$/);
+    if (instMatch) {
+      if (INSTRUCTURE_SKIP_SUBS.has(instMatch[1])) return '';
+      return u.toString().slice(0, 420);
+    }
+    if (host === 'instructure.com') return '';
+    for (const suffix of OFFICIAL_ACADEMIC_SUFFIXES) {
+      if (suffix === 'instructure.com') continue;
+      if (host === suffix || host.endsWith('.' + suffix)) {
+        return u.toString().slice(0, 420);
+      }
+    }
+  } catch {}
+  return '';
+}
+
+function canonicalLinkKey(url) {
+  return String(url || '').trim().replace(/\/$/, '').toLowerCase();
+}
+
+export function cleanExamLinks(rawLinks, maxLinks = 12) {
+  if (!Array.isArray(rawLinks)) return [];
+  const out = [];
+  const seen = new Set();
+  const limit = Math.max(1, Math.min(20, Number(maxLinks) || 12));
+  for (const item of rawLinks.slice(0, 80)) {
+    if (!item || typeof item !== 'object') continue;
+    const url = cleanOfficialAcademicUrl(item.url);
+    if (!url) continue;
+    const key = canonicalLinkKey(url);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const label = cleanText(item.label || item.title || '', 140) || new URL(url).hostname;
+    const rawKind = String(item.kind || '').toLowerCase();
+    const kind = rawKind === 'guide' ? 'guide' : rawKind === 'syllabus' ? 'syllabus' : 'exam';
+    const rawYear = String(item.year || '').trim();
+    const year = /^20[12]\d$/.test(rawYear) ? rawYear : '';
+    const semester = cleanText(item.semester || '', 24);
+    out.push({ label, url, kind, year, semester });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+export function mergeExamLinks(existingJsonOrArray, incomingLinks, maxLinks = 20) {
+  let existingRaw = [];
+  if (Array.isArray(existingJsonOrArray)) {
+    existingRaw = existingJsonOrArray;
+  } else if (typeof existingJsonOrArray === 'string' && existingJsonOrArray.trim()) {
+    try {
+      const parsed = JSON.parse(existingJsonOrArray);
+      if (Array.isArray(parsed)) existingRaw = parsed;
+    } catch {}
+  }
+  const limit = Math.max(1, Math.min(20, Number(maxLinks) || 20));
+  const out = cleanExamLinks(existingRaw, limit);
+  const byKey = new Map(out.map((l, idx) => [canonicalLinkKey(l.url), idx]));
+  for (const inc of cleanExamLinks(incomingLinks || [], limit)) {
+    const k = canonicalLinkKey(inc.url);
+    if (byKey.has(k)) {
+      const idx = byKey.get(k);
+      const cur = out[idx];
+      out[idx] = {
+        label: inc.label.length > cur.label.length ? inc.label : cur.label,
+        url: cur.url,
+        kind: cur.kind === 'exam' && inc.kind !== 'exam' ? inc.kind : cur.kind,
+        year: cur.year || inc.year,
+        semester: cur.semester || inc.semester,
+      };
+      continue;
+    }
+    if (out.length < limit) {
+      byKey.set(k, out.length);
+      out.push(inc);
+    }
+  }
+  return out;
+}
+
+const migratedCourseDbs = new WeakSet();
+
+export async function ensureCommunityCourseColumns(db) {
+  if (!db || typeof db.prepare !== 'function') return;
+  if (typeof db === 'object' && migratedCourseDbs.has(db)) return;
+  try {
+    await db.prepare("ALTER TABLE community_courses ADD COLUMN official_exam_url TEXT NOT NULL DEFAULT ''").run();
+  } catch {}
+  try {
+    await db.prepare("ALTER TABLE community_courses ADD COLUMN exam_links_json TEXT NOT NULL DEFAULT '[]'").run();
+  } catch {}
+  try {
+    await db.prepare("ALTER TABLE community_courses ADD COLUMN syllabus_url TEXT NOT NULL DEFAULT ''").run();
+  } catch {}
+  if (typeof db === 'object') migratedCourseDbs.add(db);
+}
 
 export function cleanCanvasOrigin(raw) {
   if (typeof raw !== 'string' || !raw.trim()) return DEFAULT_CANVAS_ORIGIN;
@@ -46,7 +188,7 @@ export function cleanCanvasOrigin(raw) {
     const u = new URL(raw.trim());
     if (u.protocol !== 'https:' || u.username || u.password) return DEFAULT_CANVAS_ORIGIN;
     const host = u.hostname.toLowerCase();
-    if (KNOWN_CANVAS_SCHOOLS[host]) return `https://${host}`;
+    if (Object.hasOwn(KNOWN_CANVAS_SCHOOLS, host)) return `https://${host}`;
     if (/^canvas\.[a-z0-9-]+\.no$/.test(host)) return `https://${host}`;
     const m = host.match(/^([a-z0-9-]+)\.instructure\.com$/);
     if (m && !INSTRUCTURE_SKIP_SUBS.has(m[1])) return `https://${host}`;
@@ -57,7 +199,7 @@ export function cleanCanvasOrigin(raw) {
 export function schoolForOrigin(origin) {
   try {
     const host = new URL(cleanCanvasOrigin(origin)).hostname.toLowerCase();
-    if (KNOWN_CANVAS_SCHOOLS[host]) return KNOWN_CANVAS_SCHOOLS[host].school;
+    if (Object.hasOwn(KNOWN_CANVAS_SCHOOLS, host)) return KNOWN_CANVAS_SCHOOLS[host].school;
     const mNo = host.match(/^canvas\.([a-z0-9-]+)\.no$/);
     if (mNo) return mNo[1].toUpperCase();
     const m = host.match(/^([a-z0-9-]+)\.instructure\.com$/);
@@ -72,7 +214,7 @@ export function schoolForOrigin(origin) {
 export function schoolSlugForOrigin(origin) {
   try {
     const host = new URL(cleanCanvasOrigin(origin)).hostname.toLowerCase();
-    if (KNOWN_CANVAS_SCHOOLS[host]) return KNOWN_CANVAS_SCHOOLS[host].slug;
+    if (Object.hasOwn(KNOWN_CANVAS_SCHOOLS, host)) return KNOWN_CANVAS_SCHOOLS[host].slug;
     const m = host.match(/^(?:canvas\.)?([a-z0-9-]+)\.(?:instructure\.com|no)$/);
     if (m) return m[1].replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 10) || 'CVS';
   } catch {}
@@ -304,6 +446,11 @@ export function courseMetadata(item) {
   const code = normalizeCourseCode(item.code || '', rawName);
   const name = cleanDisplayCourseTitle(rawName, code);
   const topics = cleanTopics(item.topics || item.modules || []);
+  const examLinks = cleanExamLinks(item.examLinks, 12);
+  const officialExamUrl = cleanOfficialAcademicUrl(item.officialExamUrl)
+    || (examLinks.find((l) => l.kind === 'exam' || l.kind === 'guide')?.url || '');
+  const syllabusUrl = cleanOfficialAcademicUrl(item.syllabusUrl)
+    || (examLinks.find((l) => l.kind === 'syllabus')?.url || '');
   return {
     id: String(item.id),
     name,
@@ -311,6 +458,9 @@ export function courseMetadata(item) {
     code,
     isFiller: isNonCourseShell(code, rawName, topics),
     topics,
+    examLinks,
+    officialExamUrl,
+    syllabusUrl,
   };
 }
 
@@ -843,6 +993,7 @@ async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, no
   let left = 1200;
   const cleanCourses = [];
   let deadlineCount = 0;
+  let examLinkCount = 0;
   for (const item of courses.slice(0, 100)) {
     const meta = courseMetadata(item);
     if (!meta || meta.isFiller) continue;
@@ -872,6 +1023,7 @@ async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, no
       });
     left -= assignments.length;
     deadlineCount += assignments.filter((a) => Boolean(a.dueAt)).length;
+    examLinkCount += meta.examLinks.length;
     cleanCourses.push({
       id: meta.id,
       name: meta.name,
@@ -881,6 +1033,9 @@ async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, no
       assignments,
       recentFeed: cleanRecentFeed(item.recentFeed, url, itemOrigin),
       lockedItems: cleanLockedItems(item.lockedItems, url, itemOrigin),
+      ...(meta.examLinks.length ? { examLinks: meta.examLinks } : {}),
+      ...(meta.officialExamUrl ? { officialExamUrl: meta.officialExamUrl } : {}),
+      ...(meta.syllabusUrl ? { syllabusUrl: meta.syllabusUrl } : {}),
     });
   }
   const row = await db.prepare('SELECT payload, record_count, attempt_count, session_count FROM study_backups WHERE profile_id = ?')
@@ -904,7 +1059,7 @@ async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, no
       : { format: 'study-os-backup-v1', syncedAt: syncedAtIso, progress: { records: {} }, attempts: [], sessions: [], customSchedule: { enabled: false, prefs: {}, blocks: [] } };
     payload.canvasSnapshot = snapshot;
     const serialized = JSON.stringify(payload);
-    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) return { syncedCourses: 0, deadlineCount: 0, newCount: 0, lockedCount: 0, detectedMajor: '', overflow: true };
+    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) return { syncedCourses: 0, deadlineCount: 0, examLinkCount: 0, newCount: 0, lockedCount: 0, detectedMajor: '', overflow: true };
     await db.prepare('UPDATE study_backups SET payload = ?, updated_at = ? WHERE profile_id = ?')
       .bind(serialized, now, profileId).run();
   } else {
@@ -918,7 +1073,7 @@ async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, no
       canvasSnapshot: snapshot,
     };
     const serialized = JSON.stringify(payload);
-    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) return { syncedCourses: 0, deadlineCount: 0, newCount: 0, lockedCount: 0, detectedMajor: '', overflow: true };
+    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) return { syncedCourses: 0, deadlineCount: 0, examLinkCount: 0, newCount: 0, lockedCount: 0, detectedMajor: '', overflow: true };
     await db.prepare(`
       INSERT INTO study_backups(profile_id, payload, updated_at, record_count, attempt_count, session_count)
       VALUES (?, ?, ?, 0, 0, 0)
@@ -927,6 +1082,7 @@ async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, no
   return {
     syncedCourses: cleanCourses.length,
     deadlineCount,
+    examLinkCount,
     newCount: lastSyncDiff.newCount,
     lockedCount: lastSyncDiff.lockedCount,
     detectedMajor,
@@ -934,19 +1090,164 @@ async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, no
   };
 }
 
+async function resolveEdCourseKeys(db, rawCourses, edSchool, edSlug) {
+  const deduped = new Map();
+  const parsedList = [];
+  for (const item of rawCourses) {
+    const parsed = edCourseMetadata(item);
+    if (!parsed || isNonCourseShell(parsed.code, parsed.name, parsed.topics)) continue;
+    parsedList.push(parsed);
+  }
+  if (!parsedList.length) return deduped;
+
+  // Look up existing (code, school) matches in community_courses to merge into canonical keys
+  const existingKeyByCode = new Map();
+  if (edSchool) {
+    const uniqueCodes = [...new Set(parsedList.map((p) => p.code).filter(Boolean))];
+    if (uniqueCodes.length) {
+      const lookupStmts = uniqueCodes.map((code) => db.prepare(`
+        SELECT course_key, code FROM community_courses
+        WHERE code = ? AND LOWER(school) = LOWER(?)
+        ORDER BY verified DESC, contributor_count DESC
+        LIMIT 1
+      `).bind(code, edSchool));
+      try {
+        if (typeof db.batch === 'function') {
+          const resList = await db.batch(lookupStmts);
+          for (const r of (resList || [])) {
+            const row = r?.results?.[0];
+            if (row?.code && row?.course_key) existingKeyByCode.set(row.code, row.course_key);
+          }
+        } else {
+          const rows = await Promise.all(lookupStmts.map((s) => s.first().catch(() => null)));
+          for (const row of rows) {
+            if (row?.code && row?.course_key) existingKeyByCode.set(row.code, row.course_key);
+          }
+        }
+      } catch {}
+    }
+  }
+
+  for (const parsed of parsedList) {
+    let key;
+    if (parsed.code) {
+      const matchedExisting = existingKeyByCode.get(parsed.code);
+      if (matchedExisting) {
+        key = matchedExisting;
+      } else if (edSlug) {
+        key = edSlug === 'BI' ? parsed.code : `${edSlug}-${parsed.code}`;
+      } else {
+        key = parsed.code;
+      }
+    } else {
+      key = `ED-${parsed.id}`;
+    }
+    const prev = deduped.get(key);
+    if (prev) {
+      prev.topics = cleanTopics([...prev.topics, ...parsed.topics]);
+    } else {
+      deduped.set(key, parsed);
+    }
+  }
+  return deduped;
+}
+
+async function fetchMatchedCommunityAssets(db, courseKeys) {
+  const keys = [...new Set((courseKeys || []).filter((k) => typeof k === 'string' && k.trim()))].slice(0, 60);
+  if (!keys.length) return {};
+
+  const assets = {};
+  const courseStmts = keys.map((k) => db.prepare(`
+    SELECT course_key, official_exam_url, exam_links_json, verified, contributor_count, status
+    FROM community_courses WHERE course_key = ?
+  `).bind(k));
+  const sheetStmts = keys.map((k) => db.prepare(`
+    SELECT course_key, status FROM community_reference_sheets
+    WHERE course_key = ? AND status IN ('ready', 'verified')
+    LIMIT 1
+  `).bind(k));
+  const contribStmts = keys.map((k) => db.prepare(`
+    SELECT COUNT(*) AS cnt FROM community_contributions
+    WHERE course_key = ? AND status = 'approved'
+  `).bind(k));
+
+  const courseRows = new Array(keys.length).fill(null);
+  const sheetRows = new Array(keys.length).fill(null);
+  const contribRows = new Array(keys.length).fill(null);
+
+  try {
+    if (typeof db.batch === 'function') {
+      const allRes = await db.batch([...courseStmts, ...sheetStmts, ...contribStmts]);
+      const n = keys.length;
+      for (let i = 0; i < n; i++) {
+        courseRows[i] = allRes?.[i]?.results?.[0] || null;
+        sheetRows[i] = allRes?.[n + i]?.results?.[0] || null;
+        contribRows[i] = allRes?.[2 * n + i]?.results?.[0] || null;
+      }
+    } else {
+      const [cRes, sRes, kRes] = await Promise.all([
+        Promise.all(courseStmts.map((s) => s.first().catch(() => null))),
+        Promise.all(sheetStmts.map((s) => s.first().catch(() => null))),
+        Promise.all(contribStmts.map((s) => s.first().catch(() => null))),
+      ]);
+      for (let i = 0; i < keys.length; i++) {
+        courseRows[i] = cRes[i] || null;
+        sheetRows[i] = sRes[i] || null;
+        contribRows[i] = kRes[i] || null;
+      }
+    }
+  } catch {
+    return {};
+  }
+
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    const cRow = courseRows[i];
+    const sRow = sheetRows[i];
+    const kRow = contribRows[i];
+    const isRejected = cRow?.status === 'rejected';
+    let parsedLinks = [];
+    if (!isRejected && cRow?.exam_links_json) {
+      try {
+        const raw = JSON.parse(cRow.exam_links_json);
+        parsedLinks = cleanExamLinks(raw, 20);
+      } catch {}
+    }
+    const officialExamUrl = isRejected
+      ? ''
+      : (cleanOfficialAcademicUrl(cRow?.official_exam_url || '')
+        || (parsedLinks.find((l) => l.kind === 'exam' || l.kind === 'guide')?.url || ''));
+    const hasReferenceSheet = Boolean(sRow && (sRow.status === 'ready' || sRow.status === 'verified' || sRow.course_key));
+    const approvedSetCount = Math.max(0, Number(kRow?.cnt || 0));
+    assets[key] = {
+      hasReferenceSheet,
+      approvedSetCount,
+      examLinkCount: parsedLinks.length,
+      officialExamUrl,
+      verified: isRejected ? false : Boolean(cRow?.verified),
+      contributorCount: isRejected ? 0 : Number(cRow?.contributor_count || 0),
+    };
+  }
+  return assets;
+}
+
 async function upsertCommunityCourses(db, profileId, entries, source, now, canvasOrigin = DEFAULT_CANVAS_ORIGIN, school = '') {
+  await ensureCommunityCourseColumns(db);
   let createdCount = 0;
   let updatedCount = 0;
   let syllabusDeltaCourses = 0;
   let addedTopicsCount = 0;
   const resolvedOrigin = source === 'canvas' ? cleanCanvasOrigin(canvasOrigin) : '';
-  const resolvedSchool = source === 'canvas' ? (cleanText(school, 40) || schoolForOrigin(resolvedOrigin)) : '';
+  const resolvedSchool = source === 'canvas'
+    ? (normalizeSchoolName(school) || schoolForOrigin(resolvedOrigin))
+    : normalizeSchoolName(school);
   const entryList = [...entries];
   if (!entryList.length) return { createdCount: 0, updatedCount: 0, syllabusDeltaCourses: 0, addedTopicsCount: 0 };
 
   // 1. Batch-fetch existing course rows in a single D1 round-trip (eliminates N+1 sequential queries)
   const readStmts = entryList.map(([key]) => db.prepare(`
-    SELECT course_key, code, title, canvas_id, canvas_origin, school, status, topics_json, ed_course_id, ed_host
+    SELECT course_key, code, title, canvas_id, canvas_origin, school, status, topics_json,
+      ed_course_id, ed_host, official_exam_url, exam_links_json, syllabus_url, verified
     FROM community_courses WHERE course_key = ?
   `).bind(key));
   const existingByKey = new Map();
@@ -967,25 +1268,36 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
   const writeStmts = [];
   for (const [key, course] of entryList) {
     const existing = existingByKey.get(key);
+    const incomingExamLinks = cleanExamLinks(course.examLinks || [], 20);
+    const incomingOfficialExamUrl = cleanOfficialAcademicUrl(course.officialExamUrl || '')
+      || (incomingExamLinks.find((l) => l.kind === 'exam' || l.kind === 'guide')?.url || '');
+    const incomingSyllabusUrl = cleanOfficialAcademicUrl(course.syllabusUrl || '')
+      || (incomingExamLinks.find((l) => l.kind === 'syllabus')?.url || '');
+
     if (!existing) {
       const topicsJson = JSON.stringify(course.topics || []);
+      const examLinksJson = JSON.stringify(incomingExamLinks);
       writeStmts.push(db.prepare(`
         INSERT INTO community_courses(
           course_key, code, title, canvas_id, canvas_origin, school, status, last_seen_at,
-          topics_json, ed_course_id, ed_host, contributor_count, sync_count, verified
-        ) VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, 1, 1, 0)
+          topics_json, ed_course_id, ed_host, contributor_count, sync_count, verified,
+          official_exam_url, exam_links_json, syllabus_url
+        ) VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, 1, 1, 0, ?, ?, ?)
         ON CONFLICT(course_key) DO NOTHING
       `).bind(
         key,
         course.code || '',
         course.name,
-        source === 'canvas' ? course.id : '',
+        source === 'canvas' ? (course.id || '') : '',
         resolvedOrigin,
         resolvedSchool,
         now,
         topicsJson,
-        source === 'ed' ? course.id : '',
-        source === 'ed' ? (course.host || 'eu.edstem.org') : ''
+        source === 'ed' ? (course.id || '') : '',
+        source === 'ed' ? (course.host || 'eu.edstem.org') : '',
+        incomingOfficialExamUrl,
+        examLinksJson,
+        incomingSyllabusUrl
       ));
       writeStmts.push(db.prepare(`
         INSERT INTO community_course_contributors(course_key, profile_id, synced_at)
@@ -999,6 +1311,7 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
     // Existing course found — contribute directly without creating a duplicate. Never resurrect rejected rows.
     const topicDiff = mergeTopicsWithDiff(existing.topics_json, course.topics || []);
     const nextTopics = JSON.stringify(topicDiff.topics);
+    const hasTopics = topicDiff.topics.length > 0 ? 1 : 0;
     if (topicDiff.addedTopics.length > 0) {
       addedTopicsCount += topicDiff.addedTopics.length;
       if (topicDiff.deltaPct >= 0.2 || topicDiff.addedTopics.length >= 2) {
@@ -1008,11 +1321,26 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
     const nextTitle = course.name.length >= (existing.title || '').length && existing.status !== 'rejected'
       ? course.name
       : existing.title;
-    const nextCanvasId = source === 'canvas' ? course.id : (existing.canvas_id || '');
+    const nextCanvasId = source === 'canvas' ? (course.id || '') : (existing.canvas_id || '');
     const nextCanvasOrigin = source === 'canvas' ? resolvedOrigin : (existing.canvas_origin || '');
-    const nextSchool = source === 'canvas' ? resolvedSchool : (existing.school || '');
-    const nextEdId = source === 'ed' ? course.id : (existing.ed_course_id || '');
+    const nextSchool = source === 'canvas'
+      ? (resolvedSchool || existing.school || '')
+      : (existing.school || resolvedSchool || '');
+    const nextEdId = source === 'ed' ? (course.id || '') : (existing.ed_course_id || '');
     const nextEdHost = source === 'ed' ? (course.host || 'eu.edstem.org') : (existing.ed_host || '');
+
+    const mergedLinks = existing.status === 'rejected'
+      ? cleanExamLinks(mergeExamLinks(existing.exam_links_json, [], 20), 20)
+      : mergeExamLinks(existing.exam_links_json, incomingExamLinks, 20);
+    const nextExamLinksJson = JSON.stringify(mergedLinks);
+    const existingOfficialExamUrl = cleanOfficialAcademicUrl(existing.official_exam_url || '');
+    const nextOfficialExamUrl = existing.status === 'rejected'
+      ? existingOfficialExamUrl
+      : (existingOfficialExamUrl || incomingOfficialExamUrl || (mergedLinks.find((l) => l.kind === 'exam' || l.kind === 'guide')?.url || ''));
+    const existingSyllabusUrl = cleanOfficialAcademicUrl(existing.syllabus_url || '');
+    const nextSyllabusUrl = existing.status === 'rejected'
+      ? existingSyllabusUrl
+      : (existingSyllabusUrl || incomingSyllabusUrl || (mergedLinks.find((l) => l.kind === 'syllabus')?.url || ''));
 
     writeStmts.push(db.prepare(`
       INSERT INTO community_course_contributors(course_key, profile_id, synced_at)
@@ -1030,7 +1358,17 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
         ed_course_id = CASE WHEN ? <> '' THEN ? ELSE ed_course_id END,
         ed_host = CASE WHEN ? <> '' THEN ? ELSE ed_host END,
         topics_json = ?,
+        official_exam_url = CASE WHEN ? <> '' THEN ? ELSE official_exam_url END,
+        exam_links_json = ?,
+        syllabus_url = CASE WHEN ? <> '' THEN ? ELSE syllabus_url END,
         contributor_count = MAX(1, (SELECT COUNT(*) FROM community_course_contributors WHERE course_key = ?)),
+        verified = CASE
+          WHEN verified = 1 THEN 1
+          WHEN status = 'approved' AND ? = 1
+            AND (SELECT COUNT(*) FROM community_course_contributors WHERE course_key = ?) >= 3
+          THEN 1
+          ELSE verified
+        END,
         sync_count = sync_count + 1,
         last_seen_at = ?
       WHERE course_key = ?
@@ -1043,6 +1381,11 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
       nextEdId, nextEdId,
       nextEdHost, nextEdHost,
       nextTopics,
+      nextOfficialExamUrl, nextOfficialExamUrl,
+      nextExamLinksJson,
+      nextSyllabusUrl, nextSyllabusUrl,
+      key,
+      hasTopics,
       key,
       now,
       key
@@ -1061,22 +1404,108 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
   return { createdCount, updatedCount, syllabusDeltaCourses, addedTopicsCount };
 }
 
-export async function handleCourses({ path, request, db, data, me, isAdmin, now, reply }) {
+function escapeSqlLike(raw) {
+  return String(raw || '').toLowerCase().replace(/[\\%_]/g, '\\$&');
+}
+
+export async function handleCourses({ path, request, url, db, data, me, isAdmin, now, reply }) {
   if (path === '/courses' && request.method === 'GET') {
-    const { results } = await db.prepare(`
-      SELECT course_key AS id, code, title, canvas_id AS canvasId,
-        canvas_origin AS canvasOrigin, school,
-        ed_course_id AS edCourseId, ed_host AS edHost,
-        topics_json AS topicsJson, contributor_count AS contributorCount,
-        sync_count AS syncCount, verified, last_seen_at AS lastSeenAt
-      FROM community_courses
-      WHERE status = 'approved'
-      ORDER BY verified DESC, contributor_count DESC, code ASC, title ASC
-      LIMIT 300
-    `).all();
-    const courses = (results || []).map((r) => {
+    await ensureCommunityCourseColumns(db);
+    let parsedUrl = url;
+    if (!parsedUrl) {
+      try { parsedUrl = new URL(request.url); } catch { parsedUrl = null; }
+    }
+    const rawSchool = cleanText(parsedUrl?.searchParams?.get('school') || '', 48);
+    const schoolFilter = rawSchool ? normalizeSchoolName(rawSchool) : '';
+    const qFilter = cleanText(parsedUrl?.searchParams?.get('q') || '', 80);
+
+    let results = [];
+    if (schoolFilter && qFilter) {
+      const like = `%${escapeSqlLike(qFilter)}%`;
+      const res = await db.prepare(`
+        SELECT course_key AS id, code, title, canvas_id AS canvasId,
+          canvas_origin AS canvasOrigin, school,
+          ed_course_id AS edCourseId, ed_host AS edHost,
+          topics_json AS topicsJson, contributor_count AS contributorCount,
+          sync_count AS syncCount, verified, last_seen_at AS lastSeenAt,
+          official_exam_url AS officialExamUrl, exam_links_json AS examLinksJson,
+          syllabus_url AS syllabusUrl
+        FROM community_courses
+        WHERE status = 'approved'
+          AND LOWER(school) = LOWER(?)
+          AND (
+            LOWER(code) LIKE ? ESCAPE '\\'
+            OR LOWER(title) LIKE ? ESCAPE '\\'
+            OR LOWER(topics_json) LIKE ? ESCAPE '\\'
+          )
+        ORDER BY verified DESC, contributor_count DESC, code ASC, title ASC
+        LIMIT 300
+      `).bind(schoolFilter, like, like, like).all();
+      results = res?.results || [];
+    } else if (schoolFilter) {
+      const res = await db.prepare(`
+        SELECT course_key AS id, code, title, canvas_id AS canvasId,
+          canvas_origin AS canvasOrigin, school,
+          ed_course_id AS edCourseId, ed_host AS edHost,
+          topics_json AS topicsJson, contributor_count AS contributorCount,
+          sync_count AS syncCount, verified, last_seen_at AS lastSeenAt,
+          official_exam_url AS officialExamUrl, exam_links_json AS examLinksJson,
+          syllabus_url AS syllabusUrl
+        FROM community_courses
+        WHERE status = 'approved' AND LOWER(school) = LOWER(?)
+        ORDER BY verified DESC, contributor_count DESC, code ASC, title ASC
+        LIMIT 300
+      `).bind(schoolFilter).all();
+      results = res?.results || [];
+    } else if (qFilter) {
+      const like = `%${escapeSqlLike(qFilter)}%`;
+      const res = await db.prepare(`
+        SELECT course_key AS id, code, title, canvas_id AS canvasId,
+          canvas_origin AS canvasOrigin, school,
+          ed_course_id AS edCourseId, ed_host AS edHost,
+          topics_json AS topicsJson, contributor_count AS contributorCount,
+          sync_count AS syncCount, verified, last_seen_at AS lastSeenAt,
+          official_exam_url AS officialExamUrl, exam_links_json AS examLinksJson,
+          syllabus_url AS syllabusUrl
+        FROM community_courses
+        WHERE status = 'approved'
+          AND (
+            LOWER(code) LIKE ? ESCAPE '\\'
+            OR LOWER(title) LIKE ? ESCAPE '\\'
+            OR LOWER(school) LIKE ? ESCAPE '\\'
+            OR LOWER(topics_json) LIKE ? ESCAPE '\\'
+          )
+        ORDER BY verified DESC, contributor_count DESC, code ASC, title ASC
+        LIMIT 300
+      `).bind(like, like, like, like).all();
+      results = res?.results || [];
+    } else {
+      const res = await db.prepare(`
+        SELECT course_key AS id, code, title, canvas_id AS canvasId,
+          canvas_origin AS canvasOrigin, school,
+          ed_course_id AS edCourseId, ed_host AS edHost,
+          topics_json AS topicsJson, contributor_count AS contributorCount,
+          sync_count AS syncCount, verified, last_seen_at AS lastSeenAt,
+          official_exam_url AS officialExamUrl, exam_links_json AS examLinksJson,
+          syllabus_url AS syllabusUrl
+        FROM community_courses
+        WHERE status = 'approved'
+        ORDER BY verified DESC, contributor_count DESC, code ASC, title ASC
+        LIMIT 300
+      `).all();
+      results = res?.results || [];
+    }
+
+    const courses = results.map((r) => {
       let topics = [];
       try { topics = JSON.parse(r.topicsJson || '[]'); } catch {}
+      let rawExamLinks = [];
+      try { rawExamLinks = JSON.parse(r.examLinksJson || '[]'); } catch {}
+      const examLinks = cleanExamLinks(rawExamLinks, 20);
+      const officialExamUrl = cleanOfficialAcademicUrl(r.officialExamUrl || '')
+        || (examLinks.find((l) => l.kind === 'exam' || l.kind === 'guide')?.url || '');
+      const syllabusUrl = cleanOfficialAcademicUrl(r.syllabusUrl || '')
+        || (examLinks.find((l) => l.kind === 'syllabus')?.url || '');
       const hasCanvas = Boolean(r.canvasId);
       const origin = hasCanvas ? cleanCanvasOrigin(r.canvasOrigin || DEFAULT_CANVAS_ORIGIN) : '';
       return {
@@ -1089,6 +1518,9 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
         edCourseId: r.edCourseId || '',
         edHost: r.edHost || '',
         topics: Array.isArray(topics) ? topics : [],
+        officialExamUrl,
+        examLinks,
+        syllabusUrl,
         contributorCount: Number(r.contributorCount || 1),
         syncCount: Number(r.syncCount || 1),
         verified: Boolean(r.verified),
@@ -1101,6 +1533,7 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
   // Unified one-click browser extension sync (Canvas, BI Portal, or Ed Discussion)
   // Default: public course catalog sharing ON, personal deadlines/events/links private.
   if (path === '/courses/sync' && request.method === 'POST' && me) {
+    await ensureCommunityCourseColumns(db);
     const source = data.source === 'ed' ? 'ed' : data.source === 'portal' ? 'portal' : 'canvas';
     const sharePublic = data.sharePublic !== false; // default TRUE!
     if (!Array.isArray(data.courses) || data.courses.length > 80) {
@@ -1111,19 +1544,26 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
       : source === 'portal'
       ? DEFAULT_CANVAS_ORIGIN
       : DEFAULT_CANVAS_ORIGIN;
+    const edSchool = source === 'ed'
+      ? (normalizeSchoolName(data.school || me.school || '')
+        || (me.canvas_origin ? schoolForOrigin(me.canvas_origin) : ''))
+      : '';
+    const edSlug = source === 'ed'
+      ? (edSchool ? schoolSlugForName(edSchool) : (me.canvas_origin ? schoolSlugForOrigin(me.canvas_origin) : ''))
+      : '';
     const school = source === 'canvas'
       ? schoolForOrigin(canvasOrigin)
       : source === 'portal'
-      ? (cleanText(data.school || 'BI Oslo', 40) || 'BI Oslo')
-      : '';
-    const slug = source === 'canvas' ? schoolSlugForOrigin(canvasOrigin) : source === 'portal' ? 'BI' : 'ED';
+      ? (normalizeSchoolName(data.school || 'BI Oslo') || 'BI Oslo')
+      : edSchool;
+    const slug = source === 'canvas' ? schoolSlugForOrigin(canvasOrigin) : source === 'portal' ? 'BI' : (edSlug || 'ED');
     const syncedAtIso = Number.isFinite(Date.parse(data.capturedAt))
       ? new Date(data.capturedAt).toISOString()
       : new Date(now).toISOString();
 
     let personal = { syncedCourses: 0, deadlineCount: 0, threadCount: 0, eventCount: 0, examLinkCount: 0, detectedMajor: '', overflow: false };
     if (source === 'canvas') {
-      personal = { ...(await mergePersonalCanvasBackup(db, me.id, data.courses, syncedAtIso, now, canvasOrigin)), threadCount: 0, eventCount: 0, examLinkCount: 0 };
+      personal = { ...(await mergePersonalCanvasBackup(db, me.id, data.courses, syncedAtIso, now, canvasOrigin)), threadCount: 0, eventCount: 0 };
       if (personal.overflow) return reply({ error: 'Synced backup exceeds storage limit.' }, 413);
       // Auto-populate profile school & Canvas origin if not chosen yet
       if (!me.school && school) {
@@ -1160,33 +1600,79 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
       personal = { syncedCourses: edRes.syncedCourses, deadlineCount: 0, threadCount: edRes.threadCount, eventCount: 0, examLinkCount: 0, overflow: false };
     }
 
-    const deduped = new Map();
-    for (const item of data.courses) {
-      if (source === 'portal') {
+    let deduped = new Map();
+    if (source === 'ed') {
+      deduped = await resolveEdCourseKeys(db, data.courses, edSchool, edSlug);
+    } else if (source === 'portal') {
+      // Group sanitized official past-exam links from BI Portal by course code so they merge into community_courses
+      const portalLinksByCode = new Map();
+      const portalCourseNamesByCode = new Map();
+      for (const lk of (Array.isArray(data.pastExamLinks) ? data.pastExamLinks : []).slice(0, 100)) {
+        if (!lk || typeof lk !== 'object') continue;
+        const cleanUrl = cleanOfficialAcademicUrl(lk.url);
+        if (!cleanUrl || cleanUrl === 'https://portal.bi.no/') continue;
+        const label = cleanText(lk.label || lk.title, 140);
+        if (!label) continue;
+        const cCode = normalizeCourseCode(lk.courseCode || '', lk.courseName || label);
+        if (!cCode) continue;
+        if (lk.courseName && !portalCourseNamesByCode.has(cCode)) {
+          portalCourseNamesByCode.set(cCode, cleanDisplayCourseTitle(lk.courseName, cCode));
+        }
+        const list = portalLinksByCode.get(cCode) || [];
+        list.push({
+          label,
+          url: cleanUrl,
+          kind: lk.kind === 'guide' ? 'guide' : lk.kind === 'syllabus' ? 'syllabus' : 'exam',
+          year: cleanText(String(lk.year || ''), 12),
+          semester: cleanText(lk.semester || '', 24),
+        });
+        portalLinksByCode.set(cCode, list);
+      }
+
+      for (const item of data.courses) {
         const rawName = cleanText(item?.name || item?.title, 160);
         const code = normalizeCourseCode(item?.code || '', rawName);
         if (!code || isNonCourseShell(code, rawName || code)) continue;
         const name = cleanDisplayCourseTitle(rawName || code, code);
         const cid = numericId.test(String(item?.canvasId || '')) ? String(item.canvasId) : '';
+        const examLinks = cleanExamLinks(portalLinksByCode.get(code) || [], 12);
+        const officialExamUrl = examLinks.find((l) => l.kind === 'exam' || l.kind === 'guide')?.url || '';
         if (!deduped.has(code)) {
-          deduped.set(code, { id: cid, code, name, topics: [], isFiller: false });
+          deduped.set(code, { id: cid, code, name, topics: [], examLinks, officialExamUrl, syllabusUrl: '', isFiller: false });
+        } else if (examLinks.length) {
+          const prev = deduped.get(code);
+          prev.examLinks = mergeExamLinks(prev.examLinks, examLinks, 20);
+          prev.officialExamUrl = prev.officialExamUrl || officialExamUrl;
         }
-        continue;
       }
-      const parsed = source === 'ed' ? edCourseMetadata(item) : courseMetadata(item);
-      if (!parsed || parsed.isFiller) continue;
-      // Require an actual course code for community directory sharing so random non-course shells never pollute the catalog
-      if (source === 'canvas' && !parsed.code) continue;
-      const key = source === 'ed'
-        ? (parsed.code || `ED-${parsed.id}`)
-        : slug === 'BI'
-        ? (parsed.code || `BI-${parsed.id}`)
-        : parsed.code ? `${slug}-${parsed.code}` : `${slug}-${parsed.id}`;
-      const prev = deduped.get(key);
-      if (prev) {
-        prev.topics = cleanTopics([...prev.topics, ...parsed.topics]);
-      } else {
-        deduped.set(key, parsed);
+      // Also merge exam links synced directly from /eksamen/tidligere-eksamensoppgaver/ when courses[] is empty
+      for (const [code, links] of portalLinksByCode.entries()) {
+        if (deduped.has(code)) continue;
+        const cleaned = cleanExamLinks(links, 12);
+        if (!cleaned.length) continue;
+        const name = portalCourseNamesByCode.get(code) || code;
+        if (isNonCourseShell(code, name)) continue;
+        const officialExamUrl = cleaned.find((l) => l.kind === 'exam' || l.kind === 'guide')?.url || '';
+        deduped.set(code, { id: '', code, name, topics: [], examLinks: cleaned, officialExamUrl, syllabusUrl: '', isFiller: false });
+      }
+    } else {
+      for (const item of data.courses) {
+        const parsed = courseMetadata(item);
+        if (!parsed || parsed.isFiller) continue;
+        // Require an actual course code for community directory sharing so random non-course shells never pollute the catalog
+        if (!parsed.code) continue;
+        const key = slug === 'BI'
+          ? (parsed.code || `BI-${parsed.id}`)
+          : parsed.code ? `${slug}-${parsed.code}` : `${slug}-${parsed.id}`;
+        const prev = deduped.get(key);
+        if (prev) {
+          prev.topics = cleanTopics([...prev.topics, ...parsed.topics]);
+          prev.examLinks = mergeExamLinks(prev.examLinks || [], parsed.examLinks || [], 12);
+          prev.officialExamUrl = prev.officialExamUrl || parsed.officialExamUrl || '';
+          prev.syllabusUrl = prev.syllabusUrl || parsed.syllabusUrl || '';
+        } else {
+          deduped.set(key, parsed);
+        }
       }
     }
 
@@ -1202,6 +1688,8 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
         school
       );
     }
+
+    const matchedCommunityAssets = await fetchMatchedCommunityAssets(db, [...deduped.keys()]);
 
     return reply({
       ok: true,
@@ -1221,11 +1709,13 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
       updatedCount: communityStats.updatedCount,
       syllabusDeltaCourses: communityStats.syllabusDeltaCourses || 0,
       addedTopicsCount: communityStats.addedTopicsCount || 0,
+      matchedCommunityAssets,
     });
   }
 
   // Legacy/manual propose route (now also merges & deduplicates cleanly, public by default)
   if (path === '/courses/propose' && request.method === 'POST' && me) {
+    await ensureCommunityCourseColumns(db);
     if (!Array.isArray(data.courses) || data.courses.length > 60) {
       return reply({ error: 'Choose up to 60 course suggestions.' }, 400);
     }
@@ -1246,13 +1736,16 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
   }
 
   if (path === '/admin/courses' && isAdmin) {
+    await ensureCommunityCourseColumns(db);
     if (request.method === 'GET') {
       const { results } = await db.prepare(`
         SELECT course_key AS id, code, title, canvas_id AS canvasId,
           canvas_origin AS canvasOrigin, school,
           ed_course_id AS edCourseId, ed_host AS edHost,
           topics_json AS topicsJson, contributor_count AS contributorCount,
-          sync_count AS syncCount, verified, status, last_seen_at AS lastSeenAt
+          sync_count AS syncCount, verified, status, last_seen_at AS lastSeenAt,
+          official_exam_url AS officialExamUrl, exam_links_json AS examLinksJson,
+          syllabus_url AS syllabusUrl
         FROM community_courses
         ORDER BY status = 'rejected', verified DESC, last_seen_at DESC
         LIMIT 200
@@ -1261,6 +1754,9 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
         courses: (results || []).map((r) => {
           let topics = [];
           try { topics = JSON.parse(r.topicsJson || '[]'); } catch {}
+          let rawExamLinks = [];
+          try { rawExamLinks = JSON.parse(r.examLinksJson || '[]'); } catch {}
+          const examLinks = cleanExamLinks(rawExamLinks, 20);
           const hasCanvas = Boolean(r.canvasId);
           const origin = hasCanvas ? cleanCanvasOrigin(r.canvasOrigin || DEFAULT_CANVAS_ORIGIN) : '';
           return {
@@ -1273,6 +1769,9 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
             edCourseId: r.edCourseId || '',
             edHost: r.edHost || '',
             topicCount: Array.isArray(topics) ? topics.length : 0,
+            examLinkCount: examLinks.length,
+            officialExamUrl: cleanOfficialAcademicUrl(r.officialExamUrl || ''),
+            syllabusUrl: cleanOfficialAcademicUrl(r.syllabusUrl || ''),
             contributorCount: Number(r.contributorCount || 1),
             syncCount: Number(r.syncCount || 1),
             verified: Boolean(r.verified),

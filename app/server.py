@@ -8,7 +8,7 @@ directly into OneDrive (`Study-OS/data/`) for cross-PC sync and AI agent access.
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 import glob
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -26,7 +26,6 @@ import threading
 from typing import Any
 import urllib.parse
 import webbrowser
-from zoneinfo import ZoneInfo
 
 APP_DIR = Path(__file__).resolve().parent
 ROOT_DIR = APP_DIR.parent
@@ -84,8 +83,9 @@ from timetable_planner import (  # noqa: E402
     save_custom_schedule,
 )
 from tutor_bridge import LiveTutor, with_source_links  # noqa: E402
+from tz import oslo_tz  # noqa: E402
 
-OSLO_TZ = ZoneInfo("Europe/Oslo")
+OSLO_TZ = oslo_tz()
 STATE_LOCK = threading.RLock()
 MAX_JSON_BODY_BYTES = 8 * 1024 * 1024  # 8 MiB JSON request body cap
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
@@ -100,7 +100,7 @@ class BadRequestError(ValueError):
     """Raised when a client request body or parameter is malformed."""
 
 
-def _parse_iso_aware(raw: Any, default_tz: ZoneInfo = OSLO_TZ) -> datetime | None:
+def _parse_iso_aware(raw: Any, default_tz: tzinfo = OSLO_TZ) -> datetime | None:
     if not isinstance(raw, str):
         return None
     cleaned = raw.strip()
@@ -551,6 +551,8 @@ LIVE_TUTOR = LiveTutor()
 CANVAS_BROWSER = CanvasBrowser(STORE.data_dir / "state" / "canvas-browser.json", atomic_write_json)
 CANVAS_BROWSER_API = "/api/canvas/browser/"
 CANVAS_EXTENSION_ROUTES = {CANVAS_BROWSER_API + "link", CANVAS_BROWSER_API + "snapshot"}
+DESKTOP_BRIDGE_GET_ROUTES = frozenset({"/api/desktop/status", "/api/desktop/export"})
+DESKTOP_BRIDGE_POST_ROUTES = frozenset({"/api/desktop/config"})
 
 
 def read_source_links(data_dir: Path | None = None) -> dict:
@@ -632,6 +634,23 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
                 self.send_header("Access-Control-Allow-Headers", "Content-Type")
                 if (self.headers.get("Access-Control-Request-Private-Network") or "").strip().lower() == "true":
                     self.send_header("Access-Control-Allow-Private-Network", "true")
+        elif (
+            (route in DESKTOP_BRIDGE_GET_ROUTES and self.command in ("GET", "OPTIONS"))
+            or (route in DESKTOP_BRIDGE_POST_ROUTES and self.command in ("POST", "OPTIONS"))
+        ):
+            allowed_methods = "POST, OPTIONS" if route in DESKTOP_BRIDGE_POST_ROUTES else "GET, OPTIONS"
+            if self.is_loopback_request() and origin in self._trusted_tutor_web_origins():
+                self.send_header("Vary", "Origin")
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Access-Control-Allow-Methods", allowed_methods)
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
+                if (self.headers.get("Access-Control-Request-Private-Network") or "").strip().lower() == "true":
+                    self.send_header("Access-Control-Allow-Private-Network", "true")
+            elif origin and self.is_valid_host() and origin in self._trusted_local_origins():
+                self.send_header("Vary", "Origin")
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Access-Control-Allow-Methods", allowed_methods)
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
         elif not route.startswith("/api/tutor/") and route not in {
             "/api/canvas/sync", "/api/canvas/add-file", "/api/canvas/documents", "/api/canvas-file"
         }:
@@ -810,14 +829,14 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
             return
 
         if route == "/api/desktop/status":
-            if not self.is_local_canvas_request(require_origin=False):
+            if not self.is_desktop_bridge_request(require_origin=False):
                 self.send_json({"error": "Desktop telemetry is available from local Study-OS only."}, status=403)
                 return
             self.send_json(self._desktop_tracker().status())
             return
 
         if route == "/api/desktop/export":
-            if not self.is_local_canvas_request(require_origin=False):
+            if not self.is_desktop_bridge_request(require_origin=False):
                 self.send_json({"error": "Desktop telemetry export is available from local Study-OS only."}, status=403)
                 return
             bundle = self._desktop_tracker().export_audit_bundle()
@@ -1011,6 +1030,8 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
                     subprocess.Popen(["open", str(resolved_match)])
                 elif os.name == "nt":
                     os.startfile(str(resolved_match))  # type: ignore[attr-defined]
+                elif opener := shutil.which("xdg-open"):
+                    subprocess.Popen([opener, str(resolved_match)])
                 self.send_json({"ok": True, "opened": str(resolved_match)})
                 return
             self.send_file_path(resolved_match)
@@ -1039,6 +1060,8 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
                     subprocess.Popen(["open", str(target)])
                 elif os.name == "nt":
                     os.startfile(str(target))  # type: ignore[attr-defined]
+                elif opener := shutil.which("xdg-open"):
+                    subprocess.Popen([opener, str(target)])
                 self.send_json({"ok": True, "opened": str(target)})
                 return
             self.send_file_path(target)
@@ -1156,6 +1179,29 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
             (origin is not None and origin.lower() == f"http://{host}")
             or (origin is None and not require_origin and sec_fetch_site != "cross-site")
         )
+
+    def is_desktop_bridge_request(self, *, require_origin: bool = False) -> bool:
+        origin = self.headers.get("Origin")
+        return self.is_local_canvas_request(require_origin=require_origin) or (
+            self.is_loopback_request() and origin in self._trusted_tutor_web_origins()
+        )
+
+    def handle_desktop_config(self) -> None:
+        origin = self.headers.get("Origin")
+        allowed = self.is_allowed_post_origin() or (
+            self.is_loopback_request() and origin in self._trusted_tutor_web_origins()
+        )
+        if not allowed:
+            self.send_json({"error": "Cross-origin POST requests are forbidden."}, status=403)
+            return
+        if self.headers.get_content_type() != "application/json":
+            raise BadRequestError("Content-Type must be application/json.")
+        body = self.read_json_body(max_bytes=65_536)
+        try:
+            updated = self._desktop_tracker().update_config(body)
+        except ValueError as exc:
+            raise BadRequestError(str(exc)) from exc
+        self.send_json(updated)
 
     def handle_canvas_browser(self, route: str) -> None:
         action = route[len(CANVAS_BROWSER_API):]
@@ -1535,9 +1581,7 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", "application/pdf")
         self.send_header("Content-Length", str(len(raw)))
-        self.send_header("Cache-Control", "no-store")
         self.send_header("X-Goodnotes-File", safe_name)
-        self.send_security_headers()
         self.end_headers()
         self.wfile.write(raw)
 
@@ -1643,19 +1687,15 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
             self.handle_canvas_add_file()
             return
 
+        if route == "/api/desktop/config":
+            self.handle_desktop_config()
+            return
+
         if not self.is_allowed_post_origin():
             self.send_json({"error": "Cross-origin POST requests are forbidden."}, status=403)
             return
 
         body = self.read_json_body()
-
-        if route == "/api/desktop/config":
-            try:
-                updated = self._desktop_tracker().update_config(body)
-            except ValueError as exc:
-                raise BadRequestError(str(exc)) from exc
-            self.send_json(updated)
-            return
 
         if route == "/api/calendar/refresh":
             self.send_json(store.build_bootstrap(force_calendar=True))
