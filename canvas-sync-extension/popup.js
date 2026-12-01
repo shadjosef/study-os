@@ -15,6 +15,7 @@ const disconnectBtn = document.getElementById('disconnect-btn');
 
 const CHIP_MAP = {
   canvas: document.getElementById('chip-canvas'),
+  portal: document.getElementById('chip-portal'),
   timeedit: document.getElementById('chip-timeedit'),
   ed: document.getElementById('chip-ed'),
 };
@@ -53,11 +54,16 @@ function updateTabChips(openSites = {}, lastSiteSyncAt = {}, meta = {}) {
       CHIP_MAP.timeedit.href = meta.timeeditUrl;
     }
   }
-  for (const key of ['canvas', 'timeedit', 'ed']) {
+  if (CHIP_MAP.portal) {
+    const showPortal = schoolLabel === 'BI Oslo' || Boolean(openSites.portal) || Number(lastSiteSyncAt?.portal || 0) > 0;
+    CHIP_MAP.portal.hidden = !showPortal;
+    document.getElementById('tabs-grid')?.classList.toggle('four-up', showPortal);
+  }
+  for (const key of ['canvas', 'portal', 'timeedit', 'ed']) {
     const chip = CHIP_MAP[key];
     const detected = Boolean(openSites[key]);
     if (detected) openCount += 1;
-    if (!chip) continue;
+    if (!chip || chip.hidden) continue;
     chip.classList.toggle('detected', detected);
     const sub = chip.querySelector('.tab-chip-sub');
     const age = formatAge(Number(lastSiteSyncAt?.[key] || 0));
@@ -85,8 +91,16 @@ function showPair(message = 'Connect Study-OS Sync to your account.') {
 function formatResultLine(item) {
   const s = item.summary || {};
   if (!item.ok) {
-    const name = item.site === 'canvas' ? 'Canvas' : item.site === 'timeedit' ? 'Timetable' : 'Ed';
+    const name = item.site === 'canvas' ? 'Canvas' : item.site === 'portal' ? 'BI Portal' : item.site === 'timeedit' ? 'Timetable' : 'Ed';
     return { cls: 'err', text: `✕ ${name}: ${item.error}` };
+  }
+  if (item.site === 'portal') {
+    const bits = [];
+    if (s.courses) bits.push(`${s.courses} course${s.courses === 1 ? '' : 's'}`);
+    if (s.events) bits.push(`${s.events} event${s.events === 1 ? '' : 's'}`);
+    if (s.deadlines) bits.push(`${s.deadlines} deadline${s.deadlines === 1 ? '' : 's'}`);
+    if (s.examLinks) bits.push(`${s.examLinks} exam link${s.examLinks === 1 ? '' : 's'}`);
+    return { cls: 'ok', text: `✓ BI Portal: ${bits.join(', ') || 'synced'}` };
   }
   if (item.site === 'timeedit') {
     return { cls: 'ok', text: `✓ Timetable: ${s.eventCount || 0} classes synced to Schedule` };

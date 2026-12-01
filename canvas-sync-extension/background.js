@@ -1,4 +1,5 @@
 const DEFAULT_CANVAS_ORIGIN = 'https://canvas.bi.no';
+const PORTAL_ORIGINS = new Set(['https://portal.bi.no']);
 const TIMETABLE_ORIGINS = new Set([
   'https://cloud.timeedit.net',
   'https://tp.educloud.no',
@@ -69,6 +70,7 @@ function schoolLabelForOrigin(originStr) {
 
 const TARGET_URL_PATTERNS = [
   'https://canvas.bi.no/*',
+  'https://portal.bi.no/*',
   'https://*.instructure.com/*',
   'https://canvas.uia.no/*',
   'https://mitt.uib.no/*',
@@ -92,6 +94,7 @@ const TARGET_URL_PATTERNS = [
 ];
 const AUTO_SYNC_COOLDOWN_MS = {
   canvas: 12 * 60 * 60 * 1000,   // 12 hours
+  portal: 12 * 60 * 60 * 1000,   // 12 hours
   ed: 12 * 60 * 60 * 1000,       // 12 hours
   timeedit: 72 * 60 * 60 * 1000, // 3 days
 };
@@ -789,11 +792,212 @@ async function desktopRequest(action, body, token) {
   return result;
 }
 
+// Runs strictly inside the user's already signed-in https://portal.bi.no tab.
+// DOM-only reader: captures visible upcoming courses, campus events, official deadlines,
+// and authenticated 1-click links to Tidligere eksamensoppgaver (never downloads or re-hosts PDFs).
+function collectBiPortal() {
+  if (location.origin !== 'https://portal.bi.no') {
+    return { error: 'Open your signed-in BI Portal (portal.bi.no) tab first.' };
+  }
+  const capturedAt = new Date().toISOString();
+  const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const CODE_RE = /(?:^|[^A-Za-z0-9ÆØÅæøå])([A-Za-zÆØÅæøå]{2,6})\s*[-_]?\s*(\d{3,5})(?!\d)/;
+  const isBiHref = (href) => {
+    try {
+      const u = new URL(href, location.origin);
+      const h = u.hostname.toLowerCase();
+      return u.protocol === 'https:' && !u.username && !u.password &&
+        (h === 'portal.bi.no' || h === 'bi.no' || h === 'www.bi.no' || h === 'canvas.bi.no' || h.endsWith('.bi.no'));
+    } catch { return false; }
+  };
+
+  const coursesMap = new Map();
+  const pastExamLinks = [];
+  const seenExamLink = new Set();
+  const deadlines = [];
+  const seenDead = new Set();
+  const events = [];
+  const seenEvt = new Set();
+
+  const addCourse = (rawCode, rawName, canvasUrl = '') => {
+    const code = String(rawCode || '').replace(/[^A-Za-z0-9ÆØÅæøå]/g, '').toUpperCase();
+    if (!code || code.length < 5) return;
+    const parts = code.match(/^([A-ZÆØÅ]+)(\d+)$/);
+    let name = norm(rawName);
+    if (parts) {
+      name = name.replace(new RegExp(`^${parts[1]}\\s*[-_]?\\s*${parts[2]}\\s*[:\\-–—]?\\s*`, 'i'), '').trim();
+    }
+    if (!name || name.toLowerCase() === 'canvas') name = code;
+    const cidMatch = String(canvasUrl || '').match(/canvas\.bi\.no\/courses\/(\d{1,12})/);
+    const existing = coursesMap.get(code);
+    coursesMap.set(code, {
+      code,
+      name: (existing?.name && existing.name.length > name.length && existing.name !== code) ? existing.name : name.slice(0, 140),
+      canvasId: existing?.canvasId || (cidMatch ? cidMatch[1] : ''),
+      canvasUrl: existing?.canvasUrl || (cidMatch ? `https://canvas.bi.no/courses/${cidMatch[1]}` : ''),
+    });
+  };
+
+  // 1. Courses + authenticated past-exam links inside <details> on /eksamen/tidligere-eksamensoppgaver/
+  for (const det of document.querySelectorAll('details')) {
+    const sum = det.querySelector('summary');
+    const sumText = norm(sum?.innerText || sum?.textContent || '');
+    const m = sumText.match(CODE_RE);
+    if (!m) continue;
+    const code = (m[1] + m[2]).toUpperCase();
+    const title = norm(sumText.replace(new RegExp(`${m[1]}\\s*[-_]?\\s*${m[2]}`, 'i'), '')) || code;
+    addCourse(code, title);
+
+    const links = [...det.querySelectorAll('a[href]')];
+    for (const a of links) {
+      const href = a.href || '';
+      if (!isBiHref(href)) continue;
+      const label = norm(a.textContent || '');
+      if (!label) continue;
+      if (!/\.pdf(\?|$)|eksamen|sensor|oppgave|guide|_EG|_QP/i.test(label + ' ' + href)) continue;
+      if (seenExamLink.has(href)) continue;
+      seenExamLink.add(href);
+      const block = a.closest('li, tr, section, article, div') || det;
+      const blockTxt = norm(block.innerText || block.textContent || '');
+      const yearMatch = (blockTxt + ' ' + label).match(/\b(20[12]\d)\b/);
+      const semMatch = blockTxt.match(/\b(Vår|Høst|Spring|Fall|Autumn)\b/i);
+      const isGuide = /sensorveiledning|guide|_EG\b|L\.pdf/i.test(label) ||
+        /sensorveiledning/i.test((a.previousElementSibling?.textContent || '') + ' ' + (a.parentElement?.previousElementSibling?.textContent || ''));
+      pastExamLinks.push({
+        courseCode: code,
+        courseName: title.slice(0, 120),
+        year: yearMatch ? yearMatch[1] : '',
+        semester: semMatch ? semMatch[1] : '',
+        kind: isGuide ? 'guide' : 'exam',
+        label: label.slice(0, 140),
+        url: href.slice(0, 420),
+      });
+    }
+  }
+
+  // 2. Courses from "Dine kurs" cards linking to canvas.bi.no/courses/<id>
+  for (const a of document.querySelectorAll('a[href*="canvas.bi.no/courses/"]')) {
+    const href = a.href || '';
+    if (!isBiHref(href)) continue;
+    let card = a.closest('article, li, [class*="card"], [class*="course"], section');
+    if (!card) {
+      let cur = a.parentElement;
+      for (let depth = 0; cur && depth < 4; depth += 1) {
+        if (CODE_RE.test(cur.innerText || cur.textContent || '')) { card = cur; break; }
+        cur = cur.parentElement;
+      }
+    }
+    if (!card) continue;
+    const lines = String(card.innerText || card.textContent || '').split('\n').map(norm).filter((l) => l && l.toLowerCase() !== 'canvas');
+    const codeLine = lines.find((l) => CODE_RE.test(l));
+    if (!codeLine) continue;
+    const m = codeLine.match(CODE_RE);
+    const code = (m[1] + m[2]).toUpperCase();
+    const titleLine = lines.find((l) => l !== codeLine && !CODE_RE.test(l) && l.length >= 3) ||
+      norm(codeLine.replace(new RegExp(`${m[1]}\\s*[-_]?\\s*${m[2]}`, 'i'), '')) || code;
+    addCourse(code, titleLine, href);
+  }
+
+  // Helper to locate a Portal widget section by its heading text without climbing to <main>/<body>
+  const findSectionByHeading = (re) => {
+    for (const h of document.querySelectorAll('h1, h2, h3, h4')) {
+      const txt = norm(h.textContent);
+      if (!re.test(txt)) continue;
+      const container = h.closest('section, aside, article, [class*="widget"], [class*="card"]');
+      if (container && container.tagName !== 'MAIN' && container.tagName !== 'BODY') return container;
+      if (h.parentElement && h.parentElement.tagName !== 'MAIN' && h.parentElement.tagName !== 'BODY') {
+        const parentText = norm(h.parentElement.innerText || '');
+        if (parentText.length > txt.length + 12) return h.parentElement;
+        if (h.parentElement.parentElement && !['MAIN', 'BODY', 'HTML'].includes(h.parentElement.parentElement.tagName)) {
+          return h.parentElement.parentElement;
+        }
+      }
+    }
+    return null;
+  };
+
+  // 3. Official BI Deadlines ("Frister")
+  const fristerSec = findSectionByHeading(/^(?:frister|deadlines)$/i);
+  if (fristerSec) {
+    const DATE_RE = /\b\d{1,2}\.\d{1,2}\b|\b\d{1,2}\.\s*(?:jan|feb|mar|apr|mai|jun|jul|aug|sep|okt|nov|des|may|oct|dec)/i;
+    const semanticRows = [...fristerSec.querySelectorAll('a, li, article, [role="listitem"]')];
+    const candidates = (semanticRows.length ? semanticRows : [...fristerSec.querySelectorAll('div')]).filter((el) => {
+      const t = norm(el.innerText || '');
+      return t.length >= 6 && t.length <= 180 && (DATE_RE.test(t) || el.tagName === 'A' || el.tagName === 'LI');
+    });
+    for (const el of candidates) {
+      const lines = String(el.innerText || '').split('\n').map(norm).filter((l) => l && !/^(?:frister|deadlines|vis alle|show all)$/i.test(l));
+      if (!lines.length) continue;
+      const dateIdx = lines.findIndex((l) => DATE_RE.test(l));
+      const dateText = dateIdx >= 0 ? lines[dateIdx] : '';
+      const title = lines.find((l, idx) => idx !== dateIdx && l.length >= 4) || (dateIdx < 0 ? lines[0] : '');
+      if (!title || title.length < 4) continue;
+      const titleKey = title.toLowerCase();
+      if (seenDead.has(titleKey)) continue;
+      seenDead.add(titleKey);
+      const linkEl = el.tagName === 'A' ? el : el.querySelector('a[href]');
+      deadlines.push({
+        title: title.slice(0, 140),
+        dateText: dateText.slice(0, 60),
+        url: linkEl && isBiHref(linkEl.href) ? linkEl.href.slice(0, 420) : location.href,
+      });
+      if (deadlines.length >= 15) break;
+    }
+  }
+
+  // 4. Campus Events ("Eventer" / "Aktiviteter og events")
+  const eventsSec = findSectionByHeading(/^(?:eventer|aktiviteter og events|events|activities)$/i);
+  if (eventsSec) {
+    const rows = [...eventsSec.querySelectorAll('tr, li, article, a, [class*="event"]')].filter((el) => {
+      const t = norm(el.innerText || '');
+      return t.length >= 12 && t.length <= 320 && !/^(?:vis alle|show all)$/i.test(t);
+    });
+    for (const el of rows) {
+      const lines = String(el.innerText || '').split('\n').map(norm).filter((l) => l && !/^(?:eventer|aktiviteter og events|vis alle|show all)$/i.test(l));
+      if (lines.length < 2) continue;
+      const linkEl = el.tagName === 'A' ? el : el.querySelector('a[href]');
+      const locLine = lines.find((l) => /^(?:sted|location|place):/i.test(l) || /\bBI\s*-\s*campus/i.test(l)) || '';
+      const dateLine = lines.find((l) => /\d{1,2}:\d{2}|\b\d{1,2}\.\d{1,2}\b|\b(?:man|tir|ons|tor|fre|lør|søn|mon|tue|wed|thu|fri|sat|sun)\b/i.test(l)) || '';
+      const childLinkTitle = el.tagName !== 'A' && linkEl ? norm(linkEl.textContent || '') : '';
+      const titleLine = (childLinkTitle && childLinkTitle.length >= 4 && !/^\d{1,2}\.\d{1,2}\b/.test(childLinkTitle))
+        ? childLinkTitle
+        : (lines.find((l) => l !== locLine && l !== dateLine && l.length >= 4 && !/^\d{1,2}$/.test(l) && !/^(?:jan|feb|mar|apr|mai|jun|jul|aug|sep|okt|nov|des|may|oct|dec)$/i.test(l)) || '');
+      if (!titleLine || titleLine.length < 4 || /^(?:vis alle|show all|eventer)$/i.test(titleLine)) continue;
+      const key = `${titleLine.toLowerCase()}|${dateLine.toLowerCase()}`;
+      if (seenEvt.has(key)) continue;
+      seenEvt.add(key);
+      events.push({
+        title: titleLine.slice(0, 140),
+        dateText: dateLine.slice(0, 80),
+        location: locLine.replace(/^(?:sted|location|place):\s*/i, '').slice(0, 120),
+        url: linkEl && isBiHref(linkEl.href) ? linkEl.href.slice(0, 420) : location.href,
+      });
+      if (events.length >= 20) break;
+    }
+  }
+
+  const courses = [...coursesMap.values()];
+  if (!courses.length && !deadlines.length && !events.length && !pastExamLinks.length) {
+    return { error: 'Open BI Portal Home (Dine kurs / Eventer) or Tidligere eksamensoppgaver while signed in, then click Sync.' };
+  }
+  return {
+    capturedAt,
+    pagePath: location.pathname,
+    school: 'BI Oslo',
+    portalOrigin: location.origin,
+    courses,
+    deadlines,
+    events,
+    pastExamLinks,
+  };
+}
+
 function detectSite(urlStr) {
   if (!urlStr) return 'other';
   try {
     const u = new URL(urlStr);
     if (isCanvasOrigin(u.origin)) return 'canvas';
+    if (PORTAL_ORIGINS.has(u.origin)) return 'portal';
     if (TIMETABLE_ORIGINS.has(u.origin)) return 'timeedit';
     if (ED_ORIGINS.has(u.origin)) return 'ed';
   } catch {}
@@ -802,7 +1006,7 @@ function detectSite(urlStr) {
 
 async function findOpenStudyTabs() {
   const tabs = await chrome.tabs.query({ url: TARGET_URL_PATTERNS }).catch(() => []);
-  const found = { canvas: null, timeedit: null, ed: null };
+  const found = { canvas: null, portal: null, timeedit: null, ed: null };
   // Prefer active tab in current window, then most recently accessed / schedule-view timetable tabs
   const sorted = [...tabs].sort((a, b) => {
     if (a.active !== b.active) return a.active ? -1 : 1;
@@ -862,6 +1066,36 @@ async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken
       updatedCount: cloudSummary?.updatedCount ?? 0,
       sharedPublic: Boolean(cloudSummary?.sharedPublic),
       syncedDesktop: Boolean(desktopSummary),
+    };
+  }
+
+  if (site === 'portal') {
+    if (!cloudToken) {
+      throw new Error('Link your studyos.no profile (6-char code) to sync BI Portal.');
+    }
+    const [{ result } = {}] = await chrome.scripting.executeScript({ target: { tabId }, func: collectBiPortal });
+    if (!result || result.error) throw new Error(result?.error || 'Could not read BI Portal tab.');
+    const pushed = await cloudRequest('/courses/sync', {
+      source: 'portal',
+      sharePublic,
+      school: result.school || 'BI Oslo',
+      portalOrigin: result.portalOrigin || 'https://portal.bi.no',
+      capturedAt: result.capturedAt,
+      courses: result.courses || [],
+      deadlines: result.deadlines || [],
+      events: result.events || [],
+      pastExamLinks: result.pastExamLinks || [],
+    }, cloudToken);
+    return {
+      site: 'portal',
+      school: result.school || 'BI Oslo',
+      courses: pushed.syncedCourses ?? (result.courses?.length || 0),
+      deadlines: pushed.deadlineCount ?? (result.deadlines?.length || 0),
+      events: pushed.eventCount ?? (result.events?.length || 0),
+      examLinks: pushed.examLinkCount ?? (result.pastExamLinks?.length || 0),
+      createdCount: pushed.createdCount || 0,
+      updatedCount: pushed.updatedCount || 0,
+      sharedPublic: Boolean(pushed.sharedPublic),
     };
   }
 
@@ -1123,7 +1357,7 @@ async function runSyncAll(sharePublic) {
   if (!cloudToken && !desktopToken) return { state: 'pair' };
 
   const openTabs = await findOpenStudyTabs();
-  const targets = ['canvas', 'timeedit', 'ed'].filter((k) => Boolean(openTabs[k]?.id));
+  const targets = ['canvas', 'portal', 'timeedit', 'ed'].filter((k) => Boolean(openTabs[k]?.id));
   if (!targets.length) return { state: 'openSite' };
 
   const results = [];
@@ -1213,6 +1447,7 @@ async function handle(message) {
       focusTelemetryEnabled: Boolean(stored.focusTelemetryEnabled),
       openSites: {
         canvas: Boolean(openTabs.canvas),
+        portal: Boolean(openTabs.portal),
         timeedit: Boolean(openTabs.timeedit),
         ed: Boolean(openTabs.ed),
       },
@@ -1283,7 +1518,7 @@ async function getRichConnectionStatus() {
     nickname: info.nickname || '',
     autoSyncEnabled: Boolean(info.autoSyncEnabled),
     lastSiteSyncAt: info.lastSiteSyncAt || {},
-    openSites: info.openSites || { canvas: false, timeedit: false, ed: false },
+    openSites: info.openSites || { canvas: false, portal: false, timeedit: false, ed: false },
     canvasSchool: info.canvasSchool || '',
     canvasOrigin: info.canvasOrigin || '',
   };

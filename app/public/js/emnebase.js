@@ -23,7 +23,98 @@
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-  const normCode = (raw) => String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  const normCode = (raw) => String(raw || '').trim().toUpperCase().replace(/[\s-]+/g, '');
+
+  function getOfficialCourseLinks(course) {
+    const code = String(course?.code || '').trim();
+    const inst = String(course?.inst || '');
+    if (!code && inst !== '8241') return null;
+    const enc = encodeURIComponent(code);
+    switch (inst) {
+      case '8241':
+        return {
+          examUrl: 'https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/',
+          examLabel: 'BI Portal · Tidligere eksamensoppgaver',
+          syllabusUrl: `https://www.bi.no/finn/?q=${enc}`,
+          syllabusLabel: 'BI emnebeskrivelse',
+        };
+      case '1150':
+        return {
+          examUrl: `https://www.ntnu.no/studier/emner/${enc}`,
+          examLabel: 'NTNU · Emneside & tidligere eksamener',
+          syllabusUrl: `https://www.ntnu.no/studier/emner/${enc}#tab=omEmnet`,
+          syllabusLabel: 'NTNU emnebeskrivelse',
+        };
+      case '1110':
+        return {
+          examUrl: `https://www.uio.no/studier/emner/alle/?query=${enc}`,
+          examLabel: 'UiO · Emneside & eksamensoppgaver',
+          syllabusUrl: `https://www.uio.no/studier/emner/alle/?query=${enc}`,
+          syllabusLabel: 'UiO emnebeskrivelse',
+        };
+      case '1120':
+        return {
+          examUrl: `https://www.uib.no/emne/${enc}`,
+          examLabel: 'UiB · Emneside & eksamen',
+          syllabusUrl: `https://www.uib.no/emne/${enc}`,
+          syllabusLabel: 'UiB emnebeskrivelse',
+        };
+      case '1171':
+        return {
+          examUrl: `https://www.uia.no/studier/emner/?q=${enc}`,
+          examLabel: 'UiA · Emnebeskrivelse & eksamen',
+          syllabusUrl: `https://www.uia.no/studier/emner/?q=${enc}`,
+          syllabusLabel: 'UiA emnebeskrivelse',
+        };
+      case '1240':
+        return {
+          examUrl: `https://www.nhh.no/en/search/?q=${enc}`,
+          examLabel: 'NHH · Emneside & eksamen',
+          syllabusUrl: `https://www.nhh.no/en/search/?q=${enc}`,
+          syllabusLabel: 'NHH emnebeskrivelse',
+        };
+      case '1175':
+        return {
+          examUrl: `https://student.oslomet.no/studier/-/studieinfo/emne/${enc}`,
+          examLabel: 'OsloMet · Emneplan & eksamen',
+          syllabusUrl: `https://student.oslomet.no/studier/-/studieinfo/emne/${enc}`,
+          syllabusLabel: 'OsloMet emneplan',
+        };
+      case '1130':
+        return {
+          examUrl: `https://uit.no/utdanning/emner?search=${enc}`,
+          examLabel: 'UiT · Emnekatalog & eksamen',
+          syllabusUrl: `https://uit.no/utdanning/emner?search=${enc}`,
+          syllabusLabel: 'UiT emnekatalog',
+        };
+      default:
+        return null;
+    }
+  }
+
+  function isSafeBiPortalUrl(raw) {
+    if (typeof raw !== 'string' || !raw.trim()) return false;
+    try {
+      const u = new URL(raw.trim());
+      if (u.protocol !== 'https:' || u.username || u.password) return false;
+      const h = u.hostname.toLowerCase();
+      return h === 'portal.bi.no' || h === 'bi.no' || h === 'www.bi.no' || h === 'canvas.bi.no' || h.endsWith('.bi.no');
+    } catch { return false; }
+  }
+
+  function getSyncedPortalExamLinks(courseCode) {
+    try {
+      const ws = JSON.parse(localStorage.getItem('study-os-web-state-v1') || 'null');
+      const links = Array.isArray(ws?.portalSnapshot?.pastExamLinks) ? ws.portalSnapshot.pastExamLinks : [];
+      const target = normCode(courseCode);
+      if (!target) return [];
+      return links
+        .filter((lk) => lk && typeof lk === 'object' && normCode(lk.courseCode) === target && isSafeBiPortalUrl(lk.url))
+        .slice(0, 6);
+    } catch {
+      return [];
+    }
+  }
 
   function getOrCreateAnonSeed() {
     try {
@@ -203,6 +294,7 @@
     if (live?.totalReports) ratingChips.push(`<span class="eb-rating-chip">${live.totalReports} anonyme svar</span>`);
     if (mySaved?.grade) ratingChips.push(`<span class="eb-rating-chip" style="color:var(--accent)">Din: <strong>${esc(mySaved.grade === 'PASS' ? 'Bestått' : mySaved.grade === 'FAIL' ? 'IB' : mySaved.grade)}</strong></span>`);
 
+    const officialLinks = getOfficialCourseLinks(c);
     const practiceBtn = hasPractice
       ? `<a class="primary-btn" href="${esc(c.practice.appUrl)}" rel="nofollow">Øv gratis (${c.practice.questions}) →</a>`
       : `<a class="ghost-btn" href="./?view=course" rel="nofollow">Synk via Canvas →</a>`;
@@ -213,9 +305,10 @@
           <span class="eb-code-pill">${esc(c.code)}</span>
           <span class="eb-uni-pill">${esc(c.school)}</span>
           ${hasPractice ? `<span class="eb-practice-badge">★ Study-OS Øvingsbank</span>` : ''}
+          ${hasPractice ? `<span class="eb-uni-pill" title="Bygget på offisiell emnebeskrivelse, Canvas-moduler og HK-dir DBH">✓ Emnebeskrivelse &amp; DBH</span>` : ''}
         </div>
         <h2 class="eb-title">${esc(c.name)}</h2>
-        <p class="eb-sub">${esc(metaParts.join(' · '))}</p>
+        <p class="eb-sub">${esc(metaParts.join(' · '))}${officialLinks ? ` · <a href="${esc(officialLinks.examUrl)}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;text-decoration:none">Offisiell eksamen ↗</a>` : ''}</p>
         ${pensum ? `<p class="eb-pensum-hint">Pensum: <strong>${esc(pensum.title)}</strong>${pensum.freeOerUrl ? '<span class="eb-free-tag">0 kr Open Access</span>' : ''}</p>` : ''}
         ${ratingChips.length ? `<div class="eb-ratings-row">${ratingChips.join('')}</div>` : ''}
       </div>
@@ -389,6 +482,14 @@
 
     let chosenGrade = saved.grade || '';
     const defaultTerm = saved.term || '2026-H';
+    const officialLinks = getOfficialCourseLinks(course);
+    const syncedPortalLinks = course.inst === '8241' ? getSyncedPortalExamLinks(course.code) : [];
+    const provenanceChips = [
+      '<span class="eb-uni-pill">✓ HK-dir DBH (offisielle tall)</span>',
+      course.practice ? '<span class="eb-practice-badge">✓ Offisiell emnebeskrivelse</span>' : '',
+      course.practice ? `<span class="eb-practice-badge">✓ ${course.practice.questions} verifiserte øvingsoppgaver</span>` : '',
+      syncedPortalLinks.length ? `<span class="eb-practice-badge">✓ ${syncedPortalLinks.length} BI Portal-lenker synket</span>` : '',
+    ].filter(Boolean).join('');
 
     dlg.innerHTML = `
       <div class="eb-dlg-head">
@@ -400,6 +501,22 @@
         <button type="button" class="ghost-btn" id="eb-grade-close" aria-label="Lukk">Lukk</button>
       </div>
       <div class="eb-dlg-body">
+        <div class="eb-card-badges" aria-label="Datakilder">${provenanceChips}</div>
+        ${officialLinks ? `
+          <section class="eb-section-box">
+            <h3 class="eb-section-title">
+              <span>Offisielle eksamensoppgaver &amp; emnebeskrivelse</span>
+              <span class="muted" style="font-weight:500;font-size:11.5px">${esc(course.school)}</span>
+            </h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <a class="ghost-btn" style="font-size:12.5px;padding:6px 11px" href="${esc(officialLinks.examUrl)}" target="_blank" rel="noopener">${esc(officialLinks.examLabel)} ↗</a>
+              ${officialLinks.syllabusUrl !== officialLinks.examUrl ? `<a class="ghost-btn" style="font-size:12.5px;padding:6px 11px" href="${esc(officialLinks.syllabusUrl)}" target="_blank" rel="noopener">${esc(officialLinks.syllabusLabel)} ↗</a>` : ''}
+            </div>
+            ${syncedPortalLinks.length ? `
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+                ${syncedPortalLinks.map((lk) => `<a class="eb-rating-chip" style="text-decoration:none;color:var(--accent)" href="${esc(lk.url)}" target="_blank" rel="noopener">${esc([lk.year, lk.semester, lk.kind === 'guide' ? 'Sensorveiledning' : 'Eksamen'].filter(Boolean).join(' · ') || lk.label)} ↗</a>`).join('')}
+              </div>` : ''}
+          </section>` : ''}
         <section class="eb-section-box">
           <h3 class="eb-section-title">
             <span>Offisiell 5-års utvikling (HK-dir DBH)</span>
@@ -692,6 +809,7 @@
     }
 
     const instObj = instByCode.get(course.inst) || null;
+    const officialLinks = getOfficialCourseLinks(course);
     const primaryBook = Array.isArray(course.pensum) && course.pensum.length ? course.pensum[0] : null;
     const defaultQuery = primaryBook
       ? (primaryBook.isbn || primaryBook.title)
@@ -700,6 +818,15 @@
     const renderSources = (qStr) => {
       const useOer = Boolean(primaryBook?.freeOerUrl && qStr === defaultQuery);
       const rows = buildPriceSources(qStr, instObj, useOer ? primaryBook.freeOerUrl : '', primaryBook?.note || '');
+      if (officialLinks) {
+        rows.unshift({
+          name: officialLinks.examLabel,
+          sub: `Offisiell emnebeskrivelse og tidligere eksamensoppgaver hos ${course.school}`,
+          badge: '0 kr · Offisiell ↗',
+          free: true,
+          url: officialLinks.examUrl,
+        });
+      }
       return rows.map((r) => `
         <a class="eb-source-row" href="${esc(r.url)}" target="_blank" rel="noopener">
           <div>

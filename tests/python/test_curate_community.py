@@ -75,6 +75,103 @@ class CurateCommunityTests(unittest.TestCase):
         self.assertGreaterEqual(stats["score"], 70)
         self.assertEqual(stats["count"], 3)
 
+    def test_normalize_topic_fingerprint_collapses_noise_and_preserves_norwegian(self):
+        self.assertEqual(cc.normalize_topic_fingerprint("Week 1: Balance Sheet (2026)"), "balance sheet")
+        self.assertEqual(cc.normalize_topic_fingerprint("Module 1 - Balance Sheet 2027.pdf"), "balance sheet")
+        self.assertEqual(cc.normalize_topic_fingerprint("1. Balance Sheet slides"), "balance sheet")
+        self.assertEqual(cc.normalize_topic_fingerprint("Lecture_1_Balance_Sheet_2026.pdf"), "balance sheet")
+        self.assertEqual(cc.normalize_topic_fingerprint("Forelesning 1: Balance Sheet (H26)"), "balance sheet")
+
+        no_2026 = cc.normalize_topic_fingerprint("Uke 3: Årsregnskap, særskilt skatt og nøkkeltall (2026)")
+        no_2027 = cc.normalize_topic_fingerprint("Modul 3 - Årsregnskap, særskilt skatt og nøkkeltall 2027.pptx")
+        self.assertEqual(no_2026, "årsregnskap særskilt skatt og nøkkeltall")
+        self.assertEqual(no_2027, no_2026)
+        self.assertTrue(all(ch in no_2026 for ch in ("æ", "ø", "å")))
+
+        self.assertEqual(cc.normalize_topic_fingerprint("1.2 Supply and Demand"), "supply and demand")
+        self.assertEqual(cc.normalize_topic_fingerprint("Partial Derivatives"), "partial derivatives")
+        self.assertEqual(cc.normalize_topic_fingerprint("Kapitalverdimodellen (CAPM)"), "kapitalverdimodellen capm")
+        self.assertEqual(cc.normalize_topic_fingerprint("Labor Market Equilibrium"), "labor market equilibrium")
+        self.assertEqual(cc.normalize_topic_fingerprint("Deling av overskudd"), "deling av overskudd")
+        self.assertNotEqual(
+            cc.normalize_topic_fingerprint("Balance Sheet"),
+            cc.normalize_topic_fingerprint("Income Statement"),
+        )
+        self.assertEqual(cc.normalize_topic_fingerprint(""), "")
+        self.assertEqual(cc.normalize_topic_fingerprint("   "), "")
+
+    def test_compute_topic_delta_ignores_2026_to_2027_renames(self):
+        covered_2026 = [
+            "Week 1: Balance Sheet (2026)",
+            "Week 2: Income Statement 2026",
+            "Week 3: Cash Flow Analysis (H26)",
+            "Week 4: Financial Ratios slides",
+            "Uke 5: Årsregnskap og nøkkeltall (2026)",
+        ]
+        synced_2027 = [
+            "Module 1 - Balance Sheet 2027.pdf",
+            "Lecture_2_Income_Statement_2027.pptx",
+            "3. Cash Flow Analysis Vår 27",
+            "4. Financial Ratios handout",
+            "Modul 5 - Årsregnskap og nøkkeltall 2027.pdf",
+        ]
+        diff = cc.compute_topic_delta(synced_2027, covered_2026)
+        self.assertFalse(diff["needsSyllabusUpdate"])
+        self.assertEqual(diff["addedTopics"], [])
+        self.assertEqual(diff["addedCount"], 0)
+        self.assertEqual(diff["coveredCount"], 5)
+        self.assertEqual(diff["deltaPct"], 0.0)
+
+    def test_compute_topic_delta_triggers_on_20pct_or_two_distinct_new_topics(self):
+        # Case 1: >= 20% via 1 new topic out of 4 covered (25%) -> needsSyllabusUpdate == True
+        covered_4 = [
+            "Week 1: Balance Sheet (2026)",
+            "Week 2: Income Statement (2026)",
+            "Week 3: Cash Flow Analysis (2026)",
+            "Week 4: Financial Ratios (2026)",
+        ]
+        diff_pct = cc.compute_topic_delta(
+            [
+                "Module 1 - Balance Sheet 2027.pdf",
+                "Module 2 - Income Statement 2027.pdf",
+                "Module 3 - Cash Flow Analysis 2027.pdf",
+                "Module 4 - Financial Ratios 2027.pdf",
+                "IFRS 18 Presentation",
+            ],
+            covered_4,
+        )
+        self.assertTrue(diff_pct["needsSyllabusUpdate"])
+        self.assertEqual(diff_pct["addedTopics"], ["IFRS 18 Presentation"])
+        self.assertEqual(diff_pct["addedCount"], 1)
+        self.assertGreaterEqual(diff_pct["deltaPct"], 0.20)
+
+        # Case 2: >= 2 distinct new topics even when deltaPct < 20% (2 / 12 = 16.7%)
+        covered_12 = [f"Week {i}: Core Topic {chr(64 + i)} (2026)" for i in range(1, 13)]
+        synced_12_plus_1 = [f"Module {i} - Core Topic {chr(64 + i)} 2027.pdf" for i in range(1, 13)] + [
+            "AI Governance",
+        ]
+        diff_below = cc.compute_topic_delta(synced_12_plus_1, covered_12)
+        self.assertFalse(diff_below["needsSyllabusUpdate"])
+        self.assertEqual(diff_below["addedTopics"], ["AI Governance"])
+        self.assertLess(diff_below["deltaPct"], 0.20)
+
+        synced_12_plus_2 = synced_12_plus_1 + [
+            "IFRS 18 Presentation",
+            "Week 14: AI Governance (2027) slides",  # duplicate fingerprint of AI Governance
+        ]
+        diff_two = cc.compute_topic_delta(synced_12_plus_2, covered_12)
+        self.assertTrue(diff_two["needsSyllabusUpdate"])
+        self.assertEqual(diff_two["addedTopics"], ["AI Governance", "IFRS 18 Presentation"])
+        self.assertEqual(diff_two["addedCount"], 2)
+        self.assertEqual(diff_two["coveredCount"], 12)
+        self.assertLess(diff_two["deltaPct"], 0.20)
+
+        # Case 3: Empty covered_topics -> needsSyllabusUpdate == False
+        diff_empty = cc.compute_topic_delta(["AI Governance", "IFRS 18 Presentation"], [])
+        self.assertFalse(diff_empty["needsSyllabusUpdate"])
+        self.assertEqual(diff_empty["coveredCount"], 0)
+        self.assertEqual(diff_empty["addedTopics"], ["AI Governance", "IFRS 18 Presentation"])
+
 
 if __name__ == "__main__":
     unittest.main()

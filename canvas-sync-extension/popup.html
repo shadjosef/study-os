@@ -87,6 +87,9 @@
     gap: 6px;
     margin-bottom: 10px;
   }
+  .tabs-grid.four-up {
+    grid-template-columns: repeat(2, 1fr);
+  }
   .tab-chip {
     display: flex;
     flex-direction: column;
@@ -206,6 +209,10 @@
   <div class="tabs-grid" id="tabs-grid">
     <a class="tab-chip" id="chip-canvas" href="https://canvas.bi.no/" target="_blank" rel="noopener">
       <span class="tab-chip-title">Canvas LMS</span>
+      <span class="tab-chip-sub">Open tab ↗</span>
+    </a>
+    <a class="tab-chip" id="chip-portal" href="https://portal.bi.no/" target="_blank" rel="noopener" hidden>
+      <span class="tab-chip-title">BI Portal</span>
       <span class="tab-chip-sub">Open tab ↗</span>
     </a>
     <a class="tab-chip" id="chip-timeedit" href="https://cloud.timeedit.net/" target="_blank" rel="noopener">

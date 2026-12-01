@@ -652,10 +652,11 @@ window.StudyApp = (() => {
         customSchedule: raw.customSchedule || { enabled: false, prefs: {}, blocks: [] },
         canvasSnapshot: raw.canvasSnapshot || null,
         edSnapshot: raw.edSnapshot || null,
+        portalSnapshot: raw.portalSnapshot || null,
         examResults: isRecord(raw.examResults) ? raw.examResults : {},
       };
     } catch {
-      return { records: {}, attempts: [], sessions: [], customSchedule: { enabled: false, prefs: {}, blocks: [] }, canvasSnapshot: null, edSnapshot: null, examResults: {} };
+      return { records: {}, attempts: [], sessions: [], customSchedule: { enabled: false, prefs: {}, blocks: [] }, canvasSnapshot: null, edSnapshot: null, portalSnapshot: null, examResults: {} };
     }
   }
 
@@ -795,6 +796,12 @@ window.StudyApp = (() => {
     const edChanged = edSnap && (Array.isArray(edSnap.threads) || Array.isArray(edSnap.courses)) &&
       backupTime(edSnap.syncedAt) > backupTime(ws.edSnapshot?.syncedAt);
     if (edChanged) ws.edSnapshot = edSnap;
+    const portalSnap = data.portalSnapshot;
+    const portalChanged = portalSnap && (
+      Array.isArray(portalSnap.courses) || Array.isArray(portalSnap.events) ||
+      Array.isArray(portalSnap.deadlines) || Array.isArray(portalSnap.pastExamLinks)
+    ) && backupTime(portalSnap.syncedAt) > backupTime(ws.portalSnapshot?.syncedAt);
+    if (portalChanged) ws.portalSnapshot = portalSnap;
     const addedSets = Array.isArray(data.customSets)
       ? (window.StudySets?.mergeFromCloud?.(data.customSets) || 0)
       : 0;
@@ -821,6 +828,7 @@ window.StudyApp = (() => {
       scheduleChanged ? 'your schedule' : '',
       canvasChanged ? 'Canvas deadlines' : '',
       edChanged ? 'Ed Discussion posts' : '',
+      portalChanged ? 'BI Portal events & upcoming courses' : '',
       addedSets ? `${addedSets} study set${addedSets === 1 ? '' : 's'}` : '',
       (screenMerged || telemetryMerged) ? 'Oslo telemetry history' : '',
       examResMerge.changed ? `${examResMerge.changed} exam grade${examResMerge.changed === 1 ? '' : 's'}` : '',
@@ -2455,6 +2463,7 @@ window.StudyApp = (() => {
       },
       canvasSnapshot: ws.canvasSnapshot,
       edSnapshot: ws.edSnapshot,
+      portalSnapshot: ws.portalSnapshot,
       customSets: window.StudySets?.exportForSync?.() || [],
       screenHistory: window.StudyUI?.workClock?.getScreenHistory?.() || {},
       telemetryByDevice: window.StudyUI?.workClock?.getTelemetryByDevice?.() || {},
@@ -2495,6 +2504,7 @@ window.StudyApp = (() => {
       let cloudScheduleAt = 0;
       let cloudCanvasAt = 0;
       let cloudEdAt = 0;
+      let cloudPortalAt = 0;
       let cloudSetCount = 0;
       let cloudScreenTotal = 0;
       let cloudExamResCount = 0;
@@ -2507,6 +2517,7 @@ window.StudyApp = (() => {
           cloudScheduleAt = backupTime(remote.data.customSchedule?.updatedAt);
           cloudCanvasAt = backupTime(remote.data.canvasSnapshot?.syncedAt);
           cloudEdAt = backupTime(remote.data.edSnapshot?.syncedAt);
+          cloudPortalAt = backupTime(remote.data.portalSnapshot?.syncedAt);
           cloudSetCount = Array.isArray(remote.data.customSets) ? remote.data.customSets.length : 0;
           cloudScreenTotal = screenHistoryTotalSec(remote.data.screenHistory);
           cloudExamResCount = isRecord(remote.data.examResults) ? Object.keys(remote.data.examResults).length : 0;
@@ -2543,10 +2554,11 @@ window.StudyApp = (() => {
       const scheduleAt = backupTime(payload.customSchedule.updatedAt);
       const canvasAt = backupTime(payload.canvasSnapshot?.syncedAt);
       const edAt = backupTime(payload.edSnapshot?.syncedAt);
-      const hasLocalData = localRecCount > 0 || localAttemptCount > 0 || localSessionCount > 0 || localSetCount > 0 || localScreenTotal > 60 || localExamResCount > 0 || scheduleAt > 0 || canvasAt > 0 || edAt > 0;
+      const portalAt = backupTime(payload.portalSnapshot?.syncedAt);
+      const hasLocalData = localRecCount > 0 || localAttemptCount > 0 || localSessionCount > 0 || localSetCount > 0 || localScreenTotal > 60 || localExamResCount > 0 || scheduleAt > 0 || canvasAt > 0 || edAt > 0 || portalAt > 0;
       const shouldPush = pushOnly || interactive || (hasLocalData && (
         localRecCount !== cloudRecCount || localAttemptCount !== cloudAttemptCount || localSessionCount !== cloudSessionCount ||
-        localSetCount !== cloudSetCount || localScreenTotal > cloudScreenTotal + 60 || localExamResCount !== cloudExamResCount || scheduleAt > cloudScheduleAt || canvasAt > cloudCanvasAt || edAt > cloudEdAt || mergedFromCloud
+        localSetCount !== cloudSetCount || localScreenTotal > cloudScreenTotal + 60 || localExamResCount !== cloudExamResCount || scheduleAt > cloudScheduleAt || canvasAt > cloudCanvasAt || edAt > cloudEdAt || portalAt > cloudPortalAt || mergedFromCloud
       ));
       if (shouldPush) {
         const res = await window.StudyCommunity.pushCloudBackup(payload);
@@ -3004,6 +3016,19 @@ window.StudyApp = (() => {
       }
     } catch {}
     return 'https://canvas.bi.no';
+  }
+
+  function safePortalLink(raw) {
+    if (typeof raw !== 'string' || !raw.trim()) return 'https://portal.bi.no/';
+    try {
+      const u = new URL(raw.trim());
+      if (u.protocol !== 'https:' || u.username || u.password) return 'https://portal.bi.no/';
+      const host = u.hostname.toLowerCase();
+      if (host === 'portal.bi.no' || host === 'bi.no' || host === 'www.bi.no' || host === 'canvas.bi.no' || host.endsWith('.bi.no')) {
+        return u.toString();
+      }
+    } catch {}
+    return 'https://portal.bi.no/';
   }
 
   function schoolLabelForCanvasOrigin(raw) {
@@ -9515,11 +9540,15 @@ window.StudyApp = (() => {
           if (!bodyEl) return;
           if (docSel) docSel.hidden = true;
           if (titleEl) {
+            const provBits = [];
+            if (sheetMeta.status === 'verified') provBits.push('<span class="badge good" style="font-size:10.5px">✓ Official Syllabus</span>');
+            if (Array.isArray(sheetMeta.topics) && sheetMeta.topics.length) provBits.push('<span class="badge" style="font-size:10.5px">✓ Canvas Modules</span>');
             titleEl.innerHTML = `
               <span class="ref-breadcrumb-code" style="--note-dot:var(--accent)">${esc(sheetMeta.code || sheetMeta.courseKey)}</span>
               <span class="ref-breadcrumb-sep" aria-hidden="true">/</span>
               <strong class="ref-breadcrumb-name">${esc(sheetMeta.title)}</strong>
               <span class="badge ${sheetMeta.status === 'verified' ? 'good' : ''}" style="margin-left:6px;font-size:11px">${sheetMeta.status === 'verified' ? '★ Verified' : esc(sheetMeta.modelLabel || 'Community')}</span>
+              ${provBits.join('')}
             `;
           }
           root.querySelectorAll('.obs-file-item').forEach((el) => {
@@ -10085,6 +10114,12 @@ window.StudyApp = (() => {
     const wsNow = loadWebState();
     const personalCanvas = isStaticWeb ? wsNow.canvasSnapshot : null;
     const personalEd = wsNow.edSnapshot || null;
+    const personalPortal = wsNow.portalSnapshot || null;
+    const portalEvents = Array.isArray(personalPortal?.events) ? personalPortal.events : [];
+    const portalDeadlines = Array.isArray(personalPortal?.deadlines) ? personalPortal.deadlines : [];
+    const portalCourses = Array.isArray(personalPortal?.courses) ? personalPortal.courses : [];
+    const portalExamLinks = Array.isArray(personalPortal?.pastExamLinks) ? personalPortal.pastExamLinks : [];
+    const hasPortalData = portalEvents.length > 0 || portalDeadlines.length > 0 || portalCourses.length > 0 || portalExamLinks.length > 0;
     const edThreads = Array.isArray(personalEd?.threads) ? personalEd.threads : [];
     const snapOrigin = safeCanvasOrigin(personalCanvas?.canvasOrigin || personalCanvas?.courses?.[0]?.url || '');
     const validCanvasId = id => /^[1-9][0-9]{0,19}$/.test(id || '');
@@ -10167,7 +10202,7 @@ window.StudyApp = (() => {
     const hasStudyBlocks = qState.queue.length > 0;
     const nextStudyBlock = qState.queue[0] || null;
     const nextStudyMeta = nextStudyBlock ? describeScheduledBlock(nextStudyBlock) : null;
-    const hasUpdates = due.length > 0 || edThreads.length > 0;
+    const hasUpdates = due.length > 0 || edThreads.length > 0 || hasPortalData;
 
     const plannerFormInnerHtml = `
         <p class="muted" style="margin:0 0 12px;font-size:13px">
@@ -10444,6 +10479,69 @@ window.StudyApp = (() => {
                       <small>${esc(task.course)} · ${esc(new Date(task.dueAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</small>
                     </li>`).join('')}
                 </ul>
+              </div>
+            </details>` : ''}
+          ${hasPortalData ? `
+            <details class="panel ed-expander-card">
+              <summary class="ed-expander-summary">
+                <span class="ed-expander-left">
+                  <strong>BI Portal · Events, Deadlines &amp; Courses</strong>
+                  <span class="badge">${portalEvents.length + portalDeadlines.length + portalCourses.length + portalExamLinks.length}</span>
+                </span>
+                <span class="ed-expander-preview muted">${
+                  portalDeadlines[0]
+                    ? `Deadline: ${esc(portalDeadlines[0].title)}${portalDeadlines[0].dateText ? ` (${esc(portalDeadlines[0].dateText)})` : ''}`
+                    : portalEvents[0]
+                    ? `Event: ${esc(portalEvents[0].title)}${portalEvents[0].dateText ? ` · ${esc(portalEvents[0].dateText)}` : ''}`
+                    : portalCourses.length
+                    ? `${portalCourses.length} enrolled course${portalCourses.length === 1 ? '' : 's'}`
+                    : `${portalExamLinks.length} past exam link${portalExamLinks.length === 1 ? '' : 's'}`
+                }</span>
+              </summary>
+              <div class="ed-expander-body" style="display:grid;gap:12px">
+                ${portalDeadlines.length ? `
+                  <div>
+                    <div class="eyebrow" style="margin-bottom:6px">Official BI Deadlines (Frister)</div>
+                    <ul class="sch-deadline-list">
+                      ${portalDeadlines.slice(0, 8).map((d) => `
+                        <li>
+                          <a href="${esc(safePortalLink(d.url))}" target="_blank" rel="noopener">${esc(d.title)}</a>
+                          ${d.dateText ? `<small>${esc(d.dateText)}</small>` : ''}
+                        </li>`).join('')}
+                    </ul>
+                  </div>` : ''}
+                ${portalEvents.length ? `
+                  <div>
+                    <div class="eyebrow" style="margin-bottom:6px">Campus Events &amp; Activities</div>
+                    <ul class="sch-deadline-list">
+                      ${portalEvents.slice(0, 10).map((ev) => `
+                        <li>
+                          <a href="${esc(safePortalLink(ev.url))}" target="_blank" rel="noopener">${esc(ev.title)}</a>
+                          <small>${esc([ev.dateText, ev.location].filter(Boolean).join(' · '))}</small>
+                        </li>`).join('')}
+                    </ul>
+                  </div>` : ''}
+                ${portalCourses.length ? `
+                  <div>
+                    <div class="eyebrow" style="margin-bottom:6px">Upcoming &amp; Enrolled Portal Courses (${portalCourses.length})</div>
+                    <div class="row-actions" style="flex-wrap:wrap;gap:6px">
+                      ${portalCourses.slice(0, 16).map((c) => `
+                        <a class="badge" style="text-decoration:none" href="${esc(safePortalLink(c.canvasUrl || c.portalExamUrl || 'https://portal.bi.no/'))}" target="_blank" rel="noopener" title="${esc(c.name)}">
+                          <b>${esc(c.code || c.name)}</b>${c.name && c.code && c.name !== c.code ? ` · ${esc(c.name.slice(0, 28))}` : ''} ↗
+                        </a>`).join('')}
+                    </div>
+                  </div>` : ''}
+                ${portalExamLinks.length ? `
+                  <div>
+                    <div class="eyebrow" style="margin-bottom:6px">Your BI Past Exam Links (${portalExamLinks.length} · opens on portal.bi.no)</div>
+                    <ul class="sch-deadline-list">
+                      ${portalExamLinks.slice(0, 12).map((lk) => `
+                        <li>
+                          <a href="${esc(safePortalLink(lk.url))}" target="_blank" rel="noopener"><b>${esc(lk.courseCode || 'BI')}</b> · ${esc(lk.label)}</a>
+                          <small>${esc([lk.year, lk.semester, lk.kind === 'guide' ? 'Sensorveiledning' : 'Eksamen'].filter(Boolean).join(' · '))}</small>
+                        </li>`).join('')}
+                    </ul>
+                  </div>` : ''}
               </div>
             </details>` : ''}
           ${edThreads.length ? `<section class="panel sch-compact-panel" id="sch-ed-feed-slot"></section>` : ''}
@@ -11220,7 +11318,8 @@ window.StudyApp = (() => {
           const edHost = /^(?:[a-z]{2}\.)?edstem\.org$/.test(course.edHost || '') ? course.edHost : 'eu.edstem.org';
           const mySets = window.StudySets?.getSetsForCourse?.(course.code || '', course.title || '') || [];
           const normCodeKey = (course.code || '').toUpperCase().replace(/[^A-Z0-9ÆØÅ]/g, '');
-          const matchedSheet = sheetByCode.get((course.courseKey || '').toUpperCase()) || (normCodeKey ? sheetByCode.get(normCodeKey) : null);
+          const ckUpper = String(course.courseKey || course.id || '').toUpperCase();
+          const matchedSheet = (ckUpper ? sheetByCode.get(ckUpper) : null) || (normCodeKey ? sheetByCode.get(normCodeKey) : null);
           const commApproved = normCodeKey ? (approvedByCode.get(normCodeKey) || []) : [];
           const practiceBtnHtml = mySets.length
             ? `<button type="button" class="primary-btn" data-comm-launch-set="${esc(mySets[0].id)}">Practice Set (${mySets.length})</button>`
@@ -11230,6 +11329,26 @@ window.StudyApp = (() => {
           const refSheetBtnHtml = matchedSheet
             ? `<button type="button" class="ghost-btn" data-comm-open-sheet="${esc(matchedSheet.courseKey)}">${matchedSheet.status === 'verified' ? '★ Reference Sheet' : 'Reference Sheet'}</button>`
             : `<button type="button" class="ghost-btn" data-comm-gen-sheet="${idx}">+ Ref Sheet</button>`;
+          const officialExamUrl = (() => {
+            const cTrim = String(course.code || '').trim();
+            const cEnc = encodeURIComponent(cTrim);
+            const sLow = (schoolName || '').toLowerCase();
+            if (!cTrim) return '';
+            if (/\bbi\b/.test(sLow)) return 'https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/';
+            if (sLow.includes('ntnu')) return `https://www.ntnu.no/studier/emner/${cEnc}`;
+            if (/\buio\b/.test(sLow)) return `https://www.uio.no/studier/emner/alle/?query=${cEnc}`;
+            if (/\buib\b/.test(sLow)) return `https://www.uib.no/emne/${cEnc}`;
+            if (/\buia\b/.test(sLow)) return `https://www.uia.no/studier/emner/?q=${cEnc}`;
+            if (/\bnhh\b/.test(sLow)) return `https://www.nhh.no/en/search/?q=${cEnc}`;
+            if (sLow.includes('oslomet')) return `https://student.oslomet.no/studier/-/studieinfo/emne/${cEnc}`;
+            if (/\buit\b/.test(sLow)) return `https://uit.no/utdanning/emner?search=${cEnc}`;
+            return '';
+          })();
+          const provChipsHtml = [
+            matchedSheet?.status === 'verified' ? '<span class="topic-mini-chip" style="color:var(--accent)">✓ Official Syllabus</span>' : '',
+            topics.length ? '<span class="topic-mini-chip">✓ Canvas Modules</span>' : '',
+            commApproved.length ? '<span class="topic-mini-chip" style="color:var(--accent)">✓ Verified Original Drills</span>' : '',
+          ].filter(Boolean).join('');
           return `<article class="course-card">
             <div>
               <div class="row-between" style="margin:0 0 8px;gap:6px">
@@ -11244,7 +11363,9 @@ window.StudyApp = (() => {
                 ${contrib} student${contrib === 1 ? '' : 's'} synced${topics.length ? ` · ${topics.length} module${topics.length === 1 ? '' : 's'}` : ''}
                 ${/^[1-9][0-9]{0,19}$/.test(course.canvasId || '') && origin ? ` · <a target="_blank" rel="noopener" href="${esc(origin)}/courses/${course.canvasId}">Canvas ↗</a>` : ''}
                 ${/^[1-9][0-9]{0,19}$/.test(course.edCourseId || '') ? ` · <a target="_blank" rel="noopener" href="https://${edHost}/courses/${course.edCourseId}">Ed ↗</a>` : ''}
+                ${officialExamUrl ? ` · <a target="_blank" rel="noopener" href="${esc(officialExamUrl)}">Past Exams ↗</a>` : ''}
               </p>
+              ${provChipsHtml ? `<div class="community-course-topics" style="margin-bottom:5px">${provChipsHtml}</div>` : ''}
               ${topicsHtml}
             </div>
             <div class="course-actions">
@@ -13499,12 +13620,13 @@ window.StudyApp = (() => {
     const lastSyncMs = Math.max(
       Date.parse(ws.canvasSnapshot?.capturedAt || '') || 0,
       Number(extStatus?.lastSiteSyncAt?.canvas || 0),
+      Number(extStatus?.lastSiteSyncAt?.portal || 0),
       Number(extStatus?.lastSiteSyncAt?.ed || 0),
       Number(localStorage.getItem('study-os-bi-last-sync-v1') || 0)
     );
     const ageHours = lastSyncMs ? (Date.now() - lastSyncMs) / 3_600_000 : Infinity;
     const openSites = extStatus?.openSites || {};
-    const openCount = Number(Boolean(openSites.canvas)) + Number(Boolean(openSites.timeedit)) + Number(Boolean(openSites.ed));
+    const openCount = Number(Boolean(openSites.canvas)) + Number(Boolean(openSites.portal)) + Number(Boolean(openSites.timeedit)) + Number(Boolean(openSites.ed));
 
     let label = '';
     let ctaLabel = 'Sync now';
@@ -13790,6 +13912,10 @@ window.StudyApp = (() => {
             <div class="row-actions" style="flex-wrap:wrap">
               ${activeCanvasUrl
                 ? `<a class="primary-btn" style="padding:7px 13px;font-size:13px" href="${esc(activeCanvasUrl)}/" target="_blank" rel="noopener">Open ${esc(activeSchoolName || 'My')} Canvas ↗</a>`
+                : ''}
+              ${(activeCanvasUrl === 'https://canvas.bi.no' || activeCanvasUrl === 'https://bi.instructure.com' || /\bbi\b/i.test(activeSchoolName || schoolCfg.name || ''))
+                ? `<a class="ghost-btn" href="https://portal.bi.no/" target="_blank" rel="noopener">BI Portal ↗</a>
+                   <a class="ghost-btn" href="https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/" target="_blank" rel="noopener">BI Past Exams ↗</a>`
                 : ''}
               ${schoolCfg.name && schoolCfg.timetableUrl
                 ? `<a class="ghost-btn" href="${esc(schoolCfg.timetableUrl)}" target="_blank" rel="noopener">${esc(schoolCfg.timetableLabel)} ↗</a>`

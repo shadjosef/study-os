@@ -51,6 +51,66 @@ WATERMARK_RE = re.compile(
     re.IGNORECASE,
 )
 
+TOPIC_FILE_EXT_RE = re.compile(r"\.(?:pdf|pptx?|docx?|xlsx?|csv|zip|md|txt)\b", re.IGNORECASE)
+TOPIC_LEAD_NOISE_RE = re.compile(
+    r"^(?:(?:week|uke|module|modul|lecture|forelesning|session|tema|topic|chapter|kapittel|kap|"
+    r"part|del|unit|section|øving|seminar|lab|class|dag|day|fagdag)"
+    r"(?:\s+\d+(?:\.\d+)*\s*[:.\-–—)]*\s*|\s*[:.\-–—)]+\s*)|"
+    r"\d{1,2}(?:\.\d{1,2})*(?:\s*[:.\-–—)]+\s*|\s+))+",
+    re.IGNORECASE,
+)
+TOPIC_YEAR_TERM_RE = re.compile(
+    r"\b(?:20\d{2}|(?:høst|vår|fall|autumn|spring|sommer|summer)\s*(?:20)?\d{2}|(?:20)?\d{2}[hv])\b",
+    re.IGNORECASE,
+)
+TOPIC_PAREN_META_RE = re.compile(
+    r"\(\s*(?:updated|rev(?:ised)?|v\d+|ny|new|draft|final|slides?|notes?|handout|forelesning|pdf|20\d{2}|[hv]\d{2}|\d{2}[hv])\s*\)",
+    re.IGNORECASE,
+)
+TOPIC_TRAIL_NOISE_RE = re.compile(r"\b(?:slides?|notes?|handout|forelesning|pdf|pptx?|v\d+)\s*$", re.IGNORECASE)
+
+
+def normalize_topic_fingerprint(raw: str) -> str:
+    """Semantic fingerprint for multi-year cohort topic comparison (ignores week/year/filename noise)."""
+    base = re.sub(r"\s+", " ", str(raw or "").strip())[:120]
+    if not base:
+        return ""
+    fallback = re.sub(r"[^a-z0-9æøå]+", " ", base.lower()).strip()
+    s = TOPIC_FILE_EXT_RE.sub(" ", base)
+    s = TOPIC_PAREN_META_RE.sub(" ", s)
+    s = re.sub(r"[_/]+", " ", s)
+    s = TOPIC_LEAD_NOISE_RE.sub("", s)
+    s = TOPIC_YEAR_TERM_RE.sub(" ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    without_trail = TOPIC_TRAIL_NOISE_RE.sub("", s).strip()
+    if len(without_trail) >= 3:
+        s = without_trail
+    fp = re.sub(r"[^a-z0-9æøå]+", " ", s.lower()).strip()
+    return fp if len(fp) >= 2 else fallback
+
+
+def compute_topic_delta(course_topics: list[str], covered_topics: list[str]) -> dict[str, Any]:
+    """Compare newly synced cohort topics against existing curated topics (semantic diff, not filename)."""
+    covered_fps = {normalize_topic_fingerprint(t) for t in (covered_topics or []) if normalize_topic_fingerprint(t)}
+    seen_new: set[str] = set()
+    added: list[str] = []
+    for t in (course_topics or []):
+        fp = normalize_topic_fingerprint(t)
+        if not fp or fp in covered_fps or fp in seen_new:
+            continue
+        seen_new.add(fp)
+        added.append(str(t).strip())
+    denom = max(1, len(covered_fps)) if covered_fps else 0
+    delta_pct = round(len(added) / denom, 3) if denom else (1.0 if added else 0.0)
+    needs_update = bool(covered_fps) and bool(added) and (delta_pct >= 0.20 or len(added) >= 2)
+    return {
+        "addedTopics": added,
+        "addedCount": len(added),
+        "coveredCount": len(covered_fps),
+        "deltaPct": delta_pct,
+        "needsSyllabusUpdate": needs_update,
+    }
+
 
 def validate_sheet_markdown(markdown: str) -> tuple[bool, list[str], dict[str, Any]]:
     """Validate a Study-OS Reference Sheet Markdown document."""
@@ -216,24 +276,33 @@ def cmd_queue(args: argparse.Namespace) -> int:
         norm_code = re.sub(r"[^A-Z0-9ÆØÅ]", "", code.upper())
         if norm_code in BUILTIN_CODES and not getattr(args, "include_builtin", False):
             continue
-        ck = str(c.get("courseKey") or "").upper()
+        ck = str(c.get("courseKey") or c.get("id") or "").upper()
         sh = sheets_by_key.get(ck) or (sheets_by_code.get(norm_code) if norm_code else None)
         sheet_status = sh.get("status") if sh else "missing"
         q_count = approved_by_code.get(norm_code, 0)
-        needs_work = sheet_status != "verified" or q_count == 0
+        course_topics = c.get("topics") or []
+        sheet_topics = (sh.get("topics") or []) if sh else []
+        topic_diff = compute_topic_delta(course_topics, sheet_topics) if sheet_status == "verified" else {
+            "addedTopics": [], "addedCount": 0, "coveredCount": len(sheet_topics), "deltaPct": 0.0, "needsSyllabusUpdate": False
+        }
+        needs_update = bool(topic_diff["needsSyllabusUpdate"])
+        needs_work = sheet_status != "verified" or q_count == 0 or needs_update
         queue_rows.append({
             "courseKey": ck or norm_code,
             "school": c.get("school") or "",
             "code": code,
             "title": c.get("title") or "",
             "students": int(c.get("contributorCount") or 1),
-            "topics": len(c.get("topics") or []),
+            "topics": len(course_topics),
             "sheetStatus": sheet_status,
             "approvedQs": q_count,
+            "needsUpdate": needs_update,
+            "addedTopics": topic_diff["addedTopics"],
+            "syllabusDeltaPct": topic_diff["deltaPct"],
             "needsWork": needs_work,
         })
 
-    queue_rows.sort(key=lambda r: (not r["needsWork"], r["sheetStatus"] == "verified", -r["students"], r["code"]))
+    queue_rows.sort(key=lambda r: (not r["needsWork"], r["sheetStatus"] == "verified" and not r["needsUpdate"], -r["students"], r["code"]))
 
     pending_contribs = []
     if args.token:
@@ -249,11 +318,20 @@ def cmd_queue(args: argparse.Namespace) -> int:
 
     print(f"Study-OS Community Curation Queue ({len(queue_rows)} active synced courses)\n")
     for r in queue_rows:
-        flag = "NEEDS CURATION" if r["needsWork"] else "COMPLETE ★"
+        if r["needsUpdate"] and r["sheetStatus"] == "verified":
+            flag = "SYLLABUS DELTA"
+        elif r["needsWork"]:
+            flag = "NEEDS CURATION"
+        else:
+            flag = "COMPLETE ★"
+        delta_note = (
+            f" | +{len(r['addedTopics'])} new ({int(round(r['syllabusDeltaPct'] * 100))}%)"
+            if r["needsUpdate"] else ""
+        )
         print(
             f"  [{flag:14}] {r['school'] or 'Other':8} | {r['code'] or '—':10} | "
             f"{r['title'][:42]:42} | {r['students']} student(s) | "
-            f"sheet={r['sheetStatus']:8} | Qs={r['approvedQs']}"
+            f"sheet={r['sheetStatus']:8} | Qs={r['approvedQs']}{delta_note}"
         )
     if pending_contribs:
         print(f"\nPending student contributions ({len(pending_contribs)}):")
@@ -298,9 +376,17 @@ def cmd_context(args: argparse.Namespace) -> int:
             ]
         except Exception:
             pass
+    syllabus_diff = None
+    if matched_course:
+        covered_topics = list((sheet or {}).get("topics") or [])
+        if not covered_topics and sheet and sheet.get("markdown"):
+            covered_topics = re.findall(r"^##\s+(.+)$", str(sheet.get("markdown") or ""), flags=re.MULTILINE)
+        syllabus_diff = compute_topic_delta(matched_course.get("topics") or [], covered_topics)
+
     print(json.dumps({
         "course": matched_course,
         "existingSheet": sheet,
+        "syllabusDiff": syllabus_diff,
         "approvedSets": approved,
         "adminContributions": pending,
     }, indent=2, ensure_ascii=False))

@@ -28,14 +28,14 @@ RECENT_YEARS = {"2023", "2024", "2025"}
 YEARS_META = ["2024", "2025"]
 
 INSTITUTIONS: list[dict[str, str]] = [
-    {"code": "8241", "short": "BI Oslo", "name": "Handelshøyskolen BI", "oria": "https://bi.oria.no", "slug": "bi-oslo"},
-    {"code": "1150", "short": "NTNU", "name": "Norges teknisk-naturvitenskapelige universitet", "oria": "https://ntnu.oria.no", "slug": "ntnu"},
-    {"code": "1110", "short": "UiO", "name": "Universitetet i Oslo", "oria": "https://uio.oria.no", "slug": "uio"},
-    {"code": "1120", "short": "UiB", "name": "Universitetet i Bergen", "oria": "https://uib.oria.no", "slug": "uib"},
-    {"code": "1171", "short": "UiA", "name": "Universitetet i Agder", "oria": "https://uia.oria.no", "slug": "uia"},
-    {"code": "1240", "short": "NHH", "name": "Norges handelshøyskole", "oria": "https://nhh.oria.no", "slug": "nhh"},
-    {"code": "1175", "short": "OsloMet", "name": "OsloMet – storbyuniversitetet", "oria": "https://oslomet.oria.no", "slug": "oslomet"},
-    {"code": "1130", "short": "UiT", "name": "UiT Norges arktiske universitet", "oria": "https://uit.oria.no", "slug": "uit"},
+    {"code": "8241", "short": "BI Oslo", "name": "Handelshøyskolen BI", "oria": "https://bi.oria.no", "slug": "bi-oslo", "examUrl": "https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/"},
+    {"code": "1150", "short": "NTNU", "name": "Norges teknisk-naturvitenskapelige universitet", "oria": "https://ntnu.oria.no", "slug": "ntnu", "examUrl": "https://www.ntnu.no/studier/emner/{code}"},
+    {"code": "1110", "short": "UiO", "name": "Universitetet i Oslo", "oria": "https://uio.oria.no", "slug": "uio", "examUrl": "https://www.uio.no/studier/emner/alle/?query={code}"},
+    {"code": "1120", "short": "UiB", "name": "Universitetet i Bergen", "oria": "https://uib.oria.no", "slug": "uib", "examUrl": "https://www.uib.no/emne/{code}"},
+    {"code": "1171", "short": "UiA", "name": "Universitetet i Agder", "oria": "https://uia.oria.no", "slug": "uia", "examUrl": "https://www.uia.no/studier/emner/?q={code}"},
+    {"code": "1240", "short": "NHH", "name": "Norges handelshøyskole", "oria": "https://nhh.oria.no", "slug": "nhh", "examUrl": "https://www.nhh.no/en/search/?q={code}"},
+    {"code": "1175", "short": "OsloMet", "name": "OsloMet – storbyuniversitetet", "oria": "https://oslomet.oria.no", "slug": "oslomet", "examUrl": "https://student.oslomet.no/studier/-/studieinfo/emne/{code}"},
+    {"code": "1130", "short": "UiT", "name": "UiT Norges arktiske universitet", "oria": "https://uit.oria.no", "slug": "uit", "examUrl": "https://uit.no/utdanning/emner?search={code}"},
 ]
 
 # Study-OS built-in courses mapped to normalized DBH codes (including Norwegian/English aliases)
@@ -382,6 +382,7 @@ def main() -> int:
             "name": inst["name"],
             "slug": inst["slug"],
             "oria": inst["oria"],
+            "examUrl": inst.get("examUrl", ""),
             "count": len(items),
         })
 

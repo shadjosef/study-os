@@ -10,6 +10,12 @@ import { handleMaterials } from '../../community/materials.mjs';
 import { handleAi } from '../../community/ai.mjs';
 import { handleJournal } from '../../community/journal.mjs';
 import { verifyMicrosoftIdToken } from '../../community/auth.mjs';
+import {
+  normalizeTopicFingerprint,
+  mergeTopicsWithDiff,
+  cleanBiPortalUrl,
+  cleanPortalSnapshot,
+} from '../../community/courses.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const COMMUNITY_DIR = path.resolve(__dirname, '../../community');
@@ -2590,4 +2596,476 @@ test('Anonymous Exam Grade Reports (/grades/report, /grades/course, /grades/summ
   const sumBody = await sumRes.json();
   assert.equal(sumBody.courses['8241:EXC3430'].totalReports, 5);
   assert.equal(sumBody.courses['8241:EXC3430'].difficulty, 4.2);
+});
+
+// ---------------------------------------------------------------------------
+// Multi-Year Cohort Semantic Topic Diff (BBA 2026 -> BBA 2027)
+// ---------------------------------------------------------------------------
+test('normalizeTopicFingerprint collapses week/year/file noise while preserving Norwegian letters and distinct topics', () => {
+  assert.equal(normalizeTopicFingerprint('Week 1: Balance Sheet (2026)'), 'balance sheet');
+  assert.equal(normalizeTopicFingerprint('Module 1 - Balance Sheet 2027.pdf'), 'balance sheet');
+  assert.equal(normalizeTopicFingerprint('1. Balance Sheet slides'), 'balance sheet');
+  assert.equal(normalizeTopicFingerprint('Lecture_1_Balance_Sheet_2026.pdf'), 'balance sheet');
+  assert.equal(normalizeTopicFingerprint({ name: 'Forelesning 1: Balance Sheet (H26)' }), 'balance sheet');
+  assert.equal(normalizeTopicFingerprint('1.2 Supply and Demand'), 'supply and demand');
+
+  // Real academic words starting with prefix keywords (part/kap/lab/class/del) are NEVER mangled
+  assert.equal(normalizeTopicFingerprint('Partial Derivatives'), 'partial derivatives');
+  assert.equal(normalizeTopicFingerprint('Kapitalverdimodellen (CAPM)'), 'kapitalverdimodellen capm');
+  assert.equal(normalizeTopicFingerprint('Labor Market Equilibrium'), 'labor market equilibrium');
+  assert.equal(normalizeTopicFingerprint('Classical Economics'), 'classical economics');
+  assert.equal(normalizeTopicFingerprint('Deling av overskudd'), 'deling av overskudd');
+
+  // Norwegian characters (æ, ø, å) are preserved across cohort year/week renames
+  const fpNo2026 = normalizeTopicFingerprint('Uke 3: Årsregnskap, særskilt skatt og nøkkeltall (2026)');
+  const fpNo2027 = normalizeTopicFingerprint('Modul 3 - Årsregnskap, særskilt skatt og nøkkeltall 2027.pptx');
+  assert.equal(fpNo2026, 'årsregnskap særskilt skatt og nøkkeltall');
+  assert.equal(fpNo2027, fpNo2026);
+  assert.ok(fpNo2026.includes('æ') && fpNo2026.includes('ø') && fpNo2026.includes('å'));
+
+  // Distinct topics stay distinct
+  const distinct = new Set([
+    normalizeTopicFingerprint('Week 1: Balance Sheet (2026)'),
+    normalizeTopicFingerprint('Week 2: Income Statement (2026)'),
+    normalizeTopicFingerprint('Week 3: Cash Flow Analysis (2026)'),
+    normalizeTopicFingerprint('AI Governance'),
+    normalizeTopicFingerprint('IFRS 18 Presentation'),
+  ]);
+  assert.equal(distinct.size, 5);
+
+  // Empty / non-string inputs fail safe
+  assert.equal(normalizeTopicFingerprint(''), '');
+  assert.equal(normalizeTopicFingerprint(null), '');
+});
+
+test('mergeTopicsWithDiff upgrades filename labels, ignores 2026->2027 rename noise, and detects >=20% syllabus additions', () => {
+  // Filename-like label upgrades cleanly to a human label without duplication
+  const upgraded = mergeTopicsWithDiff(
+    ['Lecture_1_Balance_Sheet_2026.pdf'],
+    ['Week 1: Balance Sheet (2027)']
+  );
+  assert.deepEqual(upgraded.topics, ['Week 1: Balance Sheet (2027)']);
+  assert.deepEqual(upgraded.addedTopics, []);
+  assert.equal(upgraded.deltaPct, 0);
+
+  // Clean existing label is never downgraded by a filename-like incoming label
+  const preserved = mergeTopicsWithDiff(
+    ['Balance Sheet'],
+    ['Lecture_1_Balance_Sheet_2027.pdf']
+  );
+  assert.deepEqual(preserved.topics, ['Balance Sheet']);
+  assert.deepEqual(preserved.addedTopics, []);
+  assert.equal(preserved.deltaPct, 0);
+
+  // Pure 2026 -> 2027 week/module/year renames produce zero diff
+  const cohort2026Json = JSON.stringify([
+    'Week 1: Balance Sheet (2026)',
+    'Week 2: Income Statement 2026',
+    'Week 3: Cash Flow Analysis (H26)',
+    'Week 4: Financial Ratios slides',
+  ]);
+  const cohort2027RenamedOnly = [
+    'Module 1 - Balance Sheet 2027.pdf',
+    'Module 2 - Income Statement (2027)',
+    'Lecture 3: Cash Flow Analysis Vår 27',
+    '4. Financial Ratios handout',
+  ];
+  const renameOnlyDiff = mergeTopicsWithDiff(cohort2026Json, cohort2027RenamedOnly);
+  assert.deepEqual(renameOnlyDiff.addedTopics, []);
+  assert.equal(renameOnlyDiff.deltaPct, 0);
+  assert.equal(renameOnlyDiff.topics.length, 4);
+
+  // Genuinely new 2027 topics trigger addedTopics + deltaPct >= 0.20 (and deduplicate noisy duplicates)
+  const cohort2027WithNew = [
+    ...cohort2027RenamedOnly,
+    'AI Governance',
+    'IFRS 18 Presentation',
+    'Week 8: AI Governance (2027) slides',
+  ];
+  const expandedDiff = mergeTopicsWithDiff(cohort2026Json, cohort2027WithNew);
+  assert.deepEqual(expandedDiff.addedTopics, ['AI Governance', 'IFRS 18 Presentation']);
+  assert.ok(expandedDiff.deltaPct >= 0.20, `Expected deltaPct >= 0.20, got ${expandedDiff.deltaPct}`);
+  assert.equal(expandedDiff.deltaPct, 0.5);
+  assert.equal(expandedDiff.topics.length, 6);
+});
+
+// ---------------------------------------------------------------------------
+// BI Portal Sync (source: 'portal') & Strict URL Sanitization
+// ---------------------------------------------------------------------------
+test('cleanBiPortalUrl allows HTTPS BI domains and rejects unsafe schemes, credentials, and spoofed hosts', () => {
+  // Allowed BI origins
+  assert.equal(
+    cleanBiPortalUrl('https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/'),
+    'https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/'
+  );
+  assert.equal(
+    cleanBiPortalUrl('https://canvas.bi.no/courses/2527'),
+    'https://canvas.bi.no/courses/2527'
+  );
+  assert.equal(
+    cleanBiPortalUrl('https://www.bi.no/studier/bachelor/'),
+    'https://www.bi.no/studier/bachelor/'
+  );
+  assert.equal(
+    cleanBiPortalUrl('https://bi.no/om-bi/'),
+    'https://bi.no/om-bi/'
+  );
+
+  // Rejected unsafe or spoofed URLs
+  const malicious = [
+    'javascript:alert(1)',
+    'http://portal.bi.no/eksamen/tidligere-eksamensoppgaver/',
+    'https://evil.example/portal.bi.no',
+    'https://evil-bi.no/portal',
+    'https://user:pass@portal.bi.no/eksamen/',
+    'https://admin@canvas.bi.no/courses/1',
+    'data:text/html,<script>alert(1)</script>',
+    '',
+    null,
+  ];
+  for (const bad of malicious) {
+    assert.equal(cleanBiPortalUrl(bad), 'https://portal.bi.no/', `Default fallback expected for ${String(bad)}`);
+    assert.equal(cleanBiPortalUrl(bad, ''), '', `Empty fallback expected for ${String(bad)}`);
+  }
+});
+
+test('cleanPortalSnapshot strips evil pastExamLinks and merges Home <-> Past-Exams syncs cleanly', () => {
+  // Invalid timestamps or empty snapshots return null
+  assert.equal(cleanPortalSnapshot({ syncedAt: 'not-a-date', courses: [{ code: 'EXC3430', name: 'Accounting' }] }), null);
+  assert.equal(cleanPortalSnapshot({ syncedAt: '2026-12-01T10:00:00Z', courses: [], events: [], deadlines: [], pastExamLinks: [] }), null);
+
+  // Home sync with events, deadlines, courses + malicious URLs mixed into pastExamLinks
+  const homeSnap = cleanPortalSnapshot({
+    syncedAt: '2026-12-01T10:00:00Z',
+    school: 'BI Oslo',
+    portalOrigin: 'https://evil.example/portal.bi.no',
+    courses: [
+      { code: 'EXC 3430', name: 'EXC 3430 Finansregnskap - Oslo', canvasId: '2527' },
+    ],
+    deadlines: [
+      { title: 'Exam Registration Deadline', dateText: '2026-12-15', url: 'javascript:alert(1)' },
+    ],
+    events: [
+      { title: 'EXC 3430 Lecture', dateText: '2026-12-02 10:00', location: 'A2-040', url: 'https://portal.bi.no/timeplan/' },
+      { title: 'Career Fair', dateText: '2026-12-03 12:00', location: 'Atrium', url: 'https://evil.example/portal.bi.no' },
+    ],
+    pastExamLinks: [
+      { courseCode: 'EXC 3430', label: 'EXC 3430 Fall 2025 Exam', year: '2025', semester: 'Fall', kind: 'exam', url: 'https://portal.bi.no/files/exc3430-2025.pdf' },
+      { courseCode: 'EXC 3430', label: 'XSS payload', url: 'javascript:alert(1)' },
+      { courseCode: 'EXC 3430', label: 'HTTP downgrade', url: 'http://portal.bi.no/files/exc3430.pdf' },
+      { courseCode: 'EXC 3430', label: 'Evil domain', url: 'https://evil.example/portal.bi.no/exam.pdf' },
+      { courseCode: 'EXC 3430', label: 'Cred injection', url: 'https://user:pass@portal.bi.no/files/exc3430.pdf' },
+      { courseCode: 'EXC 3430', label: 'Bare portal root', url: 'https://portal.bi.no/' },
+    ],
+  });
+
+  assert.ok(homeSnap);
+  assert.equal(homeSnap.portalOrigin, 'https://portal.bi.no/');
+  assert.equal(homeSnap.courses.length, 1);
+  assert.equal(homeSnap.courses[0].code, 'EXC3430');
+  assert.equal(homeSnap.courses[0].canvasUrl, 'https://canvas.bi.no/courses/2527');
+  assert.equal(homeSnap.deadlines.length, 1);
+  assert.equal(homeSnap.deadlines[0].url, 'https://portal.bi.no/');
+  assert.equal(homeSnap.events.length, 2);
+  assert.equal(homeSnap.events[0].url, 'https://portal.bi.no/timeplan/');
+  assert.equal(homeSnap.events[1].url, 'https://portal.bi.no/');
+  assert.equal(homeSnap.pastExamLinks.length, 1);
+  assert.equal(homeSnap.pastExamLinks[0].url, 'https://portal.bi.no/files/exc3430-2025.pdf');
+
+  // Follow-up sync from /eksamen/tidligere-eksamensoppgaver/ with courses lacking canvasId/canvasUrl preserves Home canvasId/canvasUrl + events/deadlines
+  const afterExamPageSnap = cleanPortalSnapshot({
+    syncedAt: '2026-12-01T10:15:00Z',
+    courses: [
+      { code: 'EXC 3430', name: 'Finansregnskap' },
+      { code: 'EBA 1182', name: 'Mathematics for Data Science' },
+    ],
+    deadlines: [],
+    events: [],
+    pastExamLinks: [
+      { courseCode: 'EXC3430', label: 'EXC 3430 Fall 2025 Exam', year: '2025', kind: 'exam', url: 'https://portal.bi.no/eksamen/exc3430-2025.pdf' },
+      { courseCode: 'EXC3430', label: 'EXC 3430 Fall 2025 Grading Guide', year: '2025', kind: 'guide', url: 'https://www.bi.no/eksamen/exc3430-2025-sensorveiledning.pdf' },
+      { courseCode: 'EXC3430', label: 'Phishing Link', url: 'https://evil.example/portal.bi.no/guide.pdf' },
+    ],
+  }, homeSnap);
+
+  assert.ok(afterExamPageSnap);
+  assert.equal(afterExamPageSnap.courses.length, 2);
+  assert.equal(afterExamPageSnap.courses[0].canvasId, '2527');
+  assert.equal(afterExamPageSnap.courses[0].canvasUrl, 'https://canvas.bi.no/courses/2527');
+  assert.equal(afterExamPageSnap.courses[1].code, 'EBA1182');
+  assert.equal(afterExamPageSnap.deadlines.length, 1);
+  assert.equal(afterExamPageSnap.deadlines[0].title, 'Exam Registration Deadline');
+  assert.equal(afterExamPageSnap.events.length, 2);
+  assert.equal(afterExamPageSnap.events[0].title, 'EXC 3430 Lecture');
+  assert.equal(afterExamPageSnap.pastExamLinks.length, 2);
+  assert.equal(afterExamPageSnap.pastExamLinks[1].kind, 'guide');
+
+  // Vice versa: follow-up Home sync with refreshed events/deadlines and empty pastExamLinks preserves pastExamLinks
+  const afterHomeRefreshSnap = cleanPortalSnapshot({
+    syncedAt: '2026-12-01T11:00:00Z',
+    courses: [{ code: 'EXC 3430', name: 'Finansregnskap', canvasId: '2527' }],
+    deadlines: [{ title: 'Term Paper Upload', dateText: '2026-12-18', url: 'https://portal.bi.no/innlevering' }],
+    events: [{ title: 'Exam Prep Seminar', dateText: '2026-12-04 14:00', location: 'C1-020', url: 'https://portal.bi.no/events/99' }],
+    pastExamLinks: [],
+  }, afterExamPageSnap);
+
+  assert.ok(afterHomeRefreshSnap);
+  assert.equal(afterHomeRefreshSnap.deadlines[0].title, 'Term Paper Upload');
+  assert.equal(afterHomeRefreshSnap.events[0].title, 'Exam Prep Seminar');
+  assert.equal(afterHomeRefreshSnap.pastExamLinks.length, 2);
+  assert.equal(afterHomeRefreshSnap.pastExamLinks[0].url, 'https://portal.bi.no/eksamen/exc3430-2025.pdf');
+});
+
+test('POST /courses/sync (source: portal) stores portalSnapshot privately, hides personal items from public catalog, and returns counts', async () => {
+  const backups = new Map();
+  const commCourses = new Map();
+  const publicWriteStatements = [];
+
+  const env = await makeAuthedEnv({
+    extraDb: {
+      async first(sql, bound) {
+        if (sql.includes('FROM study_backups WHERE profile_id = ?')) {
+          return backups.get(bound[0]) || null;
+        }
+        if (sql.includes('FROM community_courses WHERE course_key = ?')) {
+          return commCourses.get(bound[0]) || null;
+        }
+        return null;
+      },
+      async all(sql) {
+        if (sql.includes('FROM community_courses') && sql.includes("WHERE status = 'approved'")) {
+          return {
+            results: [...commCourses.values()].map((c) => ({
+              id: c.course_key,
+              code: c.code,
+              title: c.title,
+              canvasId: c.canvas_id,
+              canvasOrigin: c.canvas_origin,
+              school: c.school,
+              edCourseId: c.ed_course_id,
+              edHost: c.ed_host,
+              topicsJson: c.topics_json,
+              contributorCount: c.contributor_count,
+              syncCount: c.sync_count,
+              verified: c.verified,
+              lastSeenAt: c.last_seen_at,
+            })),
+          };
+        }
+        return { results: [] };
+      },
+      async run(sql, bound) {
+        if (sql.includes('INSERT INTO study_backups')) {
+          backups.set(bound[0], { payload: bound[1], updated_at: bound[2], record_count: 0, attempt_count: 0, session_count: 0 });
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes('UPDATE study_backups SET payload = ?')) {
+          const cur = backups.get(bound[2]) || { record_count: 0, attempt_count: 0, session_count: 0 };
+          backups.set(bound[2], { ...cur, payload: bound[0], updated_at: bound[1] });
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes('INSERT INTO community_courses')) {
+          publicWriteStatements.push({ sql, bound });
+          const [course_key, code, title, canvas_id, canvas_origin, school, last_seen_at, topics_json, ed_course_id, ed_host] = bound;
+          commCourses.set(course_key, {
+            course_key, code, title, canvas_id, canvas_origin, school, status: 'approved',
+            last_seen_at, topics_json, ed_course_id, ed_host, contributor_count: 1, sync_count: 1, verified: 0,
+          });
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes('UPDATE community_courses SET')) {
+          publicWriteStatements.push({ sql, bound });
+          return { meta: { changes: 1 } };
+        }
+        return { meta: { changes: 1 } };
+      },
+    },
+  });
+
+  // 1) Initial BI Portal Home sync with courses, private events, private deadlines, and mixed exam links
+  const res1 = await worker.fetch(new Request(`${WORKER_URL}/courses/sync`, {
+    method: 'POST',
+    headers: {
+      Origin: ALLOWED_ORIGIN,
+      Authorization: `Bearer ${VALID_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      source: 'portal',
+      sharePublic: true,
+      school: 'BI Oslo',
+      portalOrigin: 'https://portal.bi.no/',
+      capturedAt: '2026-12-01T12:00:00Z',
+      courses: [
+        { code: 'EXC 3430', name: 'EXC 3430 Financial Accounting', canvasId: '2527' },
+        { code: 'EBA 3400', name: 'EBA 3400 Business Mathematics', canvasId: '2611' },
+      ],
+      events: [
+        { title: 'PRIVATE_EVENT_EXAM_ROOM_A2', dateText: '2026-12-10 09:00', location: 'Room A2-040', url: 'https://portal.bi.no/timeplan' },
+        { title: 'PRIVATE_ADVISOR_MEETING', dateText: '2026-12-11 13:00', location: 'Office 404', url: 'https://evil.example/portal.bi.no' },
+      ],
+      deadlines: [
+        { title: 'PRIVATE_DEADLINE_TUITION_FEE', dateText: '2026-12-15', url: 'https://portal.bi.no/faktura' },
+      ],
+      pastExamLinks: [
+        { courseCode: 'EXC3430', label: 'EXC 3430 Autumn 2025 Exam', year: '2025', kind: 'exam', url: 'https://portal.bi.no/eksamen/exc3430-h25.pdf' },
+        { courseCode: 'EXC3430', label: 'Blocked Evil Link', url: 'https://evil.example/portal.bi.no/steal.pdf' },
+      ],
+    }),
+  }), env);
+
+  assert.equal(res1.status, 200);
+  const body1 = await res1.json();
+  assert.equal(body1.ok, true);
+  assert.equal(body1.source, 'portal');
+  assert.equal(body1.syncedCourses, 2);
+  assert.equal(body1.eventCount, 2);
+  assert.equal(body1.deadlineCount, 1);
+  assert.equal(body1.examLinkCount, 1);
+
+  // Verify private storage in study_backups
+  const stored1 = JSON.parse(backups.get(VALID_PROFILE_ID).payload);
+  assert.ok(stored1.portalSnapshot);
+  assert.equal(stored1.portalSnapshot.courses.length, 2);
+  assert.equal(stored1.portalSnapshot.events.length, 2);
+  assert.equal(stored1.portalSnapshot.events[1].url, 'https://portal.bi.no/');
+  assert.equal(stored1.portalSnapshot.deadlines.length, 1);
+  assert.equal(stored1.portalSnapshot.pastExamLinks.length, 1);
+  assert.equal(stored1.portalSnapshot.pastExamLinks[0].url, 'https://portal.bi.no/eksamen/exc3430-h25.pdf');
+
+  // Verify NO private events/deadlines/pastExamLinks were written to public community_courses or exposed by GET /courses
+  const serializedPublicWrites = JSON.stringify(publicWriteStatements);
+  assert.ok(!serializedPublicWrites.includes('PRIVATE_EVENT_EXAM_ROOM_A2'));
+  assert.ok(!serializedPublicWrites.includes('PRIVATE_DEADLINE_TUITION_FEE'));
+  assert.ok(!serializedPublicWrites.includes('exc3430-h25.pdf'));
+
+  const publicRes = await worker.fetch(new Request(`${WORKER_URL}/courses`, {
+    method: 'GET',
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), env);
+  assert.equal(publicRes.status, 200);
+  const publicBody = await publicRes.json();
+  assert.equal(publicBody.courses.length, 2);
+  const publicSerialized = JSON.stringify(publicBody);
+  assert.ok(!publicSerialized.includes('PRIVATE_EVENT_EXAM_ROOM_A2'));
+  assert.ok(!publicSerialized.includes('PRIVATE_ADVISOR_MEETING'));
+  assert.ok(!publicSerialized.includes('PRIVATE_DEADLINE_TUITION_FEE'));
+  assert.ok(!publicSerialized.includes('exc3430-h25.pdf'));
+  assert.equal(publicBody.courses[0].events, undefined);
+  assert.equal(publicBody.courses[0].deadlines, undefined);
+  assert.equal(publicBody.courses[0].pastExamLinks, undefined);
+
+  // 2) Follow-up sync from /eksamen/tidligere-eksamensoppgaver/ preserves Home events & deadlines
+  const res2 = await worker.fetch(new Request(`${WORKER_URL}/courses/sync`, {
+    method: 'POST',
+    headers: {
+      Origin: ALLOWED_ORIGIN,
+      Authorization: `Bearer ${VALID_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      source: 'portal',
+      capturedAt: '2026-12-01T12:10:00Z',
+      courses: [],
+      events: [],
+      deadlines: [],
+      pastExamLinks: [
+        { courseCode: 'EXC3430', label: 'EXC 3430 Autumn 2025 Exam', year: '2025', kind: 'exam', url: 'https://portal.bi.no/eksamen/exc3430-h25.pdf' },
+        { courseCode: 'EBA3400', label: 'EBA 3400 Spring 2025 Guide', year: '2025', kind: 'guide', url: 'https://www.bi.no/eksamen/eba3400-v25-guide.pdf' },
+      ],
+    }),
+  }), env);
+
+  assert.equal(res2.status, 200);
+  const body2 = await res2.json();
+  assert.equal(body2.syncedCourses, 2);
+  assert.equal(body2.eventCount, 2);
+  assert.equal(body2.deadlineCount, 1);
+  assert.equal(body2.examLinkCount, 2);
+});
+
+test('POST /sync preserves sanitized portalSnapshot in study_backups and returns it via GET /sync', async () => {
+  let savedRow = null;
+  let upsertSql = '';
+  const env = await makeAuthedEnv({
+    extraDb: {
+      async first(sql) {
+        if (sql.includes("json_extract(payload, '$.screenHistory')")) {
+          return { sh: null, er: null, tb: null };
+        }
+        if (sql.includes('FROM study_backups WHERE profile_id = ?')) {
+          return savedRow;
+        }
+        return null;
+      },
+      async run(sql, bound) {
+        if (sql.includes('INSERT INTO study_backups')) {
+          upsertSql = sql;
+          savedRow = {
+            payload: bound[1],
+            updated_at: bound[2],
+            record_count: bound[3],
+            attempt_count: bound[4],
+            session_count: bound[5],
+          };
+          return { meta: { changes: 1 } };
+        }
+        return { meta: { changes: 1 } };
+      },
+    },
+  });
+
+  const postRes = await worker.fetch(new Request(`${WORKER_URL}/sync`, {
+    method: 'POST',
+    headers: {
+      Origin: ALLOWED_ORIGIN,
+      Authorization: `Bearer ${VALID_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      records: { 'EXC3430:q1': { done: true } },
+      attempts: [],
+      sessions: [],
+      portalSnapshot: {
+        syncedAt: '2026-12-01T15:00:00Z',
+        school: 'BI Oslo',
+        portalOrigin: 'https://portal.bi.no/',
+        courses: [{ code: 'EXC 3430', name: 'Financial Accounting', canvasId: '2527' }],
+        deadlines: [{ title: 'Submit Exam', dateText: '2026-12-20', url: 'https://portal.bi.no/eksamen' }],
+        events: [{ title: 'Review Session', dateText: '2026-12-09 10:00', location: 'B2-010', url: 'https://portal.bi.no/timeplan' }],
+        pastExamLinks: [
+          { courseCode: 'EXC3430', label: 'EXC 3430 Fall 2025', year: '2025', kind: 'exam', url: 'https://portal.bi.no/eksamen/exc3430-2025.pdf' },
+          { courseCode: 'EXC3430', label: 'Evil Redirect', url: 'https://evil.example/portal.bi.no/bad.pdf' },
+        ],
+      },
+    }),
+  }), env);
+
+  assert.equal(postRes.status, 200);
+  assert.ok(savedRow, 'Expected study_backups row to be saved');
+  // Verify ON CONFLICT clause preserves newer portalSnapshot in D1
+  assert.ok(upsertSql.includes("'$.portalSnapshot'"), 'Expected ON CONFLICT SQL to merge $.portalSnapshot');
+  assert.ok(upsertSql.includes("'$.portalSnapshot.syncedAt'"), 'Expected ON CONFLICT SQL to compare $.portalSnapshot.syncedAt');
+
+  const stored = JSON.parse(savedRow.payload);
+  assert.ok(stored.portalSnapshot);
+  assert.equal(stored.portalSnapshot.syncedAt, '2026-12-01T15:00:00.000Z');
+  assert.equal(stored.portalSnapshot.courses.length, 1);
+  assert.equal(stored.portalSnapshot.deadlines.length, 1);
+  assert.equal(stored.portalSnapshot.events.length, 1);
+  assert.equal(stored.portalSnapshot.pastExamLinks.length, 1);
+  assert.equal(stored.portalSnapshot.pastExamLinks[0].url, 'https://portal.bi.no/eksamen/exc3430-2025.pdf');
+
+  // GET /sync round-trips the sanitized portalSnapshot cleanly
+  const getRes = await worker.fetch(new Request(`${WORKER_URL}/sync`, {
+    method: 'GET',
+    headers: {
+      Origin: ALLOWED_ORIGIN,
+      Authorization: `Bearer ${VALID_TOKEN}`,
+    },
+  }), env);
+  assert.equal(getRes.status, 200);
+  const getBody = await getRes.json();
+  assert.equal(getBody.hasBackup, true);
+  assert.deepEqual(getBody.data.portalSnapshot, stored.portalSnapshot);
 });

@@ -1,5 +1,5 @@
 // Cross-Device Cloud Progress Sync stored in Cloudflare D1 (EU)
-import { courseMetadata, cleanCanvasOrigin, schoolForOrigin, cleanEdSnapshot } from './courses.mjs';
+import { courseMetadata, cleanCanvasOrigin, schoolForOrigin, cleanEdSnapshot, cleanPortalSnapshot } from './courses.mjs';
 
 const MAX_PAYLOAD_BYTES = 900_000;
 const MAX_RECORDS = 5000;
@@ -579,6 +579,7 @@ export async function handleSync({ request, db, me, now, data, reply }) {
       customSchedule,
       canvasSnapshot: canvasForSync(data.canvasSnapshot),
       edSnapshot: cleanEdSnapshot(data.edSnapshot),
+      portalSnapshot: cleanPortalSnapshot(data.portalSnapshot),
       customSets: cleanCustomSets(data.customSets),
       screenHistory,
       examResults,
@@ -609,7 +610,12 @@ export async function handleSync({ request, db, me, now, data, reply }) {
             WHEN COALESCE(julianday(json_extract(study_backups.payload, '$.edSnapshot.syncedAt')), 0)
               > COALESCE(julianday(json_extract(excluded.payload, '$.edSnapshot.syncedAt')), 0)
             THEN json_extract(study_backups.payload, '$.edSnapshot')
-            ELSE json_extract(excluded.payload, '$.edSnapshot') END)),
+            ELSE json_extract(excluded.payload, '$.edSnapshot') END),
+          '$.portalSnapshot', json(CASE
+            WHEN COALESCE(julianday(json_extract(study_backups.payload, '$.portalSnapshot.syncedAt')), 0)
+              > COALESCE(julianday(json_extract(excluded.payload, '$.portalSnapshot.syncedAt')), 0)
+            THEN json_extract(study_backups.payload, '$.portalSnapshot')
+            ELSE json_extract(excluded.payload, '$.portalSnapshot') END)),
         updated_at = excluded.updated_at,
         record_count = excluded.record_count,
         attempt_count = excluded.attempt_count,
