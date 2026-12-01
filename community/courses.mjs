@@ -198,14 +198,94 @@ function mergeTopics(existingJson, incomingList) {
 
 const PROGRAM_SHELL_RE = /^(?:bachelor|master|msc|bsc|bba|mba|phd|executive|studieprogram|programrom|studentinformasjon|studieinformasjon|fagside|canvas\s*(?:guide|sandbox|intro|hjelp)|onboarding|bibliotek|library|student\s*(?:portal|union|guide|handbook)|velkommen\s+til|welcome\s+to|sandbox|test\s*course|informasjonsside)\b/i;
 const FILLER_TITLE_RE = /\b(?:bachelor\s+(?:in|i)\b|master\s+(?:in|i)\b|degree\s+programme|studieprogram|programrom|student\s+information|canvas\s+sandbox|studentforening|fadderuke|karriereservice|career\s+services)\b/i;
+const PROGRAM_ROOM_TOPIC_PATTERNS = [
+  /generell\s+informasjon/i,
+  /studie-?\s*og\s*timeplan/i,
+  /læringsstøtte\s+og\s+ressurser/i,
+  /linjestyret/i,
+  /studentinformasjon/i,
+  /programrom/i,
+  /studieprogram/i,
+];
 
-export function isNonCourseShell(code, name) {
+function hasProgramRoomTopics(topics) {
+  if (!Array.isArray(topics) || topics.length < 2) return false;
+  const matched = new Set();
+  for (const entry of topics) {
+    const label = cleanText(typeof entry === 'string' ? entry : entry?.name, 120);
+    if (!label) continue;
+    for (let i = 0; i < PROGRAM_ROOM_TOPIC_PATTERNS.length; i++) {
+      if (PROGRAM_ROOM_TOPIC_PATTERNS[i].test(label)) {
+        matched.add(i);
+        if (matched.size >= 2) return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function isNonCourseShell(code, name, topics = []) {
   const cleanCode = String(code || '').trim();
   const cleanName = String(name || '').trim();
   if (!cleanName) return true;
   if (PROGRAM_SHELL_RE.test(cleanName)) return true;
   if (!cleanCode && FILLER_TITLE_RE.test(cleanName)) return true;
+  if (!cleanCode && hasProgramRoomTopics(topics)) return true;
   return false;
+}
+
+const MAJOR_DETECTION_RULES = [
+  { re: /data\s+science\s+for\s+business|business\s+analytics/i, major: 'Data Science for Business' },
+  { re: /\bbba\b|business\s+administration/i, major: 'BBA (Business Administration)' },
+  { re: /økonomi\s+og\s+administrasjon|(?:^|[^a-z0-9æøå])økad(?=$|[^a-z0-9æøå])|siviløkonom/i, major: 'Økonomi og administrasjon (ØkAd)' },
+  { re: /industriell\s+økonomi|(?:^|[^a-z0-9æøå])indøk(?=$|[^a-z0-9æøå])/i, major: 'Indøk (Industriell økonomi)' },
+  { re: /datateknologi|informatikk|computer\s+science/i, major: 'Datateknologi / Informatikk' },
+  { re: /\bfinans\b|\bfinance\b/i, major: 'Finans' },
+  { re: /markedsføring|marketing/i, major: 'Markedsføringsledelse' },
+  { re: /rettsvitenskap|\bjus\b|\blaw\b/i, major: 'Rettsvitenskap / Jus' },
+];
+const GENERIC_DEGREE_SHELL_RE = /^(?:bachelor|master|bsc|msc)\s+(?:in|of|i)\s+(.{3,52})/i;
+
+function matchCanonicalMajor(title) {
+  for (const rule of MAJOR_DETECTION_RULES) {
+    if (rule.re.test(title)) return rule.major;
+  }
+  return '';
+}
+
+export function detectMajorFromCourseList(courses) {
+  if (!Array.isArray(courses) || !courses.length) return '';
+  const shells = [];
+  const codeless = [];
+  for (const item of courses.slice(0, 100)) {
+    if (!item || typeof item !== 'object') continue;
+    const rawName = cleanText(item.name || item.title, 160);
+    if (!rawName) continue;
+    const code = normalizeCourseCode(item.code || '', rawName);
+    const topics = cleanTopics(item.topics || item.modules || []);
+    if (isNonCourseShell(code, rawName, topics)) {
+      shells.push(rawName);
+    } else if (!code) {
+      codeless.push(rawName);
+    }
+  }
+  for (const rawName of shells) {
+    const hit = matchCanonicalMajor(rawName);
+    if (hit) return hit;
+  }
+  for (const rawName of codeless) {
+    const hit = matchCanonicalMajor(rawName);
+    if (hit) return hit;
+  }
+  for (const rawName of shells) {
+    const cleaned = cleanDisplayCourseTitle(rawName, '');
+    const m = cleaned.match(GENERIC_DEGREE_SHELL_RE);
+    if (m) {
+      const sliced = cleanText(m[1], 60).replace(/[\s\-–—,:;|]+$/, '').trim();
+      if (sliced.length >= 3) return sliced.slice(0, 60);
+    }
+  }
+  return '';
 }
 
 export function cleanDisplayCourseTitle(rawTitle, code = '') {
@@ -223,13 +303,14 @@ export function courseMetadata(item) {
   if (!rawName) return null;
   const code = normalizeCourseCode(item.code || '', rawName);
   const name = cleanDisplayCourseTitle(rawName, code);
+  const topics = cleanTopics(item.topics || item.modules || []);
   return {
     id: String(item.id),
     name,
     rawName,
     code,
-    isFiller: isNonCourseShell(code, rawName),
-    topics: cleanTopics(item.topics || item.modules || []),
+    isFiller: isNonCourseShell(code, rawName, topics),
+    topics,
   };
 }
 
@@ -758,12 +839,13 @@ function computeCanvasSyncDiff(prevSnapshot, nextCourses, syncedAtIso) {
 async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, now, canvasOriginRaw = DEFAULT_CANVAS_ORIGIN) {
   const defaultOrigin = cleanCanvasOrigin(canvasOriginRaw);
   const school = schoolForOrigin(defaultOrigin);
+  const detectedMajor = detectMajorFromCourseList(courses);
   let left = 1200;
   const cleanCourses = [];
   let deadlineCount = 0;
   for (const item of courses.slice(0, 100)) {
     const meta = courseMetadata(item);
-    if (!meta) continue;
+    if (!meta || meta.isFiller) continue;
     const itemOrigin = typeof item.url === 'string' && item.url.startsWith('https://')
       ? cleanCanvasOrigin(item.url)
       : defaultOrigin;
@@ -808,14 +890,21 @@ async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, no
     try { existingPayload = JSON.parse(row.payload); } catch { existingPayload = null; }
   }
   const lastSyncDiff = computeCanvasSyncDiff(existingPayload?.canvasSnapshot || null, cleanCourses, syncedAtIso);
-  const snapshot = { syncedAt: syncedAtIso, canvasOrigin: defaultOrigin, school, courses: cleanCourses, lastSyncDiff };
+  const snapshot = {
+    syncedAt: syncedAtIso,
+    canvasOrigin: defaultOrigin,
+    school,
+    ...(detectedMajor ? { detectedMajor } : {}),
+    courses: cleanCourses,
+    lastSyncDiff,
+  };
   if (row) {
     const payload = (existingPayload && typeof existingPayload === 'object')
       ? existingPayload
       : { format: 'study-os-backup-v1', syncedAt: syncedAtIso, progress: { records: {} }, attempts: [], sessions: [], customSchedule: { enabled: false, prefs: {}, blocks: [] } };
     payload.canvasSnapshot = snapshot;
     const serialized = JSON.stringify(payload);
-    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) return { syncedCourses: 0, deadlineCount: 0, newCount: 0, lockedCount: 0, overflow: true };
+    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) return { syncedCourses: 0, deadlineCount: 0, newCount: 0, lockedCount: 0, detectedMajor: '', overflow: true };
     await db.prepare('UPDATE study_backups SET payload = ?, updated_at = ? WHERE profile_id = ?')
       .bind(serialized, now, profileId).run();
   } else {
@@ -829,7 +918,7 @@ async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, no
       canvasSnapshot: snapshot,
     };
     const serialized = JSON.stringify(payload);
-    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) return { syncedCourses: 0, deadlineCount: 0, newCount: 0, lockedCount: 0, overflow: true };
+    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) return { syncedCourses: 0, deadlineCount: 0, newCount: 0, lockedCount: 0, detectedMajor: '', overflow: true };
     await db.prepare(`
       INSERT INTO study_backups(profile_id, payload, updated_at, record_count, attempt_count, session_count)
       VALUES (?, ?, ?, 0, 0, 0)
@@ -840,6 +929,7 @@ async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, no
     deadlineCount,
     newCount: lastSyncDiff.newCount,
     lockedCount: lastSyncDiff.lockedCount,
+    detectedMajor,
     overflow: false,
   };
 }
@@ -1031,7 +1121,7 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
       ? new Date(data.capturedAt).toISOString()
       : new Date(now).toISOString();
 
-    let personal = { syncedCourses: 0, deadlineCount: 0, threadCount: 0, eventCount: 0, examLinkCount: 0, overflow: false };
+    let personal = { syncedCourses: 0, deadlineCount: 0, threadCount: 0, eventCount: 0, examLinkCount: 0, detectedMajor: '', overflow: false };
     if (source === 'canvas') {
       personal = { ...(await mergePersonalCanvasBackup(db, me.id, data.courses, syncedAtIso, now, canvasOrigin)), threadCount: 0, eventCount: 0, examLinkCount: 0 };
       if (personal.overflow) return reply({ error: 'Synced backup exceeds storage limit.' }, 413);
@@ -1041,6 +1131,11 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
           UPDATE profiles SET school = ?, canvas_origin = CASE WHEN canvas_origin = '' THEN ? ELSE canvas_origin END
           WHERE id = ? AND school = ''
         `).bind(school, canvasOrigin, me.id).run().catch(() => {});
+      }
+      if (personal.detectedMajor && !me.major) {
+        await db.prepare(`
+          UPDATE profiles SET major = ? WHERE id = ? AND (major IS NULL OR major = '')
+        `).bind(personal.detectedMajor, me.id).run().catch(() => {});
       }
     } else if (source === 'portal') {
       const pRes = await mergePersonalPortalBackup(db, me.id, {
@@ -1112,6 +1207,7 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
       ok: true,
       source,
       school,
+      detectedMajor: personal.detectedMajor || '',
       canvasOrigin: source === 'canvas' || source === 'portal' ? canvasOrigin : '',
       sharedPublic: sharePublic,
       syncedCourses: source === 'canvas' || source === 'portal' ? personal.syncedCourses : (personal.syncedCourses || deduped.size),

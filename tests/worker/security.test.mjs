@@ -15,6 +15,8 @@ import {
   mergeTopicsWithDiff,
   cleanBiPortalUrl,
   cleanPortalSnapshot,
+  detectMajorFromCourseList,
+  isNonCourseShell,
 } from '../../community/courses.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -3381,4 +3383,212 @@ test('POST /sync merges loggedGrades newest-wins across devices, preserves exist
   // All 80 newer bulk records (Dec 3) outrank the earlier Dec 1-2 records
   assert.equal(capped['8241:CRS0080'].grade, 'A');
   assert.equal(capped['8241:EBA1180'], undefined);
+});
+
+// ---------------------------------------------------------------------------
+// Program Shell Filtering & Major Auto-Detection (community/courses.mjs)
+// ---------------------------------------------------------------------------
+test('isNonCourseShell and detectMajorFromCourseList classify program shells cleanly without false positives on coded courses', () => {
+  const dsAdminTopics = [
+    'Generell informasjon',
+    'Studie- og timeplan',
+    'Læringsstøtte og ressurser',
+    'Linjestyret',
+  ];
+
+  // Recognizes Bachelor in Data Science for Business (with & without admin modules) as program shell
+  assert.equal(isNonCourseShell('', 'Bachelor in Data Science for Business'), true);
+  assert.equal(isNonCourseShell('', 'Bachelor in Data Science for Business', dsAdminTopics), true);
+  // Codeless Canvas room with >= 2 administrative program-room modules is also flagged as a shell
+  assert.equal(isNonCourseShell('', 'BI Oslo Studieportal 2026', dsAdminTopics), true);
+
+  // Maps canonical major names from program shells / codeless program entries
+  assert.equal(
+    detectMajorFromCourseList([
+      { id: '9001', code: '', name: 'Bachelor in Data Science for Business', topics: dsAdminTopics },
+    ]),
+    'Data Science for Business'
+  );
+  assert.equal(
+    detectMajorFromCourseList([{ name: 'Bachelor in Business Administration' }]),
+    'BBA (Business Administration)'
+  );
+  assert.equal(
+    detectMajorFromCourseList([{ name: 'Økonomi og administrasjon' }]),
+    'Økonomi og administrasjon (ØkAd)'
+  );
+  assert.equal(
+    detectMajorFromCourseList([{ name: 'Bachelor i økonomi og administrasjon' }]),
+    'Økonomi og administrasjon (ØkAd)'
+  );
+  assert.equal(
+    detectMajorFromCourseList([{ name: 'Indøk' }]),
+    'Indøk (Industriell økonomi)'
+  );
+  assert.equal(
+    detectMajorFromCourseList([{ name: 'Datateknologi' }]),
+    'Datateknologi / Informatikk'
+  );
+
+  // Real coded subjects must NEVER be falsely flagged as program shells or trigger major extraction
+  const realCodedCourses = [
+    { id: '2527', code: 'EXC3430', name: 'Fundamentals of Accounting and Finance', topics: ['Balance Sheet', 'Cash Flow'] },
+    { id: '3021', code: 'EBA3400', name: 'Programming, Data Extraction and Visualisation', topics: ['Python Basics', 'Pandas'] },
+  ];
+  for (const c of realCodedCourses) {
+    assert.equal(isNonCourseShell(c.code, c.name, c.topics), false, `Real coded course ${c.code} must not be a shell`);
+  }
+  assert.equal(
+    isNonCourseShell('EXC3430', 'Fundamentals of Accounting and Finance', dsAdminTopics),
+    false,
+    'Coded course must not be flagged as a shell solely from generic admin topics'
+  );
+  assert.equal(
+    detectMajorFromCourseList(realCodedCourses),
+    '',
+    'Must not extract a major (e.g. Finance) from real coded courses'
+  );
+  assert.equal(
+    detectMajorFromCourseList([
+      { code: '', name: 'EXC 3430 Fundamentals of Accounting and Finance' },
+      { code: '', name: 'EBA 3400 Programming, Data Extraction and Visualisation' },
+    ]),
+    '',
+    'Must not extract a major when course code is embedded in the title'
+  );
+
+  // Mixed list extracts the major from the program shell while ignoring real coded subjects
+  assert.equal(
+    detectMajorFromCourseList([
+      ...realCodedCourses,
+      { id: '9001', code: '', name: 'Bachelor in Data Science for Business', topics: dsAdminTopics },
+    ]),
+    'Data Science for Business'
+  );
+});
+
+test('POST /courses/sync (source: canvas) strips program shells from snapshot & catalog, returns detectedMajor, and only auto-populates empty profile major', async () => {
+  const dsAdminTopics = [
+    'Generell informasjon',
+    'Studie- og timeplan',
+    'Læringsstøtte og ressurser',
+    'Linjestyret',
+  ];
+  const syncPayload = {
+    source: 'canvas',
+    sharePublic: true,
+    canvasOrigin: 'https://canvas.bi.no',
+    capturedAt: '2026-12-01T16:00:00.000Z',
+    courses: [
+      {
+        id: '2527',
+        code: 'EXC3430',
+        name: 'EXC 3430 Fundamentals of Accounting and Finance',
+        url: 'https://canvas.bi.no/courses/2527',
+        topics: ['Week 1: Financial Statements', 'Week 2: Time Value of Money'],
+      },
+      {
+        id: '9901',
+        code: '',
+        name: 'Bachelor in Data Science for Business',
+        url: 'https://canvas.bi.no/courses/9901',
+        topics: dsAdminTopics,
+      },
+    ],
+  };
+
+  async function runCanvasSync(initialMajor) {
+    const backups = new Map();
+    const commCourses = new Map();
+    const majorUpdates = [];
+
+    const env = await makeAuthedEnv({
+      profileOverrides: { major: initialMajor },
+      extraDb: {
+        async first(sql, bound) {
+          if (sql.includes('FROM study_backups WHERE profile_id = ?')) {
+            return backups.get(bound[0]) || null;
+          }
+          if (sql.includes('FROM community_courses WHERE course_key = ?')) {
+            return commCourses.get(bound[0]) || null;
+          }
+          return null;
+        },
+        async run(sql, bound) {
+          if (sql.includes('INSERT INTO study_backups')) {
+            backups.set(bound[0], { payload: bound[1], updated_at: bound[2], record_count: 0, attempt_count: 0, session_count: 0 });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes('UPDATE study_backups SET payload = ?')) {
+            const cur = backups.get(bound[2]) || { record_count: 0, attempt_count: 0, session_count: 0 };
+            backups.set(bound[2], { ...cur, payload: bound[0], updated_at: bound[1] });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes('INSERT INTO community_courses')) {
+            const [course_key, code, title, canvas_id] = bound;
+            commCourses.set(course_key, { course_key, code, title, canvas_id });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes('UPDATE profiles SET major = ?')) {
+            majorUpdates.push({ sql, bound });
+            return { meta: { changes: 1 } };
+          }
+          return { meta: { changes: 1 } };
+        },
+      },
+    });
+
+    const res = await worker.fetch(new Request(`${WORKER_URL}/courses/sync`, {
+      method: 'POST',
+      headers: {
+        Origin: ALLOWED_ORIGIN,
+        Authorization: `Bearer ${VALID_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(syncPayload),
+    }), env);
+
+    return { res, body: await res.json(), backups, commCourses, majorUpdates };
+  }
+
+  // Case 1: me.major is empty -> program shell excluded from backup & catalog, detectedMajor returned, profile major updated
+  const emptyMajorRun = await runCanvasSync('');
+  assert.equal(emptyMajorRun.res.status, 200);
+  assertBaseSecurityHeaders(emptyMajorRun.res);
+  assert.equal(emptyMajorRun.body.ok, true);
+  assert.equal(emptyMajorRun.body.source, 'canvas');
+  assert.equal(emptyMajorRun.body.syncedCourses, 1);
+  assert.equal(emptyMajorRun.body.createdCount, 1);
+  assert.equal(emptyMajorRun.body.detectedMajor, 'Data Science for Business');
+
+  const stored1 = JSON.parse(emptyMajorRun.backups.get(VALID_PROFILE_ID).payload);
+  assert.equal(stored1.canvasSnapshot.detectedMajor, 'Data Science for Business');
+  assert.equal(stored1.canvasSnapshot.courses.length, 1);
+  assert.equal(stored1.canvasSnapshot.courses[0].code, 'EXC3430');
+  assert.equal(
+    stored1.canvasSnapshot.courses.some((c) => /bachelor\s+in\s+data\s+science/i.test(c.name)),
+    false,
+    'Program shell must be excluded from canvasSnapshot.courses'
+  );
+
+  assert.deepEqual([...emptyMajorRun.commCourses.keys()], ['EXC3430']);
+  assert.equal(emptyMajorRun.commCourses.has('BI-9901'), false);
+
+  assert.equal(emptyMajorRun.majorUpdates.length, 1, 'Expected UPDATE profiles SET major = ? when me.major is empty');
+  assert.deepEqual(emptyMajorRun.majorUpdates[0].bound, ['Data Science for Business', VALID_PROFILE_ID]);
+
+  // Case 2: me.major is already set -> still detects & filters shell cleanly, but MUST NOT overwrite existing profile major
+  const existingMajorRun = await runCanvasSync('Finance');
+  assert.equal(existingMajorRun.res.status, 200);
+  assert.equal(existingMajorRun.body.ok, true);
+  assert.equal(existingMajorRun.body.syncedCourses, 1);
+  assert.equal(existingMajorRun.body.detectedMajor, 'Data Science for Business');
+
+  const stored2 = JSON.parse(existingMajorRun.backups.get(VALID_PROFILE_ID).payload);
+  assert.equal(stored2.canvasSnapshot.detectedMajor, 'Data Science for Business');
+  assert.equal(stored2.canvasSnapshot.courses.length, 1);
+  assert.equal(stored2.canvasSnapshot.courses[0].code, 'EXC3430');
+  assert.deepEqual([...existingMajorRun.commCourses.keys()], ['EXC3430']);
+
+  assert.equal(existingMajorRun.majorUpdates.length, 0, 'Must NOT overwrite me.major when already set');
 });

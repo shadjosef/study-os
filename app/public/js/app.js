@@ -98,6 +98,14 @@ window.StudyApp = (() => {
       return 50;
     }
   })();
+  let showAllMajorBanks = false;
+  let showNonBiDemoBanks = false;
+  let dbhHomeIndexStarted = false;
+  let cachedCommunityCourses = [];
+  let cachedCommunitySheets = [];
+  let cachedApprovedSets = [];
+  let communityCacheLoaded = false;
+  let communityCachePromise = null;
   let selectedRefFile = '';
   let selectedRefSemester = 'all';
   let selectedExamStyle = (() => {
@@ -3060,24 +3068,501 @@ window.StudyApp = (() => {
     return 'BI Oslo';
   }
 
+  const SCHOOL_DBH_INST_MAP = [
+    ['bi oslo', '8241', 'bi-oslo'],
+    ['handelshøyskolen bi', '8241', 'bi-oslo'],
+    ['bi norwegian', '8241', 'bi-oslo'],
+    ['bi', '8241', 'bi-oslo'],
+    ['ntnu', '1150', 'ntnu'],
+    ['uio', '1110', 'uio'],
+    ['universitetet i oslo', '1110', 'uio'],
+    ['uib', '1120', 'uib'],
+    ['universitetet i bergen', '1120', 'uib'],
+    ['uia', '1171', 'uia'],
+    ['universitetet i agder', '1171', 'uia'],
+    ['nhh', '1240', 'nhh'],
+    ['norges handelshøyskole', '1240', 'nhh'],
+    ['oslomet', '1175', 'oslomet'],
+    ['uit', '1130', 'uit'],
+  ];
+
+  const HOST_DBH_INST_MAP = [
+    ['canvas.bi.no', '8241'],
+    ['bi.instructure.com', '8241'],
+    ['ntnu.instructure.com', '1150'],
+    ['canvas.ntnu.no', '1150'],
+    ['uio.instructure.com', '1110'],
+    ['canvas.uio.no', '1110'],
+    ['mitt.uib.no', '1120'],
+    ['uib.instructure.com', '1120'],
+    ['uia.instructure.com', '1171'],
+    ['canvas.uia.no', '1171'],
+    ['nhh.instructure.com', '1240'],
+    ['canvas.nhh.no', '1240'],
+    ['oslomet.instructure.com', '1175'],
+    ['canvas.oslomet.no', '1175'],
+    ['uit.instructure.com', '1130'],
+    ['canvas.uit.no', '1130'],
+  ];
+
+  function isPublicProfileVal(val) {
+    const s = String(val || '').trim();
+    return Boolean(s && s.toLowerCase() !== 'prefer not to say');
+  }
+
+  function normCourseCodeSafe(raw) {
+    if (window.StudyMajorTracks?.normCode) {
+      return window.StudyMajorTracks.normCode(raw);
+    }
+    return String(raw || '').trim().toUpperCase().replace(/[\s-]+/g, '');
+  }
+
+  function isProgramShellCourseSafe(course) {
+    if (!course || typeof course !== 'object') return false;
+    if (window.StudyMajorTracks?.isProgramShellCourse) {
+      return Boolean(window.StudyMajorTracks.isProgramShellCourse(course));
+    }
+    const title = String(course.name || course.title || '').trim();
+    const code = String(course.code || '').trim();
+    if (/^(?:bachelor|master|msc|bsc|bba|mba|studieprogram|programrom|studentinformasjon|studieinformasjon|canvas\s*(?:guide|sandbox)|onboarding|bibliotek)\b/i.test(title)) {
+      return true;
+    }
+    if (!code && /\b(?:bachelor\s+(?:in|i)|master\s+(?:in|i)|degree\s+programme|studieprogram|programrom)\b/i.test(title)) {
+      return true;
+    }
+    return false;
+  }
+
+  function resolveDbhInstForSchool(schoolName = '', canvasOrigin = '') {
+    const sLow = String(schoolName || '').trim().toLowerCase();
+    if (sLow) {
+      for (const [needle, inst] of SCHOOL_DBH_INST_MAP) {
+        if (sLow === needle || (needle.length > 2 && sLow.includes(needle))) return inst;
+      }
+    }
+    if (canvasOrigin) {
+      try {
+        const host = new URL(safeCanvasOrigin(canvasOrigin)).hostname.toLowerCase();
+        for (const [h, inst] of HOST_DBH_INST_MAP) {
+          if (host === h) return inst;
+        }
+      } catch {}
+    }
+    return '';
+  }
+
+  function emnebaseUniSlugForInst(inst = '', schoolName = '') {
+    const code = String(inst || '').trim();
+    if (code) {
+      for (const [, iCode, slug] of SCHOOL_DBH_INST_MAP) {
+        if (iCode === code) return slug;
+      }
+    }
+    const sLow = String(schoolName || '').trim().toLowerCase();
+    if (sLow) {
+      for (const [needle, , slug] of SCHOOL_DBH_INST_MAP) {
+        if (sLow === needle || (needle.length > 2 && sLow.includes(needle))) return slug;
+      }
+    }
+    return '';
+  }
+
+  function getSyncFreshnessSafe(lastSeenAt, staleDays = 14) {
+    const ts = typeof lastSeenAt === 'number' ? lastSeenAt : Date.parse(String(lastSeenAt || ''));
+    if (window.StudyMajorTracks?.getSyncFreshness) {
+      return window.StudyMajorTracks.getSyncFreshness(Number.isFinite(ts) ? ts : lastSeenAt, staleDays);
+    }
+    if (!Number.isFinite(ts) || ts <= 0) {
+      return { stale: false, ageDays: null, label: '' };
+    }
+    const ageDays = Math.max(0, Math.floor((Date.now() - ts) / 86_400_000));
+    return {
+      stale: ageDays > staleDays,
+      ageDays,
+      label: ageDays === 0 ? 'Synced today' : `Synced ${ageDays}d ago`,
+    };
+  }
+
+  function dbhTierClass(entry) {
+    if (!entry) return 'tier-c';
+    const avg = entry.avg != null ? Number(entry.avg) : NaN;
+    if (Number.isFinite(avg)) {
+      if (avg >= 3.5) return 'tier-ab';
+      if (avg >= 2.5) return 'tier-c';
+      if (avg >= 1.5) return 'tier-de';
+      return 'tier-f';
+    }
+    const fail = Number(entry.failPct);
+    if (Number.isFinite(fail)) {
+      if (fail >= 25) return 'tier-f';
+      if (fail >= 12) return 'tier-de';
+    }
+    return 'tier-ab';
+  }
+
+  function renderDbhPillHtml(entry, modalOpts = {}) {
+    if (!entry) return '';
+    const tier = dbhTierClass(entry);
+    const avg = entry.avg != null ? Number(entry.avg) : NaN;
+    const fail = entry.failPct != null ? Number(entry.failPct) : NaN;
+    const failStr = Number.isFinite(fail)
+      ? (fail >= 10 ? `${Math.round(fail)}%` : `${fail.toFixed(1)}%`)
+      : '';
+    const text = Number.isFinite(avg)
+      ? `Snitt ${entry.grade || ''} (${avg.toFixed(2)})${failStr ? ` · Stryk ${failStr}` : ''}`.replace(/\s+/g, ' ').trim()
+      : `${entry.grade || 'B/IB'}${failStr ? ` · Stryk ${failStr}` : ''}`;
+    const totalTxt = Number(entry.total || 0) > 0
+      ? `${Number(entry.total).toLocaleString('en-US')} candidates · `
+      : '';
+    const tip = `HK-dir DBH official exam stats (${totalTxt}click for 5-year trend & anonymous cohort)`;
+    return `<button type="button" class="course-dbh-pill ${tier}" data-dbh-open="1" data-dbh-course-id="${esc(modalOpts.courseId || '')}" data-dbh-code="${esc(modalOpts.code || entry.code || '')}" data-dbh-inst="${esc(modalOpts.inst || entry.inst || '')}" data-dbh-name="${esc(modalOpts.name || entry.name || '')}" data-dbh-school="${esc(modalOpts.school || entry.school || '')}" title="${esc(tip)}">${esc(text)}</button>`;
+  }
+
+  function bindDbhPillClicks(container) {
+    if (!container) return;
+    container.querySelectorAll('[data-dbh-open]').forEach((btn) => {
+      if (btn.dataset.dbhBound === '1') return;
+      btn.dataset.dbhBound = '1';
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        window.StudyGradesMetrics?.openModalForCourse?.({
+          courseId: btn.dataset.dbhCourseId || '',
+          code: btn.dataset.dbhCode || '',
+          inst: btn.dataset.dbhInst || '',
+          name: btn.dataset.dbhName || '',
+          school: btn.dataset.dbhSchool || '',
+        });
+      });
+    });
+  }
+
+  function ensureHomeDbhReady() {
+    if (dbhHomeIndexStarted) return;
+    if (!window.StudyMajorTracks?.ensureDbhIndex) return;
+    dbhHomeIndexStarted = true;
+    window.StudyMajorTracks.ensureDbhIndex()
+      .then((ok) => {
+        if (!ok) return;
+        if (currentView === 'home') {
+          renderHome();
+          const commDir = document.getElementById('community-course-directory');
+          if (commDir && !commDir.hidden && communityCacheLoaded) {
+            renderCourseDirectory(commDir, { fromFilter: true });
+          }
+        }
+      })
+      .catch(() => {});
+  }
+
+  let communityCacheSeq = 0;
+
+  function fetchCommunityDirectoryData(force = false) {
+    if (!force && communityCacheLoaded) {
+      return Promise.resolve({
+        items: cachedCommunityCourses,
+        commSheets: cachedCommunitySheets,
+        approvedSets: cachedApprovedSets,
+      });
+    }
+    if (communityCachePromise && !force) return communityCachePromise;
+    const comm = window.StudyCommunity;
+    if (!comm?.approvedCourses) {
+      return Promise.resolve({ items: [], commSheets: [], approvedSets: [] });
+    }
+    const seq = ++communityCacheSeq;
+    let primaryOk = false;
+    const p = Promise.all([
+      comm.approvedCourses().then((arr) => { primaryOk = true; return arr; }).catch(() => []),
+      comm.listReferenceSheets?.().catch(() => []) || Promise.resolve([]),
+      comm.listApprovedContributions?.().catch(() => []) || Promise.resolve([]),
+    ])
+      .then(([items, commSheets, approvedSets]) => {
+        if (seq !== communityCacheSeq) {
+          return {
+            items: cachedCommunityCourses,
+            commSheets: cachedCommunitySheets,
+            approvedSets: cachedApprovedSets,
+          };
+        }
+        if (primaryOk) {
+          cachedCommunityCourses = Array.isArray(items) ? items : [];
+          communityCacheLoaded = true;
+        }
+        if (Array.isArray(commSheets) && commSheets.length) cachedCommunitySheets = commSheets;
+        else if (primaryOk && Array.isArray(commSheets)) cachedCommunitySheets = commSheets;
+        if (Array.isArray(approvedSets) && approvedSets.length) cachedApprovedSets = approvedSets;
+        else if (primaryOk && Array.isArray(approvedSets)) cachedApprovedSets = approvedSets;
+        if (communityCachePromise === p) communityCachePromise = null;
+        if (currentView === 'home') {
+          renderMajorRoadmap();
+        }
+        return {
+          items: cachedCommunityCourses,
+          commSheets: cachedCommunitySheets,
+          approvedSets: cachedApprovedSets,
+        };
+      })
+      .catch(() => {
+        if (communityCachePromise === p) communityCachePromise = null;
+        return {
+          items: cachedCommunityCourses,
+          commSheets: cachedCommunitySheets,
+          approvedSets: cachedApprovedSets,
+        };
+      });
+    communityCachePromise = p;
+    return p;
+  }
+
+  const MAJOR_CLEARED_KEY = 'study-os-major-cleared-v1';
+
   function getUserSchoolConfig() {
     const comm = window.StudyCommunity;
     const prof = comm?.getCurrentProfile?.() || null;
     const local = comm?.readLocalSchool?.() || { school: '', canvasOrigin: '' };
-    const snap = isStaticWeb ? loadWebState().canvasSnapshot : null;
-    const rawName = (prof?.school || '').trim() || (local.school || '').trim() || (snap?.school || '').trim();
+    const localMajor = (comm?.readLocalMajor?.() || '').trim();
+    const wsSnap = loadWebState().canvasSnapshot || null;
+    const snap = isStaticWeb ? wsSnap : null;
+    let clearedAt = '';
+    try { clearedAt = localStorage.getItem(MAJOR_CLEARED_KEY) || ''; } catch {}
+    const snapSyncedAt = String(wsSnap?.syncedAt || '');
+    const userClearedForSnap = Boolean(clearedAt && (!snapSyncedAt || clearedAt === snapSyncedAt));
+    const rawName = (prof?.school || '').trim() || (local.school || '').trim() || (userClearedForSnap ? '' : (snap?.school || '').trim());
     const rawOrigin = (prof?.canvasOrigin || '').trim() || (local.canvasOrigin || '').trim()
-      || (snap?.canvasOrigin || snap?.courses?.[0]?.url || '').trim();
-    if (comm?.schoolConfigFor) {
-      return comm.schoolConfigFor(rawName, rawOrigin);
+      || (userClearedForSnap ? '' : (snap?.canvasOrigin || snap?.courses?.[0]?.url || '').trim());
+    const detectedMajor = String(
+      wsSnap?.detectedMajor
+      || window.StudyMajorTracks?.detectMajorFromCourses?.(wsSnap?.courses || [])
+      || ''
+    ).trim();
+    const profMajor = (prof?.major || '').trim();
+    const major = profMajor || localMajor || (userClearedForSnap ? '' : detectedMajor) || '';
+    if (!profMajor && !localMajor && !userClearedForSnap && detectedMajor) {
+      comm?.saveLocalMajor?.(detectedMajor);
     }
-    return {
-      name: rawName,
-      short: rawName === 'BI Oslo' ? 'BI' : rawName,
-      canvasOrigin: rawOrigin,
-      timetableUrl: 'https://cloud.timeedit.net/',
-      timetableLabel: 'TimeEdit / TP',
+    const base = comm?.schoolConfigFor
+      ? comm.schoolConfigFor(rawName, rawOrigin)
+      : {
+          name: rawName,
+          short: rawName === 'BI Oslo' ? 'BI' : rawName,
+          canvasOrigin: rawOrigin,
+          timetableUrl: 'https://cloud.timeedit.net/',
+          timetableLabel: 'TimeEdit / TP',
+        };
+    return { ...base, major, detectedMajor };
+  }
+
+  function renderHeroMajorPillHtml(schoolCfg) {
+    const sch = isPublicProfileVal(schoolCfg?.name) ? schoolCfg.name : '';
+    const maj = isPublicProfileVal(schoolCfg?.major) ? schoolCfg.major : '';
+    let label = 'Select school & major';
+    if (sch && maj) label = `${sch} · ${maj}`;
+    else if (sch) label = `${sch} · Set major`;
+    else if (maj) label = maj;
+    const isSet = Boolean(sch && maj);
+    return `<button type="button" class="hero-major-pill${isSet ? ' is-set' : ''}" id="hero-major-pill" title="Choose your university and study program to personalize courses, grades & roadmap">
+      <span class="hero-major-pill-dot" aria-hidden="true"></span>
+      <span class="hero-major-pill-text">${esc(label)}</span>
+      <span class="hero-major-pill-caret" aria-hidden="true">▾</span>
+    </button>`;
+  }
+
+  function openMajorPickerDialog() {
+    let dlg = document.getElementById('major-picker-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'major-picker-dialog';
+      dlg.className = 'member-dialog major-picker-dialog';
+      dlg.addEventListener('click', (ev) => {
+        if (ev.target === dlg) dlg.close();
+      });
+      document.body.appendChild(dlg);
+    }
+
+    const comm = window.StudyCommunity;
+    const cfg = getUserSchoolConfig();
+    const curSchool = isPublicProfileVal(cfg.name) ? cfg.name : '';
+    const curMajor = isPublicProfileVal(cfg.major) ? cfg.major : '';
+    const schools = Array.isArray(comm?.SCHOOL_CATALOG) ? comm.SCHOOL_CATALOG : [];
+    const baseMajors = Array.isArray(comm?.MAJOR_CATALOG) ? comm.MAJOR_CATALOG : [];
+    const allTracks = Array.isArray(window.StudyMajorTracks?.MAJOR_TRACKS)
+      ? window.StudyMajorTracks.MAJOR_TRACKS
+      : [];
+
+    const majorList = [...baseMajors];
+    const majorLowerSet = new Set(majorList.map((m) => m.toLowerCase()));
+    for (const tr of allTracks) {
+      const m = String(tr?.major || '').trim();
+      if (m && !majorLowerSet.has(m.toLowerCase())) {
+        majorLowerSet.add(m.toLowerCase());
+        majorList.push(m);
+      }
+    }
+    if (curMajor && !majorLowerSet.has(curMajor.toLowerCase())) {
+      majorList.unshift(curMajor);
+    }
+
+    const schoolNames = schools.map((s) => s.name);
+    const hasCustomCurSchool = Boolean(curSchool && !schoolNames.some((n) => n.toLowerCase() === curSchool.toLowerCase()));
+
+    dlg.innerHTML = `
+      <form id="major-picker-form" class="major-picker-form">
+        <div class="major-picker-head">
+          <div>
+            <h3>School &amp; Study Program</h3>
+            <p class="muted">Tailor your Home courses, HK-dir grade stats, and upcoming semester roadmap.</p>
+          </div>
+          <button type="button" class="mini-tool-btn" id="mp-close-x" aria-label="Close">×</button>
+        </div>
+        <div class="major-picker-body">
+          <label class="field-label" for="mp-school">
+            <span>University / School</span>
+            <select id="mp-school" name="school">
+              <option value="">— Select university —</option>
+              ${hasCustomCurSchool ? `<option value="${esc(curSchool)}" selected>${esc(curSchool)}</option>` : ''}
+              ${schools.map((s) => `<option value="${esc(s.name)}" ${curSchool.toLowerCase() === s.name.toLowerCase() ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+            </select>
+          </label>
+          <div class="major-quick-wrap" id="mp-quick-wrap">
+            <div class="major-quick-label">Quick tracks</div>
+            <div class="major-quick-chips" id="mp-track-chips" role="group" aria-label="Quick study program tracks"></div>
+          </div>
+          <label class="field-label" for="mp-major">
+            <span>Major / Study Program</span>
+            <select id="mp-major" name="major">
+              <option value="">— Select major —</option>
+              ${majorList.map((m) => `<option value="${esc(m)}" ${curMajor.toLowerCase() === m.toLowerCase() ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+            </select>
+          </label>
+          ${cfg.detectedMajor ? `<p class="muted major-detected-hint">Detected from your Canvas courses: <b>${esc(cfg.detectedMajor)}</b></p>` : ''}
+        </div>
+        <div class="major-picker-foot">
+          <button type="button" class="ghost-btn" id="mp-clear-btn">Reset</button>
+          <div class="row-actions" style="gap:8px">
+            <button type="button" class="ghost-btn" id="mp-cancel-btn">Cancel</button>
+            <button type="submit" class="primary-btn" id="mp-save-btn">Save &amp; Apply</button>
+          </div>
+        </div>
+      </form>
+    `;
+
+    const form = dlg.querySelector('#major-picker-form');
+    const schoolSel = dlg.querySelector('#mp-school');
+    const majorSel = dlg.querySelector('#mp-major');
+    const chipsBox = dlg.querySelector('#mp-track-chips');
+    const quickWrap = dlg.querySelector('#mp-quick-wrap');
+
+    comm?.bindTypeaheadSelect?.(schoolSel);
+    comm?.bindTypeaheadSelect?.(majorSel);
+
+    const FALLBACK_BI_CHIPS = [
+      { school: 'BI Oslo', major: 'Data Science for Business', label: 'Data Science for Business' },
+      { school: 'BI Oslo', major: 'BBA (Business Administration)', label: 'BBA (Business Administration)' },
+      { school: 'BI Oslo', major: 'Økonomi og administrasjon (ØkAd)', label: 'Økonomi og administrasjon (ØkAd)' },
+    ];
+
+    const renderQuickChips = () => {
+      const selSchool = (schoolSel.value || '').trim();
+      const selMajor = (majorSel.value || '').trim().toLowerCase();
+      let matching = [];
+      if (allTracks.length) {
+        if (selSchool) {
+          const sLow = selSchool.toLowerCase();
+          matching = allTracks.filter((tr) => {
+            const ts = String(tr.school || '').toLowerCase();
+            return ts === sLow || (sLow === 'bi oslo' && tr.inst === '8241');
+          });
+        } else {
+          matching = allTracks.slice(0, 8);
+        }
+      } else if (!selSchool || selSchool.toLowerCase() === 'bi oslo') {
+        matching = FALLBACK_BI_CHIPS;
+      }
+
+      if (!matching.length) {
+        quickWrap.hidden = true;
+        chipsBox.innerHTML = '';
+        return;
+      }
+      quickWrap.hidden = false;
+      chipsBox.innerHTML = matching.map((tr) => {
+        const chipMajor = tr.major || tr.label || '';
+        const chipSchool = tr.school || selSchool || '';
+        const chipLabel = selSchool ? (tr.label || chipMajor) : `${chipSchool} · ${tr.label || chipMajor}`;
+        const active = chipMajor.toLowerCase() === selMajor
+          && (!selSchool || chipSchool.toLowerCase() === selSchool.toLowerCase());
+        return `<button type="button" class="major-quick-chip${active ? ' active' : ''}" data-mp-chip-school="${esc(chipSchool)}" data-mp-chip-major="${esc(chipMajor)}" aria-pressed="${active ? 'true' : 'false'}">${esc(chipLabel)}</button>`;
+      }).join('');
+
+      chipsBox.querySelectorAll('[data-mp-chip-major]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetSchool = btn.dataset.mpChipSchool || '';
+          const targetMajor = btn.dataset.mpChipMajor || '';
+          if (targetSchool) {
+            const opt = [...schoolSel.options].find((o) => o.value.toLowerCase() === targetSchool.toLowerCase());
+            if (opt) schoolSel.value = opt.value;
+          }
+          if (targetMajor) {
+            let opt = [...majorSel.options].find((o) => o.value.toLowerCase() === targetMajor.toLowerCase());
+            if (!opt) {
+              opt = document.createElement('option');
+              opt.value = targetMajor;
+              opt.textContent = targetMajor;
+              majorSel.appendChild(opt);
+            }
+            majorSel.value = opt.value;
+          }
+          renderQuickChips();
+        });
+      });
     };
+
+    schoolSel.addEventListener('change', renderQuickChips);
+    majorSel.addEventListener('change', renderQuickChips);
+    renderQuickChips();
+
+    const applyChoice = async (nextSchool, nextMajor) => {
+      const saveBtn = dlg.querySelector('#mp-save-btn');
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        const matchedPreset = schools.find((s) => s.name.toLowerCase() === nextSchool.toLowerCase());
+        const nextOrigin = matchedPreset
+          ? matchedPreset.canvasOrigin
+          : (nextSchool && nextSchool.toLowerCase() === curSchool.toLowerCase() ? (cfg.canvasOrigin || '') : '');
+        showAllMajorBanks = false;
+        showNonBiDemoBanks = false;
+        try {
+          if (!nextSchool && !nextMajor) {
+            const snapAt = String(loadWebState().canvasSnapshot?.syncedAt || 'manual');
+            localStorage.setItem(MAJOR_CLEARED_KEY, snapAt);
+          } else {
+            localStorage.removeItem(MAJOR_CLEARED_KEY);
+          }
+        } catch {}
+        if (comm?.updateProfileSchool) {
+          await comm.updateProfileSchool(nextSchool, nextOrigin, nextMajor);
+        } else {
+          comm?.saveLocalSchool?.(nextSchool, nextOrigin);
+          comm?.saveLocalMajor?.(nextMajor);
+          onSchoolChanged();
+        }
+        dlg.close();
+        const summary = [nextSchool, nextMajor].filter(Boolean).join(' · ');
+        toast(summary ? `Updated: ${summary}` : 'School & major reset');
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    };
+
+    dlg.querySelector('#mp-close-x')?.addEventListener('click', () => dlg.close());
+    dlg.querySelector('#mp-cancel-btn')?.addEventListener('click', () => dlg.close());
+    dlg.querySelector('#mp-clear-btn')?.addEventListener('click', () => applyChoice('', ''));
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      applyChoice((schoolSel.value || '').trim(), (majorSel.value || '').trim());
+    });
+
+    if (!dlg.open) dlg.showModal();
   }
 
   function getSyncedSchoolInfo() {
@@ -3479,10 +3964,29 @@ window.StudyApp = (() => {
     `;
   }
 
+  function formatShortTrackHeading(track) {
+    if (!track) return 'Courses';
+    const raw = String(track.label || track.major || '').trim();
+    if (/data\s*science/i.test(raw)) return 'Your Data Science Subjects';
+    if (/\bbba\b/i.test(raw)) return 'Your BBA Subjects';
+    if (/økad|økonomi og administrasjon/i.test(raw)) return 'Your ØkAd Subjects';
+    if (raw.length <= 24) return `Your ${raw} Subjects`;
+    return `Your ${raw.slice(0, 22).trim()}… Subjects`;
+  }
+
+  let majorRoadmapCollapsed = false;
+
   function renderHome() {
     ensureExamCountdownTicker();
+    ensureHomeDbhReady();
     syncSettingsRows();
     window.StudyRunner?.syncGlobalResumeUi?.();
+    const schoolCfg = getUserSchoolConfig();
+    const activeTrack = window.StudyMajorTracks?.getMajorTrack?.(
+      isPublicProfileVal(schoolCfg.name) ? schoolCfg.name : '',
+      isPublicProfileVal(schoolCfg.major) ? schoolCfg.major : ''
+    ) || null;
+    const heroMajorPillHtml = renderHeroMajorPillHtml(schoolCfg);
     document.getElementById('home-metrics-strip').hidden = isStaticWeb && !boot.analytics.totalAttempts;
     const fvtBar = document.getElementById('first-visit-tour-bar');
     if (fvtBar) {
@@ -3603,6 +4107,7 @@ window.StudyApp = (() => {
               ${coursePill}
               ${homeBlockDifficulty(pMeta.dlpfc.tier)}
               ${primary.location ? `<span class="badge">${esc(primary.location)}</span>` : ''}
+              ${heroMajorPillHtml}
             </div>
             <h1 class="hero-title" data-sched-topic-for="${esc(primary.eventId)}" style="margin:6px 0 4px">${esc(title)}</h1>
             <div class="hero-queue-sub">
@@ -3742,7 +4247,10 @@ window.StudyApp = (() => {
       heroEl.innerHTML = `
         <div class="hero-top">
           <div style="flex:1;min-width:240px">
-            ${nextExamChip}
+            <div class="hero-meta-chips">
+              ${nextExamChip}
+              ${heroMajorPillHtml}
+            </div>
             <span class="eyebrow">Study-OS · Free BI Oslo &amp; Norway Canvas Workspace</span>
             <h1 class="hero-title">Study by subject</h1>
             <p class="muted" style="margin:0">${activeCatalog.length} active subjects · ${questionCount.toLocaleString('en-US')} practice questions · ${(boot.references || []).length} formula sheets · WISEflow mocks &amp; Canvas sync</p>
@@ -3805,7 +4313,8 @@ window.StudyApp = (() => {
       heroEl.innerHTML = `
         ${focusBarHtml}
         <div class="hero-top">
-          <div>
+          <div style="min-width:0;max-width:100%">
+            <div class="hero-meta-chips">${heroMajorPillHtml}</div>
             <span class="eyebrow">Ready to Practice</span>
             <h1 class="hero-title">Pick a course below, launch an Interleaved Run, or sync Google Calendar</h1>
             <p class="muted">Choose a subject or let Study-OS build a practice session from your question bank.</p>
@@ -3830,6 +4339,10 @@ window.StudyApp = (() => {
 
     heroEl.querySelectorAll('[data-focus-mode]').forEach((btn) => {
       btn.addEventListener('click', () => setSessionFocusMode(btn.dataset.focusMode));
+    });
+    document.getElementById('hero-major-pill')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      openMajorPickerDialog();
     });
 
     // 3. Global Metrics Strip
@@ -3870,7 +4383,7 @@ window.StudyApp = (() => {
     renderCanvasBridgeStrip();
 
     // 3C. Synced Personal Canvas Courses (UiA, NHH, UiO, NTNU, extra electives, etc.)
-    renderSyncedCoursesSection();
+    const syncedMeta = renderSyncedCoursesSection();
 
     // 4. Difficulty / DLPFC Picker + Duration Picker + Semester Filter + Courses Grid
     const diffWord = homeDifficultyLabels[Number(homeDifficulty)] || '';
@@ -3923,10 +4436,82 @@ window.StudyApp = (() => {
       }
     }
 
-    const visibleCourses =
-      selectedSemester === 'all' ? boot.catalog : boot.catalog.filter((c) => c.semester === selectedSemester);
+    const trackCatalogIds = Array.isArray(activeTrack?.catalogCourseIds) ? activeTrack.catalogCourseIds : null;
+    const isNonBiTrack = Boolean(activeTrack && trackCatalogIds && trackCatalogIds.length === 0);
+    const isBiSubsetTrack = Boolean(
+      activeTrack
+      && trackCatalogIds
+      && trackCatalogIds.length > 0
+      && trackCatalogIds.length < (boot.catalog || []).length
+    );
+    const isBiFullTrack = Boolean(
+      activeTrack
+      && trackCatalogIds
+      && trackCatalogIds.length >= (boot.catalog || []).length
+    );
 
+    let visibleCourses =
+      selectedSemester === 'all' ? boot.catalog : boot.catalog.filter((c) => c.semester === selectedSemester);
+    if (isBiSubsetTrack && !showAllMajorBanks) {
+      const idSet = new Set(trackCatalogIds);
+      visibleCourses = visibleCourses.filter((c) => idSet.has(c.courseId));
+    }
+
+    const headingEl = document.getElementById('home-courses-heading-title');
+    const headingRow = headingEl?.closest('.home-courses-heading');
+    const headingParent = headingEl?.parentElement;
+    let headingExtra = document.getElementById('home-courses-heading-extra');
+    if (!headingExtra && headingParent) {
+      headingParent.classList.add('home-courses-heading-left');
+      headingExtra = document.createElement('span');
+      headingExtra.id = 'home-courses-heading-extra';
+      headingExtra.className = 'home-courses-heading-extra';
+      headingParent.appendChild(headingExtra);
+    }
+    const controlsEl = headingRow?.querySelector('.home-course-controls') || null;
     const grid = document.getElementById('courses-grid');
+
+    if (isNonBiTrack) {
+      if (headingEl) headingEl.textContent = 'BI Oslo Built-in Practice Banks (Demo)';
+      if (headingExtra) {
+        headingExtra.innerHTML = `<button type="button" class="major-filter-link" id="btn-toggle-demo-banks">${showNonBiDemoBanks ? 'Hide demo banks ▴' : `Show ${(boot.catalog || []).length} demo banks ▾`}</button>`;
+        headingExtra.querySelector('#btn-toggle-demo-banks')?.addEventListener('click', () => {
+          showNonBiDemoBanks = !showNonBiDemoBanks;
+          renderHome();
+        });
+      }
+      grid.hidden = !showNonBiDemoBanks;
+      if (controlsEl) controlsEl.hidden = !showNonBiDemoBanks;
+      headingRow?.classList.toggle('is-collapsed-demo', !showNonBiDemoBanks);
+    } else {
+      grid.hidden = false;
+      if (controlsEl) controlsEl.hidden = false;
+      headingRow?.classList.remove('is-collapsed-demo');
+      if (isBiSubsetTrack) {
+        if (headingEl) headingEl.textContent = formatShortTrackHeading(activeTrack);
+        if (headingExtra) {
+          const toggleLabel = showAllMajorBanks
+            ? `Show only ${activeTrack.label || 'my track'} (${trackCatalogIds.length})`
+            : `Show all ${(boot.catalog || []).length} banks`;
+          headingExtra.innerHTML = `<button type="button" class="major-filter-link" id="btn-toggle-all-banks">${esc(toggleLabel)}</button>`;
+          headingExtra.querySelector('#btn-toggle-all-banks')?.addEventListener('click', () => {
+            showAllMajorBanks = !showAllMajorBanks;
+            renderHome();
+          });
+        }
+      } else if (isBiFullTrack) {
+        if (headingEl) headingEl.textContent = formatShortTrackHeading(activeTrack);
+        if (headingExtra) headingExtra.innerHTML = '';
+      } else {
+        if (headingEl) {
+          headingEl.textContent = syncedMeta.count > 0
+            ? (syncedMeta.isBiOrigin ? 'Core Practice Courses' : 'Practice Banks & Exam Prep')
+            : 'Courses';
+        }
+        if (headingExtra) headingExtra.innerHTML = '';
+      }
+    }
+
     grid.innerHTML = visibleCourses
       .map((c) => {
         const fullCp = a.courseProgress?.[c.courseId] || { total: c.questionCount, done: 0, revisit: 0, in_progress: 0, dueFsrs: 0 };
@@ -3950,6 +4535,20 @@ window.StudyApp = (() => {
           : '';
         const noItemsInDiff = homeDifficulty !== 'all' && cp.total === 0;
         const provMixHtml = '';
+        const dbhEntry = window.StudyMajorTracks?.getDbhEntry?.(
+          c.code,
+          '8241',
+          c.courseId === 'math-2588' ? 'EBA1180' : ''
+        ) || null;
+        const dbhPillHtml = dbhEntry
+          ? renderDbhPillHtml(dbhEntry, {
+              courseId: c.courseId,
+              code: c.code,
+              inst: '8241',
+              name: c.title,
+              school: 'BI Oslo',
+            })
+          : '';
 
         const maint = getCourseMaintenance(c.courseId);
         const maintLocked = Boolean(maint && !canBypassCourseMaintenance());
@@ -3965,6 +4564,7 @@ window.StudyApp = (() => {
               </div>
               <h3 class="course-card-title"><button type="button" class="course-card-title-btn" data-open-course="${esc(c.courseId)}">${esc(c.title)}</button></h3>
               <p class="muted course-maintenance-note">${esc(maint.shortNote)}</p>
+              ${dbhPillHtml ? `<div class="course-dbh-row">${dbhPillHtml}</div>` : ''}
             </div>
             <div class="course-actions">
               <button type="button" class="ghost-btn" disabled aria-disabled="true">${esc(maint.badge)}</button>
@@ -3987,6 +4587,7 @@ window.StudyApp = (() => {
             <div class="course-stats-row">
               <span><b>${cp.done}</b>/${cp.total} ${diffWord ? `${diffWord.toLowerCase()} ` : ''}done</span>
               <span>· <b>${cp.revisit}</b> revisit</span>
+              ${dbhPillHtml}
             </div>
             ${provMixHtml}
           </div>
@@ -3999,6 +4600,8 @@ window.StudyApp = (() => {
         </article>`;
       })
       .join('');
+
+    bindDbhPillClicks(grid);
 
     grid.querySelectorAll('[data-smart-course]').forEach((b) => {
       b.addEventListener('click', async () => {
@@ -4038,18 +4641,19 @@ window.StudyApp = (() => {
       });
     });
 
+    // 4B. Pre-Semester & Upcoming Major Roadmap + Collaborative Cache Auto-Pull
+    renderMajorRoadmap(schoolCfg, activeTrack);
+
     window.StudySets?.render?.();
   }
 
   function renderSyncedCoursesSection() {
     const section = document.getElementById('synced-courses-section');
-    const headingEl = document.getElementById('home-courses-heading-title');
-    if (!section) return;
+    if (!section) return { count: 0, isBiOrigin: false };
     if (!isStaticWeb) {
       section.hidden = true;
       section.innerHTML = '';
-      if (headingEl) headingEl.textContent = 'Courses';
-      return;
+      return { count: 0, isBiOrigin: false };
     }
     const snap = loadWebState().canvasSnapshot;
     const rawCourses = Array.isArray(snap?.courses) ? snap.courses : [];
@@ -4057,15 +4661,17 @@ window.StudyApp = (() => {
       (boot.catalog || []).map((c) => String(c.canvasId || c.courseId?.split('-').pop() || '')).filter(Boolean)
     );
     const catalogCodes = new Set(
-      (boot.catalog || []).map((c) => String(c.code || '').toUpperCase().replace(/[\s-]+/g, '')).filter(Boolean)
+      (boot.catalog || []).map((c) => normCourseCodeSafe(c.code)).filter(Boolean)
     );
     const schoolInfo = getSyncedSchoolInfo();
     const isBiOrigin = schoolInfo.origin === 'https://canvas.bi.no' || schoolInfo.origin === 'https://bi.instructure.com';
+    const schoolInst = resolveDbhInstForSchool(schoolInfo.school, schoolInfo.origin);
 
     const syncedExtra = rawCourses.filter((c) => {
       if (!c || !c.name) return false;
+      if (isProgramShellCourseSafe(c)) return false;
       const cid = String(c.id || '');
-      const normCode = String(c.code || '').toUpperCase().replace(/[\s-]+/g, '');
+      const normCode = normCourseCodeSafe(c.code);
       if (isBiOrigin && cid && catalogCanvasIds.has(cid)) return false;
       if (normCode && catalogCodes.has(normCode)) return false;
       return true;
@@ -4074,12 +4680,7 @@ window.StudyApp = (() => {
     if (!syncedExtra.length) {
       section.hidden = true;
       section.innerHTML = '';
-      if (headingEl) headingEl.textContent = 'Courses';
-      return;
-    }
-
-    if (headingEl) {
-      headingEl.textContent = isBiOrigin ? 'Core Practice Courses' : 'Practice Banks & Exam Prep';
+      return { count: 0, isBiOrigin };
     }
 
     const nowMs = Date.now();
@@ -4121,6 +4722,16 @@ window.StudyApp = (() => {
           const latestSet = mySets[0] || null;
           const accent = related?.color || '#0f766e';
           const codeLabel = c.code || (schoolInfo.shortSchool ? `${schoolInfo.shortSchool} Course` : 'Canvas Course');
+          const courseInst = resolveDbhInstForSchool(schoolInfo.school, courseOrigin) || schoolInst;
+          const dbhEntry = c.code ? (window.StudyMajorTracks?.getDbhEntry?.(c.code, courseInst) || null) : null;
+          const dbhPillHtml = dbhEntry
+            ? renderDbhPillHtml(dbhEntry, {
+                code: c.code || dbhEntry.code,
+                inst: dbhEntry.inst || courseInst,
+                name: c.name || dbhEntry.name,
+                school: schoolInfo.school || dbhEntry.school,
+              })
+            : '';
 
           return `<article class="course-card synced-course-card" style="--course-accent:${esc(accent)}">
             <div>
@@ -4134,6 +4745,7 @@ window.StudyApp = (() => {
                 </div>
               </div>
               <h3 class="course-card-title" style="cursor:default">${esc(c.name)}</h3>
+              ${dbhPillHtml ? `<div class="course-dbh-row">${dbhPillHtml}</div>` : ''}
               ${nextDue
                 ? `<p class="synced-course-deadlines">Next: <strong>${esc(nextDue.name)}</strong> · ${esc(fmtShortDate(nextDue.dueAt))}</p>`
                 : `<p class="synced-course-deadlines">Synced from ${esc(schoolInfo.school || 'Canvas')} · ${topics.length ? `${topics.length} module${topics.length === 1 ? '' : 's'}` : 'Ready for custom study sets'}</p>`}
@@ -4162,6 +4774,8 @@ window.StudyApp = (() => {
         }).join('')}
       </div>
     `;
+
+    bindDbhPillClicks(section);
 
     section.querySelector('#btn-synced-manage')?.addEventListener('click', () => openBiSyncHub());
     section.querySelectorAll('[data-synced-launch-set]').forEach((btn) => {
@@ -4208,6 +4822,329 @@ window.StudyApp = (() => {
             ...upcomingNames.map((u) => `Upcoming deadline: ${u}`),
           ],
         });
+      });
+    });
+
+    return { count: syncedExtra.length, isBiOrigin };
+  }
+
+  function renderMajorRoadmap(schoolCfgArg = null, activeTrackArg = undefined) {
+    const section = document.getElementById('major-roadmap-section');
+    if (!section) return;
+
+    const schoolCfg = schoolCfgArg || getUserSchoolConfig();
+    const activeTrack = activeTrackArg !== undefined
+      ? activeTrackArg
+      : (window.StudyMajorTracks?.getMajorTrack?.(
+          isPublicProfileVal(schoolCfg.name) ? schoolCfg.name : '',
+          isPublicProfileVal(schoolCfg.major) ? schoolCfg.major : ''
+        ) || null);
+
+    const ws = loadWebState();
+    const portalCoursesRaw = Array.isArray(ws.portalSnapshot?.courses) ? ws.portalSnapshot.courses : [];
+    const canvasCoursesRaw = Array.isArray(ws.canvasSnapshot?.courses) ? ws.canvasSnapshot.courses : [];
+
+    const catalogIdSet = new Set((boot.catalog || []).map((c) => c.courseId).filter(Boolean));
+    const catalogCodeSet = new Set((boot.catalog || []).map((c) => normCourseCodeSafe(c.code)).filter(Boolean));
+    const canvasCodeSet = new Set(
+      canvasCoursesRaw
+        .filter((c) => c && !isProgramShellCourseSafe(c))
+        .map((c) => normCourseCodeSafe(c.code))
+        .filter(Boolean)
+    );
+
+    const portalByCode = new Map();
+    for (const pc of portalCoursesRaw) {
+      if (!pc || isProgramShellCourseSafe(pc)) continue;
+      const nc = normCourseCodeSafe(pc.code || pc.name);
+      if (nc && !portalByCode.has(nc)) portalByCode.set(nc, pc);
+    }
+
+    const trackInst = activeTrack?.inst || resolveDbhInstForSchool(activeTrack?.school || schoolCfg.name || '', schoolCfg.canvasOrigin || '');
+    const trackSchool = activeTrack?.school || (isPublicProfileVal(schoolCfg.name) ? schoolCfg.name : '') || 'BI Oslo';
+    const isBiBuiltInTrack = Boolean(activeTrack && Array.isArray(activeTrack.catalogCourseIds) && activeTrack.catalogCourseIds.length > 0);
+
+    const seenCodes = new Set();
+    const currentItems = [];
+    const futureItems = [];
+    const portalExtraItems = [];
+
+    if (activeTrack) {
+      for (const item of activeTrack.current || []) {
+        if (!item || (!item.code && !item.title)) continue;
+        const nc = normCourseCodeSafe(item.code || item.dbhCode);
+        if (isBiBuiltInTrack) {
+          if (item.catalogId && catalogIdSet.has(item.catalogId)) continue;
+          if (nc && catalogCodeSet.has(nc)) continue;
+        }
+        if (nc && seenCodes.has(nc)) continue;
+        if (nc) seenCodes.add(nc);
+        currentItems.push({
+          code: item.code || item.dbhCode || '',
+          dbhCode: item.dbhCode || '',
+          title: item.title || item.code || '',
+          termHint: item.termHint || 'Current',
+          inst: trackInst,
+          school: trackSchool,
+          portalMatch: (nc && portalByCode.get(nc)) || null,
+        });
+      }
+      for (const item of activeTrack.future || []) {
+        if (!item || (!item.code && !item.title)) continue;
+        const nc = normCourseCodeSafe(item.code || item.dbhCode);
+        if (nc && seenCodes.has(nc)) continue;
+        if (nc) seenCodes.add(nc);
+        futureItems.push({
+          code: item.code || item.dbhCode || '',
+          dbhCode: item.dbhCode || '',
+          title: item.title || item.code || '',
+          termHint: item.termHint || 'Upcoming',
+          inst: trackInst,
+          school: trackSchool,
+          portalMatch: (nc && portalByCode.get(nc)) || null,
+        });
+      }
+    }
+
+    for (const pc of portalCoursesRaw) {
+      if (!pc || isProgramShellCourseSafe(pc)) continue;
+      const nc = normCourseCodeSafe(pc.code || pc.name);
+      if (!nc) continue;
+      if (catalogCodeSet.has(nc) || canvasCodeSet.has(nc) || seenCodes.has(nc)) continue;
+      seenCodes.add(nc);
+      portalExtraItems.push({
+        code: String(pc.code || pc.name || '').trim(),
+        dbhCode: '',
+        title: String(pc.name || pc.code || '').trim(),
+        termHint: String(pc.semester || pc.term || 'Portal').trim(),
+        inst: trackInst || '8241',
+        school: trackSchool || 'BI Oslo',
+        portalMatch: pc,
+      });
+    }
+
+    if (!currentItems.length && !futureItems.length && !portalExtraItems.length) {
+      section.hidden = true;
+      section.innerHTML = '';
+      return;
+    }
+
+    // Lazily populate community cache if not yet loaded (shares promise with renderCourseDirectory)
+    if (!communityCacheLoaded && !communityCachePromise) {
+      fetchCommunityDirectoryData(false);
+    }
+
+    // Index live community courses, reference sheets & approved practice sets
+    const commByInstCode = new Map();
+    const commByCode = new Map();
+    for (const c of cachedCommunityCourses || []) {
+      if (!c || isProgramShellCourseSafe(c)) continue;
+      const nc = normCourseCodeSafe(c.code);
+      if (!nc) continue;
+      const cOrigin = c.canvasOrigin ? safeCanvasOrigin(c.canvasOrigin) : '';
+      const cSchool = (typeof c.school === 'string' && c.school.trim())
+        ? c.school.trim()
+        : (cOrigin ? schoolLabelForCanvasOrigin(cOrigin) : '');
+      const cInst = resolveDbhInstForSchool(cSchool, cOrigin);
+      if (cInst && !commByInstCode.has(`${cInst}:${nc}`)) {
+        commByInstCode.set(`${cInst}:${nc}`, { ...c, _inst: cInst, _origin: cOrigin, _school: cSchool });
+      }
+      if (!commByCode.has(nc)) {
+        commByCode.set(nc, { ...c, _inst: cInst, _origin: cOrigin, _school: cSchool });
+      }
+    }
+
+    const sheetByCode = new Map();
+    for (const sh of cachedCommunitySheets || []) {
+      const nc = normCourseCodeSafe(sh.code);
+      if (nc && !sheetByCode.has(nc)) sheetByCode.set(nc, sh);
+      if (sh.courseKey) sheetByCode.set(String(sh.courseKey).toUpperCase(), sh);
+    }
+
+    const approvedByCode = new Map();
+    for (const s of cachedApprovedSets || []) {
+      const nc = normCourseCodeSafe(s.code);
+      if (!nc) continue;
+      if (!approvedByCode.has(nc)) approvedByCode.set(nc, []);
+      approvedByCode.get(nc).push(s);
+    }
+
+    const renderTile = (item) => {
+      const nc = normCourseCodeSafe(item.code);
+      const dbhNc = item.dbhCode ? normCourseCodeSafe(item.dbhCode) : '';
+      const comm = (item.inst && nc && commByInstCode.get(`${item.inst}:${nc}`))
+        || (item.inst && dbhNc && commByInstCode.get(`${item.inst}:${dbhNc}`))
+        || (() => {
+          const fallback = (nc && commByCode.get(nc)) || (dbhNc && commByCode.get(dbhNc)) || null;
+          if (!fallback) return null;
+          if (item.inst && fallback._inst && fallback._inst !== item.inst) return null;
+          return fallback;
+        })();
+
+      const matchedSheet = (nc && sheetByCode.get(nc)) || (dbhNc && sheetByCode.get(dbhNc)) || null;
+      const matchedApproved = (nc && approvedByCode.get(nc)) || (dbhNc && approvedByCode.get(dbhNc)) || [];
+      const mySets = window.StudySets?.getSetsForCourse?.(item.code || '', item.title || '') || [];
+
+      const dbhEntry = window.StudyMajorTracks?.getDbhEntry?.(item.code, item.inst, item.dbhCode || '') || null;
+      const modalCode = dbhEntry?.code || item.dbhCode || item.code;
+      const dbhPillHtml = dbhEntry
+        ? renderDbhPillHtml(dbhEntry, {
+            code: modalCode,
+            inst: dbhEntry.inst || item.inst,
+            name: item.title || dbhEntry.name,
+            school: item.school || dbhEntry.school,
+          })
+        : '';
+
+      let syncBlockHtml = '';
+      if (comm) {
+        const contrib = Number(comm.contributorCount || 1);
+        const topicCount = Array.isArray(comm.topics) ? comm.topics.length : 0;
+        const fresh = getSyncFreshnessSafe(comm.lastSeenAt, 14);
+        syncBlockHtml = `<div class="roadmap-sync-status is-synced">✓ Community synced (${contrib} student${contrib === 1 ? '' : 's'}${topicCount ? ` · ${topicCount} module${topicCount === 1 ? '' : 's'}` : ''})</div>`;
+        if (fresh.stale || topicCount === 0) {
+          const staleText = fresh.stale && fresh.ageDays != null
+            ? `Synced ${fresh.ageDays}d ago · Refresh via Canvas ↻`
+            : '0 modules synced · Refresh via Canvas ↻';
+          syncBlockHtml += `<button type="button" class="stale-sync-chip" data-roadmap-refresh="${esc(item.code)}">${esc(staleText)}</button>`;
+        }
+      } else {
+        syncBlockHtml = `<button type="button" class="stale-sync-chip is-seed" data-roadmap-refresh="${esc(item.code)}">Not synced yet · Be first via Canvas ↻</button>`;
+      }
+
+      let canvasHref = '';
+      let canvasLinkLabel = 'Canvas ↗';
+      if (comm && /^[1-9][0-9]{0,19}$/.test(String(comm.canvasId || '')) && comm._origin) {
+        canvasHref = `${comm._origin}/courses/${comm.canvasId}`;
+      } else if (item.portalMatch?.canvasUrl) {
+        canvasHref = safePortalLink(item.portalMatch.canvasUrl);
+      } else if (item.portalMatch?.portalExamUrl) {
+        canvasHref = safePortalLink(item.portalMatch.portalExamUrl);
+        canvasLinkLabel = 'Past Exams ↗';
+      }
+
+      const actionsHtml = [
+        matchedSheet
+          ? `<button type="button" class="ghost-btn roadmap-act-btn" data-roadmap-sheet="${esc(matchedSheet.courseKey)}">${matchedSheet.status === 'verified' ? '★ Ref Sheet' : 'Ref Sheet'}</button>`
+          : '',
+        mySets.length
+          ? `<button type="button" class="primary-btn roadmap-act-btn" data-roadmap-local-set="${esc(mySets[0].id)}">Practice (${mySets[0].questions.length} Qs)</button>`
+          : matchedApproved.length
+          ? `<button type="button" class="primary-btn roadmap-act-btn" data-roadmap-approved="${esc(matchedApproved[0].id)}">Practice (${Number(matchedApproved[0].questionCount || 0)} Qs)</button>`
+          : '',
+        `<button type="button" class="ghost-btn roadmap-act-btn" data-dbh-open="1" data-dbh-code="${esc(modalCode)}" data-dbh-inst="${esc(dbhEntry?.inst || item.inst)}" data-dbh-name="${esc(item.title)}" data-dbh-school="${esc(item.school)}">Grades</button>`,
+        canvasHref
+          ? `<a class="ghost-btn roadmap-act-btn" href="${esc(canvasHref)}" target="_blank" rel="noopener">${canvasLinkLabel}</a>`
+          : '',
+      ].filter(Boolean).join('');
+
+      return `<article class="roadmap-tile">
+        <div class="roadmap-tile-top">
+          <div class="roadmap-tile-badges">
+            <span class="course-code-pill">${esc(item.code)}</span>
+            ${item.termHint ? `<span class="roadmap-term-chip">${esc(item.termHint)}</span>` : ''}
+          </div>
+          <h3 class="roadmap-tile-title">${esc(item.title)}</h3>
+          ${dbhPillHtml ? `<div class="course-dbh-row">${dbhPillHtml}</div>` : ''}
+          <div class="roadmap-sync-wrap">${syncBlockHtml}</div>
+        </div>
+        <div class="roadmap-tile-actions">${actionsHtml}</div>
+      </article>`;
+    };
+
+    const groupsHtml = [];
+    const showGroupLabels = [currentItems.length > 0, futureItems.length > 0, portalExtraItems.length > 0].filter(Boolean).length > 1
+      || (!isBiBuiltInTrack && Boolean(activeTrack));
+
+    if (currentItems.length) {
+      groupsHtml.push(`
+        <div class="roadmap-group">
+          ${showGroupLabels ? `<div class="roadmap-group-label">${isBiBuiltInTrack ? 'Additional Current Subjects' : 'Current Semester Subjects'} (${currentItems.length})</div>` : ''}
+          <div class="roadmap-grid">${currentItems.map(renderTile).join('')}</div>
+        </div>`);
+    }
+    if (futureItems.length) {
+      groupsHtml.push(`
+        <div class="roadmap-group">
+          ${showGroupLabels ? `<div class="roadmap-group-label">Upcoming Semester Subjects (${futureItems.length})</div>` : ''}
+          <div class="roadmap-grid">${futureItems.map(renderTile).join('')}</div>
+        </div>`);
+    }
+    if (portalExtraItems.length) {
+      groupsHtml.push(`
+        <div class="roadmap-group">
+          ${showGroupLabels ? `<div class="roadmap-group-label">From Your Student Portal (${portalExtraItems.length})</div>` : ''}
+          <div class="roadmap-grid">${portalExtraItems.map(renderTile).join('')}</div>
+        </div>`);
+    }
+
+    const headerTitle = activeTrack
+      ? `${activeTrack.school} · ${activeTrack.label} — Current & Upcoming Subjects`
+      : `${trackSchool} — Upcoming & Portal Courses`;
+    const uniSlug = emnebaseUniSlugForInst(trackInst, trackSchool);
+    const emnebaseHref = `./emnebase.html${uniSlug ? `?uni=${encodeURIComponent(uniSlug)}` : ''}`;
+
+    section.hidden = false;
+    section.innerHTML = `
+      <details class="panel major-roadmap-card" id="major-roadmap-details" ${majorRoadmapCollapsed ? '' : 'open'}>
+        <summary class="major-roadmap-summary">
+          <div class="major-roadmap-summary-left">
+            <span class="major-roadmap-chevron" aria-hidden="true">▾</span>
+            <strong class="major-roadmap-title">${esc(headerTitle)}</strong>
+            <span class="badge">Pre-synced from Community &amp; HK-dir DBH</span>
+          </div>
+          <div class="major-roadmap-summary-right">
+            <a class="ghost-btn roadmap-emnebase-link" href="${esc(emnebaseHref)}" id="btn-roadmap-emnebase">Compare in Emnebase ↗</a>
+          </div>
+        </summary>
+        <div class="major-roadmap-body">
+          ${groupsHtml.join('')}
+        </div>
+      </details>
+    `;
+
+    const detailsEl = section.querySelector('#major-roadmap-details');
+    detailsEl?.addEventListener('toggle', () => {
+      majorRoadmapCollapsed = !detailsEl.open;
+    });
+    section.querySelector('#btn-roadmap-emnebase')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+    });
+
+    bindDbhPillClicks(section);
+
+    section.querySelectorAll('[data-roadmap-refresh]').forEach((btn) => {
+      btn.addEventListener('click', () => openBiSyncHub());
+    });
+    section.querySelectorAll('[data-roadmap-sheet]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        navigate('references', { refDoc: `comm:${btn.dataset.roadmapSheet}` });
+      });
+    });
+    section.querySelectorAll('[data-roadmap-local-set]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const set = (window.StudySets?.list?.() || []).find((s) => s.id === btn.dataset.roadmapLocalSet);
+        if (set) window.StudySets?.launchSet?.(set);
+      });
+    });
+    section.querySelectorAll('[data-roadmap-approved]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const found = (cachedApprovedSets || []).find((s) => s.id === btn.dataset.roadmapApproved);
+        if (!found || !window.StudySets?.launchSet) return;
+        const setPayload = {
+          id: found.id,
+          title: found.title,
+          courseCode: found.code,
+          courseTitle: found.courseTitle,
+          school: found.school,
+          modelLabel: 'Community Verified',
+          questions: found.questions,
+        };
+        let toLaunch = setPayload;
+        try {
+          if (window.StudySets?.save) toLaunch = window.StudySets.save(setPayload, { sync: false });
+        } catch {}
+        window.StudySets.launchSet(toLaunch);
       });
     });
   }
@@ -11224,11 +12161,7 @@ window.StudyApp = (() => {
 
   async function renderCourseDirectory(targetRoot = null, opts = {}) {
     try {
-      const [items, commSheets, approvedSets] = await Promise.all([
-        window.StudyCommunity.approvedCourses(),
-        window.StudyCommunity.listReferenceSheets?.().catch(() => []) || Promise.resolve([]),
-        window.StudyCommunity.listApprovedContributions?.().catch(() => []) || Promise.resolve([]),
-      ]);
+      const { items, commSheets, approvedSets } = await fetchCommunityDirectoryData(!opts?.fromFilter);
       const sheetByCode = new Map();
       for (const sh of commSheets || []) {
         const nc = (sh.code || '').toUpperCase().replace(/[^A-Z0-9ÆØÅ]/g, '');
@@ -11258,6 +12191,7 @@ window.StudyApp = (() => {
         const hasCanvas = /^[1-9][0-9]{0,19}$/.test(course.canvasId || '');
         const hasEd = /^[1-9][0-9]{0,19}$/.test(course.edCourseId || '');
         if (!hasCanvas && !hasEd) return false;
+        if (isProgramShellCourseSafe(course)) return false;
         if (isFillerTitle(course.title, course.code)) return false;
         const origin = course.canvasOrigin ? safeCanvasOrigin(course.canvasOrigin) : '';
         const isBi = origin === 'https://canvas.bi.no' || origin === 'https://bi.instructure.com';
@@ -11336,6 +12270,25 @@ window.StudyApp = (() => {
           const schoolName = (typeof course.school === 'string' && course.school.trim())
             ? course.school.trim()
             : (origin ? schoolLabelForCanvasOrigin(origin) : '');
+          const courseInst = resolveDbhInstForSchool(schoolName, origin);
+          const dbhEntry = course.code ? (window.StudyMajorTracks?.getDbhEntry?.(course.code, courseInst) || null) : null;
+          const dbhPillHtml = dbhEntry
+            ? renderDbhPillHtml(dbhEntry, {
+                code: course.code || dbhEntry.code,
+                inst: dbhEntry.inst || courseInst,
+                name: course.title || dbhEntry.name,
+                school: schoolName || dbhEntry.school,
+              })
+            : '';
+          const lastSeenMs = typeof course.lastSeenAt === 'number'
+            ? course.lastSeenAt
+            : Date.parse(String(course.lastSeenAt || ''));
+          const fresh = Number.isFinite(lastSeenMs) && lastSeenMs > 0
+            ? getSyncFreshnessSafe(lastSeenMs, 14)
+            : null;
+          const staleChipHtml = fresh?.stale && fresh.ageDays != null
+            ? `<button type="button" class="stale-sync-chip" data-comm-resync="${idx}" title="Syllabus last synced ${Number(fresh.ageDays)} days ago — refresh via Canvas">Synced ${Number(fresh.ageDays)}d ago · Refresh ↻</button>`
+            : '';
           const topicsHtml = topics.length
             ? `<div class="community-course-topics">${topics.slice(0, 5).map(t => `<span class="topic-mini-chip">${esc(t)}</span>`).join('')}${topics.length > 5 ? `<span class="topic-mini-chip">+${topics.length - 5}</span>` : ''}</div>`
             : '';
@@ -11389,6 +12342,7 @@ window.StudyApp = (() => {
                 ${/^[1-9][0-9]{0,19}$/.test(course.edCourseId || '') ? ` · <a target="_blank" rel="noopener" href="https://${edHost}/courses/${course.edCourseId}">Ed ↗</a>` : ''}
                 ${officialExamUrl ? ` · <a target="_blank" rel="noopener" href="${esc(officialExamUrl)}">Past Exams ↗</a>` : ''}
               </p>
+              ${(dbhPillHtml || staleChipHtml) ? `<div class="course-dbh-row">${dbhPillHtml}${staleChipHtml}</div>` : ''}
               ${provChipsHtml ? `<div class="community-course-topics" style="margin-bottom:5px">${provChipsHtml}</div>` : ''}
               ${topicsHtml}
             </div>
@@ -11402,10 +12356,15 @@ window.StudyApp = (() => {
         }).join('');
       }
 
+      bindDbhPillClicks(grid);
+      grid.querySelectorAll('[data-comm-resync]').forEach((btn) => {
+        btn.addEventListener('click', () => openBiSyncHub());
+      });
+
       root.querySelectorAll('[data-comm-school]').forEach((btn) => {
         btn.addEventListener('click', () => {
           commDirSchoolFilter = btn.dataset.commSchool || 'all';
-          renderCourseDirectory(targetRoot, opts);
+          renderCourseDirectory(targetRoot, { ...opts, fromFilter: true });
         });
       });
       const searchEl = root.querySelector('[data-comm-search]');
@@ -11416,7 +12375,7 @@ window.StudyApp = (() => {
           clearTimeout(dirTimer);
           dirTimer = setTimeout(() => {
             const selPos = searchEl.selectionStart;
-            renderCourseDirectory(targetRoot, opts).then(() => {
+            renderCourseDirectory(targetRoot, { ...opts, fromFilter: true }).then(() => {
               const nextInp = root.querySelector('[data-comm-search]');
               if (nextInp) {
                 nextInp.focus({ preventScroll: true });
@@ -11428,14 +12387,15 @@ window.StudyApp = (() => {
       }
       grid.querySelectorAll('[data-comm-launch-set]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          window.StudySets?.launchSet?.(btn.dataset.commLaunchSet);
+          const set = (window.StudySets?.list?.() || []).find((s) => s.id === btn.dataset.commLaunchSet);
+          if (set) window.StudySets?.launchSet?.(set);
         });
       });
       grid.querySelectorAll('[data-comm-launch-approved]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const found = (approvedSets || []).find((s) => s.id === btn.dataset.commLaunchApproved);
-          if (!found || !window.StudySets?.save) return;
-          const saved = window.StudySets.save({
+          if (!found || !window.StudySets?.launchSet) return;
+          const setPayload = {
             id: found.id,
             title: found.title,
             courseCode: found.code,
@@ -11443,8 +12403,12 @@ window.StudyApp = (() => {
             school: found.school,
             modelLabel: 'Community Verified',
             questions: found.questions,
-          }, { sync: false });
-          window.StudySets.launchSet(saved.id);
+          };
+          let toLaunch = setPayload;
+          try {
+            if (window.StudySets?.save) toLaunch = window.StudySets.save(setPayload, { sync: false });
+          } catch {}
+          window.StudySets.launchSet(toLaunch);
         });
       });
       grid.querySelectorAll('[data-comm-open-sheet]').forEach((btn) => {
@@ -13758,6 +14722,7 @@ window.StudyApp = (() => {
       }
       const snap = loadWebState().canvasSnapshot;
       for (const c of snap?.courses || []) {
+        if (isProgramShellCourseSafe(c)) continue;
         const code = String(c.code || '').trim() || String(c.name || '').slice(0, 18);
         if (!code || seen.has(code)) continue;
         seen.add(code);

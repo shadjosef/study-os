@@ -6,6 +6,7 @@ Uses official Norwegian public higher education statistics from HK-dir DBH
 
 from __future__ import annotations
 
+import hashlib
 from html import escape
 import json
 from pathlib import Path
@@ -27,13 +28,41 @@ EMNEBASE_FAQS: list[tuple[str, str]] = [
     ),
     (
         "Hvordan finner jeg billigste pensumbok (eller gratis bibliotekutgave)?",
-        "Klikk «Pensum & priser» på et hvilket som helst emne for å sjekke gratis utlån/e-bok hos universitetsbiblioteket ditt på Oria.no, gratis digital utgave på Nasjonalbiblioteket (NB.no API), brukte bøker på Bookis og Finn.no, samt nypris hos Akademika og Adlibris.",
+        "Klikk «Pensum» på et hvilket som helst emne for å sjekke gratis utlån/e-bok hos universitetsbiblioteket ditt på Oria.no, gratis digital utgave på Nasjonalbiblioteket (NB.no API), brukte bøker på Bookis og Finn.no, samt nypris hos Akademika og Adlibris.",
     ),
     (
         "Kan jeg øve på eksamensoppgaver for emnene her?",
         "Ja. Emner merket «Study-OS Øvingsbank» (som EXC 3430 / BØK 3430, EXC 3420 / SØK 3420, EBA 1180/1181, EXC 3460 og EBA 3400) åpner direkte i interaktive oppgaver og tidsstyrte WISEflow-prøveeksamener. For andre emner kan du koble til Canvas med ett klikk og lage et eget oppgavesett og formelark på sekunder.",
     ),
 ]
+
+_GRADE_BAR_COLORS = ("#10b981", "#14b8a6", "#3b82f6", "#f59e0b", "#f97316", "#ef4444")
+
+
+def _asset_version_hash(path: Path) -> str:
+    """Return 8-char SHA-256 cache-busting hash if `path` exists, else empty string."""
+    if not path.is_file():
+        return ""
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()[:8]
+    except Exception:
+        return ""
+
+
+def _safe_app_url(raw: Any) -> str:
+    s = str(raw or "").strip()
+    if s.startswith("./") or (s.startswith("/") and not s.startswith(("//", "/\\"))) or s.startswith("https://"):
+        return s
+    return "./?view=course"
+
+
+def _grade_css_class(grade: str) -> str:
+    g = str(grade or "").strip().upper()
+    if g in ("A", "B", "C", "D", "E", "F"):
+        return f"grade-{g.lower()}"
+    if g in ("BESTÅTT", "PASS", "B/IB"):
+        return "grade-pass"
+    return "grade-fail"
 
 
 def load_emnebase_data(repo_root: Path) -> dict[str, Any] | None:
@@ -69,7 +98,7 @@ def render_course_dbh_card_html(course_id: str, emnebase: dict[str, Any] | None)
         for idx, cnt in enumerate(dist):
             pct = round((cnt / tot) * 100)
             h = max(2, round((cnt / mx) * 34))
-            bg = "#dc2626" if idx == 5 else "var(--accent)"
+            bg = _GRADE_BAR_COLORS[idx]
             cols.append(
                 f'<div style="display:flex;flex-direction:column;align-items:center;gap:3px;width:22px" title="{labels[idx]}: {cnt} ({pct}%)">'
                 f'<span style="font-size:10px;color:var(--muted)">{pct}%</span>'
@@ -88,14 +117,14 @@ def render_course_dbh_card_html(course_id: str, emnebase: dict[str, Any] | None)
 
     years = "–".join(str(y) for y in (emnebase.get("years") or ["2023", "2025"])[:: max(1, len(emnebase.get("years") or ["2023", "2025"]) - 1)])
     fail_pct = float(c.get("failPct") or 0)
-    fail_color = "#b91c1c" if fail_pct >= 15 else "inherit"
+    fail_style = "color:var(--bad, var(--ink));font-weight:700" if fail_pct >= 15 else "color:inherit;font-weight:700"
     return f"""    <section class="panel seo-card" style="margin-bottom:16px">
         <span class="eyebrow">Official Grade Statistics · HK-dir DBH ({escape(years)})</span>
         <div class="dbh-inline-card" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;margin-top:4px">
           <div style="flex:1 1 280px">
             <h2 style="margin:0 0 6px">{escape(str(c["code"]))} Grade Distribution &amp; Fail Rate</h2>
             <p class="muted" style="margin:0 0 8px;font-size:14px">
-              Across <strong>{int(c.get("total") or 0):,}</strong> graded candidates ({escape(years)}), average grade is <strong>{escape(str(c.get("grade")))}</strong>{f' ({float(c["avg"]):.2f} / 5.0)' if c.get("avg") is not None else ''} with a <strong style="color:{fail_color}">{fail_pct:.1f}% fail rate (stryk)</strong>{also_note}.
+              Across <strong>{int(c.get("total") or 0):,}</strong> graded candidates ({escape(years)}), average grade is <strong>{escape(str(c.get("grade")))}</strong>{f' ({float(c["avg"]):.2f} / 5.0)' if c.get("avg") is not None else ''} with a <strong style="{fail_style}">{fail_pct:.1f}% fail rate (stryk)</strong>{also_note}.
             </p>
             <div class="seo-cta-row" style="margin:0">
               <a class="ghost-btn" href="../emnebase.html?q={escape(str(c['code']), quote=True)}&amp;report=1">Log exam grade (anon) &amp; 5-yr trend →</a>
@@ -120,9 +149,18 @@ def generate_emnebase_page(
     """Generate `emnebase.html` and `emnebase.md` in `out_dir`. Returns `(url, prio, freq)` for sitemap."""
     courses = (emnebase or {}).get("courses") or []
     insts = (emnebase or {}).get("institutions") or []
-    years = (emnebase or {}).get("years") or ["2023", "2024", "2025"]
+    years = (emnebase or {}).get("years") or ["2021", "2022", "2023", "2024", "2025"]
     total_courses = len(courses)
+    total_courses_fmt = f"{total_courses:,}".replace(",", "\u00a0")
     total_unis = len(insts) or 8
+    year_span_cnt = len(years) or 5
+    year_start = str(years[0])
+    year_end = str(years[-1])
+
+    eb_css_v = _asset_version_hash(out_dir / "emnebase.css")
+    eb_css_href = f"./emnebase.css?v={eb_css_v}" if eb_css_v else "./emnebase.css"
+    eb_js_v = _asset_version_hash(out_dir / "js" / "emnebase.js")
+    eb_js_src = f"./js/emnebase.js?v={eb_js_v}" if eb_js_v else "./js/emnebase.js"
 
     # Build clean SSR top-12 preview rows inside initial HTML so search engines index real stats immediately
     ssr_preview = "".join(
@@ -133,11 +171,11 @@ def generate_emnebase_page(
         f'<p class="eb-sub">{escape(str(c.get("credits") or 7.5))} stp · {escape(str(c.get("scale") or "A-F"))}</p>'
         f'</div>'
         f'<div class="eb-stats"><div class="eb-grade-summary">'
-        f'<span class="eb-grade-letter">{escape(str(c["grade"]))}</span>'
-        f'<span class="eb-fail-pct">Stryk {float(c.get("failPct") or 0):.1f}%</span>'
+        f'<span class="eb-grade-letter eb-grade-badge {_grade_css_class(str(c.get("grade") or ""))}">{escape(str(c["grade"]))}</span>'
+        f'<span class="eb-fail-pct{" is-high" if float(c.get("failPct") or 0) >= 15 else ""}">Stryk {float(c.get("failPct") or 0):.1f}%</span>'
         f'<span class="eb-cand-cnt">{int(c.get("total") or 0)} kand.</span>'
         f'</div></div>'
-        f'<div class="eb-actions"><a class="ghost-btn" href="{escape(str(c["practice"]["appUrl"] if c.get("practice") else "./?view=course"), quote=True)}" rel="nofollow">Åpne i Study-OS →</a></div>'
+        f'<div class="eb-actions"><a class="ghost-btn" href="{escape(_safe_app_url(c["practice"]["appUrl"]) if c.get("practice") else "./?view=course", quote=True)}" rel="nofollow">Åpne i Study-OS →</a></div>'
         f'</article>\n'
         for c in courses[:12]
     )
@@ -161,7 +199,7 @@ def generate_emnebase_page(
             },
             {
                 "@type": "Dataset",
-                "name": "Norsk Emnebase & Karakterstatistikk (HK-dir DBH 2023–2025)",
+                "name": f"Norsk Emnebase & Karakterstatistikk (HK-dir DBH {year_start}–{year_end})",
                 "description": "Offisiell karakterfordeling (A–F og bestått/ikke bestått) og strykprosent hentet fra Direktoratet for høyere utdanning og kompetanse (HK-dir DBH Tabell 308 & 208) under NLOD.",
                 "license": "https://data.norge.no/nlod/no/2.0",
                 "creator": {"@type": "Organization", "name": "HK-dir (DBH) / Study-OS"},
@@ -174,7 +212,7 @@ def generate_emnebase_page(
                 ],
             },
         ],
-    }, ensure_ascii=False)
+    }, ensure_ascii=False).replace("</", "<\\/")
 
     page_url = f"{base}/emnebase.html"
     md_url = f"{base}/emnebase.md"
@@ -199,7 +237,7 @@ def generate_emnebase_page(
   <meta name="twitter:image" content="{escape(base, quote=True)}/og-image.png">
   <link rel="icon" type="image/png" href="./pwa/favicon-48.png">
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
-  <link rel="stylesheet" href="./emnebase.css">
+  <link rel="stylesheet" href="{escape(eb_css_href, quote=True)}">
   {seo_theme_script}
   <script type="application/ld+json">{json_ld}</script>
 </head>
@@ -220,25 +258,46 @@ def generate_emnebase_page(
 
     <main id="main-content" tabindex="-1">
       <article class="panel seo-hero" style="margin-bottom:16px">
-        <span class="eyebrow">Offisiell HK-dir DBH-data ({escape(years[0])}–{escape(years[-1])}) · {total_unis} norske universiteter</span>
+        <span class="eyebrow">Offisiell HK-dir DBH-data ({escape(year_start)}–{escape(year_end)}) · {total_unis} norske universiteter</span>
         <h1>Emnebase, karakterstatistikk og pensum</h1>
         <p class="seo-lead" style="margin:6px 0 0">
-          Sammenlign offisielle karakterfordelinger (A–F), 5-års utvikling og strykprosent på tvers av <strong>{total_courses:,} emner</strong> fra BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT — legg inn egen eksamenskarakter 100% anonymt, finn gratis bibliotek/NB.no eller laveste bokpris, og øv gratis til eksamen.
+          Sammenlign offisielle karakterfordelinger (A–F), 5-års utvikling og strykprosent på tvers av <strong>{escape(total_courses_fmt)} emner</strong> fra BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT — sammenlign emner side-om-side, legg inn egen eksamenskarakter 100% anonymt, finn gratis bibliotek/NB.no eller laveste bokpris, og øv gratis til eksamen.
         </p>
+        <div class="eb-hero-kpis" aria-label="Nøkkeltall for Study-OS Emnebase">
+          <span class="eb-hero-kpi"><strong>{escape(total_courses_fmt)} emner</strong></span>
+          <span class="eb-hero-kpi"><strong>{total_unis} universiteter</strong></span>
+          <span class="eb-hero-kpi"><strong>{year_span_cnt} år ({escape(year_start)}–{escape(year_end)})</strong></span>
+          <span class="eb-hero-kpi is-accent"><strong>Gratis øving &amp; pensumsøk</strong></span>
+        </div>
       </article>
 
       <section class="panel seo-card eb-controls" aria-label="Søk og filtrer emner">
         <div class="eb-search-row">
-          <input type="search" id="eb-search" class="eb-search-input" aria-label="Søk etter emnekode, emnenavn eller bok" placeholder="Søk emnekode eller navn (f.eks. EXC 3430, EXPH0300, BE-111, TDT4110)…">
+          <div class="eb-search-wrap">
+            <svg class="eb-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="search" id="eb-search" class="eb-search-input" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="eb-autocomplete" aria-autocomplete="list" aria-label="Søk etter emnekode, emnenavn eller bok" placeholder="Søk emnekode, emnenavn eller bok (trykk / for å søke)…">
+            <button type="button" id="eb-search-clear" class="eb-search-clear" aria-label="Tøm søk" hidden>&times;</button>
+            <div id="eb-autocomplete" class="eb-autocomplete" role="listbox" aria-label="Hurtigforslag" hidden></div>
+          </div>
+          <select id="eb-scale" class="eb-select eb-select-scale" aria-label="Filtrer på karakterskala">
+            <option value="all">Alle skalaer</option>
+            <option value="A-F">A–F</option>
+            <option value="B/IB">Bestått / IB</option>
+          </select>
           <select id="eb-sort" class="eb-select" aria-label="Sorter emner">
-            <option value="popular">Mest populære (kandidater)</option>
+            <option value="popular">Mest populære</option>
             <option value="practice_first">Study-OS øving først</option>
             <option value="fail_desc">Høyest strykprosent</option>
-            <option value="hardest">Lavest karaktersnitt</option>
-            <option value="easiest">Høyest karaktersnitt</option>
+            <option value="hardest">Lavest snitt</option>
+            <option value="easiest">Høyest snitt</option>
+            <option value="most_rated">Flest studentvurderinger</option>
+            <option value="alpha">Alfabetisk A–Å</option>
           </select>
+          <button type="button" id="eb-share-link" class="ghost-btn eb-share-btn" title="Kopier lenke til gjeldende filter og søk">Kopier lenke</button>
         </div>
         <div class="eb-pills" id="eb-uni-pills" role="group" aria-label="Filtrer på universitet"></div>
+        <div class="eb-pills eb-major-pills" id="eb-major-pills" role="group" aria-label="Filtrer på fagområde"></div>
+        <div id="eb-summary-strip" class="eb-summary-strip" aria-live="polite"></div>
         <div class="eb-meta-row">
           <span id="eb-match-count">Laster {total_courses} emner fra offisiell HK-dir DBH-statistikk…</span>
           <span>Kilde: <a href="https://dbh.hkdir.no/" target="_blank" rel="noopener">HK-dir DBH (NLOD) ↗</a></span>
@@ -257,6 +316,8 @@ def generate_emnebase_page(
         <div class="seo-faq">
 {faq_html}        </div>
       </section>
+
+      <aside id="eb-compare-bar" class="eb-compare-bar" hidden aria-label="Sammenlign emner"></aside>
     </main>
 
     <footer class="seo-foot">
@@ -274,7 +335,7 @@ def generate_emnebase_page(
       </nav>
     </footer>
   </div>
-  <script src="./js/emnebase.js" defer></script>
+  <script src="{escape(eb_js_src, quote=True)}" defer></script>
 </body>
 </html>
 """
@@ -292,12 +353,12 @@ def generate_emnebase_page(
 - **Markdown mirror:** {md_url}
 - **Language:** nb-NO
 - **Updated:** {today_iso}
-- **Data source:** HK-dir DBH (Tabell 308 Karakterer & Tabell 208 Emner, NLOD) · {years[0]}–{years[-1]}
+- **Data source:** HK-dir DBH (Tabell 308 Karakterer & Tabell 208 Emner, NLOD) · {year_start}–{year_end}
 - **Coverage:** {total_courses} courses across {total_unis} Norwegian universities (BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet, UiT)
 
 > **Kort oppsummert:** Søk i offisielle karakterfordelinger (A–F), strykprosent og lovlig pensumsøk (Oria universitetsbibliotek, NB.no, Bookis, Finn.no, Akademika, Adlibris) for norske universiteter og høyskoler — koblet direkte til gratis eksamensøving på Study-OS.
 
-## Utvalgte emner (HK-dir DBH {years[0]}–{years[-1]})
+## Utvalgte emner (HK-dir DBH {year_start}–{year_end})
 
 | Lærested | Emnekode | Emnenavn | Snitt | Stryk % | Kandidater |
 | --- | --- | --- | --- | --- | --- |

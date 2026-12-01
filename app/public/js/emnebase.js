@@ -7,14 +7,57 @@
   const MY_GRADES_KEY = 'studyos-my-logged-grades-v1';
   const API_BASE = (document.documentElement.dataset.communityApi || 'https://shadjosef-study-os.shadjosef-study-os.workers.dev').replace(/\/+$/, '');
 
+  const GRADE_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const GRADE_COLORS = {
+    A: '#10b981',
+    B: '#14b8a6',
+    C: '#3b82f6',
+    D: '#f59e0b',
+    E: '#f97316',
+    F: '#ef4444',
+    PASS: '#10b981',
+    FAIL: '#ef4444',
+  };
+  const COMPARE_COLORS = ['#10b981', '#3b82f6', '#8b5cf6'];
+  const MAX_COMPARE = 3;
+
+  const MAJORS = [
+    { id: 'all', label: 'Alle fagområder' },
+    { id: 'econ', label: 'Økonomi & Finans' },
+    { id: 'tech', label: 'IT, Data & AI' },
+    { id: 'math', label: 'Matte & Statistikk' },
+    { id: 'mgmt', label: 'Ledelse & Markedsføring' },
+    { id: 'law', label: 'Juss & Rett' },
+    { id: 'health', label: 'Helse & Sykepleie' },
+    { id: 'psych', label: 'Psykologi & Ped' },
+    { id: 'eng', label: 'Ingeniør & Realfag' },
+    { id: 'exphil', label: 'Ex.phil & Ex.fac' },
+    { id: 'soc', label: 'Samfunn, Språk & Kultur' },
+  ];
+  const VALID_MAJORS = new Set(MAJORS.map((m) => m.id));
+  const VALID_SORTS = new Set(['popular', 'practice_first', 'fail_desc', 'hardest', 'easiest', 'most_rated', 'alpha']);
+  const VALID_SCALES = new Set(['all', 'A-F', 'B/IB']);
+  const VALID_TABS = new Set(['stats', 'live', 'pensum']);
+
   let payload = null;
   let instByCode = new Map();
+  let courseById = new Map();
   let liveSummary = {};
   let selectedUni = 'all';
+  let selectedMajor = 'all';
+  let scaleFilter = 'all';
   let sortBy = 'popular';
   let practiceOnly = false;
   let query = '';
   let shownLimit = PAGE_SIZE;
+  let compareIds = [];
+  let activeDetailCourseId = '';
+  let activeDetailTab = '';
+  let acActiveIndex = -1;
+  let acCurrentMatches = [];
+  let toastTimer = null;
+  let detailOpenSeq = 0;
+  let nbFetchSeq = 0;
 
   const esc = (s) => String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -24,6 +67,176 @@
     .replace(/'/g, '&#39;');
 
   const normCode = (raw) => String(raw || '').trim().toUpperCase().replace(/[\s-]+/g, '');
+
+  const fmtInt = (n) => Number(n || 0).toLocaleString('nb-NO');
+
+  function gradeCssClass(grade) {
+    const g = String(grade || '').trim().toUpperCase();
+    if (g === 'A' || g === 'B' || g === 'C' || g === 'D' || g === 'E' || g === 'F') {
+      return `grade-${g.toLowerCase()}`;
+    }
+    if (g === 'BESTÅTT' || g === 'PASS' || g === 'B/IB') return 'grade-pass';
+    return 'grade-fail';
+  }
+
+  function gradeColor(grade) {
+    const g = String(grade || '').trim().toUpperCase();
+    if (GRADE_COLORS[g]) return GRADE_COLORS[g];
+    if (g === 'BESTÅTT' || g === 'B/IB') return GRADE_COLORS.PASS;
+    return GRADE_COLORS.FAIL;
+  }
+
+  function letterFromAvg(avg) {
+    if (avg == null || !Number.isFinite(Number(avg))) return 'B/IB';
+    const v = Number(avg);
+    if (v >= 4.5) return 'A';
+    if (v >= 3.5) return 'B';
+    if (v >= 2.5) return 'C';
+    if (v >= 1.5) return 'D';
+    if (v >= 0.5) return 'E';
+    return 'F';
+  }
+
+  function classifyMajor(c) {
+    const code = String(c?.code || '').trim().toUpperCase();
+    const name = String(c?.name || '').toLowerCase();
+    const dept = String(c?.dept || '').toLowerCase();
+
+    if (/^(EXPH|EXFAC)/.test(code) || /\b(ex\.?\s*phil|ex\.?\s*fac|examen\s+philosophicum|examen\s+facultatum)\b/.test(name)) {
+      return 'exphil';
+    }
+    if (/^(TMA|MAT|STK|STAT|MA-|EBA118)/.test(code)) {
+      return 'math';
+    }
+    if (/^MET\d/.test(code) && /(matemat|statist|økonometri|dataanalyse|kalkulus)/.test(name)) {
+      return 'math';
+    }
+    if (/\b(matematikk|mathematics|kalkulus|calculus|statistikk|statistics|økonometri|econometrics|lineær algebra|linear algebra|sannsynlighet|diskret matematikk|metode og statist)\b/.test(name)
+      || /(matematiske fag|matematisk institutt|matematikk og statistikk)/.test(dept)) {
+      return 'math';
+    }
+    if (/^(JUR|JUS|EMS|KRIM|RETT)/.test(code)
+      || /(juss?|juridisk|rettsvitenskap|rettslære|skatterett|skatte- og avgiftsrett|avtalerett|forvaltningsrett|strafferett|selskapsrett|arbeidsrett|personaljus|forretningsjus|markedsrett|eiendomsjus|eiendomsmegl|eøs-rett|statsrett|erstatningsrett|obligasjonsrett|familierett|kriminologi|\blaw\b|legal)/.test(name)) {
+      return 'law';
+    }
+    if (/^(TDT|INF|IKT|DAT|DAVE|DAFE|EBA34|DIG|IS-|BAN|IT\d|IN\d{4})/.test(code)
+      || /(programmering|programming|python|\bjava\b|javascript|algoritm|databas|kunstig intelligens|artificial intelligence|maskinlæring|machine learning|data science|datasikkerhet|cybersikkerhet|informasjonssikkerhet|operativsystem|webutvikling|programvare|software|excel programming|dataanalyse|informasjonsteknologi|informatikk|systemutvikling|interaksjonsdesign|digitalisering)/.test(name)
+      || /(informatikk|datateknologi|informasjonsteknologi|informasjonssystemer|data science|informasjons- og kommunikasjonsteknologi|informasjonssikkerhet)/.test(dept)) {
+      return 'tech';
+    }
+    if (/^(SYK|SYP|SYT|MED|MFEL|HEL|FAR|ERN|SPL|VERN|FYSIO|ODONT)/.test(code)
+      || /(sykepleie|medisin|medisinsk|anatomi|fysiologi|farmakologi|patologi|klinisk|ernæring|folkehelse|vernepleie|ergoterapi|fysioterapi|rehabilitering|biomedisin|epidemiologi|pasient|omsorg|nursing|medicine|\bhealth\b|odontologi|helsefag|helsevitenskap)/.test(name)
+      || /(medisin|sykepleie|helse|biomedisin|klinisk institutt|vernepleie|rehabilitering|ernæring|sirkulasjon)/.test(dept)) {
+      return 'health';
+    }
+    if (/^(PSY|PSYK|PED|SPED|GLU|BLU|MGLU|PPU|UV\d)/.test(code)
+      || /(psykologi|psychology|pedagogikk|pedagogy|lærer|didaktikk|undervisning|barnehage|spesialpedagogikk|utviklingspsykologi|sosialpsykologi|kognitiv|atferdsvitenskap|atferdsanalyse|nevropsykologi)/.test(name)
+      || /(psykologi|psykologisk|pedagogikk|lærerutdanning|grunnskole|barnehagelærer|yrkesfaglærer|spesialpedagogikk|atferdsvitenskap)/.test(dept)) {
+      return 'psych';
+    }
+    if (/^(TFY|FYS|FY\d|KJM|KJ\d|TTK|TEP|TKT|TMT|TFE|TPK|BYGG|MASK|MEK|GEO|AST|BIO|ING|ENE)/.test(code)
+      || /(fysikk|physics|kjemi|chemistry|biologi|biology|ingeniør|engineering|mekanikk|termodynamikk|elektronikk|kybernetikk|automasjon|energi|konstruksjon|materialteknologi|geologi|geovitenskap|astrofysikk|bioteknologi|elkraft|arkitektur|miljøteknikk|prosess|elektroteknikk)/.test(name)
+      || /(fysikk|kjemi|kjemisk|biologi|biovitenskap|ingeniør|bygg|energi|maskin|elektron|kybernetikk|materialteknologi|konstruksjonsteknikk|elkraft|geovitenskap|astrofysikk|teknologi og realfag|automasjon|industriell teknologi|bioteknologi|arkitektur)/.test(dept)) {
+      return 'eng';
+    }
+    if (/^(ORG|MRK|STR|ENT|MAN|LED|BST|MKT|EXC346|EXC350|EXC360)/.test(code)
+      || /(ledelse|leadership|management|markedsføring|marketing|strategi|strategy|organisasjon|organization|entreprenørskap|entrepreneurship|innovasjon|innovation|salg|merkevare|branding|hr-ledelse|forretningsutvikling|prosjektledelse|logistikk|supply chain|forbruker|kunderelasjon|people analytics|people insights)/.test(name)
+      || /(markedsføring|ledelse og organisasjon|ledelse og innovasjon|strategi og entreprenørskap|strategi og ledelse)/.test(dept)) {
+      return 'mgmt';
+    }
+    if (/^(SØK|BØK|FIN|ECON|SAM|BED|BE-|ØK|FIE|REG|ECN|SOL|EXC342|EXC343|EXC211)/.test(code)
+      || /(økonomi|economics|finans|finance|regnskap|accounting|revisjon|audit|mikroøkonomi|makroøkonomi|investering|investment|valuation|verdsett|bedriftsøkonomi|samfunnsøkonomi|foretaksøkonomi|kostnad|budsjett|prestasjonsstyring|økonomistyring|derivater|portefølje|kapital|macroecon|microecon|corporate finance)/.test(name)
+      || /(samfunnsøkonomi|finans|foretaksøkonomi|regnskap|økonomi|handelshøyskolen|handelshøgskolen)/.test(dept)) {
+      return 'econ';
+    }
+    if (/(juridisk|rettsvitenskap|offentlig rett|privatrett|kriminologi)/.test(dept)) {
+      return 'law';
+    }
+    return 'soc';
+  }
+
+  function showToast(msg) {
+    let el = document.getElementById('eb-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'eb-toast';
+      el.className = 'eb-toast';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add('is-visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.classList.remove('is-visible');
+    }, 2200);
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  function buildCurrentShareUrl(overrides = {}) {
+    const sp = new URLSearchParams();
+    const uni = overrides.uni !== undefined ? overrides.uni : selectedUni;
+    const major = overrides.major !== undefined ? overrides.major : selectedMajor;
+    const q = overrides.q !== undefined ? overrides.q : query.trim();
+    const sort = overrides.sort !== undefined ? overrides.sort : sortBy;
+    const scale = overrides.scale !== undefined ? overrides.scale : scaleFilter;
+    const prac = overrides.practice !== undefined ? overrides.practice : practiceOnly;
+    const courseId = overrides.course !== undefined ? overrides.course : activeDetailCourseId;
+    const tab = overrides.tab !== undefined ? overrides.tab : activeDetailTab;
+    const cmp = overrides.compare !== undefined ? overrides.compare : compareIds;
+
+    if (uni && uni !== 'all') {
+      const inst = instByCode.get(uni);
+      sp.set('uni', inst ? inst.slug : uni);
+    }
+    if (major && major !== 'all') sp.set('major', major);
+    if (q) sp.set('q', q);
+    if (sort && sort !== 'popular') sp.set('sort', sort);
+    if (scale && scale !== 'all') sp.set('scale', scale);
+    if (prac) sp.set('practice', '1');
+    if (courseId) {
+      sp.set('course', courseId);
+      if (tab && tab !== 'stats') sp.set('tab', tab);
+    }
+    if (Array.isArray(cmp) && cmp.length) {
+      sp.set('compare', cmp.join(','));
+    }
+
+    const qs = sp.toString();
+    return `${window.location.pathname}${qs ? `?${qs}` : ''}`;
+  }
+
+  function syncUrlState() {
+    try {
+      const next = buildCurrentShareUrl();
+      if (next !== `${window.location.pathname}${window.location.search}`) {
+        history.replaceState(null, '', next);
+      }
+    } catch {}
+  }
 
   function getOfficialCourseLinks(course) {
     const code = String(course?.code || '').trim();
@@ -90,6 +303,26 @@
       default:
         return null;
     }
+  }
+
+  function isSafeHttpsUrl(raw) {
+    if (typeof raw !== 'string' || !raw.trim()) return false;
+    try {
+      const u = new URL(raw.trim());
+      return u.protocol === 'https:' && !u.username && !u.password;
+    } catch {
+      return false;
+    }
+  }
+
+  function isSafeRelativeOrHttps(raw) {
+    if (typeof raw !== 'string') return false;
+    const s = raw.trim();
+    if (!s || /[\r\n\0]/.test(s)) return false;
+    if (s.startsWith('./') || (s.startsWith('/') && !s.startsWith('//') && !s.startsWith('/\\'))) {
+      return true;
+    }
+    return isSafeHttpsUrl(s);
   }
 
   function isSafeBiPortalUrl(raw) {
@@ -162,21 +395,10 @@
     } catch {}
   }
 
-  function letterFromAvg(avg) {
-    if (avg == null) return 'B/IB';
-    if (avg >= 4.5) return 'A';
-    if (avg >= 3.5) return 'B';
-    if (avg >= 2.5) return 'C';
-    if (avg >= 1.5) return 'D';
-    if (avg >= 0.5) return 'E';
-    return 'F';
-  }
-
   function computeOfficialPercentile(course, grade) {
     const g = String(grade || '').toUpperCase();
     if (course.scale === 'A-F' && Array.isArray(course.dist) && course.dist.length === 6) {
-      const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
-      const idx = labels.indexOf(g);
+      const idx = GRADE_LABELS.indexOf(g);
       if (idx < 0) return null;
       const total = course.dist.reduce((a, b) => a + b, 0);
       if (total <= 0) return null;
@@ -194,8 +416,8 @@
         grade: g,
         headline: g === 'F'
           ? `Stryk (F) utgjorde ${samePct}% av kandidatene i ${course.code} (HK-dir DBH).`
-          : `Karakter ${g} plasserer deg i topp ${topPct}% i ${course.code} — bedre enn ${beatPct}% av ${total.toLocaleString('nb-NO')} kandidater.`,
-        detail: `${samePct}% fikk også ${g}. Offisielt snitt siste år: ${course.grade}${course.avg != null ? ` (${course.avg.toFixed(2)})` : ''}, stryk ${Number(course.failPct || 0).toFixed(1)}%.`,
+          : `Karakter ${g} plasserer deg i topp ${topPct}% i ${course.code} — bedre enn ${beatPct}% av ${fmtInt(total)} kandidater.`,
+        detail: `${samePct}% fikk også ${g}. Offisielt snitt: ${course.grade}${course.avg != null ? ` (${Number(course.avg).toFixed(2)})` : ''}, stryk ${Number(course.failPct || 0).toFixed(1)}%.`,
       };
     }
     const pass = course.dist?.[0] || 0;
@@ -205,28 +427,114 @@
     const passPct = Math.round((pass / total) * 100);
     return {
       total,
+      topPct: g === 'PASS' ? Math.max(1, Math.round(passPct / 2)) : 100,
+      beatPct: g === 'PASS' ? (100 - passPct) : 0,
+      samePct: g === 'PASS' ? passPct : (100 - passPct),
       grade: g,
       headline: g === 'PASS'
-        ? `Bestått! ${passPct}% av ${total.toLocaleString('nb-NO')} kandidater bestod ${course.code}.`
-        : `Ikke bestått — ${100 - passPct}% strøk i ${course.code} (${total.toLocaleString('nb-NO')} kandidater).`,
+        ? `Bestått! ${passPct}% av ${fmtInt(total)} kandidater bestod ${course.code}.`
+        : `Ikke bestått — ${100 - passPct}% strøk i ${course.code} (${fmtInt(total)} kandidater).`,
       detail: 'Offisiell HK-dir DBH-statistikk for bestått/ikke bestått.',
     };
+  }
+
+  function getCourseTrendSummary(course) {
+    const raw = Array.isArray(course?.hist) ? course.hist : [];
+    const sorted = raw
+      .filter((row) => Array.isArray(row) && row.length >= 4 && Number.isFinite(Number(row[0])))
+      .map(([yr, avg, fail, tot]) => ({
+        yr: Number(yr),
+        avg: avg != null && Number.isFinite(Number(avg)) ? Number(avg) : null,
+        fail: Number.isFinite(Number(fail)) ? Number(fail) : 0,
+        tot: Number.isFinite(Number(tot)) ? Number(tot) : 0,
+      }))
+      .sort((a, b) => a.yr - b.yr);
+
+    const avgPts = sorted.filter((p) => p.avg !== null);
+    if (course?.scale === 'A-F' && avgPts.length >= 2) {
+      const first = avgPts[0];
+      const last = avgPts[avgPts.length - 1];
+      return {
+        mode: 'af',
+        rows: sorted,
+        points: avgPts,
+        delta: last.avg - first.avg,
+        earliestYr: first.yr,
+        latestYr: last.yr,
+      };
+    }
+    if (sorted.length >= 2) {
+      const pts = sorted.map((p) => ({ ...p, passPct: Math.max(0, Math.min(100, 100 - p.fail)) }));
+      const first = pts[0];
+      const last = pts[pts.length - 1];
+      return {
+        mode: 'pass',
+        rows: sorted,
+        points: pts,
+        delta: last.passPct - first.passPct,
+        earliestYr: first.yr,
+        latestYr: last.yr,
+      };
+    }
+    return { mode: course?.scale === 'A-F' ? 'af' : 'pass', rows: sorted, points: [], delta: null, earliestYr: null, latestYr: null };
+  }
+
+  function buildSparklineHtml(course) {
+    const trend = getCourseTrendSummary(course);
+    if (!trend.points.length || trend.points.length < 2) return '';
+    const w = 56;
+    const h = 18;
+    const padX = 3;
+    const padY = 3;
+    const vals = trend.points.map((p) => (trend.mode === 'af' ? p.avg : p.passPct));
+    const minV = trend.mode === 'af' ? Math.max(0, Math.min(...vals) - 0.35) : Math.max(0, Math.min(...vals) - 8);
+    const maxV = trend.mode === 'af' ? Math.min(5, Math.max(...vals) + 0.35) : Math.min(100, Math.max(...vals) + 5);
+    const spanV = Math.max(0.25, maxV - minV);
+    const stepX = (w - padX * 2) / Math.max(1, vals.length - 1);
+
+    const coords = vals.map((v, i) => {
+      const x = +(padX + i * stepX).toFixed(1);
+      const y = +(padY + (1 - (v - minV) / spanV) * (h - padY * 2)).toFixed(1);
+      return [x, y];
+    });
+    const polyPts = coords.map(([x, y]) => `${x},${y}`).join(' ');
+    const lastPt = coords[coords.length - 1];
+
+    const delta = trend.delta;
+    const isUp = trend.mode === 'af' ? delta >= 0.08 : delta >= 0.5;
+    const isDown = trend.mode === 'af' ? delta <= -0.08 : delta <= -0.5;
+    const stroke = isUp ? '#10b981' : isDown ? '#ef4444' : '#64748b';
+    const cls = isUp ? 'is-up' : isDown ? 'is-down' : 'is-flat';
+    const deltaLabel = trend.mode === 'af'
+      ? `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}`
+      : `${delta >= 0 ? '+' : ''}${delta.toFixed(0)}%`;
+    const tip = trend.mode === 'af'
+      ? `Snittutvikling ${trend.earliestYr}→${trend.latestYr}: ${delta >= 0 ? '+' : ''}${delta.toFixed(2)} karakterpoeng`
+      : `Bestått-utvikling ${trend.earliestYr}→${trend.latestYr}: ${delta >= 0 ? '+' : ''}${delta.toFixed(1)} prosentpoeng`;
+
+    return `<div class="eb-spark-row" title="${esc(tip)}">
+      <svg class="eb-sparkline" width="56" height="18" viewBox="0 0 56 18" aria-hidden="true">
+        <polyline fill="none" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${polyPts}" />
+        <circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="2.3" fill="${stroke}" />
+      </svg>
+      <span class="eb-delta ${cls}">${esc(deltaLabel)}</span>
+    </div>`;
   }
 
   function buildHistogramHtml(course, customDist = null) {
     if (customDist && !Array.isArray(customDist)) {
       if ('A' in customDist) {
-        const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
-        const vals = labels.map((l) => Number(customDist[l] || 0));
+        const vals = GRADE_LABELS.map((l) => Number(customDist[l] || 0));
         const total = Math.max(1, vals.reduce((a, b) => a + b, 0));
         const maxVal = Math.max(1, ...vals);
         return `<div class="eb-hist" aria-label="Karakterfordeling A til F">
           ${vals.map((cnt, i) => {
             const pct = Math.round((cnt / total) * 100);
             const h = Math.max(2, Math.round((cnt / maxVal) * 28));
-            return `<div class="eb-bar-col" title="${labels[i]}: ${cnt} (${pct}%)">
-              <div class="eb-bar-track"><div class="eb-bar${i === 5 ? ' is-f' : ''}" style="height:${h}px"></div></div>
-              <span class="eb-bar-lbl">${labels[i]}</span>
+            const gCls = `grade-${GRADE_LABELS[i].toLowerCase()}`;
+            return `<div class="eb-bar-col" title="${GRADE_LABELS[i]}: ${cnt} (${pct}%)">
+              <div class="eb-bar-track"><div class="eb-bar ${gCls}" style="height:${h}px"></div></div>
+              <span class="eb-bar-lbl">${GRADE_LABELS[i]}</span>
             </div>`;
           }).join('')}
         </div>`;
@@ -236,27 +544,27 @@
       const tot = Math.max(1, pass + fail);
       return `<div class="eb-hist" aria-label="Bestått og ikke bestått">
         <div class="eb-bar-col" title="Bestått: ${pass} (${Math.round((pass / tot) * 100)}%)">
-          <div class="eb-bar-track"><div class="eb-bar" style="height:${Math.max(2, Math.round((pass / tot) * 28))}px"></div></div>
+          <div class="eb-bar-track"><div class="eb-bar grade-pass" style="height:${Math.max(2, Math.round((pass / tot) * 28))}px"></div></div>
           <span class="eb-bar-lbl">B</span>
         </div>
         <div class="eb-bar-col" title="Ikke bestått: ${fail} (${Math.round((fail / tot) * 100)}%)">
-          <div class="eb-bar-track"><div class="eb-bar is-f" style="height:${Math.max(2, Math.round((fail / tot) * 28))}px"></div></div>
+          <div class="eb-bar-track"><div class="eb-bar grade-fail" style="height:${Math.max(2, Math.round((fail / tot) * 28))}px"></div></div>
           <span class="eb-bar-lbl">IB</span>
         </div>
       </div>`;
     }
 
     if (course.scale === 'A-F' && Array.isArray(course.dist) && course.dist.length === 6) {
-      const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
       const total = Math.max(1, course.dist.reduce((a, b) => a + b, 0));
       const maxVal = Math.max(1, ...course.dist);
       return `<div class="eb-hist" aria-label="Karakterfordeling A til F">
         ${course.dist.map((cnt, i) => {
           const pct = Math.round((cnt / total) * 100);
           const h = Math.max(2, Math.round((cnt / maxVal) * 28));
-          return `<div class="eb-bar-col" title="${labels[i]}: ${cnt} (${pct}%)">
-            <div class="eb-bar-track"><div class="eb-bar${i === 5 ? ' is-f' : ''}" style="height:${h}px"></div></div>
-            <span class="eb-bar-lbl">${labels[i]}</span>
+          const gCls = `grade-${GRADE_LABELS[i].toLowerCase()}`;
+          return `<div class="eb-bar-col" title="${GRADE_LABELS[i]}: ${cnt} (${pct}%)">
+            <div class="eb-bar-track"><div class="eb-bar ${gCls}" style="height:${h}px"></div></div>
+            <span class="eb-bar-lbl">${GRADE_LABELS[i]}</span>
           </div>`;
         }).join('')}
       </div>`;
@@ -268,23 +576,67 @@
     const failH = Math.max(2, Math.round((fail / tot) * 28));
     return `<div class="eb-hist" aria-label="Bestått og ikke bestått">
       <div class="eb-bar-col" title="Bestått: ${pass} (${Math.round((pass / tot) * 100)}%)">
-        <div class="eb-bar-track"><div class="eb-bar" style="height:${passH}px"></div></div>
+        <div class="eb-bar-track"><div class="eb-bar grade-pass" style="height:${passH}px"></div></div>
         <span class="eb-bar-lbl">B</span>
       </div>
       <div class="eb-bar-col" title="Ikke bestått: ${fail} (${Math.round((fail / tot) * 100)}%)">
-        <div class="eb-bar-track"><div class="eb-bar is-f" style="height:${failH}px"></div></div>
+        <div class="eb-bar-track"><div class="eb-bar grade-fail" style="height:${failH}px"></div></div>
         <span class="eb-bar-lbl">IB</span>
       </div>
     </div>`;
+  }
+
+  function getDistStats(course) {
+    if (course.scale === 'A-F' && Array.isArray(course.dist) && course.dist.length === 6) {
+      const vals = course.dist.map((n) => Number(n || 0));
+      const total = vals.reduce((a, b) => a + b, 0);
+      const abPct = total > 0 ? ((vals[0] + vals[1]) / total) * 100 : 0;
+      const aPct = total > 0 ? (vals[0] / total) * 100 : 0;
+      const bPct = total > 0 ? (vals[1] / total) * 100 : 0;
+      let modeIdx = 0;
+      for (let i = 1; i < 6; i++) {
+        if (vals[i] > vals[modeIdx]) modeIdx = i;
+      }
+      const modePct = total > 0 ? (vals[modeIdx] / total) * 100 : 0;
+      const failCount = vals[5];
+      return {
+        isAf: true,
+        total,
+        abPct,
+        aPct,
+        bPct,
+        passPct: total > 0 ? ((total - failCount) / total) * 100 : 100,
+        modeLabel: GRADE_LABELS[modeIdx],
+        modePct,
+        failCount,
+      };
+    }
+    const pass = Number(course.dist?.[0] || 0);
+    const fail = Number(course.dist?.[1] || 0);
+    const total = pass + fail;
+    const passPct = total > 0 ? (pass / total) * 100 : Math.max(0, 100 - Number(course.failPct || 0));
+    return {
+      isAf: false,
+      total: total || Number(course.total || 0),
+      abPct: passPct,
+      aPct: passPct,
+      bPct: 0,
+      passPct,
+      modeLabel: pass >= fail ? 'Bestått' : 'IB',
+      modePct: total > 0 ? (Math.max(pass, fail) / total) * 100 : passPct,
+      failCount: fail,
+    };
   }
 
   function renderCard(c) {
     const hasPractice = Boolean(c.practice);
     const pensum = Array.isArray(c.pensum) && c.pensum.length ? c.pensum[0] : null;
     const highFail = Number(c.failPct || 0) >= 15;
-    const avgTxt = c.avg != null ? `Snitt ${c.grade} (${c.avg.toFixed(2)})` : c.grade;
+    const avgTxt = c.avg != null ? `Snitt ${c.grade} (${Number(c.avg).toFixed(2)})` : c.grade;
     const live = liveSummary[`${c.inst}:${normCode(c.code)}`] || null;
     const mySaved = getLocalGradeRecord(c);
+    const isCompared = compareIds.includes(c.id);
+    const gCls = gradeCssClass(c.grade);
     const metaParts = [
       c.credits ? `${c.credits} stp` : '',
       c.sem || '',
@@ -293,18 +645,24 @@
     ].filter(Boolean);
 
     const ratingChips = [];
-    if (live?.difficulty != null) ratingChips.push(`<span class="eb-rating-chip">Nivå <strong>${live.difficulty.toFixed(1)}/5</strong></span>`);
-    if (live?.workload != null) ratingChips.push(`<span class="eb-rating-chip">Arbeidsmengde <strong>${live.workload.toFixed(1)}/5</strong></span>`);
-    if (live?.relevance != null) ratingChips.push(`<span class="eb-rating-chip">Relevans <strong>${live.relevance.toFixed(1)}/5</strong></span>`);
-    if (live?.totalReports) ratingChips.push(`<span class="eb-rating-chip">${live.totalReports} anonyme svar</span>`);
-    if (mySaved?.grade) ratingChips.push(`<span class="eb-rating-chip" style="color:var(--accent)">Din: <strong>${esc(mySaved.grade === 'PASS' ? 'Bestått' : mySaved.grade === 'FAIL' ? 'IB' : mySaved.grade)}</strong></span>`);
+    if (live?.difficulty != null) ratingChips.push(`<span class="eb-rating-chip">Nivå <strong>${Number(live.difficulty).toFixed(1)}/5</strong></span>`);
+    if (live?.workload != null) ratingChips.push(`<span class="eb-rating-chip">Arbeidsmengde <strong>${Number(live.workload).toFixed(1)}/5</strong></span>`);
+    if (live?.relevance != null) ratingChips.push(`<span class="eb-rating-chip">Relevans <strong>${Number(live.relevance).toFixed(1)}/5</strong></span>`);
+    if (live?.totalReports) ratingChips.push(`<span class="eb-rating-chip">${fmtInt(live.totalReports)} anonyme svar</span>`);
+    if (mySaved?.grade) {
+      const savedLbl = mySaved.grade === 'PASS' ? 'Bestått' : mySaved.grade === 'FAIL' ? 'IB' : mySaved.grade;
+      ratingChips.push(`<span class="eb-rating-chip eb-my-grade-chip">Din: <strong>${esc(savedLbl)}</strong></span>`);
+    }
 
     const officialLinks = getOfficialCourseLinks(c);
+    const safeAppUrl = isSafeRelativeOrHttps(c.practice?.appUrl) ? c.practice.appUrl.trim() : './?view=course';
     const practiceBtn = hasPractice
-      ? `<a class="primary-btn" href="${esc(c.practice.appUrl)}" rel="nofollow">Øv gratis (${c.practice.questions}) →</a>`
+      ? `<a class="primary-btn" href="${esc(safeAppUrl)}" rel="nofollow">Øv gratis (${fmtInt(c.practice.questions)}) →</a>`
       : `<a class="ghost-btn" href="./?view=course" rel="nofollow">Synk via Canvas →</a>`;
 
-    return `<article class="eb-card">
+    const sparkHtml = buildSparklineHtml(c);
+
+    return `<article class="eb-card${isCompared ? ' is-compared' : ''}">
       <div class="eb-card-main">
         <div class="eb-card-badges">
           <span class="eb-code-pill">${esc(c.code)}</span>
@@ -312,23 +670,30 @@
           ${hasPractice ? `<span class="eb-practice-badge">★ Study-OS Øvingsbank</span>` : ''}
           ${hasPractice ? `<span class="eb-uni-pill" title="Bygget på offisiell emnebeskrivelse, Canvas-moduler og HK-dir DBH">✓ Emnebeskrivelse &amp; DBH</span>` : ''}
         </div>
-        <h2 class="eb-title">${esc(c.name)}</h2>
-        <p class="eb-sub">${esc(metaParts.join(' · '))}${officialLinks ? ` · <a href="${esc(officialLinks.examUrl)}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;text-decoration:none">Offisiell eksamen ↗</a>` : ''}</p>
-        ${pensum ? `<p class="eb-pensum-hint">Pensum: <strong>${esc(pensum.title)}</strong>${pensum.freeOerUrl ? '<span class="eb-free-tag">0 kr Open Access</span>' : ''}</p>` : ''}
+        <h2 class="eb-title"><button type="button" class="eb-title-btn" data-open-detail="${esc(c.id)}">${esc(c.name)}</button></h2>
+        <p class="eb-sub">${esc(metaParts.join(' · '))}${officialLinks ? ` · <a href="${esc(officialLinks.examUrl)}" target="_blank" rel="noopener" class="eb-inline-link">Offisiell eksamen ↗</a>` : ''}</p>
+        ${pensum ? `<p class="eb-pensum-hint">Pensum: <strong>${esc(pensum.title)}</strong>${isSafeHttpsUrl(pensum.freeOerUrl) ? '<span class="eb-free-tag">0 kr Open Access</span>' : ''}</p>` : ''}
         ${ratingChips.length ? `<div class="eb-ratings-row">${ratingChips.join('')}</div>` : ''}
       </div>
-      <button type="button" class="eb-stats-btn" data-open-grades="${esc(c.id)}" title="Se 5-års utvikling og sammenlign din karakter anonymt">
+      <button type="button" class="eb-stats-btn" data-open-detail="${esc(c.id)}" title="Åpne karakterfordeling, 5-års trend og studenttall">
         ${buildHistogramHtml(c)}
         <div class="eb-grade-summary">
-          <span class="eb-grade-letter" title="${esc(avgTxt)}">${esc(c.grade)}</span>
+          <div class="eb-grade-top">
+            <span class="eb-grade-letter eb-grade-badge ${gCls}" title="${esc(avgTxt)}">${esc(c.grade)}</span>
+            ${c.avg != null ? `<span class="eb-grade-num">${Number(c.avg).toFixed(2)}</span>` : ''}
+          </div>
+          ${sparkHtml}
           <span class="eb-fail-pct${highFail ? ' is-high' : ''}">Stryk ${Number(c.failPct || 0).toFixed(1)}%</span>
-          <span class="eb-cand-cnt">${Number(c.total || 0).toLocaleString('nb-NO')} kand.</span>
+          <span class="eb-cand-cnt">${fmtInt(c.total)} kand.</span>
         </div>
       </button>
       <div class="eb-actions">
         ${practiceBtn}
-        <button type="button" class="ghost-btn" data-open-grades="${esc(c.id)}">${mySaved ? 'Min karakter &amp; trend' : 'Logg karakter / trend'}</button>
-        <button type="button" class="ghost-btn" data-open-pensum="${esc(c.id)}">Pensum &amp; priser</button>
+        <button type="button" class="ghost-btn" data-open-detail="${esc(c.id)}">Detaljer &amp; trend</button>
+        <div class="eb-actions-sub">
+          <button type="button" class="ghost-btn eb-compare-toggle${isCompared ? ' active' : ''}" data-toggle-compare="${esc(c.id)}" aria-pressed="${isCompared ? 'true' : 'false'}">${isCompared ? '✓ Valgt' : '+ Sammenlign'}</button>
+          <button type="button" class="ghost-btn" data-open-pensum="${esc(c.id)}">Pensum</button>
+        </div>
       </div>
     </article>`;
   }
@@ -338,9 +703,11 @@
     const q = query.trim().toLowerCase();
     let list = payload.courses.filter((c) => {
       if (selectedUni !== 'all' && c.inst !== selectedUni) return false;
+      if (selectedMajor !== 'all' && c._major !== selectedMajor) return false;
+      if (scaleFilter !== 'all' && c.scale !== scaleFilter) return false;
       if (practiceOnly && !c.practice) return false;
       if (q) {
-        const hay = `${c.code} ${c.name} ${c.school} ${c.dept || ''} ${(c.pensum || []).map((p) => `${p.title} ${p.author} ${p.isbn}`).join(' ')}`.toLowerCase();
+        const hay = c._haystack || '';
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -348,17 +715,95 @@
 
     list = [...list];
     if (sortBy === 'fail_desc') {
-      list.sort((a, b) => (b.failPct - a.failPct) || (b.total - a.total));
+      list.sort((a, b) => (Number(b.failPct || 0) - Number(a.failPct || 0)) || (b.total - a.total));
     } else if (sortBy === 'hardest') {
-      list.sort((a, b) => ((a.avg ?? 9) - (b.avg ?? 9)) || (b.failPct - a.failPct));
+      list.sort((a, b) => ((a.avg ?? 9) - (b.avg ?? 9)) || (Number(b.failPct || 0) - Number(a.failPct || 0)));
     } else if (sortBy === 'easiest') {
-      list.sort((a, b) => ((b.avg ?? -1) - (a.avg ?? -1)) || (a.failPct - b.failPct));
+      list.sort((a, b) => ((b.avg ?? -1) - (a.avg ?? -1)) || (Number(a.failPct || 0) - Number(b.failPct || 0)));
     } else if (sortBy === 'practice_first') {
       list.sort((a, b) => ((b.practice ? 1 : 0) - (a.practice ? 1 : 0)) || (b.total - a.total));
+    } else if (sortBy === 'most_rated') {
+      list.sort((a, b) => {
+        const ra = liveSummary[`${a.inst}:${normCode(a.code)}`]?.totalReports || 0;
+        const rb = liveSummary[`${b.inst}:${normCode(b.code)}`]?.totalReports || 0;
+        return (rb - ra) || ((b.practice ? 1 : 0) - (a.practice ? 1 : 0)) || (b.total - a.total);
+      });
+    } else if (sortBy === 'alpha') {
+      list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'nb') || String(a.code || '').localeCompare(String(b.code || ''), 'nb'));
     } else {
-      list.sort((a, b) => (b.total - a.total) || a.code.localeCompare(b.code));
+      list.sort((a, b) => (b.total - a.total) || String(a.code || '').localeCompare(String(b.code || ''), 'nb'));
     }
     return list;
+  }
+
+  function hasActiveFilters() {
+    return selectedUni !== 'all'
+      || selectedMajor !== 'all'
+      || scaleFilter !== 'all'
+      || practiceOnly
+      || query.trim() !== '';
+  }
+
+  function resetAllFilters() {
+    selectedUni = 'all';
+    selectedMajor = 'all';
+    scaleFilter = 'all';
+    practiceOnly = false;
+    query = '';
+    shownLimit = PAGE_SIZE;
+
+    const searchEl = document.getElementById('eb-search');
+    const scaleEl = document.getElementById('eb-scale');
+    const clearBtn = document.getElementById('eb-search-clear');
+    if (searchEl) searchEl.value = '';
+    if (scaleEl) scaleEl.value = 'all';
+    if (clearBtn) clearBtn.hidden = true;
+    closeAutocomplete();
+
+    renderUniPills();
+    renderMajorPills();
+    renderList();
+    syncUrlState();
+  }
+
+  function renderSummaryStrip(matches) {
+    const stripEl = document.getElementById('eb-summary-strip');
+    if (!stripEl) return;
+
+    let totalCands = 0;
+    let weightedFailSum = 0;
+    let afCands = 0;
+    let weightedAvgSum = 0;
+
+    for (const c of matches) {
+      const tot = Number(c.total || 0);
+      totalCands += tot;
+      weightedFailSum += Number(c.failPct || 0) * tot;
+      if (c.scale === 'A-F' && c.avg != null && Number.isFinite(Number(c.avg))) {
+        afCands += tot;
+        weightedAvgSum += Number(c.avg) * tot;
+      }
+    }
+
+    const avgGradeVal = afCands > 0 ? weightedAvgSum / afCands : null;
+    const avgGradeLetter = avgGradeVal != null ? letterFromAvg(avgGradeVal) : '—';
+    const avgFailPct = totalCands > 0 ? weightedFailSum / totalCands : 0;
+    const gCls = avgGradeVal != null ? gradeCssClass(avgGradeLetter) : '';
+
+    stripEl.innerHTML = `
+      <div class="eb-summary-metrics">
+        <span class="eb-sum-item"><strong>${fmtInt(matches.length)}</strong> emner</span>
+        <span class="eb-sum-sep" aria-hidden="true">·</span>
+        <span class="eb-sum-item">Snitt ${avgGradeVal != null ? `<span class="eb-sum-grade ${gCls}">${esc(avgGradeLetter)}</span> <strong>${avgGradeVal.toFixed(2)}</strong>` : '<strong>B/IB</strong>'}</span>
+        <span class="eb-sum-sep" aria-hidden="true">·</span>
+        <span class="eb-sum-item">Snitt stryk <strong>${avgFailPct.toFixed(1)}%</strong></span>
+        <span class="eb-sum-sep" aria-hidden="true">·</span>
+        <span class="eb-sum-item"><strong>${fmtInt(totalCands)}</strong> kandidater</span>
+      </div>
+      ${hasActiveFilters() ? '<button type="button" class="eb-reset-btn" id="eb-reset-filters">Nullstill filter</button>' : ''}
+    `;
+
+    stripEl.querySelector('#eb-reset-filters')?.addEventListener('click', resetAllFilters);
   }
 
   function renderList() {
@@ -368,12 +813,18 @@
     if (!listEl || !payload) return;
 
     const matches = getFiltered();
+    renderSummaryStrip(matches);
+
     const yrs = payload.years || ['2021', '2025'];
     if (countEl) {
-      countEl.textContent = `Viser ${Math.min(shownLimit, matches.length)} av ${matches.length} emner · Offisielle HK-dir DBH-tall (${yrs[0]}–${yrs[yrs.length - 1]})`;
+      countEl.textContent = `Viser ${fmtInt(Math.min(shownLimit, matches.length))} av ${fmtInt(matches.length)} emner · Offisielle HK-dir DBH-tall (${yrs[0]}–${yrs[yrs.length - 1]})`;
     }
     if (!matches.length) {
-      listEl.innerHTML = `<div class="panel seo-card"><p class="muted" style="margin:0">Ingen emner matchet søket. Prøv en annen emnekode eller bytt universitet — eller koble til <a href="./">Study-OS Canvas Sync</a> for å synke ditt eget emne.</p></div>`;
+      listEl.innerHTML = `<div class="panel seo-card eb-empty-state">
+        <p class="muted" style="margin:0">Ingen emner matchet søket eller valgte filtre. Prøv en annen emnekode, nullstill filtrene — eller koble til <a href="./?view=course" rel="nofollow">Study-OS Canvas Sync</a> for å synke ditt eget emne.</p>
+        ${hasActiveFilters() ? '<div><button type="button" class="ghost-btn" id="eb-empty-reset">Nullstill alle filter</button></div>' : ''}
+      </div>`;
+      listEl.querySelector('#eb-empty-reset')?.addEventListener('click', resetAllFilters);
       if (moreBtn) moreBtn.hidden = true;
       return;
     }
@@ -381,348 +832,588 @@
     listEl.innerHTML = matches.slice(0, shownLimit).map(renderCard).join('');
     if (moreBtn) {
       moreBtn.hidden = matches.length <= shownLimit;
-      moreBtn.textContent = `Vis flere emner (${matches.length - shownLimit} igjen)`;
+      moreBtn.textContent = `Vis flere emner (${fmtInt(matches.length - shownLimit)} igjen)`;
     }
 
-    listEl.querySelectorAll('[data-open-pensum]').forEach((btn) => {
+    listEl.querySelectorAll('[data-open-detail]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const course = payload.courses.find((x) => x.id === btn.dataset.openPensum);
-        if (course) openPensumModal(course);
+        const course = courseById.get(btn.dataset.openDetail);
+        if (course) openCourseDetail(course, 'stats');
       });
     });
-    listEl.querySelectorAll('[data-open-grades]').forEach((btn) => {
+    listEl.querySelectorAll('[data-open-pensum]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const course = payload.courses.find((x) => x.id === btn.dataset.openGrades);
-        if (course) openGradeModal(course);
+        const course = courseById.get(btn.dataset.openPensum);
+        if (course) openCourseDetail(course, 'pensum');
+      });
+    });
+    listEl.querySelectorAll('[data-toggle-compare]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        toggleCompareCourse(btn.dataset.toggleCompare);
       });
     });
   }
 
-  function renderLiveCohortBlock(course, stats) {
+  /* =========================================================================
+   * Instant Search Autocomplete (#eb-autocomplete)
+   * ========================================================================= */
+  function getAutocompleteMatches(rawQ) {
+    if (!payload) return [];
+    const q = rawQ.trim().toLowerCase();
+    if (!q) return [];
+    const qNorm = normCode(rawQ);
+
+    const scoreCourse = (c) => {
+      const cn = c._codeNorm;
+      const nameL = c._nameLower;
+      if (cn === qNorm) return 100;
+      if (cn.startsWith(qNorm)) return 85;
+      if (cn.includes(qNorm)) return 70;
+      if (nameL.startsWith(q)) return 60;
+      if (nameL.includes(q)) return 45;
+      if (c._haystack.includes(q)) return 25;
+      return 0;
+    };
+
+    const pool = selectedUni !== 'all'
+      ? payload.courses.filter((c) => c.inst === selectedUni)
+      : payload.courses;
+
+    let scored = [];
+    for (const c of pool) {
+      const s = scoreCourse(c);
+      if (s > 0) scored.push({ c, s });
+    }
+    if (!scored.length && selectedUni !== 'all') {
+      for (const c of payload.courses) {
+        const s = scoreCourse(c);
+        if (s > 0) scored.push({ c, s });
+      }
+    }
+    scored.sort((a, b) => (b.s - a.s) || (b.c.total - a.c.total));
+    return scored.slice(0, 6).map((x) => x.c);
+  }
+
+  function closeAutocomplete() {
+    const acEl = document.getElementById('eb-autocomplete');
+    const searchEl = document.getElementById('eb-search');
+    acActiveIndex = -1;
+    acCurrentMatches = [];
+    if (acEl) {
+      acEl.hidden = true;
+      acEl.innerHTML = '';
+    }
+    if (searchEl) {
+      searchEl.setAttribute('aria-expanded', 'false');
+      searchEl.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  function renderAutocomplete(rawQ) {
+    const acEl = document.getElementById('eb-autocomplete');
+    const searchEl = document.getElementById('eb-search');
+    if (!acEl || !searchEl) return;
+
+    const hits = getAutocompleteMatches(rawQ);
+    acCurrentMatches = hits;
+    acActiveIndex = -1;
+    searchEl.removeAttribute('aria-activedescendant');
+    if (!hits.length) {
+      closeAutocomplete();
+      return;
+    }
+
+    acEl.innerHTML = hits.map((c, idx) => {
+      const gCls = gradeCssClass(c.grade);
+      const gradeTxt = c.scale === 'A-F' ? `Snitt ${c.grade}` : c.grade;
+      return `<button type="button" id="eb-ac-opt-${idx}" class="eb-ac-item" role="option" aria-selected="false" data-ac-idx="${idx}" data-ac-id="${esc(c.id)}">
+        <div class="eb-ac-left">
+          <div class="eb-ac-top">
+            <span class="eb-code-pill">${esc(c.code)}</span>
+            <span class="eb-uni-pill">${esc(c.school)}</span>
+          </div>
+          <span class="eb-ac-name">${esc(c.name)}</span>
+        </div>
+        <div class="eb-ac-right">
+          <span class="eb-ac-grade ${gCls}">${esc(gradeTxt)}</span>
+          <span class="eb-ac-fail">Stryk ${Number(c.failPct || 0).toFixed(0)}%</span>
+        </div>
+      </button>`;
+    }).join('');
+    acEl.hidden = false;
+    searchEl.setAttribute('aria-expanded', 'true');
+
+    acEl.querySelectorAll('[data-ac-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const course = courseById.get(btn.dataset.acId);
+        closeAutocomplete();
+        if (course) openCourseDetail(course, 'stats');
+      });
+    });
+  }
+
+  function moveAutocompleteSelection(delta) {
+    const acEl = document.getElementById('eb-autocomplete');
+    const searchEl = document.getElementById('eb-search');
+    if (!acEl || acEl.hidden || !acCurrentMatches.length) return;
+    acActiveIndex = (acActiveIndex + delta + acCurrentMatches.length) % acCurrentMatches.length;
+    let activeId = '';
+    acEl.querySelectorAll('.eb-ac-item').forEach((item, idx) => {
+      const active = idx === acActiveIndex;
+      item.classList.toggle('is-active', active);
+      item.setAttribute('aria-selected', active ? 'true' : 'false');
+      if (active) {
+        activeId = item.id || '';
+        item.scrollIntoView?.({ block: 'nearest' });
+      }
+    });
+    if (searchEl) {
+      if (activeId) searchEl.setAttribute('aria-activedescendant', activeId);
+      else searchEl.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  /* =========================================================================
+   * Interactive SVG Charts (Distribution Bar Chart & 5-Year Dual-Metric Trend)
+   * ========================================================================= */
+  function buildDistributionSvgChart(course, myGrade = '', distOverride = null, chartId = 'main') {
+    let items = [];
+    let isAf = course.scale === 'A-F';
+
+    if (distOverride && !Array.isArray(distOverride)) {
+      if ('A' in distOverride) {
+        isAf = true;
+        items = GRADE_LABELS.map((lbl) => ({
+          key: lbl,
+          label: lbl,
+          count: Number(distOverride[lbl] || 0),
+          color: GRADE_COLORS[lbl],
+        }));
+      } else {
+        isAf = false;
+        items = [
+          { key: 'PASS', label: 'Bestått', count: Number(distOverride.PASS || 0), color: GRADE_COLORS.PASS },
+          { key: 'FAIL', label: 'Ikke bestått', count: Number(distOverride.FAIL || 0), color: GRADE_COLORS.FAIL },
+        ];
+      }
+    } else if (isAf && Array.isArray(course.dist) && course.dist.length === 6) {
+      items = GRADE_LABELS.map((lbl, i) => ({
+        key: lbl,
+        label: lbl,
+        count: Number(course.dist[i] || 0),
+        color: GRADE_COLORS[lbl],
+      }));
+    } else {
+      isAf = false;
+      items = [
+        { key: 'PASS', label: 'Bestått', count: Number(course.dist?.[0] || 0), color: GRADE_COLORS.PASS },
+        { key: 'FAIL', label: 'Ikke bestått', count: Number(course.dist?.[1] || 0), color: GRADE_COLORS.FAIL },
+      ];
+    }
+
+    const total = items.reduce((s, it) => s + it.count, 0);
+    if (total <= 0) {
+      return '<p class="muted" style="margin:0;font-size:13px">Ingen karakterfordeling tilgjengelig for dette emnet.</p>';
+    }
+
+    let cumBetter = 0;
+    const enriched = items.map((it) => {
+      const pct = (it.count / total) * 100;
+      const strictlyWorse = total - cumBetter - it.count;
+      const topPct = Math.max(1, Math.min(100, Math.round(((cumBetter + it.count * 0.5) / total) * 100)));
+      const beatPct = Math.max(0, Math.min(99, Math.round((strictlyWorse / total) * 100)));
+      cumBetter += it.count;
+      return { ...it, pct, topPct, beatPct };
+    });
+
+    const maxPct = Math.max(...enriched.map((x) => x.pct), 10);
+    const axisMax = maxPct <= 35 ? 40 : maxPct <= 55 ? 60 : maxPct <= 75 ? 80 : 100;
+    const ticks = axisMax === 40 ? [0, 20, 40] : axisMax === 60 ? [0, 30, 60] : axisMax === 80 ? [0, 40, 80] : [0, 25, 50, 75, 100];
+
+    const W = 560;
+    const H = 220;
+    const padL = 44;
+    const padR = 18;
+    const padT = 42;
+    const padB = 44;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const baseY = padT + plotH;
+
+    const myNorm = String(myGrade || '').toUpperCase();
+    let defaultActive = 0;
+    if (myNorm) {
+      const myIdx = enriched.findIndex((it) => it.key === myNorm);
+      if (myIdx >= 0) defaultActive = myIdx;
+    } else {
+      for (let i = 1; i < enriched.length; i++) {
+        if (enriched[i].count > enriched[defaultActive].count) defaultActive = i;
+      }
+    }
+
+    const formatReadout = (it) => {
+      if (isAf) {
+        const extra = it.key === 'F'
+          ? 'Strykandel i emnet'
+          : `Topp ${it.topPct}% · bedre enn ${it.beatPct}%`;
+        return `${it.label}: ${fmtInt(it.count)} kandidater (${it.pct.toFixed(1)}%) · ${extra}${myNorm === it.key ? ' · Din karakter' : ''}`;
+      }
+      return `${it.label}: ${fmtInt(it.count)} kandidater (${it.pct.toFixed(1)}%)${myNorm === it.key ? ' · Din karakter' : ''}`;
+    };
+
+    const gridSvg = ticks.map((t) => {
+      const y = +(baseY - (t / axisMax) * plotH).toFixed(1);
+      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="eb-svg-grid${t === 0 ? ' is-base' : ''}" />
+        <text x="${padL - 8}" y="${y + 3.5}" text-anchor="end" class="eb-svg-axis-lbl">${t}%</text>`;
+    }).join('');
+
+    const slotW = plotW / enriched.length;
+    const barW = Math.min(isAf ? 54 : 110, slotW * 0.62);
+
+    const barsSvg = enriched.map((it, idx) => {
+      const cx = padL + slotW * (idx + 0.5);
+      const bx = +(cx - barW / 2).toFixed(1);
+      const bh = Math.max(it.count > 0 ? 4 : 2, +((it.pct / axisMax) * plotH).toFixed(1));
+      const by = +(baseY - bh).toFixed(1);
+      const isMine = myNorm && myNorm === it.key;
+      const pctText = `${it.pct < 1 && it.pct > 0 ? it.pct.toFixed(1) : Math.round(it.pct)}%`;
+      const readoutStr = formatReadout(it);
+
+      return `<g class="eb-svg-bar-group${idx === defaultActive ? ' is-active' : ''}${isMine ? ' is-mine' : ''}" tabindex="0" role="button" aria-label="${esc(readoutStr)}" data-bar-idx="${idx}" data-readout="${esc(readoutStr)}">
+        <rect x="${(cx - slotW / 2 + 2).toFixed(1)}" y="${padT - 12}" width="${Math.max(10, slotW - 4).toFixed(1)}" height="${plotH + padB + 8}" fill="transparent" />
+        ${isMine ? `<rect x="${(bx - 3.5).toFixed(1)}" y="${(by - 3.5).toFixed(1)}" width="${(barW + 7).toFixed(1)}" height="${(bh + 5).toFixed(1)}" rx="10" fill="none" stroke="${it.color}" stroke-width="2.2" stroke-dasharray="4 2" />` : ''}
+        <rect class="eb-svg-bar" x="${bx}" y="${by}" width="${barW.toFixed(1)}" height="${bh}" rx="7" fill="${it.color}" />
+        ${isMine ? `<rect class="eb-svg-mine-pill" x="${(cx - 17).toFixed(1)}" y="${Math.max(2, by - 36).toFixed(1)}" width="34" height="16" rx="8" /><text x="${cx.toFixed(1)}" y="${Math.max(13.5, by - 24.5).toFixed(1)}" text-anchor="middle" class="eb-svg-mine-lbl eb-svg-mine-text">DIN</text>` : ''}
+        <text x="${cx.toFixed(1)}" y="${Math.max(14, by - 6).toFixed(1)}" text-anchor="middle" class="eb-svg-pct-lbl">${esc(pctText)}</text>
+        <text x="${cx.toFixed(1)}" y="${(baseY + 18).toFixed(1)}" text-anchor="middle" class="eb-svg-grade-lbl">${esc(it.label)}</text>
+        <text x="${cx.toFixed(1)}" y="${(baseY + 34).toFixed(1)}" text-anchor="middle" class="eb-svg-cnt-lbl">${esc(fmtInt(it.count))}</text>
+      </g>`;
+    }).join('');
+
+    return `<div class="eb-svg-chart-wrap" data-dist-chart="${esc(chartId)}">
+      <div class="eb-chart-readout" data-chart-readout>${esc(formatReadout(enriched[defaultActive]))}</div>
+      <svg class="eb-svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Karakterfordeling for ${esc(course.code)}">
+        ${gridSvg}
+        ${barsSvg}
+      </svg>
+    </div>`;
+  }
+
+  function wireDistributionChart(rootEl) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll('[data-dist-chart]').forEach((wrap) => {
+      const readout = wrap.querySelector('[data-chart-readout]');
+      const groups = [...wrap.querySelectorAll('.eb-svg-bar-group')];
+      const activate = (g) => {
+        groups.forEach((x) => x.classList.toggle('is-active', x === g));
+        if (readout && g.dataset.readout) readout.textContent = g.dataset.readout;
+      };
+      groups.forEach((g) => {
+        g.addEventListener('mouseenter', () => activate(g));
+        g.addEventListener('focus', () => activate(g));
+        g.addEventListener('click', () => activate(g));
+        g.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            activate(g);
+          }
+        });
+      });
+    });
+  }
+
+  function buildDualTrendSvgChart(course) {
+    const trend = getCourseTrendSummary(course);
+    const rows = trend.rows;
+    if (rows.length < 2) {
+      return '<p class="muted" style="margin:0;font-size:13px">Kun ett års data er tilgjengelig i HK-dir DBH for dette emnet.</p>';
+    }
+
+    const isAfMode = trend.mode === 'af';
+    const W = 560;
+    const H = 210;
+    const padL = 44;
+    const padR = 46;
+    const padT = 22;
+    const padB = 34;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const baseY = padT + plotH;
+
+    const maxFail = Math.max(...rows.map((r) => r.fail), 0);
+    const failAxisMax = isAfMode
+      ? Math.max(20, Math.min(100, Math.ceil((maxFail + 4) / 10) * 10))
+      : 100;
+
+    const barW = Math.min(34, (plotW / rows.length) * 0.42);
+    const xPad = Math.min(plotW * 0.25, Math.max(18, barW / 2 + 4));
+    const innerW = Math.max(1, plotW - xPad * 2);
+    const xForIdx = (i) => +(padL + xPad + (rows.length === 1 ? innerW / 2 : (i / (rows.length - 1)) * innerW)).toFixed(1);
+    const yForAf = (val) => +(baseY - (Math.max(0, Math.min(5, val)) / 5) * plotH).toFixed(1);
+    const yForPct = (val, maxScale) => +(baseY - (Math.max(0, Math.min(maxScale, val)) / maxScale) * plotH).toFixed(1);
+
+    let gridSvg = '';
+    if (isAfMode) {
+      const afTicks = [
+        [0, 'F'], [1, 'E'], [2, 'D'], [3, 'C'], [4, 'B'], [5, 'A'],
+      ];
+      gridSvg += afTicks.map(([val, lbl]) => {
+        const y = yForAf(val);
+        return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="eb-svg-grid${val === 0 ? ' is-base' : ''}" />
+          <text x="${padL - 9}" y="${y + 3.5}" text-anchor="end" class="eb-svg-axis-lbl is-strong">${lbl}</text>`;
+      }).join('');
+      const failTicks = [0, Math.round(failAxisMax / 2), failAxisMax];
+      gridSvg += failTicks.map((t) => {
+        const y = yForPct(t, failAxisMax);
+        return `<text x="${W - padR + 8}" y="${y + 3.5}" text-anchor="start" class="eb-svg-axis-lbl is-fail">${t}%</text>`;
+      }).join('');
+    } else {
+      [0, 25, 50, 75, 100].forEach((t) => {
+        const y = yForPct(t, 100);
+        gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="eb-svg-grid${t === 0 ? ' is-base' : ''}" />
+          <text x="${padL - 8}" y="${y + 3.5}" text-anchor="end" class="eb-svg-axis-lbl">${t}%</text>`;
+      });
+    }
+
+    const xs = rows.map((_, i) => xForIdx(i));
+    const failBarsSvg = rows.map((r, i) => {
+      const cx = xs[i];
+      const bh = Math.max(r.fail > 0 ? 3 : 0, +((r.fail / failAxisMax) * plotH).toFixed(1));
+      const by = +(baseY - bh).toFixed(1);
+      if (bh <= 0) return '';
+      return `<rect x="${(cx - barW / 2).toFixed(1)}" y="${by}" width="${barW.toFixed(1)}" height="${bh}" rx="5" class="eb-svg-fail-bar" />`;
+    }).join('');
+
+    const linePts = [];
+    rows.forEach((r, i) => {
+      if (isAfMode) {
+        if (r.avg !== null) linePts.push({ i, x: xs[i], y: yForAf(r.avg), r });
+      } else {
+        const passPct = Math.max(0, Math.min(100, 100 - r.fail));
+        linePts.push({ i, x: xs[i], y: yForPct(passPct, 100), r });
+      }
+    });
+
+    let areaPath = '';
+    let strokePath = '';
+    if (linePts.length >= 2) {
+      strokePath = linePts.map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`).join(' ');
+      areaPath = `${strokePath} L ${linePts[linePts.length - 1].x} ${baseY} L ${linePts[0].x} ${baseY} Z`;
+    }
+
+    const readoutForRow = (r) => {
+      if (r.avg !== null) {
+        return `${r.yr}: Snitt ${letterFromAvg(r.avg)} (${r.avg.toFixed(2)}) · Stryk ${r.fail.toFixed(1)}% · ${fmtInt(r.tot)} kandidater`;
+      }
+      const passPct = Math.max(0, 100 - r.fail);
+      return `${r.yr}: Bestått ${passPct.toFixed(1)}% · Stryk ${r.fail.toFixed(1)}% · ${fmtInt(r.tot)} kandidater`;
+    };
+
+    const defaultIdx = rows.length - 1;
+    const dotsSvg = rows.map((r, i) => {
+      const cx = xs[i];
+      const rawLeft = i === 0 ? padL : (xs[i - 1] + xs[i]) / 2;
+      const rawRight = i === rows.length - 1 ? (W - padR) : (xs[i] + xs[i + 1]) / 2;
+      const hitX = Math.max(padL, Math.min(W - padR, rawLeft));
+      const hitRight = Math.max(hitX, Math.min(W - padR, rawRight));
+      const hitW = Math.max(1, hitRight - hitX);
+      const hasPrimary = isAfMode ? r.avg !== null : true;
+      const cy = isAfMode
+        ? (r.avg !== null ? yForAf(r.avg) : yForPct(r.fail, failAxisMax))
+        : yForPct(Math.max(0, 100 - r.fail), 100);
+      const tip = readoutForRow(r);
+      return `<g class="eb-svg-year-pt${i === defaultIdx ? ' is-active' : ''}" tabindex="0" role="button" aria-label="${esc(tip)}" data-yr-idx="${i}" data-readout="${esc(tip)}">
+        <rect x="${hitX.toFixed(1)}" y="${padT - 8}" width="${hitW.toFixed(1)}" height="${plotH + padB + 4}" fill="transparent" />
+        <line x1="${cx}" y1="${padT}" x2="${cx}" y2="${baseY}" class="eb-svg-guide" />
+        ${hasPrimary ? `<circle cx="${cx}" cy="${cy}" r="5.5" class="eb-svg-dot" />` : `<circle cx="${cx}" cy="${cy}" r="4.5" class="eb-svg-dot is-muted" />`}
+        <text x="${cx}" y="${(baseY + 20).toFixed(1)}" text-anchor="middle" class="eb-svg-yr-lbl">${r.yr}</text>
+      </g>`;
+    }).join('');
+
+    const tableRows = rows.map((r, i) => {
+      const prev = i > 0 ? rows[i - 1] : null;
+      let deltaHtml = '<span class="muted">—</span>';
+      if (isAfMode && r.avg !== null && prev && prev.avg !== null) {
+        const d = r.avg - prev.avg;
+        const cls = d >= 0.05 ? 'is-up' : d <= -0.05 ? 'is-down' : 'is-flat';
+        deltaHtml = `<span class="eb-delta ${cls}">${d >= 0 ? '+' : ''}${d.toFixed(2)}</span>`;
+      } else if (!isAfMode && prev) {
+        const d = (100 - r.fail) - (100 - prev.fail);
+        const cls = d >= 0.5 ? 'is-up' : d <= -0.5 ? 'is-down' : 'is-flat';
+        deltaHtml = `<span class="eb-delta ${cls}">${d >= 0 ? '+' : ''}${d.toFixed(1)}%</span>`;
+      }
+      const gradeCell = r.avg !== null
+        ? `<span class="eb-mini-grade ${gradeCssClass(letterFromAvg(r.avg))}">${esc(letterFromAvg(r.avg))}</span> <strong>${r.avg.toFixed(2)}</strong>`
+        : `<span class="eb-mini-grade grade-pass">Bestått</span> <strong>${Math.max(0, 100 - r.fail).toFixed(1)}%</strong>`;
+      return `<tr class="eb-hist-row${i === defaultIdx ? ' is-active' : ''}" data-yr-idx="${i}">
+        <td><strong>${r.yr}</strong></td>
+        <td>${gradeCell}</td>
+        <td class="${r.fail >= 15 ? 'eb-fail-cell' : ''}">${r.fail.toFixed(1)}%</td>
+        <td>${fmtInt(r.tot)}</td>
+        <td>${deltaHtml}</td>
+      </tr>`;
+    }).join('');
+
+    return `<div class="eb-svg-chart-wrap" data-trend-chart>
+      <div class="eb-trend-head-bar">
+        <div class="eb-chart-readout" data-trend-readout>${esc(readoutForRow(rows[defaultIdx]))}</div>
+        <div class="eb-chart-legend" aria-hidden="true">
+          <span class="eb-legend-item"><i class="eb-legend-swatch is-avg"></i>${isAfMode ? 'Snittkarakter (A–F)' : 'Bestått-andel (%)'}</span>
+          <span class="eb-legend-item"><i class="eb-legend-swatch is-fail"></i>Stryk %</span>
+        </div>
+      </div>
+      <svg class="eb-svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="5-års utvikling for ${esc(course.code)}">
+        <defs>
+          <linearGradient id="eb-trend-area-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#10b981" stop-opacity="0.28" />
+            <stop offset="100%" stop-color="#10b981" stop-opacity="0.01" />
+          </linearGradient>
+        </defs>
+        ${gridSvg}
+        ${failBarsSvg}
+        ${areaPath ? `<path d="${areaPath}" fill="url(#eb-trend-area-grad)" />` : ''}
+        ${strokePath ? `<path d="${strokePath}" fill="none" stroke="#10b981" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+        ${dotsSvg}
+      </svg>
+      <div class="eb-hist-table-wrap">
+        <table class="eb-hist-table">
+          <thead>
+            <tr>
+              <th>År</th>
+              <th>${isAfMode ? 'Snitt' : 'Bestått'}</th>
+              <th>Stryk %</th>
+              <th>Kandidater</th>
+              <th>Endring</th>
+            </tr>
+          </thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </div>
+    </div>`;
+  }
+
+  function wireDualTrendChart(rootEl) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll('[data-trend-chart]').forEach((wrap) => {
+      const readout = wrap.querySelector('[data-trend-readout]');
+      const pts = [...wrap.querySelectorAll('.eb-svg-year-pt')];
+      const rows = [...wrap.querySelectorAll('.eb-hist-row')];
+      const activateIdx = (idx) => {
+        pts.forEach((p) => {
+          const on = Number(p.dataset.yrIdx) === idx;
+          p.classList.toggle('is-active', on);
+          if (on && readout && p.dataset.readout) readout.textContent = p.dataset.readout;
+        });
+        rows.forEach((r) => r.classList.toggle('is-active', Number(r.dataset.yrIdx) === idx));
+      };
+      pts.forEach((p) => {
+        const idx = Number(p.dataset.yrIdx);
+        p.addEventListener('mouseenter', () => activateIdx(idx));
+        p.addEventListener('focus', () => activateIdx(idx));
+        p.addEventListener('click', () => activateIdx(idx));
+        p.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            activateIdx(idx);
+          }
+        });
+      });
+      rows.forEach((r) => {
+        const idx = Number(r.dataset.yrIdx);
+        r.addEventListener('mouseenter', () => activateIdx(idx));
+        r.addEventListener('click', () => activateIdx(idx));
+      });
+    });
+  }
+
+  /* =========================================================================
+   * Live Anonymous Cohort Block (Tab 2)
+   * ========================================================================= */
+  function renderLiveRatingBars(ratings) {
+    if (!ratings || !ratings.unlocked) return '';
+    const metrics = [
+      { key: 'difficulty', label: 'Nivå', lo: 'Lett', hi: 'Vanskelig' },
+      { key: 'workload', label: 'Arbeidsmengde', lo: 'Liten', hi: 'Stor' },
+      { key: 'relevance', label: 'Relevans', lo: 'Lav', hi: 'Høy' },
+    ].filter((m) => ratings[m.key] != null && Number.isFinite(Number(ratings[m.key])));
+    if (!metrics.length) return '';
+
+    return `<div class="eb-live-rating-bars">
+      <div class="eb-live-rating-head">
+        <strong>Studentvurderinger</strong>
+        <span class="muted">${fmtInt(ratings.count)} anonyme vurderinger</span>
+      </div>
+      ${metrics.map((m) => {
+        const val = Number(ratings[m.key]);
+        const pct = Math.max(4, Math.min(100, (val / 5) * 100));
+        return `<div class="eb-live-rating-row">
+          <div class="eb-live-rating-meta">
+            <span>${esc(m.label)}</span>
+            <strong>${val.toFixed(1)} / 5</strong>
+          </div>
+          <div class="eb-k-bar-track"><div class="eb-k-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+          <div class="eb-rate-poles"><span>${esc(m.lo)}</span><span>${esc(m.hi)}</span></div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  function renderLiveCohortBlock(course, stats, myGrade = '') {
     if (!stats) {
       return '<p class="muted" style="margin:0;font-size:12.5px">Laster anonyme studenttall…</p>';
     }
     const terms = Array.isArray(stats.terms) ? stats.terms : [];
     const kMin = Number(stats.kThreshold || 5);
-    const ratings = stats.ratings || {};
-    const ratingHtml = ratings.unlocked
-      ? `<div class="eb-ratings-row" style="margin-top:2px">
-          ${ratings.difficulty != null ? `<span class="eb-rating-chip">Nivå <strong>${ratings.difficulty.toFixed(1)}/5</strong></span>` : ''}
-          ${ratings.workload != null ? `<span class="eb-rating-chip">Arbeidsmengde <strong>${ratings.workload.toFixed(1)}/5</strong></span>` : ''}
-          ${ratings.relevance != null ? `<span class="eb-rating-chip">Relevans <strong>${ratings.relevance.toFixed(1)}/5</strong></span>` : ''}
-          <span class="eb-rating-chip">(${ratings.count} vurderinger)</span>
-        </div>`
-      : '';
+    const ratingHtml = renderLiveRatingBars(stats.ratings);
 
     if (!terms.length) {
-      return `<p class="muted" style="margin:0;font-size:12.5px">Ingen anonyme studentkarakterer logget for ${esc(course.code)} ennå. Vær blant de første 5 for å låse opp sanntidsfordelingen for årets kull!</p>`;
+      return `<p class="muted" style="margin:0;font-size:12.5px">Ingen anonyme studentkarakterer logget for ${esc(course.code)} ennå. Vær blant de første ${kMin} for å låse opp sanntidsfordelingen for årets kull!</p>${ratingHtml}`;
     }
 
-    const rowsHtml = terms.slice(0, 3).map((t) => {
-      const termLabel = t.term.replace('-H', ' Høst').replace('-V', ' Vår');
+    const rowsHtml = terms.slice(0, 3).map((t, idx) => {
+      const termLabel = String(t.term || '').replace('-H', ' Høst').replace('-V', ' Vår');
       if (!t.unlocked) {
-        const pct = Math.min(100, Math.round((t.total / kMin) * 100));
-        return `<div style="display:grid;gap:5px">
-          <div style="display:flex;justify-content:space-between;font-size:12.5px">
+        const pct = Math.min(100, Math.round((Number(t.total || 0) / kMin) * 100));
+        return `<div class="eb-live-term-locked">
+          <div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;flex-wrap:wrap">
             <strong>${esc(termLabel)}</strong>
-            <span class="muted">${t.total} / ${kMin} anonyme svar (låses opp ved ${kMin})</span>
+            <span class="muted">${fmtInt(t.total)} / ${kMin} anonyme svar (låses opp ved ${kMin})</span>
           </div>
           <div class="eb-k-bar-track"><div class="eb-k-bar-fill" style="width:${pct}%"></div></div>
         </div>`;
       }
-      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-        <div>
-          <strong style="font-size:13px">${esc(termLabel)} · Live fra ${t.total} studenter</strong>
-          <div class="muted" style="font-size:12px">
-            Snitt <strong>${esc(t.grade)}</strong>${t.avg != null ? ` (${t.avg.toFixed(2)})` : ''} · Stryk <strong>${Number(t.failPct || 0).toFixed(1)}%</strong>${t.avgScorePct != null ? ` · Snittscore ${t.avgScorePct}%` : ''}
-          </div>
+      return `<div class="eb-live-term-unlocked">
+        <div class="eb-live-term-head">
+          <strong>${esc(termLabel)} · Live fra ${fmtInt(t.total)} studenter</strong>
+          <span class="muted">
+            Snitt <strong>${esc(t.grade)}</strong>${t.avg != null ? ` (${Number(t.avg).toFixed(2)})` : ''} · Stryk <strong>${Number(t.failPct || 0).toFixed(1)}%</strong>${t.avgScorePct != null ? ` · Snittscore ${Number(t.avgScorePct).toFixed(0)}%` : ''}
+          </span>
         </div>
-        ${buildHistogramHtml(course, t.dist)}
+        ${buildDistributionSvgChart(course, myGrade, t.dist, `live-${idx}`)}
       </div>`;
-    }).join('<hr style="border:0;border-top:1px solid var(--line);margin:2px 0">');
+    }).join('<hr class="eb-divider">');
 
     return `${rowsHtml}${ratingHtml}`;
   }
 
-  async function fetchCourseLiveGrades(course, slotEl) {
-    if (!slotEl) return;
-    try {
-      const res = await fetch(`${API_BASE}/grades/course?inst=${encodeURIComponent(course.inst)}&code=${encodeURIComponent(normCode(course.code))}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const stats = await res.json();
-      slotEl.innerHTML = renderLiveCohortBlock(course, stats);
-    } catch {
-      slotEl.innerHTML = '<p class="muted" style="margin:0;font-size:12.5px">Kunne ikke hente sanntidstall akkurat nå — offisiell HK-dir DBH-persentil fungerer fortsatt umiddelbart under.</p>';
-    }
-  }
-
-  function openGradeModal(course) {
-    let dlg = document.getElementById('eb-grade-dialog');
-    if (!dlg) {
-      dlg = document.createElement('dialog');
-      dlg.id = 'eb-grade-dialog';
-      dlg.className = 'eb-dialog';
-      dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
-      document.body.appendChild(dlg);
-    }
-
-    const hist = Array.isArray(course.hist) ? course.hist : [];
-    const trendHtml = hist.length
-      ? `<div class="eb-trend-grid">
-          ${hist.map(([yr, avg, fail, tot]) => `
-            <div class="eb-trend-col">
-              <span class="eb-trend-yr">${esc(yr)}</span>
-              <span class="eb-trend-grade">${esc(avg != null ? letterFromAvg(avg) : 'B/IB')}</span>
-              <span class="eb-trend-meta">${avg != null ? `Snitt ${Number(avg).toFixed(2)}` : 'Bestått/IB'}<br>Stryk ${Number(fail || 0).toFixed(1)}%<br>${Number(tot || 0)} kand.</span>
-            </div>
-          `).join('')}
-        </div>`
-      : '<p class="muted" style="margin:0;font-size:12.5px">Ingen flerårig årsfordeling tilgjengelig for dette emnet.</p>';
-
-    const saved = getLocalGradeRecord(course) || {};
-    const isAf = course.scale === 'A-F';
-    const gradeOptions = isAf
-      ? ['A', 'B', 'C', 'D', 'E', 'F'].map((g) => ({ value: g, label: g, fail: g === 'F' }))
-      : [{ value: 'PASS', label: 'Bestått', fail: false }, { value: 'FAIL', label: 'Ikke bestått', fail: true }];
-
-    let chosenGrade = saved.grade || '';
-    const defaultTerm = saved.term || '2026-H';
-    const officialLinks = getOfficialCourseLinks(course);
-    const syncedPortalLinks = course.inst === '8241' ? getSyncedPortalExamLinks(course.code) : [];
-    const provenanceChips = [
-      '<span class="eb-uni-pill">✓ HK-dir DBH (offisielle tall)</span>',
-      course.practice ? '<span class="eb-practice-badge">✓ Offisiell emnebeskrivelse</span>' : '',
-      course.practice ? `<span class="eb-practice-badge">✓ ${course.practice.questions} verifiserte øvingsoppgaver</span>` : '',
-      syncedPortalLinks.length ? `<span class="eb-practice-badge">✓ ${syncedPortalLinks.length} BI Portal-lenker synket</span>` : '',
-    ].filter(Boolean).join('');
-
-    dlg.innerHTML = `
-      <div class="eb-dlg-head">
-        <div>
-          <span class="eyebrow">${esc(course.school)} · ${esc(course.code)} · HK-dir DBH</span>
-          <h2 style="margin:2px 0 0;font-size:17px">${esc(course.name)}</h2>
-          <p class="muted" style="margin:3px 0 0;font-size:12.5px">Snitt <strong>${esc(course.grade)}</strong>${course.avg != null ? ` (${course.avg.toFixed(2)} / 5.0)` : ''} · Stryk <strong>${Number(course.failPct || 0).toFixed(1)}%</strong> · ${Number(course.total || 0).toLocaleString('nb-NO')} kandidater</p>
-        </div>
-        <button type="button" class="ghost-btn" id="eb-grade-close" aria-label="Lukk">Lukk</button>
-      </div>
-      <div class="eb-dlg-body">
-        <div class="eb-card-badges" aria-label="Datakilder">${provenanceChips}</div>
-        ${officialLinks ? `
-          <section class="eb-section-box">
-            <h3 class="eb-section-title">
-              <span>Offisielle eksamensoppgaver &amp; emnebeskrivelse</span>
-              <span class="muted" style="font-weight:500;font-size:11.5px">${esc(course.school)}</span>
-            </h3>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <a class="ghost-btn" style="font-size:12.5px;padding:6px 11px" href="${esc(officialLinks.examUrl)}" target="_blank" rel="noopener">${esc(officialLinks.examLabel)} ↗</a>
-              ${officialLinks.syllabusUrl !== officialLinks.examUrl ? `<a class="ghost-btn" style="font-size:12.5px;padding:6px 11px" href="${esc(officialLinks.syllabusUrl)}" target="_blank" rel="noopener">${esc(officialLinks.syllabusLabel)} ↗</a>` : ''}
-            </div>
-            ${syncedPortalLinks.length ? `
-              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
-                ${syncedPortalLinks.map((lk) => `<a class="eb-rating-chip" style="text-decoration:none;color:var(--accent)" href="${esc(lk.url)}" target="_blank" rel="noopener">${esc([lk.year, lk.semester, lk.kind === 'guide' ? 'Sensorveiledning' : 'Eksamen'].filter(Boolean).join(' · ') || lk.label)} ↗</a>`).join('')}
-              </div>` : ''}
-          </section>` : ''}
-        <section class="eb-section-box">
-          <h3 class="eb-section-title">
-            <span>Offisiell 5-års utvikling (HK-dir DBH)</span>
-            <span class="muted" style="font-weight:500;font-size:11.5px">NLOD åpne tall</span>
-          </h3>
-          ${trendHtml}
-        </section>
-
-        <section class="eb-section-box">
-          <h3 class="eb-section-title">
-            <span>Live studentkull (anonymt før DBH publiseres)</span>
-            <span class="eb-price-pill">k-anonymitet ≥ 5</span>
-          </h3>
-          <div id="eb-live-cohort-slot"><p class="muted" style="margin:0;font-size:12.5px">Laster anonyme studenttall…</p></div>
-        </section>
-
-        <form class="eb-section-box" id="eb-grade-form">
-          <h3 class="eb-section-title">
-            <span>Sammenlign &amp; logg din eksamenskarakter (100% anonymt)</span>
-          </h3>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <label for="eb-term-sel" style="font-size:12px;font-weight:650;color:var(--muted)">Semester</label>
-            <select id="eb-term-sel" class="eb-select" style="min-height:36px;padding:6px 10px;font-size:13px">
-              <option value="2026-H"${defaultTerm === '2026-H' ? ' selected' : ''}>Høst 2026</option>
-              <option value="2026-V"${defaultTerm === '2026-V' ? ' selected' : ''}>Vår 2026</option>
-              <option value="2025-H"${defaultTerm === '2025-H' ? ' selected' : ''}>Høst 2025</option>
-              <option value="2025-V"${defaultTerm === '2025-V' ? ' selected' : ''}>Vår 2025</option>
-              <option value="2024-H"${defaultTerm === '2024-H' ? ' selected' : ''}>Høst 2024</option>
-            </select>
-            <input type="number" id="eb-score-pct" min="0" max="100" step="0.5" placeholder="Valgfri poeng %" value="${saved.scorePct != null ? esc(saved.scorePct) : ''}" style="width:136px;min-height:36px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:13px">
-          </div>
-
-          <div class="eb-grade-pills" id="eb-grade-pills" role="group" aria-label="Velg eksamenskarakter">
-            ${gradeOptions.map((o) => `<button type="button" class="eb-grade-choice${o.fail ? ' is-fail' : ''}${chosenGrade === o.value ? ' active' : ''}" data-grade-val="${esc(o.value)}">${esc(o.label)}</button>`).join('')}
-          </div>
-
-          <div id="eb-percentile-slot"></div>
-
-          <div class="eb-rate-grid">
-            <div class="eb-rate-item">
-              <label for="eb-rate-diff">Nivå (valgfritt)</label>
-              <select id="eb-rate-diff">
-                <option value="">Hopp over</option>
-                <option value="1">1 · Veldig lett</option>
-                <option value="2">2 · Ganske lett</option>
-                <option value="3">3 · Passende</option>
-                <option value="4">4 · Krevende</option>
-                <option value="5">5 · Svært vanskelig</option>
-              </select>
-            </div>
-            <div class="eb-rate-item">
-              <label for="eb-rate-work">Arbeidsmengde</label>
-              <select id="eb-rate-work">
-                <option value="">Hopp over</option>
-                <option value="1">1 · Liten</option>
-                <option value="2">2 · Litt liten</option>
-                <option value="3">3 · Passende</option>
-                <option value="4">4 · Stor</option>
-                <option value="5">5 · Svært stor</option>
-              </select>
-            </div>
-            <div class="eb-rate-item">
-              <label for="eb-rate-rel">Relevans</label>
-              <select id="eb-rate-rel">
-                <option value="">Hopp over</option>
-                <option value="1">1 · Lav</option>
-                <option value="2">2 · Noe lav</option>
-                <option value="3">3 · Middels</option>
-                <option value="4">4 · Bra</option>
-                <option value="5">5 · Svært relevant</option>
-              </select>
-            </div>
-          </div>
-
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-            <button type="submit" class="primary-btn" id="eb-grade-submit">${saved.grade ? 'Oppdater anonym karakter' : 'Lagre anonym karakter'}</button>
-            <span id="eb-grade-status" class="muted" style="font-size:12px"></span>
-          </div>
-          <p class="eb-privacy-note">
-            Personvern: Lagres kun med en kryptert enveis-hash (HMAC-SHA-256) slik at du kan endre karakteren din uten dobbeltelling — ingen profil-ID, e-post, navn eller IP lagres i karaktertabellen. Kull-fordeling vises først når minst 5 studenter har rapportert.
-          </p>
-        </form>
-      </div>
-    `;
-
-    const percSlot = dlg.querySelector('#eb-percentile-slot');
-    const liveSlot = dlg.querySelector('#eb-live-cohort-slot');
-    const statusEl = dlg.querySelector('#eb-grade-status');
-    const submitBtn = dlg.querySelector('#eb-grade-submit');
-
-    const updatePercentilePreview = (g) => {
-      if (!percSlot) return;
-      if (!g) {
-        percSlot.innerHTML = '';
-        return;
-      }
-      const res = computeOfficialPercentile(course, g);
-      if (!res) {
-        percSlot.innerHTML = '';
-        return;
-      }
-      percSlot.innerHTML = `<div class="eb-percentile-box">
-        <strong>${esc(res.headline)}</strong>
-        <div class="muted" style="font-size:12px;margin-top:3px">${esc(res.detail)}</div>
-      </div>`;
-    };
-
-    if (chosenGrade) updatePercentilePreview(chosenGrade);
-
-    dlg.querySelector('#eb-grade-close')?.addEventListener('click', () => dlg.close());
-    dlg.querySelectorAll('[data-grade-val]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        chosenGrade = btn.dataset.gradeVal || '';
-        dlg.querySelectorAll('[data-grade-val]').forEach((b) => b.classList.toggle('active', b === btn));
-        updatePercentilePreview(chosenGrade);
-      });
-    });
-
-    dlg.querySelector('#eb-grade-form')?.addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      if (!chosenGrade) {
-        if (statusEl) statusEl.textContent = 'Velg karakteren din først.';
-        return;
-      }
-      const term = dlg.querySelector('#eb-term-sel')?.value || '2026-H';
-      const rawScore = (dlg.querySelector('#eb-score-pct')?.value || '').trim();
-      const diffVal = dlg.querySelector('#eb-rate-diff')?.value || '';
-      const workVal = dlg.querySelector('#eb-rate-work')?.value || '';
-      const relVal = dlg.querySelector('#eb-rate-rel')?.value || '';
-      const body = {
-        inst: course.inst,
-        courseCode: normCode(course.code),
-        term,
-        grade: chosenGrade,
-        clientSeed: getOrCreateAnonSeed(),
-      };
-      if (rawScore !== '') body.scorePct = Number(rawScore);
-      if (diffVal) body.difficulty = Number(diffVal);
-      if (workVal) body.workload = Number(workVal);
-      if (relVal) body.relevance = Number(relVal);
-
-      if (submitBtn) submitBtn.disabled = true;
-      if (statusEl) statusEl.textContent = 'Lagrer anonymt…';
-      try {
-        const headers = { 'Content-Type': 'application/json' };
-        const tok = getSavedCommunityToken();
-        if (tok) headers.Authorization = `Bearer ${tok}`;
-        const res = await fetch(`${API_BASE}/grades/report`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(body),
-        });
-        const out = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
-
-        saveLocalGradeRecord(course, {
-          grade: chosenGrade,
-          term,
-          ...(rawScore !== '' ? { scorePct: Number(rawScore) } : {}),
-          credits: course.credits || 7.5,
-          title: course.name,
-          school: course.school,
-          updatedAt: new Date().toISOString(),
-        });
-        if (liveSlot && out.stats) {
-          liveSlot.innerHTML = renderLiveCohortBlock(course, out.stats);
-          liveSummary[`${course.inst}:${normCode(course.code)}`] = {
-            totalReports: out.stats.totalReports || 1,
-            difficulty: out.stats.ratings?.difficulty ?? null,
-            workload: out.stats.ratings?.workload ?? null,
-            relevance: out.stats.ratings?.relevance ?? null,
-          };
-          renderList();
-        }
-        if (statusEl) statusEl.textContent = 'Lagret anonymt ✓ (kan oppdateres senere ved klage)';
-      } catch (err) {
-        if (statusEl) statusEl.textContent = err?.message || 'Kunne ikke lagre akkurat nå.';
-      } finally {
-        if (submitBtn) submitBtn.disabled = false;
-      }
-    });
-
-    if (!dlg.open) dlg.showModal();
-    fetchCourseLiveGrades(course, liveSlot);
-  }
-
+  /* =========================================================================
+   * Pensum & Prices Helpers (Tab 3 — lazy NB.no lookup)
+   * ========================================================================= */
   function buildPriceSources(searchTerm, instObj, freeOerUrl, oerNote) {
     const qEnc = encodeURIComponent(searchTerm);
-    const oriaBase = instObj?.oria || 'https://bibsys-almaprimo.hosted.exlibrisgroup.com';
-    const oriaUrl = instObj?.oria
-      ? `${oriaBase}/discovery/search?query=any,contains,${qEnc}`
+    const safeOriaBase = isSafeHttpsUrl(instObj?.oria) ? instObj.oria.trim().replace(/\/+$/, '') : '';
+    const oriaUrl = safeOriaBase
+      ? `${safeOriaBase}/discovery/search?query=any,contains,${qEnc}`
       : `https://oria.no/?q=${qEnc}`;
 
     const rows = [];
-    if (freeOerUrl) {
+    if (isSafeHttpsUrl(freeOerUrl)) {
       rows.push({
         name: 'Gratis åpen lærebok (Open Access)',
         sub: oerNote || '100% lovlig og gratis på nett',
         badge: '0 kr · Open Access',
         free: true,
-        url: freeOerUrl,
+        url: freeOerUrl.trim(),
       });
     }
     rows.push(
@@ -774,12 +1465,14 @@
 
   async function lookupNbLive(searchTerm, slotEl) {
     if (!slotEl || !searchTerm.trim()) return;
+    const reqId = ++nbFetchSeq;
     slotEl.innerHTML = '<span class="muted" style="font-size:12.5px">Sjekker Nasjonalbiblioteket (api.nb.no) direkte…</span>';
     try {
       const url = `https://api.nb.no/catalog/v1/items?q=${encodeURIComponent(searchTerm)}&mediaType=b%C3%B8ker&size=3`;
       const res = await fetch(url, { headers: { Accept: 'application/json' } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      if (reqId !== nbFetchSeq || !slotEl.isConnected) return;
       const items = data?._embedded?.items || [];
       if (!items.length) {
         slotEl.innerHTML = '<span class="muted" style="font-size:12.5px">Ingen direkte treff i NB.no på dette søket — bruk Oria, Bookis eller Finn.no under.</span>';
@@ -792,8 +1485,12 @@
       const year = meta.originInfo?.issued || '';
       const isbn = (meta.identifiers?.isbn13 || [])[0] || '';
       const isFreeOnline = best.accessInfo?.viewability === 'ALL';
-      const thumb = best._links?.thumbnail_small?.href || '';
-      const nbLink = best._links?.presentation?.href || `https://www.nb.no/search?q=${encodeURIComponent(isbn || title)}`;
+      const rawThumb = best._links?.thumbnail_small?.href || '';
+      const thumb = isSafeHttpsUrl(rawThumb) ? rawThumb.trim() : '';
+      const rawNbLink = best._links?.presentation?.href || '';
+      const nbLink = isSafeHttpsUrl(rawNbLink)
+        ? rawNbLink.trim()
+        : `https://www.nb.no/search?q=${encodeURIComponent(isbn || title)}`;
 
       slotEl.innerHTML = `<div class="eb-nb-box">
         ${thumb ? `<img class="eb-nb-thumb" src="${esc(thumb)}" alt="" loading="lazy">` : ''}
@@ -807,29 +1504,122 @@
         </div>
       </div>`;
     } catch {
+      if (reqId !== nbFetchSeq || !slotEl.isConnected) return;
       slotEl.innerHTML = '';
     }
   }
 
-  function openPensumModal(course) {
-    let dlg = document.getElementById('eb-pensum-dialog');
+  /* =========================================================================
+   * Unified Tabbed Course Detail Modal (#eb-detail-dialog)
+   * ========================================================================= */
+  function buildRatingTileHtml(live) {
+    if (live && (live.difficulty != null || live.workload != null || live.relevance != null)) {
+      const parts = [];
+      if (live.difficulty != null) parts.push(`Nivå ${Number(live.difficulty).toFixed(1)}`);
+      if (live.workload != null) parts.push(`Arb. ${Number(live.workload).toFixed(1)}`);
+      if (!parts.length && live.relevance != null) parts.push(`Rel. ${Number(live.relevance).toFixed(1)}`);
+      return `
+        <span class="eb-kpi-label">Studentvurdering</span>
+        <strong class="eb-kpi-val is-sm">${esc(parts.join(' · '))}</strong>
+        <span class="eb-kpi-sub">${fmtInt(live.count || live.totalReports || 3)} anonyme svar</span>
+      `;
+    }
+    return `
+      <span class="eb-kpi-label">Studentvurdering</span>
+      <button type="button" class="eb-kpi-cta" data-jump-tab="live">Gi vurdering →</button>
+      <span class="eb-kpi-sub">Anonymt · 1–5 skala</span>
+    `;
+  }
+
+  function openCourseDetail(course, initialTab = 'stats') {
+    const openId = ++detailOpenSeq;
+    let liveReqSeq = 0;
+    const startTab = VALID_TABS.has(initialTab) ? initialTab : 'stats';
+    let dlg = document.getElementById('eb-detail-dialog');
     if (!dlg) {
       dlg = document.createElement('dialog');
-      dlg.id = 'eb-pensum-dialog';
-      dlg.className = 'eb-dialog';
+      dlg.id = 'eb-detail-dialog';
+      dlg.className = 'eb-dialog is-wide';
+      dlg.setAttribute('aria-labelledby', 'eb-detail-title');
       dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
+      dlg.addEventListener('close', () => {
+        activeDetailCourseId = '';
+        activeDetailTab = '';
+        syncUrlState();
+      });
       document.body.appendChild(dlg);
+    } else {
+      dlg.setAttribute('aria-labelledby', 'eb-detail-title');
     }
+
+    activeDetailCourseId = course.id;
+    activeDetailTab = startTab;
+    syncUrlState();
 
     const instObj = instByCode.get(course.inst) || null;
     const officialLinks = getOfficialCourseLinks(course);
+    const syncedPortalLinks = course.inst === '8241' ? getSyncedPortalExamLinks(course.code) : [];
+    const saved = getLocalGradeRecord(course) || {};
+    const live = liveSummary[`${course.inst}:${normCode(course.code)}`] || null;
+    const stats = getDistStats(course);
+    const trend = getCourseTrendSummary(course);
+    const isAf = course.scale === 'A-F';
+    const isCompared = compareIds.includes(course.id);
+
+    const deltaPillHtml = (() => {
+      if (trend.delta == null) return `<span class="eb-kpi-sub">${esc(course.scale || 'HK-dir DBH')}</span>`;
+      const isUp = trend.mode === 'af' ? trend.delta >= 0.08 : trend.delta >= 0.5;
+      const isDown = trend.mode === 'af' ? trend.delta <= -0.08 : trend.delta <= -0.5;
+      const cls = isUp ? 'is-up' : isDown ? 'is-down' : 'is-flat';
+      const txt = trend.mode === 'af'
+        ? `${trend.delta >= 0 ? '+' : ''}${trend.delta.toFixed(2)} (${trend.earliestYr}→${trend.latestYr})`
+        : `${trend.delta >= 0 ? '+' : ''}${trend.delta.toFixed(1)}% (${trend.earliestYr}→${trend.latestYr})`;
+      return `<span class="eb-delta ${cls}">${esc(txt)}</span>`;
+    })();
+
+    const headerMeta = [
+      course.school,
+      course.code,
+      course.credits ? `${course.credits} stp` : '',
+      course.sem || '',
+      course.dept || '',
+    ].filter(Boolean);
+
+    const provenanceChips = [
+      '<span class="eb-uni-pill">✓ HK-dir DBH (offisielle tall)</span>',
+      course.practice ? '<span class="eb-practice-badge">✓ Offisiell emnebeskrivelse</span>' : '',
+      course.practice ? `<span class="eb-practice-badge">✓ ${fmtInt(course.practice.questions)} verifiserte øvingsoppgaver</span>` : '',
+      syncedPortalLinks.length ? `<span class="eb-practice-badge">✓ ${syncedPortalLinks.length} BI Portal-lenker synket</span>` : '',
+    ].filter(Boolean).join('');
+
+    const safePracticeUrl = isSafeRelativeOrHttps(course.practice?.appUrl) ? course.practice.appUrl.trim() : './?view=course';
+    const primaryPracticeCta = course.practice
+      ? `<a class="primary-btn" href="${esc(safePracticeUrl)}" rel="nofollow">Øv gratis på ${fmtInt(course.practice.questions)} eksamensoppgaver →</a>`
+      : `<a class="primary-btn" href="./?view=course" rel="nofollow">Synk emnet via Canvas &amp; lag øvingssett →</a>`;
+
+    const gradeOptions = isAf
+      ? GRADE_LABELS.map((g) => ({ value: g, label: g, fail: g === 'F', cls: `grade-${g.toLowerCase()}` }))
+      : [
+          { value: 'PASS', label: 'Bestått', fail: false, cls: 'grade-pass' },
+          { value: 'FAIL', label: 'Ikke bestått', fail: true, cls: 'grade-fail' },
+        ];
+
+    let chosenGrade = saved.grade || '';
+    const defaultTerm = saved.term || '2026-H';
+    const rateState = { difficulty: null, workload: null, relevance: null };
+    const rateConfigs = [
+      { key: 'difficulty', label: 'Nivå (valgfritt)', lo: 'Svært lett', hi: 'Svært vanskelig' },
+      { key: 'workload', label: 'Arbeidsmengde', lo: 'Liten', hi: 'Svært stor' },
+      { key: 'relevance', label: 'Relevans', lo: 'Lav', hi: 'Svært relevant' },
+    ];
+
     const primaryBook = Array.isArray(course.pensum) && course.pensum.length ? course.pensum[0] : null;
-    const defaultQuery = primaryBook
+    const defaultBookQuery = primaryBook
       ? (primaryBook.isbn || primaryBook.title)
       : `${course.code} ${course.name}`;
 
-    const renderSources = (qStr) => {
-      const useOer = Boolean(primaryBook?.freeOerUrl && qStr === defaultQuery);
+    const renderSourcesHtml = (qStr) => {
+      const useOer = Boolean(isSafeHttpsUrl(primaryBook?.freeOerUrl) && qStr === defaultBookQuery);
       const rows = buildPriceSources(qStr, instObj, useOer ? primaryBook.freeOerUrl : '', primaryBook?.note || '');
       if (officialLinks) {
         rows.unshift({
@@ -851,59 +1641,932 @@
       `).join('');
     };
 
+    const gCls = gradeCssClass(course.grade);
+    const modeCls = gradeCssClass(stats.modeLabel);
+
     dlg.innerHTML = `
       <div class="eb-dlg-head">
-        <div>
-          <span class="eyebrow">${esc(course.school)} · ${esc(course.code)}</span>
-          <h2 style="margin:2px 0 0;font-size:17px">${esc(course.name)}</h2>
-          <p class="muted" style="margin:3px 0 0;font-size:12.5px">Snitt <strong>${esc(course.grade)}</strong> · Stryk <strong>${Number(course.failPct || 0).toFixed(1)}%</strong> · ${Number(course.total || 0).toLocaleString('nb-NO')} kandidater (HK-dir DBH)</p>
+        <div class="eb-dlg-head-main">
+          <span class="eyebrow">${esc(headerMeta.join(' · '))}</span>
+          <h2 class="eb-dlg-title" id="eb-detail-title">${esc(course.name)}</h2>
         </div>
-        <button type="button" class="ghost-btn" id="eb-dlg-close" aria-label="Lukk">Lukk</button>
+        <div class="eb-dlg-head-actions">
+          <button type="button" class="ghost-btn eb-btn-sm" id="eb-detail-copy">Kopier lenke</button>
+          <button type="button" class="ghost-btn eb-btn-sm eb-compare-toggle${isCompared ? ' active' : ''}" id="eb-detail-compare" aria-pressed="${isCompared ? 'true' : 'false'}">${isCompared ? '✓ Valgt' : '+ Sammenlign'}</button>
+          <button type="button" class="ghost-btn eb-btn-sm" id="eb-detail-close" aria-label="Lukk">Lukk</button>
+        </div>
       </div>
+
       <div class="eb-dlg-body">
-        <div>
-          <label for="eb-book-q" style="display:block;font-size:12.5px;font-weight:650;margin-bottom:6px">Søk pensumbok eller ISBN (finner gratis bibliotek, brukt &amp; nypris)</label>
-          <form class="eb-book-form" id="eb-book-form">
-            <input type="search" id="eb-book-q" value="${esc(defaultQuery)}" placeholder="Tittel eller ISBN-13 (f.eks. 9781292411552)…">
-            <button type="submit" class="primary-btn">Søk bok</button>
+        <div class="eb-kpi-strip" aria-label="Nøkkeltall for ${esc(course.code)}">
+          <div class="eb-kpi-tile">
+            <span class="eb-kpi-label">Snittkarakter</span>
+            <strong class="eb-kpi-val">
+              <span class="eb-kpi-grade-pill ${gCls}">${esc(course.grade)}</span>
+              ${course.avg != null ? `<span class="eb-kpi-num">${Number(course.avg).toFixed(2)}</span>` : ''}
+            </strong>
+            ${deltaPillHtml}
+          </div>
+          <div class="eb-kpi-tile">
+            <span class="eb-kpi-label">Strykprosent</span>
+            <strong class="eb-kpi-val${Number(course.failPct || 0) >= 15 ? ' is-danger' : ''}">${Number(course.failPct || 0).toFixed(1)}%</strong>
+            <span class="eb-kpi-sub">${fmtInt(stats.failCount)} av ${fmtInt(stats.total)} strøk</span>
+          </div>
+          <div class="eb-kpi-tile">
+            <span class="eb-kpi-label">${isAf ? 'A + B-andel' : 'Bestått-andel'}</span>
+            <strong class="eb-kpi-val">${(isAf ? stats.abPct : stats.passPct).toFixed(1)}%</strong>
+            <span class="eb-kpi-sub">${isAf ? `A: ${Math.round(stats.aPct)}% · B: ${Math.round(stats.bPct)}%` : `Bestått av ${fmtInt(stats.total)}`}</span>
+          </div>
+          <div class="eb-kpi-tile">
+            <span class="eb-kpi-label">Vanligste karakter</span>
+            <strong class="eb-kpi-val"><span class="eb-kpi-grade-pill ${modeCls}">${esc(stats.modeLabel)}</span></strong>
+            <span class="eb-kpi-sub">${Math.round(stats.modePct)}% · ${fmtInt(course.total)} kand.</span>
+          </div>
+          <div class="eb-kpi-tile" id="eb-kpi-rating-tile">
+            ${buildRatingTileHtml(live)}
+          </div>
+        </div>
+
+        <div class="eb-tabs" role="tablist" aria-label="Emnevisning">
+          <button type="button" class="eb-tab" role="tab" id="eb-tab-btn-stats" aria-controls="eb-panel-stats" aria-selected="${startTab === 'stats' ? 'true' : 'false'}" tabindex="${startTab === 'stats' ? '0' : '-1'}" data-tab="stats">Karakterstatistikk</button>
+          <button type="button" class="eb-tab" role="tab" id="eb-tab-btn-live" aria-controls="eb-panel-live" aria-selected="${startTab === 'live' ? 'true' : 'false'}" tabindex="${startTab === 'live' ? '0' : '-1'}" data-tab="live">Min karakter &amp; Live kull${saved.grade ? ` <span class="eb-tab-dot">(${esc(saved.grade === 'PASS' ? 'B' : saved.grade === 'FAIL' ? 'IB' : saved.grade)})</span>` : ''}</button>
+          <button type="button" class="eb-tab" role="tab" id="eb-tab-btn-pensum" aria-controls="eb-panel-pensum" aria-selected="${startTab === 'pensum' ? 'true' : 'false'}" tabindex="${startTab === 'pensum' ? '0' : '-1'}" data-tab="pensum">Pensum &amp; priser</button>
+        </div>
+
+        <div class="eb-tab-panel" role="tabpanel" id="eb-panel-stats" aria-labelledby="eb-tab-btn-stats"${startTab !== 'stats' ? ' hidden' : ''}>
+          <section class="eb-section-box">
+            <h3 class="eb-section-title">
+              <span>Offisiell karakterfordeling (HK-dir DBH)</span>
+              <span class="muted" style="font-weight:500;font-size:11.5px">${fmtInt(stats.total)} karakterer · hold over søyle</span>
+            </h3>
+            <div id="eb-main-dist-slot">${buildDistributionSvgChart(course, saved.grade || '', null, 'official')}</div>
+          </section>
+
+          <section class="eb-section-box">
+            <h3 class="eb-section-title">
+              <span>5-års utvikling: ${trend.mode === 'pass' ? 'Bestått-andel &amp; strykprosent' : 'Snittkarakter &amp; strykprosent'}</span>
+              <span class="muted" style="font-weight:500;font-size:11.5px">HK-dir DBH (NLOD)</span>
+            </h3>
+            <div id="eb-main-trend-slot">${buildDualTrendSvgChart(course)}</div>
+          </section>
+
+          <section class="eb-section-box">
+            <div class="eb-card-badges" aria-label="Datakilder">${provenanceChips}</div>
+            ${officialLinks ? `
+              <h3 class="eb-section-title">
+                <span>Offisielle eksamensoppgaver &amp; emnebeskrivelse</span>
+                <span class="muted" style="font-weight:500;font-size:11.5px">${esc(course.school)}</span>
+              </h3>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <a class="ghost-btn eb-btn-sm" href="${esc(officialLinks.examUrl)}" target="_blank" rel="noopener">${esc(officialLinks.examLabel)} ↗</a>
+                ${officialLinks.syllabusUrl !== officialLinks.examUrl ? `<a class="ghost-btn eb-btn-sm" href="${esc(officialLinks.syllabusUrl)}" target="_blank" rel="noopener">${esc(officialLinks.syllabusLabel)} ↗</a>` : ''}
+              </div>
+              ${syncedPortalLinks.length ? `
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px">
+                  ${syncedPortalLinks.map((lk) => `<a class="eb-rating-chip" style="text-decoration:none;color:var(--accent)" href="${esc(lk.url)}" target="_blank" rel="noopener">${esc([lk.year, lk.semester, lk.kind === 'guide' ? 'Sensorveiledning' : 'Eksamen'].filter(Boolean).join(' · ') || lk.label)} ↗</a>`).join('')}
+                </div>` : ''}
+            ` : ''}
+            <div class="eb-detail-cta-bar">
+              ${primaryPracticeCta}
+              <button type="button" class="ghost-btn" data-jump-tab="live">${saved.grade ? 'Endre min karakter' : 'Logg din karakter anonymt →'}</button>
+            </div>
+          </section>
+        </div>
+
+        <div class="eb-tab-panel" role="tabpanel" id="eb-panel-live" aria-labelledby="eb-tab-btn-live"${startTab !== 'live' ? ' hidden' : ''}>
+          <section class="eb-section-box">
+            <h3 class="eb-section-title">
+              <span>Live studentkull (anonymt før DBH publiseres)</span>
+              <span class="eb-price-pill">k-anonymitet ≥ 5</span>
+            </h3>
+            <div id="eb-live-cohort-slot"><p class="muted" style="margin:0;font-size:12.5px">Laster anonyme studenttall…</p></div>
+          </section>
+
+          <form class="eb-section-box" id="eb-grade-form">
+            <h3 class="eb-section-title">
+              <span>Sammenlign &amp; logg din eksamenskarakter (100% anonymt)</span>
+            </h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <label for="eb-term-sel" style="font-size:12px;font-weight:650;color:var(--muted)">Semester</label>
+              <select id="eb-term-sel" class="eb-select" style="min-height:36px;padding:6px 10px;font-size:13px">
+                <option value="2026-H"${defaultTerm === '2026-H' ? ' selected' : ''}>Høst 2026</option>
+                <option value="2026-V"${defaultTerm === '2026-V' ? ' selected' : ''}>Vår 2026</option>
+                <option value="2025-H"${defaultTerm === '2025-H' ? ' selected' : ''}>Høst 2025</option>
+                <option value="2025-V"${defaultTerm === '2025-V' ? ' selected' : ''}>Vår 2025</option>
+                <option value="2024-H"${defaultTerm === '2024-H' ? ' selected' : ''}>Høst 2024</option>
+              </select>
+              <input type="number" id="eb-score-pct" min="0" max="100" step="0.5" aria-label="Valgfri poengprosent" placeholder="Valgfri poeng %" value="${saved.scorePct != null ? esc(saved.scorePct) : ''}" style="width:142px;min-height:36px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:13px">
+            </div>
+
+            <div class="eb-grade-pills" id="eb-grade-pills" role="group" aria-label="Velg eksamenskarakter">
+              ${gradeOptions.map((o) => `<button type="button" class="eb-grade-choice ${o.cls}${o.fail ? ' is-fail' : ''}${chosenGrade === o.value ? ' active' : ''}" data-grade-val="${esc(o.value)}" aria-pressed="${chosenGrade === o.value ? 'true' : 'false'}">${esc(o.label)}</button>`).join('')}
+            </div>
+
+            <div id="eb-percentile-slot"></div>
+
+            <div class="eb-rate-grid">
+              ${rateConfigs.map((rc) => `
+                <div class="eb-rate-pills-group" data-rate-group="${rc.key}">
+                  <span class="eb-rate-label">${esc(rc.label)}</span>
+                  <div class="eb-rate-pills" role="group" aria-label="${esc(rc.label)}">
+                    ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="eb-rate-pill" data-rate-key="${rc.key}" data-rate-val="${n}" aria-pressed="false">${n}</button>`).join('')}
+                  </div>
+                  <div class="eb-rate-poles"><span>${esc(rc.lo)}</span><span>${esc(rc.hi)}</span></div>
+                </div>
+              `).join('')}
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <button type="submit" class="primary-btn" id="eb-grade-submit">${saved.grade ? 'Oppdater anonym karakter' : 'Lagre anonym karakter'}</button>
+              <span id="eb-grade-status" class="muted" style="font-size:12px"></span>
+            </div>
+            <p class="eb-privacy-note">
+              Personvern: Lagres kun med en kryptert enveis-hash (HMAC-SHA-256) slik at du kan endre karakteren din uten dobbeltelling — ingen profil-ID, e-post, navn eller IP lagres i karaktertabellen. Kull-fordeling vises først når minst 5 studenter har rapportert.
+            </p>
           </form>
         </div>
-        <div id="eb-nb-slot"></div>
-        <div class="eb-source-grid" id="eb-sources-slot">${renderSources(defaultQuery)}</div>
-        <p class="muted" style="margin:0;font-size:12px;line-height:1.45">
-          Har du allerede din egen kjøpte PDF? Dra og slipp den privat inn i <a href="./">Study-OS</a> for lokal side-ved-side-lesing mens du løser oppgaver (filer forlater aldri nettleseren din).
-        </p>
+
+        <div class="eb-tab-panel" role="tabpanel" id="eb-panel-pensum" aria-labelledby="eb-tab-btn-pensum"${startTab !== 'pensum' ? ' hidden' : ''}>
+          <section class="eb-section-box">
+            <div>
+              <label for="eb-book-q" style="display:block;font-size:12.5px;font-weight:650;margin-bottom:6px">Søk pensumbok eller ISBN (finner gratis bibliotek, brukt &amp; nypris)</label>
+              <form class="eb-book-form" id="eb-book-form">
+                <input type="search" id="eb-book-q" value="${esc(defaultBookQuery)}" placeholder="Tittel eller ISBN-13 (f.eks. 9781292411552)…">
+                <button type="submit" class="primary-btn">Søk bok</button>
+              </form>
+            </div>
+            <div id="eb-nb-slot"></div>
+            <div class="eb-source-grid" id="eb-sources-slot">${renderSourcesHtml(defaultBookQuery)}</div>
+            <p class="muted" style="margin:0;font-size:12px;line-height:1.45">
+              Har du allerede din egen kjøpte PDF? Dra og slipp den privat inn i <a href="./">Study-OS</a> for lokal side-ved-side-lesing mens du løser oppgaver (filer forlater aldri nettleseren din).
+            </p>
+          </section>
+        </div>
       </div>
     `;
 
-    dlg.querySelector('#eb-dlg-close')?.addEventListener('click', () => dlg.close());
-    const form = dlg.querySelector('#eb-book-form');
-    const qInp = dlg.querySelector('#eb-book-q');
-    const sourcesSlot = dlg.querySelector('#eb-sources-slot');
+    wireDistributionChart(dlg.querySelector('#eb-main-dist-slot'));
+    wireDualTrendChart(dlg.querySelector('#eb-main-trend-slot'));
+
+    let liveLoaded = false;
+    let pensumLoaded = false;
+
+    const liveSlot = dlg.querySelector('#eb-live-cohort-slot');
     const nbSlot = dlg.querySelector('#eb-nb-slot');
-    form?.addEventListener('submit', (ev) => {
+    const ratingTile = dlg.querySelector('#eb-kpi-rating-tile');
+
+    const loadLiveIfNeeded = async (force = false) => {
+      if (liveLoaded && !force) return;
+      liveLoaded = true;
+      const myLiveReq = ++liveReqSeq;
+      try {
+        const res = await fetch(`${API_BASE}/grades/course?inst=${encodeURIComponent(course.inst)}&code=${encodeURIComponent(normCode(course.code))}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const liveData = await res.json();
+        if (openId !== detailOpenSeq || myLiveReq !== liveReqSeq || !dlg.open) return;
+        if (liveSlot) {
+          liveSlot.innerHTML = renderLiveCohortBlock(course, liveData, chosenGrade);
+          wireDistributionChart(liveSlot);
+        }
+        if (ratingTile && liveData?.ratings?.unlocked) {
+          ratingTile.innerHTML = buildRatingTileHtml(liveData.ratings);
+          wireJumpButtons(ratingTile);
+        }
+      } catch {
+        liveLoaded = false;
+        if (openId !== detailOpenSeq || myLiveReq !== liveReqSeq || !dlg.open) return;
+        if (liveSlot) {
+          liveSlot.innerHTML = '<p class="muted" style="margin:0;font-size:12.5px">Kunne ikke hente sanntidstall akkurat nå — offisiell HK-dir DBH-persentil fungerer fortsatt umiddelbart under.</p>';
+        }
+      }
+    };
+
+    const loadPensumIfNeeded = () => {
+      if (pensumLoaded) return;
+      pensumLoaded = true;
+      lookupNbLive(primaryBook ? (primaryBook.isbn || primaryBook.title) : course.name, nbSlot);
+    };
+
+    const tabBtns = [...dlg.querySelectorAll('.eb-tab')];
+    const panels = {
+      stats: dlg.querySelector('#eb-panel-stats'),
+      live: dlg.querySelector('#eb-panel-live'),
+      pensum: dlg.querySelector('#eb-panel-pensum'),
+    };
+
+    const activateTab = (tabName, focusBtn = false) => {
+      if (!VALID_TABS.has(tabName)) return;
+      activeDetailTab = tabName;
+      syncUrlState();
+      tabBtns.forEach((b) => {
+        const active = b.dataset.tab === tabName;
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+        b.tabIndex = active ? 0 : -1;
+        if (active && focusBtn) b.focus();
+      });
+      Object.entries(panels).forEach(([k, el]) => {
+        if (el) el.hidden = k !== tabName;
+      });
+      if (tabName === 'live') loadLiveIfNeeded(false);
+      if (tabName === 'pensum') loadPensumIfNeeded();
+    };
+
+    tabBtns.forEach((btn, idx) => {
+      btn.addEventListener('click', () => activateTab(btn.dataset.tab, false));
+      btn.addEventListener('keydown', (ev) => {
+        if (ev.key === 'ArrowRight') {
+          ev.preventDefault();
+          activateTab(tabBtns[(idx + 1) % tabBtns.length].dataset.tab, true);
+        } else if (ev.key === 'ArrowLeft') {
+          ev.preventDefault();
+          activateTab(tabBtns[(idx - 1 + tabBtns.length) % tabBtns.length].dataset.tab, true);
+        } else if (ev.key === 'Home') {
+          ev.preventDefault();
+          activateTab(tabBtns[0].dataset.tab, true);
+        } else if (ev.key === 'End') {
+          ev.preventDefault();
+          activateTab(tabBtns[tabBtns.length - 1].dataset.tab, true);
+        }
+      });
+    });
+
+    const wireJumpButtons = (scope) => {
+      scope.querySelectorAll('[data-jump-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => activateTab(btn.dataset.jumpTab, false));
+      });
+    };
+    wireJumpButtons(dlg);
+
+    dlg.querySelector('#eb-detail-close')?.addEventListener('click', () => dlg.close());
+    dlg.querySelector('#eb-detail-copy')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const shareUrl = `${window.location.origin}${buildCurrentShareUrl({ course: course.id, tab: activeDetailTab })}`;
+      const ok = await copyText(shareUrl);
+      if (ok) {
+        btn.textContent = 'Kopiert ✓';
+        setTimeout(() => { btn.textContent = 'Kopier lenke'; }, 1800);
+      }
+    });
+    dlg.querySelector('#eb-detail-compare')?.addEventListener('click', (ev) => {
+      toggleCompareCourse(course.id);
+      const nowSelected = compareIds.includes(course.id);
+      ev.currentTarget.classList.toggle('active', nowSelected);
+      ev.currentTarget.setAttribute('aria-pressed', nowSelected ? 'true' : 'false');
+      ev.currentTarget.textContent = nowSelected ? '✓ Valgt' : '+ Sammenlign';
+    });
+
+    // Tab 2: Percentile preview, grade buttons & 1-5 segmented rating pills
+    const percSlot = dlg.querySelector('#eb-percentile-slot');
+    const statusEl = dlg.querySelector('#eb-grade-status');
+    const submitBtn = dlg.querySelector('#eb-grade-submit');
+
+    const updatePercentilePreview = (g) => {
+      if (!percSlot) return;
+      if (!g) {
+        percSlot.innerHTML = '';
+        return;
+      }
+      const res = computeOfficialPercentile(course, g);
+      if (!res) {
+        percSlot.innerHTML = '';
+        return;
+      }
+      percSlot.innerHTML = `<div class="eb-percentile-box">
+        <strong>${esc(res.headline)}</strong>
+        <div class="muted" style="font-size:12px;margin-top:3px">${esc(res.detail)}</div>
+      </div>`;
+    };
+
+    if (chosenGrade) updatePercentilePreview(chosenGrade);
+
+    dlg.querySelectorAll('[data-grade-val]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        chosenGrade = btn.dataset.gradeVal || '';
+        dlg.querySelectorAll('[data-grade-val]').forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        updatePercentilePreview(chosenGrade);
+      });
+    });
+
+    dlg.querySelectorAll('[data-rate-key]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.rateKey;
+        const val = Number(btn.dataset.rateVal);
+        rateState[key] = rateState[key] === val ? null : val;
+        dlg.querySelectorAll(`[data-rate-key="${key}"]`).forEach((b) => {
+          const on = Number(b.dataset.rateVal) === rateState[key];
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      });
+    });
+
+    dlg.querySelector('#eb-grade-form')?.addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      const val = (qInp?.value || '').trim();
+      if (!chosenGrade) {
+        if (statusEl) statusEl.textContent = 'Velg karakteren din først.';
+        return;
+      }
+      const term = dlg.querySelector('#eb-term-sel')?.value || '2026-H';
+      const rawScore = (dlg.querySelector('#eb-score-pct')?.value || '').trim();
+      const body = {
+        inst: course.inst,
+        courseCode: normCode(course.code),
+        term,
+        grade: chosenGrade,
+        clientSeed: getOrCreateAnonSeed(),
+      };
+      if (rawScore !== '') body.scorePct = Number(rawScore);
+      if (rateState.difficulty != null) body.difficulty = rateState.difficulty;
+      if (rateState.workload != null) body.workload = rateState.workload;
+      if (rateState.relevance != null) body.relevance = rateState.relevance;
+
+      if (submitBtn) submitBtn.disabled = true;
+      if (statusEl) statusEl.textContent = 'Lagrer anonymt…';
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        const tok = getSavedCommunityToken();
+        if (tok) headers.Authorization = `Bearer ${tok}`;
+        const res = await fetch(`${API_BASE}/grades/report`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+        });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
+
+        saveLocalGradeRecord(course, {
+          grade: chosenGrade,
+          term,
+          ...(rawScore !== '' ? { scorePct: Number(rawScore) } : {}),
+          credits: course.credits || 7.5,
+          title: course.name,
+          school: course.school,
+          updatedAt: new Date().toISOString(),
+        });
+
+        if (out.stats) {
+          liveSummary[`${course.inst}:${normCode(course.code)}`] = {
+            totalReports: out.stats.totalReports || 1,
+            difficulty: out.stats.ratings?.difficulty ?? null,
+            workload: out.stats.ratings?.workload ?? null,
+            relevance: out.stats.ratings?.relevance ?? null,
+          };
+          renderList();
+        }
+
+        if (openId !== detailOpenSeq) return;
+
+        // Refresh official distribution chart highlight with user's newly saved grade
+        const distSlot = dlg.querySelector('#eb-main-dist-slot');
+        if (distSlot) {
+          distSlot.innerHTML = buildDistributionSvgChart(course, chosenGrade, null, 'official');
+          wireDistributionChart(distSlot);
+        }
+        const liveTabBtn = dlg.querySelector('#eb-tab-btn-live');
+        if (liveTabBtn) {
+          const shortLbl = chosenGrade === 'PASS' ? 'B' : chosenGrade === 'FAIL' ? 'IB' : chosenGrade;
+          liveTabBtn.innerHTML = `Min karakter &amp; Live kull <span class="eb-tab-dot">(${esc(shortLbl)})</span>`;
+        }
+
+        if (liveSlot && out.stats) {
+          ++liveReqSeq;
+          liveLoaded = true;
+          liveSlot.innerHTML = renderLiveCohortBlock(course, out.stats, chosenGrade);
+          wireDistributionChart(liveSlot);
+          if (ratingTile && out.stats.ratings?.unlocked) {
+            ratingTile.innerHTML = buildRatingTileHtml(out.stats.ratings);
+            wireJumpButtons(ratingTile);
+          }
+        }
+        if (statusEl) statusEl.textContent = 'Lagret anonymt ✓ (kan oppdateres senere ved klage)';
+      } catch (err) {
+        if (openId !== detailOpenSeq) return;
+        if (statusEl) statusEl.textContent = err?.message || 'Kunne ikke lagre akkurat nå.';
+      } finally {
+        if (openId === detailOpenSeq && submitBtn) submitBtn.disabled = false;
+      }
+    });
+
+    // Tab 3: Book search form
+    const bookForm = dlg.querySelector('#eb-book-form');
+    const bookInp = dlg.querySelector('#eb-book-q');
+    const sourcesSlot = dlg.querySelector('#eb-sources-slot');
+    bookForm?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const val = (bookInp?.value || '').trim();
       if (!val) return;
-      if (sourcesSlot) sourcesSlot.innerHTML = renderSources(val);
+      if (sourcesSlot) sourcesSlot.innerHTML = renderSourcesHtml(val);
+      pensumLoaded = true;
       lookupNbLive(val, nbSlot);
     });
 
     if (!dlg.open) dlg.showModal();
-    lookupNbLive(primaryBook ? (primaryBook.isbn || primaryBook.title) : course.name, nbSlot);
+    if (startTab === 'live') loadLiveIfNeeded(false);
+    if (startTab === 'pensum') loadPensumIfNeeded();
   }
 
+  /* =========================================================================
+   * Side-by-Side 2–3 Course Comparator (#eb-compare-bar + #eb-compare-dialog)
+   * ========================================================================= */
+  function toggleCompareCourse(courseId) {
+    if (!courseById.has(courseId)) return;
+    const idx = compareIds.indexOf(courseId);
+    if (idx >= 0) {
+      compareIds.splice(idx, 1);
+    } else {
+      if (compareIds.length >= MAX_COMPARE) {
+        showToast('Maks 3 emner kan sammenlignes samtidig — fjern ett først.');
+        return;
+      }
+      compareIds.push(courseId);
+    }
+    renderCompareBar();
+    renderList();
+    syncUrlState();
+  }
+
+  function renderCompareBar() {
+    const bar = document.getElementById('eb-compare-bar');
+    if (!bar) return;
+
+    const selected = compareIds.map((id) => courseById.get(id)).filter(Boolean);
+    if (!selected.length) {
+      bar.hidden = true;
+      bar.innerHTML = '';
+      document.body.classList.remove('has-compare-bar');
+      return;
+    }
+
+    document.body.classList.add('has-compare-bar');
+    bar.hidden = false;
+    const canCompare = selected.length >= 2;
+
+    bar.innerHTML = `
+      <div class="eb-compare-bar-inner">
+        <div class="eb-compare-chips">
+          <span class="eb-compare-title">Sammenlign (${selected.length}/${MAX_COMPARE})</span>
+          ${selected.map((c, i) => `
+            <span class="eb-compare-chip">
+              <i class="eb-series-dot" style="background:${COMPARE_COLORS[i]}"></i>
+              <strong>${esc(c.code)}</strong>
+              <span class="eb-compare-chip-uni">${esc(c.school)}</span>
+              <button type="button" class="eb-chip-remove" data-rm-compare="${esc(c.id)}" aria-label="Fjern ${esc(c.code)}">&times;</button>
+            </span>
+          `).join('')}
+        </div>
+        <div class="eb-compare-bar-actions">
+          <button type="button" class="primary-btn eb-btn-sm" id="eb-compare-open" ${canCompare ? '' : 'disabled'} title="${canCompare ? 'Åpne sammenligning side-om-side' : 'Velg minst 2 emner for å sammenligne'}">Sammenlign nå (${selected.length})</button>
+          <button type="button" class="ghost-btn eb-btn-sm" id="eb-compare-copy">Kopier lenke</button>
+          <button type="button" class="ghost-btn eb-btn-sm" id="eb-compare-clear">Tøm</button>
+        </div>
+      </div>
+    `;
+
+    bar.querySelectorAll('[data-rm-compare]').forEach((btn) => {
+      btn.addEventListener('click', () => toggleCompareCourse(btn.dataset.rmCompare));
+    });
+    bar.querySelector('#eb-compare-open')?.addEventListener('click', () => openCompareModal());
+    bar.querySelector('#eb-compare-copy')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const url = `${window.location.origin}${buildCurrentShareUrl({ course: '', compare: compareIds })}`;
+      if (await copyText(url)) {
+        btn.textContent = 'Kopiert ✓';
+        setTimeout(() => { btn.textContent = 'Kopier lenke'; }, 1800);
+      }
+    });
+    bar.querySelector('#eb-compare-clear')?.addEventListener('click', () => {
+      compareIds = [];
+      renderCompareBar();
+      renderList();
+      syncUrlState();
+    });
+  }
+
+  function buildCompareGroupedDistSvg(courses) {
+    const anyAf = courses.some((c) => c.scale === 'A-F' && Array.isArray(c.dist) && c.dist.length === 6);
+    const buckets = anyAf ? GRADE_LABELS : ['Bestått', 'Ikke bestått'];
+
+    const series = courses.map((c, idx) => {
+      const color = COMPARE_COLORS[idx % COMPARE_COLORS.length];
+      let pcts;
+      if (anyAf) {
+        if (c.scale === 'A-F' && Array.isArray(c.dist) && c.dist.length === 6) {
+          const tot = Math.max(1, c.dist.reduce((a, b) => a + b, 0));
+          pcts = c.dist.map((v) => (v / tot) * 100);
+        } else {
+          pcts = [0, 0, 0, 0, 0, Number(c.failPct || 0)];
+        }
+      } else {
+        const pass = Number(c.dist?.[0] || 0);
+        const fail = Number(c.dist?.[1] || 0);
+        const tot = Math.max(1, pass + fail);
+        pcts = [(pass / tot) * 100, (fail / tot) * 100];
+      }
+      return { course: c, color, pcts };
+    });
+
+    const maxPct = Math.max(10, ...series.flatMap((s) => s.pcts));
+    const axisMax = maxPct <= 35 ? 40 : maxPct <= 55 ? 60 : maxPct <= 75 ? 80 : 100;
+    const ticks = axisMax === 40 ? [0, 20, 40] : axisMax === 60 ? [0, 30, 60] : axisMax === 80 ? [0, 40, 80] : [0, 25, 50, 75, 100];
+
+    const W = 580;
+    const H = 230;
+    const padL = 44;
+    const padR = 16;
+    const padT = 20;
+    const padB = 34;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const baseY = padT + plotH;
+
+    const gridSvg = ticks.map((t) => {
+      const y = +(baseY - (t / axisMax) * plotH).toFixed(1);
+      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="eb-svg-grid${t === 0 ? ' is-base' : ''}" />
+        <text x="${padL - 8}" y="${y + 3.5}" text-anchor="end" class="eb-svg-axis-lbl">${t}%</text>`;
+    }).join('');
+
+    const slotW = plotW / buckets.length;
+    const nSeries = series.length;
+    const innerPad = 4;
+    const barW = Math.min(24, (slotW * 0.72 - innerPad * (nSeries - 1)) / nSeries);
+    const groupW = barW * nSeries + innerPad * (nSeries - 1);
+
+    const readoutForBucket = (bIdx) => {
+      const parts = series.map((s) => {
+        if (anyAf && s.course.scale !== 'A-F') {
+          return `${s.course.code} (B/IB: stryk ${Number(s.course.failPct || 0).toFixed(1)}%)`;
+        }
+        return `${s.course.code}: ${s.pcts[bIdx].toFixed(1)}%`;
+      });
+      return `${anyAf ? `Karakter ${buckets[bIdx]}` : buckets[bIdx]} — ${parts.join(' · ')}`;
+    };
+
+    const defaultBucket = anyAf ? 2 : 0;
+    const groupsSvg = buckets.map((lbl, bIdx) => {
+      const cx = padL + slotW * (bIdx + 0.5);
+      const startX = cx - groupW / 2;
+      const readout = readoutForBucket(bIdx);
+      const rects = series.map((s, sIdx) => {
+        const bx = +(startX + sIdx * (barW + innerPad)).toFixed(1);
+        const val = s.pcts[bIdx];
+        const bh = Math.max(val > 0 ? 3 : 1.5, +((val / axisMax) * plotH).toFixed(1));
+        const by = +(baseY - bh).toFixed(1);
+        return `<rect x="${bx}" y="${by}" width="${barW.toFixed(1)}" height="${bh}" rx="4" fill="${s.color}" class="eb-svg-bar" />`;
+      }).join('');
+
+      return `<g class="eb-svg-bar-group${bIdx === defaultBucket ? ' is-active' : ''}" tabindex="0" role="button" aria-label="${esc(readout)}" data-readout="${esc(readout)}">
+        <rect x="${(cx - slotW / 2 + 2).toFixed(1)}" y="${padT - 8}" width="${Math.max(10, slotW - 4).toFixed(1)}" height="${plotH + padB + 4}" fill="transparent" />
+        ${rects}
+        <text x="${cx.toFixed(1)}" y="${(baseY + 20).toFixed(1)}" text-anchor="middle" class="eb-svg-grade-lbl">${esc(lbl)}</text>
+      </g>`;
+    }).join('');
+
+    const legendHtml = series.map((s) =>
+      `<span class="eb-legend-item"><i class="eb-series-dot" style="background:${s.color}"></i>${esc(s.course.code)} <span class="muted">(${esc(s.course.school)})</span></span>`
+    ).join('');
+
+    const mixedNote = anyAf && courses.some((c) => c.scale !== 'A-F')
+      ? '<p class="muted" style="margin:0;font-size:11.5px">Merk: Bestått/IB-emner vises kun på strykandel (F-kolonnen) i A–F-fordelingen.</p>'
+      : '';
+
+    return `<div class="eb-svg-chart-wrap" data-dist-chart="compare-dist">
+      <div class="eb-trend-head-bar">
+        <div class="eb-chart-readout" data-chart-readout>${esc(readoutForBucket(defaultBucket))}</div>
+        <div class="eb-chart-legend">${legendHtml}</div>
+      </div>
+      <svg class="eb-svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sammenligning av karakterfordeling">
+        ${gridSvg}
+        ${groupsSvg}
+      </svg>
+      ${mixedNote}
+    </div>`;
+  }
+
+  function buildCompareTrendOverlaySvg(courses) {
+    const yearSet = new Set();
+    const afEligible = courses.some((c) => c.scale === 'A-F' && (c.hist || []).some((h) => h[1] != null));
+
+    const maps = courses.map((c, idx) => {
+      const m = new Map();
+      for (const row of (c.hist || [])) {
+        if (!Array.isArray(row) || row.length < 4) continue;
+        const yr = Number(row[0]);
+        if (!Number.isFinite(yr)) continue;
+        yearSet.add(yr);
+        const avg = row[1] != null && Number.isFinite(Number(row[1])) ? Number(row[1]) : null;
+        const fail = Number.isFinite(Number(row[2])) ? Number(row[2]) : 0;
+        const tot = Number.isFinite(Number(row[3])) ? Number(row[3]) : 0;
+        m.set(yr, { yr, avg, fail, passPct: Math.max(0, 100 - fail), tot });
+      }
+      return { course: c, color: COMPARE_COLORS[idx % COMPARE_COLORS.length], byYear: m };
+    });
+
+    const years = [...yearSet].sort((a, b) => a - b);
+    if (years.length < 2) {
+      return '<p class="muted" style="margin:0;font-size:13px">Ikke nok flerårige data til å tegne trend-sammenligning.</p>';
+    }
+
+    const W = 580;
+    const H = 215;
+    const padL = 44;
+    const padR = 22;
+    const padT = 20;
+    const padB = 34;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const baseY = padT + plotH;
+
+    const xPad = Math.min(plotW * 0.25, 18);
+    const innerW = Math.max(1, plotW - xPad * 2);
+    const xForIdx = (i) => +(padL + xPad + (years.length === 1 ? innerW / 2 : (i / (years.length - 1)) * innerW)).toFixed(1);
+    const yForVal = (val) => afEligible
+      ? +(baseY - (Math.max(0, Math.min(5, val)) / 5) * plotH).toFixed(1)
+      : +(baseY - (Math.max(0, Math.min(100, val)) / 100) * plotH).toFixed(1);
+
+    let gridSvg = '';
+    if (afEligible) {
+      [[0, 'F'], [1, 'E'], [2, 'D'], [3, 'C'], [4, 'B'], [5, 'A']].forEach(([v, lbl]) => {
+        const y = yForVal(v);
+        gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="eb-svg-grid${v === 0 ? ' is-base' : ''}" />
+          <text x="${padL - 9}" y="${y + 3.5}" text-anchor="end" class="eb-svg-axis-lbl is-strong">${lbl}</text>`;
+      });
+    } else {
+      [0, 25, 50, 75, 100].forEach((v) => {
+        const y = yForVal(v);
+        gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="eb-svg-grid${v === 0 ? ' is-base' : ''}" />
+          <text x="${padL - 8}" y="${y + 3.5}" text-anchor="end" class="eb-svg-axis-lbl">${v}%</text>`;
+      });
+    }
+
+    const xs = years.map((_, i) => xForIdx(i));
+    const linesSvg = maps.map((s) => {
+      const pts = [];
+      years.forEach((yr, i) => {
+        const rec = s.byYear.get(yr);
+        if (!rec) return;
+        const val = afEligible ? rec.avg : rec.passPct;
+        if (val == null || !Number.isFinite(val)) return;
+        pts.push({ x: xs[i], y: yForVal(val) });
+      });
+      if (!pts.length) return '';
+      const d = pts.length >= 2 ? pts.map((p, k) => `${k === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ') : '';
+      const circles = pts.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="4.5" fill="${s.color}" stroke="var(--panel)" stroke-width="2" />`).join('');
+      return `${d ? `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />` : ''}${circles}`;
+    }).join('');
+
+    const readoutForYear = (yr) => {
+      const parts = maps.map((s) => {
+        const rec = s.byYear.get(yr);
+        if (!rec) return `${s.course.code}: —`;
+        if (afEligible) {
+          return rec.avg != null
+            ? `${s.course.code}: ${rec.avg.toFixed(2)} (${letterFromAvg(rec.avg)})`
+            : `${s.course.code}: B/IB (stryk ${rec.fail.toFixed(1)}%)`;
+        }
+        return `${s.course.code}: Bestått ${rec.passPct.toFixed(1)}%`;
+      });
+      return `${yr} — ${parts.join(' · ')}`;
+    };
+
+    const defaultYrIdx = years.length - 1;
+    const yearColsSvg = years.map((yr, i) => {
+      const cx = xs[i];
+      const rawLeft = i === 0 ? padL : (xs[i - 1] + xs[i]) / 2;
+      const rawRight = i === years.length - 1 ? (W - padR) : (xs[i] + xs[i + 1]) / 2;
+      const hitX = Math.max(padL, Math.min(W - padR, rawLeft));
+      const hitRight = Math.max(hitX, Math.min(W - padR, rawRight));
+      const hitW = Math.max(1, hitRight - hitX);
+      const readout = readoutForYear(yr);
+      return `<g class="eb-svg-year-pt${i === defaultYrIdx ? ' is-active' : ''}" tabindex="0" role="button" aria-label="${esc(readout)}" data-yr-idx="${i}" data-readout="${esc(readout)}">
+        <rect x="${hitX.toFixed(1)}" y="${padT - 8}" width="${hitW.toFixed(1)}" height="${plotH + padB + 4}" fill="transparent" />
+        <line x1="${cx}" y1="${padT}" x2="${cx}" y2="${baseY}" class="eb-svg-guide" />
+        <text x="${cx}" y="${(baseY + 20).toFixed(1)}" text-anchor="middle" class="eb-svg-yr-lbl">${yr}</text>
+      </g>`;
+    }).join('');
+
+    const legendHtml = maps.map((s) =>
+      `<span class="eb-legend-item"><i class="eb-series-dot" style="background:${s.color}"></i>${esc(s.course.code)}</span>`
+    ).join('');
+
+    return `<div class="eb-svg-chart-wrap" data-trend-chart>
+      <div class="eb-trend-head-bar">
+        <div class="eb-chart-readout" data-trend-readout>${esc(readoutForYear(years[defaultYrIdx]))}</div>
+        <div class="eb-chart-legend">${legendHtml}</div>
+      </div>
+      <svg class="eb-svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="5-års trend-sammenligning">
+        ${gridSvg}
+        ${yearColsSvg}
+        ${linesSvg}
+      </svg>
+    </div>`;
+  }
+
+  function openCompareModal() {
+    const courses = compareIds.map((id) => courseById.get(id)).filter(Boolean);
+    if (courses.length < 2) {
+      showToast('Velg minst 2 emner for å sammenligne.');
+      return;
+    }
+
+    let dlg = document.getElementById('eb-compare-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'eb-compare-dialog';
+      dlg.className = 'eb-dialog is-compare';
+      dlg.setAttribute('aria-labelledby', 'eb-compare-title');
+      dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
+      document.body.appendChild(dlg);
+    } else {
+      dlg.setAttribute('aria-labelledby', 'eb-compare-title');
+    }
+
+    const distStats = courses.map(getDistStats);
+    const numericAvgs = courses.map((c) => (c.avg != null && Number.isFinite(Number(c.avg)) ? Number(c.avg) : null));
+    const validAvgs = numericAvgs.filter((v) => v !== null);
+    const maxAvg = validAvgs.length >= 2 ? Math.max(...validAvgs) : null;
+    const minAvg = validAvgs.length >= 2 ? Math.min(...validAvgs) : null;
+    const bestAvg = maxAvg !== null && minAvg !== null && (maxAvg - minAvg) >= 0.05 ? maxAvg : null;
+
+    const failVals = courses.map((c) => Number(c.failPct || 0));
+    const failSpread = Math.max(...failVals) - Math.min(...failVals);
+    const lowestFail = failSpread > 0.05 ? Math.min(...failVals) : null;
+    const highestFail = failSpread > 0.05 ? Math.max(...failVals) : null;
+
+    const abVals = distStats.map((s) => (s.isAf ? s.abPct : s.passPct));
+    const bestAb = Math.max(...abVals) - Math.min(...abVals) > 0.5 ? Math.max(...abVals) : null;
+
+    dlg.innerHTML = `
+      <div class="eb-dlg-head">
+        <div>
+          <span class="eyebrow">Side-om-side sammenligning · HK-dir DBH</span>
+          <h2 class="eb-dlg-title" id="eb-compare-title">${courses.map((c) => esc(c.code)).join(' vs. ')}</h2>
+        </div>
+        <div class="eb-dlg-head-actions">
+          <button type="button" class="ghost-btn eb-btn-sm" id="eb-cmp-copy">Kopier lenke</button>
+          <button type="button" class="ghost-btn eb-btn-sm" id="eb-cmp-close" aria-label="Lukk">Lukk</button>
+        </div>
+      </div>
+
+      <div class="eb-dlg-body">
+        <div class="eb-compare-table-wrap">
+          <table class="eb-compare-table">
+            <thead>
+              <tr>
+                <th>Nøkkeltall</th>
+                ${courses.map((c, idx) => `
+                  <th>
+                    <div class="eb-cmp-th">
+                      <span class="eb-cmp-code-row"><i class="eb-series-dot" style="background:${COMPARE_COLORS[idx]}"></i><strong>${esc(c.code)}</strong></span>
+                      <button type="button" class="eb-cmp-name-btn" data-cmp-open="${esc(c.id)}">${esc(c.name)}</button>
+                    </div>
+                  </th>
+                `).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Lærested</th>
+                ${courses.map((c) => `<td>${esc(c.school)}</td>`).join('')}
+              </tr>
+              <tr>
+                <th>Studiepoeng</th>
+                ${courses.map((c) => `<td>${c.credits ? `${esc(c.credits)} stp` : '—'}</td>`).join('')}
+              </tr>
+              <tr>
+                <th>Semester</th>
+                ${courses.map((c) => `<td>${esc(c.sem || '—')}</td>`).join('')}
+              </tr>
+              <tr>
+                <th>Snittkarakter</th>
+                ${courses.map((c, i) => {
+                  const isBest = bestAvg !== null && numericAvgs[i] === bestAvg;
+                  const gCls = gradeCssClass(c.grade);
+                  return `<td class="${isBest ? 'eb-best-cell' : ''}">
+                    <span class="eb-mini-grade ${gCls}">${esc(c.grade)}</span>
+                    ${c.avg != null ? ` <strong>${Number(c.avg).toFixed(2)}</strong>` : ''}
+                    ${isBest ? ' <span class="eb-best-tag">Høyest</span>' : ''}
+                  </td>`;
+                }).join('')}
+              </tr>
+              <tr>
+                <th>Strykprosent</th>
+                ${courses.map((c, i) => {
+                  const v = failVals[i];
+                  const isBest = lowestFail !== null && v === lowestFail;
+                  const isWorst = highestFail !== null && v === highestFail;
+                  return `<td class="${isBest ? 'eb-best-cell' : isWorst ? 'eb-worst-cell' : ''}">
+                    <strong>${v.toFixed(1)}%</strong>
+                    ${isBest ? ' <span class="eb-best-tag">Lavest</span>' : ''}
+                    ${isWorst ? ' <span class="eb-worst-tag">Høyest</span>' : ''}
+                  </td>`;
+                }).join('')}
+              </tr>
+              <tr>
+                <th>A + B / Bestått</th>
+                ${courses.map((c, i) => {
+                  const v = abVals[i];
+                  const isBest = bestAb !== null && v === bestAb;
+                  return `<td class="${isBest ? 'eb-best-cell' : ''}">
+                    <strong>${v.toFixed(1)}%</strong>
+                    <span class="muted" style="font-size:11px">${distStats[i].isAf ? ' A+B' : ' bestått'}</span>
+                  </td>`;
+                }).join('')}
+              </tr>
+              <tr>
+                <th>Kandidater (DBH)</th>
+                ${courses.map((c) => `<td>${fmtInt(c.total)}</td>`).join('')}
+              </tr>
+              <tr>
+                <th>Studentvurdering</th>
+                ${courses.map((c) => {
+                  const lv = liveSummary[`${c.inst}:${normCode(c.code)}`];
+                  if (lv && (lv.difficulty != null || lv.workload != null || lv.relevance != null)) {
+                    const p = [];
+                    if (lv.difficulty != null) p.push(`Nivå ${Number(lv.difficulty).toFixed(1)}`);
+                    if (lv.workload != null) p.push(`Arb. ${Number(lv.workload).toFixed(1)}`);
+                    if (!p.length && lv.relevance != null) p.push(`Rel. ${Number(lv.relevance).toFixed(1)}`);
+                    return `<td>${esc(p.join(' · '))}</td>`;
+                  }
+                  return '<td class="muted">—</td>';
+                }).join('')}
+              </tr>
+              <tr>
+                <th>Øving / Handling</th>
+                ${courses.map((c) => {
+                  const safeAppUrl = isSafeRelativeOrHttps(c.practice?.appUrl) ? c.practice.appUrl.trim() : './?view=course';
+                  return `<td>${
+                    c.practice
+                      ? `<a class="primary-btn eb-btn-sm" href="${esc(safeAppUrl)}" rel="nofollow">Øv gratis (${fmtInt(c.practice.questions)}) →</a>`
+                      : `<a class="ghost-btn eb-btn-sm" href="./?view=course" rel="nofollow">Synk Canvas →</a>`
+                  }</td>`;
+                }).join('')}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <section class="eb-section-box">
+          <h3 class="eb-section-title">
+            <span>Karakterfordeling side-om-side (%)</span>
+            <span class="muted" style="font-weight:500;font-size:11.5px">Hold over karaktergruppe</span>
+          </h3>
+          <div id="eb-cmp-dist-slot">${buildCompareGroupedDistSvg(courses)}</div>
+        </section>
+
+        <section class="eb-section-box">
+          <h3 class="eb-section-title">
+            <span>5-års utvikling på felles akse</span>
+            <span class="muted" style="font-weight:500;font-size:11.5px">HK-dir DBH (2021–2025)</span>
+          </h3>
+          <div id="eb-cmp-trend-slot">${buildCompareTrendOverlaySvg(courses)}</div>
+        </section>
+      </div>
+    `;
+
+    wireDistributionChart(dlg.querySelector('#eb-cmp-dist-slot'));
+    wireDualTrendChart(dlg.querySelector('#eb-cmp-trend-slot'));
+
+    dlg.querySelector('#eb-cmp-close')?.addEventListener('click', () => dlg.close());
+    dlg.querySelector('#eb-cmp-copy')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const url = `${window.location.origin}${buildCurrentShareUrl({ course: '', compare: compareIds })}`;
+      if (await copyText(url)) {
+        btn.textContent = 'Kopiert ✓';
+        setTimeout(() => { btn.textContent = 'Kopier lenke'; }, 1800);
+      }
+    });
+    dlg.querySelectorAll('[data-cmp-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = courseById.get(btn.dataset.cmpOpen);
+        if (target) {
+          dlg.close();
+          openCourseDetail(target, 'stats');
+        }
+      });
+    });
+
+    if (!dlg.open) dlg.showModal();
+  }
+
+  /* =========================================================================
+   * Filter Pills (Universities + Majors)
+   * ========================================================================= */
   function renderUniPills() {
     const pillsEl = document.getElementById('eb-uni-pills');
     if (!pillsEl || !payload) return;
     const total = payload.courses.length;
-    const uniBtns = (payload.institutions || []).map((inst) =>
-      `<button type="button" class="eb-pill${selectedUni === inst.code ? ' active' : ''}" data-eb-uni="${esc(inst.code)}">${esc(inst.short)} <span class="eb-pill-cnt">${inst.count}</span></button>`
-    ).join('');
+    const uniBtns = (payload.institutions || []).map((inst) => {
+      const active = selectedUni === inst.code;
+      return `<button type="button" class="eb-pill${active ? ' active' : ''}" data-eb-uni="${esc(inst.code)}" aria-pressed="${active ? 'true' : 'false'}">${esc(inst.short)} <span class="eb-pill-cnt">${fmtInt(inst.count)}</span></button>`;
+    }).join('');
     pillsEl.innerHTML = `
-      <button type="button" class="eb-pill${selectedUni === 'all' ? ' active' : ''}" data-eb-uni="all">Alle <span class="eb-pill-cnt">${total}</span></button>
+      <button type="button" class="eb-pill${selectedUni === 'all' ? ' active' : ''}" data-eb-uni="all" aria-pressed="${selectedUni === 'all' ? 'true' : 'false'}">Alle <span class="eb-pill-cnt">${fmtInt(total)}</span></button>
       ${uniBtns}
-      <button type="button" class="eb-pill eb-pill-practice${practiceOnly ? ' active' : ''}" id="eb-practice-only">★ Med Study-OS øving</button>
+      <button type="button" class="eb-pill eb-pill-practice${practiceOnly ? ' active' : ''}" id="eb-practice-only" aria-pressed="${practiceOnly ? 'true' : 'false'}">★ Med Study-OS øving</button>
     `;
 
     pillsEl.querySelectorAll('[data-eb-uni]').forEach((btn) => {
@@ -911,7 +2574,9 @@
         selectedUni = btn.dataset.ebUni || 'all';
         shownLimit = PAGE_SIZE;
         renderUniPills();
+        renderMajorPills();
         renderList();
+        syncUrlState();
       });
     });
     pillsEl.querySelector('#eb-practice-only')?.addEventListener('click', () => {
@@ -919,6 +2584,37 @@
       shownLimit = PAGE_SIZE;
       renderUniPills();
       renderList();
+      syncUrlState();
+    });
+  }
+
+  function renderMajorPills() {
+    const pillsEl = document.getElementById('eb-major-pills');
+    if (!pillsEl || !payload) return;
+
+    const counts = new Map();
+    let uniTotal = 0;
+    for (const c of payload.courses) {
+      if (selectedUni !== 'all' && c.inst !== selectedUni) continue;
+      uniTotal += 1;
+      counts.set(c._major, (counts.get(c._major) || 0) + 1);
+    }
+
+    pillsEl.innerHTML = MAJORS.map((m) => {
+      const cnt = m.id === 'all' ? uniTotal : (counts.get(m.id) || 0);
+      const active = selectedMajor === m.id;
+      const isEmpty = m.id !== 'all' && cnt === 0 && !active;
+      return `<button type="button" class="eb-pill eb-major-pill${active ? ' active' : ''}${isEmpty ? ' is-zero' : ''}" data-eb-major="${esc(m.id)}" aria-pressed="${active ? 'true' : 'false'}">${esc(m.label)} <span class="eb-pill-cnt">${fmtInt(cnt)}</span></button>`;
+    }).join('');
+
+    pillsEl.querySelectorAll('[data-eb-major]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedMajor = btn.dataset.ebMajor || 'all';
+        shownLimit = PAGE_SIZE;
+        renderMajorPills();
+        renderList();
+        syncUrlState();
+      });
     });
   }
 
@@ -928,7 +2624,14 @@
       if (!res.ok) return;
       const data = await res.json();
       if (data && data.courses && typeof data.courses === 'object') {
-        liveSummary = data.courses;
+        const merged = { ...data.courses, ...liveSummary };
+        for (const [k, incoming] of Object.entries(data.courses)) {
+          const existing = liveSummary[k];
+          if (!existing || Number(incoming?.totalReports || 0) > Number(existing?.totalReports || 0)) {
+            merged[k] = incoming;
+          }
+        }
+        liveSummary = merged;
         renderList();
       }
     } catch {}
@@ -936,37 +2639,95 @@
 
   async function init() {
     const searchEl = document.getElementById('eb-search');
+    const clearBtn = document.getElementById('eb-search-clear');
+    const scaleEl = document.getElementById('eb-scale');
     const sortEl = document.getElementById('eb-sort');
+    const shareBtn = document.getElementById('eb-share-link');
     const moreBtn = document.getElementById('eb-load-more');
     const listEl = document.getElementById('eb-list');
 
-    // Support URL query params (?uni=ntnu&q=BBAN4001&report=1)
+    // Parse deep-link & backward-compatible URL query params
     const sp = new URLSearchParams(window.location.search);
     const qParam = (sp.get('q') || '').trim();
     const uniParam = (sp.get('uni') || '').trim().toLowerCase();
+    const majorParam = (sp.get('major') || '').trim().toLowerCase();
+    const sortParam = (sp.get('sort') || '').trim().toLowerCase();
+    const scaleParam = (sp.get('scale') || '').trim();
+    const practiceParam = sp.get('practice') === '1';
+    const courseParam = (sp.get('course') || '').trim();
+    const tabParam = (sp.get('tab') || '').trim().toLowerCase();
+    const compareParam = (sp.get('compare') || '').trim();
     const openReport = sp.get('report') === '1';
+
     if (qParam && searchEl) {
       query = qParam;
       searchEl.value = qParam;
+      if (clearBtn) clearBtn.hidden = false;
     }
+    if (VALID_MAJORS.has(majorParam)) selectedMajor = majorParam;
+    if (VALID_SORTS.has(sortParam)) {
+      sortBy = sortParam;
+      if (sortEl) sortEl.value = sortBy;
+    }
+    if (VALID_SCALES.has(scaleParam)) {
+      scaleFilter = scaleParam;
+      if (scaleEl) scaleEl.value = scaleFilter;
+    }
+    if (practiceParam) practiceOnly = true;
 
     try {
       const res = await fetch(DATA_URL);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       payload = await res.json();
       instByCode = new Map((payload.institutions || []).map((i) => [i.code, i]));
+      courseById = new Map();
+
+      for (const c of (payload.courses || [])) {
+        c._major = classifyMajor(c);
+        c._codeNorm = normCode(c.code);
+        c._nameLower = String(c.name || '').toLowerCase();
+        c._haystack = `${c.code} ${c.name} ${c.school} ${c.dept || ''} ${(c.pensum || []).map((p) => `${p.title} ${p.author} ${p.isbn}`).join(' ')}`.toLowerCase();
+        courseById.set(c.id, c);
+      }
+
       if (uniParam) {
         const hit = (payload.institutions || []).find((i) => i.slug === uniParam || i.short.toLowerCase() === uniParam || i.code === uniParam);
         if (hit) selectedUni = hit.code;
       }
+
+      if (compareParam) {
+        const seenCmp = new Set();
+        compareIds = compareParam
+          .split(',')
+          .map((s) => s.trim())
+          .filter((id) => {
+            if (!courseById.has(id) || seenCmp.has(id)) return false;
+            seenCmp.add(id);
+            return true;
+          })
+          .slice(0, MAX_COMPARE);
+      }
+
       renderUniPills();
+      renderMajorPills();
+      renderCompareBar();
       renderList();
       loadLiveSummary();
 
-      if (openReport && qParam) {
+      // Handle deep links: ?course=<id>&tab=<tab> OR legacy ?q=CODE&report=1 OR ?compare=a,b
+      if (courseParam) {
+        const direct = courseById.get(courseParam)
+          || payload.courses.find((c) => c._codeNorm === normCode(courseParam));
+        if (direct) {
+          const targetTab = openReport ? 'live' : (VALID_TABS.has(tabParam) ? tabParam : 'stats');
+          openCourseDetail(direct, targetTab);
+        }
+      } else if (openReport && qParam) {
         const matches = getFiltered();
-        const exact = matches.find((c) => normCode(c.code) === normCode(qParam)) || matches[0];
-        if (exact) openGradeModal(exact);
+        const exact = matches.find((c) => c._codeNorm === normCode(qParam)) || matches[0];
+        if (exact) openCourseDetail(exact, 'live');
+      } else if (compareIds.length >= 2) {
+        openCompareModal();
       }
     } catch {
       if (listEl) {
@@ -978,14 +2739,101 @@
     searchEl?.addEventListener('input', () => {
       query = searchEl.value;
       shownLimit = PAGE_SIZE;
+      if (clearBtn) clearBtn.hidden = !query.length;
+      renderAutocomplete(query);
       clearTimeout(searchTimer);
-      searchTimer = setTimeout(renderList, 90);
+      searchTimer = setTimeout(() => {
+        renderList();
+        syncUrlState();
+      }, 90);
     });
-    sortEl?.addEventListener('change', () => {
-      sortBy = sortEl.value || 'popular';
+
+    searchEl?.addEventListener('focus', () => {
+      if (searchEl.value.trim()) renderAutocomplete(searchEl.value);
+    });
+
+    searchEl?.addEventListener('keydown', (ev) => {
+      if (ev.key === 'ArrowDown') {
+        if (acCurrentMatches.length) {
+          ev.preventDefault();
+          moveAutocompleteSelection(1);
+        }
+      } else if (ev.key === 'ArrowUp') {
+        if (acCurrentMatches.length) {
+          ev.preventDefault();
+          moveAutocompleteSelection(-1);
+        }
+      } else if (ev.key === 'Enter') {
+        if (acActiveIndex >= 0 && acCurrentMatches[acActiveIndex]) {
+          ev.preventDefault();
+          const chosen = acCurrentMatches[acActiveIndex];
+          closeAutocomplete();
+          openCourseDetail(chosen, 'stats');
+        } else {
+          closeAutocomplete();
+        }
+      } else if (ev.key === 'Escape') {
+        closeAutocomplete();
+      }
+    });
+
+    clearBtn?.addEventListener('click', () => {
+      if (!searchEl) return;
+      searchEl.value = '';
+      query = '';
+      shownLimit = PAGE_SIZE;
+      clearBtn.hidden = true;
+      closeAutocomplete();
+      renderList();
+      syncUrlState();
+      searchEl.focus();
+    });
+
+    document.addEventListener('click', (ev) => {
+      const wrap = searchEl?.closest('.eb-search-wrap');
+      if (wrap && !wrap.contains(ev.target)) {
+        closeAutocomplete();
+      }
+    });
+
+    // Global `/` shortcut to focus search outside inputs & dialogs
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key !== '/' || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const active = document.activeElement;
+      const tag = active?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || active?.isContentEditable) return;
+      if (document.querySelector('dialog[open]')) return;
+      if (searchEl) {
+        ev.preventDefault();
+        searchEl.focus();
+        searchEl.select();
+      }
+    });
+
+    scaleEl?.addEventListener('change', () => {
+      scaleFilter = VALID_SCALES.has(scaleEl.value) ? scaleEl.value : 'all';
       shownLimit = PAGE_SIZE;
       renderList();
+      syncUrlState();
     });
+
+    sortEl?.addEventListener('change', () => {
+      sortBy = VALID_SORTS.has(sortEl.value) ? sortEl.value : 'popular';
+      shownLimit = PAGE_SIZE;
+      renderList();
+      syncUrlState();
+    });
+
+    shareBtn?.addEventListener('click', async () => {
+      syncUrlState();
+      const ok = await copyText(window.location.href);
+      if (ok) {
+        shareBtn.textContent = 'Kopiert ✓';
+        showToast('Delbar lenke kopiert til utklippstavlen');
+        setTimeout(() => { shareBtn.textContent = 'Kopier lenke'; }, 1800);
+      }
+    });
+
     moreBtn?.addEventListener('click', () => {
       shownLimit += PAGE_SIZE;
       renderList();

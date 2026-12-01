@@ -19573,6 +19573,640 @@ dialog.exam-recall-dialog {
   color: var(--ink);
 }
 
+/* ============================================================================
+ * Major Personalization Pill, Quick Picker Dialog, Inline HK-dir DBH Pills,
+ * Pre-Semester Roadmap & Stale-Sync Refresh Prompts
+ * ============================================================================ */
+
+.hero-meta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  max-width: 100%;
+}
+
+.hero-meta-chips .hero-exam-chip {
+  margin-bottom: 0;
+}
+
+.hero-major-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 560;
+  line-height: 1.25;
+  max-width: 100%;
+  min-width: 0;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.hero-major-pill:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  transform: translateY(-1px);
+}
+
+.hero-major-pill:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.hero-major-pill.is-set {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+
+html[data-theme="dark"] .hero-major-pill.is-set {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+}
+
+.hero-major-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--muted);
+  opacity: 0.65;
+}
+
+.hero-major-pill.is-set .hero-major-pill-dot {
+  background: var(--accent);
+  opacity: 1;
+}
+
+.hero-major-pill-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-major-pill-caret {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.hero-queue-pills .hero-major-pill {
+  padding: 3px 10px 3px 8px;
+  font-size: 12px;
+}
+
+/* Home Courses Heading + Major Bank Toggle */
+.home-courses-heading-left {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.home-courses-heading-extra {
+  display: inline-flex;
+  align-items: center;
+}
+
+.major-filter-link {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.major-filter-link:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.major-filter-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.home-courses-heading.is-collapsed-demo {
+  margin-bottom: 6px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px dashed var(--line);
+  background: color-mix(in srgb, var(--panel-alt) 55%, var(--panel));
+}
+
+.home-courses-heading.is-collapsed-demo h2 {
+  font-size: 14.5px;
+  font-weight: 620;
+  color: var(--muted);
+  margin: 0;
+}
+
+/* School & Major Quick Picker Dialog */
+.major-picker-dialog {
+  width: min(490px, calc(100vw - 24px));
+  max-width: 490px;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.major-picker-form {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 24px);
+}
+
+.major-picker-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.major-picker-head h3 {
+  margin: 0 0 3px;
+  font-size: 16.5px;
+}
+
+.major-picker-head p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.major-picker-body {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 16px 18px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.major-quick-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.major-quick-label {
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.major-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.major-quick-chip {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel-alt) 68%, var(--panel));
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 560;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  line-height: 1.25;
+  max-width: 100%;
+  text-align: left;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.major-quick-chip:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.major-quick-chip.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .major-quick-chip.active {
+  color: #081310;
+}
+
+.major-detected-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.major-picker-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel-alt) 48%, var(--panel));
+}
+
+/* Inline HK-dir DBH Karaktersnitt Pill */
+.course-dbh-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.course-stats-row {
+  align-items: center;
+}
+
+.course-dbh-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 640;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  max-width: 100%;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 0.14s ease, filter 0.14s ease, border-color 0.14s ease;
+}
+
+.course-dbh-pill:hover {
+  transform: translateY(-1px);
+  filter: brightness(0.97);
+}
+
+html[data-theme="dark"] .course-dbh-pill:hover {
+  filter: brightness(1.1);
+}
+
+.course-dbh-pill:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.course-dbh-pill.tier-ab {
+  color: #0f766e;
+  background: rgba(16, 185, 129, 0.11);
+  border-color: rgba(15, 118, 110, 0.24);
+}
+
+.course-dbh-pill.tier-c {
+  color: #1d4ed8;
+  background: rgba(59, 130, 246, 0.11);
+  border-color: rgba(29, 78, 216, 0.24);
+}
+
+.course-dbh-pill.tier-de {
+  color: #9a5305;
+  background: rgba(245, 158, 11, 0.13);
+  border-color: rgba(154, 83, 5, 0.28);
+}
+
+.course-dbh-pill.tier-f {
+  color: #be123c;
+  background: rgba(225, 29, 72, 0.11);
+  border-color: rgba(190, 18, 60, 0.26);
+}
+
+html[data-theme="dark"] .course-dbh-pill.tier-ab {
+  color: #5eead4;
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(94, 234, 212, 0.30);
+}
+
+html[data-theme="dark"] .course-dbh-pill.tier-c {
+  color: #93c5fd;
+  background: rgba(96, 165, 250, 0.16);
+  border-color: rgba(147, 197, 253, 0.30);
+}
+
+html[data-theme="dark"] .course-dbh-pill.tier-de {
+  color: #fcd34d;
+  background: rgba(251, 191, 36, 0.16);
+  border-color: rgba(252, 211, 77, 0.30);
+}
+
+html[data-theme="dark"] .course-dbh-pill.tier-f {
+  color: #fda4af;
+  background: rgba(244, 63, 94, 0.18);
+  border-color: rgba(253, 164, 175, 0.32);
+}
+
+/* Pre-Semester & Upcoming Major Roadmap */
+.major-roadmap-section {
+  margin: 18px 0 22px;
+  min-width: 0;
+}
+
+.major-roadmap-card {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--line));
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-highlight), var(--shadow);
+}
+
+.major-roadmap-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  padding: 15px 18px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.major-roadmap-summary::-webkit-details-marker {
+  display: none;
+}
+
+.major-roadmap-summary-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.major-roadmap-chevron {
+  display: inline-block;
+  font-size: 13px;
+  color: var(--muted);
+  transition: transform 0.18s ease;
+  flex-shrink: 0;
+}
+
+.major-roadmap-card:not([open]) .major-roadmap-chevron {
+  transform: rotate(-90deg);
+}
+
+.major-roadmap-title {
+  font-size: 16px;
+  font-weight: 680;
+  letter-spacing: -0.018em;
+  color: var(--ink);
+  min-width: 0;
+}
+
+.major-roadmap-summary-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.roadmap-emnebase-link {
+  padding: 5px 11px;
+  font-size: 12.5px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.major-roadmap-body {
+  padding: 2px 18px 18px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.roadmap-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+}
+
+.roadmap-group-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.roadmap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.roadmap-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 15px;
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel-alt) 48%, var(--panel));
+  min-width: 0;
+  overflow-wrap: anywhere;
+  transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.roadmap-tile:hover {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(15, 23, 21, 0.06);
+}
+
+html[data-theme="dark"] .roadmap-tile {
+  background: color-mix(in srgb, var(--panel-alt) 62%, var(--panel));
+}
+
+html[data-theme="dark"] .roadmap-tile:hover {
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+}
+
+.roadmap-tile-top {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.roadmap-tile-badges {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.roadmap-term-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 620;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.roadmap-tile-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 640;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.roadmap-sync-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.roadmap-sync-status {
+  font-size: 11.5px;
+  font-weight: 560;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.roadmap-sync-status.is-synced {
+  color: var(--good);
+}
+
+.roadmap-tile-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.roadmap-act-btn {
+  padding: 4px 9px;
+  font-size: 12px;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+/* Stale-Sync Refresh Prompt & Seed Variant */
+.stale-sync-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 620;
+  line-height: 1.3;
+  max-width: 100%;
+  text-align: left;
+  cursor: pointer;
+  color: #9a5305;
+  background: rgba(245, 158, 11, 0.13);
+  border: 1px solid rgba(217, 119, 6, 0.30);
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.stale-sync-chip:hover {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: rgba(180, 83, 9, 0.48);
+}
+
+.stale-sync-chip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+html[data-theme="dark"] .stale-sync-chip {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(251, 191, 36, 0.32);
+}
+
+html[data-theme="dark"] .stale-sync-chip:hover {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(252, 211, 77, 0.50);
+}
+
+.stale-sync-chip.is-seed {
+  color: var(--muted);
+  background: color-mix(in srgb, var(--panel) 78%, transparent);
+  border: 1px dashed var(--line);
+}
+
+.stale-sync-chip.is-seed:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+@media (max-width: 640px) {
+  .roadmap-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .major-roadmap-summary {
+    padding: 13px 14px;
+  }
+
+  .major-roadmap-body {
+    padding: 2px 14px 14px;
+  }
+
+  .major-roadmap-title {
+    font-size: 14.5px;
+  }
+
+  .hero-major-pill {
+    font-size: 12px;
+    padding: 4px 10px 4px 9px;
+  }
+
+  .course-dbh-pill {
+    white-space: normal;
+    text-align: left;
+  }
+}
+
+
 
 
 

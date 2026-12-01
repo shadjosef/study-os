@@ -1,5 +1,5 @@
 // Cross-Device Cloud Progress Sync stored in Cloudflare D1 (EU)
-import { courseMetadata, cleanCanvasOrigin, schoolForOrigin, cleanEdSnapshot, cleanPortalSnapshot } from './courses.mjs';
+import { courseMetadata, cleanCanvasOrigin, schoolForOrigin, cleanEdSnapshot, cleanPortalSnapshot, detectMajorFromCourseList } from './courses.mjs';
 
 const MAX_PAYLOAD_BYTES = 900_000;
 const MAX_RECORDS = 5000;
@@ -29,11 +29,15 @@ function canvasForSync(raw) {
   if (!isObj(raw) || !Number.isFinite(Date.parse(raw.syncedAt)) || !Array.isArray(raw.courses)) return null;
   const snapshotOrigin = cleanCanvasOrigin(raw.canvasOrigin || raw.courses[0]?.url || '');
   const school = schoolForOrigin(snapshotOrigin);
+  const rawDetectedMajor = typeof raw.detectedMajor === 'string'
+    ? raw.detectedMajor.trim().replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').slice(0, 60)
+    : '';
+  const detectedMajor = rawDetectedMajor || detectMajorFromCourseList(raw.courses);
   let left = 1200;
   const courses = [];
   for (const item of raw.courses.slice(0, 100)) {
     const course = courseMetadata(item);
-    if (!course) continue;
+    if (!course || course.isFiller) continue;
     const itemOrigin = typeof item.url === 'string' && item.url.startsWith('https://')
       ? cleanCanvasOrigin(item.url)
       : snapshotOrigin;
@@ -112,6 +116,7 @@ function canvasForSync(raw) {
     syncedAt: new Date(raw.syncedAt).toISOString(),
     canvasOrigin: snapshotOrigin,
     school,
+    ...(detectedMajor ? { detectedMajor } : {}),
     courses,
     ...(lastSyncDiff ? { lastSyncDiff } : {}),
   };

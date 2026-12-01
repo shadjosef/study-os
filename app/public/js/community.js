@@ -2491,7 +2491,8 @@ window.StudyCommunity = (() => {
           payload.nickname = candidateNick;
         }
         const updated = await request('/profile', payload);
-        if (updated && typeof updated === 'object') currentProfile = { ...currentProfile, ...updated };
+        const prof = updated?.profile || updated;
+        if (prof && typeof prof === 'object') currentProfile = { ...(currentProfile || {}), ...prof };
         saveLocalSchool(school, canvasOrigin);
         saveLocalMajor(major);
         window.StudyApp?.onSchoolChanged?.();
@@ -5252,16 +5253,27 @@ window.StudyCommunity = (() => {
     const cleanOrigin = normalizeCanvasUrl(canvasOrigin);
     saveLocalSchool(cleanSchool, cleanOrigin);
     const body = { school: cleanSchool, canvasOrigin: cleanOrigin };
+    let cleanMajor;
     if (major !== undefined) {
-      const cleanMajor = String(major || '').trim().slice(0, 64);
+      cleanMajor = String(major || '').trim().slice(0, 64);
       saveLocalMajor(cleanMajor);
       body.major = cleanMajor;
+    }
+    // Optimistically update in-memory profile so offline/failed requests still reflect the user's choice immediately
+    if (currentProfile && typeof currentProfile === 'object') {
+      currentProfile = {
+        ...currentProfile,
+        school: cleanSchool,
+        canvasOrigin: cleanOrigin,
+        ...(major !== undefined ? { major: cleanMajor } : {}),
+      };
     }
     if (api && token) {
       try {
         const updated = await request('/profile', body);
-        if (updated && typeof updated === 'object') {
-          currentProfile = { ...(currentProfile || {}), ...updated };
+        const prof = updated?.profile || updated;
+        if (prof && typeof prof === 'object') {
+          currentProfile = { ...(currentProfile || {}), ...prof };
         }
       } catch {}
     }
