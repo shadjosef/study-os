@@ -752,7 +752,10 @@ window.StudySets = (() => {
               questions: saved.questions,
               attestedOriginal: true,
             }).then((sub) => {
-              if (sub?.ok) toast(sub.deduplicated ? 'Already in community review queue.' : 'Submitted to Study-OS Community Review Queue!');
+              if (sub?.ok) {
+                try { window.StudyWebTelemetry?.track?.('feature_use', `contrib:submit:${state.courseCode.trim().toLowerCase().slice(0, 20)}`); } catch {}
+                toast(sub.deduplicated ? 'Already in community review queue.' : 'Submitted to Study-OS Community Review Queue!');
+              }
             }).catch((err) => {
               if (err?.message) toast(err.message);
             });

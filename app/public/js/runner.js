@@ -3027,6 +3027,7 @@ window.StudyRunner = (() => {
     if (!activeRun || activeRun.examStyle !== 'blind' || activeRun.paperSubmitted) return;
     activeRun.examStyle = 'guided';
     persistActiveRun(true);
+    try { window.StudyWebTelemetry?.track?.('feature_use', 'exam_mode:switch_guided'); } catch {}
     toast('Switched to Guided Exam — check answers & solutions as you go.');
     renderRunner();
   }
