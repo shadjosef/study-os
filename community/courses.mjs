@@ -311,6 +311,172 @@ async function mergePersonalEdBackup(db, profileId, courses, threads, syncedAtIs
   return { syncedCourses: snapshot.courses.length, threadCount: snapshot.threads.length, overflow: false };
 }
 
+function cleanIsoOrNull(v) {
+  if (typeof v !== 'string' || !v.trim()) return null;
+  const ms = Date.parse(v);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+function cleanCanvasItemUrl(rawUrl, origin, fallback) {
+  if (typeof rawUrl === 'string' && rawUrl.startsWith(origin + '/')) {
+    return rawUrl.slice(0, 320);
+  }
+  return fallback;
+}
+
+function cleanRecentFeed(rawFeed, courseUrl, itemOrigin) {
+  if (!Array.isArray(rawFeed)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of rawFeed.slice(0, 20)) {
+    if (!item || typeof item !== 'object') continue;
+    const kind = item.kind === 'announcement' ? 'announcement' : item.kind === 'file' ? 'file' : '';
+    const title = cleanText(item.title, 160);
+    if (!kind || !title) continue;
+    const id = cleanText(String(item.id || ''), 32);
+    const key = `${kind}:${id || title.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      kind,
+      id,
+      title,
+      publishedAt: cleanIsoOrNull(item.publishedAt),
+      updatedAt: cleanIsoOrNull(item.updatedAt),
+      url: cleanCanvasItemUrl(item.url, itemOrigin, `${courseUrl}/${kind === 'announcement' ? 'announcements' : 'files'}`),
+    });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
+function cleanLockedItems(rawLocked, courseUrl, itemOrigin) {
+  if (!Array.isArray(rawLocked)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of rawLocked.slice(0, 20)) {
+    if (!item || typeof item !== 'object') continue;
+    const kind = ['module', 'assignment', 'file'].includes(item.kind) ? item.kind : '';
+    const title = cleanText(item.title, 140);
+    if (!kind || !title) continue;
+    const id = cleanText(String(item.id || ''), 32);
+    const key = `${kind}:${id || title.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const itemsCount = Number.isFinite(Number(item.itemsCount)) && Number(item.itemsCount) > 0 ? Math.min(999, Math.round(Number(item.itemsCount))) : null;
+    out.push({
+      kind,
+      id,
+      title,
+      unlockAt: cleanIsoOrNull(item.unlockAt),
+      dueAt: cleanIsoOrNull(item.dueAt),
+      itemsCount,
+      lockReason: cleanText(item.lockReason, 140) || null,
+      url: cleanCanvasItemUrl(item.url, itemOrigin, `${courseUrl}/${kind === 'module' ? 'modules' : kind === 'file' ? 'files' : 'assignments'}`),
+    });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
+function computeCanvasSyncDiff(prevSnapshot, nextCourses, syncedAtIso) {
+  const prevCourses = Array.isArray(prevSnapshot?.courses) ? prevSnapshot.courses : [];
+  const hasPrev = prevCourses.length > 0;
+  const prevById = new Map(prevCourses.map((c) => [String(c.id || ''), c]));
+  const diffItems = [];
+
+  for (const c of nextCourses) {
+    const courseCode = c.code || cleanText(c.name, 28) || 'Course';
+    const prev = prevById.get(String(c.id || '')) || null;
+    const prevAssignMap = new Map((prev?.assignments || []).map((a) => [String(a.id || ''), a]));
+    const prevTopicSet = new Set((prev?.topics || []).map((t) => String(t || '').toLowerCase()));
+    const prevFeedMap = new Map((prev?.recentFeed || []).map((f) => [`${f.kind}:${f.id || f.title.toLowerCase()}`, f]));
+    const prevLockSet = new Set((prev?.lockedItems || []).map((l) => `${l.kind}:${l.id || l.title.toLowerCase()}`));
+
+    if (hasPrev) {
+      for (const a of (c.assignments || [])) {
+        const oldA = prevAssignMap.get(String(a.id || ''));
+        const updatedNewer = Boolean(oldA && a.updatedAt && oldA.updatedAt && Date.parse(a.updatedAt) > Date.parse(oldA.updatedAt) + 60_000);
+        if (!oldA || updatedNewer) {
+          diffItems.push({
+            kind: 'assignment',
+            courseCode,
+            title: a.name,
+            publishedAt: a.createdAt || a.updatedAt || null,
+            updatedAt: a.updatedAt || a.createdAt || null,
+            dueAt: a.dueAt || null,
+            unlockAt: a.unlockAt || null,
+            locked: Boolean(a.locked),
+            isUpdate: Boolean(oldA),
+            url: a.url,
+          });
+        }
+      }
+      for (const f of (c.recentFeed || [])) {
+        const key = `${f.kind}:${f.id || f.title.toLowerCase()}`;
+        const oldF = prevFeedMap.get(key);
+        const updatedNewer = Boolean(oldF && f.updatedAt && oldF.updatedAt && Date.parse(f.updatedAt) > Date.parse(oldF.updatedAt) + 60_000);
+        if (!oldF || updatedNewer) {
+          diffItems.push({
+            kind: f.kind,
+            courseCode,
+            title: f.title,
+            publishedAt: f.publishedAt || f.updatedAt || null,
+            updatedAt: f.updatedAt || f.publishedAt || null,
+            isUpdate: Boolean(oldF),
+            url: f.url,
+          });
+        }
+      }
+      for (const t of (c.topics || [])) {
+        if (!prevTopicSet.has(String(t || '').toLowerCase())) {
+          diffItems.push({
+            kind: 'module',
+            courseCode,
+            title: t,
+            publishedAt: syncedAtIso,
+            updatedAt: syncedAtIso,
+            isUpdate: false,
+            url: `${c.url}/modules`,
+          });
+        }
+      }
+      for (const l of (c.lockedItems || [])) {
+        const key = `${l.kind}:${l.id || l.title.toLowerCase()}`;
+        if (!prevLockSet.has(key)) {
+          diffItems.push({
+            kind: l.kind,
+            courseCode,
+            title: l.title,
+            publishedAt: null,
+            updatedAt: syncedAtIso,
+            unlockAt: l.unlockAt || null,
+            locked: true,
+            isUpdate: false,
+            url: l.url,
+          });
+        }
+      }
+    }
+  }
+
+  diffItems.sort((a, b) => {
+    const ta = Date.parse(a.updatedAt || a.publishedAt || '') || 0;
+    const tb = Date.parse(b.updatedAt || b.publishedAt || '') || 0;
+    return tb - ta;
+  });
+
+  const lockedCount = nextCourses.reduce((sum, c) => sum + (c.lockedItems?.length || 0), 0);
+  return {
+    syncedAt: syncedAtIso,
+    prevSyncedAt: cleanIsoOrNull(prevSnapshot?.syncedAt),
+    firstSync: !hasPrev,
+    newCount: diffItems.length,
+    lockedCount,
+    items: diffItems.slice(0, 20),
+  };
+}
+
 async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, now, canvasOriginRaw = DEFAULT_CANVAS_ORIGIN) {
   const defaultOrigin = cleanCanvasOrigin(canvasOriginRaw);
   const school = schoolForOrigin(defaultOrigin);
@@ -325,16 +491,27 @@ async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, no
       : defaultOrigin;
     const url = `${itemOrigin}/courses/${meta.id}`;
     const assignments = (Array.isArray(item.assignments) ? item.assignments : [])
-      .filter((t) => t && typeof t === 'object' && numericId.test(String(t.id || '')) && typeof t.name === 'string' && Number.isFinite(Date.parse(t.dueAt)))
+      .filter((t) => t && typeof t === 'object' && numericId.test(String(t.id || '')) && typeof t.name === 'string' && (Number.isFinite(Date.parse(t.dueAt)) || t.locked || t.unlockAt))
       .slice(0, left)
-      .map((t) => ({
-        id: String(t.id),
-        name: cleanText(t.name, 200),
-        dueAt: new Date(t.dueAt).toISOString(),
-        url: `${url}/assignments/${t.id}`,
-      }));
+      .map((t) => {
+        const dueIso = cleanIsoOrNull(t.dueAt);
+        const pts = Number(t.pointsPossible);
+        return {
+          id: String(t.id),
+          name: cleanText(t.name, 200),
+          dueAt: dueIso,
+          createdAt: cleanIsoOrNull(t.createdAt),
+          updatedAt: cleanIsoOrNull(t.updatedAt),
+          unlockAt: cleanIsoOrNull(t.unlockAt),
+          lockAt: cleanIsoOrNull(t.lockAt),
+          locked: Boolean(t.locked),
+          lockReason: cleanText(t.lockReason, 140) || null,
+          pointsPossible: Number.isFinite(pts) && pts >= 0 ? Math.min(10000, pts) : null,
+          url: `${url}/assignments/${t.id}`,
+        };
+      });
     left -= assignments.length;
-    deadlineCount += assignments.length;
+    deadlineCount += assignments.filter((a) => Boolean(a.dueAt)).length;
     cleanCourses.push({
       id: meta.id,
       name: meta.name,
@@ -342,20 +519,25 @@ async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, no
       url,
       topics: meta.topics.slice(0, 20).map((t) => t.slice(0, 80)),
       assignments,
+      recentFeed: cleanRecentFeed(item.recentFeed, url, itemOrigin),
+      lockedItems: cleanLockedItems(item.lockedItems, url, itemOrigin),
     });
   }
-  const snapshot = { syncedAt: syncedAtIso, canvasOrigin: defaultOrigin, school, courses: cleanCourses };
   const row = await db.prepare('SELECT payload, record_count, attempt_count, session_count FROM study_backups WHERE profile_id = ?')
     .bind(profileId).first();
+  let existingPayload = null;
   if (row) {
-    let payload;
-    try { payload = JSON.parse(row.payload); } catch { payload = null; }
-    if (!payload || typeof payload !== 'object') {
-      payload = { format: 'study-os-backup-v1', syncedAt: syncedAtIso, progress: { records: {} }, attempts: [], sessions: [], customSchedule: { enabled: false, prefs: {}, blocks: [] } };
-    }
+    try { existingPayload = JSON.parse(row.payload); } catch { existingPayload = null; }
+  }
+  const lastSyncDiff = computeCanvasSyncDiff(existingPayload?.canvasSnapshot || null, cleanCourses, syncedAtIso);
+  const snapshot = { syncedAt: syncedAtIso, canvasOrigin: defaultOrigin, school, courses: cleanCourses, lastSyncDiff };
+  if (row) {
+    const payload = (existingPayload && typeof existingPayload === 'object')
+      ? existingPayload
+      : { format: 'study-os-backup-v1', syncedAt: syncedAtIso, progress: { records: {} }, attempts: [], sessions: [], customSchedule: { enabled: false, prefs: {}, blocks: [] } };
     payload.canvasSnapshot = snapshot;
     const serialized = JSON.stringify(payload);
-    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) return { syncedCourses: 0, deadlineCount: 0, overflow: true };
+    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) return { syncedCourses: 0, deadlineCount: 0, newCount: 0, lockedCount: 0, overflow: true };
     await db.prepare('UPDATE study_backups SET payload = ?, updated_at = ? WHERE profile_id = ?')
       .bind(serialized, now, profileId).run();
   } else {
@@ -369,13 +551,19 @@ async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, no
       canvasSnapshot: snapshot,
     };
     const serialized = JSON.stringify(payload);
-    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) return { syncedCourses: 0, deadlineCount: 0, overflow: true };
+    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) return { syncedCourses: 0, deadlineCount: 0, newCount: 0, lockedCount: 0, overflow: true };
     await db.prepare(`
       INSERT INTO study_backups(profile_id, payload, updated_at, record_count, attempt_count, session_count)
       VALUES (?, ?, ?, 0, 0, 0)
     `).bind(profileId, serialized, now).run();
   }
-  return { syncedCourses: cleanCourses.length, deadlineCount, overflow: false };
+  return {
+    syncedCourses: cleanCourses.length,
+    deadlineCount,
+    newCount: lastSyncDiff.newCount,
+    lockedCount: lastSyncDiff.lockedCount,
+    overflow: false,
+  };
 }
 
 async function upsertCommunityCourses(db, profileId, entries, source, now, canvasOrigin = DEFAULT_CANVAS_ORIGIN, school = '') {
@@ -597,6 +785,8 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
       sharedPublic: sharePublic,
       syncedCourses: source === 'canvas' ? personal.syncedCourses : (personal.syncedCourses || deduped.size),
       deadlineCount: personal.deadlineCount,
+      newCount: personal.newCount || 0,
+      lockedCount: personal.lockedCount || 0,
       threadCount: personal.threadCount || 0,
       createdCount: communityStats.createdCount,
       updatedCount: communityStats.updatedCount,

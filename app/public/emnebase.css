@@ -1,0 +1,394 @@
+/* Study-OS Emnebase — Official HK-dir DBH Grade Stats & Legal Pensum Finder */
+.eb-controls {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.eb-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.eb-search-input {
+  flex: 1 1 260px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 15px;
+  font-family: inherit;
+}
+.eb-search-input:focus {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-color: var(--accent);
+}
+.eb-select {
+  min-height: 44px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-family: inherit;
+}
+.eb-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.eb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.eb-pill:hover {
+  border-color: var(--accent);
+}
+.eb-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.eb-pill-cnt {
+  opacity: 0.78;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.eb-pill-practice.active {
+  background: #047857;
+  border-color: #047857;
+}
+.eb-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.eb-list {
+  display: grid;
+  gap: 12px;
+}
+.eb-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) auto auto;
+  gap: 16px;
+  align-items: center;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.eb-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+}
+.eb-card-main {
+  min-width: 0;
+}
+.eb-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.eb-code-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  background: color-mix(in srgb, var(--accent) 13%, var(--panel));
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.eb-uni-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 650;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--muted);
+}
+.eb-practice-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.34);
+}
+:root[data-theme="dark"] .eb-practice-badge {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.2);
+}
+.eb-title {
+  margin: 0 0 4px;
+  font-size: 16.5px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.eb-sub {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.eb-pensum-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--ink);
+}
+.eb-free-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(16, 185, 129, 0.16);
+  color: #047857;
+  margin-left: 4px;
+}
+:root[data-theme="dark"] .eb-free-tag {
+  color: #6ee7b7;
+}
+
+.eb-stats {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.eb-hist {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 48px;
+  padding: 4px 6px 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+}
+.eb-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 16px;
+}
+.eb-bar-track {
+  display: flex;
+  align-items: flex-end;
+  height: 30px;
+  width: 10px;
+}
+.eb-bar {
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+  min-height: 2px;
+}
+.eb-bar.is-f {
+  background: #dc2626;
+}
+.eb-bar-lbl {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1;
+}
+.eb-grade-summary {
+  min-width: 82px;
+  text-align: right;
+}
+.eb-grade-letter {
+  display: block;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.eb-fail-pct {
+  display: block;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.eb-fail-pct.is-high {
+  color: #b91c1c;
+}
+:root[data-theme="dark"] .eb-fail-pct.is-high {
+  color: #f87171;
+}
+.eb-cand-cnt {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.eb-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 148px;
+}
+.eb-actions a,
+.eb-actions button {
+  justify-content: center;
+  text-align: center;
+  font-size: 13px;
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+
+/* Book & Price Comparison Dialog */
+.eb-dialog {
+  width: min(560px, calc(100vw - 24px));
+  max-height: 86vh;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+}
+.eb-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(6px);
+}
+.eb-dlg-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.eb-dlg-body {
+  padding: 14px 18px 18px;
+  overflow-y: auto;
+  max-height: calc(86vh - 76px);
+  display: grid;
+  gap: 14px;
+}
+.eb-book-form {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.eb-book-form input {
+  flex: 1 1 220px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 14px;
+}
+.eb-source-grid {
+  display: grid;
+  gap: 8px;
+}
+.eb-source-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--ink) 2%, var(--panel));
+  text-decoration: none;
+  color: var(--ink);
+}
+.eb-source-row:hover {
+  border-color: var(--accent);
+}
+.eb-price-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+.eb-price-pill.is-free {
+  background: rgba(16, 185, 129, 0.16);
+  color: #047857;
+}
+:root[data-theme="dark"] .eb-price-pill.is-free {
+  color: #6ee7b7;
+}
+.eb-nb-box {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  background: color-mix(in srgb, var(--accent) 5%, var(--panel));
+  font-size: 13px;
+}
+.eb-nb-thumb {
+  width: 44px;
+  height: 62px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+/* Inline DBH Grade Card embedded on /courses/*.html pages */
+.dbh-inline-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+}
+
+@media (max-width: 780px) {
+  .eb-card {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 14px;
+  }
+  .eb-stats {
+    justify-content: space-between;
+  }
+  .eb-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .eb-actions > * {
+    flex: 1 1 130px;
+  }
+  .dbh-inline-card {
+    grid-template-columns: 1fr;
+  }
+}

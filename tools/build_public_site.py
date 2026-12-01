@@ -764,6 +764,9 @@ def _apply_static_a11y_landmarks(out_dir: Path) -> None:
 def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str = "https://studyos.no") -> list[str]:
     """Generate indexable static Oslo, multi-university & per-course HTML pages, GEO Markdown mirrors, and sitemap.xml."""
     from seo_pages import CHROME_WEB_STORE_URL, COMPARE_FAQS, GPA_FAQS, UNIVERSITIES, generate_growth_seo_pages
+    from emnebase_page import generate_emnebase_page, load_emnebase_data, render_course_dbh_card_html
+
+    emnebase_data = load_emnebase_data(ROOT_DIR)
 
     base = base_url.rstrip("/")
     catalog = bootstrap.get("catalog") or []
@@ -1093,7 +1096,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         </div>
       </article>
 {exam_block}
-{collections_block}    <section class="panel seo-card" style="margin-bottom:16px">
+{render_course_dbh_card_html(cid, emnebase_data)}{collections_block}    <section class="panel seo-card" style="margin-bottom:16px">
         <span class="eyebrow">Syllabus coverage · {len(topic_names)} topics</span>
         <h2>Topics &amp; key exam concepts in {escape(code_pair)}</h2>
         {topics_html}
@@ -1111,6 +1114,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         <div class="seo-cta-row" style="margin-top:8px">
           {other_links}
           <a class="ghost-btn" href="../gpa-calculator.html">GPA Calculator</a>
+          <a class="ghost-btn" href="../emnebase.html" lang="nb">Emnebase &amp; Stryk %</a>
           <a class="ghost-btn" href="../universities.html">All Universities</a>
         </div>
       </section>
@@ -1123,6 +1127,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         <a href="../bi-oslo.html">BI Oslo</a>
         <a href="../norsk.html" lang="nb">Norsk</a>
         <a href="../universities.html">Universities</a>
+        <a href="../emnebase.html" lang="nb">Emnebase</a>
         <a href="../wiseflow-practice.html">WISEflow</a>
         <a href="../gpa-calculator.html">GPA Calculator</a>
         <a href="../bi-canvas-timeedit-sync.html">Canvas Sync</a>
@@ -1558,6 +1563,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         <div class="seo-cta-row">
           <a href="./" class="ghost-btn">← Åpne Study-OS</a>
           <a href="./bi-oslo.html" class="ghost-btn" lang="en">English BI Guide</a>
+          <a href="./emnebase.html" class="ghost-btn">Emnebase</a>
           <a href="./gpa-calculator.html" class="ghost-btn">Karaktersnitt</a>
         </div>
         <span class="badge">Norge · Gratis uten betalingsmur</span>
@@ -1629,6 +1635,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         <a href="./">Åpne app</a>
         <a href="./bi-oslo.html" lang="en">BI Oslo</a>
         <a href="./universities.html">Universiteter</a>
+        <a href="./emnebase.html">Emnebase</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
         <a href="./gpa-calculator.html">Karaktersnitt</a>
         <a href="./bi-canvas-timeedit-sync.html">Canvas Sync</a>
@@ -2431,6 +2438,17 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     sitemap_urls.append((welcome_url, "0.95", "weekly"))
     sitemap_urls.append((velkommen_url, "0.95", "weekly"))
 
+    # 6B3. Official HK-dir DBH Norwegian Course & Grade Directory (`/emnebase.html` + `/emnebase.md`)
+    emnebase_entry = generate_emnebase_page(
+        out_dir=out_dir,
+        base=base,
+        seo_css_root=seo_css_root,
+        seo_theme_script=SEO_THEME_SCRIPT,
+        emnebase=emnebase_data,
+        today_iso=today_iso,
+    )
+    sitemap_urls.append(emnebase_entry)
+
     # 6C. Ensure every generated university/tool SEO page has skip-to-content + top-level <header>/<main>/<footer/> landmarks
     _apply_static_a11y_landmarks(out_dir)
 
@@ -2803,7 +2821,7 @@ def build_site(
     # In CI (GitHub Actions) where local OneDrive `data/` and `Obsidian Vault` are absent,
     # hydrate directly from the pre-exported copyright-safe `site-pack/static-data/` if present!
     if not has_local_courses and not v_root.is_dir() and (pack_static / "bootstrap.json").is_file():
-        shutil.copytree(pack_static, static_dir)
+        shutil.copytree(pack_static, static_dir, dirs_exist_ok=True)
         boot_saved = json.loads((static_dir / "bootstrap.json").read_text(encoding="utf-8"))
         return finalize_site(out_dir, boot_saved, member_archive, pdfcraft_archive)
 

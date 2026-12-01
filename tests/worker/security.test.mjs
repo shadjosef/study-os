@@ -2231,3 +2231,137 @@ test('Community Reference Sheets & Contributions: copyright guard, strict dedup,
   assert.equal(approvedList.sets[0].courseKey, 'UIA-BE111');
   assert.equal(approvedList.sets[0].questionCount, 2);
 });
+
+test('Canvas Sync Diff & Locked Upcoming Radar: tracks newly published items, timestamps, locked modules & sanitizes item URLs', async () => {
+  const userToken = 'soc1_' + 'e'.repeat(64);
+  const userHash = await sha256Hex(userToken);
+  const backups = new Map();
+  const commCourses = new Map();
+
+  const db = makeMockDb({
+    async first(sql, bound) {
+      if (sql.includes('WHERE token_hash = ?') || sql.includes('token_hash = ?')) {
+        if (bound[0] === userHash) return { id: 'p-canvas-diff', nickname: 'SyncTester', token_hash: userHash, primary_token_hash: userHash, school: 'BI Oslo', canvas_origin: 'https://canvas.bi.no' };
+        return null;
+      }
+      if (sql.includes('FROM study_backups WHERE profile_id = ?')) {
+        return backups.get(bound[0]) || null;
+      }
+      if (sql.includes('FROM community_courses WHERE course_key = ?')) {
+        return commCourses.get(bound[0]) || null;
+      }
+      return null;
+    },
+    async run(sql, bound) {
+      if (sql.includes('INSERT INTO study_backups')) {
+        backups.set(bound[0], { payload: bound[1], updated_at: bound[2], record_count: 0, attempt_count: 0, session_count: 0 });
+        return { meta: { changes: 1 } };
+      }
+      if (sql.includes('UPDATE study_backups SET payload = ?')) {
+        const cur = backups.get(bound[2]) || { record_count: 0, attempt_count: 0, session_count: 0 };
+        backups.set(bound[2], { ...cur, payload: bound[0], updated_at: bound[1] });
+        return { meta: { changes: 1 } };
+      }
+      return { meta: { changes: 1 } };
+    },
+  });
+  const env = makeEnv({ DB: db });
+
+  // Sync #1: baseline course + 1 assignment + 1 locked upcoming module
+  const sync1 = await worker.fetch(new Request(`${WORKER_URL}/courses/sync`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${userToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      source: 'canvas',
+      sharePublic: false,
+      canvasOrigin: 'https://canvas.bi.no',
+      capturedAt: '2026-12-01T10:00:00.000Z',
+      courses: [{
+        id: '2527',
+        code: 'EXC 3430',
+        name: 'EXC 3430 Accounting',
+        url: 'https://canvas.bi.no/courses/2527',
+        topics: ['Week 1'],
+        assignments: [{
+          id: '101', name: 'Assignment 1', dueAt: '2026-12-10T23:59:00Z',
+          createdAt: '2026-11-20T09:00:00Z', updatedAt: '2026-11-20T09:00:00Z',
+        }],
+        recentFeed: [{
+          kind: 'file', id: '501', title: 'Lecture_1.pdf',
+          publishedAt: '2026-11-20T08:00:00Z', updatedAt: '2026-11-20T08:00:00Z',
+          url: 'https://evil.example/phish',
+        }],
+        lockedItems: [{
+          kind: 'module', id: '901', title: 'Exam Solutions',
+          unlockAt: '2026-12-05T08:00:00Z', itemsCount: 4,
+          url: 'https://canvas.bi.no/courses/2527/modules',
+        }],
+      }],
+    }),
+  }), env);
+  assert.equal(sync1.status, 200);
+  const s1Json = await sync1.json();
+  assert.equal(s1Json.newCount, 0);
+  assert.equal(s1Json.lockedCount, 1);
+
+  // Verify untrusted feed URL was sanitized back to trusted canvas origin
+  const saved1 = JSON.parse(backups.get('p-canvas-diff').payload);
+  assert.equal(saved1.canvasSnapshot.courses[0].recentFeed[0].url, 'https://canvas.bi.no/courses/2527/files');
+
+  // Sync #2: professor publishes a new announcement + new file + new locked exam assignment
+  const sync2 = await worker.fetch(new Request(`${WORKER_URL}/courses/sync`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${userToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      source: 'canvas',
+      sharePublic: false,
+      canvasOrigin: 'https://canvas.bi.no',
+      capturedAt: '2026-12-01T14:00:00.000Z',
+      courses: [{
+        id: '2527',
+        code: 'EXC 3430',
+        name: 'EXC 3430 Accounting',
+        url: 'https://canvas.bi.no/courses/2527',
+        topics: ['Week 1', 'Week 2: Balance Sheet'],
+        assignments: [
+          {
+            id: '101', name: 'Assignment 1', dueAt: '2026-12-10T23:59:00Z',
+            createdAt: '2026-11-20T09:00:00Z', updatedAt: '2026-11-20T09:00:00Z',
+          },
+          {
+            id: '102', name: 'Mock Exam', dueAt: '2026-12-12T12:00:00Z',
+            createdAt: '2026-12-01T12:00:00Z', updatedAt: '2026-12-01T12:00:00Z',
+            unlockAt: '2026-12-08T08:00:00Z', locked: true,
+          },
+        ],
+        recentFeed: [
+          {
+            kind: 'file', id: '501', title: 'Lecture_1.pdf',
+            publishedAt: '2026-11-20T08:00:00Z', updatedAt: '2026-11-20T08:00:00Z',
+            url: 'https://canvas.bi.no/courses/2527/files/501',
+          },
+          {
+            kind: 'announcement', id: '601', title: 'Exam tips posted!',
+            publishedAt: '2026-12-01T13:30:00Z', updatedAt: '2026-12-01T13:30:00Z',
+            url: 'https://canvas.bi.no/courses/2527/discussion_topics/601',
+          },
+        ],
+        lockedItems: [
+          {
+            kind: 'module', id: '901', title: 'Exam Solutions',
+            unlockAt: '2026-12-05T08:00:00Z', itemsCount: 4,
+            url: 'https://canvas.bi.no/courses/2527/modules',
+          },
+        ],
+      }],
+    }),
+  }), env);
+  assert.equal(sync2.status, 200);
+  const s2Json = await sync2.json();
+  assert.equal(s2Json.newCount, 3); // new topic + new assignment + new announcement
+  assert.equal(s2Json.lockedCount, 1);
+  const saved2 = JSON.parse(backups.get('p-canvas-diff').payload);
+  assert.equal(saved2.canvasSnapshot.lastSyncDiff.newCount, 3);
+  assert.equal(saved2.canvasSnapshot.lastSyncDiff.items[0].title, 'Week 2: Balance Sheet');
+  assert.ok(saved2.canvasSnapshot.lastSyncDiff.items.some((i) => i.kind === 'announcement' && i.publishedAt === '2026-12-01T13:30:00.000Z'));
+});

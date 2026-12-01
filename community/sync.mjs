@@ -15,6 +15,16 @@ function isSafeKey(k) {
   return typeof k === 'string' && k.length > 0 && !FORBIDDEN_KEYS.has(k);
 }
 
+function isoOrNull(v) {
+  if (typeof v !== 'string' || !v.trim()) return null;
+  const ms = Date.parse(v);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+function safeCanvasItemUrl(rawUrl, origin, fallback) {
+  return typeof rawUrl === 'string' && rawUrl.startsWith(origin + '/') ? rawUrl.slice(0, 320) : fallback;
+}
+
 function canvasForSync(raw) {
   if (!isObj(raw) || !Number.isFinite(Date.parse(raw.syncedAt)) || !Array.isArray(raw.courses)) return null;
   const snapshotOrigin = cleanCanvasOrigin(raw.canvasOrigin || raw.courses[0]?.url || '');
@@ -30,20 +40,81 @@ function canvasForSync(raw) {
     const url = `${itemOrigin}/courses/${course.id}`;
     const assignments = (Array.isArray(item.assignments) ? item.assignments : []).filter(task =>
       isObj(task) && /^[1-9][0-9]{0,19}$/.test(task.id || '') && typeof task.name === 'string' &&
-      Number.isFinite(Date.parse(task.dueAt))
+      (Number.isFinite(Date.parse(task.dueAt)) || task.locked || task.unlockAt)
     ).slice(0, left).map(task => ({
-      id: String(task.id), name: task.name.slice(0, 200), dueAt: new Date(task.dueAt).toISOString(),
+      id: String(task.id),
+      name: task.name.slice(0, 200),
+      dueAt: isoOrNull(task.dueAt),
+      createdAt: isoOrNull(task.createdAt),
+      updatedAt: isoOrNull(task.updatedAt),
+      unlockAt: isoOrNull(task.unlockAt),
+      lockAt: isoOrNull(task.lockAt),
+      locked: Boolean(task.locked),
+      lockReason: typeof task.lockReason === 'string' ? task.lockReason.slice(0, 140) : null,
+      pointsPossible: Number.isFinite(Number(task.pointsPossible)) && Number(task.pointsPossible) >= 0 ? Math.min(10000, Number(task.pointsPossible)) : null,
       url: `${url}/assignments/${task.id}`,
     }));
     left -= assignments.length;
+    const recentFeed = (Array.isArray(item.recentFeed) ? item.recentFeed : []).filter((f) =>
+      isObj(f) && (f.kind === 'announcement' || f.kind === 'file') && typeof f.title === 'string' && f.title.trim()
+    ).slice(0, 12).map((f) => ({
+      kind: f.kind,
+      id: typeof f.id === 'string' ? f.id.slice(0, 32) : '',
+      title: f.title.trim().slice(0, 160),
+      publishedAt: isoOrNull(f.publishedAt),
+      updatedAt: isoOrNull(f.updatedAt),
+      url: safeCanvasItemUrl(f.url, itemOrigin, `${url}/${f.kind === 'announcement' ? 'announcements' : 'files'}`),
+    }));
+    const lockedItems = (Array.isArray(item.lockedItems) ? item.lockedItems : []).filter((l) =>
+      isObj(l) && ['module', 'assignment', 'file'].includes(l.kind) && typeof l.title === 'string' && l.title.trim()
+    ).slice(0, 12).map((l) => ({
+      kind: l.kind,
+      id: typeof l.id === 'string' ? l.id.slice(0, 32) : '',
+      title: l.title.trim().slice(0, 140),
+      unlockAt: isoOrNull(l.unlockAt),
+      dueAt: isoOrNull(l.dueAt),
+      itemsCount: Number.isFinite(Number(l.itemsCount)) && Number(l.itemsCount) > 0 ? Math.min(999, Math.round(Number(l.itemsCount))) : null,
+      lockReason: typeof l.lockReason === 'string' ? l.lockReason.slice(0, 140) : null,
+      url: safeCanvasItemUrl(l.url, itemOrigin, `${url}/${l.kind === 'module' ? 'modules' : l.kind === 'file' ? 'files' : 'assignments'}`),
+    }));
     courses.push({
       ...course,
       topics: course.topics.slice(0, 20).map((t) => t.slice(0, 80)),
       url,
       assignments,
+      recentFeed,
+      lockedItems,
     });
   }
-  return { syncedAt: new Date(raw.syncedAt).toISOString(), canvasOrigin: snapshotOrigin, school, courses };
+  const rawDiff = isObj(raw.lastSyncDiff) ? raw.lastSyncDiff : null;
+  const lastSyncDiff = rawDiff ? {
+    syncedAt: isoOrNull(rawDiff.syncedAt) || new Date(raw.syncedAt).toISOString(),
+    prevSyncedAt: isoOrNull(rawDiff.prevSyncedAt),
+    firstSync: Boolean(rawDiff.firstSync),
+    newCount: Math.max(0, Math.min(200, Math.round(Number(rawDiff.newCount) || 0))),
+    lockedCount: Math.max(0, Math.min(200, Math.round(Number(rawDiff.lockedCount) || 0))),
+    items: (Array.isArray(rawDiff.items) ? rawDiff.items : []).filter((it) =>
+      isObj(it) && typeof it.title === 'string' && it.title.trim()
+    ).slice(0, 20).map((it) => ({
+      kind: ['assignment', 'announcement', 'file', 'module'].includes(it.kind) ? it.kind : 'module',
+      courseCode: typeof it.courseCode === 'string' ? it.courseCode.slice(0, 32) : '',
+      title: it.title.trim().slice(0, 160),
+      publishedAt: isoOrNull(it.publishedAt),
+      updatedAt: isoOrNull(it.updatedAt),
+      dueAt: isoOrNull(it.dueAt),
+      unlockAt: isoOrNull(it.unlockAt),
+      locked: Boolean(it.locked),
+      isUpdate: Boolean(it.isUpdate),
+      url: safeCanvasItemUrl(it.url, snapshotOrigin, snapshotOrigin),
+    })),
+  } : null;
+  return {
+    syncedAt: new Date(raw.syncedAt).toISOString(),
+    canvasOrigin: snapshotOrigin,
+    school,
+    courses,
+    ...(lastSyncDiff ? { lastSyncDiff } : {}),
+  };
 }
 
 function cleanCompletedEvents(raw) {

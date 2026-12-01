@@ -3129,12 +3129,93 @@ window.StudyApp = (() => {
     try { localStorage.removeItem('study-os-bi-banner-snooze'); } catch {}
   }
 
+  function formatCanvasTimeShort(isoStr, { future = false } = {}) {
+    const ms = Date.parse(isoStr || '');
+    if (!Number.isFinite(ms)) return '';
+    const diffMs = future ? (ms - Date.now()) : (Date.now() - ms);
+    const absMin = Math.round(Math.abs(diffMs) / 60_000);
+    const datePart = new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    if (future) {
+      if (diffMs <= 0) return `Unlocked ${datePart}`;
+      if (absMin < 60) return `Unlocks in ${Math.max(1, absMin)}m`;
+      const hrs = Math.floor(absMin / 60);
+      if (hrs < 48) return `Unlocks in ${hrs}h · ${datePart}`;
+      const days = Math.floor(hrs / 24);
+      return `Unlocks in ${days}d · ${datePart}`;
+    }
+    if (absMin < 2) return 'Just now';
+    if (absMin < 60) return `${absMin}m ago`;
+    const hrs = Math.floor(absMin / 60);
+    if (hrs < 36) return `${hrs}h ago · ${datePart}`;
+    const days = Math.floor(hrs / 24);
+    if (days <= 14) return `${days}d ago · ${datePart}`;
+    return datePart;
+  }
+
+  function getCanvasSyncHighlights(snap) {
+    if (!snap || !Array.isArray(snap.courses)) {
+      return { newItems: [], recentItems: [], lockedItems: [], unreadNewCount: 0, lastSyncedAt: null };
+    }
+    const diff = snap.lastSyncDiff && typeof snap.lastSyncDiff === 'object' ? snap.lastSyncDiff : null;
+    const newItems = Array.isArray(diff?.items) ? diff.items : [];
+    const seenSyncedAt = (() => { try { return localStorage.getItem('study-os-sync-diff-seen') || ''; } catch { return ''; } })();
+    const unreadNewCount = (diff?.syncedAt && diff.syncedAt !== seenSyncedAt && newItems.length) ? newItems.length : 0;
+
+    const recentItems = [];
+    const lockedItems = [];
+    for (const c of snap.courses) {
+      const code = c.code || String(c.name || 'Course').slice(0, 22);
+      for (const f of (c.recentFeed || [])) {
+        recentItems.push({ ...f, courseCode: code });
+      }
+      for (const a of (c.assignments || [])) {
+        if (a.createdAt || a.updatedAt) {
+          recentItems.push({
+            kind: 'assignment',
+            courseCode: code,
+            title: a.name,
+            publishedAt: a.createdAt || a.updatedAt,
+            updatedAt: a.updatedAt || a.createdAt,
+            dueAt: a.dueAt || null,
+            url: a.url,
+          });
+        }
+      }
+      for (const l of (c.lockedItems || [])) {
+        lockedItems.push({ ...l, courseCode: code });
+      }
+    }
+    recentItems.sort((a, b) => (Date.parse(b.updatedAt || b.publishedAt || '') || 0) - (Date.parse(a.updatedAt || a.publishedAt || '') || 0));
+    lockedItems.sort((a, b) => {
+      const ta = Date.parse(a.unlockAt || '') || Infinity;
+      const tb = Date.parse(b.unlockAt || '') || Infinity;
+      return ta - tb;
+    });
+    return {
+      newItems: newItems.slice(0, 12),
+      recentItems: recentItems.slice(0, 8),
+      lockedItems: lockedItems.slice(0, 12),
+      unreadNewCount,
+      lastSyncedAt: snap.syncedAt || snap.capturedAt || null,
+    };
+  }
+
+  function markCanvasDiffSeen(syncedAt) {
+    if (!syncedAt) return;
+    try { localStorage.setItem('study-os-sync-diff-seen', String(syncedAt)); } catch {}
+  }
+
   function biSyncHeroButtonHtml() {
     const st = getBiSyncStatus();
     const info = getSyncedSchoolInfo();
     const label = info.shortSchool || 'Canvas';
     if (!st.hasEverSynced) {
-      return '<button type="button" class="primary-btn bi-sync-cta-prominent" id="btn-web-bi-sync"><span class="bi-sync-pulse" aria-hidden="true"></span>Sync Canvas &amp; Schedule</button>';
+      return '<button type="button" class="ghost-btn bi-sync-cta-clean" id="btn-web-bi-sync"><span class="bi-sync-pulse" aria-hidden="true"></span>Sync Canvas</button>';
+    }
+    const ws = loadWebState();
+    const hi = getCanvasSyncHighlights(ws.canvasSnapshot);
+    if (hi.unreadNewCount > 0) {
+      return `<button type="button" class="ghost-btn bi-sync-cta-fresh" id="btn-web-bi-sync"><span class="bi-sync-fresh-dot" aria-hidden="true"></span>${esc(label)} · ${hi.unreadNewCount} new</button>`;
     }
     if (st.isStale) {
       return `<button type="button" class="ghost-btn bi-sync-cta-stale" id="btn-web-bi-sync"><span class="bi-sync-stale-dot" aria-hidden="true"></span>Sync ${esc(label)} · ${st.daysSinceSync}d ago</button>`;
@@ -3626,11 +3707,8 @@ window.StudyApp = (() => {
           </div>
           <div class="row-actions home-hero-actions">
             <button type="button" class="primary-btn" id="btn-web-quick-5m" title="Start a fast 5-minute sprint (3 quick questions) right now">Quick 5m</button>
-            <button type="button" class="ghost-btn" id="btn-web-start-practice">Browse topics</button>
-            <button type="button" class="ghost-btn" id="btn-web-exams">Mock exams</button>
-            <button type="button" class="ghost-btn" id="btn-web-refs">Course notes</button>
-            <button type="button" class="ghost-btn" id="btn-web-tour">▶ Guide</button>
             ${biSyncHeroButtonHtml()}
+            <button type="button" class="ghost-btn home-guide-btn" id="btn-web-tour">▶ Guide</button>
           </div>
         </div>`;
       document.getElementById('btn-web-quick-5m').onclick = async () => {
@@ -3664,13 +3742,18 @@ window.StudyApp = (() => {
           profile: 'learning',
         });
       };
-      document.getElementById('btn-web-start-practice').onclick = () => {
-        const targetCourse = nextExam?.c || activeCatalog[0];
-        if (targetCourse) navigate('course', { courseId: targetCourse.courseId });
-        else navigate('exams');
-      };
-      document.getElementById('btn-web-refs').onclick = () => navigate('references');
-      document.getElementById('btn-web-exams').onclick = () => navigate('exams');
+      const startPr = document.getElementById('btn-web-start-practice');
+      if (startPr) {
+        startPr.onclick = () => {
+          const targetCourse = nextExam?.c || activeCatalog[0];
+          if (targetCourse) navigate('course', { courseId: targetCourse.courseId });
+          else navigate('exams');
+        };
+      }
+      const refsBtn = document.getElementById('btn-web-refs');
+      if (refsBtn) refsBtn.onclick = () => navigate('references');
+      const examsBtn = document.getElementById('btn-web-exams');
+      if (examsBtn) examsBtn.onclick = () => navigate('exams');
       document.getElementById('btn-web-tour').onclick = () => openWorkspaceTour();
       document.getElementById('btn-web-bi-sync').onclick = () => openBiSyncHub();
       if (nextExam) {
@@ -3824,13 +3907,7 @@ window.StudyApp = (() => {
           ? `<span class="badge exam-tip-host ${daysLeft !== null && daysLeft >= 0 && daysLeft <= 14 ? 'warn' : ''}" data-exam-tip="${esc(examTip)}" aria-label="${esc(examTip)}" tabindex="0"><span class="exam-countdown-live" data-exam-target-ms="${targetMs}" data-exam-countdown-mode="card">${esc(formatExamCountdown(targetMs, 'card'))}</span></span>`
           : '';
         const noItemsInDiff = homeDifficulty !== 'all' && cp.total === 0;
-        const provMixParts = [];
-        if (Number(c.officialCount) > 0) provMixParts.push(`<span><b>${c.officialCount}</b> BI</span>`);
-        if (Number(c.bookCount) > 0) provMixParts.push(`<span><b>${c.bookCount}</b> Book</span>`);
-        if (Number(c.aiSyntheticCount) > 0) provMixParts.push(`<span><b>${c.aiSyntheticCount}</b> Al</span>`);
-        const provMixHtml = homeDifficulty === 'all' && provMixParts.length
-          ? `<div class="course-prov-mix" title="Authentic BI past exams, exercises &amp; tutoring are prioritized before Al synthetics">${provMixParts.join(' · ')}</div>`
-          : '';
+        const provMixHtml = '';
 
         const maint = getCourseMaintenance(c.courseId);
         const maintLocked = Boolean(maint && !canBypassCourseMaintenance());
@@ -7202,27 +7279,28 @@ window.StudyApp = (() => {
         </details>` : ''}
         ${isStaticWeb ? (() => {
           const browserFiles = window.StudyLocalSources?.list?.(courseId) || [];
+          if (!browserFiles.length) return '';
           const hasBookSources = Object.values(bank.sources || {}).some((s) => s?.kind === 'book');
           const syncNow = getBiSyncStatus().hasEverSynced;
           return `<details class="curriculum" id="course-browser-vault">
-            <summary>Your local books &amp; BI PDFs in this browser (${browserFiles.length})</summary>
+            <summary>Your local books &amp; PDFs in this browser (${browserFiles.length})</summary>
             <p class="muted" style="font-size:13px;margin:6px 0 10px">
-              Drop your own ${hasBookSources ? 'textbook PDF (e.g. Atrill &amp; McLaney 12th ed.) or ' : ''}downloaded BI Canvas PDFs here to unlock side-by-side page reading across exercises. Files stay <strong>100% private in this browser</strong> (never uploaded).
+              Drop your own ${hasBookSources ? 'textbook PDF or ' : ''}downloaded Canvas PDFs here to unlock side-by-side page reading. Files stay <strong>100% private in this browser</strong> (never uploaded).
             </p>
             <div class="row-actions" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
               <label class="primary-btn source-gate-upload-btn" style="padding:7px 13px;font-size:13px">
                 + Add PDFs / Textbook to Browser
                 <input type="file" id="exp-browser-pdf-input" accept=".pdf,application/pdf" multiple hidden>
               </label>
-              ${!syncNow ? '<button type="button" class="ghost-btn" id="exp-open-bi-sync">Sync BI Canvas →</button>' : '<span class="badge good">BI Canvas Connected</span>'}
+              ${!syncNow ? '<button type="button" class="ghost-btn" id="exp-open-bi-sync">Sync Canvas →</button>' : '<span class="badge good">Canvas Connected</span>'}
             </div>
-            ${browserFiles.length ? `<ul>${browserFiles.map((f) => `<li class="row-between" style="gap:8px">
+            <ul>${browserFiles.map((f) => `<li class="row-between" style="gap:8px">
               <button type="button" class="member-file" data-browser-pdf-key="${esc(f.key)}" data-browser-pdf-title="${esc(f.title || f.filename)}">${esc(f.filename)} <small class="muted">(${esc(window.StudyLocalSources.formatBytes(f.size))})</small></button>
               <span class="row-actions" style="gap:4px;flex-shrink:0">
                 ${canEditPdf ? `<button type="button" class="ghost-btn pdf-row-edit-btn" data-browser-pdf-edit="${esc(f.key)}" data-browser-pdf-title="${esc(f.title || f.filename)}" title="Edit in PdfCraft">Edit</button>` : ''}
                 <button type="button" class="ghost-btn" style="padding:2px 8px;font-size:11.5px" data-browser-pdf-del="${esc(f.key)}">Remove</button>
               </span>
-            </li>`).join('')}</ul>` : '<p class="muted" style="font-size:12.5px;margin:4px 0 0">No local PDFs attached to this course yet.</p>'}
+            </li>`).join('')}</ul>
           </details>`;
         })() : ''}
         ${localLibrary}
@@ -13368,10 +13446,22 @@ window.StudyApp = (() => {
       if (res?.ok || res?.state === 'synced' || res?.state === 'linked') {
         markBiSyncedNow();
         await syncCloudProgress({ interactive: false }).catch(() => {});
+        const afterWs = loadWebState();
+        const hi = getCanvasSyncHighlights(afterWs.canvasSnapshot);
+        const latestPub = hi.newItems[0]?.publishedAt || hi.newItems[0]?.updatedAt;
+        const pubNote = latestPub ? ` · latest published ${formatCanvasTimeShort(latestPub)}` : '';
         const pill = document.getElementById('sync-nudge-pill');
         if (pill) {
-          pill.innerHTML = `<span class="sync-nudge-dot is-ok" aria-hidden="true"></span><span>Synced with Study-OS</span>`;
-          setTimeout(() => pill.remove(), 2600);
+          if (hi.newItems.length > 0) {
+            pill.innerHTML = `<span class="sync-nudge-dot is-ok" aria-hidden="true"></span><span>Synced · ${hi.newItems.length} new${esc(pubNote)}</span><button type="button" class="primary-btn sync-nudge-cta" id="btn-sync-nudge-view">View</button><button type="button" class="sync-nudge-close" id="btn-sync-nudge-done-x" aria-label="Dismiss">×</button>`;
+            pill.querySelector('#btn-sync-nudge-view')?.addEventListener('click', () => { pill.remove(); openBiSyncHub(); });
+            pill.querySelector('#btn-sync-nudge-done-x')?.addEventListener('click', () => pill.remove());
+          } else {
+            pill.innerHTML = `<span class="sync-nudge-dot is-ok" aria-hidden="true"></span><span>Synced with Study-OS · Up to date</span>`;
+            setTimeout(() => pill.remove(), 2600);
+          }
+        } else if (hi.newItems.length > 0) {
+          toast(`Synced · ${hi.newItems.length} new on Canvas${pubNote}`);
         }
         if (currentView === 'home') { renderHome(); renderCourseDirectory(); }
         else if (currentView === 'schedule') renderScheduleStudio();
@@ -13567,6 +13657,71 @@ window.StudyApp = (() => {
       const activeCanvasUrl = schoolInfo.origin || schoolCfg.canvasOrigin || '';
       const activeSchoolName = schoolCfg.short || schoolCfg.name || schoolInfo.shortSchool || '';
 
+      const syncHi = getCanvasSyncHighlights(snap);
+      if (snap?.lastSyncDiff?.syncedAt) markCanvasDiffSeen(snap.lastSyncDiff.syncedAt);
+      const syncFeedItems = syncHi.newItems.length ? syncHi.newItems : syncHi.recentItems;
+      const syncFeedHeading = syncHi.newItems.length
+        ? `What's new since last sync (${syncHi.newItems.length})`
+        : 'Latest published on Canvas';
+      const syncKindBadge = (k, isUpd) => {
+        if (isUpd) return 'Updated';
+        if (k === 'announcement') return 'Announcement';
+        if (k === 'file') return 'File';
+        if (k === 'assignment') return 'Assignment';
+        return 'Module';
+      };
+      const syncUpdatesCardHtml = syncedCourses > 0 ? `
+          <article class="playbook-card sync-updates-card">
+            <div class="row-between" style="margin:0 0 8px;gap:8px;flex-wrap:wrap">
+              <h3 style="margin:0;font-size:15px">${esc(syncFeedHeading)}</h3>
+              <span class="badge ${syncHi.newItems.length ? 'live' : ''}">${syncHi.lastSyncedAt ? `Synced ${esc(formatCanvasTimeShort(syncHi.lastSyncedAt))}` : 'Synced'}</span>
+            </div>
+            ${syncFeedItems.length ? `
+              <ul class="sync-feed-list">
+                ${syncFeedItems.slice(0, 8).map((it) => {
+                  const ts = it.updatedAt || it.publishedAt;
+                  const timeTxt = ts ? `${it.isUpdate ? 'Updated' : 'Published'} ${formatCanvasTimeShort(ts)}` : '';
+                  const lockTxt = it.locked && it.unlockAt ? formatCanvasTimeShort(it.unlockAt, { future: true }) : '';
+                  return `<li class="sync-feed-row">
+                    <div class="sync-feed-main">
+                      <span class="sync-kind-tag sync-kind-${esc(it.kind || 'module')}">${esc(syncKindBadge(it.kind, it.isUpdate))}</span>
+                      ${it.courseCode ? `<strong class="sync-feed-course">${esc(it.courseCode)}</strong>` : ''}
+                      <span class="sync-feed-title">${esc(it.title)}</span>
+                    </div>
+                    <div class="sync-feed-meta">
+                      ${lockTxt ? `<span class="sync-lock-time">🔒 ${esc(lockTxt)}</span>` : ''}
+                      ${timeTxt ? `<span class="muted">${esc(timeTxt)}</span>` : ''}
+                      ${it.url && /^https:\/\//.test(it.url) ? `<a href="${esc(it.url)}" target="_blank" rel="noopener" class="sync-feed-link">Open ↗</a>` : ''}
+                    </div>
+                  </li>`;
+                }).join('')}
+              </ul>
+            ` : `<p class="muted" style="margin:0;font-size:13px">No new items since your last sync — resync after lectures or announcements to see newly published files and assignments with exact publish dates.</p>`}
+            ${syncHi.lockedItems.length ? `
+              <details class="sync-locked-radar">
+                <summary>🔒 Upcoming &amp; Locked on Canvas (${syncHi.lockedItems.length})</summary>
+                <p class="muted" style="margin:6px 0 8px;font-size:12px">Official student-visible scheduled modules, assignments &amp; files queued by your professors on Canvas.</p>
+                <ul class="sync-feed-list">
+                  ${syncHi.lockedItems.map((l) => {
+                    const unlockTxt = l.unlockAt ? formatCanvasTimeShort(l.unlockAt, { future: true }) : (l.lockReason || 'Locked on Canvas');
+                    return `<li class="sync-feed-row is-locked-row">
+                      <div class="sync-feed-main">
+                        <span class="sync-kind-tag sync-kind-locked">🔒 ${esc(l.kind)}</span>
+                        ${l.courseCode ? `<strong class="sync-feed-course">${esc(l.courseCode)}</strong>` : ''}
+                        <span class="sync-feed-title">${esc(l.title)}${l.itemsCount ? ` <small class="muted">(${l.itemsCount} items)</small>` : ''}</span>
+                      </div>
+                      <div class="sync-feed-meta">
+                        <span class="sync-lock-time">${esc(unlockTxt)}</span>
+                        ${l.url && /^https:\/\//.test(l.url) ? `<a href="${esc(l.url)}" target="_blank" rel="noopener" class="sync-feed-link">Canvas ↗</a>` : ''}
+                      </div>
+                    </li>`;
+                  }).join('')}
+                </ul>
+              </details>
+            ` : ''}
+          </article>
+      ` : '';
+
       dlg.innerHTML = `
         <div class="playbook-head">
           <div>
@@ -13643,6 +13798,8 @@ window.StudyApp = (() => {
               ${signedIn ? '<button type="button" class="ghost-btn" id="bi-refresh-sync">Refresh synced data</button>' : ''}
             </div>
           </article>
+
+          ${syncUpdatesCardHtml}
 
           ${biSyncWalkthroughHtml({ quickConnect: extensionConnected !== null })}
 

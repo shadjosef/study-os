@@ -186,18 +186,54 @@ async function collectCanvas() {
           url: `${canvasOrigin}/courses/${cid}`,
           topics: [],
           assignments: [],
+          recentFeed: [],
+          lockedItems: [],
         };
       });
 
+    const cleanReason = (raw) => {
+      if (typeof raw !== 'string' || !raw.trim()) return null;
+      return raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) || null;
+    };
+    const nowMs = Date.now();
     let remaining = 4000;
     for (const course of courses) {
+      const lockedItems = [];
+      const recentFeed = [];
+
       try {
         const assignments = await list(`/api/v1/courses/${course.id}/assignments`, {}, remaining);
-        course.assignments = assignments.map((assignment) => ({
-          id: id(assignment.id),
-          name: assignment.name?.trim().slice(0, 300),
-          dueAt: assignment.due_at ?? null,
-        }));
+        course.assignments = assignments.map((assignment) => {
+          const aid = id(assignment.id);
+          const name = assignment.name?.trim().slice(0, 300) || 'Assignment';
+          const locked = Boolean(assignment.locked_for_user);
+          const unlockAt = assignment.unlock_at ?? null;
+          const lockReason = cleanReason(assignment.lock_explanation);
+          const unlockMs = unlockAt ? Date.parse(unlockAt) : NaN;
+          if ((locked || (Number.isFinite(unlockMs) && unlockMs > nowMs)) && lockedItems.length < 12) {
+            lockedItems.push({
+              kind: 'assignment',
+              id: aid,
+              title: name.slice(0, 140),
+              unlockAt: Number.isFinite(unlockMs) ? new Date(unlockMs).toISOString() : null,
+              dueAt: assignment.due_at ?? null,
+              lockReason,
+              url: `${canvasOrigin}/courses/${course.id}/assignments/${aid}`,
+            });
+          }
+          return {
+            id: aid,
+            name,
+            dueAt: assignment.due_at ?? null,
+            createdAt: assignment.created_at ?? null,
+            updatedAt: assignment.updated_at ?? null,
+            unlockAt,
+            lockAt: assignment.lock_at ?? null,
+            locked,
+            lockReason,
+            pointsPossible: Number.isFinite(Number(assignment.points_possible)) ? Number(assignment.points_possible) : null,
+          };
+        });
         remaining -= course.assignments.length;
       } catch {}
 
@@ -207,7 +243,79 @@ async function collectCanvas() {
           .map((m) => (typeof m?.name === 'string' ? m.name.trim().slice(0, 100) : ''))
           .filter(Boolean)
           .slice(0, 35);
+        for (const m of modules) {
+          if (!m || lockedItems.length >= 12) break;
+          const mUnlock = m.unlock_at ?? null;
+          const mUnlockMs = mUnlock ? Date.parse(mUnlock) : NaN;
+          if (m.state === 'locked' || (Number.isFinite(mUnlockMs) && mUnlockMs > nowMs)) {
+            lockedItems.push({
+              kind: 'module',
+              id: String(m.id || ''),
+              title: String(m.name || 'Locked module').trim().slice(0, 140),
+              unlockAt: Number.isFinite(mUnlockMs) ? new Date(mUnlockMs).toISOString() : null,
+              itemsCount: Number(m.items_count || 0) || null,
+              lockReason: Number.isFinite(mUnlockMs) ? null : 'Locked by schedule or prerequisite',
+              url: `${canvasOrigin}/courses/${course.id}/modules`,
+            });
+          }
+        }
       } catch {}
+
+      // Student-visible course announcements (exact professor publish timestamp)
+      try {
+        const anns = await list(`/api/v1/courses/${course.id}/discussion_topics`, { only_announcements: 'true' }, 6);
+        for (const a of anns) {
+          if (!a || !a.title) continue;
+          const publishedAt = a.posted_at || a.created_at || a.delayed_post_at || null;
+          const updatedAt = a.last_reply_at || a.posted_at || a.created_at || null;
+          recentFeed.push({
+            kind: 'announcement',
+            id: String(a.id || ''),
+            title: String(a.title).trim().slice(0, 160),
+            publishedAt,
+            updatedAt,
+            url: typeof a.html_url === 'string' && a.html_url.startsWith(canvasOrigin)
+              ? a.html_url
+              : `${canvasOrigin}/courses/${course.id}/announcements`,
+          });
+        }
+      } catch {}
+
+      // Student-visible recent files & scheduled/locked drops (official student API metadata only)
+      try {
+        const files = await list(`/api/v1/courses/${course.id}/files`, { sort: 'updated_at', order: 'desc' }, 8);
+        for (const f of files) {
+          if (!f) continue;
+          const fname = String(f.display_name || f.filename || '').trim().slice(0, 160);
+          if (!fname) continue;
+          const fUnlock = f.unlock_at ?? null;
+          const fUnlockMs = fUnlock ? Date.parse(fUnlock) : NaN;
+          if (f.locked_for_user || (Number.isFinite(fUnlockMs) && fUnlockMs > nowMs)) {
+            if (lockedItems.length < 12) {
+              lockedItems.push({
+                kind: 'file',
+                id: String(f.id || ''),
+                title: fname,
+                unlockAt: Number.isFinite(fUnlockMs) ? new Date(fUnlockMs).toISOString() : null,
+                lockReason: cleanReason(f.lock_explanation) || (Number.isFinite(fUnlockMs) ? null : 'Locked on Canvas'),
+                url: `${canvasOrigin}/courses/${course.id}/files`,
+              });
+            }
+            continue;
+          }
+          recentFeed.push({
+            kind: 'file',
+            id: String(f.id || ''),
+            title: fname,
+            publishedAt: f.created_at || f.updated_at || null,
+            updatedAt: f.updated_at || f.created_at || null,
+            url: `${canvasOrigin}/courses/${course.id}/files/${f.id}`,
+          });
+        }
+      } catch {}
+
+      course.recentFeed = recentFeed.slice(0, 12);
+      course.lockedItems = lockedItems.slice(0, 12);
 
       if (!course.topics.length) {
         try {
@@ -748,6 +856,8 @@ async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken
       canvasOrigin,
       courses: cloudSummary?.syncedCourses ?? desktopSummary?.courses ?? result.snapshot.courses.length,
       deadlines: cloudSummary?.deadlineCount ?? desktopSummary?.assignments ?? 0,
+      newCount: cloudSummary?.newCount ?? 0,
+      lockedCount: cloudSummary?.lockedCount ?? 0,
       createdCount: cloudSummary?.createdCount ?? 0,
       updatedCount: cloudSummary?.updatedCount ?? 0,
       sharedPublic: Boolean(cloudSummary?.sharedPublic),

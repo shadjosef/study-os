@@ -801,6 +801,7 @@ We respect intellectual property rights under Norwegian copyright law (*Åndsver
         f"- [WISEflow FLOWmulti & BYOD Exam Simulator]({base}/wiseflow-practice.md): Timed 3-hour exam simulation, dot-decimal (`.`) & `±2%` rounding rules, and exam-day checklist.",
         f"- [Canvas LMS, TimeEdit/TP & Ed Discussion 1-Click Sync]({base}/bi-canvas-timeedit-sync.md): Manifest V3 extension (`v{ext_version}`) setup for Norwegian & global Canvas universities.",
         f"- [Karaktersnitt Kalkulator / Norwegian ECTS GPA Calculator]({base}/gpa-calculator.md): Free zero-login `A=5` to `E=1` weighted GPA calculator with MSc / Siviløkonom target planner.",
+        f"- [Norsk Emnebase & Karakterstatistikk (HK-dir DBH)]({base}/emnebase.md): Searchable 800-course Norwegian university grade distributions (A–F), fail rates (`stryk %`), and legal Oria/NB.no/Bookis/Finn.no textbook lookup across BI, NTNU, UiO, UiB, UiA, NHH, OsloMet, and UiT.",
         f"- [Supported Universities Directory]({base}/universities.md): Full compatibility matrix for Norwegian universities & any `*.instructure.com` Canvas school.",
         f"- [Study-OS vs Notion, Anki, Quizlet, Studocu & Norwegian Exam Portals]({base}/compare.md): Honest 2026 feature comparison and trade-offs.",
         f"- [Course Notes & Formula Reference Hub]({base}/notes.md): Section index of all {len(references)} KaTeX semester reference sheets.",
