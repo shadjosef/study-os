@@ -4922,6 +4922,73 @@ window.StudyApp = (() => {
   }
 
   let majorRoadmapCollapsed = false;
+  let roadmapPreviewTrackId = '';
+  let roadmapMenuEl = null;
+  let roadmapMenuOpenTimer = null;
+  let roadmapMenuCloseTimer = null;
+  let roadmapMenuTrigger = null;
+  let roadmapMenuGlobalsBound = false;
+
+  function closeRoadmapMajorMenu() {
+    clearTimeout(roadmapMenuOpenTimer);
+    clearTimeout(roadmapMenuCloseTimer);
+    if (roadmapMenuTrigger) {
+      roadmapMenuTrigger.setAttribute('aria-expanded', 'false');
+      roadmapMenuTrigger.classList.remove('is-open');
+    }
+    roadmapMenuTrigger = null;
+    if (!roadmapMenuEl) return;
+    if (typeof roadmapMenuEl.hidePopover === 'function') {
+      try {
+        if (roadmapMenuEl.matches(':popover-open')) roadmapMenuEl.hidePopover();
+      } catch {}
+    }
+    roadmapMenuEl.hidden = true;
+  }
+
+  function ensureRoadmapMajorMenu() {
+    if (roadmapMenuEl && roadmapMenuEl.isConnected) return roadmapMenuEl;
+    let el = document.getElementById('roadmap-major-menu');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'roadmap-major-menu';
+      el.className = 'roadmap-major-menu';
+      el.setAttribute('popover', 'manual');
+      el.setAttribute('role', 'menu');
+      el.hidden = true;
+      document.body.appendChild(el);
+    }
+    if (!roadmapMenuGlobalsBound) {
+      roadmapMenuGlobalsBound = true;
+      el.addEventListener('pointerenter', () => clearTimeout(roadmapMenuCloseTimer));
+      el.addEventListener('pointerleave', (ev) => {
+        if (ev.pointerType === 'touch') return;
+        if (roadmapMenuTrigger && roadmapMenuTrigger.contains(ev.relatedTarget)) return;
+        clearTimeout(roadmapMenuCloseTimer);
+        roadmapMenuCloseTimer = setTimeout(closeRoadmapMajorMenu, 170);
+      });
+      document.addEventListener('pointerdown', (ev) => {
+        if (!roadmapMenuEl || roadmapMenuEl.hidden) return;
+        if (roadmapMenuEl.contains(ev.target)) return;
+        if (roadmapMenuTrigger && roadmapMenuTrigger.contains(ev.target)) return;
+        closeRoadmapMajorMenu();
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && roadmapMenuEl && !roadmapMenuEl.hidden) {
+          const prev = roadmapMenuTrigger;
+          closeRoadmapMajorMenu();
+          prev?.focus?.();
+        }
+      });
+      document.addEventListener('scroll', (ev) => {
+        if (!roadmapMenuEl || roadmapMenuEl.hidden) return;
+        if (ev.target && roadmapMenuEl.contains(ev.target)) return;
+        closeRoadmapMajorMenu();
+      }, true);
+    }
+    roadmapMenuEl = el;
+    return el;
+  }
 
   function renderHome() {
     ensureExamCountdownTicker();
@@ -6051,12 +6118,20 @@ window.StudyApp = (() => {
     if (!section) return;
 
     const schoolCfg = schoolCfgArg || getUserSchoolConfig();
-    const activeTrack = activeTrackArg !== undefined
+    const defaultTrack = activeTrackArg !== undefined
       ? activeTrackArg
       : (window.StudyMajorTracks?.getMajorTrack?.(
           isPublicProfileVal(schoolCfg.name) ? schoolCfg.name : '',
           isPublicProfileVal(schoolCfg.major) ? schoolCfg.major : ''
         ) || null);
+    const allTracks = Array.isArray(window.StudyMajorTracks?.MAJOR_TRACKS)
+      ? window.StudyMajorTracks.MAJOR_TRACKS
+      : [];
+    const previewTrack = roadmapPreviewTrackId
+      ? (allTracks.find((t) => t.id === roadmapPreviewTrackId) || null)
+      : null;
+    const activeTrack = previewTrack || defaultTrack;
+    const isPreviewingOther = Boolean(previewTrack && (!defaultTrack || previewTrack.id !== defaultTrack.id));
 
     const ws = loadWebState();
     const portalCoursesRaw = Array.isArray(ws.portalSnapshot?.courses) ? ws.portalSnapshot.courses : [];
@@ -6086,6 +6161,7 @@ window.StudyApp = (() => {
     const trackInst = activeTrack?.inst || resolveDbhInstForSchool(activeTrack?.school || schoolCfg.name || '', schoolCfg.canvasOrigin || '');
     const trackSchool = activeTrack?.school || (isPublicProfileVal(schoolCfg.name) ? schoolCfg.name : '') || 'BI Oslo';
     const isBiBuiltInTrack = Boolean(activeTrack && Array.isArray(activeTrack.catalogCourseIds) && activeTrack.catalogCourseIds.length > 0);
+    const hideBuiltInCurrent = isBiBuiltInTrack && !isPreviewingOther;
 
     const seenCodes = new Set();
     const currentItems = [];
@@ -6096,7 +6172,7 @@ window.StudyApp = (() => {
       for (const item of activeTrack.current || []) {
         if (!item || (!item.code && !item.title)) continue;
         const nc = normCourseCodeSafe(item.code || item.dbhCode);
-        if (isBiBuiltInTrack) {
+        if (hideBuiltInCurrent) {
           if (item.catalogId && catalogIdSet.has(item.catalogId)) continue;
           if (nc && catalogCodeSet.has(nc)) continue;
         }
@@ -6129,21 +6205,23 @@ window.StudyApp = (() => {
       }
     }
 
-    for (const pc of portalCoursesRaw) {
-      if (!pc || isProgramShellCourseSafe(pc)) continue;
-      const nc = normCourseCodeSafe(pc.code || pc.name);
-      if (!nc) continue;
-      if (catalogCodeSet.has(nc) || canvasCodeSet.has(nc) || seenCodes.has(nc)) continue;
-      seenCodes.add(nc);
-      portalExtraItems.push({
-        code: String(pc.code || pc.name || '').trim(),
-        dbhCode: '',
-        title: String(pc.name || pc.code || '').trim(),
-        termHint: String(pc.semester || pc.term || 'Portal').trim(),
-        inst: trackInst || '8241',
-        school: trackSchool || 'BI Oslo',
-        portalMatch: pc,
-      });
+    if (!isPreviewingOther) {
+      for (const pc of portalCoursesRaw) {
+        if (!pc || isProgramShellCourseSafe(pc)) continue;
+        const nc = normCourseCodeSafe(pc.code || pc.name);
+        if (!nc) continue;
+        if (catalogCodeSet.has(nc) || canvasCodeSet.has(nc) || seenCodes.has(nc)) continue;
+        seenCodes.add(nc);
+        portalExtraItems.push({
+          code: String(pc.code || pc.name || '').trim(),
+          dbhCode: '',
+          title: String(pc.name || pc.code || '').trim(),
+          termHint: String(pc.semester || pc.term || 'Portal').trim(),
+          inst: trackInst || '8241',
+          school: trackSchool || 'BI Oslo',
+          portalMatch: pc,
+        });
+      }
     }
 
     const lovdataKeySet = new Set();
@@ -6158,9 +6236,11 @@ window.StudyApp = (() => {
       ...currentItems,
       ...futureItems,
       ...portalExtraItems,
-      ...canvasCoursesRaw
-        .filter((c) => c && !isProgramShellCourseSafe(c))
-        .map((c) => ({ code: c.code || '', title: c.name || c.title || '' })),
+      ...(!isPreviewingOther
+        ? canvasCoursesRaw
+            .filter((c) => c && !isProgramShellCourseSafe(c))
+            .map((c) => ({ code: c.code || '', title: c.name || c.title || '' }))
+        : []),
     ];
     for (const c of lovdataCourseCandidates) {
       for (const k of queryLovdataStatutesForCourse(c.code, c.title)) {
@@ -6331,12 +6411,12 @@ window.StudyApp = (() => {
 
     const groupsHtml = [];
     const showGroupLabels = [currentItems.length > 0, futureItems.length > 0, portalExtraItems.length > 0].filter(Boolean).length > 1
-      || (!isBiBuiltInTrack && Boolean(activeTrack));
+      || (!hideBuiltInCurrent && Boolean(activeTrack));
 
     if (currentItems.length) {
       groupsHtml.push(`
         <div class="roadmap-group">
-          ${showGroupLabels ? `<div class="roadmap-group-label">${isBiBuiltInTrack ? 'Additional Current Subjects' : 'Current Semester Subjects'} (${currentItems.length})</div>` : ''}
+          ${showGroupLabels ? `<div class="roadmap-group-label">${hideBuiltInCurrent ? 'Additional Current Subjects' : 'Current Semester Subjects'} (${currentItems.length})</div>` : ''}
           <div class="roadmap-grid">${currentItems.map(renderTile).join('')}</div>
         </div>`);
     }
@@ -6374,11 +6454,24 @@ window.StudyApp = (() => {
       : '';
 
     const hasCourseGroups = groupsHtml.length > 0;
-    const headerTitle = activeTrack
-      ? `${activeTrack.school} · ${activeTrack.label} — Current & Upcoming Subjects`
+    const majorDisplayName = activeTrack
+      ? `${activeTrack.school} · ${activeTrack.label}`
+      : (trackSchool || 'Your Courses');
+    const majorSuffixText = activeTrack
+      ? '— Current & Upcoming Subjects'
       : hasCourseGroups
-        ? `${trackSchool} — Upcoming & Portal Courses`
-        : `${trackSchool || 'Your Courses'} — Norwegian Law Quick-Lookup`;
+        ? '— Upcoming & Portal Courses'
+        : '— Norwegian Law Quick-Lookup';
+    const hasMajorSwitcher = allTracks.length > 1;
+    const titleNodeHtml = hasMajorSwitcher
+      ? `<span class="major-roadmap-title-wrap">
+          <button type="button" class="roadmap-major-trigger${isPreviewingOther ? ' is-previewing' : ''}" id="btn-roadmap-major-picker" aria-haspopup="menu" aria-expanded="false" aria-controls="roadmap-major-menu" title="Hover or click to explore subjects in other Norwegian majors">
+            <span class="roadmap-major-trigger-text">${esc(majorDisplayName)}</span>
+            ${uiIco('chevron-down', { size: 13, cls: 'roadmap-major-caret' })}
+          </button>
+          <span class="major-roadmap-suffix">${esc(majorSuffixText)}</span>
+        </span>`
+      : `<strong class="major-roadmap-title">${esc(`${majorDisplayName} ${majorSuffixText}`)}</strong>`;
     const uniSlug = emnebaseUniSlugForInst(trackInst, trackSchool);
     const emnebaseHref = resolveStaticWebHref(`./emnebase.html${uniSlug ? `?uni=${encodeURIComponent(uniSlug)}` : ''}`);
 
@@ -6388,8 +6481,10 @@ window.StudyApp = (() => {
         <summary class="major-roadmap-summary">
           <div class="major-roadmap-summary-left">
             <span class="major-roadmap-chevron" aria-hidden="true">▾</span>
-            <strong class="major-roadmap-title">${esc(headerTitle)}</strong>
-            <span class="badge">${hasCourseGroups ? 'Pre-synced from Community &amp; HK-dir DBH' : 'Lovdata · NLOD 2.0'}</span>
+            ${titleNodeHtml}
+            ${isPreviewingOther
+              ? `<span class="badge roadmap-preview-pill">Previewing</span><button type="button" class="roadmap-reset-major-btn" id="btn-roadmap-reset-major">Back to yours</button>`
+              : `<span class="badge">${hasCourseGroups ? 'Pre-synced from Community &amp; HK-dir DBH' : 'Lovdata · NLOD 2.0'}</span>`}
           </div>
           <div class="major-roadmap-summary-right">
             <a class="ghost-btn roadmap-emnebase-link" href="${esc(emnebaseHref)}"${!isStaticWeb ? ' target="_blank" rel="noopener"' : ''} id="btn-roadmap-emnebase">Compare in Emnebase ↗</a>
@@ -6409,6 +6504,136 @@ window.StudyApp = (() => {
     section.querySelector('#btn-roadmap-emnebase')?.addEventListener('click', (ev) => {
       ev.stopPropagation();
     });
+    section.querySelector('#btn-roadmap-reset-major')?.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeRoadmapMajorMenu();
+      roadmapPreviewTrackId = '';
+      renderMajorRoadmap(schoolCfg, defaultTrack);
+    });
+
+    const pickerBtn = section.querySelector('#btn-roadmap-major-picker');
+    if (pickerBtn && hasMajorSwitcher) {
+      const renderMenuOption = (t, { isOwn = false } = {}) => {
+        const isSel = Boolean(activeTrack && activeTrack.id === t.id);
+        const subjCount = (t.current?.length || 0) + (t.future?.length || 0);
+        return `<button type="button" class="roadmap-major-opt${isSel ? ' is-active' : ''}" role="menuitemradio" aria-checked="${isSel ? 'true' : 'false'}" data-pick-roadmap-track="${esc(isOwn ? '__default__' : t.id)}">
+          <span class="roadmap-major-opt-main">
+            <span class="roadmap-major-opt-school">${esc(t.school)}</span>
+            <span class="roadmap-major-opt-label">${esc(t.label)}</span>
+          </span>
+          <span class="roadmap-major-opt-meta">
+            ${isOwn ? '<span class="roadmap-major-own-tag">Your major</span>' : `<span class="roadmap-major-opt-count">${subjCount}</span>`}
+            ${isSel ? uiIco('check', { size: 13, cls: 'roadmap-major-check' }) : ''}
+          </span>
+        </button>`;
+      };
+
+      const openPickerMenu = () => {
+        clearTimeout(roadmapMenuCloseTimer);
+        clearTimeout(roadmapMenuOpenTimer);
+        const menu = ensureRoadmapMajorMenu();
+        const ownId = defaultTrack?.id || '';
+        const ownSchool = defaultTrack?.school || trackSchool || '';
+        const sameSchoolTracks = allTracks.filter((t) => t.id !== ownId && ownSchool && t.school === ownSchool);
+        const otherTracks = allTracks.filter((t) => t.id !== ownId && (!ownSchool || t.school !== ownSchool));
+
+        const sectionsHtml = [];
+        if (defaultTrack) {
+          sectionsHtml.push(`
+            <div class="roadmap-major-group">
+              <div class="roadmap-major-group-label">Your Major</div>
+              ${renderMenuOption(defaultTrack, { isOwn: true })}
+            </div>`);
+        }
+        if (sameSchoolTracks.length) {
+          sectionsHtml.push(`
+            <div class="roadmap-major-group">
+              <div class="roadmap-major-group-label">More at ${esc(ownSchool)}</div>
+              ${sameSchoolTracks.map((t) => renderMenuOption(t)).join('')}
+            </div>`);
+        }
+        if (otherTracks.length) {
+          sectionsHtml.push(`
+            <div class="roadmap-major-group">
+              <div class="roadmap-major-group-label">Other Norwegian Universities</div>
+              ${otherTracks.map((t) => renderMenuOption(t)).join('')}
+            </div>`);
+        }
+
+        menu.innerHTML = sectionsHtml.join('');
+        menu.hidden = false;
+        menu.style.left = '-9999px';
+        menu.style.top = '-9999px';
+        if (typeof menu.showPopover === 'function') {
+          try {
+            if (menu.matches(':popover-open')) menu.hidePopover();
+            menu.showPopover();
+          } catch {}
+        }
+        const tr = pickerBtn.getBoundingClientRect();
+        const mr = menu.getBoundingClientRect();
+        const vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+        const vh = window.innerHeight || document.documentElement.clientHeight || 768;
+        const pad = 12;
+        let left = tr.left;
+        if (left + mr.width > vw - pad) left = vw - mr.width - pad;
+        if (left < pad) left = pad;
+        let top = tr.bottom + 6;
+        if (top + mr.height > vh - pad && tr.top - mr.height - 6 >= pad) {
+          top = tr.top - mr.height - 6;
+        }
+        menu.style.left = `${Math.round(left)}px`;
+        menu.style.top = `${Math.round(top)}px`;
+        roadmapMenuTrigger = pickerBtn;
+        pickerBtn.setAttribute('aria-expanded', 'true');
+        pickerBtn.classList.add('is-open');
+
+        menu.querySelectorAll('[data-pick-roadmap-track]').forEach((optBtn) => {
+          optBtn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const chosen = optBtn.dataset.pickRoadmapTrack || '';
+            roadmapPreviewTrackId = chosen === '__default__' ? '' : chosen;
+            majorRoadmapCollapsed = false;
+            closeRoadmapMajorMenu();
+            renderMajorRoadmap(schoolCfg, defaultTrack);
+          });
+        });
+      };
+
+      pickerBtn.addEventListener('pointerenter', (ev) => {
+        if (ev.pointerType === 'touch') return;
+        clearTimeout(roadmapMenuCloseTimer);
+        if (roadmapMenuTrigger === pickerBtn && roadmapMenuEl && !roadmapMenuEl.hidden) return;
+        clearTimeout(roadmapMenuOpenTimer);
+        roadmapMenuOpenTimer = setTimeout(openPickerMenu, 90);
+      });
+      pickerBtn.addEventListener('pointerleave', (ev) => {
+        if (ev.pointerType === 'touch') return;
+        clearTimeout(roadmapMenuOpenTimer);
+        if (roadmapMenuEl && roadmapMenuEl.contains(ev.relatedTarget)) return;
+        clearTimeout(roadmapMenuCloseTimer);
+        roadmapMenuCloseTimer = setTimeout(closeRoadmapMajorMenu, 180);
+      });
+      pickerBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (roadmapMenuTrigger === pickerBtn && roadmapMenuEl && !roadmapMenuEl.hidden) {
+          closeRoadmapMajorMenu();
+        } else {
+          openPickerMenu();
+        }
+      });
+      pickerBtn.addEventListener('keydown', (ev) => {
+        if (ev.key === 'ArrowDown' || ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          ev.stopPropagation();
+          openPickerMenu();
+          roadmapMenuEl?.querySelector('.roadmap-major-opt')?.focus?.();
+        }
+      });
+    }
 
     bindDbhPillClicks(section);
     bindPensumModalClicks(section);
