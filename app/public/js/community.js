@@ -2714,7 +2714,7 @@ window.StudyCommunity = (() => {
               <strong>${esc(course.code || 'BI')} · ${esc(course.title)}</strong>
               ${course.verified ? '<span class="badge good" style="margin-left:4px">Verified</span>' : ''}
               ${course.status === 'rejected' ? '<span class="badge bad" style="margin-left:4px">Hidden</span>' : ''}
-              <br><small class="muted">${course.contributorCount || 1} student${(course.contributorCount || 1) === 1 ? '' : 's'} · ${course.syncCount || 1} sync${(course.syncCount || 1) === 1 ? '' : 's'}${course.topicCount ? ` · ${course.topicCount} topics` : ''}${course.edCourseId ? ' · Ed linked' : ''}</small>
+              <br><small class="muted">${course.contributorCount || 1} student${(course.contributorCount || 1) === 1 ? '' : 's'} · ${course.syncCount || 1} sync${(course.syncCount || 1) === 1 ? '' : 's'}${(() => { const a = window.StudyUI?.formatSyncAge?.(course.lastSeenAt); return a ? ` · <span class="course-sync-age" title="${esc(a.full)}">${esc(a.short)}</span>` : ''; })()}${course.topicCount ? ` · ${course.topicCount} topics` : ''}${course.edCourseId ? ' · Ed linked' : ''}</small>
             </span>
             <div class="row-actions">
               <button type="button" class="ghost-btn" data-course-verify="${course.verified ? '0' : '1'}" data-id="${esc(course.id)}">${course.verified ? 'Unverify' : 'Verify'}</button>
@@ -4959,6 +4959,7 @@ window.StudyCommunity = (() => {
           edHost,
           topics: Array.isArray(c.topics) ? c.topics : [],
           contributorCount: Number(c.contributorCount || 1),
+          lastSeenAt: Number(c.lastSeenAt || 0),
           verified: Boolean(c.verified),
           pinned: false,
         });
@@ -5039,7 +5040,7 @@ window.StudyCommunity = (() => {
               <span class="badge ${c.verified ? 'good' : ''}">${c.pinned ? 'Pinned' : c.verified ? 'Verified' : 'Synced'}</span>
             </div>
             <h3 class="ed-course-title">${esc(c.title)}</h3>
-            <p class="muted ed-course-meta">${esc(c.edHost)}${!c.pinned ? ` · ${c.contributorCount} student${c.contributorCount === 1 ? '' : 's'} synced` : ''}${topics.length ? ` · ${topics.length} categor${topics.length === 1 ? 'y' : 'ies'}` : ''}</p>
+            <p class="muted ed-course-meta">${esc(c.edHost)}${!c.pinned ? ` · ${c.contributorCount} student${c.contributorCount === 1 ? '' : 's'} synced${(() => { const a = window.StudyUI?.formatSyncAge?.(c.lastSeenAt); return a ? ` · <span class="course-sync-age" title="${esc(a.full)}">${esc(a.short)}</span>` : ''; })()}` : ''}${topics.length ? ` · ${topics.length} categor${topics.length === 1 ? 'y' : 'ies'}` : ''}</p>
             ${topicsHtml}
             <div class="ed-course-actions">
               <a class="primary-btn" href="${esc(forumUrl)}" target="_blank" rel="noopener">Open Forum ↗</a>

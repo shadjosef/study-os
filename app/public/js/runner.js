@@ -4078,7 +4078,9 @@ window.StudyRunner = (() => {
 
     const provInfo = window.StudyProvenance?.describe?.(q, activeRun.bank) || null;
     const provChipHtml = provInfo
-      ? `<span class="prov-badge ${esc(provInfo.badgeClass || '')} runner-prov-pill" title="${esc(provInfo.tooltip || provInfo.label)}">${esc(provInfo.shortLabel || provInfo.label)}</span>`
+      ? (window.StudyProvenance?.badgeHtml
+          ? window.StudyProvenance.badgeHtml(q, activeRun.bank, { short: true, extraClass: 'runner-prov-pill' })
+          : `<span class="prov-badge ${esc(provInfo.badgeClass || '')} runner-prov-pill" title="${esc(provInfo.tooltip || provInfo.label)}">${esc(provInfo.shortLabel || provInfo.label)}</span>`)
       : '';
     const examPriorityChipHtml = (provInfo?.category === 'past_exam' || provInfo?.category === 'tutoring')
       ? `<span class="runner-priority-pill" title="High exam priority official material">${icon('star', { size: 11, fill: 'currentColor' })}<span>Exam Priority</span></span>`

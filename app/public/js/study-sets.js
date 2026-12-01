@@ -35,6 +35,11 @@ window.StudySets = (() => {
         && rawOptions.length >= 2 && rawOptions.length <= 5
         && Number.isInteger(ansIdx) && ansIdx >= 0 && ansIdx < rawOptions.length;
       const diff = [1, 2, 3].includes(Number(q.difficulty)) ? Number(q.difficulty) : 2;
+      const qModel = String(q.llmModel || q.generatedBy || q.provenance?.llmModel || '').trim().slice(0, 80);
+      const qModelId = String(q.llmModelId || q.modelId || q.provenance?.llmModelId || '').trim().slice(0, 80);
+      const qCreatedAt = typeof (q.generatedAt || q.createdAt || q.provenance?.createdAt) === 'string'
+        ? String(q.generatedAt || q.createdAt || q.provenance?.createdAt).trim().slice(0, 40)
+        : '';
       out.push({
         title: String(q.title || `Question ${out.length + 1}`).trim().slice(0, 100),
         kind: isMcq ? 'mcq' : 'written',
@@ -44,6 +49,9 @@ window.StudySets = (() => {
         ...(isMcq ? { options: rawOptions, answerIndex: ansIdx } : {}),
         hint: String(q.hint || '').trim().slice(0, 360),
         solutionMarkdown,
+        ...(qModel ? { llmModel: qModel } : {}),
+        ...(qModelId ? { llmModelId: qModelId } : {}),
+        ...(qCreatedAt ? { createdAt: qCreatedAt } : {}),
       });
     }
     return out;
@@ -76,6 +84,7 @@ window.StudySets = (() => {
         courseTitle: inner.courseTitle || raw.courseTitle,
         school: inner.school || raw.school,
         modelLabel: inner.modelLabel || 'Shared Set',
+        modelId: inner.modelId || raw.modelId || '',
         createdAt: raw.createdAt || inner.createdAt,
         questions: inner.questions,
       }, defaults);
@@ -103,6 +112,7 @@ window.StudySets = (() => {
       courseTitle: String(raw.courseTitle || defaults.courseTitle || '').trim().slice(0, 140),
       school: String(raw.school || defaults.school || '').trim().slice(0, 48),
       modelLabel: String(raw.modelLabel || defaults.modelLabel || '').trim().slice(0, 48),
+      modelId: String(raw.modelId || defaults.modelId || '').trim().slice(0, 64),
       createdAt: typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : new Date().toISOString(),
       questions,
       ...(legacyCards ? { cards: legacyCards } : {}),
@@ -151,6 +161,7 @@ window.StudySets = (() => {
       courseTitle: s.courseTitle || '',
       school: s.school || '',
       modelLabel: s.modelLabel || '',
+      modelId: s.modelId || '',
       createdAt: s.createdAt || '',
       questions: s.questions,
     }));
@@ -201,9 +212,14 @@ window.StudySets = (() => {
     const topics = topicNames.map((name, idx) => ({ id: `t-${idx + 1}`, title: name }));
     const topicMap = new Map(topics.map((t) => [t.title, t.id]));
 
+    const setModel = set.modelLabel || 'AI Study Set (model unlogged)';
+    const setModelId = set.modelId || '';
     const questions = set.questions.map((q, idx) => {
       const isMcq = q.kind === 'mcq' && Array.isArray(q.options) && q.options.length >= 2;
       const diff = [1, 2, 3].includes(Number(q.difficulty)) ? Number(q.difficulty) : 2;
+      const qModel = q.llmModel || setModel;
+      const qModelId = q.llmModelId || setModelId;
+      const qTier = window.StudyProvenance?.classifyModelTier?.(qModel)?.tier || 'standard';
       return {
         id: `custom:${set.id}:q${idx + 1}`,
         title: q.title || `Question ${idx + 1}`,
@@ -212,6 +228,7 @@ window.StudySets = (() => {
         dlpfcBase: diff,
         topicId: topicMap.get(q.topic || set.courseCode || 'Practice') || 't-1',
         collectionId: 'custom-set',
+        origin: 'synthetic_drill',
         promptMarkdown: q.promptMarkdown,
         ...(isMcq ? { options: q.options, answerIndex: q.answerIndex } : {}),
         hints: q.hint ? [q.hint] : [],
@@ -222,6 +239,18 @@ window.StudySets = (() => {
         },
         available: true,
         synthetic: true,
+        llmModel: qModel,
+        ...(qModelId ? { llmModelId: qModelId } : {}),
+        provenance: {
+          category: 'ai_synthetic',
+          label: 'AI Study Set',
+          synthetic: true,
+          llmModel: qModel,
+          ...(qModelId ? { llmModelId: qModelId } : {}),
+          modelTier: qTier,
+          createdAt: q.createdAt || set.createdAt || '',
+          sourceDetail: set.title,
+        },
       };
     });
 
@@ -235,11 +264,15 @@ window.StudySets = (() => {
       sources: {},
     };
 
+    const colSummary = window.StudyProvenance?.summarizeCollection?.(
+      { id: 'custom-set', title: set.title, kind: 'drill', llmModel: setModel, llmModelId: setModelId, createdAt: set.createdAt },
+      questions
+    );
     const bank = {
       courseId: courseMeta.courseId,
       questions,
       topics,
-      collections: [{ id: 'custom-set', title: set.title }],
+      collections: [{ id: 'custom-set', title: set.title, kind: 'drill', provenance: colSummary || undefined }],
       sources: {},
     };
 
@@ -980,7 +1013,31 @@ window.StudySets = (() => {
                   <div class="row-between" style="gap:6px;margin-bottom:6px;flex-wrap:wrap">
                     <div class="study-set-card-meta">
                       ${set.courseCode ? `<span class="course-code-pill" style="--pill-color:#0f766e">${esc(set.courseCode)}</span>` : ''}
-                      ${set.modelLabel ? `<span class="course-school-pill">${esc(set.modelLabel)}</span>` : ''}
+                      ${set.modelLabel ? (() => {
+                        const setSummary = window.StudyProvenance?.summarizeCollection?.({
+                          id: set.id,
+                          title: set.title,
+                          kind: 'drill',
+                          llmModel: set.modelLabel,
+                          llmModelId: set.modelId || '',
+                          createdAt: set.createdAt || '',
+                          questionCount: (set.questions || []).length,
+                        }, (set.questions || []).map((q) => ({
+                          origin: 'synthetic_drill',
+                          synthetic: true,
+                          llmModel: q.llmModel || set.modelLabel,
+                          llmModelId: q.llmModelId || set.modelId || '',
+                        })));
+                        const tip = window.StudyProvenance?.buildCollectionTipPayload?.(setSummary, 'AI Study Set');
+                        return tip && window.StudyProvenance?.hoverBadgeHtml
+                          ? window.StudyProvenance.hoverBadgeHtml({
+                              badgeText: set.modelLabel,
+                              badgeClass: 'course-school-pill',
+                              payload: tip,
+                              ariaLabel: `Created with ${set.modelLabel}`,
+                            })
+                          : `<span class="course-school-pill">${esc(set.modelLabel)}</span>`;
+                      })() : ''}
                     </div>
                     <small class="muted" style="font-weight:600">${esc(setCountsLabel(set))}</small>
                   </div>

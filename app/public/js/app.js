@@ -6266,7 +6266,9 @@ window.StudyApp = (() => {
         const contrib = Number(comm.contributorCount || 1);
         const topicCount = Array.isArray(comm.topics) ? comm.topics.length : 0;
         const fresh = getSyncFreshnessSafe(comm.lastSeenAt, 14);
-        syncBlockHtml = `<div class="roadmap-sync-status is-synced">${uiIco('check', { size: 12 })} Community synced (${contrib} student${contrib === 1 ? '' : 's'}${topicCount ? ` · ${topicCount} module${topicCount === 1 ? '' : 's'}` : ''})</div>`;
+        const syncAge = window.StudyUI?.formatSyncAge?.(comm.lastSeenAt);
+        const syncAgeHtml = syncAge ? ` · <span class="course-sync-age" title="${esc(syncAge.full)}">${esc(syncAge.short)}</span>` : '';
+        syncBlockHtml = `<div class="roadmap-sync-status is-synced">${uiIco('check', { size: 12 })} Community synced (${contrib} student${contrib === 1 ? '' : 's'}${syncAgeHtml}${topicCount ? ` · ${topicCount} module${topicCount === 1 ? '' : 's'}` : ''})</div>`;
         if (fresh.stale || topicCount === 0) {
           const staleText = fresh.stale && fresh.ageDays != null
             ? `Synced ${fresh.ageDays}d ago · Refresh via Canvas`
@@ -7273,6 +7275,7 @@ window.StudyApp = (() => {
         tooltip: isPartialPast
           ? `Official BI past paper extract (${qCount} text-complete questions online; original PDF figures require BI Canvas sync or archive).`
           : 'Verified full official BI past examination paper.',
+        provSummary: colProv || null,
         durMin,
         qCount,
         qIds,
@@ -7289,6 +7292,7 @@ window.StudyApp = (() => {
         badgeText: id === 'sample-exam' ? 'Official BI Sample' : 'Official Short Mock',
         badgeClass: 'exam-type-sample',
         tooltip: 'Official BI sample or short rehearsal paper — shorter than a full 3-hour final exam.',
+        provSummary: colProv || null,
         durMin,
         qCount,
         qIds,
@@ -7307,6 +7311,7 @@ window.StudyApp = (() => {
       badgeText: durMin >= 150 ? 'AI Full Mock' : 'AI Rehearsal Mock',
       badgeClass: 'exam-type-ai',
       tooltip: `Synthetically constructed mock paper${modelShort ? ` (${modelShort})` : ''} matching official BI exam format.`,
+      provSummary: colProv || null,
       durMin,
       qCount,
       qIds,
@@ -7664,10 +7669,20 @@ window.StudyApp = (() => {
       const isFreshRetake = Boolean(!isPausedThisPaper && (prog.status === 'completed' || isOfficialOrFullGrade));
       const startIdx = selectedExamStyle === 'guided' && prog.status === 'in_progress' && !isFreshRetake ? prog.firstUndoneIdx : 0;
 
+      const provTipPayload = window.StudyProvenance?.buildCollectionTipPayload?.(meta.provSummary, meta.badgeText);
+      const examBadgeHtml = provTipPayload && window.StudyProvenance?.hoverBadgeHtml
+        ? window.StudyProvenance.hoverBadgeHtml({
+            badgeText: meta.badgeText,
+            badgeClass: meta.badgeClass,
+            payload: provTipPayload,
+            ariaLabel: meta.tooltip,
+          })
+        : `<span class="prov-badge ${meta.badgeClass}" title="${esc(meta.tooltip)}">${esc(meta.badgeText)}</span>`;
+
       return `<div class="${cardClasses}" role="button" tabindex="0" aria-label="${esc(examLabel(col.title))} — ${esc(slotRight)}" data-sit-course="${esc(c.courseId)}" data-sit-coll="${esc(col.id)}" data-sit-dur="${meta.durMin}" data-sit-title="${esc(examLabel(col.title))}" data-sit-start-idx="${startIdx}" data-sit-retake="${isFreshRetake ? '1' : '0'}">
         <div class="exam-pack-body">
           <div class="exam-pack-top">
-            <span class="prov-badge ${meta.badgeClass}" title="${esc(meta.tooltip)}">${esc(meta.badgeText)}</span>
+            ${examBadgeHtml}
             ${rightBadgeHtml}
           </div>
           <strong class="exam-pack-title">${esc(examLabel(col.title))}</strong>
@@ -7816,11 +7831,22 @@ window.StudyApp = (() => {
               </div>
               <div class="exam-pack-grid">
                 ${visMocks.map((p) => renderPackCard(c, p)).join('')}
-                ${showRandomBuilder ? `
+                ${showRandomBuilder ? (() => {
+                  const poolSummary = window.StudyProvenance?.summarizeCoursePool?.(c);
+                  const poolTip = window.StudyProvenance?.buildPoolTipPayload?.(poolSummary, 'Randomized Mock Pool');
+                  const poolBadgeHtml = poolTip && window.StudyProvenance?.hoverBadgeHtml
+                    ? window.StudyProvenance.hoverBadgeHtml({
+                        badgeText: 'Dynamic Generator',
+                        badgeClass: 'exam-type-ai',
+                        payload: poolTip,
+                        ariaLabel: 'Randomized Full Mock Exam question pool breakdown',
+                      })
+                    : '<span class="prov-badge exam-type-ai">Dynamic Generator</span>';
+                  return `
                   <div class="exam-pack-card exam-pack-clickable exam-pack-builder" role="button" tabindex="0" aria-label="Build and launch randomized full mock exam for ${esc(c.title)}" data-gen-exam="${esc(c.courseId)}">
                     <div class="exam-pack-body">
                       <div class="exam-pack-top">
-                        <span class="prov-badge exam-type-ai">Dynamic Generator</span>
+                        ${poolBadgeHtml}
                         <span class="exam-status-pill is-todo">Unlimited</span>
                       </div>
                       <strong class="exam-pack-title">Randomized Full Mock Exam</strong>
@@ -7833,8 +7859,8 @@ window.StudyApp = (() => {
                       </div>
                       <div class="exam-prog-track is-card-cta"><div class="exam-prog-fill is-builder" style="width:100%"></div></div>
                     </div>
-                  </div>
-                ` : ''}
+                  </div>`;
+                })() : ''}
               </div>
             ` : ''}
           </section>
@@ -13699,6 +13725,12 @@ window.StudyApp = (() => {
           const fresh = Number.isFinite(lastSeenMs) && lastSeenMs > 0
             ? getSyncFreshnessSafe(lastSeenMs, 14)
             : null;
+          const syncAge = Number.isFinite(lastSeenMs) && lastSeenMs > 0
+            ? window.StudyUI?.formatSyncAge?.(lastSeenMs)
+            : null;
+          const syncAgeHtml = syncAge
+            ? ` · <span class="course-sync-age" title="${esc(syncAge.full)}">${esc(syncAge.short)}</span>`
+            : '';
           const staleChipHtml = fresh?.stale && fresh.ageDays != null
             ? `<button type="button" class="stale-sync-chip" data-comm-resync="${idx}" title="Syllabus last synced ${Number(fresh.ageDays)} days ago — refresh via Canvas">Synced ${Number(fresh.ageDays)}d ago · Refresh ${uiIco('refresh', { size: 12 })}</button>`
             : '';
@@ -13745,7 +13777,7 @@ window.StudyApp = (() => {
               </div>
               <h3 class="course-card-title" style="cursor:default">${esc(course.title)}</h3>
               <p class="muted course-contrib-meta">
-                ${contrib} student${contrib === 1 ? '' : 's'} synced${topics.length ? ` · ${topics.length} module${topics.length === 1 ? '' : 's'}` : ''}
+                ${contrib} student${contrib === 1 ? '' : 's'} synced${syncAgeHtml}${topics.length ? ` · ${topics.length} module${topics.length === 1 ? '' : 's'}` : ''}
                 ${/^[1-9][0-9]{0,19}$/.test(course.canvasId || '') && origin ? ` · <a target="_blank" rel="noopener" href="${esc(origin)}/courses/${course.canvasId}">Canvas ↗</a>` : ''}
                 ${/^[1-9][0-9]{0,19}$/.test(course.edCourseId || '') ? ` · <a target="_blank" rel="noopener" href="https://${edHost}/courses/${course.edCourseId}">Ed ↗</a>` : ''}
                 ${examInfo.url ? ` · <a target="_blank" rel="noopener" href="${esc(examInfo.url)}" title="${esc(examInfo.tooltip)}">${uiIco('external', { size: 12 })} Past Exams${examInfo.count > 1 ? ` (${examInfo.count})` : ''}</a>` : ''}

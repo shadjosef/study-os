@@ -100,6 +100,120 @@ class BadRequestError(ValueError):
     """Raised when a client request body or parameter is malformed."""
 
 
+_FLAGSHIP_MODEL_RE = re.compile(
+    r"\b(4\s*neon|neon\s*xhigh|gemini\s*4\s*(?:neon|pro|ultra)|gemini\s*3(?:\.\d)?\s*pro|"
+    r"gemini\s*2\.5\s*pro|claude[\s-]*(?:opus|4(?:\.\d)?[\s-]*opus)|gpt-5(?:\.\d)?[\s-]*pro|o3-pro|o1-pro)\b",
+    re.I,
+)
+_UNLOGGED_MODEL_RE = re.compile(
+    r"unlogged|legacy|unknown|calibrated from|your own ai|shared link|shared set|quick cards|mcp",
+    re.I,
+)
+
+
+def _classify_model_tier(model_name: str | None, explicit_tier: str | None = None) -> str:
+    exp = str(explicit_tier or "").strip().lower()
+    if exp in {"flagship", "standard", "unlogged"}:
+        return exp
+    s = str(model_name or "").strip()
+    if not s or _UNLOGGED_MODEL_RE.search(s):
+        return "unlogged"
+    if _FLAGSHIP_MODEL_RE.search(s):
+        return "flagship"
+    return "standard"
+
+
+def _infer_question_synth_model(q: dict[str, Any]) -> tuple[bool, str | None, str | None, str]:
+    existing = q.get("provenance") if isinstance(q.get("provenance"), dict) else {}
+    origin = str(q.get("origin") or "")
+    cat = str(existing.get("category") or "")
+    is_synth = (
+        bool(existing.get("synthetic"))
+        or origin in {"mock_exam", "synthetic_drill"}
+        or cat in {"ai_mock", "ai_synthetic"}
+    )
+    if not is_synth:
+        return False, None, None, ""
+    col_id = str(q.get("collectionId") or "")
+    model = existing.get("llmModel") or q.get("generatedBy") or q.get("llmModel") or q.get("modelLabel")
+    if not model:
+        if col_id == "WF-MOCK-D":
+            model = "Gemini (Antigravity)"
+        elif re.fullmatch(r"WF-MOCK-[ABC]", col_id):
+            model = "AI Builder + Gemini (Antigravity format)"
+        else:
+            model = "LLM-generated (legacy — model unlogged)"
+    model_id = existing.get("llmModelId") or q.get("llmModelId") or q.get("modelId")
+    tier = _classify_model_tier(str(model), existing.get("modelTier") or q.get("modelTier"))
+    return True, str(model), (str(model_id) if model_id else None), tier
+
+
+def _summarize_collection_provenance(col: dict[str, Any], c_qs: list[dict[str, Any]]) -> dict[str, Any]:
+    existing = col.get("provenance") if isinstance(col.get("provenance"), dict) else {}
+    buckets: dict[tuple[str, str], dict[str, Any]] = {}
+    synth_n = 0
+    non_flagship_n = 0
+    for q in c_qs:
+        is_s, m_name, m_id, m_tier = _infer_question_synth_model(q)
+        if not is_s or not m_name:
+            continue
+        synth_n += 1
+        if m_tier != "flagship":
+            non_flagship_n += 1
+        key = (m_name, m_id or "")
+        if key not in buckets:
+            item: dict[str, Any] = {"model": m_name, "count": 0, "tier": m_tier}
+            if m_id:
+                item["modelId"] = m_id
+            buckets[key] = item
+        buckets[key]["count"] += 1
+    task_models = sorted(buckets.values(), key=lambda x: (-x["count"], x["model"]))
+    total_n = len(c_qs)
+    is_col_synth = bool(existing.get("synthetic")) if "synthetic" in existing else (
+        col.get("kind") in {"mock_exam", "mock", "drill"} or (total_n > 0 and synth_n == total_n)
+    )
+    col_model = existing.get("llmModel") or col.get("generatedBy") or col.get("llmModel")
+    if not col_model and is_col_synth and task_models:
+        col_model = task_models[0]["model"]
+    col_model_id = existing.get("llmModelId") or col.get("llmModelId") or col.get("modelId")
+    col_tier = _classify_model_tier(str(col_model or ""), existing.get("modelTier") or col.get("modelTier")) if is_col_synth else None
+    out: dict[str, Any] = {
+        **existing,
+        "synthetic": is_col_synth,
+        "llmModel": str(col_model) if col_model else existing.get("llmModel"),
+        "totalTasks": total_n,
+        "syntheticTasks": synth_n,
+        "officialTasks": max(0, total_n - synth_n),
+        "taskModels": task_models,
+        "hasNonFlagship": bool(non_flagship_n > 0 or (is_col_synth and col_tier != "flagship")),
+        "nonFlagshipCount": non_flagship_n,
+    }
+    if col_tier:
+        out["modelTier"] = col_tier
+    if col_model_id:
+        out["llmModelId"] = str(col_model_id)
+    return out
+
+
+def _summarize_course_synth_models(qs: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    buckets: dict[tuple[str, str], dict[str, Any]] = {}
+    non_flagship_n = 0
+    for q in qs:
+        is_s, m_name, m_id, m_tier = _infer_question_synth_model(q)
+        if not is_s or not m_name:
+            continue
+        if m_tier != "flagship":
+            non_flagship_n += 1
+        key = (m_name, m_id or "")
+        if key not in buckets:
+            item: dict[str, Any] = {"model": m_name, "count": 0, "tier": m_tier}
+            if m_id:
+                item["modelId"] = m_id
+            buckets[key] = item
+        buckets[key]["count"] += 1
+    return sorted(buckets.values(), key=lambda x: (-x["count"], x["model"])), non_flagship_n
+
+
 def _parse_iso_aware(raw: Any, default_tz: tzinfo = OSLO_TZ) -> datetime | None:
     if not isinstance(raw, str):
         return None
@@ -334,6 +448,11 @@ class StudyStore:
                         and float(((q.get("pacing") or {}).get("learning") or {}).get("target") or 0) >= 8.0
                     ),
                     "flowmultiCount": sum(1 for q in qs if q.get("wiseflowFields")),
+                    "officialCount": sum(1 for q in qs if not _infer_question_synth_model(q)[0] and q.get("origin") != "textbook"),
+                    "bookCount": sum(1 for q in qs if q.get("origin") == "textbook"),
+                    "aiSyntheticCount": sum(1 for q in qs if _infer_question_synth_model(q)[0]),
+                    "syntheticModels": _summarize_course_synth_models(qs)[0],
+                    "nonFlagshipSyntheticCount": _summarize_course_synth_models(qs)[1],
                     "topicCount": len(b.get("topics") or []),
                     "topics": b.get("topics") or [],
                     "collections": [
@@ -341,6 +460,10 @@ class StudyStore:
                             **col,
                             "questionIds": [q["id"] for q in qs if str(q.get("collectionId") or "") == str(col.get("id") or "")],
                             "questionCount": sum(1 for q in qs if str(q.get("collectionId") or "") == str(col.get("id") or "")),
+                            "provenance": _summarize_collection_provenance(
+                                col,
+                                [q for q in qs if str(q.get("collectionId") or "") == str(col.get("id") or "")],
+                            ),
                             "gradingMode": (
                                 "auto"
                                 if (

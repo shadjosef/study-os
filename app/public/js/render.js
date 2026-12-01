@@ -4493,6 +4493,40 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     });
   }
 
+  function formatSyncAge(rawTs, nowMs = Date.now()) {
+    const ms = typeof rawTs === 'number' ? rawTs : Date.parse(String(rawTs || ''));
+    if (!Number.isFinite(ms) || ms <= 0) return null;
+    const diffMs = Math.max(0, Number(nowMs) - ms);
+    const diffMin = Math.floor(diffMs / 60_000);
+    let short = '';
+    if (diffMin < 2) {
+      short = 'just now';
+    } else if (diffMin < 60) {
+      short = `${diffMin}m ago`;
+    } else if (diffMin < 24 * 60) {
+      short = `${Math.floor(diffMin / 60)}h ago`;
+    } else {
+      const days = Math.floor(diffMin / (24 * 60));
+      const hrs = Math.floor((diffMin % (24 * 60)) / 60);
+      short = hrs > 0 && days < 60 ? `${days}d ${hrs}h ago` : `${days}d ago`;
+    }
+    let full = '';
+    try {
+      full = `Last synced ${new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Oslo',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(new Date(ms))} Oslo`;
+    } catch {
+      full = `Last synced ${short}`;
+    }
+    return { short, full, ms };
+  }
+
   const PUBLIC_SHARE_ORIGIN = 'https://studyos.no';
   function publicShareOrigin() {
     const host = String(window.location?.hostname || '').toLowerCase();
@@ -4514,6 +4548,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     examLabel,
     clockSec,
     minLabel,
+    formatSyncAge,
     headingSlug,
     cleanOutlineTitle,
     renderMarkdownWithMath,

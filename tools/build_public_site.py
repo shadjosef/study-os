@@ -103,12 +103,40 @@ SOLUTION_DOC_RE = re.compile(
 BOOK_SOURCE_RE = re.compile(r"textbook|atrill|mclaney|/Books/", re.I)
 
 
+FLAGSHIP_MODEL_RE = re.compile(
+    r"\b(4\s*neon|neon\s*xhigh|gemini\s*4\s*(?:neon|pro|ultra)|gemini\s*3(?:\.\d)?\s*pro|"
+    r"gemini\s*2\.5\s*pro|claude[\s-]*(?:opus|4(?:\.\d)?[\s-]*opus)|gpt-5(?:\.\d)?[\s-]*pro|o3-pro|o1-pro)\b",
+    re.I,
+)
+UNLOGGED_MODEL_RE = re.compile(
+    r"unlogged|legacy|unknown|calibrated from|your own ai|shared link|shared set|quick cards|mcp",
+    re.I,
+)
+
+
+def classify_model_tier(model_name: str | None, explicit_tier: str | None = None) -> str:
+    """Classify an AI generation model as flagship, standard (non-flagship), or unlogged."""
+    exp = str(explicit_tier or "").strip().lower()
+    if exp in {"flagship", "standard", "unlogged"}:
+        return exp
+    s = str(model_name or "").strip()
+    if not s or UNLOGGED_MODEL_RE.search(s):
+        return "unlogged"
+    if FLAGSHIP_MODEL_RE.search(s):
+        return "flagship"
+    return "standard"
+
+
 def build_question_provenance(q: dict[str, Any], collections_by_id: dict[str, dict[str, Any]]) -> dict[str, Any]:
     """Attach explicit, honest provenance & LLM attribution metadata to every question."""
+    existing = q.get("provenance") if isinstance(q.get("provenance"), dict) else {}
     origin = str(q.get("origin") or "")
     col_id = str(q.get("collectionId") or "")
     col_title = str((collections_by_id.get(col_id) or {}).get("title") or col_id)
-    explicit_model = q.get("generatedBy") or q.get("llmModel")
+    explicit_model = existing.get("llmModel") or q.get("generatedBy") or q.get("llmModel") or q.get("modelLabel")
+    explicit_model_id = existing.get("llmModelId") or q.get("llmModelId") or q.get("modelId")
+    explicit_tier = existing.get("modelTier") or q.get("modelTier")
+    created_at = existing.get("createdAt") or q.get("generatedAt") or q.get("createdAt")
 
     if origin == "original_exam":
         return {
@@ -150,7 +178,7 @@ def build_question_provenance(q: dict[str, Any], collections_by_id: dict[str, di
             "llmModel": None,
             "sourceDetail": col_title or "Atrill & McLaney (12th ed.)",
         }
-    if origin == "mock_exam":
+    if origin == "mock_exam" or existing.get("category") == "ai_mock":
         if explicit_model:
             llm = str(explicit_model)
         elif col_id == "WF-MOCK-D":
@@ -159,22 +187,34 @@ def build_question_provenance(q: dict[str, Any], collections_by_id: dict[str, di
             llm = "AI Builder + Gemini (Antigravity format)"
         else:
             llm = "LLM-generated (legacy — model unlogged)"
-        return {
+        out_mock: dict[str, Any] = {
             "category": "ai_mock",
-            "label": "AI Mock Exam",
+            "label": str(existing.get("label") or "AI Mock Exam"),
             "synthetic": True,
             "llmModel": llm,
+            "modelTier": classify_model_tier(llm, explicit_tier),
             "sourceDetail": col_title,
         }
-    if origin == "synthetic_drill":
+        if explicit_model_id:
+            out_mock["llmModelId"] = str(explicit_model_id)
+        if created_at:
+            out_mock["createdAt"] = str(created_at)
+        return out_mock
+    if origin == "synthetic_drill" or existing.get("category") == "ai_synthetic" or existing.get("synthetic"):
         llm = str(explicit_model) if explicit_model else "LLM-generated (legacy — model unlogged)"
-        return {
+        out_syn: dict[str, Any] = {
             "category": "ai_synthetic",
-            "label": "AI Synthetic",
+            "label": str(existing.get("label") or "AI Synthetic"),
             "synthetic": True,
             "llmModel": llm,
+            "modelTier": classify_model_tier(llm, explicit_tier),
             "sourceDetail": col_title,
         }
+        if explicit_model_id:
+            out_syn["llmModelId"] = str(explicit_model_id)
+        if created_at:
+            out_syn["createdAt"] = str(created_at)
+        return out_syn
     return {
         "category": "exercise",
         "label": "BI Exercise",
@@ -182,6 +222,118 @@ def build_question_provenance(q: dict[str, Any], collections_by_id: dict[str, di
         "llmModel": None,
         "sourceDetail": col_title,
     }
+
+
+def summarize_collection_provenance(
+    col: dict[str, Any],
+    col_qs: list[dict[str, Any]],
+    collections_by_id: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    """Compute collection-level model + underlying synthetic task breakdown for hover/audit."""
+    existing = col.get("provenance") if isinstance(col.get("provenance"), dict) else {}
+    category_order = {
+        "past_exam": 0,
+        "exercise": 1,
+        "tutoring": 1,
+        "lecture": 2,
+        "reading": 2,
+        "book": 3,
+        "ai_mock": 4,
+        "ai_synthetic": 5,
+    }
+    best_rank = 99
+    best_prov: dict[str, Any] | None = None
+    model_buckets: dict[tuple[str, str], dict[str, Any]] = {}
+    synthetic_tasks = 0
+    non_flagship_count = 0
+
+    for q in col_qs:
+        qp = build_question_provenance(q, collections_by_id)
+        r = category_order.get(str(qp.get("category") or "exercise"), 3)
+        if r < best_rank:
+            best_rank = r
+            best_prov = qp
+        if qp.get("synthetic"):
+            synthetic_tasks += 1
+            m_name = str(qp.get("llmModel") or "LLM-generated (legacy — model unlogged)")
+            m_id = str(qp.get("llmModelId") or "")
+            m_tier = classify_model_tier(m_name, qp.get("modelTier"))
+            if m_tier != "flagship":
+                non_flagship_count += 1
+            key = (m_name, m_id)
+            if key not in model_buckets:
+                entry: dict[str, Any] = {"model": m_name, "count": 0, "tier": m_tier}
+                if m_id:
+                    entry["modelId"] = m_id
+                model_buckets[key] = entry
+            model_buckets[key]["count"] += 1
+
+    task_models = sorted(model_buckets.values(), key=lambda x: (-x["count"], x["model"]))
+    total_tasks = len(col_qs)
+    official_tasks = max(0, total_tasks - synthetic_tasks)
+
+    category = str(existing.get("category") or (best_prov or {}).get("category") or "exercise")
+    label = str(existing.get("label") or (best_prov or {}).get("label") or "BI Exercise")
+    is_synthetic = bool(existing.get("synthetic")) if "synthetic" in existing else (
+        category in {"ai_mock", "ai_synthetic"} or (total_tasks > 0 and synthetic_tasks == total_tasks)
+    )
+    col_model = existing.get("llmModel") or col.get("generatedBy") or col.get("llmModel")
+    if not col_model and is_synthetic:
+        col_model = task_models[0]["model"] if task_models else (best_prov or {}).get("llmModel")
+    col_model_id = existing.get("llmModelId") or col.get("llmModelId") or col.get("modelId")
+    if not col_model_id and task_models and task_models[0].get("model") == col_model:
+        col_model_id = task_models[0].get("modelId")
+    col_tier = classify_model_tier(col_model, existing.get("modelTier") or col.get("modelTier")) if is_synthetic else None
+    has_non_flagship = bool(
+        non_flagship_count > 0 or (is_synthetic and col_tier != "flagship")
+    )
+
+    out: dict[str, Any] = {
+        "category": category,
+        "label": label,
+        "synthetic": is_synthetic,
+        "llmModel": str(col_model) if col_model else None,
+        "totalTasks": total_tasks,
+        "syntheticTasks": synthetic_tasks,
+        "officialTasks": official_tasks,
+        "taskModels": task_models,
+        "hasNonFlagship": has_non_flagship,
+        "nonFlagshipCount": non_flagship_count,
+    }
+    if col_tier:
+        out["modelTier"] = col_tier
+    if col_model_id:
+        out["llmModelId"] = str(col_model_id)
+    created_at = existing.get("createdAt") or col.get("generatedAt") or col.get("createdAt")
+    if created_at:
+        out["createdAt"] = str(created_at)
+    return out
+
+
+def summarize_course_synthetic_models(
+    qs: list[dict[str, Any]],
+    collections_by_id: dict[str, dict[str, Any]],
+) -> tuple[list[dict[str, Any]], int]:
+    """Summarize all synthetic question models across a course for pool hover & auditing."""
+    buckets: dict[tuple[str, str], dict[str, Any]] = {}
+    non_flagship = 0
+    for q in qs:
+        qp = build_question_provenance(q, collections_by_id)
+        if not qp.get("synthetic"):
+            continue
+        m_name = str(qp.get("llmModel") or "LLM-generated (legacy — model unlogged)")
+        m_id = str(qp.get("llmModelId") or "")
+        m_tier = classify_model_tier(m_name, qp.get("modelTier"))
+        if m_tier != "flagship":
+            non_flagship += 1
+        key = (m_name, m_id)
+        if key not in buckets:
+            entry: dict[str, Any] = {"model": m_name, "count": 0, "tier": m_tier}
+            if m_id:
+                entry["modelId"] = m_id
+            buckets[key] = entry
+        buckets[key]["count"] += 1
+    return sorted(buckets.values(), key=lambda x: (-x["count"], x["model"])), non_flagship
 
 
 def sanitize_public_sources(bank: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -363,19 +515,20 @@ def filter_public_safe_bank(bank: dict[str, Any]) -> dict[str, Any] | None:
         if cid not in coll_rank_map or r < coll_rank_map[cid][0]:
             coll_rank_map[cid] = (r, p)
 
+    by_coll_safe: dict[str, list[dict[str, Any]]] = {}
+    for q in safe_qs:
+        cid_q = str(q.get("collectionId") or "")
+        if cid_q:
+            by_coll_safe.setdefault(cid_q, []).append(q)
+
     enriched_colls: list[dict[str, Any]] = []
     for idx, c in enumerate(raw_colls):
         cid = str(c.get("id") or "")
         if cid not in used_colls:
             continue
         c_copy = dict(c)
-        rank, prov = coll_rank_map.get(cid, (3, {"category": "exercise", "label": "BI Exercise", "synthetic": False, "llmModel": None}))
-        c_copy["provenance"] = {
-            "category": prov["category"],
-            "label": prov["label"],
-            "synthetic": prov["synthetic"],
-            "llmModel": prov["llmModel"],
-        }
+        rank, _prov = coll_rank_map.get(cid, (3, {"category": "exercise", "label": "BI Exercise", "synthetic": False, "llmModel": None}))
+        c_copy["provenance"] = summarize_collection_provenance(c_copy, by_coll_safe.get(cid, []), collections_by_id)
         c_copy["_sortKey"] = (rank, idx)
         enriched_colls.append(c_copy)
     enriched_colls.sort(key=lambda c: c.pop("_sortKey"))
@@ -406,12 +559,15 @@ def build_catalog_entry(bank: dict[str, Any]) -> dict[str, Any]:
         cid_q = str(q.get("collectionId") or "")
         if cid_q:
             by_coll.setdefault(cid_q, []).append(q)
+    collections_by_id = {str(c.get("id")): c for c in (bank.get("collections") or []) if c.get("id")}
+    synthetic_models, non_flagship_synthetic_count = summarize_course_synthetic_models(qs, collections_by_id)
     enriched_collections: list[dict[str, Any]] = []
     for col in bank.get("collections") or []:
         c_item = dict(col)
         c_qs = by_coll.get(str(col.get("id") or ""), [])
         c_item["questionIds"] = [q["id"] for q in c_qs]
         c_item["questionCount"] = len(c_qs)
+        c_item["provenance"] = summarize_collection_provenance(c_item, c_qs, collections_by_id)
         par_sum = 0.0
         for q in c_qs:
             p = q.get("pacing") or {}
@@ -432,6 +588,8 @@ def build_catalog_entry(bank: dict[str, Any]) -> dict[str, Any]:
         "officialCount": official_count,
         "bookCount": book_count,
         "aiSyntheticCount": synthetic_count,
+        "nonFlagshipSyntheticCount": non_flagship_synthetic_count,
+        "syntheticModels": synthetic_models,
         "mcqCount": sum(1 for q in qs if q.get("kind") == "mcq"),
         "writtenOrCalcCount": sum(1 for q in qs if q.get("kind") != "mcq"),
         "hardCount": sum(1 for q in qs if int(q.get("difficulty") or 2) >= 3),
@@ -2823,6 +2981,29 @@ def build_site(
     if not has_local_courses and not v_root.is_dir() and (pack_static / "bootstrap.json").is_file():
         shutil.copytree(pack_static, static_dir, dirs_exist_ok=True)
         boot_saved = json.loads((static_dir / "bootstrap.json").read_text(encoding="utf-8"))
+        # Enrich hydrated catalog collections & course pools with full underlying-task model provenance
+        for entry in boot_saved.get("catalog") or []:
+            cid = str(entry.get("courseId") or "")
+            bank_path = static_dir / "courses" / f"{cid}.json"
+            if not cid or not bank_path.is_file():
+                continue
+            try:
+                bank_obj = json.loads(bank_path.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            qs = [q for q in (bank_obj.get("questions") or []) if q.get("available", True)]
+            by_coll: dict[str, list[dict[str, Any]]] = {}
+            for q in qs:
+                qid_col = str(q.get("collectionId") or "")
+                if qid_col:
+                    by_coll.setdefault(qid_col, []).append(q)
+            colls_by_id = {str(c.get("id")): c for c in (entry.get("collections") or []) if c.get("id")}
+            for col in entry.get("collections") or []:
+                c_qs = by_coll.get(str(col.get("id") or ""), [])
+                col["provenance"] = summarize_collection_provenance(col, c_qs, colls_by_id)
+            syn_models, non_flagship = summarize_course_synthetic_models(qs, colls_by_id)
+            entry["syntheticModels"] = syn_models
+            entry["nonFlagshipSyntheticCount"] = non_flagship
         return finalize_site(out_dir, boot_saved, member_archive, pdfcraft_archive)
 
     raw_catalog, courses_by_id = STORE.discover_courses()
