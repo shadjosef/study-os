@@ -142,6 +142,7 @@
    * @property {number} [bestRawPct]
    * @property {number} [lastPct]
    * @property {number} [gradedCount]
+   * @property {number} [bestGradedCount]
    * @property {number} [totalCount]
    * @property {number} [attemptsCount]
    * @property {number} [completedAttempts]
