@@ -1030,13 +1030,19 @@ def generate_growth_seo_pages(
         <a href="./universities.html" class="ghost-btn">Universities</a>
         <a href="./compare.html" class="ghost-btn">Compare</a>
       </div>
-      <span class="badge">A=5 · B=4 · C=3 · D=2 · E=1 (ECTS)</span>
+      <div class="seo-cta-row" style="gap:6px;align-items:center">
+        <span class="badge">A=5 · B=4 · C=3 · D=2 · E=1 (ECTS)</span>
+        <div role="group" aria-label="Language" style="display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:999px;background:var(--panel)">
+          <button type="button" id="gpa-lang-en" data-gpa-lang="en" class="ghost-btn" style="padding:4px 10px;border:0;font-size:12px;border-radius:999px">EN</button>
+          <button type="button" id="gpa-lang-no" data-gpa-lang="nb" class="primary-btn" style="padding:4px 10px;border:0;font-size:12px;border-radius:999px">NO</button>
+        </div>
+      </div>
     </nav>
 
     <article class="panel seo-hero" style="margin-bottom:16px">
-      <span class="eyebrow">Gratis verktøy · GPA Kalkulator BI &amp; Norske Universiteter (ECTS)</span>
-      <h1>Karaktersnitt &amp; GPA Kalkulator (BI &amp; Universitet)</h1>
-      <p class="seo-lead" style="margin-bottom:12px">
+      <span class="eyebrow" data-i18n="eyebrow">Gratis verktøy · GPA Kalkulator BI &amp; Norske Universiteter (ECTS)</span>
+      <h1 data-i18n="h1">Karaktersnitt &amp; GPA Kalkulator (BI &amp; Universitet)</h1>
+      <p class="seo-lead" style="margin-bottom:12px" data-i18n="lead">
         Vil du regne ut snitt på BI eller et norsk universitet? Beregn studiepoengvektet karaktersnitt (A = 5 til E = 1), omtrentlig 4.0-skala og nøyaktig hvilket snitt du trenger på gjenstående eksamener for masteropptak ved BI, NHH, UiA, NTNU, UiO, UiB eller OsloMet.
       </p>
 
@@ -1049,28 +1055,28 @@ def generate_growth_seo_pages(
       </div>
 
       <div class="gpa-grid" aria-live="polite">
-        <div class="gpa-kpi"><strong id="gpa-avg">—</strong><small>Vektet snitt (A=5, E=1)</small></div>
-        <div class="gpa-kpi"><strong id="gpa-letter">—</strong><small>Tilsvarende bokstavkarakter</small></div>
-        <div class="gpa-kpi"><strong id="gpa-credits">0 stp</strong><small>Totale studiepoeng (ECTS)</small></div>
-        <div class="gpa-kpi"><strong id="gpa-us">—</strong><small>Ca. 4.0-skala (utveksling)</small></div>
+        <div class="gpa-kpi"><strong id="gpa-avg">—</strong><small data-i18n="kpiAvg">Vektet snitt (A=5, E=1)</small></div>
+        <div class="gpa-kpi"><strong id="gpa-letter">—</strong><small data-i18n="kpiLetter">Tilsvarende bokstavkarakter</small></div>
+        <div class="gpa-kpi"><strong id="gpa-credits">0 stp</strong><small data-i18n="kpiCredits">Totale studiepoeng (ECTS)</small></div>
+        <div class="gpa-kpi"><strong id="gpa-us">—</strong><small data-i18n="kpiUs">Ca. 4.0-skala (utveksling)</small></div>
       </div>
 
       <div id="gpa-rows" style="margin-top:12px"></div>
       <div class="seo-cta-row" style="margin-top:10px">
-        <button type="button" class="primary-btn" id="gpa-add-row">+ Legg til emne</button>
-        <button type="button" class="ghost-btn" id="gpa-copy-btn">Kopier oppsummering</button>
-        <button type="button" class="ghost-btn" id="gpa-reset-btn">Nullstill</button>
+        <button type="button" class="primary-btn" id="gpa-add-row" data-i18n="addRow">+ Legg til emne</button>
+        <button type="button" class="ghost-btn" id="gpa-copy-btn" data-i18n="copyBtn">Kopier oppsummering</button>
+        <button type="button" class="ghost-btn" id="gpa-reset-btn" data-i18n="resetBtn">Nullstill</button>
       </div>
     </article>
 
     <section class="panel seo-card" style="margin-bottom:16px">
-      <span class="eyebrow">Masteropptak &amp; Målplanlegger</span>
-      <h2>Hva må jeg få på resten av studiet for å nå målsnittet?</h2>
+      <span class="eyebrow" data-i18n="goalEyebrow">Masteropptak &amp; Målplanlegger</span>
+      <h2 data-i18n="goalH2">Hva må jeg få på resten av studiet for å nå målsnittet?</h2>
       <div class="gpa-target-box">
-        <label>Ønsket karaktersnitt (1.0 – 5.0)
+        <label><span data-i18n="goalLabel">Ønsket karaktersnitt (1.0 – 5.0)</span>
           <input type="number" id="gpa-target" min="1" max="5" step="0.1" value="4.0">
         </label>
-        <label>Gjenstående graderte studiepoeng
+        <label><span data-i18n="remLabel">Gjenstående graderte studiepoeng</span>
           <input type="number" id="gpa-rem-ects" min="0" max="300" step="2.5" value="60">
         </label>
       </div>
@@ -1078,46 +1084,46 @@ def generate_growth_seo_pages(
     </section>
 
     <section class="panel seo-card" style="margin-bottom:16px">
-      <span class="eyebrow">Norsk karakterskala (Universitet &amp; Høyskole · ECTS)</span>
-      <h2>Slik regner du ut vektet karaktersnitt med studiepoeng</h2>
-      <p>Formelen for vektet snitt i norsk høyere utdanning er <code>SUM(tallkarakter × studiepoeng) / SUM(graderte studiepoeng)</code>. Emner med <strong>Bestått (P)</strong> gir studiepoeng, men ekskluderes fra telleren og nevneren.</p>
+      <span class="eyebrow" data-i18n="scaleEyebrow">Norsk karakterskala (Universitet &amp; Høyskole · ECTS)</span>
+      <h2 data-i18n="scaleH2">Slik regner du ut vektet karaktersnitt med studiepoeng</h2>
+      <p data-i18n="scaleDesc">Formelen for vektet snitt i norsk høyere utdanning er <code>SUM(tallkarakter × studiepoeng) / SUM(graderte studiepoeng)</code>. Emner med <strong>Bestått (P)</strong> gir studiepoeng, men ekskluderes fra telleren og nevneren.</p>
       <div class="seo-table-wrap">
         <table class="seo-table">
           <thead>
             <tr>
-              <th>Bokstavkarakter</th>
-              <th>Tallverdi</th>
-              <th>Teller på snittet?</th>
-              <th>Beskrivelse</th>
+              <th data-i18n="thGrade">Bokstavkarakter</th>
+              <th data-i18n="thVal">Tallverdi</th>
+              <th data-i18n="thCounts">Teller på snittet?</th>
+              <th data-i18n="thDesc">Beskrivelse</th>
             </tr>
           </thead>
           <tbody>
-            <tr><td><strong>A</strong></td><td><code>5</code></td><td>Ja</td><td>Fremragende prestasjon</td></tr>
-            <tr><td><strong>B</strong></td><td><code>4</code></td><td>Ja</td><td>Meget god prestasjon</td></tr>
-            <tr><td><strong>C</strong></td><td><code>3</code></td><td>Ja</td><td>Jevnt god prestasjon</td></tr>
-            <tr><td><strong>D</strong></td><td><code>2</code></td><td>Ja</td><td>Nokså god prestasjon</td></tr>
-            <tr><td><strong>E</strong></td><td><code>1</code></td><td>Ja</td><td>Tilstrekkelig prestasjon</td></tr>
-            <tr><td><strong>F</strong></td><td><code>0</code></td><td>Nei</td><td>Ikke bestått</td></tr>
-            <tr><td><strong>Bestått (P)</strong></td><td>—</td><td>Nei</td><td>Gir studiepoeng, påvirker ikke snittet</td></tr>
+            <tr><td><strong>A</strong></td><td><code>5</code></td><td data-i18n="yes">Ja</td><td data-i18n="dA">Fremragende prestasjon</td></tr>
+            <tr><td><strong>B</strong></td><td><code>4</code></td><td data-i18n="yes">Ja</td><td data-i18n="dB">Meget god prestasjon</td></tr>
+            <tr><td><strong>C</strong></td><td><code>3</code></td><td data-i18n="yes">Ja</td><td data-i18n="dC">Jevnt god prestasjon</td></tr>
+            <tr><td><strong>D</strong></td><td><code>2</code></td><td data-i18n="yes">Ja</td><td data-i18n="dD">Nokså god prestasjon</td></tr>
+            <tr><td><strong>E</strong></td><td><code>1</code></td><td data-i18n="yes">Ja</td><td data-i18n="dE">Tilstrekkelig prestasjon</td></tr>
+            <tr><td><strong>F</strong></td><td><code>0</code></td><td data-i18n="no">Nei</td><td data-i18n="dF">Ikke bestått</td></tr>
+            <tr><td><strong data-i18n="passLbl">Bestått (P)</strong></td><td>—</td><td data-i18n="no">Nei</td><td data-i18n="dP">Gir studiepoeng, påvirker ikke snittet</td></tr>
           </tbody>
         </table>
       </div>
     </section>
 
     <section class="panel seo-card" style="margin-bottom:16px">
-      <span class="eyebrow">Løft snittet før neste eksamen</span>
-      <h2>Øv smartere med Study-OS (helt gratis)</h2>
-      <p>Synk emnene dine fra Canvas (BI, UiA, NTNU, UiO, NHH, UiB, OsloMet) og timeplanen fra TimeEdit / TP, øv på {total_qs:,} oppgaver med FSRS-repetisjon, og les forelesnings-PDF-er rett ved siden av oppgaven.</p>
+      <span class="eyebrow" data-i18n="ctaEyebrow">Løft snittet før neste eksamen</span>
+      <h2 data-i18n="ctaH2">Øv smartere med Study-OS (helt gratis)</h2>
+      <p data-i18n="ctaDesc">Synk emnene dine fra Canvas (BI, UiA, NTNU, UiO, NHH, UiB, OsloMet) og timeplanen fra TimeEdit / TP, øv på {total_qs:,} oppgaver med FSRS-repetisjon, og les forelesnings-PDF-er rett ved siden av oppgaven.</p>
       <div class="seo-cta-row" style="margin-top:10px">
-        <a class="primary-btn" href="./">Åpne Study-OS →</a>
-        <a class="ghost-btn" href="./universities.html">Velg universitet</a>
+        <a class="primary-btn" href="./" data-i18n="openApp">Åpne Study-OS →</a>
+        <a class="ghost-btn" href="./universities.html" data-i18n="pickUni">Velg universitet</a>
         <a class="ghost-btn" href="./bi-canvas-timeedit-sync.html">Canvas Sync (v{escape(ext_version)})</a>
-        <a class="ghost-btn" href="./wiseflow-practice.html">WISEflow Eksamen</a>
+        <a class="ghost-btn" href="./wiseflow-practice.html" data-i18n="wfBtn">WISEflow Eksamen</a>
       </div>
     </section>
 
     <section style="margin-bottom:16px">
-      <h2 style="margin:0 0 6px">Ofte stilte spørsmål om karaktersnitt</h2>
+      <h2 style="margin:0 0 6px" data-i18n="faqH2">Ofte stilte spørsmål om karaktersnitt</h2>
       <div class="seo-faq">
 {gpa_faq_html}      </div>
     </section>
@@ -1141,6 +1147,101 @@ def generate_growth_seo_pages(
   <script>
     (function () {{
       var STORAGE_KEY = 'study-os-gpa-calc-v1';
+      var LANG_KEY = 'study-os-gpa-lang-v1';
+      var I18N = {{
+        nb: {{
+          eyebrow: 'Gratis verktøy · GPA Kalkulator BI & Norske Universiteter (ECTS)',
+          h1: 'Karaktersnitt & GPA Kalkulator (BI & Universitet)',
+          lead: 'Vil du regne ut snitt på BI eller et norsk universitet? Beregn studiepoengvektet karaktersnitt (A = 5 til E = 1), omtrentlig 4.0-skala og nøyaktig hvilket snitt du trenger på gjenstående eksamener for masteropptak ved BI, NHH, UiA, NTNU, UiO, UiB eller OsloMet.',
+          kpiAvg: 'Vektet snitt (A=5, E=1)',
+          kpiLetter: 'Tilsvarende bokstavkarakter',
+          kpiCredits: 'Totale studiepoeng (ECTS)',
+          kpiUs: 'Ca. 4.0-skala (utveksling)',
+          addRow: '+ Legg til emne',
+          copyBtn: 'Kopier oppsummering',
+          copied: 'Kopiert ✓',
+          resetBtn: 'Nullstill',
+          goalEyebrow: 'Masteropptak & Målplanlegger',
+          goalH2: 'Hva må jeg få på resten av studiet for å nå målsnittet?',
+          goalLabel: 'Ønsket karaktersnitt (1.0 – 5.0)',
+          remLabel: 'Gjenstående graderte studiepoeng',
+          scaleEyebrow: 'Norsk karakterskala (Universitet & Høyskole · ECTS)',
+          scaleH2: 'Slik regner du ut vektet karaktersnitt med studiepoeng',
+          scaleDesc: 'Formelen for vektet snitt i norsk høyere utdanning er <code>SUM(tallkarakter × studiepoeng) / SUM(graderte studiepoeng)</code>. Emner med <strong>Bestått (P)</strong> gir studiepoeng, men ekskluderes fra telleren og nevneren.',
+          thGrade: 'Bokstavkarakter', thVal: 'Tallverdi', thCounts: 'Teller på snittet?', thDesc: 'Beskrivelse',
+          yes: 'Ja', no: 'Nei', passLbl: 'Bestått (P)',
+          dA: 'Fremragende prestasjon', dB: 'Meget god prestasjon', dC: 'Jevnt god prestasjon', dD: 'Nokså god prestasjon', dE: 'Tilstrekkelig prestasjon', dF: 'Ikke bestått', dP: 'Gir studiepoeng, påvirker ikke snittet',
+          ctaEyebrow: 'Løft snittet før neste eksamen',
+          ctaH2: 'Øv smartere med Study-OS (helt gratis)',
+          ctaDesc: 'Synk emnene dine fra Canvas (BI, UiA, NTNU, UiO, NHH, UiB, OsloMet) og timeplanen fra TimeEdit / TP, øv på {total_qs:,} oppgaver med FSRS-repetisjon, og les forelesnings-PDF-er rett ved siden av oppgaven.',
+          openApp: 'Åpne Study-OS →', pickUni: 'Velg universitet', wfBtn: 'WISEflow Eksamen',
+          faqH2: 'Ofte stilte spørsmål om karaktersnitt',
+          unit: 'stp', passOpt: 'Bestått', phCourse: 'Emnekode / navn',
+          copyPrefix: 'Karaktersnitt (studyos.no/gpa-calculator.html): ',
+          emptyGoal: 'Legg inn minst ett gradert emne over for å beregne kravet.',
+          reachedGoal: function (g) {{ return 'Du har allerede nådd målsnittet på ' + g + '!'; }},
+          needRem: 'Legg inn antall gjenstående studiepoeng for å beregne nødvendig snitt.',
+          overMax: function (g, n, r, mp, ml) {{ return 'For <strong>' + g + '</strong> kreves ' + n + ' (over maks 5.0). Med bare A-er på resten (' + r + ' stp) ender du på <strong>' + mp + ' (' + ml + ')</strong>.'; }},
+          aheadGoal: function (g) {{ return 'Du ligger allerede foran målet! Selv med E (1.0) på resten ender du over <strong>' + g + '</strong>.'; }},
+          needAvg: function (g, gl, n, nl, r) {{ return 'For å nå <strong>' + g + ' (' + gl + ')</strong> totalt må du snitte <strong>' + n + ' (' + nl + ')</strong> på de neste <strong>' + r + ' stp</strong>.'; }}
+        }},
+        en: {{
+          eyebrow: 'Free Tool · Norwegian ECTS & GPA Calculator (BI & Universities)',
+          h1: 'ECTS GPA Calculator (BI Oslo & Norwegian Universities)',
+          lead: 'Calculate your ECTS credit-weighted GPA (A = 5 down to E = 1), approximate US 4.0 conversion for exchange applications, and the exact average you need on remaining credits for MSc admission at BI, NHH, NTNU, UiO, UiA, UiB, or OsloMet.',
+          kpiAvg: 'Weighted GPA (A=5, E=1)',
+          kpiLetter: 'Equivalent letter grade',
+          kpiCredits: 'Total ECTS credits',
+          kpiUs: 'Approx. 4.0 scale (exchange)',
+          addRow: '+ Add course',
+          copyBtn: 'Copy summary',
+          copied: 'Copied ✓',
+          resetBtn: 'Reset',
+          goalEyebrow: 'MSc Admission & Target Planner',
+          goalH2: 'What average do I need on remaining courses to hit my goal?',
+          goalLabel: 'Target GPA (1.0 – 5.0)',
+          remLabel: 'Remaining graded ECTS credits',
+          scaleEyebrow: 'Norwegian Grading Scale (Higher Education · ECTS)',
+          scaleH2: 'How ECTS credit-weighted GPA is calculated',
+          scaleDesc: 'The formula in Norwegian higher education is <code>SUM(grade points × ECTS) / SUM(graded ECTS)</code>. Courses graded <strong>Pass (P)</strong> award credits but are excluded from both numerator and denominator.',
+          thGrade: 'Letter Grade', thVal: 'Points', thCounts: 'Counts in GPA?', thDesc: 'Description',
+          yes: 'Yes', no: 'No', passLbl: 'Pass (P)',
+          dA: 'Excellent performance', dB: 'Very good performance', dC: 'Good performance', dD: 'Satisfactory performance', dE: 'Sufficient performance', dF: 'Fail', dP: 'Awards credits, does not affect GPA',
+          ctaEyebrow: 'Boost your GPA before the next exam',
+          ctaH2: 'Practice smarter with Study-OS (100% free)',
+          ctaDesc: 'Sync your Canvas courses (BI, NTNU, NHH, UiO, UiA, or any Canvas university) and TimeEdit/TP timetable in 1 click, drill {total_qs:,}+ real exam problems with FSRS-5, and read local PDFs side by side.',
+          openApp: 'Open Study-OS →', pickUni: 'Choose university', wfBtn: 'WISEflow Exam Mode',
+          faqH2: 'Frequently asked questions (Norwegian ECTS)',
+          unit: 'ECTS', passOpt: 'Pass', phCourse: 'Course code / name',
+          copyPrefix: 'ECTS GPA (studyos.no/gpa-calculator.html): ',
+          emptyGoal: 'Add at least one graded course above to calculate your target.',
+          reachedGoal: function (g) {{ return 'You have already reached your target GPA of ' + g + '!'; }},
+          needRem: 'Enter your remaining graded ECTS credits to compute the required average.',
+          overMax: function (g, n, r, mp, ml) {{ return 'Reaching <strong>' + g + '</strong> requires ' + n + ' (above max 5.0). With straight As on the remaining ' + r + ' ECTS, you finish at <strong>' + mp + ' (' + ml + ')</strong>.'; }},
+          aheadGoal: function (g) {{ return 'You are already ahead of target! Even with E (1.0) on remaining credits you stay above <strong>' + g + '</strong>.'; }},
+          needAvg: function (g, gl, n, nl, r) {{ return 'To reach <strong>' + g + ' (' + gl + ')</strong> overall, you need to average <strong>' + n + ' (' + nl + ')</strong> across your next <strong>' + r + ' ECTS</strong>.'; }}
+        }}
+      }};
+
+      var isBot = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|lighthouse|headless/i.test(navigator.userAgent || '');
+      var curLang = 'nb';
+      try {{
+        var qsLang = new URLSearchParams(window.location.search).get('lang');
+        if (qsLang === 'en' || qsLang === 'nb' || qsLang === 'no') {{
+          curLang = qsLang === 'en' ? 'en' : 'nb';
+          localStorage.setItem(LANG_KEY, curLang);
+        }} else {{
+          var savedLang = localStorage.getItem(LANG_KEY);
+          if (savedLang === 'en' || savedLang === 'nb') {{
+            curLang = savedLang;
+          }} else if (!isBot && !navigator.webdriver) {{
+            var navLangs = Array.isArray(navigator.languages) && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+            var wantsNo = navLangs.some(function (l) {{ return /^(nb|nn|no)(-|$)/i.test(String(l || '')); }});
+            if (!wantsNo && navLangs[0]) curLang = 'en';
+          }}
+        }}
+      }} catch (e) {{}}
+
       var POINTS = {{ A: 5, B: 4, C: 3, D: 2, E: 1, P: null }};
       var PRESETS = {{
         bi: [
@@ -1197,7 +1298,31 @@ def generate_growth_seo_pages(
         try {{ localStorage.setItem(STORAGE_KEY, JSON.stringify(rows)); }} catch (e) {{}}
       }}
 
+      function applyLang(lang, persist) {{
+        curLang = lang === 'en' ? 'en' : 'nb';
+        if (persist) {{
+          try {{ localStorage.setItem(LANG_KEY, curLang); }} catch (e) {{}}
+        }}
+        var t = I18N[curLang];
+        document.documentElement.lang = curLang;
+        document.querySelectorAll('[data-i18n]').forEach(function (el) {{
+          var k = el.getAttribute('data-i18n');
+          if (k && typeof t[k] === 'string') {{
+            if (k === 'scaleDesc') el.innerHTML = t[k];
+            else el.textContent = t[k];
+          }}
+        }});
+        var btnEn = document.getElementById('gpa-lang-en');
+        var btnNo = document.getElementById('gpa-lang-no');
+        if (btnEn && btnNo) {{
+          btnEn.className = curLang === 'en' ? 'primary-btn' : 'ghost-btn';
+          btnNo.className = curLang === 'nb' ? 'primary-btn' : 'ghost-btn';
+        }}
+        render();
+      }}
+
       function compute() {{
+        var t = I18N[curLang];
         var weighted = 0, gradedEcts = 0, totalEcts = 0;
         rows.forEach(function (r) {{
           var e = Math.max(0, Number(r.ects) || 0);
@@ -1211,45 +1336,46 @@ def generate_growth_seo_pages(
         var avg = gradedEcts > 0 ? weighted / gradedEcts : null;
         document.getElementById('gpa-avg').textContent = avg !== null ? avg.toFixed(2) : '—';
         document.getElementById('gpa-letter').textContent = avg !== null ? letterFor(avg) : '—';
-        document.getElementById('gpa-credits').textContent = (Math.round(totalEcts * 10) / 10) + ' stp';
+        document.getElementById('gpa-credits').textContent = (Math.round(totalEcts * 10) / 10) + ' ' + t.unit;
         document.getElementById('gpa-us').textContent = avg !== null ? Math.min(4.0, Math.max(0, (avg - 1) * 0.75 + 1.0)).toFixed(2) : '—';
 
         var out = document.getElementById('gpa-target-out');
         var goal = Number(targetEl.value) || 4.0;
         var rem = Math.max(0, Number(remEl.value) || 0);
         if (avg === null) {{
-          out.textContent = 'Legg inn minst ett gradert emne over for å beregne kravet.';
+          out.textContent = t.emptyGoal;
         }} else if (rem <= 0) {{
-          out.textContent = avg >= goal ? 'Du har allerede nådd målsnittet på ' + goal.toFixed(2) + '!' : 'Legg inn antall gjenstående studiepoeng for å beregne nødvendig snitt.';
+          out.textContent = avg >= goal ? t.reachedGoal(goal.toFixed(2)) : t.needRem;
         }} else {{
           var needed = ((goal * (gradedEcts + rem)) - weighted) / rem;
           if (needed > 5.0) {{
             var maxPossible = (weighted + 5 * rem) / (gradedEcts + rem);
-            out.innerHTML = 'For <strong>' + goal.toFixed(2) + '</strong> kreves ' + needed.toFixed(2) + ' (over maks 5.0). Med bare A-er på resten (' + rem + ' stp) ender du på <strong>' + maxPossible.toFixed(2) + ' (' + letterFor(maxPossible) + ')</strong>.';
+            out.innerHTML = t.overMax(goal.toFixed(2), needed.toFixed(2), rem, maxPossible.toFixed(2), letterFor(maxPossible));
           }} else if (needed <= 1.0) {{
-            out.innerHTML = 'Du ligger allerede foran målet! Selv med E (1.0) på resten ender du over <strong>' + goal.toFixed(2) + '</strong>.';
+            out.innerHTML = t.aheadGoal(goal.toFixed(2));
           }} else {{
-            out.innerHTML = 'For å nå <strong>' + goal.toFixed(2) + ' (' + letterFor(goal) + ')</strong> totalt må du snitte <strong>' + needed.toFixed(2) + ' (' + letterFor(needed) + ')</strong> på de neste <strong>' + rem + ' stp</strong>.';
+            out.innerHTML = t.needAvg(goal.toFixed(2), letterFor(goal), needed.toFixed(2), letterFor(needed), rem);
           }}
         }}
         save();
       }}
 
       function render() {{
+        var t = I18N[curLang];
         rowsEl.innerHTML = '';
         rows.forEach(function (r, idx) {{
           var div = document.createElement('div');
           div.className = 'gpa-row';
           div.innerHTML =
-            '<input type="text" value="' + String(r.name || '').replace(/"/g, '&quot;') + '" placeholder="Emnekode / navn" aria-label="Emnenavn">' +
-            '<select aria-label="Karakter">' +
+            '<input type="text" value="' + String(r.name || '').replace(/"/g, '&quot;') + '" placeholder="' + t.phCourse + '" aria-label="Course name">' +
+            '<select aria-label="Grade">' +
               ['A', 'B', 'C', 'D', 'E', 'P'].map(function (g) {{
-                var lbl = g === 'P' ? 'Bestått' : g + ' (' + POINTS[g] + ')';
+                var lbl = g === 'P' ? t.passOpt : g + ' (' + POINTS[g] + ')';
                 return '<option value="' + g + '"' + (r.grade === g ? ' selected' : '') + '>' + lbl + '</option>';
               }}).join('') +
             '</select>' +
-            '<input type="number" min="0" max="60" step="0.5" value="' + (r.ects ?? 7.5) + '" aria-label="Studiepoeng">' +
-            '<button type="button" class="ghost-btn" style="padding:6px 0;text-align:center" aria-label="Fjern emne">×</button>';
+            '<input type="number" min="0" max="60" step="0.5" value="' + (r.ects ?? 7.5) + '" aria-label="ECTS credits">' +
+            '<button type="button" class="ghost-btn" style="padding:6px 0;text-align:center" aria-label="Remove course">×</button>';
           var inputs = div.querySelectorAll('input, select');
           inputs[0].oninput = function () {{ rows[idx].name = this.value; save(); }};
           inputs[1].onchange = function () {{ rows[idx].grade = this.value; compute(); }};
@@ -1260,6 +1386,9 @@ def generate_growth_seo_pages(
         compute();
       }}
 
+      document.querySelectorAll('[data-gpa-lang]').forEach(function (btn) {{
+        btn.onclick = function () {{ applyLang(this.getAttribute('data-gpa-lang'), true); }};
+      }});
       document.getElementById('gpa-add-row').onclick = function () {{
         rows.push({{ name: '', ects: 7.5, grade: 'B' }});
         render();
@@ -1269,12 +1398,13 @@ def generate_growth_seo_pages(
         render();
       }};
       document.getElementById('gpa-copy-btn').onclick = function () {{
-        var txt = 'Karaktersnitt (studyos.no/gpa-calculator.html): ' + document.getElementById('gpa-avg').textContent +
+        var t = I18N[curLang];
+        var txt = t.copyPrefix + document.getElementById('gpa-avg').textContent +
           ' (' + document.getElementById('gpa-letter').textContent + ') · ' + document.getElementById('gpa-credits').textContent;
         if (navigator.clipboard) navigator.clipboard.writeText(txt);
-        this.textContent = 'Kopiert ✓';
+        this.textContent = t.copied;
         var b = this;
-        setTimeout(function () {{ b.textContent = 'Kopier oppsummering'; }}, 1800);
+        setTimeout(function () {{ b.textContent = I18N[curLang].copyBtn; }}, 1800);
       }};
       document.querySelectorAll('[data-preset]').forEach(function (btn) {{
         btn.onclick = function () {{
@@ -1287,7 +1417,7 @@ def generate_growth_seo_pages(
       }});
       targetEl.oninput = compute;
       remEl.oninput = compute;
-      render();
+      applyLang(curLang, false);
     }})();
   </script>
 </body>

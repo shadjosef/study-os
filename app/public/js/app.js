@@ -5773,6 +5773,7 @@ window.StudyApp = (() => {
       }
       if (spec.title) params.set('title', String(spec.title).trim().slice(0, 80));
     }
+    if (spec.promptSignIn) params.set('signin', '1');
     const base = window.StudyUI?.publicShareBase?.() || `${window.location.origin}${window.location.pathname}`;
     return `${base}?${params.toString()}`;
   }
@@ -5996,9 +5997,11 @@ window.StudyApp = (() => {
       return;
     }
     const qids = Array.isArray(spec.questionIds) ? spec.questionIds.filter(Boolean) : [];
-    const curQid = spec.currentQid || qids[spec.startIndex || 0] || '';
+    const isExamPaper = Boolean(spec.examCollectionId);
+    const curQid = spec.currentQid || (!isExamPaper ? (qids[spec.startIndex || 0] || '') : '');
     const curQTitle = spec.currentTitle || '';
     const playlistUrl = buildPlaylistShareUrl(spec);
+    const examSignInUrl = isExamPaper ? buildPlaylistShareUrl({ ...spec, promptSignIn: true }) : '';
     const singleUrl = curQid ? buildPlaylistShareUrl({ courseId: spec.courseId, questionIds: [curQid], singleOnly: true }) : '';
     const canCommunity = Boolean(window.StudyCommunity?.enabled);
     const inGroupPod = Boolean(window.StudyRooms?.isInGroupPod?.());
@@ -6074,9 +6077,14 @@ window.StudyApp = (() => {
       </div>
       <div class="share-sheet-section">
         <strong style="display:block;margin-bottom:4px">Send direct link</strong>
-        <p class="muted" style="margin:0 0 10px;font-size:12.5px">They hop right to these exercises and start whenever they want — no sign-in needed.</p>
+        <p class="muted" style="margin:0 0 10px;font-size:12.5px">${isExamPaper
+          ? 'Opens straight to this course’s Exams page with the full timed paper ready to start.'
+          : 'They hop right to these exercises and start whenever they want — no sign-in needed.'}</p>
         <div class="row-actions" style="flex-wrap:wrap;gap:6px">
-          <button type="button" class="primary-btn" id="sr-copy-playlist" autofocus>Copy playlist link (${qids.length || 1} ${qids.length === 1 ? 'exercise' : 'exercises'})</button>
+          <button type="button" class="primary-btn" id="sr-copy-playlist" autofocus>${isExamPaper
+            ? `Copy full exam link (${qids.length || 1} Qs)`
+            : `Copy playlist link (${qids.length || 1} ${qids.length === 1 ? 'exercise' : 'exercises'})`}</button>
+          ${examSignInUrl && canCommunity ? `<button type="button" class="ghost-btn" id="sr-copy-exam-signin">Copy exam link + sign-in prompt</button>` : ''}
           ${singleUrl && qids.length > 1 ? `<button type="button" class="ghost-btn" id="sr-copy-single">Copy just this exercise${curQTitle ? ` (${esc(curQTitle.slice(0, 24))})` : ''}</button>` : ''}
         </div>
       </div>
@@ -6091,7 +6099,12 @@ window.StudyApp = (() => {
     body.querySelector('#sr-close-x')?.addEventListener('click', close);
     body.querySelector('#sr-done')?.addEventListener('click', close);
     body.querySelector('#sr-copy-playlist')?.addEventListener('click', async () => {
-      await copyUrlWithToast(playlistUrl, `Playlist link copied (${qids.length || 1} exercises)!`);
+      await copyUrlWithToast(playlistUrl, isExamPaper
+        ? `Full exam link copied (${qids.length || 1} Qs)!`
+        : `Playlist link copied (${qids.length || 1} exercises)!`);
+    });
+    body.querySelector('#sr-copy-exam-signin')?.addEventListener('click', async () => {
+      await copyUrlWithToast(examSignInUrl, 'Exam invite link (+ sign-in prompt) copied!');
     });
     body.querySelector('#sr-copy-single')?.addEventListener('click', async () => {
       await copyUrlWithToast(singleUrl, 'Direct exercise link copied!');
@@ -12161,18 +12174,19 @@ window.StudyApp = (() => {
     }
 
     if (sharedPlaylistSpec) {
-      if (sharedExamSignIn) {
+      const landsOnExams = Boolean(sharedExamSignIn || sharedPlaylistSpec.examCollectionId);
+      if (landsOnExams) {
         await navigate('exams', { focusCourseId: sharedPlaylistSpec.courseId, fromBoot: true });
-        if (!window.StudyCommunity.isSignedIn()) {
-          const signedIn = await window.StudyCommunity.requireProfile({
-            forcePrompt: true,
-            prefillCode: qAccessCode,
-          });
-          if (!signedIn) return;
-        }
+      }
+      if (sharedExamSignIn && !window.StudyCommunity.isSignedIn()) {
+        const signedIn = await window.StudyCommunity.requireProfile({
+          forcePrompt: true,
+          prefillCode: qAccessCode,
+        });
+        if (!signedIn) return;
       }
       window.history.replaceState({}, '', window.location.pathname);
-      if (!sharedExamSignIn) await navigate('home');
+      if (!landsOnExams) await navigate('home');
       await openSharedPlaylistPrompt(sharedPlaylistSpec);
       return;
     }

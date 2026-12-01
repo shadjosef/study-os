@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — Study-OS Sync
 
-> Last Updated: 2026-11-24
+> Last Updated: 2026-12-01 (v1.7.3 · Live on Chrome Web Store: `fmicoggjnplakkankhdjfdebbclohmih`)
 
 ## Store Listing
 
@@ -64,7 +64,7 @@ English
 | `https://instructure-uploads-eu.s3.eu-west-1.amazonaws.com/*`, `https://instructure-uploads-eu.s3.amazonaws.com/*`, `https://instructure-uploads.s3.amazonaws.com/*` | `host_permissions` | Canvas redirects PDF downloads to temporary signed Instructure S3 URLs; allows following those redirects to return PDF bytes strictly to the student's local `studyos.no` tab without uploading copyrighted files to any server. |
 | `https://cloud.timeedit.net/*`, `https://tp.educloud.no/*`, `https://tp.uio.no/*` | `host_permissions` | Detects open TimeEdit or Norwegian TP timetable tabs and reads their `.ics` / iCal schedule feeds to populate the student's Study-OS class schedule. |
 | `https://edstem.org/*`, `https://eu.edstem.org/*`, `https://us.edstem.org/*`, `https://au.edstem.org/*` | `host_permissions` | Detects signed-in Ed Discussion tabs and reads enrolled course titles and category headings. Any in-tab Ed session token is read strictly in memory to query Ed's own `/api/user` endpoint and is never saved or sent to Study-OS servers. |
-| `https://shadjosef-study-os.shadjosef-study-os.workers.dev/*` | `host_permissions` | Official Study-OS backend API used to exchange the 6-character pairing code and sync course metadata, deadlines, and timetables to the student's Study-OS account. |
+| `https://shadjosef-study-os.shadjosef-study-os.workers.dev/*` | `host_permissions` | Official Study-OS backend API used to exchange a one-time pairing code (via one-click Connect extension or manual 6-char fallback) and sync course metadata, deadlines, and timetables to the student's Study-OS account. |
 | `http://127.0.0.1/*` | `optional_host_permissions` | Optional local-only permission used solely if a student connects to a self-hosted desktop Study-OS companion on `127.0.0.1:8765`. |
 | `https://studyos.no/*` | `externally_connectable` | The Study-OS website can link the extension after a signed-in student clicks Connect extension. The extension accepts a short-lived, single-use code and stores its own session token locally. |
 

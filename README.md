@@ -158,11 +158,11 @@
 ## 1-Click Canvas, TimeEdit & Ed Sync
 
 <p align="center">
-  <img src="canvas-sync-extension/store-assets/screenshot-1280x800.png" alt="Study-OS Sync v1.7.2 Chrome Extension — 1-click multi-tab sync for Canvas LMS, TimeEdit/TP and Ed Discussion" width="880" />
+  <img src="canvas-sync-extension/store-assets/screenshot-1280x800.png" alt="Study-OS Sync v1.7.3 Chrome Extension — 1-click multi-tab sync for Canvas LMS, TimeEdit/TP and Ed Discussion" width="880" />
 </p>
-<p align="center"><sub>Study-OS Sync (Manifest V3) pulls courses, deadlines, timetables, and private inline PDFs from your signed-in tabs with zero password or cookie export.</sub></p>
+<p align="center"><sub><a href="https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih"><strong>Study-OS Sync on Chrome Web Store (v1.7.3 · Manifest V3)</strong></a> pulls courses, deadlines, timetables, and private inline PDFs from your signed-in tabs with zero password or cookie export.</sub></p>
 
-- **Pair once with a 6-character code.** Works across 13+ Norwegian universities and any `*.instructure.com` Canvas instance, quietly refreshing when you open a signed-in school tab.
+- **Install from Chrome Web Store & click Connect extension.** Works across 13+ Norwegian universities and any `*.instructure.com` Canvas instance (with optional 6-char manual fallback), quietly refreshing when you open a signed-in school tab.
 - **Privacy by architecture.** Extension reads run strictly inside your active signed-in browser tab; copyrighted course PDFs stay locally in IndexedDB and never upload to Study-OS servers.
 
 <details>
@@ -191,7 +191,7 @@ flowchart LR
   subgraph Client["Student Browser (Zero-Dependency Local-First PWA)"]
     SPA["Study-OS SPA\n3-Pane Runner · FSRS-5 · KaTeX · PdfCraft WASM"]
     IDB["IndexedDB Vault\nPrivate PDFs up to 260 MB"]
-    EXT["Study-OS Sync v1.7.2\nMV3 Chrome Extension"]
+    EXT["Study-OS Sync v1.7.3\nChrome Web Store MV3"]
   end
 
   subgraph Campus["Signed-In University Portals (Same-Origin Only)"]
@@ -212,7 +212,7 @@ flowchart LR
 
   EXT -->|"Same-origin read (zero cookies exported)"| Campus
   EXT -->|"Local-only PDF bytes"| IDB
-  EXT -->|"6-char paired metadata sync"| CFW
+  EXT -->|"One-click connected metadata sync"| CFW
   GHP --> SPA
   SPA <-->|"Cloud sync & real-time rooms"| CFW
   SPA <-->|"vscode:// & ?ide_complete=1"| VSC

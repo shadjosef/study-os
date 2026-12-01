@@ -156,14 +156,14 @@ def _build_copy(lang: str, *, total_qs: int, ext_version: str) -> dict[str, Any]
                     "Oppdaterer stille når du åpner Canvas",
                     "Støtter Chrome, Brave, Edge og Arc",
                 ],
-                "cta": "Installer Canvas-synk →",
-                "cta_href": "./bi-canvas-timeedit-sync.html",
-                "cta_nofollow": False,
+                "cta": "Legg til fra Chrome Web Store ↗",
+                "cta_href": "https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih",
+                "cta_ext": True,
                 "box_h4": "Slik funker 1-klikks synk uten passord",
                 "rows": [
-                    ("1. Par utvidelsen én gang", "6-tegns kode", True),
-                    ("2. Leser innlogget Canvas-fane", "Null passord", True),
-                    ("3. Henter TimeEdit, Ed & frister", "Auto-planlagt", True),
+                    ("1. Legg til fra Chrome Web Store", "1 klikk", True),
+                    ("2. Klikk «Connect extension» i appen", "Null klipp/lim", True),
+                    ("3. Henter Canvas, TimeEdit & Ed", "Auto-planlagt", True),
                     ("4. Kurs-PDF-er blir hos deg", "Kun IndexedDB", False),
                 ],
                 "foot": 'Bygget for BI, BBA og studenter verden over — pluss ferdig oppsett for <a href="./universities.html">13+ norske universiteter</a>.',
@@ -263,13 +263,13 @@ def _build_copy(lang: str, *, total_qs: int, ext_version: str) -> dict[str, Any]
             "s1": (
                 f"01 · Canvas Sync Chrome-utvidelse (v{ext_version})",
                 "Ett klikk henter Canvas, forelesninger, TimeEdit & Ed Discussion",
-                "Par <strong>Study-OS Sync</strong> én gang med en 6-tegns kode. Hver gang du åpner Canvas (<code>*.instructure.com</code>), TimeEdit, TP eller Ed Discussion, holdes emner, frister og forelesningsblokker stille oppdatert.",
+                "Installer <strong>Study-OS Sync</strong> rett fra Chrome Web Store og klikk <strong>Connect extension</strong> inne i Study-OS — ingen manuell kode eller ZIP. Hver gang du åpner Canvas (<code>*.instructure.com</code>), TimeEdit, TP eller Ed Discussion, holdes emner, frister og forelesningsblokker stille oppdatert.",
                 [
                     "Funker for <strong>BI, BBA og alle Canvas-universiteter</strong> — null passord eller cookies deles",
                     "Pensum-PDF-er blir 100 % privat i nettleserens IndexedDB-hvelv (aldri lastet opp)",
                     "Kobler emner automatisk og lar deg gjøre egne slides om til øvingssett",
                 ],
-                "Last ned Chrome-utvidelsen →",
+                "Legg til Chrome-utvidelsen ↗",
             ),
             "s2": (
                 "02 · Null AI-slop · Adamlite (Hydrogen 4), Beat the AI & Auto-Reveal",
@@ -450,14 +450,14 @@ def _build_copy(lang: str, *, total_qs: int, ext_version: str) -> dict[str, Any]
                 "Auto-refreshes quietly when Canvas opens",
                 "Chrome, Brave, Edge &amp; Arc supported",
             ],
-            "cta": "Install Canvas Sync →",
-            "cta_href": "./bi-canvas-timeedit-sync.html",
-            "cta_nofollow": False,
+            "cta": "Add from Chrome Web Store ↗",
+            "cta_href": "https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih",
+            "cta_ext": True,
             "box_h4": "How 1-click Canvas Sync works",
             "rows": [
-                ("1. Pair extension once", "6-char code", True),
-                ("2. Reads signed-in Canvas tab", "Zero passwords", True),
-                ("3. Maps TimeEdit, Ed &amp; deadlines", "Auto-scheduled", True),
+                ("1. Add from Chrome Web Store", "1 click", True),
+                ("2. Click Connect extension in app", "No copy/paste", True),
+                ("3. Maps Canvas, TimeEdit & Ed", "Auto-scheduled", True),
                 ("4. Course PDFs stay local", "IndexedDB only", False),
             ],
             "foot": 'Built for BI, BBA &amp; students worldwide — plus pre-mapped syllabus hubs for <a href="./universities.html">13+ Norwegian universities</a>.',
@@ -557,13 +557,13 @@ def _build_copy(lang: str, *, total_qs: int, ext_version: str) -> dict[str, Any]
         "s1": (
             f"01 · Canvas Sync Chrome Extension (v{ext_version})",
             "One click pulls Canvas, lectures, TimeEdit &amp; Ed Discussion",
-            "Pair <strong>Study-OS Sync</strong> once with a 6-character code. Whenever you open Canvas (<code>*.instructure.com</code>), TimeEdit, TP, or Ed Discussion, your courses, assignment deadlines, and lecture blocks stay silently up to date.",
+            "Add <strong>Study-OS Sync</strong> straight from the Chrome Web Store and click <strong>Connect extension</strong> inside Study-OS — zero ZIP installs or manual codes. Whenever you open Canvas (<code>*.instructure.com</code>), TimeEdit, TP, or Ed Discussion, your courses, assignment deadlines, and lecture blocks stay silently up to date.",
             [
                 "Works for <strong>BI, BBA &amp; any Canvas university worldwide</strong> — zero school passwords exported",
                 "Course PDFs stay 100% private in your browser&rsquo;s IndexedDB vault (never uploaded to servers)",
                 "Auto-matches overlapping subjects &amp; lets you turn your own slides into study sets",
             ],
-            "Get the Chrome Extension →",
+            "Add Chrome Extension ↗",
         ),
         "s2": (
             "02 · Zero AI Slop · Adamlite (Hydrogen 4), Beat the AI &amp; Auto-Reveal",
@@ -1014,7 +1014,7 @@ def _render_showcase_variant(
             <span class="sc-story-tag">{escape(p_can['tag'])}</span>
             <h3 style="margin:0;font-size:22px">{p_can['h3']}</h3>
 {_bullets(p_can['bullets'], 'sc-topic-cols')}
-            <a class="sc-btn-primary" style="padding:11px 22px;font-size:14px" href="{p_can['cta_href']}">{escape(p_can['cta'])}</a>
+            <a class="sc-btn-primary" style="padding:11px 22px;font-size:14px" href="{p_can['cta_href']}" target="_blank" rel="noopener">{escape(p_can['cta'])}</a>
           </div>
           <div class="sc-topic-panel" data-topic-panel="canvas">
             <div class="sc-topic-preview">
@@ -1113,7 +1113,10 @@ def _render_showcase_variant(
             <h3>{s1[1]}</h3>
             <p>{s1[2]}</p>
 {_bullets(s1[3])}
-            <a class="sc-btn-ghost" href="./bi-canvas-timeedit-sync.html">{escape(s1[4])}</a>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <a class="sc-btn-primary" style="padding:11px 20px;font-size:14px" href="https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih" target="_blank" rel="noopener">{escape(s1[4])}</a>
+              <a class="sc-btn-ghost" style="padding:11px 18px;font-size:14px" href="./bi-canvas-timeedit-sync.html">Sync Guide →</a>
+            </div>
           </div>
           <div class="sc-story-media">
             <div class="sc-img-frame">
@@ -1304,8 +1307,8 @@ def generate_showcase_page(
     seo_css_root: str = "./seo.css",
     total_qs: int = 1185,
     total_refs: int = 6,
-    ext_version: str = "1.7.2",
-    today_iso: str = "2026-11-29",
+    ext_version: str = "1.7.3",
+    today_iso: str = "2026-12-01",
 ) -> tuple[str, str]:
     """Write `dist/welcome.html` (EN) and `dist/velkommen.html` (NB) and return `(en_url, nb_url)`."""
     en_url = _render_showcase_variant(

@@ -228,8 +228,8 @@ def generate_geo_markdown(
 
 ## Core Capabilities Featured on the Showcase Page
 
-1. **1-Click Canvas, TimeEdit & Ed Sync Chrome Extension (`v{ext_version}`)**
-   - Works for BI, BBA, and any Instructure Canvas university (`*.instructure.com`) with zero passwords shared.
+1. **1-Click Canvas, TimeEdit & Ed Sync Chrome Extension (`v{ext_version}` · [Chrome Web Store](https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih))**
+   - Add straight from Chrome Web Store and click **Connect extension** inside Study-OS (zero ZIP installs, zero passwords shared); works for BI, BBA, and any Instructure Canvas university (`*.instructure.com`).
    - Pulls courses, deadlines, timetables, and Ed Discussion links while keeping course PDFs privately in IndexedDB (up to 260 MB per file).
 
 2. **Zero AI Slop Curriculum + Beat the AI, Auto-Reveal, 3h Trial Exams & Adamlite (Hydrogen 4)**
@@ -258,8 +258,8 @@ def generate_geo_markdown(
 
 ## Hovedfunksjoner på forsiden
 
-1. **1-klikks Canvas, TimeEdit & Ed Discussion Chrome-utvidelse (`v{ext_version}`)**
-   - Funker på BI, NTNU, NHH, UiO, UiA, UiB, OsloMet og alle `*.instructure.com`-universiteter uten å dele passord.
+1. **1-klikks Canvas, TimeEdit & Ed Discussion Chrome-utvidelse (`v{ext_version}` · [Chrome Web Store](https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih))**
+   - Installer rett fra Chrome Web Store og klikk **Connect extension** i Study-OS — funker på BI, NTNU, NHH, UiO, UiA, UiB, OsloMet og alle `*.instructure.com`-universiteter uten å dele passord.
    - Henter emner, innleveringsfrister, forelesninger og Ed Discussion, mens pensum-PDF-er blir liggende privat lokalt (opptil 260 MB per fil).
 
 2. **Null AI-slop pensum + Beat the AI, Auto-Reveal, 3t prøveeksamen & Adamlite (Hydrogen 4)**
