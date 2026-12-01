@@ -7178,7 +7178,16 @@ window.StudyApp = (() => {
             ${cMeta.obsidianUri ? `<a class="ghost-btn" href="${esc(cMeta.obsidianUri)}">Obsidian ↗</a>` : ''}
           </div>
         </div>
-        <div class="exp-course-pills" role="tablist" aria-label="Choose course">${coursePillsHtml}</div>
+        <div class="exp-course-pills" role="tablist" aria-label="Choose course">
+          ${coursePillsHtml}
+          <button type="button" class="exp-course-pill exp-comm-toggle-pill" id="btn-toggle-comm-courses" aria-expanded="false" aria-controls="course-view-community-shelf" title="Browse &amp; practice community-synced courses across Norwegian universities">
+            <span class="exp-comm-plus" aria-hidden="true">+</span>
+            <strong>Community</strong>
+            <span class="exp-course-pill-name">All Universities</span>
+            <small id="comm-courses-count-badge" hidden></small>
+          </button>
+        </div>
+        <div id="course-view-community-shelf" class="exp-comm-shelf" hidden></div>
         ${adminMaintBanner}
 
         ${isStaticWeb && curriculum ? `<details class="curriculum">
@@ -7219,64 +7228,77 @@ window.StudyApp = (() => {
         ${localLibrary}
         <div id="course-ed-feed-slot"></div>
 
-        <div class="preset-chips-bar exp-composable-filters" role="group" aria-label="Composable source and difficulty filters">
+        <div class="exp-status-tabs" role="tablist" aria-label="Exercise progress view">
+          <button type="button" class="exp-status-tab active" data-status-tab="unfinished" role="tab" aria-selected="true">To Do <span class="exp-tab-cnt" id="cnt-tab-todo">0</span></button>
+          <button type="button" class="exp-status-tab" data-status-tab="solo_retry" role="tab" aria-selected="false">Revisit <span class="exp-tab-cnt" id="cnt-tab-revisit">0</span></button>
+          <button type="button" class="exp-status-tab" data-status-tab="done" role="tab" aria-selected="false">Completed · Replay <span class="exp-tab-cnt" id="cnt-tab-done">0</span></button>
+          <button type="button" class="exp-status-tab" data-status-tab="all" role="tab" aria-selected="false">All <span class="exp-tab-cnt" id="cnt-tab-all">0</span></button>
+        </div>
+
+        <div class="preset-chips-bar exp-composable-filters exp-clean-filters" role="group" aria-label="Course difficulty and priority filters">
           <div class="exp-filter-row">
-            <small class="muted" style="font-weight:700;margin-right:2px">SOURCE:</small>
-            <button type="button" class="preset-chip exp-real-chip" id="chip-real-only" aria-pressed="false" title="Hide all AI mocks &amp; synthetic drills — show only authentic BI course tasks">Real BI Tasks Only</button>
-            <button type="button" class="preset-chip" data-chip-origin="past_exam" aria-pressed="false">Past Exams</button>
-            <button type="button" class="preset-chip" data-chip-origin="exercise_tutoring" aria-pressed="false">Exercises &amp; Tutoring</button>
-            ${hasBookItems ? '<button type="button" class="preset-chip" data-chip-origin="book" aria-pressed="false">Book Exercises</button>' : ''}
-            <button type="button" class="preset-chip" data-chip-origin="ai_only" aria-pressed="false">AI Practice</button>
-          </div>
-          <div class="exp-filter-row">
-            <small class="muted" style="font-weight:700;margin-right:2px">FOCUS TIER:</small>
+            <button type="button" class="preset-chip exp-priority-chip" id="chip-exam-priority" aria-pressed="true" title="Put Exam Priority tasks first, then continue smoothly into core practice">★ Exam Priority</button>
+            <span class="exp-filter-sep" aria-hidden="true"></span>
+            <small class="muted exp-filter-lbl">Difficulty:</small>
             <button type="button" class="preset-chip" data-chip-diff="3" data-layout-tier="3" aria-pressed="false">${window.StudyLayout.label(3)}</button>
             <button type="button" class="preset-chip" data-chip-diff="2" data-layout-tier="2" aria-pressed="false">${window.StudyLayout.label(2)}</button>
             <button type="button" class="preset-chip" data-chip-diff="1" data-layout-tier="1" aria-pressed="false">${window.StudyLayout.label(1)}</button>
-            <button type="button" class="preset-chip" data-chip-horizon="10plus" aria-pressed="false">10m+ Horizon</button>
-            ${cMeta.flowmultiCount ? '<button type="button" class="preset-chip" data-chip-kind="wiseflow" aria-pressed="false">Worksheets</button>' : ''}
-            <button type="button" class="preset-chip exp-priority-chip" id="chip-exam-priority" aria-pressed="true" title="Toggle Exam Priority sorting ON (exams &amp; tutoring first) or OFF (syllabus order)">★ Exam Priority</button>
-            <button type="button" class="preset-chip exp-solo-retry-chip" id="chip-solo-retry" aria-pressed="false" title="Tasks where you used AI, flagged Revisit, or rated Hard/Again — drill these closed-book">Solo Retry</button>
-            <button type="button" class="preset-chip" id="chip-group-chapter" aria-pressed="false" title="Group exercises under ${esc(unitCapitalized)} headings (works with Exam Priority ON or OFF)">Group by ${esc(unitCapitalized)}</button>
-            <button type="button" class="preset-chip" id="chip-reset-filters">Reset</button>
-            <button type="button" class="preset-chip exp-share-chip" id="chip-share-filters" title="Copy a direct link with all active filters applied">Share Link</button>
+            <span class="exp-filter-sep" aria-hidden="true"></span>
+            <button type="button" class="preset-chip" id="chip-group-chapter" aria-pressed="false" title="Group exercises under ${esc(unitCapitalized)} levels with progress bars">By ${esc(unitCapitalized)}</button>
+            <button type="button" class="preset-chip exp-reset-chip" id="chip-reset-filters" hidden>Reset</button>
           </div>
         </div>
 
-        <div class="explorer-primary-bar" style="margin-top:12px">
-          <input type="search" id="flt-search" aria-label="Search concepts, formulas, or question IDs" placeholder="Search concepts, formulas, question IDs…" style="min-width:190px;flex:1.2">
-          <select id="flt-origin" aria-label="Source provenance" style="min-width:165px">
-            <option value="all">All Sources (Official First)</option>
-            <option value="official_only">Real BI Tasks Only (No Al)</option>
-            <option value="past_exam">Past Exams Only</option>
-            <option value="exercise_tutoring">BI Exercises &amp; Tutoring</option>
-            <option value="tutoring">Tutoring Sessions Only</option>
-            <option value="lecture_reading">Lectures &amp; Readings</option>
-            ${hasBookItems ? '<option value="book">Book Exercises (BYOB)</option>' : ''}
-            <option value="ai_only">Al Mocks &amp; Synthetics</option>
-          </select>
-          <select id="flt-topic" aria-label="Topic or chapter" style="min-width:160px;flex:1">${topicOptions}</select>
-          <select id="flt-status" aria-label="Completion status" style="min-width:145px">
-            <option value="unfinished">Unfinished (Todo + Revisit)</option>
-            <option value="all">All Statuses</option>
-            <option value="not_started">Uncomplete (Not started)</option>
-            <option value="in_progress">In Progress</option>
-            <option value="revisit">Revisit / Mistakes</option>
-            <option value="solo_retry">Needs Solo Retry (AI / Revisit / Hard)</option>
-            <option value="due_fsrs">Due FSRS Review</option>
-            <option value="done">Done</option>
-          </select>
-          <button type="button" class="primary-btn" id="btn-start-filtered">Start Selected Run →</button>
-          <button type="button" class="ghost-btn" id="btn-share-filtered" title="Share these exercises as a playlist or start studying together">Share Playlist</button>
+        <div class="explorer-primary-bar exp-search-row" style="margin-top:10px">
+          <input type="search" id="flt-search" aria-label="Search concepts, formulas, or question IDs" placeholder="Search concepts, formulas, question IDs…" style="min-width:190px;flex:1.4">
+          <select id="flt-topic" aria-label="Topic or chapter" style="min-width:170px;flex:1">${topicOptions}</select>
         </div>
 
-        <div class="row-between" style="margin:8px 0 0">
-          <span id="flt-summary-lbl" class="muted" style="font-size:13px"></span>
+        <div class="exp-next-up-bar" id="exp-next-up-bar">
+          <div class="exp-next-up-info">
+            <div class="exp-next-up-head">
+              <strong id="exp-next-up-title">Up next</strong>
+              <span id="flt-summary-lbl" class="muted" style="font-size:12.5px"></span>
+            </div>
+            <div class="exp-next-up-preview" id="exp-next-up-preview"></div>
+          </div>
+          <div class="exp-next-up-controls">
+            <div class="exp-batch-seg" role="group" aria-label="Questions per run">
+              <button type="button" class="exp-batch-btn active" data-batch-spec="count:5" aria-pressed="true">5</button>
+              <button type="button" class="exp-batch-btn" data-batch-spec="count:10" aria-pressed="false">10</button>
+              <button type="button" class="exp-batch-btn" data-batch-spec="all" aria-pressed="false">All</button>
+            </div>
+            <button type="button" class="primary-btn" id="btn-start-filtered">Play Next 5 →</button>
+          </div>
         </div>
 
         <details class="explorer-advanced-filters">
-          <summary>More filters, run size &amp; bulk actions</summary>
+          <summary>More filters &amp; options</summary>
           <div class="filter-grid" style="margin-top:12px">
+            <label class="field-label">Source
+              <select id="flt-origin" aria-label="Source provenance">
+                <option value="all">All Sources (Official First)</option>
+                <option value="official_only">Real BI Tasks Only (No AI)</option>
+                <option value="past_exam">Past Exams Only</option>
+                <option value="exercise_tutoring">BI Exercises &amp; Tutoring</option>
+                <option value="tutoring">Tutoring Sessions Only</option>
+                <option value="lecture_reading">Lectures &amp; Readings</option>
+                ${hasBookItems ? '<option value="book">Book Exercises (BYOB)</option>' : ''}
+                <option value="ai_only">AI Mocks &amp; Synthetics</option>
+              </select>
+            </label>
+            <label class="field-label">Status
+              <select id="flt-status" aria-label="Completion status">
+                <option value="unfinished">To Do (Unfinished)</option>
+                <option value="all">All Statuses</option>
+                <option value="not_started">Not Started</option>
+                <option value="in_progress">In Progress</option>
+                <option value="revisit">Flagged Revisit</option>
+                <option value="solo_retry">Revisit (Mistakes &amp; AI-Assisted)</option>
+                <option value="due_fsrs">Due Review</option>
+                <option value="done">Completed (Replay)</option>
+              </select>
+            </label>
             <label class="field-label">Source / Paper
               <select id="flt-coll">${collOptions}</select>
             </label>
@@ -7300,49 +7322,53 @@ window.StudyApp = (() => {
                 <option value="1" data-layout-tier="1">${window.StudyLayout.label(1)}</option>
               </select>
             </label>
-            <label class="field-label">Time / Effort Horizon
+            <label class="field-label">Estimated Duration
               <select id="flt-horizon">
-                <option value="all">All Time Horizons</option>
-                <option value="6plus">6m+ Sustained (≥6m Par)</option>
-                <option value="10plus">10m+ Deep Problem (≥10m Par)</option>
-                <option value="15plus">15m+ Heavy Case (≥15m Par)</option>
-                <option value="under6">Quick (&lt;6m Par)</option>
+                <option value="all">Any Length</option>
+                <option value="6plus">6m+ Sustained</option>
+                <option value="10plus">10m+ Deep Problem</option>
+                <option value="15plus">15m+ Heavy Case</option>
+                <option value="under6">Quick (&lt;6m)</option>
               </select>
             </label>
             <label class="field-label">Sort Tasks By
               <select id="flt-sort">
-                <option value="exam_relevance" ${defaultSort === 'exam_relevance' ? 'selected' : ''}>Exam Priority (BI Exam · Tutoring · Slides)</option>
+                <option value="exam_relevance" ${defaultSort === 'exam_relevance' ? 'selected' : ''}>Exam Priority (Ordered by ${esc(unitCapitalized)})</option>
                 <option value="chapter_order">${esc(unitCapitalized)} / Syllabus Order (1 → End)</option>
-                <option value="deep_first" ${defaultSort === 'deep_first' ? 'selected' : ''}>Hard First (Interleaved)</option>
-                <option value="horizon_desc">Longest Horizon First (Al Par ↓)</option>
-                <option value="diff_desc">Difficulty: hard first</option>
-                <option value="smart_priority" ${defaultSort === 'smart_priority' ? 'selected' : ''}>Smart Priority (Revisit → Due → Todo)</option>
-                <option value="horizon_asc">Quickest First (Al Par ↑)</option>
+                <option value="deep_first" ${defaultSort === 'deep_first' ? 'selected' : ''}>Hard First</option>
+                <option value="horizon_desc">Longest First</option>
+                <option value="diff_desc">Difficulty: High → Low</option>
+                <option value="smart_priority">Smart Priority (Revisit → Due → Todo)</option>
+                <option value="horizon_asc">Quickest First</option>
                 <option value="bank_order">Original Paper / Bank Order</option>
               </select>
             </label>
             <label class="field-label">Run Mode &amp; Size
               <select id="flt-budget">
-                <option value="budget:25">25 min Focus Block (Al Par)</option>
-                <option value="budget:50" selected>50 min Study Block (Al Par)</option>
-                <option value="budget:75">75 min Deep Block (Al Par)</option>
-                <option value="count:12">Top 12 Matching Tasks</option>
+                <option value="count:5" selected>Next 5 Exercises (Predictable)</option>
+                <option value="count:10">Next 10 Exercises</option>
+                <option value="count:12">Next 12 Exercises</option>
+                <option value="budget:25">25 min Focus Block</option>
+                <option value="budget:50">50 min Study Block</option>
+                <option value="budget:75">75 min Deep Block</option>
                 <option value="all">All Matching (Full Set)</option>
                 <option value="exam_sim">Blind Exam Sit (Countdown + Submit)</option>
               </select>
             </label>
-            <label class="field-label">Al Pace Benchmark
+            <label class="field-label">Pace Benchmark
               <select id="flt-profile">
                 <option value="learning">Learning Par</option>
                 <option value="exam">Exam Mastery Par</option>
               </select>
             </label>
           </div>
-          <div class="row-between" style="margin:10px 0 0">
+          <div class="row-between" style="margin:10px 0 0;flex-wrap:wrap;gap:8px">
             <label style="font-size:13px;display:inline-flex;align-items:center;gap:6px">
               <input type="checkbox" id="flt-shuffle"> Shuffle question order
             </label>
-            <div class="row-actions">
+            <div class="row-actions" style="flex-wrap:wrap;gap:6px">
+              <button type="button" class="ghost-btn" id="chip-share-filters">Copy Filter Link</button>
+              <button type="button" class="ghost-btn" id="btn-share-filtered">Share Playlist</button>
               <button type="button" class="ghost-btn" id="btn-bulk-uncomplete">Mark Matching Uncomplete</button>
               <button type="button" class="ghost-btn" id="btn-bulk-revisit">Mark Matching Revisit</button>
             </div>
@@ -7526,60 +7552,88 @@ window.StudyApp = (() => {
       return st === 'revisit' || Boolean(rec.aiAssisted) || (g > 0 && g <= 2);
     };
 
+    const getClearCount = (rec) => {
+      if (!rec) return 0;
+      const c = Number(rec.clearCount || 0);
+      return rec.status === 'done' ? Math.max(1, c) : c;
+    };
+
+    const masteryStarsLabel = (rec) => {
+      const c = getClearCount(rec);
+      if (c >= 3) return `★★★ ${c}×`;
+      if (c === 2) return '★★ 2×';
+      if (c === 1) return '★';
+      return '';
+    };
+
     const syncFilterChipUi = () => {
       const oVal = document.getElementById('flt-origin')?.value || 'all';
+      const tVal = document.getElementById('flt-topic')?.value || 'all';
+      const cVal = document.getElementById('flt-coll')?.value || 'all';
       const dVal = document.getElementById('flt-diff')?.value || 'all';
       const hVal = document.getElementById('flt-horizon')?.value || 'all';
       const kVal = document.getElementById('flt-kind')?.value || 'all';
       const sVal = document.getElementById('flt-status')?.value || 'unfinished';
+      const bVal = document.getElementById('flt-budget')?.value || 'count:5';
       const sortVal = document.getElementById('flt-sort')?.value || defaultSort;
+      const qTerm = (document.getElementById('flt-search')?.value || '').trim();
 
-      const realChip = document.getElementById('chip-real-only');
-      if (realChip) {
-        const isRealActive = realTasksOnly || oVal === 'official_only';
-        realChip.classList.toggle('active', isRealActive);
-        realChip.setAttribute('aria-pressed', String(isRealActive));
+      const availQs = (bank.questions || []).filter((q) => q.available !== false);
+      let todoCnt = 0;
+      let revCnt = 0;
+      let doneCnt = 0;
+      for (const q of availQs) {
+        const rec = getProgressRecord(q.id);
+        const st = rec?.status || 'not_started';
+        if (st === 'done') doneCnt += 1;
+        else todoCnt += 1;
+        if (needsSoloRetry(rec)) revCnt += 1;
       }
+      const setCnt = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = String(n); };
+      setCnt('cnt-tab-todo', todoCnt);
+      setCnt('cnt-tab-revisit', revCnt);
+      setCnt('cnt-tab-done', doneCnt);
+      setCnt('cnt-tab-all', availQs.length);
+
+      root.querySelectorAll('[data-status-tab]').forEach((tab) => {
+        const tabVal = tab.dataset.statusTab;
+        const on = sVal === tabVal || (tabVal === 'solo_retry' && sVal === 'revisit');
+        tab.classList.toggle('active', on);
+        tab.setAttribute('aria-selected', String(on));
+      });
+
+      root.querySelectorAll('[data-batch-spec]').forEach((btn) => {
+        const on = bVal === btn.dataset.batchSpec;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', String(on));
+      });
+
       const prioChip = document.getElementById('chip-exam-priority');
       if (prioChip) {
         const isPrio = sortVal === 'exam_relevance' && !colSort.col;
         prioChip.classList.toggle('active', isPrio);
         prioChip.setAttribute('aria-pressed', String(isPrio));
       }
-      const soloChip = document.getElementById('chip-solo-retry');
-      if (soloChip) {
-        const soloCount = (bank.questions || []).filter((q) => q.available !== false && needsSoloRetry(getProgressRecord(q.id))).length;
-        const isSoloOn = sVal === 'solo_retry';
-        soloChip.textContent = soloCount ? `Solo Retry (${soloCount})` : 'Solo Retry';
-        soloChip.classList.toggle('active', isSoloOn);
-        soloChip.classList.toggle('has-items', soloCount > 0);
-        soloChip.setAttribute('aria-pressed', String(isSoloOn));
-      }
       const grpChip = document.getElementById('chip-group-chapter');
       if (grpChip) {
         grpChip.classList.toggle('active', groupByChapter);
         grpChip.setAttribute('aria-pressed', String(groupByChapter));
       }
-      root.querySelectorAll('[data-chip-origin]').forEach((chip) => {
-        const on = oVal === chip.dataset.chipOrigin;
-        chip.classList.toggle('active', on);
-        chip.setAttribute('aria-pressed', String(on));
-      });
       root.querySelectorAll('[data-chip-diff]').forEach((chip) => {
         const on = dVal === chip.dataset.chipDiff;
         chip.classList.toggle('active', on);
         chip.setAttribute('aria-pressed', String(on));
       });
-      root.querySelectorAll('[data-chip-horizon]').forEach((chip) => {
-        const on = hVal === chip.dataset.chipHorizon;
-        chip.classList.toggle('active', on);
-        chip.setAttribute('aria-pressed', String(on));
-      });
-      root.querySelectorAll('[data-chip-kind]').forEach((chip) => {
-        const on = kVal === chip.dataset.chipKind;
-        chip.classList.toggle('active', on);
-        chip.setAttribute('aria-pressed', String(on));
-      });
+      const resetChip = document.getElementById('chip-reset-filters');
+      if (resetChip) {
+        const hasCustom = Boolean(
+          realTasksOnly || groupByChapter || colSort.col || qTerm
+          || oVal !== 'all' || tVal !== 'all' || cVal !== 'all'
+          || dVal !== 'all' || hVal !== 'all' || kVal !== 'all'
+          || sortVal !== defaultSort
+        );
+        resetChip.hidden = !hasCustom;
+      }
       root.querySelectorAll('.th-sort-btn').forEach((btn) => {
         const isCol = colSort.col === btn.dataset.sortCol && Boolean(colSort.dir);
         btn.classList.toggle('active', isCol);
@@ -7788,6 +7842,7 @@ window.StudyApp = (() => {
           return String(a.localId || a.title || '').localeCompare(String(b.localId || b.title || ''), undefined, { numeric: true, sensitivity: 'base' });
         });
       } else if (sortVal === 'exam_relevance') {
+        // Deterministic progression: Unfinished -> Priority Band (Exam Priority -> Core -> Extra) -> Chapter/Topic order -> Natural ID
         filtered.sort((a, b) => {
           const doneA = (getProgressRecord(a.id)?.status || 'not_started') === 'done' ? 1 : 0;
           const doneB = (getProgressRecord(b.id)?.status || 'not_started') === 'done' ? 1 : 0;
@@ -7797,29 +7852,22 @@ window.StudyApp = (() => {
           const bb = examRelevanceBand(b, bank);
           if (ba !== bb) return ba - bb;
 
-          // Keep revisited/missed exam tasks near the top of their relevance band
+          // Keep revisited/missed tasks at the top of their band
           const revA = (getProgressRecord(a.id)?.status || '') === 'revisit' ? 0 : 1;
           const revB = (getProgressRecord(b.id)?.status || '') === 'revisit' ? 0 : 1;
           if (revA !== revB) return revA - revB;
+
+          // Predictable chapter/topic order instead of random cross-topic jumping
+          const oa = topicMetaById.get(String(a.topicId))?.order ?? topicNum(a);
+          const ob = topicMetaById.get(String(b.topicId))?.order ?? topicNum(b);
+          if (oa !== ob) return oa - ob;
 
           const sa = examRelevanceScore(a, bank);
           const sb = examRelevanceScore(b, bank);
           if (sa !== sb) return sb - sa;
 
-          const da = effectiveDlpfc(a).tier;
-          const db = effectiveDlpfc(b).tier;
-          if (da !== db) return db - da;
-
-          return qActiveMin(b) - qActiveMin(a);
+          return String(a.localId || a.title || '').localeCompare(String(b.localId || b.title || ''), undefined, { numeric: true, sensitivity: 'base' });
         });
-        if (tVal === 'all' && cVal === 'all') {
-          filtered = interleaveByTopic(filtered, (q) => {
-            const done = (getProgressRecord(q.id)?.status || 'not_started') === 'done' ? 1 : 0;
-            const sc = examRelevanceScore(q, bank);
-            const tier = sc >= 99 ? 50 : Math.floor(sc / 3);
-            return `${done}:${examRelevanceBand(q, bank)}:${tier}`;
-          });
-        }
       } else if (sortVal === 'deep_first') {
         filtered.sort((a, b) => {
           const da = effectiveDlpfc(a).tier;
@@ -7917,8 +7965,8 @@ window.StudyApp = (() => {
       const sortVal = document.getElementById('flt-sort')?.value || defaultSort;
       if (includeDefaultSort || sortVal !== defaultSort) sp.set('sort', sortVal);
       if (groupByChapter) sp.set('group', '1');
-      const bVal = document.getElementById('flt-budget')?.value || 'budget:50';
-      if (bVal !== 'budget:50') sp.set('budget', bVal);
+      const bVal = document.getElementById('flt-budget')?.value || 'count:5';
+      if (bVal !== 'count:5') sp.set('budget', bVal);
       const pVal = document.getElementById('flt-profile')?.value || 'learning';
       if (pVal !== 'learning') sp.set('profile', pVal);
       const qTerm = (document.getElementById('flt-search')?.value || '').trim();
@@ -7949,21 +7997,41 @@ window.StudyApp = (() => {
         status: document.getElementById('flt-status')?.value || 'unfinished',
         sort: document.getElementById('flt-sort')?.value || defaultSort,
         group: groupByChapter,
-        budget: document.getElementById('flt-budget')?.value || 'budget:50',
+        budget: document.getElementById('flt-budget')?.value || 'count:5',
         profile: document.getElementById('flt-profile')?.value || 'learning',
         q: (document.getElementById('flt-search')?.value || '').trim(),
       },
     });
 
-    const launchSoloExercise = (qid) => {
+    const launchSoloExercise = (qid, opts = {}) => {
       if (!qid) return;
       const prof = document.getElementById('flt-profile')?.value || 'learning';
+      const rec = getProgressRecord(qid);
+      const isReplay = opts.replayMastered !== undefined ? Boolean(opts.replayMastered) : (rec?.status === 'done');
       window.StudyRunner.startRun({
         courseMeta: cMeta,
         bank,
         questionIds: [qid],
         mode: 'practice',
         profile: prof,
+        replayMastered: isReplay,
+        returnTo: captureCourseReturnState(),
+      });
+    };
+
+    const launchDeterministicBatch = (qs, { label = '', replayMastered = false } = {}) => {
+      if (!qs || !qs.length) return;
+      const prof = document.getElementById('flt-profile')?.value || 'learning';
+      const estMin = qs.reduce((s, q) => s + calibratedParSec(q, prof) / 60, 0);
+      window.StudyRunner.startRun({
+        courseMeta: cMeta,
+        bank,
+        questionIds: qs.map((q) => q.id),
+        mode: 'practice',
+        examTitle: label || '',
+        durationMinutes: Math.max(10, Math.round(estMin)),
+        profile: prof,
+        replayMastered: Boolean(replayMastered),
         returnTo: captureCourseReturnState(),
       });
     };
@@ -7972,13 +8040,86 @@ window.StudyApp = (() => {
       const syncUrl = !(opts && opts.syncUrl === false);
       const matches = getMatching();
       const { list, estMin } = buildRunIds(matches);
-      document.getElementById('flt-summary-lbl').textContent = `${list.length} in run (of ${matches.length} matching) · ~${Math.round(estMin)}m Al Par`;
+      const sVal = document.getElementById('flt-status')?.value || 'unfinished';
+      const tVal = document.getElementById('flt-topic')?.value || 'all';
+      const sortVal = document.getElementById('flt-sort')?.value || defaultSort;
+      const isReplayTab = sVal === 'done' || (list.length > 0 && list.every((q) => getProgressRecord(q.id)?.status === 'done'));
+
+      // Overall Exam Priority / Topic progress context for the predictable Up Next bar
+      const allAvail = (bank.questions || []).filter((q) => q.available !== false);
+      const prioAll = allAvail.filter((q) => examRelevanceBand(q, bank) === 0);
+      const prioDone = prioAll.filter((q) => getProgressRecord(q.id)?.status === 'done').length;
+      const topicMetaSel = tVal !== 'all' ? topicMetaById.get(String(tVal)) : null;
+
+      const nextTitleEl = document.getElementById('exp-next-up-title');
+      if (nextTitleEl) {
+        if (sVal === 'done') {
+          nextTitleEl.textContent = `Replay Completed · Mastery mode (keeps ✓ Done)`;
+        } else if (sVal === 'solo_retry' || sVal === 'revisit') {
+          nextTitleEl.textContent = `Revisit queue · ${matches.length} to retry closed-book`;
+        } else if (topicMetaSel) {
+          const tAll = allAvail.filter((q) => String(q.topicId) === String(tVal));
+          const tDone = tAll.filter((q) => getProgressRecord(q.id)?.status === 'done').length;
+          nextTitleEl.textContent = `${topicMetaSel.shortLabel} · ${tDone}/${tAll.length} done`;
+        } else if (sortVal === 'exam_relevance' && prioAll.length) {
+          nextTitleEl.textContent = prioDone >= prioAll.length
+            ? `★ Exam Priority cleared (${prioDone}/${prioAll.length}) · Next best practice`
+            : `★ Exam Priority · ${prioDone}/${prioAll.length} done`;
+        } else {
+          const totalDone = allAvail.filter((q) => getProgressRecord(q.id)?.status === 'done').length;
+          nextTitleEl.textContent = `Course progress · ${totalDone}/${allAvail.length} done`;
+        }
+      }
+
+      const summaryEl = document.getElementById('flt-summary-lbl');
+      if (summaryEl) {
+        summaryEl.textContent = matches.length
+          ? `${list.length} queued of ${matches.length} · ~${Math.max(1, Math.round(estMin))}m`
+          : '0 matching exercises';
+      }
+
+      const previewEl = document.getElementById('exp-next-up-preview');
+      if (previewEl) {
+        if (list.length) {
+          const shownPrev = list.slice(0, 4).map((q, i) => {
+            const shortName = trimLabelWords(q.localId || q.title || `Q${i + 1}`, 22);
+            return `<button type="button" class="exp-next-chip" data-solo-qid="${esc(q.id)}" title="${esc(q.title)}"><span class="exp-next-num">${i + 1}</span>${esc(shortName)}</button>`;
+          }).join('');
+          const moreCnt = list.length > 4 ? `<span class="exp-next-more">+${list.length - 4} more</span>` : '';
+          previewEl.innerHTML = `${shownPrev}${moreCnt}`;
+          previewEl.querySelectorAll('[data-solo-qid]').forEach((b) => {
+            b.addEventListener('click', () => launchSoloExercise(b.dataset.soloQid));
+          });
+        } else {
+          previewEl.innerHTML = `<span class="muted" style="font-size:12.5px">${
+            sVal === 'done'
+              ? 'Complete exercises in To Do to unlock Mastery Replay here.'
+              : sVal === 'solo_retry'
+              ? 'Nothing flagged for revisit — great work.'
+              : 'No exercises match these filters.'
+          }</span>`;
+        }
+      }
+
+      const startBtn = document.getElementById('btn-start-filtered');
+      if (startBtn) {
+        startBtn.disabled = !list.length;
+        const minsTxt = list.length ? ` · ~${Math.max(1, Math.round(estMin))}m` : '';
+        if (!list.length) {
+          startBtn.textContent = 'No Exercises Queued';
+        } else if (isReplayTab) {
+          startBtn.textContent = `Replay Next ${list.length} ★${minsTxt} →`;
+        } else {
+          startBtn.textContent = `Play Next ${list.length}${minsTxt} →`;
+        }
+      }
       if (syncUrl) syncCourseFilterUrl();
 
       const tbody = document.getElementById('exp-table-body');
       const renderRowHtml = (q) => {
         const rec = getProgressRecord(q.id);
         const st = rec?.status || 'not_started';
+        const isDone = st === 'done';
         const lp = clockSec(calibratedParSec(q, 'learning'));
         const ep = clockSec(calibratedParSec(q, 'exam'));
         const pb = rec?.pbEffectiveSec ? `${clockSec(rec.pbEffectiveSec)}${rec.beatAiCount ? ' · Par' : ''}` : '—';
@@ -7996,6 +8137,10 @@ window.StudyApp = (() => {
         const priorityPill = relScore >= 88
           ? `<span class="exam-priority-pill" title="High exam relevance: official BI exam, tutoring, lecture slide, or assignment task">★ Exam Priority</span>`
           : '';
+        const starsTxt = isDone ? masteryStarsLabel(rec) : '';
+        const masteryPill = starsTxt
+          ? `<span class="exp-mastery-pill" title="Completed ${getClearCount(rec)}× — replaying keeps your ✓ Done status and levels up your stars">✓ ${esc(starsTxt)}</span>`
+          : '';
         const aiPill = rec?.aiAssisted
           ? `<span class="ai-assisted-pill" title="Solved with AI help — retry closed-book to clear">AI-Assisted</span>`
           : '';
@@ -8003,11 +8148,12 @@ window.StudyApp = (() => {
         const conceptSub = conceptSubtitleFor(q, tMeta);
         const topicShort = tMeta?.shortLabel || `T${q.topicId}`;
         const topicFull = tMeta?.fullTitle || `Topic ${q.topicId}`;
-        return `<tr class="exp-task-row" data-launch-qid="${esc(q.id)}">
+        const actLabel = isDone ? 'Replay →' : 'Open →';
+        return `<tr class="exp-task-row${isDone ? ' is-done-row' : ''}" data-launch-qid="${esc(q.id)}">
           <td class="exp-col-q">
             <button type="button" class="exp-row-title-btn" data-solo-qid="${esc(q.id)}">${esc(q.title)}</button>
             ${conceptSub ? `<div class="exp-row-concept">${esc(conceptSub)}</div>` : ''}
-            <div class="exp-row-meta">${priorityPill}${aiPill}${provPill}<small class="muted">${esc(q.localId || q.id)}</small></div>
+            <div class="exp-row-meta">${masteryPill}${priorityPill}${aiPill}${provPill}<small class="muted">${esc(q.localId || q.id)}</small></div>
           </td>
           <td class="exp-col-topic"><button type="button" class="badge exp-topic-pill" data-pick-topic="${esc(q.topicId)}" title="Filter to ${esc(topicFull)}">${esc(topicShort)}</button></td>
           <td class="exp-col-diff">${diffBadge}</td>
@@ -8022,12 +8168,18 @@ window.StudyApp = (() => {
               <button type="button" class="st-btn ${st === 'revisit' ? 'active-revisit' : ''}" data-row-qid="${esc(q.id)}" data-row-st="revisit" title="Revisit">⚑</button>
             </div>
           </td>
-          <td class="exp-col-act"><button type="button" class="ghost-btn exp-open-btn" data-solo-qid="${esc(q.id)}" title="Open exercise">Open →</button></td>
+          <td class="exp-col-act"><button type="button" class="ghost-btn exp-open-btn${isDone ? ' exp-replay-btn' : ''}" data-solo-qid="${esc(q.id)}" title="${isDone ? 'Replay fresh without losing ✓ Done progress' : 'Open exercise'}">${actLabel}</button></td>
         </tr>`;
       };
 
       const visibleMatches = matches.slice(0, 500);
-      if (groupByChapter && document.getElementById('flt-topic')?.value === 'all') {
+      if (!visibleMatches.length) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:28px 14px" class="muted">
+          ${sVal === 'unfinished' && prioAll.length && prioDone === allAvail.length
+            ? 'All exercises in this course are completed! Switch to <strong>Completed · Replay</strong> to level up your Mastery stars.'
+            : 'No exercises match the current filters.'}
+        </td></tr>`;
+      } else if (groupByChapter && document.getElementById('flt-topic')?.value === 'all') {
         const byChapter = new Map();
         for (const q of visibleMatches) {
           const tid = String(q.topicId ?? 'other');
@@ -8041,23 +8193,65 @@ window.StudyApp = (() => {
         });
         tbody.innerHTML = orderedGroups.map(([tid, qs]) => {
           const tMeta = topicMetaById.get(tid);
-          const doneCnt = qs.filter((q) => (getProgressRecord(q.id)?.status || '') === 'done').length;
+          const allInTopic = allAvail.filter((q) => String(q.topicId ?? 'other') === tid);
+          const topicDoneTotal = allInTopic.filter((q) => (getProgressRecord(q.id)?.status || '') === 'done').length;
+          const pct = allInTopic.length ? Math.round((topicDoneTotal / allInTopic.length) * 100) : 0;
           const headTitle = tMeta?.fullTitle || `Topic ${tid}`;
+          const topicAllDone = allInTopic.length > 0 && topicDoneTotal >= allInTopic.length;
+          const playLabel = topicAllDone || sVal === 'done'
+            ? `Replay ${esc(unitCapitalized)} ★`
+            : `Play ${esc(unitCapitalized)} (${qs.length}) →`;
           return `<tr class="exp-chapter-group-row">
             <td colspan="8">
               <div class="exp-chapter-group-head">
-                <strong>${esc(headTitle)}</strong>
+                <div class="exp-chapter-title-wrap">
+                  <strong>${esc(headTitle)}</strong>
+                  <span class="exp-level-bar-wrap" title="${topicDoneTotal} of ${allInTopic.length} completed (${pct}%)">
+                    <span class="exp-level-bar"><span class="exp-level-fill" style="width:${pct}%"></span></span>
+                    <small class="muted">${topicDoneTotal}/${allInTopic.length}${topicAllDone ? ' ★' : ''}</small>
+                  </span>
+                </div>
                 <span class="exp-chapter-group-right">
-                  <span class="muted">${qs.length} exercise${qs.length === 1 ? '' : 's'}${doneCnt ? ` · ${doneCnt} done` : ''}</span>
-                  <button type="button" class="mini-tool-btn" data-pick-topic="${esc(tid)}">Focus ${esc(unitSingular)} →</button>
+                  <button type="button" class="mini-tool-btn exp-play-topic-btn" data-play-topic="${esc(tid)}">${playLabel}</button>
+                  <button type="button" class="mini-tool-btn" data-pick-topic="${esc(tid)}">Filter</button>
                 </span>
               </div>
             </td>
           </tr>${qs.map(renderRowHtml).join('')}`;
         }).join('');
       } else {
-        tbody.innerHTML = visibleMatches.map(renderRowHtml).join('');
+        const showTierDivider = sortVal === 'exam_relevance' && !colSort.col && sVal !== 'done';
+        let insertedNextBestDivider = false;
+        const rowsHtml = [];
+        const hasAnyBand0 = showTierDivider && visibleMatches.some((q) => examRelevanceBand(q, bank) === 0);
+        if (showTierDivider && !hasAnyBand0 && prioAll.length > 0 && prioDone >= prioAll.length) {
+          rowsHtml.push(`<tr class="exp-tier-divider-row is-cleared"><td colspan="8">★ All ${prioAll.length} Exam Priority tasks completed — continuing smoothly with next-best practice exercises.</td></tr>`);
+          insertedNextBestDivider = true;
+        }
+        for (const q of visibleMatches) {
+          const band = examRelevanceBand(q, bank);
+          if (showTierDivider && hasAnyBand0 && !insertedNextBestDivider && band >= 1) {
+            insertedNextBestDivider = true;
+            rowsHtml.push(`<tr class="exp-tier-divider-row"><td colspan="8">Next best practice · Core &amp; extra exercises (great after Exam Priority)</td></tr>`);
+          }
+          rowsHtml.push(renderRowHtml(q));
+        }
+        tbody.innerHTML = rowsHtml.join('');
       }
+
+      tbody.querySelectorAll('[data-play-topic]').forEach((btn) => {
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const tid = String(btn.dataset.playTopic || '');
+          const topicQs = visibleMatches.filter((q) => String(q.topicId ?? 'other') === tid);
+          const tMeta = topicMetaById.get(tid);
+          const replayAll = topicQs.length > 0 && topicQs.every((q) => getProgressRecord(q.id)?.status === 'done');
+          launchDeterministicBatch(topicQs, {
+            label: `${cMeta.shortTitle || cMeta.code} · ${tMeta?.shortLabel || `Topic ${tid}`}`,
+            replayMastered: replayAll,
+          });
+        });
+      });
 
       tbody.querySelectorAll('[data-pick-topic]').forEach((btn) => {
         btn.addEventListener('click', (ev) => {
@@ -8117,7 +8311,65 @@ window.StudyApp = (() => {
       });
     });
 
-    // Composable Source + DLPFC + Real BI Tasks Only filter chips
+    // Collapsible Community Synced Courses shelf inside Course View (openly shared across universities, zero clutter)
+    const commToggleBtn = document.getElementById('btn-toggle-comm-courses');
+    const commShelf = document.getElementById('course-view-community-shelf');
+    if (commToggleBtn && commShelf) {
+      let commShelfLoaded = false;
+      commToggleBtn.addEventListener('click', async () => {
+        const opening = commShelf.hidden;
+        commShelf.hidden = !opening;
+        commToggleBtn.classList.toggle('active', opening);
+        commToggleBtn.setAttribute('aria-expanded', String(opening));
+        if (opening && !commShelfLoaded) {
+          commShelfLoaded = true;
+          commShelf.innerHTML = '<p class="muted" style="padding:12px 2px;font-size:13px">Loading community synced courses…</p>';
+          await renderCourseDirectory(commShelf, { compact: true });
+        }
+      });
+      // Populate live count badge softly in background
+      window.StudyCommunity?.approvedCourses?.().then((items) => {
+        const b = document.getElementById('comm-courses-count-badge');
+        if (!b || !Array.isArray(items)) return;
+        const currentCodes = new Set(boot.catalog.map((c) => (c.code || '').toUpperCase().replace(/[\s-]+/g, '')));
+        const uniq = new Set();
+        for (const c of items) {
+          const nc = (c.code || '').toUpperCase().replace(/[\s-]+/g, '');
+          if (nc && currentCodes.has(nc)) continue;
+          const t = String(c.title || '').trim();
+          if (/^(?:bachelor|master|msc|bsc|bba|mba|studieprogram|programrom|studentinformasjon|studieinformasjon|canvas\s*(?:guide|sandbox)|onboarding|bibliotek)\b/i.test(t)) continue;
+          uniq.add(nc ? `${(c.school || '').toLowerCase()}:${nc}` : t.toLowerCase());
+        }
+        if (uniq.size) {
+          b.textContent = String(uniq.size);
+          b.hidden = false;
+        }
+      }).catch(() => {});
+    }
+
+    // Status progression tabs (To Do / Revisit / Completed · Replay / All)
+    root.querySelectorAll('[data-status-tab]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const sEl = document.getElementById('flt-status');
+        if (!sEl) return;
+        sEl.value = tab.dataset.statusTab || 'unfinished';
+        syncFilterChipUi();
+        refreshTable();
+      });
+    });
+
+    // Deterministic run size buttons (5 | 10 | All)
+    root.querySelectorAll('[data-batch-spec]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const bEl = document.getElementById('flt-budget');
+        if (!bEl) return;
+        bEl.value = btn.dataset.batchSpec || 'count:5';
+        syncFilterChipUi();
+        refreshTable();
+      });
+    });
+
+    // Composable Difficulty & Priority filter chips
     document.getElementById('chip-real-only')?.addEventListener('click', () => {
       const oEl = document.getElementById('flt-origin');
       realTasksOnly = !realTasksOnly;
@@ -8387,14 +8639,18 @@ window.StudyApp = (() => {
     document.getElementById('btn-start-filtered').onclick = () => {
       const matches = getMatching();
       const { list, estMin, mode, examStyle, prof } = buildRunIds(matches);
+      if (!list.length) return;
+      const sVal = document.getElementById('flt-status')?.value || 'unfinished';
+      const replayMastered = sVal === 'done' || list.every((q) => getProgressRecord(q.id)?.status === 'done');
       window.StudyRunner.startRun({
         courseMeta: cMeta,
         bank,
         questionIds: list.map((q) => q.id),
         mode,
         examStyle,
-        durationMinutes: Math.max(15, Math.round(estMin)),
+        durationMinutes: Math.max(10, Math.round(estMin)),
         profile: prof,
+        replayMastered,
         returnTo: captureCourseReturnState(),
       });
     };
@@ -10021,7 +10277,7 @@ window.StudyApp = (() => {
         </div>
         <div class="task-table-wrap">
           <table class="task-table sched-task-table">
-            <thead><tr><th>When</th><th>Course</th><th>Topic &amp; Focus</th><th>Focus Tier</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>When</th><th>Course</th><th>Topic &amp; Focus</th><th>Difficulty</th><th>Status</th><th></th></tr></thead>
             <tbody>
               ${
                 activeRows.length
@@ -10765,7 +11021,7 @@ window.StudyApp = (() => {
   let commDirSchoolFilter = 'all';
   let commDirQuery = '';
 
-  async function renderCourseDirectory() {
+  async function renderCourseDirectory(targetRoot = null, opts = {}) {
     try {
       const [items, commSheets, approvedSets] = await Promise.all([
         window.StudyCommunity.approvedCourses(),
@@ -10785,8 +11041,9 @@ window.StudyApp = (() => {
         if (!approvedByCode.has(nc)) approvedByCode.set(nc, []);
         approvedByCode.get(nc).push(s);
       }
-      const root = document.getElementById('community-course-directory');
+      const root = targetRoot || document.getElementById('community-course-directory');
       if (!root) return;
+      const isCompact = Boolean(opts && opts.compact);
       const currentIds = new Set(boot.catalog.map(course => String(course.canvasId || course.courseId?.split('-').pop() || '')));
       const currentCodes = new Set(boot.catalog.map(course => (course.code || '').toUpperCase().replace(/[\s-]+/g, '')));
       const isFillerTitle = (rawTitle, rawCode) => {
@@ -10812,7 +11069,12 @@ window.StudyApp = (() => {
         return true;
       });
       if (!allShown.length) {
-        root.hidden = true;
+        if (isCompact) {
+          root.innerHTML = '<p class="muted" style="padding:10px 2px;font-size:13px">No community courses synced yet — connect Canvas Sync to share a subject.</p>';
+          root.hidden = false;
+        } else {
+          root.hidden = true;
+        }
         return;
       }
 
@@ -10853,10 +11115,10 @@ window.StudyApp = (() => {
       root.innerHTML = `
         <div class="row-between" style="flex-wrap:wrap;gap:10px;margin-bottom:10px">
           <div>
-            <h2 style="margin:0">Community synced courses</h2>
-            <p class="muted" style="margin:2px 0 0;font-size:13px">Shared by students across universities via Canvas Sync — generate an exam Study Set or ask Adamlite on any syllabus.</p>
+            <${isCompact ? 'h3' : 'h2'} style="margin:0;${isCompact ? 'font-size:15.5px' : ''}">Community synced courses (${allShown.length})</${isCompact ? 'h3' : 'h2'}>
+            <p class="muted" style="margin:2px 0 0;font-size:13px">Openly shared course syllabi, reference sheets &amp; practice sets across universities — zero personal files shared.</p>
           </div>
-          <input type="search" id="comm-dir-search" class="comm-dir-search" placeholder="Filter courses or modules…" value="${esc(commDirQuery)}" aria-label="Filter community courses">
+          <input type="search" class="comm-dir-search" data-comm-search placeholder="Filter courses or modules…" value="${esc(commDirQuery)}" aria-label="Filter community courses">
         </div>
         ${schoolPillsHtml}
         <div class="courses-grid"></div>
@@ -10919,10 +11181,10 @@ window.StudyApp = (() => {
       root.querySelectorAll('[data-comm-school]').forEach((btn) => {
         btn.addEventListener('click', () => {
           commDirSchoolFilter = btn.dataset.commSchool || 'all';
-          renderCourseDirectory();
+          renderCourseDirectory(targetRoot, opts);
         });
       });
-      const searchEl = root.querySelector('#comm-dir-search');
+      const searchEl = root.querySelector('[data-comm-search]');
       if (searchEl) {
         let dirTimer = null;
         searchEl.addEventListener('input', () => {
@@ -10930,8 +11192,8 @@ window.StudyApp = (() => {
           clearTimeout(dirTimer);
           dirTimer = setTimeout(() => {
             const selPos = searchEl.selectionStart;
-            renderCourseDirectory().then(() => {
-              const nextInp = document.getElementById('comm-dir-search');
+            renderCourseDirectory(targetRoot, opts).then(() => {
+              const nextInp = root.querySelector('[data-comm-search]');
               if (nextInp) {
                 nextInp.focus({ preventScroll: true });
                 try { nextInp.setSelectionRange(selPos, selPos); } catch {}
@@ -11011,7 +11273,10 @@ window.StudyApp = (() => {
     for (const qid of questionIds) {
       const rec = (records[qid] = records[qid] || {});
       rec.status = status;
-      if (status === 'done') rec.aiAssisted = false;
+      if (status === 'done') {
+        rec.aiAssisted = false;
+        rec.clearCount = Math.max(1, Number(rec.clearCount || 0));
+      }
       if (isStaticWeb) rec.updatedAt = updatedAt;
       if (resetWork) {
         const pending = pendingDrafts.get(qid);
@@ -11167,15 +11432,21 @@ window.StudyApp = (() => {
       if (Array.isArray(payload.draftImages) && payload.draftImages.length) {
         rec.savedDraftImages = payload.draftImages.slice(0, 8);
       }
+      const wasDone = rec.status === 'done';
+      const keepDone = wasDone && Boolean(payload.freshExamSit || payload.replayMastered);
       if (aiAssisted) {
-        rec.status = payload.explicitStatus || (payload.freshExamSit && rec.status === 'done' ? 'done' : 'revisit');
+        rec.status = payload.explicitStatus || (keepDone ? 'done' : 'revisit');
         rec.aiAssisted = true;
         rec.lastAiAssistedAt = timestamp;
         rec.aiAssistedCount = (rec.aiAssistedCount || 0) + 1;
       } else {
-        const computedStatus = qAcc >= 0.75 ? 'done' : (payload.freshExamSit && rec.status === 'done' ? 'done' : 'revisit');
+        const computedStatus = qAcc >= 0.75 ? 'done' : (keepDone ? 'done' : 'revisit');
         rec.status = payload.explicitStatus || computedStatus;
-        if (!assisted && qAcc >= 0.75) rec.aiAssisted = false;
+        if (qAcc >= 0.75) {
+          const prevClears = Math.max(Number(rec.clearCount || 0), wasDone ? 1 : 0);
+          rec.clearCount = prevClears + 1;
+          if (!assisted) rec.aiAssisted = false;
+        }
       }
       delete rec.draftActiveSec;
       if (payload.dlpfcTier) rec.dlpfcTier = Number(payload.dlpfcTier);

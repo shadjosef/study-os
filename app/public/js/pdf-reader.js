@@ -304,18 +304,18 @@ window.StudyPdf = (() => {
         }
       }
     }
-    const extent = (counts, divisor) => {
-      const peak = Math.max(...counts);
-      const minimum = Math.max(3, Math.ceil(peak / divisor));
+    const extent = (counts) => {
+      // Any column/row with >= 2 dark pixels is real text/diagram ink; avoids tall graph axes clipping nearby text lines
+      const minimum = 2;
       return [counts.findIndex((n) => n >= minimum), counts.findLastIndex((n) => n >= minimum)];
     };
-    const [left, right] = extent(columnInk, 28);
-    const [top, bottom] = extent(rowInk, 42);
+    const [left, right] = extent(columnInk);
+    const [top, bottom] = extent(rowInk);
     const axis = (first, last, limit, padRatio) => first < 0 ? [0, limit] :
       [Math.max(0, Math.floor(first / sampling) - limit * padRatio),
         Math.min(limit, Math.ceil((last + 1) / sampling) + limit * padRatio)];
-    const [x0, x1] = axis(left, right, width, 0.011);
-    const [y0, y1] = axis(top, bottom, height, 0.014);
+    const [x0, x1] = axis(left, right, width, 0.024);
+    const [y0, y1] = axis(top, bottom, height, 0.018);
     const bounds = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
     geometry.set(surface, bounds);
     return bounds;

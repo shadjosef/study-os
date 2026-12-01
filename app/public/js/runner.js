@@ -1208,7 +1208,7 @@ window.StudyRunner = (() => {
     if (!activeRun.items[qid]) {
       const q = activeRun.questionsById[qid];
       const rec = window.StudyApp.getProgressRecord(qid) || {};
-      const canRestoreWork = !activeRun.freshExamSit;
+      const canRestoreWork = !activeRun.freshExamSit && !activeRun.replayMastered;
       const savedWork = canRestoreWork ? (window.StudyApp.getLatestSavedWork?.(qid) || {}) : {};
       const resumeStructured = canRestoreWork && (
         activeRun.mode === 'exam'
@@ -1357,6 +1357,7 @@ window.StudyRunner = (() => {
       examTitle: activeRun.examTitle || '',
       examBudgetSec: activeRun.examBudgetSec ?? null,
       freshExamSit: Boolean(activeRun.freshExamSit),
+      replayMastered: Boolean(activeRun.replayMastered),
       paperSubmitted: Boolean(activeRun.paperSubmitted),
       paperScoreSummary: activeRun.paperScoreSummary || null,
       examResultRecorded: Boolean(activeRun.examResultRecorded),
@@ -1482,6 +1483,7 @@ window.StudyRunner = (() => {
       examTitle: saved.examTitle || '',
       examBudgetSec: saved.examBudgetSec != null ? Number(saved.examBudgetSec) : null,
       freshExamSit: Boolean(saved.freshExamSit),
+      replayMastered: Boolean(saved.replayMastered),
       paperSubmitted: Boolean(saved.paperSubmitted),
       paperScoreSummary: saved.paperScoreSummary || null,
       examResultRecorded: Boolean(saved.examResultRecorded),
@@ -1846,6 +1848,7 @@ window.StudyRunner = (() => {
       examTitle: config.examTitle || '',
       examBudgetSec,
       freshExamSit: Boolean(config.freshExamSit ?? (isExam && examStyle === 'blind')),
+      replayMastered: Boolean(config.replayMastered),
       paperSubmitted: false,
       paperScoreSummary: null,
       examResultRecorded: false,
@@ -3910,9 +3913,13 @@ window.StudyRunner = (() => {
     const examPriorityChipHtml = (provInfo?.category === 'past_exam' || provInfo?.category === 'tutoring')
       ? '<span class="runner-priority-pill" title="High exam priority official material">★ Exam Priority</span>'
       : '';
+    const replayChipHtml = activeRun.replayMastered
+      ? `<span class="runner-replay-pill" title="Replay mode — your ✓ Done progress is kept and mastery stars level up on clear">Replay · ✓ Kept</span>`
+      : '';
     const statusBarHtml = `
       <div class="runner-card-meta-bar">
         <div class="runner-meta-crumb" ${questionCollection ? `title="${esc(examLabel(questionCollection.title))}"` : ''}>
+          ${replayChipHtml}
           ${provChipHtml}
           ${examPriorityChipHtml}
           <span class="runner-topic-label">${esc(questionTopic?.title || 'Topic ' + q.topicId)}</span>
@@ -5998,11 +6005,18 @@ window.StudyRunner = (() => {
 
     document.getElementById('btn-retry-fresh')?.addEventListener('click', async () => {
       pauseCurrentTimer();
+      const wasDone = (window.StudyApp.getProgressRecord(q.id)?.status || '') === 'done';
       delete activeRun.items[q.id];
       delete activeRun.completedAttempts[q.id];
-      await window.StudyApp.setQuestionStatus([q.id], 'in_progress', true);
-      enterQuestion(activeRun.index);
-      toast('Attempt reset — fresh timer started.');
+      if (wasDone) {
+        activeRun.replayMastered = true;
+        enterQuestion(activeRun.index);
+        toast('Fresh replay started — your ✓ Done progress is kept!');
+      } else {
+        await window.StudyApp.setQuestionStatus([q.id], 'in_progress', true);
+        enterQuestion(activeRun.index);
+        toast('Attempt reset — fresh timer started.');
+      }
     });
 
     // Prev / Next / Submit Paper / End / Reference
@@ -6099,6 +6113,7 @@ window.StudyRunner = (() => {
       dlpfcTier,
       profile: run.profile,
       freshExamSit: Boolean(run.freshExamSit),
+      replayMastered: Boolean(run.replayMastered),
       activeSec: Math.max(1, itemActiveSec(st)),
       aiParSec: st.targetSec,
       hintsUsed: st.hintsUsed,

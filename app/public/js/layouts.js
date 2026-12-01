@@ -3,8 +3,8 @@
 window.StudyLayout = (() => {
   const { esc, workClock } = window.StudyUI;
   const key = 'study-os-layout-v2';
-  const standard = { title: 'Focus Tiers (Default)', dlpfc: true, budget: true, performance: true, screen: true };
-  const simple = { title: 'Simple Labels (Easy/Med/Hard)', dlpfc: false, budget: false, performance: true, screen: true };
+  const standard = { title: 'Difficulty (Default)', dlpfc: false, budget: true, performance: true, screen: true };
+  const focusTiers = { title: 'Focus Tiers (Deep/Applied/Light)', dlpfc: true, budget: true, performance: true, screen: true };
   const fields = ['dlpfc', 'budget', 'performance', 'screen'];
   const dialog = document.getElementById('layout-dialog');
   const form = document.getElementById('layout-form');
@@ -17,11 +17,18 @@ window.StudyLayout = (() => {
 
   function clean(preset) {
     let title = typeof preset?.title === 'string' ? preset.title.trim() : '';
-    if (title === 'DLPFC Focus (Default)') title = standard.title;
-    if (!title || title.length > 48 || fields.some((field) => typeof preset[field] !== 'boolean')) {
+    let dlpfcVal = preset?.dlpfc;
+    if (title === 'DLPFC Focus (Default)' || title === 'Focus Tiers (Default)') {
+      title = standard.title;
+      dlpfcVal = false;
+    } else if (title === 'Simple Labels (Easy/Med/Hard)') {
+      title = standard.title;
+      dlpfcVal = false;
+    }
+    if (!title || title.length > 48 || fields.some((field) => typeof (field === 'dlpfc' ? dlpfcVal : preset?.[field]) !== 'boolean')) {
       throw new Error('Enter a valid layout preset.');
     }
-    return { title, ...Object.fromEntries(fields.map((field) => [field, preset[field]])) };
+    return { title, ...Object.fromEntries(fields.map((field) => [field, field === 'dlpfc' ? dlpfcVal : preset[field]])) };
   }
 
   try {
@@ -45,7 +52,7 @@ window.StudyLayout = (() => {
   }
 
   function presets() {
-    return [standard, simple, ...saved];
+    return [standard, focusTiers, ...saved];
   }
 
   function edit(preset) {
@@ -85,7 +92,7 @@ window.StudyLayout = (() => {
   }
 
   function label(tier) {
-    return (active.dlpfc ? ['Light Review', 'Applied', 'Deep Focus'] : ['Easy', 'Medium', 'Hard'])[tier - 1] || (active.dlpfc ? 'Applied' : 'Medium');
+    return (active.dlpfc ? ['Light Review', 'Applied', 'Deep Focus'] : ['Low', 'Med', 'High'])[tier - 1] || (active.dlpfc ? 'Applied' : 'Med');
   }
 
   function isDlpfc() {
@@ -98,7 +105,7 @@ window.StudyLayout = (() => {
     if (!onBreak()) return close();
     try {
       const preset = fromForm();
-      const builtIn = [standard, simple].find((option) => option.title === preset.title);
+      const builtIn = [standard, focusTiers].find((option) => option.title === preset.title);
       if (builtIn && fields.some((field) => preset[field] !== builtIn[field])) {
         throw new Error('Give your customized preset a new name.');
       }
