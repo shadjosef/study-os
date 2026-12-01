@@ -125,15 +125,39 @@ function mergeTopics(existingJson, incomingList) {
   return cleanTopics([...existing, ...incomingList]);
 }
 
+const PROGRAM_SHELL_RE = /^(?:bachelor|master|msc|bsc|bba|mba|phd|executive|studieprogram|programrom|studentinformasjon|studieinformasjon|fagside|canvas\s*(?:guide|sandbox|intro|hjelp)|onboarding|bibliotek|library|student\s*(?:portal|union|guide|handbook)|velkommen\s+til|welcome\s+to|sandbox|test\s*course|informasjonsside)\b/i;
+const FILLER_TITLE_RE = /\b(?:bachelor\s+(?:in|i)\b|master\s+(?:in|i)\b|degree\s+programme|studieprogram|programrom|student\s+information|canvas\s+sandbox|studentforening|fadderuke|karriereservice|career\s+services)\b/i;
+
+export function isNonCourseShell(code, name) {
+  const cleanCode = String(code || '').trim();
+  const cleanName = String(name || '').trim();
+  if (!cleanName) return true;
+  if (PROGRAM_SHELL_RE.test(cleanName)) return true;
+  if (!cleanCode && FILLER_TITLE_RE.test(cleanName)) return true;
+  return false;
+}
+
+export function cleanDisplayCourseTitle(rawTitle, code = '') {
+  let t = cleanText(rawTitle, 160);
+  // Strip redundant Canvas semester/section prefixes like "BE-111-1 26H " or campus suffix "- Oslo 2"
+  t = t.replace(/^[A-Za-zÆØÅæøå]{2,6}[-_\s]?\d{2,6}(?:-\d+)?\s+(?:\d{2}[HVhv]\s+)?/i, '');
+  t = t.replace(/\s*[-–]\s*(?:Oslo|Bergen|Trondheim|Stavanger|Nettstudier|Campus\s+\w+)(?:\s+\d+)?\s*$/i, '');
+  t = t.trim();
+  return t.length >= 3 ? t : cleanText(rawTitle, 160);
+}
+
 export function courseMetadata(item) {
   if (!item || !numericId.test(String(item.id || ''))) return null;
-  const name = cleanText(item.name || item.title, 160);
-  if (!name) return null;
-  const code = normalizeCourseCode(item.code || '', name);
+  const rawName = cleanText(item.name || item.title, 160);
+  if (!rawName) return null;
+  const code = normalizeCourseCode(item.code || '', rawName);
+  const name = cleanDisplayCourseTitle(rawName, code);
   return {
     id: String(item.id),
     name,
+    rawName,
     code,
+    isFiller: isNonCourseShell(code, rawName),
     topics: cleanTopics(item.topics || item.modules || []),
   };
 }
@@ -544,7 +568,9 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
     const deduped = new Map();
     for (const item of data.courses) {
       const parsed = source === 'ed' ? edCourseMetadata(item) : courseMetadata(item);
-      if (!parsed) continue;
+      if (!parsed || parsed.isFiller) continue;
+      // Require an actual course code for community directory sharing so random non-course shells never pollute the catalog
+      if (source === 'canvas' && !parsed.code) continue;
       const key = source === 'ed'
         ? (parsed.code || `ED-${parsed.id}`)
         : slug === 'BI'
@@ -588,7 +614,7 @@ export async function handleCourses({ path, request, db, data, me, isAdmin, now,
     const seen = new Map();
     for (const item of data.courses) {
       const course = courseMetadata(item);
-      if (!course) continue;
+      if (!course || course.isFiller || !course.code) continue;
       const key = slug === 'BI'
         ? (course.code || 'BI-' + course.id)
         : course.code ? `${slug}-${course.code}` : `${slug}-${course.id}`;

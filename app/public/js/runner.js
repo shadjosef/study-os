@@ -2659,7 +2659,7 @@ window.StudyRunner = (() => {
 
     const totalPts = fields.reduce((s, f) => s + Number(f.points ?? 1), 0);
     const grade = st.revealed && st.wfGrade ? st.wfGrade : null;
-    const canLiveCheck = activeRun?.mode === 'practice' && !isBlindUnfinished && !st.revealed;
+    const canLiveCheck = !isBlindUnfinished && !st.revealed;
     const liveMap = st.wfLiveChecks || {};
     const verifiedCount = canLiveCheck
       ? fields.reduce((n, f) => n + (liveMap[f.id]?.status === 'pass' ? 1 : 0), 0)
@@ -3023,6 +3023,14 @@ window.StudyRunner = (() => {
     return summary;
   }
 
+  function switchActiveExamToGuided() {
+    if (!activeRun || activeRun.examStyle !== 'blind' || activeRun.paperSubmitted) return;
+    activeRun.examStyle = 'guided';
+    persistActiveRun(true);
+    toast('Switched to Guided Exam — check answers & solutions as you go.');
+    renderRunner();
+  }
+
   function renderRunnerNotice(isBlindUnfinished) {
     const notice = document.getElementById('runner-notice');
     const score = activeRun.paperScoreSummary;
@@ -3045,7 +3053,8 @@ window.StudyRunner = (() => {
           : '',
         breaksCount > 0 ? `☕ ${breaksCount} break${breaksCount === 1 ? '' : 's'}` : '',
       ].filter(Boolean);
-      notice.textContent = bits.join(' · ');
+      notice.innerHTML = `<span>${esc(bits.join(' · '))}</span><button type="button" class="mini-tool-btn" id="btn-notice-switch-guided" title="Switch this run to Guided Exam so you can check answers &amp; solutions right away without losing entered work">Show answers (Guided)</button>`;
+      document.getElementById('btn-notice-switch-guided')?.addEventListener('click', switchActiveExamToGuided);
     } else if (score && score.totalPts > 0 && score.gradedCount > 0) {
       const g = score.grade || fallbackGradeFromPct(score.pct);
       const star = g.letter === 'A' ? '★ ' : '';
@@ -3545,7 +3554,7 @@ window.StudyRunner = (() => {
         q.kind === 'calculation'
           ? 'Write your setup equation, intermediate steps, and final numerical result here (or solve on paper and record key numbers)...'
           : 'Write your structured response here before revealing the official guidance...';
-      const canLiveNumCheck = Boolean(q.numericCheck && activeRun.mode === 'practice' && !isBlindUnfinished && !st.revealed);
+      const canLiveNumCheck = Boolean(q.numericCheck && !isBlindUnfinished && !st.revealed);
       const numFieldSpec = q.numericCheck
         ? {
             id: '_numeric_check',
@@ -3833,7 +3842,7 @@ window.StudyRunner = (() => {
     const finalAnswers = !isBlindUnfinished && !st.revealed ? extractFinalAnswers(q) : [];
     const wfAutoCheckOn = isWfAutoCheckEnabled(uiPrefs);
     const wfAutoCheckToggleHtml =
-      !isBlindUnfinished && activeRun.mode === 'practice' && (hasWf || Boolean(q.numericCheck))
+      !isBlindUnfinished && (hasWf || Boolean(q.numericCheck))
         ? `<button type="button" class="runner-menu-item ${wfAutoCheckOn ? 'active' : ''}" id="btn-toggle-wf-auto-check" title="Automatically verify numeric boxes ~2s after typing or on Tab (no answer spoilers)">
              <span>Auto-Check Boxes</span>
              <small>${wfAutoCheckOn ? 'ON' : 'Off'}</small>
@@ -3860,6 +3869,7 @@ window.StudyRunner = (() => {
       ? `<div class="runner-tools-menu">
            <button type="button" class="st-btn runner-more-btn" id="btn-runner-tools" popovertarget="runner-tools-popover" title="Question tools" aria-label="More question tools">•••</button>
            <div class="runner-tools-popover" id="runner-tools-popover" popover="auto">
+             <button type="button" class="runner-menu-item" id="btn-switch-exam-guided"><span>Switch to Guided (Show Answers)</span></button>
              <button type="button" class="runner-menu-item" id="btn-share-run-item"><span>Share / Study together</span></button>
              <button type="button" class="runner-menu-item" id="btn-copy-for-ai"><span>Copy for Adamlite</span></button>
            </div>
@@ -4709,7 +4719,7 @@ window.StudyRunner = (() => {
       });
     });
 
-    const canWfLiveCheck = activeRun.mode === 'practice' && !isBlindUnfinished && !st.revealed && Array.isArray(q.wiseflowFields) && q.wiseflowFields.length > 0;
+    const canWfLiveCheck = !isBlindUnfinished && !st.revealed && Array.isArray(q.wiseflowFields) && q.wiseflowFields.length > 0;
     const wfFieldsById = new Map((q.wiseflowFields || []).map((f) => [String(f.id), f]));
 
     const updateWfRowInPlace = (fid) => {
@@ -5371,7 +5381,7 @@ window.StudyRunner = (() => {
     document.querySelector('[data-num-dot-btn]')?.addEventListener('click', () => insertDotOnInput(numEl));
 
     if (numEl) {
-      const canLiveNum = Boolean(q.numericCheck && activeRun.mode === 'practice' && !isBlindUnfinished && !st.revealed);
+      const canLiveNum = Boolean(q.numericCheck && !isBlindUnfinished && !st.revealed);
       const numSpec = q.numericCheck
         ? {
             id: '_numeric_check',
@@ -5967,6 +5977,11 @@ window.StudyRunner = (() => {
         toast(`Marked ${newSt.replace('_', ' ')}`);
         renderRunner();
       });
+    });
+
+    document.getElementById('btn-switch-exam-guided')?.addEventListener('click', () => {
+      try { document.getElementById('runner-tools-popover')?.hidePopover?.(); } catch {}
+      switchActiveExamToGuided();
     });
 
     document.getElementById('btn-retry-fresh')?.addEventListener('click', async () => {

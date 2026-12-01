@@ -751,24 +751,12 @@ window.StudyCommunity = (() => {
       </label>`;
   }
 
-  function signupConsentHtml({ showEmailField = false } = {}) {
+  function signupConsentHtml() {
     return `
       <label class="check-row" style="font-size:12.5px;align-items:flex-start">
         <input name="tosAccepted" type="checkbox" required style="margin-top:2px">
         <span>I agree to the <a href="./terms.html" target="_blank" rel="noopener">Terms</a> and <a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span>
-      </label>
-      <label class="check-row" style="font-size:12.5px;align-items:flex-start">
-        <input name="newsletterOptIn" type="checkbox" style="margin-top:2px">
-        <span>
-          <strong>Monthly updates</strong><br>
-          <small class="muted">New past exams, courses, and monthly AI study recaps. Unsubscribe anytime.</small>
-        </span>
-      </label>
-      ${showEmailField ? `
-        <label class="field-label" data-newsletter-email hidden>Email
-          <input name="contactEmail" type="email" placeholder="you@example.com" autocomplete="email" disabled>
-        </label>
-      ` : ''}`;
+      </label>`;
   }
 
   function loadGoogleGsi() {
@@ -1368,17 +1356,10 @@ window.StudyCommunity = (() => {
             ${schoolFieldHtml(localSchool.school, localSchool.canvasOrigin)}
             ${majorFieldHtml(localMajor)}
             <details class="auth-more-opts">
-              <summary>More options (language, passkey &amp; updates)</summary>
+              <summary>More options (language &amp; passkey)</summary>
               <div class="auth-more-opts-body">
                 ${secondaryLanguageFieldHtml('')}
                 ${passkeyReady ? '<label class="check-row" style="font-size:13px"><input name="withPasskey" type="checkbox"> Set up a Passkey right after signup</label>' : ''}
-                <label class="check-row" style="font-size:13px">
-                  <input name="newsletterOptIn" type="checkbox">
-                  <span><strong>Monthly updates</strong> <small class="muted">— new past exams &amp; recaps</small></span>
-                </label>
-                <label class="field-label" data-newsletter-email hidden>Email
-                  <input name="contactEmail" type="email" placeholder="you@example.com" autocomplete="email" disabled>
-                </label>
               </div>
             </details>
             <button type="submit" class="primary-btn auth-next-btn" id="auth-join-submit">Create free account →</button>
@@ -1404,13 +1385,9 @@ window.StudyCommunity = (() => {
             ${majorFieldHtml(localMajor)}
             <label class="field-label" data-join-invite="google" hidden>Class access code <input name="invite" type="text" disabled autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="Enter your class code" maxlength="120"></label>
             <details class="auth-more-opts">
-              <summary>More options (language &amp; updates)</summary>
+              <summary>More options (language)</summary>
               <div class="auth-more-opts-body">
                 ${secondaryLanguageFieldHtml('')}
-                <label class="check-row" style="font-size:13px">
-                  <input name="newsletterOptIn" type="checkbox">
-                  <span><strong>Monthly updates</strong> <small class="muted">— new past exams &amp; recaps</small></span>
-                </label>
               </div>
             </details>
             <button type="submit" class="primary-btn auth-next-btn">Start studying →</button>
@@ -2395,16 +2372,6 @@ window.StudyCommunity = (() => {
           ${schoolFieldHtml(profile.school || '', profile.canvasOrigin || '')}
           ${majorFieldHtml(profile.major || readLocalMajor())}
           ${secondaryLanguageFieldHtml(profile.secondaryLanguage || '')}
-          <label class="check-row" style="font-size:13px;align-items:flex-start;margin:6px 0">
-            <input name="newsletterOptIn" type="checkbox" ${profile.newsletterOptIn ? 'checked' : ''} style="margin-top:2px">
-            <span>
-              <strong>Monthly updates</strong><br>
-              <small class="muted">New past exams, courses, and monthly AI study recaps.${profile.contactEmailHint ? ` Sent to ${esc(profile.contactEmailHint)}.` : ''}</small>
-            </span>
-          </label>
-          <label class="field-label" data-profile-newsletter-email ${profile.newsletterOptIn && !profile.contactEmailHint ? '' : 'hidden'}>Email for monthly digest
-            <input name="contactEmail" type="email" placeholder="you@example.com" autocomplete="email" ${profile.newsletterOptIn && !profile.contactEmailHint ? '' : 'disabled'}>
-          </label>
           <label class="auth-check-row" style="margin:6px 0">
             <input type="checkbox" name="metricsPublic" ${profile.metricsPublic !== false ? 'checked' : ''}>
             <span>
@@ -2491,11 +2458,8 @@ window.StudyCommunity = (() => {
           major,
           canvasOrigin,
           secondaryLanguage: String(form.elements.secondaryLanguage?.value || ''),
-          newsletterOptIn: Boolean(form.elements.newsletterOptIn?.checked),
           metricsPublic: Boolean(form.elements.metricsPublic?.checked),
         };
-        const rawEmail = String(form.elements.contactEmail?.value || '').trim();
-        if (payload.newsletterOptIn && rawEmail) payload.contactEmail = rawEmail;
         const candidateNick = String(nickInput.value || '').trim();
         if (candidateNick && candidateNick !== profile.nickname) {
           payload.nickname = candidateNick;

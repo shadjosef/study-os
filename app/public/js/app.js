@@ -100,7 +100,13 @@ window.StudyApp = (() => {
   })();
   let selectedRefFile = '';
   let selectedRefSemester = 'all';
-  let selectedExamStyle = 'blind'; // 'blind' (Strict WISEflow Sit) | 'guided' (Instant Section Check)
+  let selectedExamStyle = (() => {
+    try {
+      const saved = localStorage.getItem('study-os-exam-style-v1');
+      if (saved === 'blind' || saved === 'guided') return saved;
+    } catch {}
+    return 'guided'; // Default to Guided · Instant Check for optimal active learning; Blind 3h Sim is 1 click away
+  })();
   let sessionFocusMode = (() => {
     let saved = 'auto';
     try {
@@ -2886,10 +2892,11 @@ window.StudyApp = (() => {
     return `Exam: ${dateLabel} · ${startTime} Oslo${totalHours !== null ? ` (${totalHours}h left)` : ''}`;
   }
 
-  function formatExamCountdown(targetMs, mode = 'card', nowMs = Date.now()) {
+  function formatExamCountdown(targetMs, mode = 'card', nowMs = Date.now(), durationMin = 180) {
     if (!Number.isFinite(targetMs)) return '';
     const diffSec = Math.floor((targetMs - nowMs) / 1000);
-    if (diffSec <= 0) return diffSec > -14400 ? 'Live now' : 'Done';
+    const liveWindowSec = Math.max(3600, Number(durationMin || 180) * 60);
+    if (diffSec <= 0) return diffSec > -liveWindowSec ? 'Live now' : 'Done';
     const d = Math.floor(diffSec / 86400);
     const h = Math.floor((diffSec % 86400) / 3600);
     const m = Math.floor((diffSec % 3600) / 60);
@@ -3572,8 +3579,12 @@ window.StudyApp = (() => {
       const activeCatalog = boot.catalog.filter((c) => !isCourseInMaintenanceForUser(c.courseId));
       const questionCount = activeCatalog.reduce((count, c) => count + c.questionCount, 0);
       const nextExam = [...activeCatalog]
-        .map((c) => ({ c, targetMs: examTargetMs(c.examInfo), days: daysUntilDateStr(c.examInfo?.date) }))
-        .filter((x) => Number.isFinite(x.targetMs) && x.targetMs > Date.now() - 14400_000)
+        .map((c) => {
+          const targetMs = examTargetMs(c.examInfo);
+          const durMs = Math.max(60, Number(c.examInfo?.durationMinutes || 180)) * 60_000;
+          return { c, targetMs, endMs: Number.isFinite(targetMs) ? targetMs + durMs : NaN, days: daysUntilDateStr(c.examInfo?.date) };
+        })
+        .filter((x) => Number.isFinite(x.endMs) && x.endMs > Date.now())
         .sort((x, y) => x.targetMs - y.targetMs)[0];
       const nextExamTip = nextExam ? formatExamHoverTip(nextExam.c.examInfo, nextExam.targetMs) : '';
       const nextExamChip = nextExam
@@ -5416,13 +5427,13 @@ window.StudyApp = (() => {
             </p>
           </div>
           <div>
-            <small class="muted" style="display:block;margin-bottom:6px;font-weight:700">DELIVERY MODE:</small>
+            <small class="muted" style="display:block;margin-bottom:6px;font-weight:700">EXAM MODE:</small>
             <div class="exam-mode-switch" role="group" aria-label="Exam Simulation Mode">
-              <button type="button" data-exam-style="blind" class="${selectedExamStyle === 'blind' ? 'active' : ''}">
-                Blind Exam Sit
+              <button type="button" data-exam-style="guided" class="${selectedExamStyle === 'guided' ? 'active' : ''}" title="Check each answer, see worked solutions &amp; use Adamlite right away">
+                Guided · Instant Check
               </button>
-              <button type="button" data-exam-style="guided" class="${selectedExamStyle === 'guided' ? 'active' : ''}">
-                Guided Section Check
+              <button type="button" data-exam-style="blind" class="${selectedExamStyle === 'blind' ? 'active' : ''}" title="Strict WISEflow simulation — answers stay hidden until you submit the full paper">
+                Strict Blind · 3h Sim
               </button>
             </div>
           </div>
@@ -5488,7 +5499,8 @@ window.StudyApp = (() => {
 
     root.querySelectorAll('[data-exam-style]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        selectedExamStyle = btn.dataset.examStyle;
+        selectedExamStyle = btn.dataset.examStyle === 'blind' ? 'blind' : 'guided';
+        try { localStorage.setItem('study-os-exam-style-v1', selectedExamStyle); } catch {}
         renderExamsHub();
       });
     });
@@ -6297,7 +6309,7 @@ window.StudyApp = (() => {
     if (!dlg.open) dlg.showModal();
   }
 
-  async function launchRandomizedFullExam(courseId, examStyle = 'blind') {
+  async function launchRandomizedFullExam(courseId, examStyle = selectedExamStyle || 'guided') {
     if (isCourseInMaintenanceForUser(courseId)) {
       const m = getCourseMaintenance(courseId);
       toast(`${m?.badge || 'Under maintenance'} — ${m?.eta || 'reworking soon'}.`);
@@ -6308,18 +6320,43 @@ window.StudyApp = (() => {
     const memberCourse = members.course(courseId);
     const avail = (bank.questions || []).filter((q) => q.available !== false
       && (!memberCourse || ['synthetic_drill', 'mock_exam'].includes(q.origin)));
+
+    // Prioritize revisit/in_progress -> unseen -> oldest completed (spaced retrieval) with randomization inside each tier
+    const prioritizedShuffle = (list) => {
+      const due = [];
+      const unseen = [];
+      const mastered = [];
+      for (const q of list) {
+        const rec = getProgressRecord(q.id);
+        const st = rec?.status || 'not_started';
+        if (st === 'revisit' || st === 'in_progress') due.push(q);
+        else if (st === 'done') mastered.push({ q, ts: Date.parse(rec?.lastAttemptAt || '') || 0 });
+        else unseen.push(q);
+      }
+      // Sort oldest mastered first, with small jitter so repeated mock builds stay varied
+      mastered.sort((a, b) => (a.ts - b.ts) || (Math.random() - 0.5));
+      return [...shuffleArray(due), ...shuffleArray(unseen), ...mastered.map((x) => x.q)];
+    };
+
+    const backfill = (current, pool, targetCount) => {
+      if (current.length >= targetCount) return current.slice(0, targetCount);
+      const usedIds = new Set(current.map((q) => q.id));
+      const extras = prioritizedShuffle(pool.filter((q) => !usedIds.has(q.id)));
+      return [...current, ...extras.slice(0, Math.max(0, targetCount - current.length))];
+    };
+
     let picked = [];
 
     if (courseId === 'acct-2527') {
       // 10 MCQs + 4 multi-box FLOWmulti exercises spanning (1) Ch 2/3, (2) Ch 5, (3) Ch 7, (4) Ch 8 or Ch 10
-      const mcqs = shuffleArray(avail.filter((q) => q.kind === 'mcq')).slice(0, 10);
+      const mcqs = prioritizedShuffle(avail.filter((q) => q.kind === 'mcq')).slice(0, 10);
       const wfPool = avail.filter((q) => Array.isArray(q.wiseflowFields) && q.wiseflowFields.length >= 4);
       const pickOne = (topics, excludeIds) => {
-        const cands = shuffleArray(wfPool.filter((q) => topics.includes(String(q.topicId)) && !excludeIds.has(q.id)));
+        const cands = prioritizedShuffle(wfPool.filter((q) => topics.includes(String(q.topicId)) && !excludeIds.has(q.id)));
         return cands[0] || null;
       };
       const used = new Set();
-      const exs = [];
+      let exs = [];
       for (const grp of [['2', '3', 'DEB'], ['5'], ['7'], ['8'], ['10']]) {
         if (exs.length >= 4) break;
         const found = pickOne(grp, used);
@@ -6328,45 +6365,64 @@ window.StudyApp = (() => {
           exs.push(found);
         }
       }
+      exs = backfill(exs, wfPool, 4);
       picked = [...mcqs, ...exs];
     } else if (courseId === 'econ-2522') {
-      // 10 MCQs + 3 Short Answers + 1 Analytical Case
-      const mcqs = shuffleArray(avail.filter((q) => q.kind === 'mcq')).slice(0, 10);
-      const cases = shuffleArray(
-        avail.filter((q) => q.collectionId === 'SYN-CASE' || (q.pacing?.exam?.target || 0) >= 15)
+      // 10 MCQs + 3 Short Answers + 1 Analytical Case (with shortfall backfill)
+      const mcqs = prioritizedShuffle(avail.filter((q) => q.kind === 'mcq')).slice(0, 10);
+      const nonMcq = avail.filter((q) => q.kind !== 'mcq');
+      const cases = prioritizedShuffle(
+        nonMcq.filter((q) => q.collectionId === 'SYN-CASE' || (q.pacing?.exam?.target || 0) >= 15)
       ).slice(0, 1);
       const caseIds = new Set(cases.map((q) => q.id));
-      const shorts = shuffleArray(
-        avail.filter((q) => q.kind !== 'mcq' && !caseIds.has(q.id) && (q.pacing?.exam?.target || 6) <= 12)
+      let shorts = prioritizedShuffle(
+        nonMcq.filter((q) => !caseIds.has(q.id) && (q.pacing?.exam?.target || 6) <= 12)
       ).slice(0, 3);
+      shorts = backfill(shorts, nonMcq.filter((q) => !caseIds.has(q.id)), 3);
       picked = [...mcqs, ...shorts, ...cases];
     } else if (courseId === 'math-2588') {
       // 12 calculation problems stratified across Finance (1-4), Algebra/Functions (5-10), Diff/Opt (11-15), Econ/Taylor (16-18)
       const calc = avail.filter((q) => q.kind === 'calculation');
-      const b1 = shuffleArray(calc.filter((q) => ['1', '2', '3', '4'].includes(String(q.topicId)))).slice(0, 3);
-      const b2 = shuffleArray(calc.filter((q) => ['5', '6', '7', '8', '9', '10'].includes(String(q.topicId)))).slice(0, 4);
-      const b3 = shuffleArray(calc.filter((q) => ['11', '12', '13', '14', '15'].includes(String(q.topicId)))).slice(0, 3);
-      const b4 = shuffleArray(calc.filter((q) => ['16', '17', '18'].includes(String(q.topicId)))).slice(0, 2);
-      picked = [...b1, ...b2, ...b3, ...b4];
+      const b1 = prioritizedShuffle(calc.filter((q) => ['1', '2', '3', '4'].includes(String(q.topicId)))).slice(0, 3);
+      const b2 = prioritizedShuffle(calc.filter((q) => ['5', '6', '7', '8', '9', '10'].includes(String(q.topicId)))).slice(0, 4);
+      const b3 = prioritizedShuffle(calc.filter((q) => ['11', '12', '13', '14', '15'].includes(String(q.topicId)))).slice(0, 3);
+      const b4 = prioritizedShuffle(calc.filter((q) => ['16', '17', '18'].includes(String(q.topicId)))).slice(0, 2);
+      picked = backfill([...b1, ...b2, ...b3, ...b4], calc, Math.min(12, calc.length));
     } else if (courseId === 'ob-2537') {
-      picked = shuffleArray(avail.filter((q) => q.kind === 'mcq')).slice(0, 50);
+      // 50 MCQs stratified evenly across all lessons (round-robin by topicId)
+      const mcqPool = avail.filter((q) => q.kind === 'mcq');
+      const byTopic = new Map();
+      for (const q of mcqPool) {
+        const tk = String(q.topicId || '0');
+        if (!byTopic.has(tk)) byTopic.set(tk, []);
+        byTopic.get(tk).push(q);
+      }
+      const queues = shuffleArray([...byTopic.values()].map((arr) => prioritizedShuffle(arr)));
+      const target = Math.min(50, mcqPool.length);
+      let cursor = 0;
+      while (picked.length < target && queues.some((arr) => arr.length > 0)) {
+        const bucket = queues[cursor % queues.length];
+        if (bucket.length) picked.push(bucket.shift());
+        cursor += 1;
+      }
     } else if (courseId === 'prog-3021') {
       // Official Home Exam 2 4-task blueprint (Task 1: Loop/Cond, Task 2: Func/Dict/Date, Task 3: Pandas/Seaborn, Task 4: Time Series/Resample/Plot) + 2 rule/syntax checks
       const coding = avail.filter((q) => q.kind !== 'mcq');
-      const t1 = shuffleArray(coding.filter((q) => ['1', '2'].includes(String(q.topicId)))).slice(0, 1);
-      const t2 = shuffleArray(coding.filter((q) => ['3', '4'].includes(String(q.topicId)))).slice(0, 1);
-      const t3 = shuffleArray(coding.filter((q) => String(q.topicId) === '5')).slice(0, 1);
-      const t4 = shuffleArray(coding.filter((q) => String(q.topicId) === '6')).slice(0, 1);
-      const mcqs = shuffleArray(avail.filter((q) => q.kind === 'mcq')).slice(0, 2);
-      picked = [...t1, ...t2, ...t3, ...t4, ...mcqs];
+      const t1 = prioritizedShuffle(coding.filter((q) => ['1', '2'].includes(String(q.topicId)))).slice(0, 1);
+      const t2 = prioritizedShuffle(coding.filter((q) => ['3', '4'].includes(String(q.topicId)))).slice(0, 1);
+      const t3 = prioritizedShuffle(coding.filter((q) => String(q.topicId) === '5')).slice(0, 1);
+      const t4 = prioritizedShuffle(coding.filter((q) => String(q.topicId) === '6')).slice(0, 1);
+      const tasks = backfill([...t1, ...t2, ...t3, ...t4], coding, Math.min(4, coding.length));
+      const mcqs = prioritizedShuffle(avail.filter((q) => q.kind === 'mcq')).slice(0, 2);
+      picked = [...tasks, ...mcqs];
     } else {
       // Fallback for any future course
-      const coding = shuffleArray(avail.filter((q) => q.kind !== 'mcq')).slice(0, 7);
-      const mcqs = shuffleArray(avail.filter((q) => q.kind === 'mcq')).slice(0, 3);
+      const coding = prioritizedShuffle(avail.filter((q) => q.kind !== 'mcq')).slice(0, 7);
+      const mcqs = prioritizedShuffle(avail.filter((q) => q.kind === 'mcq')).slice(0, 3);
       picked = [...mcqs, ...coding];
     }
 
-    if (!picked.length) picked = shuffleArray(avail).slice(0, 12);
+    if (!picked.length) picked = prioritizedShuffle(avail).slice(0, 12);
 
     window.StudyRunner.startRun({
       courseMeta: cMeta,
@@ -7988,10 +8044,11 @@ window.StudyApp = (() => {
     const courseEdSlot = document.getElementById('course-ed-feed-slot');
     if (courseEdSlot) {
       renderEdFeedInto(courseEdSlot, {
-        limit: 4,
+        limit: 3,
         title: `Ed Discussion · ${cMeta.code || cMeta.shortTitle || 'Course Q&A'}`,
         courseCode: cMeta.code || '',
         collapsible: true,
+        defaultOpen: false,
       });
     }
 
@@ -9283,9 +9340,10 @@ window.StudyApp = (() => {
     let activeCourse = 'all';
     let answeredOnly = false;
     let searchTerm = '';
-    let showAll = false;
+    const baseLimit = Math.max(2, Number(opts.limit) || 3);
+    let visibleLimit = baseLimit;
+    let isExpanderOpen = Boolean(opts.defaultOpen);
     const expandedThreads = new Set();
-    const baseLimit = Math.max(2, Number(opts.limit) || 5);
     const title = opts.title || 'Ed Discussion';
 
     const paint = () => {
@@ -9300,9 +9358,11 @@ window.StudyApp = (() => {
         }
         return true;
       });
-      const visible = showAll ? filtered : filtered.slice(0, baseLimit);
+      const visible = filtered.slice(0, visibleLimit);
+      const remainingCount = Math.max(0, filtered.length - visible.length);
       const syncedAgo = formatRelativePostAge(snap?.syncedAt);
       const hasAnyAnswered = allThreads.some((t) => t.isAnswered || (Array.isArray(t.replies) && t.replies.length > 0));
+      const latestPreview = allThreads[0]?.title ? String(allThreads[0].title).trim().slice(0, 68) : '';
 
       const renderReplyItem = (r) => {
         const rAge = formatRelativePostAge(r.createdAt);
@@ -9329,23 +9389,27 @@ window.StudyApp = (() => {
         </div>`;
       };
 
+      const filterBarHtml = (hasAnyAnswered || courses.length > 1)
+        ? `<div class="ed-feed-pills" role="tablist" aria-label="Filter Ed posts" style="margin-bottom:8px">
+            ${hasAnyAnswered ? `<button type="button" class="ed-filter-pill ${answeredOnly ? 'active' : ''}" data-ed-answered-toggle="1">Answered</button>` : ''}
+            ${courses.length > 1 ? `
+              <button type="button" class="ed-filter-pill ${activeCourse === 'all' ? 'active' : ''}" data-ed-feed-course="all">All</button>
+              ${courses.slice(0, 6).map((c) => `
+                <button type="button" class="ed-filter-pill ${activeCourse === c.key ? 'active' : ''}" data-ed-feed-course="${esc(c.key)}">${esc(c.label)}</button>
+              `).join('')}` : ''}
+          </div>`
+        : '';
+
       const innerFeedHtml = `
         <div class="ed-feed-wrap">
-          ${opts.collapsible ? '' : `
+          ${opts.collapsible ? filterBarHtml : `
           <div class="row-between ed-feed-head">
             <div class="row-actions" style="gap:7px;flex-wrap:wrap">
               <h3 class="ed-feed-title">${esc(title)}</h3>
               <span class="badge">${filtered.length} post${filtered.length === 1 ? '' : 's'}</span>
               ${syncedAgo ? `<small class="muted">Synced ${esc(syncedAgo)}</small>` : ''}
             </div>
-            <div class="ed-feed-pills" role="tablist" aria-label="Filter Ed posts">
-              ${hasAnyAnswered ? `<button type="button" class="ed-filter-pill ${answeredOnly ? 'active' : ''}" data-ed-answered-toggle="1">Answered</button>` : ''}
-              ${courses.length > 1 ? `
-                <button type="button" class="ed-filter-pill ${activeCourse === 'all' ? 'active' : ''}" data-ed-feed-course="all">All</button>
-                ${courses.slice(0, 6).map((c) => `
-                  <button type="button" class="ed-filter-pill ${activeCourse === c.key ? 'active' : ''}" data-ed-feed-course="${esc(c.key)}">${esc(c.label)}</button>
-                `).join('')}` : ''}
-            </div>
+            ${filterBarHtml}
           </div>`}
           ${allThreads.length >= 4 ? `
             <div class="ed-feed-search-row">
@@ -9355,7 +9419,7 @@ window.StudyApp = (() => {
             ${visible.length ? visible.map((t, idx) => {
               const tKey = `${t.courseId || ''}:${t.id || idx}`;
               const snippet = String(t.snippet || '').trim();
-              const isLong = snippet.length > 180 || snippet.split('\n').length > 3;
+              const isLong = snippet.length > 140 || snippet.split('\n').length > 2;
               const replies = Array.isArray(t.replies) ? t.replies : [];
               const replyTotal = Math.max(replies.length, Number(t.replyCount) || 0);
               const isOpen = expandedThreads.has(tKey);
@@ -9368,11 +9432,11 @@ window.StudyApp = (() => {
                 ? (isOpen
                   ? `Hide repl${replies.length === 1 ? 'y' : 'ies'} ▴`
                   : (topOfficial && (topOfficial.isStaff || topOfficial.isEndorsed)
-                    ? `View staff answer (${replies.length}) ▾`
-                    : `View ${replies.length} repl${replies.length === 1 ? 'y' : 'ies'} ▾`))
-                : (replyTotal > 0 ? (isOpen ? 'Hide ▴' : `View ${replyTotal} repl${replyTotal === 1 ? 'y' : 'ies'} ▾`) : '');
+                    ? `Staff answer (${replies.length}) ▾`
+                    : `${replies.length} repl${replies.length === 1 ? 'y' : 'ies'} ▾`))
+                : (replyTotal > 0 ? (isOpen ? 'Hide ▴' : `${replyTotal} repl${replyTotal === 1 ? 'y' : 'ies'} ▾`) : '');
               return `
-                <article class="ed-feed-item ${t.isPinned || t.type === 'announcement' ? 'is-pinned' : ''} ${isOpen ? 'is-expanded' : ''}">
+                <article class="ed-feed-item ed-feed-compact ${t.isPinned || t.type === 'announcement' ? 'is-pinned' : ''} ${isOpen ? 'is-expanded' : ''}">
                   <div class="ed-feed-meta">
                     <div class="ed-feed-tags">
                       ${t.courseCode || t.courseName ? `<span class="course-code-pill">${esc(t.courseCode || t.courseName)}</span>` : ''}
@@ -9389,15 +9453,15 @@ window.StudyApp = (() => {
                   ${!isOpen && topOfficial ? `
                     <button type="button" class="ed-reply-preview-btn" data-ed-replies-toggle="${esc(tKey)}" title="Click to read full reply thread">
                       <span class="ed-reply-preview-tag">${topOfficial.isStaff ? '★ Staff' : topOfficial.isEndorsed ? '✓ Endorsed' : 'Reply'}</span>
-                      <span class="ed-reply-preview-text"><strong>${esc(topOfficial.author || 'Anonymous')}:</strong> ${esc(topOfficial.text.replace(/\s+/g, ' ').slice(0, 145))}${topOfficial.text.length > 145 ? '…' : ''}</span>
+                      <span class="ed-reply-preview-text"><strong>${esc(topOfficial.author || 'Anonymous')}:</strong> ${esc(topOfficial.text.replace(/\s+/g, ' ').slice(0, 125))}${topOfficial.text.length > 125 ? '…' : ''}</span>
                     </button>` : ''}
                   ${isOpen ? `
                     <div class="ed-replies-panel">
                       ${replies.length
                         ? replies.map(renderReplyItem).join('')
                         : `<div class="ed-reply-sync-hint">
-                            <span>Replies for this post haven't been pulled yet. Reload the <strong>Study-OS Sync</strong> extension and click <strong>Sync again</strong> to load inline replies, or read directly on Ed.</span>
-                            <a class="link-btn" href="${esc(safeUrl)}" target="_blank" rel="noopener">Open thread in Ed ↗</a>
+                            <span>Replies for this post haven't been pulled yet. Reload <strong>Study-OS Sync</strong> and click <strong>Sync again</strong> to load inline replies, or open on Ed.</span>
+                            <a class="link-btn" href="${esc(safeUrl)}" target="_blank" rel="noopener">Open in Ed ↗</a>
                           </div>`}
                     </div>` : ''}
                   <div class="ed-feed-foot">
@@ -9407,7 +9471,7 @@ window.StudyApp = (() => {
                     <div class="row-actions" style="gap:10px;flex-wrap:wrap">
                       ${replyBtnLabel ? `<button type="button" class="link-btn ed-replies-toggle-btn" data-ed-replies-toggle="${esc(tKey)}">${esc(replyBtnLabel)}</button>` : ''}
                       ${isLong && !replyBtnLabel ? `<button type="button" class="link-btn ed-feed-more-btn" data-ed-expand="${idx}">Read more</button>` : ''}
-                      ${isOpen && window.StudyAiTutor ? `<button type="button" class="link-btn" data-ed-ask-ai="${idx}">Ask Adamlite</button>` : ''}
+                      ${window.StudyAiTutor ? `<button type="button" class="link-btn" data-ed-ask-ai="${idx}">Ask Adamlite</button>` : ''}
                       <a class="link-btn" href="${esc(safeUrl)}" target="_blank" rel="noopener">Open in Ed ↗</a>
                     </div>
                   </div>
@@ -9415,27 +9479,41 @@ window.StudyApp = (() => {
             }).join('') : '<p class="muted" style="margin:6px 0;font-size:12.5px">No matching Ed posts.</p>'}
           </div>
           ${filtered.length > baseLimit ? `
-            <div class="ed-feed-toggle-row">
-              <button type="button" class="ghost-btn" id="btn-ed-feed-toggle" style="padding:5px 12px;font-size:12px">
-                ${showAll ? 'Show fewer posts' : `Show all ${filtered.length} posts`}
-              </button>
+            <div class="ed-feed-toggle-row" style="gap:8px">
+              ${remainingCount > 0 ? `<button type="button" class="ghost-btn" id="btn-ed-feed-more" style="padding:5px 12px;font-size:12px">Show ${Math.min(5, remainingCount)} more (${remainingCount} left)</button>` : ''}
+              ${visible.length > baseLimit ? `<button type="button" class="ghost-btn" id="btn-ed-feed-less" style="padding:5px 12px;font-size:12px">Show fewer</button>` : ''}
             </div>` : ''}
         </div>`;
 
       container.innerHTML = opts.collapsible
-        ? `<details class="curriculum" style="margin:10px 0 6px"><summary>${esc(title)} · ${filtered.length} recent post${filtered.length === 1 ? '' : 's'}${syncedAgo ? ` (synced ${esc(syncedAgo)})` : ''}</summary><div style="margin-top:8px">${innerFeedHtml}</div></details>`
+        ? `<details class="ed-expander-card" ${isExpanderOpen ? 'open' : ''}>
+            <summary class="ed-expander-summary">
+              <span class="ed-expander-left">
+                <strong>${esc(title)}</strong>
+                <span class="badge">${filtered.length} post${filtered.length === 1 ? '' : 's'}</span>
+                ${syncedAgo ? `<small class="muted">Synced ${esc(syncedAgo)}</small>` : ''}
+              </span>
+              ${latestPreview ? `<span class="ed-expander-preview muted">${esc(latestPreview)}</span>` : ''}
+            </summary>
+            <div class="ed-expander-body">${innerFeedHtml}</div>
+          </details>`
         : innerFeedHtml;
+
+      const detEl = container.querySelector('details.ed-expander-card');
+      detEl?.addEventListener('toggle', () => {
+        isExpanderOpen = detEl.open;
+      });
 
       container.querySelectorAll('[data-ed-feed-course]').forEach((btn) => {
         btn.addEventListener('click', () => {
           activeCourse = btn.dataset.edFeedCourse || 'all';
-          showAll = false;
+          visibleLimit = baseLimit;
           paint();
         });
       });
       container.querySelector('[data-ed-answered-toggle]')?.addEventListener('click', () => {
         answeredOnly = !answeredOnly;
-        showAll = false;
+        visibleLimit = baseLimit;
         paint();
       });
       const searchEl = container.querySelector('[data-ed-feed-search]');
@@ -9443,6 +9521,7 @@ window.StudyApp = (() => {
         searchEl.addEventListener('input', () => {
           const pos = searchEl.selectionStart;
           searchTerm = searchEl.value;
+          visibleLimit = baseLimit;
           paint();
           const nextSearch = container.querySelector('[data-ed-feed-search]');
           if (nextSearch) {
@@ -9468,13 +9547,10 @@ window.StudyApp = (() => {
             .slice(0, 4)
             .map((r) => `${r.isStaff ? '[Staff] ' : ''}${r.author || 'Anonymous'}: ${r.text}`)
             .join('\n\n');
-          window.StudyAiTutor.open({
-            courseContext: {
-              courseCode: t.courseCode || '',
-              courseTitle: t.courseName || 'Ed Discussion',
-              topicTitle: t.title || 'Ed Thread',
-              extraContext: `Ed Discussion #${t.number || ''} (${t.courseCode || ''}): ${t.title}\n\nQuestion:\n${t.snippet || ''}${repText ? `\n\nReplies:\n${repText}` : ''}`,
-            },
+          window.StudyAiTutor.openForCourse?.({
+            code: t.courseCode || 'Ed',
+            title: `${t.title || 'Ed Thread'}`,
+            topics: [`Ed Discussion #${t.number || ''} (${t.courseName || t.courseCode || 'Course'})`, `Question: ${t.snippet || ''}`, ...(repText ? [`Replies:\n${repText}`] : [])],
           });
         });
       });
@@ -9486,8 +9562,12 @@ window.StudyApp = (() => {
           btn.textContent = expanded ? 'Show less' : 'Read more';
         });
       });
-      container.querySelector('#btn-ed-feed-toggle')?.addEventListener('click', () => {
-        showAll = !showAll;
+      container.querySelector('#btn-ed-feed-more')?.addEventListener('click', () => {
+        visibleLimit += 5;
+        paint();
+      });
+      container.querySelector('#btn-ed-feed-less')?.addEventListener('click', () => {
+        visibleLimit = baseLimit;
         paint();
       });
     };
@@ -9581,35 +9661,15 @@ window.StudyApp = (() => {
       ),
     ].slice(0, 32);
     const doneRows = qState.completedBlocks.slice(0, 15);
+    const hasStudyBlocks = qState.queue.length > 0;
+    const nextStudyBlock = qState.queue[0] || null;
+    const nextStudyMeta = nextStudyBlock ? describeScheduledBlock(nextStudyBlock) : null;
     const hasUpdates = due.length > 0 || edThreads.length > 0;
 
-    root.innerHTML = `
-      <div class="sch-top-bar">
-        <div class="sch-top-left">
-          <h1 class="sch-page-title">Study schedule</h1>
-          ${syncStatusPill}
-        </div>
-        <div class="row-actions" style="gap:6px;flex-wrap:wrap">
-          ${isStaticWeb
-            ? '<button type="button" class="ghost-btn" id="btn-pair-sync-ext">Sync TimeEdit / Ed</button>'
-            : '<button type="button" class="ghost-btn" id="btn-send-desktop-setup">Send to phone ↗</button>'}
-          <button type="button" class="ghost-btn" id="btn-export-schedule">Download .ics</button>
-          ${!isStaticWeb ? '<a class="ghost-btn" href="./canvas-connect.html" target="_blank" rel="noopener nofollow">Canvas ↗</a>' : ''}
-          ${cfg.enabled ? '<button type="button" class="ghost-btn" id="btn-reset-custom-sched">Reset</button>' : ''}
-        </div>
-      </div>
-
-      ${desktopImport ? `
-        <section class="panel device-setup-card" style="margin-bottom:14px">
-          <h2>Desktop setup is ready to import</h2>
-          ${desktopImport.customSchedule || desktopImport.canvasSnapshot ? `
-            <p class="muted">Save your ${desktopImport.customSchedule ? 'study plan' : ''}${desktopImport.customSchedule && desktopImport.canvasSnapshot ? ' and ' : ''}${desktopImport.canvasSnapshot ? 'Canvas deadlines' : ''} to your Study-OS profile.</p>
-            ${desktopImport.canvasSnapshot ? `<label class="check-row"><input type="checkbox" id="desktop-suggest-courses" ${suggestCourses ? 'checked' : ''}> Suggest new course names and codes for admin review</label>` : ''}
-            <button type="button" class="primary-btn" id="btn-save-desktop-setup">Save to my profile</button>
-          ` : '<p class="muted">Build a study plan or run Canvas Browser Sync on your computer, then send it again.</p>'}
-        </section>` : ''}
-
-      <section class="panel sch-planner-card">
+    const plannerFormInnerHtml = `
+        <p class="muted" style="margin:0 0 12px;font-size:13px">
+          Set your weekly work hours and wake-up time, then generate a realistic 2-week plan around your synced classes — protecting 8h sleep and placing hard problems during peak morning focus.
+        </p>
         <div class="sch-core-grid">
           <div class="sch-field-group">
             <label class="field-label sch-slider-label" for="sch-work-h">
@@ -9635,12 +9695,12 @@ window.StudyApp = (() => {
 
         <label class="field-label sch-notes-field">
           <span>Shifts, workouts or priorities <small class="muted">(optional — used by Gemini 4 Hydrogen)</small></span>
-          <input type="text" id="llm-custom-notes" maxlength="500" value="${esc(prefs.customNotes || '')}" placeholder="e.g. Work Tue &amp; Thu 16:00–21:00, gym Mon/Wed 18:00, focus extra on Accounting">
+          <input type="text" id="llm-custom-notes" maxlength="500" value="${esc(prefs.customNotes || '')}" placeholder="e.g. Work Tue &amp; Thu 16:00–21:00, gym Mon/Wed 18:00, focus extra on Maths">
         </label>
 
         <div class="sch-action-bar">
-          <button type="button" class="primary-btn" id="btn-hydrogen-sched">${isHydrogenPlan ? 'Update with Hydrogen' : 'Plan with Hydrogen'}</button>
-          <button type="button" class="ghost-btn" id="btn-generate-sched">Quick auto-plan</button>
+          <button type="button" class="primary-btn" id="btn-hydrogen-sched">${isHydrogenPlan ? 'Update AI Plan (Hydrogen)' : 'Generate AI Plan (Hydrogen)'}</button>
+          <button type="button" class="ghost-btn" id="btn-generate-sched">Instant Offline Plan</button>
           <span class="muted sch-plan-status" id="sch-plan-status" role="status"></span>
         </div>
 
@@ -9720,40 +9780,61 @@ window.StudyApp = (() => {
               <textarea id="llm-paste-box" aria-label="Paste schedule JSON or iCalendar (.ics)" style="min-height:92px;font-family:ui-monospace,monospace;font-size:12px" placeholder='Paste study-os-schedule-v1 JSON or BEGIN:VCALENDAR .ics here…'></textarea>
             </div>
           </div>
-        </details>
-      </section>
+        </details>`;
 
-      ${hasUpdates ? `
-        <div class="sch-updates-grid ${due.length && edThreads.length ? 'two-col' : ''}">
-          ${due.length ? `
-            <section class="panel sch-compact-panel">
-              <div class="row-between" style="margin:0 0 8px;gap:8px">
-                <div class="row-actions" style="gap:7px">
-                  <h3 style="margin:0;font-size:15px">Canvas deadlines${personalCanvas?.school ? ` · ${esc(personalCanvas.school)}` : ''}</h3>
-                  <span class="badge">${due.length}</span>
-                </div>
+    const plannerBlockHtml = hasStudyBlocks
+      ? `<details class="panel sch-planner-expander">
+          <summary class="sch-planner-summary">
+            <span><strong>Adjust plan &amp; weekly hours</strong> · <span class="muted">${Number(prefs.weeklyWorkHours || 0)}h work · Wake ${esc(sleepWin.wakeTime)} · Study ${esc(sleepWin.studyStart)}–${esc(sleepWin.studyEnd)}</span></span>
+            <span class="badge">Edit plan ▾</span>
+          </summary>
+          <div style="margin-top:12px">${plannerFormInnerHtml}</div>
+        </details>`
+      : `<section class="panel sch-planner-card">${plannerFormInnerHtml}</section>`;
+
+    const nextUpSpotlightHtml = nextStudyMeta && nextStudyMeta.canLaunch
+      ? `<section class="panel sch-next-spotlight">
+          <div class="row-between" style="gap:12px;flex-wrap:wrap;margin:0">
+            <div>
+              <div class="row-actions" style="gap:6px;margin-bottom:4px">
+                <span class="badge ${nextStudyMeta.st.isDebt ? 'debt' : nextStudyMeta.st.timingState === 'live_now' ? 'live' : ''}">${esc(nextStudyMeta.whenLabel)}</span>
+                ${nextStudyMeta.course ? `<span class="sched-course-pill compact" style="--sched-accent:${esc(nextStudyMeta.course.color)}"><i aria-hidden="true"></i><b>${esc(nextStudyMeta.course.code)}</b> ${esc(nextStudyMeta.course.shortTitle || '')}</span>` : ''}
+                <span class="diff-badge diff-${nextStudyMeta.dlpfc.tier}">${esc(nextStudyMeta.dlpfc.label)}</span>
               </div>
-              <ul class="sch-deadline-list">
-                ${due.slice(0, 6).map((task) => `
-                  <li>
-                    <a href="${esc(task.url)}" target="_blank" rel="noopener">${esc(task.name)}</a>
-                    <small>${esc(task.course)} · ${esc(new Date(task.dueAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</small>
-                  </li>`).join('')}
-              </ul>
-              ${due.length > 6 ? `
-                <details style="margin-top:6px">
-                  <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:var(--muted)">Show ${due.length - 6} more deadlines</summary>
-                  <ul class="sch-deadline-list" style="margin-top:6px">
-                    ${due.slice(6).map((task) => `
-                      <li>
-                        <a href="${esc(task.url)}" target="_blank" rel="noopener">${esc(task.name)}</a>
-                        <small>${esc(task.course)} · ${esc(new Date(task.dueAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</small>
-                      </li>`).join('')}
-                  </ul>
-                </details>` : ''}
-            </section>` : ''}
-          ${edThreads.length ? `<section class="panel sch-compact-panel" id="sch-ed-feed-slot"></section>` : ''}
-        </div>` : ''}
+              <strong style="font-size:16px">${esc(nextStudyMeta.displayTitle)}</strong>
+            </div>
+            <button type="button" class="primary-btn" id="btn-sch-start-next">${nextStudyMeta.st.isDebt ? 'Clear debt block →' : 'Start next block →'}</button>
+          </div>
+        </section>`
+      : '';
+
+    root.innerHTML = `
+      <div class="sch-top-bar">
+        <div class="sch-top-left">
+          <h1 class="sch-page-title">Study schedule</h1>
+          ${syncStatusPill}
+        </div>
+        <div class="row-actions" style="gap:6px;flex-wrap:wrap">
+          ${isStaticWeb
+            ? '<button type="button" class="ghost-btn" id="btn-pair-sync-ext">Sync TimeEdit / Ed</button>'
+            : '<button type="button" class="ghost-btn" id="btn-send-desktop-setup">Send to phone ↗</button>'}
+          <button type="button" class="ghost-btn" id="btn-export-schedule">Download .ics</button>
+          ${!isStaticWeb ? '<a class="ghost-btn" href="./canvas-connect.html" target="_blank" rel="noopener nofollow">Canvas ↗</a>' : ''}
+          ${cfg.enabled ? '<button type="button" class="ghost-btn" id="btn-reset-custom-sched">Reset</button>' : ''}
+        </div>
+      </div>
+
+      ${desktopImport ? `
+        <section class="panel device-setup-card" style="margin-bottom:14px">
+          <h2>Desktop setup is ready to import</h2>
+          ${desktopImport.customSchedule || desktopImport.canvasSnapshot ? `
+            <p class="muted">Save your ${desktopImport.customSchedule ? 'study plan' : ''}${desktopImport.customSchedule && desktopImport.canvasSnapshot ? ' and ' : ''}${desktopImport.canvasSnapshot ? 'Canvas deadlines' : ''} to your Study-OS profile.</p>
+            ${desktopImport.canvasSnapshot ? `<label class="check-row"><input type="checkbox" id="desktop-suggest-courses" ${suggestCourses ? 'checked' : ''}> Suggest new course names and codes for admin review</label>` : ''}
+            <button type="button" class="primary-btn" id="btn-save-desktop-setup">Save to my profile</button>
+          ` : '<p class="muted">Build a study plan or run Canvas Browser Sync on your computer, then send it again.</p>'}
+        </section>` : ''}
+
+      ${hasStudyBlocks ? nextUpSpotlightHtml : plannerBlockHtml}
 
       <!-- ACTIVE SCHEDULE, STUDY DEBT ROLLOVER & EARLY COMPLETION -->
       <div class="panel">
@@ -9810,7 +9891,7 @@ window.StudyApp = (() => {
                         </tr>`;
                       })
                       .join('')
-                  : '<tr><td colspan="6" class="muted">No queued blocks yet — click Plan with Hydrogen or Quick auto-plan above.</td></tr>'
+                  : '<tr><td colspan="6" class="muted">No study blocks yet — click Generate AI Plan (Hydrogen) or Instant Offline Plan above.</td></tr>'
               }
             </tbody>
           </table>
@@ -9838,10 +9919,40 @@ window.StudyApp = (() => {
           </details>
         ` : ''}
       </div>
+
+      ${hasStudyBlocks ? plannerBlockHtml : ''}
+
+      ${hasUpdates ? `
+        <div class="sch-updates-stack">
+          ${due.length ? `
+            <details class="panel ed-expander-card">
+              <summary class="ed-expander-summary">
+                <span class="ed-expander-left">
+                  <strong>Canvas deadlines${personalCanvas?.school ? ` · ${esc(personalCanvas.school)}` : ''}</strong>
+                  <span class="badge">${due.length}</span>
+                </span>
+                <span class="ed-expander-preview muted">Next: ${esc(due[0].name)} (${esc(new Date(due[0].dueAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))})</span>
+              </summary>
+              <div class="ed-expander-body">
+                <ul class="sch-deadline-list">
+                  ${due.map((task) => `
+                    <li>
+                      <a href="${esc(task.url)}" target="_blank" rel="noopener">${esc(task.name)}</a>
+                      <small>${esc(task.course)} · ${esc(new Date(task.dueAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</small>
+                    </li>`).join('')}
+                </ul>
+              </div>
+            </details>` : ''}
+          ${edThreads.length ? `<section class="panel sch-compact-panel" id="sch-ed-feed-slot"></section>` : ''}
+        </div>` : ''}
     `;
 
+    root.querySelector('#btn-sch-start-next')?.addEventListener('click', () => {
+      if (nextStudyBlock) launchCalendarBlock(nextStudyBlock);
+    });
+
     const edSlot = document.getElementById('sch-ed-feed-slot');
-    if (edSlot) renderEdFeedInto(edSlot, { limit: 4, title: 'Ed Discussion' });
+    if (edSlot) renderEdFeedInto(edSlot, { limit: 3, title: 'Ed Discussion', collapsible: true, defaultOpen: false });
 
     const collectFormPrefs = () => {
       const [bMin, brkMin] = (document.getElementById('sch-rhythm')?.value || '50:10').split(':').map(Number);
@@ -10349,14 +10460,26 @@ window.StudyApp = (() => {
       if (!root) return;
       const currentIds = new Set(boot.catalog.map(course => String(course.canvasId || course.courseId?.split('-').pop() || '')));
       const currentCodes = new Set(boot.catalog.map(course => (course.code || '').toUpperCase().replace(/[\s-]+/g, '')));
+      const isFillerTitle = (rawTitle, rawCode) => {
+        const t = String(rawTitle || '').trim();
+        if (/^(?:bachelor|master|msc|bsc|bba|mba|studieprogram|programrom|studentinformasjon|studieinformasjon|canvas\s*(?:guide|sandbox)|onboarding|bibliotek)\b/i.test(t)) return true;
+        if (!String(rawCode || '').trim() && /\b(?:bachelor\s+(?:in|i)|master\s+(?:in|i)|degree\s+programme|studieprogram)\b/i.test(t)) return true;
+        return false;
+      };
+      const seenNormCodes = new Set();
       const allShown = items.filter(course => {
         const hasCanvas = /^[1-9][0-9]{0,19}$/.test(course.canvasId || '');
         const hasEd = /^[1-9][0-9]{0,19}$/.test(course.edCourseId || '');
         if (!hasCanvas && !hasEd) return false;
+        if (isFillerTitle(course.title, course.code)) return false;
         const origin = course.canvasOrigin ? safeCanvasOrigin(course.canvasOrigin) : '';
         const isBi = origin === 'https://canvas.bi.no' || origin === 'https://bi.instructure.com';
         if (hasCanvas && isBi && currentIds.has(course.canvasId)) return false;
-        if (course.code && currentCodes.has(course.code.toUpperCase().replace(/[\s-]+/g, ''))) return false;
+        const normCode = (course.code || '').toUpperCase().replace(/[\s-]+/g, '');
+        if (normCode && currentCodes.has(normCode)) return false;
+        const dedupeKey = normCode ? `${(course.school || '').toLowerCase()}:${normCode}` : `${(course.school || '').toLowerCase()}:${String(course.title || '').toLowerCase()}`;
+        if (seenNormCodes.has(dedupeKey)) return false;
+        seenNormCodes.add(dedupeKey);
         return true;
       });
       if (!allShown.length) {
