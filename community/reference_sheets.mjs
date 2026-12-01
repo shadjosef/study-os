@@ -22,6 +22,45 @@ export function hasThirdPartyWatermark(text) {
   return THIRD_PARTY_WATERMARK_RE.test(text);
 }
 
+/**
+ * Transformative copyright-safe topic extractor:
+ * When pasted syllabus notes happen to include a third-party footer/header watermark
+ * (e.g. "Downloaded by...", Studocu/publisher citation), discard ALL verbatim prose and
+ * watermarks and extract ONLY short, non-copyrightable factual topic headings (2–8 words)
+ * so original study materials can be authored from scratch without storing third-party text.
+ */
+export function extractSafeTopicOutline(rawText) {
+  if (typeof rawText !== 'string' || !rawText.trim()) return [];
+  const seen = new Set();
+  const out = [];
+  const lines = rawText.split(/[\r\n]+|(?:\s*[;•·]\s*)/);
+  for (const rawLine of lines) {
+    let line = String(rawLine || '').trim();
+    if (!line || line.length < 3) continue;
+    if (THIRD_PARTY_WATERMARK_RE.test(line)) continue;
+    if (/(https?:\/\/|www\.|@\S+|\bisbn\b|copyright|\b©\b|all\s+rights\s+reserved|page\s+\d+\s+of\s+\d+|downloaded\s+by)/i.test(line)) continue;
+    // Strip common syllabus heading prefixes ("Week 1:", "Chapter 3 -", "1.2 ", "# ")
+    line = line
+      .replace(/^#+\s*/, '')
+      .replace(/^(?:week|uke|module|modul|lecture|forelesning|chapter|kapittel|topic|tema|unit|del|part)\s*\d+[a-z]?\s*[:.\-–—]\s*/i, '')
+      .replace(/^\d+(?:\.\d+)*\s*[):.\-–—]?\s+/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (line.length < 3 || line.length > 72) continue;
+    // Reject long prose sentences; keep only short factual topic headings (<= 8 words, no multi-sentence prose)
+    if (/[?!]/.test(line) || /\.\s+[A-ZÆØÅ]/.test(line)) continue;
+    const words = line.split(/\s+/).filter(Boolean);
+    if (words.length < 1 || words.length > 8) continue;
+    if (!/[A-Za-zÆØÅæøå]{2}/.test(line)) continue;
+    const key = line.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(line);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
 export function normalizeCourseCode(raw) {
   return String(raw || '')
     .toUpperCase()
@@ -321,12 +360,21 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
     if (!code || !courseKey || title.length < 3 || isNonCourseShell(code, title)) {
       return reply({ error: 'Please provide a real course code and title (degree program shells are not supported).' }, 400);
     }
-    const syllabusNotes = String(data.syllabusNotes || '').trim().slice(0, 2600);
-    if (hasThirdPartyWatermark(title) || hasThirdPartyWatermark(syllabusNotes)) {
-      return reply({ error: 'Third-party copyrighted documents (e.g. Studocu / textbook dumps) cannot be used. Share only public course topics or your own summary.' }, 400);
+    if (hasThirdPartyWatermark(title)) {
+      return reply({ error: 'Use only the official course code and title (no third-party site names or watermarks).' }, 400);
     }
+    const rawSyllabusNotes = String(data.syllabusNotes || '').trim().slice(0, 2600);
+    const notesHaveWatermark = hasThirdPartyWatermark(rawSyllabusNotes);
+    // Transformative safeguard: if pasted syllabus notes contain third-party watermarks,
+    // discard ALL verbatim text and extract ONLY short non-copyrightable factual topic headings.
+    const extractedFromNotes = notesHaveWatermark ? extractSafeTopicOutline(rawSyllabusNotes) : [];
+    const syllabusNotes = notesHaveWatermark ? '' : rawSyllabusNotes;
+    const sourceAttestation = notesHaveWatermark ? 'extracted_topics_only' : 'syllabus_outline';
     const language = data.language === 'nb' || data.language === 'no' ? 'nb' : 'en';
-    const topics = cleanTopicsList(data.topics);
+    const topics = cleanTopicsList([...(Array.isArray(data.topics) ? data.topics : []), ...extractedFromNotes]);
+    if (notesHaveWatermark && !topics.length) {
+      return reply({ error: 'Could not extract course topics from that text. Share a short list of course topics or syllabus headings instead.' }, 400);
+    }
 
     // Check existing sheet first — STRICT ZERO-DUPLICATE GUARANTEE!
     const existing = await db.prepare(`
@@ -379,7 +427,7 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
     await db.prepare(`
       INSERT INTO community_reference_sheets
         (course_key, school, code, title, language, markdown, topics_json, topic_count, status, model_label, source_attestation, requested_by, request_count, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, '', ?, ?, 'generating', '', 'syllabus_outline', ?, 1, ?, ?)
+      VALUES (?, ?, ?, ?, ?, '', ?, ?, 'generating', '', ?, ?, 1, ?, ?)
       ON CONFLICT(course_key) DO UPDATE SET
         status = 'generating',
         school = COALESCE(NULLIF(excluded.school, ''), community_reference_sheets.school),
@@ -390,7 +438,7 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
         request_count = community_reference_sheets.request_count + 1,
         updated_at = excluded.updated_at
     `).bind(
-      courseKey, school, code, title, language, JSON.stringify(finalTopics), finalTopics.length, me.id, now, now
+      courseKey, school, code, title, language, JSON.stringify(finalTopics), finalTopics.length, sourceAttestation, me.id, now, now
     ).run();
 
     try {
@@ -455,15 +503,29 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
       payload = { questions: qs };
       hashBasis = qs.map((q) => q.promptMarkdown.toLowerCase().replace(/\s+/g, ' ').slice(0, 120)).sort().join('|');
     } else {
-      const topics = cleanTopicsList(data.topics);
-      const outline = String(data.outline || data.syllabusNotes || '').trim().slice(0, 5000);
-      if (!topics.length && outline.length < 30) {
-        return reply({ error: 'Add a topic list or short syllabus outline (at least 30 characters).' }, 400);
+      const rawTopics = cleanTopicsList(data.topics);
+      const rawOutline = String(data.outline || data.syllabusNotes || '').trim().slice(0, 5000);
+      if (hasThirdPartyWatermark(title)) {
+        return reply({ error: 'Use only the official course title (no third-party watermark text).' }, 400);
       }
-      if (hasThirdPartyWatermark(`${title} ${topics.join(' ')} ${outline}`)) {
-        return reply({ error: 'Blocked: detected third-party watermark/copyrighted source text. Share only public course topics or your own summary.' }, 400);
+      const hasWatermark = hasThirdPartyWatermark(`${rawTopics.join(' ')} ${rawOutline}`);
+      let topics = rawTopics.filter((t) => !hasThirdPartyWatermark(t));
+      let outline = rawOutline;
+      if (hasWatermark) {
+        // Transformative legal safeguard: strip ALL raw prose & watermarks, retain ONLY factual topic headings
+        const extracted = extractSafeTopicOutline(rawOutline);
+        topics = cleanTopicsList([...topics, ...extracted]);
+        outline = '';
+        if (topics.length < 2) {
+          return reply({ error: 'Detected third-party watermarked text without extractable course topics. Share a clean topic list instead.' }, 400);
+        }
+        payload = { topics, outline: '', sanitizedTopicsOnly: true };
+      } else {
+        if (!topics.length && outline.length < 30) {
+          return reply({ error: 'Add a topic list or short syllabus outline (at least 30 characters).' }, 400);
+        }
+        payload = { topics, outline };
       }
-      payload = { topics, outline };
       hashBasis = `${topics.join('|').toLowerCase()}::${outline.toLowerCase().replace(/\s+/g, ' ').slice(0, 600)}`;
     }
 

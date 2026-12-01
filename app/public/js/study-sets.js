@@ -454,6 +454,7 @@ window.StudySets = (() => {
       count: Number(prefill.count) || 8,
       style: prefill.style || 'mixed',
       language: prefill.language || 'auto',
+      contributeOptIn: prefill.contributeOptIn !== false,
       pdfStatus: '',
       statusMsg: '',
       busy: false,
@@ -606,6 +607,14 @@ window.StudySets = (() => {
                 <label class="field-label" style="margin-top:10px">2. Paste the JSON output from your AI
                   <textarea id="byo-json-input" rows="5" placeholder='{"title":"...","questions":[...]}'>${esc(state.importJson)}</textarea>
                 </label>
+                ${signedIn ? `
+                <label class="contrib-optin-row" style="margin-top:10px">
+                  <input type="checkbox" id="byo-set-contribute" ${state.contributeOptIn ? 'checked' : ''}>
+                  <span>
+                    <strong>Also share original set to Study-OS Community Library</strong>
+                    <small class="muted">Helps classmates taking this course. Reviewed &amp; verified before publishing (uncheck to keep private).</small>
+                  </span>
+                </label>` : ''}
                 <div class="row-actions" style="margin-top:10px;flex-wrap:wrap">
                   <button type="button" class="primary-btn" id="byo-import-launch">Import &amp; Practice →</button>
                   <button type="button" class="ghost-btn" id="byo-import-save">Save to My Sets</button>
@@ -628,6 +637,14 @@ window.StudySets = (() => {
                 <label class="field-label">Cards (<code>Question :: Answer</code> per line)
                   <textarea id="man-cards" rows="6" placeholder="What is WACC? :: Weighted Average Cost of Capital = (E/V)Re + (D/V)Rd(1-T)&#10;What happens to bond price when yield rises? :: Bond price falls inversely because future cash flows are discounted at a higher rate.">${esc(state.manualText)}</textarea>
                 </label>
+                ${signedIn ? `
+                <label class="contrib-optin-row" style="margin-top:10px">
+                  <input type="checkbox" id="man-set-contribute" ${state.contributeOptIn ? 'checked' : ''}>
+                  <span>
+                    <strong>Also share my original cards to Study-OS Community Library</strong>
+                    <small class="muted">Reviewed &amp; verified before publishing to help classmates (uncheck to keep private).</small>
+                  </span>
+                </label>` : ''}
                 <div class="row-actions" style="margin-top:10px">
                   <button type="button" class="primary-btn" id="man-save-launch">Save &amp; Practice →</button>
                   <button type="button" class="ghost-btn" id="man-save-only">Save to My Sets</button>
@@ -790,6 +807,9 @@ window.StudySets = (() => {
       dlg.querySelector('#byo-code')?.addEventListener('input', (e) => { state.courseCode = e.target.value; syncByoPreview(); });
       dlg.querySelector('#byo-title')?.addEventListener('input', (e) => { state.courseTitle = e.target.value; syncByoPreview(); });
       dlg.querySelector('#byo-json-input')?.addEventListener('input', (e) => { state.importJson = e.target.value; });
+      dlg.querySelector('#byo-set-contribute')?.addEventListener('change', (e) => {
+        state.contributeOptIn = Boolean(e.target.checked);
+      });
       dlg.querySelector('#byo-copy-prompt')?.addEventListener('click', async () => {
         const text = dlg.querySelector('#byo-prompt-preview')?.textContent || byoPrompt;
         try {
@@ -808,6 +828,18 @@ window.StudySets = (() => {
             school: state.school,
           });
           const saved = save(parsed);
+          if (state.contributeOptIn && window.StudyCommunity?.isSignedIn?.() && window.StudyCommunity?.submitContribution && state.courseCode.trim()) {
+            window.StudyCommunity.submitContribution({
+              kind: 'study_set',
+              school: state.school || window.StudyCommunity.getCurrentProfile?.()?.school || '',
+              code: state.courseCode.trim(),
+              courseTitle: state.courseTitle.trim() || saved.title,
+              title: saved.title,
+              language: state.language === 'nb' ? 'nb' : 'en',
+              questions: saved.questions,
+              attestedOriginal: true,
+            }).catch(() => {});
+          }
           render();
           window.StudyApp?.renderHome?.();
           if (launchAfter) {
@@ -832,10 +864,25 @@ window.StudySets = (() => {
       dlg.querySelector('#man-code')?.addEventListener('input', (e) => { state.courseCode = e.target.value; });
       dlg.querySelector('#man-title')?.addEventListener('input', (e) => { state.manualTitle = e.target.value; });
       dlg.querySelector('#man-cards')?.addEventListener('input', (e) => { state.manualText = e.target.value; });
+      dlg.querySelector('#man-set-contribute')?.addEventListener('change', (e) => {
+        state.contributeOptIn = Boolean(e.target.checked);
+      });
       const doManualSave = (launchAfter) => {
         try {
           const parsed = parseManualQuickCards(state.manualText, state.manualTitle || state.courseTitle, state.courseCode, state.school);
           const saved = save(parsed);
+          if (state.contributeOptIn && window.StudyCommunity?.isSignedIn?.() && window.StudyCommunity?.submitContribution && state.courseCode.trim()) {
+            window.StudyCommunity.submitContribution({
+              kind: 'study_set',
+              school: state.school || window.StudyCommunity.getCurrentProfile?.()?.school || '',
+              code: state.courseCode.trim(),
+              courseTitle: state.courseTitle.trim() || saved.title,
+              title: saved.title,
+              language: state.language === 'nb' ? 'nb' : 'en',
+              questions: saved.questions,
+              attestedOriginal: true,
+            }).catch(() => {});
+          }
           render();
           window.StudyApp?.renderHome?.();
           if (launchAfter) {

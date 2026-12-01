@@ -1316,6 +1316,15 @@ window.StudyCommunity = (() => {
             ${onDemo ? '<span class="auth-link-dot" aria-hidden="true">·</span><button type="button" class="auth-link-btn" id="community-demo">Preview first</button>' : ''}
           </div>
 
+          <div class="auth-lang-row" data-no-i18n style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;font-size:12px;color:var(--muted)">
+            <span>Language:</span>
+            <button type="button" class="auth-link-btn" data-auth-lang="auto">Auto</button>
+            <span class="auth-link-dot" aria-hidden="true">·</span>
+            <button type="button" class="auth-link-btn" data-auth-lang="en">English</button>
+            <span class="auth-link-dot" aria-hidden="true">·</span>
+            <button type="button" class="auth-link-btn" data-auth-lang="nb">Norsk</button>
+          </div>
+
           ${legalLineHtml('continuing')}
         </div>
 
@@ -1466,6 +1475,23 @@ window.StudyCommunity = (() => {
       root.querySelector('#community-demo')?.addEventListener('click', onDemo);
       root.querySelector('#auth-close-x')?.addEventListener('click', onDemo);
     }
+
+    const syncAuthLangBtns = () => {
+      const curMode = window.StudyI18n?.getMode?.() || 'auto';
+      root.querySelectorAll('[data-auth-lang]').forEach((b) => {
+        const active = b.dataset.authLang === curMode;
+        b.style.fontWeight = active ? '700' : '500';
+        b.style.color = active ? 'var(--accent)' : '';
+        b.setAttribute('aria-pressed', String(active));
+      });
+    };
+    syncAuthLangBtns();
+    root.querySelectorAll('[data-auth-lang]').forEach((b) => {
+      b.addEventListener('click', () => {
+        window.StudyI18n?.setLang?.(b.dataset.authLang || 'auto');
+        syncAuthLangBtns();
+      });
+    });
 
     const googleSlot = root.querySelector('#community-google-slot');
     const oauthExtraSlot = root.querySelector('#community-oauth-extra');

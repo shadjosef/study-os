@@ -2108,7 +2108,8 @@ test('Community Reference Sheets & Contributions: copyright guard, strict dedup,
   }), env);
   assert.equal(filler.status, 400);
 
-  // 3. Studocu watermark blocked on contribution
+  // 3. Pure Studocu watermark junk is rejected, while a syllabus outline with a watermark footer
+  //    discards ALL raw prose/watermarks and extracts ONLY factual topic headings for synthesis
   const watermarked = await worker.fetch(new Request(`${WORKER_URL}/contributions/submit`, {
     method: 'POST',
     headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${userToken}`, 'Content-Type': 'application/json' },
@@ -2122,6 +2123,27 @@ test('Community Reference Sheets & Contributions: copyright guard, strict dedup,
     }),
   }), env);
   assert.equal(watermarked.status, 400);
+
+  const sanitizedOutlineRes = await worker.fetch(new Request(`${WORKER_URL}/contributions/submit`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${userToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      kind: 'syllabus_outline',
+      school: 'UiA',
+      code: 'BE-111',
+      title: 'BE-111 Topic Outline',
+      outline: 'Week 1: Balance Sheet\nWeek 2: Double-Entry Bookkeeping\nWeek 3: Depreciation Methods\nDownloaded by Test Student (test@uia.no) lOMoARcPSD|12345678 from Studocu\nThis is a very long copyrighted paragraph explaining every single detail verbatim from a textbook that must never be stored in our database.',
+      attestedOriginal: true,
+    }),
+  }), env);
+  assert.equal(sanitizedOutlineRes.status, 200);
+  const sanitizedJson = await sanitizedOutlineRes.json();
+  const storedSanitized = JSON.parse(contribs.get(sanitizedJson.id).payload_json);
+  assert.equal(storedSanitized.sanitizedTopicsOnly, true);
+  assert.equal(storedSanitized.outline, '');
+  assert.deepEqual(storedSanitized.topics, ['Balance Sheet', 'Double-Entry Bookkeeping', 'Depreciation Methods']);
+  assert.ok(!contribs.get(sanitizedJson.id).payload_json.includes('lOMoARcPSD'));
+  assert.ok(!contribs.get(sanitizedJson.id).payload_json.includes('copyrighted paragraph'));
 
   // 4. Non-admin cannot publish verified sheet or access admin queue
   const nonAdminPub = await worker.fetch(new Request(`${WORKER_URL}/admin/reference-sheets`, {
