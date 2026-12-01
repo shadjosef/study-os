@@ -2365,3 +2365,204 @@ test('Canvas Sync Diff & Locked Upcoming Radar: tracks newly published items, ti
   assert.equal(saved2.canvasSnapshot.lastSyncDiff.items[0].title, 'Week 2: Balance Sheet');
   assert.ok(saved2.canvasSnapshot.lastSyncDiff.items.some((i) => i.kind === 'announcement' && i.publishedAt === '2026-12-01T13:30:00.000Z'));
 });
+
+test('Anonymous Exam Grade Reports (/grades/report, /grades/course, /grades/summary): unlinkable HMAC dedupe & k-anonymity shield', async () => {
+  const reports = new Map();
+  const db = makeMockDb({
+    all: async (sql, bound) => {
+      if (sql.includes('FROM course_grade_reports') && sql.includes('GROUP BY term, grade')) {
+        const [inst, code] = bound;
+        const grouped = new Map();
+        for (const r of reports.values()) {
+          if (r.inst !== inst || r.course_code !== code) continue;
+          const k = `${r.term}:${r.grade}`;
+          const cur = grouped.get(k) || { term: r.term, grade: r.grade, cnt: 0, scoreSum: 0, scoreCnt: 0 };
+          cur.cnt += 1;
+          if (r.score_pct !== null) {
+            cur.scoreSum += r.score_pct;
+            cur.scoreCnt += 1;
+          }
+          grouped.set(k, cur);
+        }
+        return {
+          results: [...grouped.values()].map((g) => ({
+            term: g.term,
+            grade: g.grade,
+            cnt: g.cnt,
+            avg_score: g.scoreCnt > 0 ? g.scoreSum / g.scoreCnt : null,
+          })),
+        };
+      }
+      if (sql.includes('FROM course_grade_reports') && sql.includes('GROUP BY inst, course_code')) {
+        const byCourse = new Map();
+        for (const r of reports.values()) {
+          const k = `${r.inst}:${r.course_code}`;
+          const cur = byCourse.get(k) || { inst: r.inst, courseCode: r.course_code, totalReports: 0, diffSum: 0, diffN: 0, workSum: 0, workN: 0, relSum: 0, relN: 0 };
+          cur.totalReports += 1;
+          if (r.difficulty !== null) { cur.diffSum += r.difficulty; cur.diffN += 1; }
+          if (r.workload !== null) { cur.workSum += r.workload; cur.workN += 1; }
+          if (r.relevance !== null) { cur.relSum += r.relevance; cur.relN += 1; }
+          byCourse.set(k, cur);
+        }
+        return {
+          results: [...byCourse.values()].map((c) => ({
+            inst: c.inst,
+            courseCode: c.courseCode,
+            totalReports: c.totalReports,
+            diffN: c.diffN,
+            avgDiff: c.diffN ? c.diffSum / c.diffN : null,
+            workN: c.workN,
+            avgWork: c.workN ? c.workSum / c.workN : null,
+            relN: c.relN,
+            avgRel: c.relN ? c.relSum / c.relN : null,
+          })),
+        };
+      }
+      return { results: [] };
+    },
+    first: async (sql, bound) => {
+      if (sql.includes('FROM course_grade_reports') && sql.includes('AVG(difficulty)')) {
+        const [inst, code] = bound;
+        let total = 0; let diffSum = 0; let diffN = 0; let workSum = 0; let workN = 0; let relSum = 0; let relN = 0;
+        for (const r of reports.values()) {
+          if (r.inst !== inst || r.course_code !== code) continue;
+          total += 1;
+          if (r.difficulty !== null) { diffSum += r.difficulty; diffN += 1; }
+          if (r.workload !== null) { workSum += r.workload; workN += 1; }
+          if (r.relevance !== null) { relSum += r.relevance; relN += 1; }
+        }
+        return {
+          total_reports: total,
+          diff_n: diffN,
+          avg_diff: diffN ? diffSum / diffN : null,
+          work_n: workN,
+          avg_work: workN ? workSum / workN : null,
+          rel_n: relN,
+          avg_rel: relN ? relSum / relN : null,
+        };
+      }
+      return null;
+    },
+    run: async (sql, bound) => {
+      if (sql.includes('INSERT INTO course_grade_reports')) {
+        const [dedupe_hash, inst, course_code, term, grade, score_pct, difficulty, workload, relevance, studyos_bucket, updated_at] = bound;
+        const prev = reports.get(dedupe_hash);
+        reports.set(dedupe_hash, {
+          dedupe_hash, inst, course_code, term, grade, score_pct,
+          difficulty: difficulty ?? prev?.difficulty ?? null,
+          workload: workload ?? prev?.workload ?? null,
+          relevance: relevance ?? prev?.relevance ?? null,
+          studyos_bucket: Math.max(prev?.studyos_bucket || 0, studyos_bucket),
+          updated_at,
+        });
+        return { meta: { changes: 1 } };
+      }
+      return { meta: { changes: 1 } };
+    },
+  });
+
+  const env = makeEnv({ DB: db, GRADE_PEPPER: 'secret-test-pepper-xyz' });
+
+  // Validation guard: invalid grade / missing seed rejected with 400
+  const badRes = await worker.fetch(new Request(`${WORKER_URL}/grades/report`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ inst: '8241', courseCode: 'EXC3430', term: '2026-H', grade: 'Z', clientSeed: 'seed-alpha-1234567890' }),
+  }), env);
+  assert.equal(badRes.status, 400);
+
+  // Submit 4 anonymous grades (below k=5 threshold -> distribution stays locked, ratings unlock at 3!)
+  const seeds = ['seed-student-000001', 'seed-student-000002', 'seed-student-000003', 'seed-student-000004', 'seed-student-000005'];
+  const grades = ['A', 'B', 'B', 'C', 'F'];
+  for (let i = 0; i < 4; i++) {
+    const r = await worker.fetch(new Request(`${WORKER_URL}/grades/report`, {
+      method: 'POST',
+      headers: { Origin: ALLOWED_ORIGIN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        inst: '8241',
+        courseCode: 'EXC 3430',
+        term: '2026-H',
+        grade: grades[i],
+        scorePct: 80 - i * 8,
+        difficulty: 4,
+        workload: 4,
+        relevance: 5,
+        studyosQuestions: 65,
+        clientSeed: seeds[i],
+      }),
+    }), env);
+    assert.equal(r.status, 201);
+  }
+
+  // Re-submitting same student seed updates grade in place without creating a 5th row (no ballot stuffing)
+  const editRes = await worker.fetch(new Request(`${WORKER_URL}/grades/report`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      inst: '8241',
+      courseCode: 'EXC3430',
+      term: '2026-H',
+      grade: 'A',
+      scorePct: 92,
+      clientSeed: seeds[1],
+    }),
+  }), env);
+  assert.equal(editRes.status, 201);
+  assert.equal(reports.size, 4);
+
+  // Verify stored dedupe_hash never contains raw seed text (cryptographically unlinkable)
+  for (const key of reports.keys()) {
+    assert.match(key, /^[0-9a-f]{64}$/);
+    assert.ok(!key.includes('seed-student'));
+  }
+
+  // At 4 reports: grade distribution MUST be privacy-locked (k < 5), ratings unlocked (k >= 3)
+  const lockedRes = await worker.fetch(new Request(`${WORKER_URL}/grades/course?inst=8241&code=EXC3430`, {
+    method: 'GET',
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), env);
+  assert.equal(lockedRes.status, 200);
+  const lockedBody = await lockedRes.json();
+  assert.equal(lockedBody.totalReports, 4);
+  assert.equal(lockedBody.terms[0].unlocked, false);
+  assert.equal(lockedBody.terms[0].needed, 1);
+  assert.equal(lockedBody.terms[0].dist, undefined);
+  assert.equal(lockedBody.ratings.unlocked, true);
+  assert.equal(lockedBody.ratings.difficulty, 4);
+
+  // 5th distinct student unlocks the live cohort distribution!
+  const fifthRes = await worker.fetch(new Request(`${WORKER_URL}/grades/report`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      inst: '8241',
+      courseCode: 'EXC3430',
+      term: '2026-H',
+      grade: 'F',
+      scorePct: 30,
+      difficulty: 5,
+      workload: 4,
+      relevance: 4,
+      clientSeed: seeds[4],
+    }),
+  }), env);
+  assert.equal(fifthRes.status, 201);
+  const fifthBody = await fifthRes.json();
+  assert.equal(fifthBody.stats.terms[0].unlocked, true);
+  assert.equal(fifthBody.stats.terms[0].total, 5);
+  assert.equal(fifthBody.stats.terms[0].dist.A, 2);
+  assert.equal(fifthBody.stats.terms[0].dist.B, 1);
+  assert.equal(fifthBody.stats.terms[0].dist.C, 1);
+  assert.equal(fifthBody.stats.terms[0].dist.F, 1);
+  assert.equal(fifthBody.stats.terms[0].failPct, 20);
+
+  // GET /grades/summary aggregates course ratings cleanly
+  const sumRes = await worker.fetch(new Request(`${WORKER_URL}/grades/summary`, {
+    method: 'GET',
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), env);
+  assert.equal(sumRes.status, 200);
+  const sumBody = await sumRes.json();
+  assert.equal(sumBody.courses['8241:EXC3430'].totalReports, 5);
+  assert.equal(sumBody.courses['8241:EXC3430'].difficulty, 4.2);
+});

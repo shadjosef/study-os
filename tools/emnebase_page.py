@@ -19,7 +19,11 @@ EMNEBASE_FAQS: list[tuple[str, str]] = [
     ),
     (
         "Hvilke universiteter og høyskoler er med i Study-OS Emnebase?",
-        "Study-OS Emnebase dekker de 800 mest populære emnene på tvers av BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT (basert på eksamensresultater for 2023–2025), koblet direkte til gratis øvingsoppgaver og Canvas Sync.",
+        "Study-OS Emnebase dekker de 1 600 mest populære emnene på tvers av BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT (med 5-års utvikling fra 2021–2025), koblet direkte til gratis øvingsoppgaver og Canvas Sync.",
+    ),
+    (
+        "Hvordan fungerer anonym eksamenskarakter-sammenligning?",
+        "Når eksamensresultatene kommer kan du legge inn karakteren din anonymt for å se nøyaktig persentil mot offisiell HK-dir DBH-statistikk og låse opp sanntidsfordeling for årets kull (flere måneder før DBH oppdateres). Innsendingen lagres kun med en kryptert enveis-hash (HMAC-SHA-256) uten navn, e-post eller IP, og kull-fordelingen låses først opp når minst 5 studenter har rapportert (k-anonymitet).",
     ),
     (
         "Hvordan finner jeg billigste pensumbok (eller gratis bibliotekutgave)?",
@@ -94,7 +98,8 @@ def render_course_dbh_card_html(course_id: str, emnebase: dict[str, Any] | None)
               Across <strong>{int(c.get("total") or 0):,}</strong> graded candidates ({escape(years)}), average grade is <strong>{escape(str(c.get("grade")))}</strong>{f' ({float(c["avg"]):.2f} / 5.0)' if c.get("avg") is not None else ''} with a <strong style="color:{fail_color}">{fail_pct:.1f}% fail rate (stryk)</strong>{also_note}.
             </p>
             <div class="seo-cta-row" style="margin:0">
-              <a class="ghost-btn" href="../emnebase.html?q={escape(str(c['code']), quote=True)}">Compare in Emnebase &amp; Pensum →</a>
+              <a class="ghost-btn" href="../emnebase.html?q={escape(str(c['code']), quote=True)}&amp;report=1">Log exam grade (anon) &amp; 5-yr trend →</a>
+              <a class="ghost-btn" href="../emnebase.html?q={escape(str(c['code']), quote=True)}">Pensum &amp; Emnebase →</a>
             </div>
           </div>
           {bars_html}
@@ -175,7 +180,7 @@ def generate_emnebase_page(
     md_url = f"{base}/emnebase.md"
 
     html = f"""<!doctype html>
-<html lang="nb">
+<html lang="nb" data-community-api="https://shadjosef-study-os.shadjosef-study-os.workers.dev">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -218,7 +223,7 @@ def generate_emnebase_page(
         <span class="eyebrow">Offisiell HK-dir DBH-data ({escape(years[0])}–{escape(years[-1])}) · {total_unis} norske universiteter</span>
         <h1>Emnebase, karakterstatistikk og pensum</h1>
         <p class="seo-lead" style="margin:6px 0 0">
-          Sammenlign offisielle karakterfordelinger (A–F), strykprosent og studiepoeng på tvers av <strong>{total_courses} populære emner</strong> fra BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT — sjekk gratis bibliotek/NB.no eller laveste bokpris, og hopp rett inn i gratis eksamensøving.
+          Sammenlign offisielle karakterfordelinger (A–F), 5-års utvikling og strykprosent på tvers av <strong>{total_courses:,} emner</strong> fra BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT — legg inn egen eksamenskarakter 100% anonymt, finn gratis bibliotek/NB.no eller laveste bokpris, og øv gratis til eksamen.
         </p>
       </article>
 

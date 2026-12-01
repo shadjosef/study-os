@@ -17,6 +17,7 @@ import { handleJournal } from './journal.mjs';
 import { handlePadRelay } from './pad_relay.mjs';
 import { handlePublicExamRecall, handleAdminExamRecall } from './exam_recall.mjs';
 import { handlePublicReferenceSheets, handleAuthedReferenceSheets } from './reference_sheets.mjs';
+import { handlePublicGrades } from './grades.mjs';
 
 const encoder = new TextEncoder();
 const hex = (bytes) => [...bytes].map((n) => n.toString(16).padStart(2, '0')).join('');
@@ -483,6 +484,10 @@ export default {
     if (path === '/exam-recall') {
       if (!isAllowedWeb) return reply({ error: 'Origin not allowed.' }, 403);
       return handlePublicExamRecall({ request, url, db, now: Date.now(), data, headers, digest, tokenPattern, reply });
+    }
+    if (path === '/grades/course' || path === '/grades/summary' || path === '/grades/report') {
+      if (!isAllowedWeb && !isAllowedDesktop) return reply({ error: 'Origin not allowed.' }, 403);
+      return handlePublicGrades({ path, request, url, db, env, now: Date.now(), data, headers, digest, tokenPattern, reply });
     }
 
     if (path === '/leaderboard/public' && request.method === 'GET') {

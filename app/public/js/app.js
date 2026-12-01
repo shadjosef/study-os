@@ -5488,6 +5488,7 @@ window.StudyApp = (() => {
               </div>
               <div class="row-actions">
                 ${c.courseId === 'acct-2527' ? '<button type="button" class="primary-btn" data-open-exam-recall="exc3430-2026" style="padding:7px 12px;font-size:12.5px">2026 Exam Recall &amp; Solutions</button>' : ''}
+                ${daysLeft !== null && daysLeft <= 0 && c.code ? `<a class="ghost-btn" href="./emnebase.html?q=${encodeURIComponent(String(c.code).replace(/\s+/g, ''))}&amp;report=1" style="padding:7px 12px;font-size:12.5px">${isNoUi() ? 'Logg karakter (anonymt) →' : 'Log exam grade (anon) →'}</a>` : ''}
                 ${maintBadgeHtml}
                 ${daysPill}
                 <button type="button" class="ghost-btn" data-exam-ref="${esc(c.courseId)}">Reference</button>

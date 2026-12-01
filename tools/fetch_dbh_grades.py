@@ -23,7 +23,8 @@ from pathlib import Path
 from typing import Any
 
 DBH_API_URL = "https://dbh.hkdir.no/api/Tabeller/hentJSONTabellData"
-YEARS_GRADES = ["2023", "2024", "2025"]
+YEARS_GRADES = ["2021", "2022", "2023", "2024", "2025"]
+RECENT_YEARS = {"2023", "2024", "2025"}
 YEARS_META = ["2024", "2025"]
 
 INSTITUTIONS: list[dict[str, str]] = [
@@ -89,7 +90,7 @@ VERIFIED_PENSUM: dict[str, list[dict[str, Any]]] = {
 PINNED_CODES = {
     "EXC3420", "SØK3420", "EXC3430", "BØK3430", "EXC3460", "ORG3460", "EBA3400", "EBA1181", "EBA1180",
     "FORK2910", "EXC3401", "BE111", "ME001", "ORG109", "ORG126", "SE112", "TFL126",
-    "EXPH0300", "TDT4110", "TMA4100", "TIØ4252", "EXPHIL03", "IN1000", "BED1", "SAM1",
+    "EXPH0300", "TDT4110", "TMA4100", "TIØ4252", "BBAN4001", "EXPHIL03", "IN1000", "BED1", "SAM1",
 }
 
 GRADE_WEIGHTS = {"A": 5.0, "B": 4.0, "C": 3.0, "D": 2.0, "E": 1.0, "F": 0.0}
@@ -189,17 +190,35 @@ def fetch_institution(inst: dict[str, str], top_n: int = 120) -> list[dict[str, 
             "grades": defaultdict(int),
             "passCount": 0,
             "failPfCount": 0,
+            "recentGrades": defaultdict(int),
+            "recentPass": 0,
+            "recentFailPf": 0,
+            "byYear": {},
             "years": set(),
         })
         entry["rawCodes"].add(raw_code.upper())
         if yr:
             entry["years"].add(yr)
+            yb = entry["byYear"].setdefault(yr, {"grades": defaultdict(int), "pass": 0, "fail": 0})
+            if kar in GRADE_WEIGHTS:
+                yb["grades"][kar] += cnt
+            elif kar == "G":
+                yb["pass"] += cnt
+            elif kar == "H":
+                yb["fail"] += cnt
+        is_recent = yr in RECENT_YEARS
         if kar in GRADE_WEIGHTS:
             entry["grades"][kar] += cnt
+            if is_recent:
+                entry["recentGrades"][kar] += cnt
         elif kar == "G":
             entry["passCount"] += cnt
+            if is_recent:
+                entry["recentPass"] += cnt
         elif kar == "H":
             entry["failPfCount"] += cnt
+            if is_recent:
+                entry["recentFailPf"] += cnt
 
     # Fetch official course names & credits from DBH Tabell 208 (2024-2025)
     print(f"  -> Fetching {inst['short']} ({inst_code}) metadata (Tabell 208)...", file=sys.stderr)
@@ -250,9 +269,16 @@ def fetch_institution(inst: dict[str, str], top_n: int = 120) -> list[dict[str, 
 
     records: list[dict[str, Any]] = []
     for code, entry in agg.items():
-        g = entry["grades"]
-        af_total = sum(g.get(k, 0) for k in ("A", "B", "C", "D", "E", "F"))
-        pf_total = entry["passCount"] + entry["failPfCount"]
+        # Prefer recent 3-year window (2023-2025) for headline stats; fall back to full 5-year window
+        rg = entry["recentGrades"]
+        r_af = sum(rg.get(k, 0) for k in ("A", "B", "C", "D", "E", "F"))
+        r_pf = entry["recentPass"] + entry["recentFailPf"]
+        use_recent = (r_af + r_pf) >= 5
+        g = rg if use_recent else entry["grades"]
+        af_total = r_af if use_recent else sum(entry["grades"].get(k, 0) for k in ("A", "B", "C", "D", "E", "F"))
+        pass_cnt = entry["recentPass"] if use_recent else entry["passCount"]
+        fail_pf_cnt = entry["recentFailPf"] if use_recent else entry["failPfCount"]
+        pf_total = pass_cnt + fail_pf_cnt
         total = af_total + pf_total
         norm = entry["norm"]
         lookup_key = f"{inst_code}:{norm}"
@@ -275,9 +301,27 @@ def fetch_institution(inst: dict[str, str], top_n: int = 120) -> list[dict[str, 
         else:
             avg_num = None
             avg_letter = "Bestått"
-            fail_pct = round((entry["failPfCount"] / max(1, pf_total)) * 100.0, 1)
-            dist = [entry["passCount"], entry["failPfCount"]]
+            fail_pct = round((fail_pf_cnt / max(1, pf_total)) * 100.0, 1)
+            dist = [pass_cnt, fail_pf_cnt]
             scale = "B/IB"
+
+        # Compact 5-year official trend: [year_int, avg_float_or_None, fail_pct, candidates]
+        hist: list[list[Any]] = []
+        for yr_str in sorted(entry["byYear"].keys()):
+            yb = entry["byYear"][yr_str]
+            yg = yb["grades"]
+            y_af = sum(yg.get(k, 0) for k in ("A", "B", "C", "D", "E", "F"))
+            y_pf = yb["pass"] + yb["fail"]
+            y_tot = y_af + y_pf
+            if y_tot < 3:
+                continue
+            if y_af >= y_pf and y_af > 0:
+                y_avg = round(sum(yg.get(k, 0) * GRADE_WEIGHTS[k] for k in ("A", "B", "C", "D", "E", "F")) / y_af, 2)
+                y_fail = round((yg.get("F", 0) / y_af) * 100.0, 1)
+            else:
+                y_avg = None
+                y_fail = round((yb["fail"] / max(1, y_pf)) * 100.0, 1)
+            hist.append([int(yr_str), y_avg, y_fail, y_tot])
 
         sems = sorted(meta["semesters"]) if meta else []
         sem_label = "Vår og høst" if len(sems) >= 2 else (sems[0] if sems else "")
@@ -297,7 +341,7 @@ def fetch_institution(inst: dict[str, str], top_n: int = 120) -> list[dict[str, 
             "grade": avg_letter,
             "failPct": fail_pct,
             "dist": dist,
-            "years": sorted(entry["years"]),
+            "hist": hist,
         }
         if lookup_key in STUDY_OS_PRACTICE_LINKS:
             rec["practice"] = STUDY_OS_PRACTICE_LINKS[lookup_key]
@@ -323,7 +367,7 @@ def main() -> int:
         default=str(Path(__file__).resolve().parent.parent / "app" / "public" / "emnebase.json"),
         help="Output JSON file path",
     )
-    parser.add_argument("--top-per-uni", type=int, default=120, help="Max courses per university")
+    parser.add_argument("--top-per-uni", type=int, default=200, help="Max courses per university")
     args = parser.parse_args()
 
     all_courses: list[dict[str, Any]] = []
