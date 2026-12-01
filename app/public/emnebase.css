@@ -1431,6 +1431,478 @@ html[data-theme="dark"] .eb-rate-pill.active {
   border: 1px solid var(--line);
   flex-shrink: 0;
 }
+.eb-nb-actions {
+  margin-top: 6px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.eb-nb-price-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, var(--line));
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 130ms ease, color 130ms ease, border-color 130ms ease;
+}
+.eb-nb-price-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* Live Norwegian Bookstore NOK Price Comparator (#eb-prices-slot) */
+.eb-prices-slot {
+  display: grid;
+  min-width: 0;
+}
+.eb-prices-slot:empty {
+  display: none;
+}
+.eb-prices-card {
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  background: var(--panel);
+  overflow: hidden;
+  min-width: 0;
+}
+.eb-prices-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-alt);
+}
+.eb-prices-head-left,
+.eb-prices-head-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.eb-prices-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  background: var(--grade-a-soft);
+  color: var(--grade-a-ink);
+  border: 1px solid color-mix(in srgb, var(--grade-a) 34%, transparent);
+  white-space: nowrap;
+}
+.eb-prices-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--grade-a);
+  flex-shrink: 0;
+}
+.eb-prices-stores {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.eb-store-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.015em;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.eb-store-pill.is-norli {
+  background: var(--grade-c-soft);
+  color: var(--grade-c-ink);
+  border-color: color-mix(in srgb, var(--grade-c) 32%, transparent);
+}
+.eb-store-pill.is-ark {
+  background: var(--grade-d-soft);
+  color: var(--grade-d-ink);
+  border-color: color-mix(in srgb, var(--grade-d) 34%, transparent);
+}
+.eb-prices-meta {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.eb-ad-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  border: 1px solid var(--line);
+}
+.eb-prices-list {
+  display: grid;
+}
+.eb-price-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 14px;
+  align-items: center;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  min-width: 0;
+  transition: background 120ms ease;
+}
+.eb-price-row:last-child {
+  border-bottom: none;
+}
+.eb-price-row:hover {
+  background: color-mix(in srgb, var(--ink) 2.5%, var(--panel));
+}
+.eb-price-row.is-cheapest {
+  background: color-mix(in srgb, var(--grade-a) 5.5%, var(--panel));
+  box-shadow: inset 3px 0 0 var(--grade-a);
+}
+.eb-price-row.is-cheapest:hover {
+  background: color-mix(in srgb, var(--grade-a) 8.5%, var(--panel));
+}
+.eb-price-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.eb-price-thumb {
+  width: 36px;
+  height: 50px;
+  object-fit: cover;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--panel-alt);
+  flex-shrink: 0;
+  display: block;
+}
+.eb-price-info {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.eb-price-title {
+  font-size: 13.5px;
+  font-weight: 680;
+  line-height: 1.32;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.eb-price-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.eb-price-best-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.015em;
+  background: #047857;
+  color: #ffffff;
+  white-space: nowrap;
+}
+.eb-stock-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.eb-stock-pill.is-in {
+  background: var(--grade-a-soft);
+  color: var(--grade-a-ink);
+}
+.eb-stock-pill.is-order {
+  background: var(--grade-d-soft);
+  color: var(--grade-d-ink);
+}
+.eb-isbn-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--panel-alt);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.eb-price-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.eb-price-nums {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.eb-price-now {
+  font-size: 15.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.eb-price-discount {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+.eb-price-old {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.eb-price-save {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 750;
+  background: var(--grade-a-soft);
+  color: var(--grade-a-ink);
+  white-space: nowrap;
+}
+.eb-price-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, var(--line));
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 130ms ease, color 130ms ease, border-color 130ms ease;
+}
+.eb-price-cta:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  text-decoration: none;
+}
+.eb-price-row.is-cheapest .eb-price-cta {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.eb-price-row.is-cheapest .eb-price-cta:hover {
+  background: var(--accent-hover, var(--accent));
+  border-color: var(--accent-hover, var(--accent));
+}
+.eb-prices-foot {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--panel-alt);
+  display: flex;
+  justify-content: center;
+}
+.eb-prices-more-btn {
+  width: 100%;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 680;
+  cursor: pointer;
+  transition: border-color 130ms ease, color 130ms ease, background 130ms ease;
+}
+.eb-prices-more-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.eb-prices-empty {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--line);
+  background: var(--panel-alt);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* Subtle 2-Row Skeleton Shimmer */
+.eb-price-skel-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 10px 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.eb-price-skel-row:last-child {
+  border-bottom: none;
+}
+.eb-skel-box {
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ink) 7%, transparent) 0%,
+    color-mix(in srgb, var(--ink) 14%, transparent) 50%,
+    color-mix(in srgb, var(--ink) 7%, transparent) 100%
+  );
+  background-size: 220% 100%;
+  animation: ebPriceShimmer 1.35s ease-in-out infinite;
+}
+.eb-skel-thumb {
+  width: 36px;
+  height: 50px;
+}
+.eb-skel-mid {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.eb-skel-line {
+  height: 12px;
+}
+.eb-skel-line.is-wide {
+  width: 78%;
+}
+.eb-skel-line.is-med {
+  width: 64%;
+}
+.eb-skel-line.is-short {
+  width: 44%;
+  height: 10px;
+}
+.eb-skel-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.eb-skel-price {
+  width: 56px;
+  height: 18px;
+}
+.eb-skel-cta {
+  width: 78px;
+  height: 28px;
+  border-radius: 999px;
+}
+@keyframes ebPriceShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+:root[data-theme="dark"] .eb-price-best-pill,
+html[data-theme="dark"] .eb-price-best-pill {
+  background: #34d399;
+  color: #052e16;
+}
+:root[data-theme="dark"] .eb-price-cta:hover,
+html[data-theme="dark"] .eb-price-cta:hover,
+:root[data-theme="dark"] .eb-price-row.is-cheapest .eb-price-cta,
+html[data-theme="dark"] .eb-price-row.is-cheapest .eb-price-cta,
+:root[data-theme="dark"] .eb-nb-price-btn:hover,
+html[data-theme="dark"] .eb-nb-price-btn:hover {
+  color: #091512;
+}
+:root[data-theme="dark"] .eb-skel-box,
+html[data-theme="dark"] .eb-skel-box {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  background-size: 220% 100%;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .eb-price-best-pill {
+    background: #34d399;
+    color: #052e16;
+  }
+  :root:not([data-theme="light"]) .eb-price-cta:hover,
+  :root:not([data-theme="light"]) .eb-price-row.is-cheapest .eb-price-cta,
+  :root:not([data-theme="light"]) .eb-nb-price-btn:hover {
+    color: #091512;
+  }
+  :root:not([data-theme="light"]) .eb-prices-badge,
+  :root:not([data-theme="light"]) .eb-stock-pill.is-in,
+  :root:not([data-theme="light"]) .eb-price-save {
+    color: #6ee7b7;
+    background: rgba(16, 185, 129, 0.2);
+  }
+  :root:not([data-theme="light"]) .eb-store-pill.is-norli {
+    color: #93c5fd;
+    background: rgba(59, 130, 246, 0.2);
+  }
+  :root:not([data-theme="light"]) .eb-store-pill.is-ark,
+  :root:not([data-theme="light"]) .eb-stock-pill.is-order {
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.2);
+  }
+  :root:not([data-theme="light"]) .eb-skel-box {
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.06) 0%,
+      rgba(255, 255, 255, 0.14) 50%,
+      rgba(255, 255, 255, 0.06) 100%
+    );
+    background-size: 220% 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eb-skel-box {
+    animation: none;
+  }
+}
 
 /* Sticky Bottom Course Comparator Tray */
 .eb-compare-bar {
@@ -1723,5 +2195,36 @@ html[data-theme="dark"] .eb-compare-bar {
   }
   .eb-section-box {
     padding: 12px;
+  }
+  .eb-prices-head {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 9px 10px;
+  }
+  .eb-price-row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 10px;
+  }
+  .eb-price-right {
+    justify-content: space-between;
+    width: 100%;
+    padding-top: 8px;
+    border-top: 1px dashed var(--line);
+  }
+  .eb-price-nums {
+    align-items: flex-start;
+    text-align: left;
+  }
+  .eb-price-skel-row {
+    grid-template-columns: 36px minmax(0, 1fr);
+    padding: 10px;
+  }
+  .eb-skel-right {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+  .eb-nb-box {
+    align-items: flex-start;
   }
 }

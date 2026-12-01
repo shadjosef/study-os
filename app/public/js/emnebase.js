@@ -58,6 +58,9 @@
   let toastTimer = null;
   let detailOpenSeq = 0;
   let nbFetchSeq = 0;
+  let pricesFetchSeq = 0;
+  const BOOK_PRICES_CACHE_MAX = 60;
+  const bookPricesCache = new Map();
 
   const esc = (s) => String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -1397,8 +1400,326 @@
   }
 
   /* =========================================================================
-   * Pensum & Prices Helpers (Tab 3 — lazy NB.no lookup)
+   * Pensum & Live Norwegian Bookstore Price Comparator Helpers (Tab 3)
    * ========================================================================= */
+  function extractIsbn13(raw) {
+    const cleaned = String(raw || '').trim().replace(/^isbn[\s:-]*/i, '').replace(/[\s-]+/g, '');
+    return /^(978|979)\d{10}$/.test(cleaned) ? cleaned : '';
+  }
+
+  function stripLeadingCourseCode(raw, courseCode = '') {
+    const text = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!text) return '';
+
+    const cleanCode = String(courseCode || '').trim();
+    if (cleanCode) {
+      const codeNorm = cleanCode.replace(/[\s-]+/g, '');
+      if (codeNorm.length >= 3) {
+        const escapedChars = [...codeNorm].map((ch) => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        const codeRe = new RegExp(`^${escapedChars.join('[\\s-]?')}(?:\\s*[-–—:]\\s*|\\s+)(.+)$`, 'i');
+        const m = text.match(codeRe);
+        if (m && m[1] && m[1].trim().length >= 2) {
+          return m[1].trim();
+        }
+      }
+    }
+
+    const genericRe = /^[A-ZÆØÅ]{2,6}[\s-]?\d{3,4}[A-ZÆØÅ]{0,3}(?:-[A-Z0-9]{1,4})?(?:\s*[-–—:]\s*|\s+)(.+)$/i;
+    const gm = text.match(genericRe);
+    if (gm && gm[1] && gm[1].trim().length >= 2) {
+      return gm[1].trim();
+    }
+
+    return text;
+  }
+
+  function prepareBookPriceQuery(raw, courseCode = '') {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return { q: '', isbn: '', display: '', cacheKey: '' };
+
+    const isbn = extractIsbn13(trimmed);
+    if (isbn) {
+      return {
+        q: '',
+        isbn,
+        display: isbn,
+        cacheKey: `isbn:${isbn}`,
+      };
+    }
+
+    const cleanedQ = stripLeadingCourseCode(trimmed, courseCode);
+    return {
+      q: cleanedQ,
+      isbn: '',
+      display: cleanedQ,
+      cacheKey: `q:${cleanedQ.toLowerCase()}`,
+    };
+  }
+
+  function getCachedBookPrices(cacheKey) {
+    if (!bookPricesCache.has(cacheKey)) return null;
+    const val = bookPricesCache.get(cacheKey);
+    bookPricesCache.delete(cacheKey);
+    bookPricesCache.set(cacheKey, val);
+    return val;
+  }
+
+  function setCachedBookPrices(cacheKey, data) {
+    if (bookPricesCache.has(cacheKey)) {
+      bookPricesCache.delete(cacheKey);
+    } else if (bookPricesCache.size >= BOOK_PRICES_CACHE_MAX) {
+      const oldestKey = bookPricesCache.keys().next().value;
+      if (oldestKey !== undefined) bookPricesCache.delete(oldestKey);
+    }
+    bookPricesCache.set(cacheKey, data);
+  }
+
+  function formatStoreName(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return 'Bokhandel';
+    const lo = s.toLowerCase();
+    if (lo === 'ark') return 'ARK';
+    if (lo === 'norli') return 'Norli';
+    return s;
+  }
+
+  function storeCssSlug(storeName) {
+    const lo = String(storeName || '').trim().toLowerCase();
+    if (lo === 'norli') return 'norli';
+    if (lo === 'ark') return 'ark';
+    return 'other';
+  }
+
+  function fmtNok(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num) || num <= 0) return '';
+    const isWhole = Math.abs(num - Math.round(num)) < 0.005;
+    const formatted = isWhole
+      ? Math.round(num).toLocaleString('nb-NO')
+      : num.toLocaleString('nb-NO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `${formatted} kr`;
+  }
+
+  function renderBookPricesSkeleton(slotEl) {
+    if (!slotEl) return;
+    slotEl.innerHTML = `
+      <div class="eb-prices-card is-loading" aria-busy="true">
+        <div class="eb-prices-head">
+          <div class="eb-prices-head-left">
+            <span class="eb-prices-badge">Live NOK-priser</span>
+            <span class="eb-prices-stores" aria-hidden="true">
+              <span class="eb-store-pill is-norli">Norli</span>
+              <span class="eb-store-pill is-ark">ARK</span>
+            </span>
+          </div>
+          <span class="eb-prices-meta">Henter priser…</span>
+        </div>
+        <div class="eb-prices-list" aria-hidden="true">
+          <div class="eb-price-skel-row">
+            <div class="eb-skel-box eb-skel-thumb"></div>
+            <div class="eb-skel-mid">
+              <div class="eb-skel-box eb-skel-line is-wide"></div>
+              <div class="eb-skel-box eb-skel-line is-short"></div>
+            </div>
+            <div class="eb-skel-right">
+              <div class="eb-skel-box eb-skel-price"></div>
+              <div class="eb-skel-box eb-skel-cta"></div>
+            </div>
+          </div>
+          <div class="eb-price-skel-row">
+            <div class="eb-skel-box eb-skel-thumb"></div>
+            <div class="eb-skel-mid">
+              <div class="eb-skel-box eb-skel-line is-med"></div>
+              <div class="eb-skel-box eb-skel-line is-short"></div>
+            </div>
+            <div class="eb-skel-right">
+              <div class="eb-skel-box eb-skel-price"></div>
+              <div class="eb-skel-box eb-skel-cta"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderBookPricesEmpty(slotEl, displayQuery) {
+    if (!slotEl) return;
+    const label = String(displayQuery || '').trim() || 'dette søket';
+    slotEl.innerHTML = `
+      <div class="eb-prices-empty">
+        Ingen eksakte butikktreff for «${esc(label)}» hos Norli/ARK akkurat nå — søk på boktittel eller 13-sifret ISBN-13 over, eller bruk hurtigsøkene under.
+      </div>
+    `;
+  }
+
+  function renderBookPricesCard(slotEl, data, parsedQuery, expanded = false) {
+    if (!slotEl) return;
+    const rawOffers = Array.isArray(data?.offers) ? data.offers : [];
+    const offers = rawOffers
+      .filter((o) => o && typeof o === 'object' && Number.isFinite(Number(o.priceNok)) && Number(o.priceNok) > 0)
+      .slice()
+      .sort((a, b) => (Number(a.priceNok) - Number(b.priceNok)) || ((b.inStock ? 1 : 0) - (a.inStock ? 1 : 0)));
+
+    if (!offers.length) {
+      renderBookPricesEmpty(slotEl, parsedQuery.display);
+      return;
+    }
+
+    const storesChecked = Array.isArray(data?.storesChecked) && data.storesChecked.length
+      ? [...new Set(data.storesChecked.map(formatStoreName))]
+      : ['Norli', 'ARK'];
+
+    const hasAffiliated = offers.some((o) => o.affiliated === true);
+    const cheapestInStockIdx = offers.length >= 2 ? offers.findIndex((o) => o.inStock === true) : -1;
+    const visibleOffers = expanded ? offers : offers.slice(0, 5);
+
+    const rowsHtml = visibleOffers.map((o, idx) => {
+      const storeLabel = formatStoreName(o.store);
+      const slug = storeCssSlug(storeLabel);
+      const isCheapest = idx === cheapestInStockIdx;
+      const inStock = Boolean(o.inStock);
+      const safeImg = isSafeHttpsUrl(o.imageUrl) ? o.imageUrl.trim() : '';
+      const safeBuy = isSafeHttpsUrl(o.buyUrl) ? o.buyUrl.trim() : '';
+      const priceNum = Number(o.priceNok);
+      const oldPriceNum = Number(o.oldPriceNok);
+      const savingsNum = Number(o.savingsNok);
+      const hasSavings = Number.isFinite(savingsNum) && savingsNum > 0;
+      const showOldPrice = hasSavings && Number.isFinite(oldPriceNum) && oldPriceNum > priceNum;
+      const cleanIsbn = String(o.isbn || '').trim();
+      const relAttr = o.affiliated ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
+
+      return `
+        <article class="eb-price-row${isCheapest ? ' is-cheapest' : ''}">
+          <div class="eb-price-main">
+            ${safeImg ? `<img class="eb-price-thumb" src="${esc(safeImg)}" alt="" width="36" height="50" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
+            <div class="eb-price-info">
+              <div class="eb-price-title">${esc(o.title || parsedQuery.display)}</div>
+              <div class="eb-price-badges">
+                ${isCheapest ? '<span class="eb-price-best-pill">Billigst</span>' : ''}
+                <span class="eb-store-pill is-${slug}">${esc(storeLabel)}</span>
+                <span class="eb-stock-pill ${inStock ? 'is-in' : 'is-order'}">${inStock ? 'På lager' : 'Bestillingsvare'}</span>
+                ${cleanIsbn ? `<span class="eb-isbn-chip">ISBN ${esc(cleanIsbn)}</span>` : ''}
+              </div>
+            </div>
+          </div>
+          <div class="eb-price-right">
+            <div class="eb-price-nums">
+              <strong class="eb-price-now">${esc(fmtNok(priceNum))}</strong>
+              ${hasSavings ? `
+                <span class="eb-price-discount">
+                  ${showOldPrice ? `<s class="eb-price-old">${esc(fmtNok(oldPriceNum))}</s>` : ''}
+                  <span class="eb-price-save">−${esc(fmtNok(savingsNum))}</span>
+                </span>
+              ` : ''}
+            </div>
+            ${safeBuy ? `<a class="eb-price-cta" href="${esc(safeBuy)}" target="_blank" rel="${relAttr}">Til ${esc(storeLabel)} ↗</a>` : ''}
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    slotEl.innerHTML = `
+      <div class="eb-prices-card">
+        <div class="eb-prices-head">
+          <div class="eb-prices-head-left">
+            <span class="eb-prices-badge">Live NOK-priser</span>
+            <span class="eb-prices-stores" aria-label="Sjekkede bokhandler">
+              ${storesChecked.map((st) => `<span class="eb-store-pill is-${storeCssSlug(st)}">${esc(st)}</span>`).join('')}
+            </span>
+          </div>
+          <div class="eb-prices-head-right">
+            <span class="eb-prices-meta">${fmtInt(offers.length)} treff · lavest → høyest</span>
+            ${hasAffiliated ? '<span class="eb-ad-pill">Annonselenker støtter Study-OS</span>' : ''}
+          </div>
+        </div>
+        <div class="eb-prices-list">${rowsHtml}</div>
+        ${!expanded && offers.length > 5 ? `
+          <div class="eb-prices-foot">
+            <button type="button" class="eb-prices-more-btn" data-prices-expand>Vis alle ${fmtInt(offers.length)} treff</button>
+          </div>
+        ` : ''}
+      </div>
+    `;
+
+    slotEl.querySelectorAll('.eb-price-thumb').forEach((img) => {
+      img.addEventListener('error', () => img.remove(), { once: true });
+    });
+
+    slotEl.querySelector('[data-prices-expand]')?.addEventListener('click', () => {
+      renderBookPricesCard(slotEl, data, parsedQuery, true);
+    });
+  }
+
+  async function fetchAndRenderBookPrices(rawQuery, slotEl, opts = {}) {
+    if (!slotEl) return;
+    const { courseCode = '', openSeq = detailOpenSeq, dialogEl = null } = opts;
+    const parsed = prepareBookPriceQuery(rawQuery, courseCode);
+    if (!parsed.q && !parsed.isbn) {
+      slotEl.innerHTML = '';
+      return;
+    }
+
+    const myPricesSeq = ++pricesFetchSeq;
+    const isStillCurrent = () => (
+      openSeq === detailOpenSeq
+      && myPricesSeq === pricesFetchSeq
+      && slotEl.isConnected
+      && (!dialogEl || dialogEl.open)
+    );
+
+    const cached = getCachedBookPrices(parsed.cacheKey);
+    if (cached) {
+      if (!isStillCurrent()) return;
+      renderBookPricesCard(slotEl, cached, parsed, false);
+      return;
+    }
+
+    renderBookPricesSkeleton(slotEl);
+
+    const qsParts = [];
+    if (parsed.q) qsParts.push(`q=${encodeURIComponent(parsed.q)}`);
+    if (parsed.isbn) qsParts.push(`isbn=${encodeURIComponent(parsed.isbn)}`);
+    const url = `${API_BASE}/books/prices?${qsParts.join('&')}`;
+
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
+
+    try {
+      const res = await fetch(url, {
+        headers: { Accept: 'application/json' },
+        ...(ctrl ? { signal: ctrl.signal } : {}),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!isStillCurrent()) return;
+
+      if (!data || data.ok === false || data.configured === false) {
+        renderBookPricesEmpty(slotEl, parsed.display);
+        return;
+      }
+
+      const validOfferCount = Array.isArray(data.offers)
+        ? data.offers.filter((o) => o && typeof o === 'object' && Number.isFinite(Number(o.priceNok)) && Number(o.priceNok) > 0).length
+        : 0;
+
+      if (!data.degraded) {
+        setCachedBookPrices(parsed.cacheKey, data);
+      }
+
+      if (validOfferCount === 0) {
+        renderBookPricesEmpty(slotEl, parsed.display);
+        return;
+      }
+
+      renderBookPricesCard(slotEl, data, parsed, false);
+    } catch {
+      if (!isStillCurrent()) return;
+      renderBookPricesEmpty(slotEl, parsed.display);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   function buildPriceSources(searchTerm, instObj, freeOerUrl, oerNote) {
     const qEnc = encodeURIComponent(searchTerm);
     const safeOriaBase = isSafeHttpsUrl(instObj?.oria) ? instObj.oria.trim().replace(/\/+$/, '') : '';
@@ -1448,16 +1769,30 @@
       {
         name: 'Akademika (Studentbokhandel)',
         sub: 'Ny pensumbok med studentpris og pensumgaranti',
-        badge: 'Ny · Sjekk pris ↗',
+        badge: 'Ny · Akademika ↗',
         free: false,
         url: `https://www.akademika.no/search?q=${qEnc}`,
       },
       {
-        name: 'Adlibris / Norli (Prissammenligning)',
+        name: 'Adlibris (Nettbokhandel)',
         sub: 'Sammenlign nypris på Adlibris (ofte billigst på engelske lærebøker)',
         badge: 'Ny · Adlibris ↗',
         free: false,
         url: `https://www.adlibris.com/no/sok?q=${qEnc}`,
+      },
+      {
+        name: 'Norli (Bokhandel)',
+        sub: 'Hurtigsøk direkte hos Norli med Klikk & Hent i butikk',
+        badge: 'Ny · Norli ↗',
+        free: false,
+        url: `https://www.norli.no/catalogsearch/result/?q=${qEnc}`,
+      },
+      {
+        name: 'ARK (Bokhandel)',
+        sub: 'Hurtigsøk direkte hos ARK med lagerstatus i butikk',
+        badge: 'Ny · ARK ↗',
+        free: false,
+        url: `https://www.ark.no/search?text=${qEnc}`,
       }
     );
     return rows;
@@ -1483,7 +1818,8 @@
       const title = meta.title || searchTerm;
       const authors = (meta.creators || []).slice(0, 2).join(', ');
       const year = meta.originInfo?.issued || '';
-      const isbn = (meta.identifiers?.isbn13 || [])[0] || '';
+      const rawIsbn = (meta.identifiers?.isbn13 || [])[0] || '';
+      const isbn = extractIsbn13(rawIsbn) || String(rawIsbn || '').replace(/[\s-]+/g, '').trim();
       const isFreeOnline = best.accessInfo?.viewability === 'ALL';
       const rawThumb = best._links?.thumbnail_small?.href || '';
       const thumb = isSafeHttpsUrl(rawThumb) ? rawThumb.trim() : '';
@@ -1497,8 +1833,9 @@
         <div style="flex:1;min-width:0">
           <div style="font-weight:700">${esc(title)}${year ? ` (${esc(year)})` : ''}</div>
           <div class="muted" style="font-size:12px">${esc([authors, isbn ? `ISBN ${isbn}` : ''].filter(Boolean).join(' · '))}</div>
-          <div style="margin-top:4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <div class="eb-nb-actions">
             <span class="eb-price-pill${isFreeOnline ? ' is-free' : ''}">${isFreeOnline ? '0 kr · Åpen digitalt på NB.no ✓' : 'Katalogisert hos NB.no (sjekk Oria for lån)'}</span>
+            ${isbn ? `<button type="button" class="eb-nb-price-btn" data-isbn-lookup="${esc(isbn)}">Sjekk live pris</button>` : ''}
             <a href="${esc(nbLink)}" target="_blank" rel="noopener" style="font-size:12px;font-weight:650;color:var(--accent)">Åpne på NB.no ↗</a>
           </div>
         </div>
@@ -1795,6 +2132,7 @@
                 <button type="submit" class="primary-btn">Søk bok</button>
               </form>
             </div>
+            <div id="eb-prices-slot" class="eb-prices-slot" aria-live="polite"></div>
             <div id="eb-nb-slot"></div>
             <div class="eb-source-grid" id="eb-sources-slot">${renderSourcesHtml(defaultBookQuery)}</div>
             <p class="muted" style="margin:0;font-size:12px;line-height:1.45">
@@ -1812,8 +2150,15 @@
     let pensumLoaded = false;
 
     const liveSlot = dlg.querySelector('#eb-live-cohort-slot');
+    const pricesSlot = dlg.querySelector('#eb-prices-slot');
     const nbSlot = dlg.querySelector('#eb-nb-slot');
     const ratingTile = dlg.querySelector('#eb-kpi-rating-tile');
+
+    const loadBookPrices = (rawQuery) => fetchAndRenderBookPrices(rawQuery, pricesSlot, {
+      courseCode: course.code,
+      openSeq: openId,
+      dialogEl: dlg,
+    });
 
     const loadLiveIfNeeded = async (force = false) => {
       if (liveLoaded && !force) return;
@@ -1844,6 +2189,8 @@
     const loadPensumIfNeeded = () => {
       if (pensumLoaded) return;
       pensumLoaded = true;
+      const initialLookup = primaryBook ? (primaryBook.isbn || primaryBook.title) : (course.name || defaultBookQuery);
+      loadBookPrices(initialLookup);
       lookupNbLive(primaryBook ? (primaryBook.isbn || primaryBook.title) : course.name, nbSlot);
     };
 
@@ -2051,7 +2398,7 @@
       }
     });
 
-    // Tab 3: Book search form
+    // Tab 3: Book search form, live bookstore prices & NB.no one-click ISBN lookup
     const bookForm = dlg.querySelector('#eb-book-form');
     const bookInp = dlg.querySelector('#eb-book-q');
     const sourcesSlot = dlg.querySelector('#eb-sources-slot');
@@ -2061,7 +2408,21 @@
       if (!val) return;
       if (sourcesSlot) sourcesSlot.innerHTML = renderSourcesHtml(val);
       pensumLoaded = true;
-      lookupNbLive(val, nbSlot);
+      loadBookPrices(val);
+      const nbQuery = extractIsbn13(val) || stripLeadingCourseCode(val, course.code) || val;
+      lookupNbLive(nbQuery, nbSlot);
+    });
+
+    nbSlot?.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-isbn-lookup]');
+      if (!btn) return;
+      const isbn = (btn.dataset.isbnLookup || '').trim();
+      if (!isbn) return;
+      if (bookInp) bookInp.value = isbn;
+      if (sourcesSlot) sourcesSlot.innerHTML = renderSourcesHtml(isbn);
+      pensumLoaded = true;
+      loadBookPrices(isbn);
+      pricesSlot?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
     });
 
     if (!dlg.open) dlg.showModal();

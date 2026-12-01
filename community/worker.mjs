@@ -18,6 +18,7 @@ import { handlePadRelay } from './pad_relay.mjs';
 import { handlePublicExamRecall, handleAdminExamRecall } from './exam_recall.mjs';
 import { handlePublicReferenceSheets, handleAuthedReferenceSheets } from './reference_sheets.mjs';
 import { handlePublicGrades } from './grades.mjs';
+import { handlePublicBooks } from './books.mjs';
 
 const encoder = new TextEncoder();
 const hex = (bytes) => [...bytes].map((n) => n.toString(16).padStart(2, '0')).join('');
@@ -400,7 +401,7 @@ async function buildMemberProfilePayload(db, row, now, viewerId = '') {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const headers = {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
@@ -488,6 +489,10 @@ export default {
     if (path === '/grades/course' || path === '/grades/summary' || path === '/grades/report') {
       if (!isAllowedWeb && !isAllowedDesktop) return reply({ error: 'Origin not allowed.' }, 403);
       return handlePublicGrades({ path, request, url, db, env, now: Date.now(), data, headers, digest, tokenPattern, reply });
+    }
+    if (path === '/books/prices') {
+      if (!isAllowedWeb && !isAllowedDesktop) return reply({ error: 'Origin not allowed.' }, 403);
+      return handlePublicBooks({ request, url, env, reply, ctx });
     }
 
     if (path === '/leaderboard/public' && request.method === 'GET') {

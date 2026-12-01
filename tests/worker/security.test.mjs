@@ -18,6 +18,17 @@ import {
   detectMajorFromCourseList,
   isNonCourseShell,
 } from '../../community/courses.mjs';
+import {
+  handlePublicBooks,
+  normalizeIsbn13,
+  stripCourseCodePrefix,
+  sanitizeBookQuery,
+  sanitizeBookUrl,
+  sanitizeBookImageUrl,
+  buildAdtractionDeepLink,
+  normalizeAndRankOffers,
+  resetApprovedProgramsCache,
+} from '../../community/books.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const COMMUNITY_DIR = path.resolve(__dirname, '../../community');
@@ -3591,4 +3602,623 @@ test('POST /courses/sync (source: canvas) strips program shells from snapshot & 
   assert.deepEqual([...existingMajorRun.commCourses.keys()], ['EXC3430']);
 
   assert.equal(existingMajorRun.majorUpdates.length, 0, 'Must NOT overwrite me.major when already set');
+});
+
+// ---------------------------------------------------------------------------
+// Norwegian Bookstore NOK Price Aggregator (GET /books/prices, community/books.mjs)
+// ---------------------------------------------------------------------------
+test('books helpers: normalizeIsbn13, stripCourseCodePrefix, sanitizeBookQuery, URL allowlists & deep links', () => {
+  // normalizeIsbn13
+  assert.equal(normalizeIsbn13('9788205543210'), '9788205543210');
+  assert.equal(normalizeIsbn13('978-82-05-54321-0'), '9788205543210');
+  assert.equal(normalizeIsbn13('978 82 05 54321 0'), '9788205543210');
+  assert.equal(normalizeIsbn13('ISBN-13: 979-10-90636-07-1'), '9791090636071');
+  assert.equal(normalizeIsbn13('1234567890123'), '');
+  assert.equal(normalizeIsbn13('978820554321'), '');
+  assert.equal(normalizeIsbn13('97882055432100'), '');
+  assert.equal(normalizeIsbn13('9788205543210 OR sku:*'), '');
+  assert.equal(normalizeIsbn13('Bedriftsøkonomi 9788205543210'), '');
+  assert.equal(normalizeIsbn13(''), '');
+
+  // stripCourseCodePrefix
+  assert.equal(stripCourseCodePrefix('EXC 3430 Fundamentals of Accounting'), 'Fundamentals of Accounting');
+  assert.equal(stripCourseCodePrefix('EBA1181 Bedriftsøkonomi'), 'Bedriftsøkonomi');
+  assert.equal(stripCourseCodePrefix('TMA4100 - Matematikk 1'), 'Matematikk 1');
+  assert.equal(stripCourseCodePrefix('SØK1001 – Mikroøkonomi'), 'Mikroøkonomi');
+  assert.equal(stripCourseCodePrefix('STK-MAT1110: Kalkulus'), 'Kalkulus');
+  assert.equal(stripCourseCodePrefix('TMA4100'), 'TMA4100');
+  assert.equal(stripCourseCodePrefix('Matematikk 1'), 'Matematikk 1');
+  assert.equal(stripCourseCodePrefix('ISBN 9788205543210'), 'ISBN 9788205543210');
+
+  // sanitizeBookQuery: strips Lucene special chars & standalone boolean operators, preserves Norwegian letters
+  assert.equal(
+    sanitizeBookQuery('  sku:978* OR (Bedriftsøkonomi +finans) NOT "Havanna" [test]{1}^2~1!?\\- && ||  '),
+    'sku 978 Bedriftsøkonomi finans Havanna test 1 2 1'
+  );
+  assert.equal(sanitizeBookQuery('AND OR NOT'), '');
+  assert.equal(sanitizeBookQuery('Fundamentals of Accounting and Finance'), 'Fundamentals of Accounting and Finance');
+  assert.equal(sanitizeBookQuery('NORDISK ORÅD NOTAT LAND'), 'NORDISK ORÅD NOTAT LAND');
+  assert.equal(sanitizeBookQuery('a'.repeat(200)).length, 120);
+
+  // sanitizeBookUrl allowlist
+  assert.equal(
+    sanitizeBookUrl('https://www.norli.no/boker/fagboker/bedriftsokonomi-9788245031234'),
+    'https://www.norli.no/boker/fagboker/bedriftsokonomi-9788245031234'
+  );
+  assert.equal(
+    sanitizeBookUrl('https://www.ark.no/produkt/boker/fagboker/bedriftsokonomi-9788245031234'),
+    'https://www.ark.no/produkt/boker/fagboker/bedriftsokonomi-9788245031234'
+  );
+  assert.equal(
+    sanitizeBookUrl('https://track.adtraction.com/t/t?a=1&as=2&t=2&tk=1'),
+    'https://track.adtraction.com/t/t?a=1&as=2&t=2&tk=1'
+  );
+  for (const badUrl of [
+    'http://www.norli.no/boker/test',
+    'javascript:alert(1)',
+    'https://evil.example/norli.no/book',
+    'https://norli.no.evil.example/book',
+    'https://user:pass@www.norli.no/book',
+    'https://www.ark.no:8443/book',
+    'data:text/html,<script>alert(1)</script>',
+  ]) {
+    assert.equal(sanitizeBookUrl(badUrl), '', `Expected bad buyUrl to be rejected: ${badUrl}`);
+  }
+
+  // sanitizeBookImageUrl allowlist
+  assert.equal(
+    sanitizeBookImageUrl('https://images.cdn.europe-west1.gcp.commercetools.com/abc/cover.jpg'),
+    'https://images.cdn.europe-west1.gcp.commercetools.com/abc/cover.jpg'
+  );
+  assert.equal(
+    sanitizeBookImageUrl('https://www.norli.no/media/catalog/product/cover.jpg'),
+    'https://www.norli.no/media/catalog/product/cover.jpg'
+  );
+  assert.equal(sanitizeBookImageUrl('https://evil.example/pixel.png'), '');
+  assert.equal(sanitizeBookImageUrl('http://www.norli.no/media/cover.jpg'), '');
+  assert.equal(sanitizeBookImageUrl('https://track.adtraction.com/pixel.gif'), '');
+
+  // buildAdtractionDeepLink
+  const deep = buildAdtractionDeepLink(
+    'https://track.adtraction.com/t/t?a=1437273961&as=2137904320&t=2&tk=1',
+    'https://www.norli.no/boker/fagboker/bedriftsokonomi-9788245031234'
+  );
+  const parsedDeep = new URL(deep);
+  assert.equal(parsedDeep.hostname, 'track.adtraction.com');
+  assert.equal(parsedDeep.searchParams.get('url'), 'https://www.norli.no/boker/fagboker/bedriftsokonomi-9788245031234');
+  assert.equal(buildAdtractionDeepLink('https://evil.example/t', 'https://www.norli.no/boker/test'), '');
+  assert.equal(buildAdtractionDeepLink('http://track.adtraction.com/t/t', 'https://www.norli.no/boker/test'), '');
+  assert.equal(buildAdtractionDeepLink('https://track.adtraction.com/t/t', 'https://evil.example/book'), '');
+});
+
+test('normalizeAndRankOffers: filters fiction noise, enforces ISBN match, dedupes, caps at 10, sorts inStock DESC -> priceNok ASC, and enforces ARK uppercase', () => {
+  const approved = new Map([
+    ['1437273961', 'https://at.adtraction.com/t/t?a=1437273961&as=2137904320&t=2&tk=1'],
+  ]);
+
+  // Title mode: drops fiction noise, invalid prices, evil URLs, non-NOK; preserves uppercase ARK & affiliate flag
+  const titleProducts = [
+    {
+      programId: 1437273961,
+      programName: 'Norli',
+      productName: 'Havanna taxi',
+      productPrice: 99,
+      oldPrice: 249,
+      currency: 'NOK',
+      inStock: true,
+      productUrl: 'https://www.norli.no/boker/skjonnlitteratur/havanna-taxi-9788200000001',
+      imageUrl: 'https://www.norli.no/media/havanna.jpg',
+      productCategory: 'Bøker > Skjønnlitteratur',
+      ean: '9788200000001',
+    },
+    {
+      programId: 1431792447,
+      programName: 'Ark', // intentionally lowercase upstream; output MUST be "ARK"
+      productName: 'Bedriftsøkonomi og finansregnskap',
+      productPrice: 549,
+      oldPrice: 629,
+      currency: 'NOK',
+      inStock: true,
+      productUrl: 'https://www.ark.no/produkt/boker/fagboker/bedriftsokonomi-9788245031234',
+      imageUrl: 'https://images.cdn.europe-west1.gcp.commercetools.com/ark/cover.jpg',
+      productCategory: 'Bøker > Fagbøker > Økonomi',
+      ean: null,
+      sku: '9788245031234',
+      brand: 'Fagbokforlaget',
+    },
+    {
+      // Duplicate at ARK with higher price -> should be dropped in favor of 549
+      programId: 1431792447,
+      programName: 'Ark',
+      productName: 'Bedriftsøkonomi og finansregnskap',
+      productPrice: 599,
+      currency: 'NOK',
+      inStock: true,
+      productUrl: 'https://www.ark.no/produkt/boker/fagboker/bedriftsokonomi-9788245031234',
+      imageUrl: 'https://evil.example/tracker.jpg',
+      sku: '9788245031234',
+    },
+    {
+      programId: 1437273961,
+      programName: 'Norli',
+      productName: 'Bedriftsøkonomi 1',
+      productPrice: 579.4,
+      oldPrice: 579, // not > productPrice -> oldPriceNok must be null
+      currency: 'NOK',
+      inStock: true,
+      productUrl: 'https://www.norli.no/boker/fagboker/bedriftsokonomi-1-9788245031234',
+      imageUrl: 'https://evil.example/bad-cover.jpg', // invalid image -> cleared to ""
+      productCategory: 'Fagbøker',
+      ean: '9788245031234',
+      sku: '9788245031234',
+    },
+    {
+      programId: 1437273961,
+      productName: 'Bedriftsøkonomi (utsolgt utgave)',
+      productPrice: 399,
+      currency: 'NOK',
+      inStock: false,
+      productUrl: 'https://www.norli.no/boker/fagboker/bedriftsokonomi-old-9788245099999',
+      ean: null,
+      sku: null, // ISBN extracted from trailing productUrl digits
+    },
+    {
+      programId: 1437273961,
+      productName: 'Bedriftsøkonomi evil link',
+      productPrice: 120,
+      currency: 'NOK',
+      inStock: true,
+      productUrl: 'https://evil.example/phish',
+    },
+    {
+      programId: 1437273961,
+      productName: 'Bedriftsøkonomi zero price',
+      productPrice: 0,
+      currency: 'NOK',
+      inStock: true,
+      productUrl: 'https://www.norli.no/boker/zero',
+    },
+    {
+      programId: 1437273961,
+      productName: 'Bedriftsøkonomi SEK',
+      productPrice: 300,
+      currency: 'SEK',
+      inStock: true,
+      productUrl: 'https://www.norli.no/boker/sek',
+    },
+  ];
+
+  const ranked = normalizeAndRankOffers(titleProducts, {
+    query: 'Bedriftsøkonomi',
+    approvedTracking: approved,
+  });
+
+  assert.equal(ranked.length, 3);
+  // 1st: ARK 549 NOK in-stock, unapproved -> direct URL, affiliated: false, savings 80
+  assert.equal(ranked[0].store, 'ARK');
+  assert.equal(ranked[0].priceNok, 549);
+  assert.equal(ranked[0].oldPriceNok, 629);
+  assert.equal(ranked[0].savingsNok, 80);
+  assert.equal(ranked[0].inStock, true);
+  assert.equal(ranked[0].affiliated, false);
+  assert.equal(ranked[0].buyUrl, 'https://www.ark.no/produkt/boker/fagboker/bedriftsokonomi-9788245031234');
+  assert.equal(ranked[0].imageUrl, 'https://images.cdn.europe-west1.gcp.commercetools.com/ark/cover.jpg');
+  assert.equal(ranked[0].isbn, '9788245031234');
+
+  // 2nd: Norli 579 NOK in-stock, approved -> Adtraction deep link, affiliated: true, bad image cleared
+  assert.equal(ranked[1].store, 'Norli');
+  assert.equal(ranked[1].priceNok, 579);
+  assert.equal(ranked[1].oldPriceNok, null);
+  assert.equal(ranked[1].savingsNok, 0);
+  assert.equal(ranked[1].inStock, true);
+  assert.equal(ranked[1].affiliated, true);
+  assert.ok(ranked[1].buyUrl.startsWith('https://at.adtraction.com/t/t?'));
+  assert.equal(new URL(ranked[1].buyUrl).searchParams.get('url'), 'https://www.norli.no/boker/fagboker/bedriftsokonomi-1-9788245031234');
+  assert.equal(ranked[1].imageUrl, '');
+
+  // 3rd: Norli 399 NOK out-of-stock -> sorted AFTER in-stock despite lower price; ISBN extracted from URL
+  assert.equal(ranked[2].store, 'Norli');
+  assert.equal(ranked[2].priceNok, 399);
+  assert.equal(ranked[2].inStock, false);
+  assert.equal(ranked[2].isbn, '9788245099999');
+
+  // ISBN mode: strictly keeps only exact ISBN matches and sorts inStock DESC -> priceNok ASC
+  const isbnOffers = normalizeAndRankOffers([
+    {
+      programId: 1437273961,
+      productName: 'Wrong edition',
+      productPrice: 299,
+      inStock: true,
+      productUrl: 'https://www.norli.no/boker/wrong-9788200000002',
+      ean: '9788200000002',
+    },
+    {
+      programId: 1437273961,
+      productName: 'Exact ISBN out of stock',
+      productPrice: 450,
+      inStock: false,
+      productUrl: 'https://www.norli.no/boker/exact-9788245031234',
+      ean: '9788245031234',
+    },
+    {
+      programId: 1431792447,
+      productName: 'Exact ISBN in stock at ARK',
+      productPrice: 520,
+      inStock: true,
+      productUrl: 'https://www.ark.no/produkt/boker/exact',
+      ean: null,
+      sku: '9788245031234',
+    },
+  ], { isbn: '9788245031234' });
+
+  assert.equal(isbnOffers.length, 2);
+  assert.equal(isbnOffers[0].store, 'ARK');
+  assert.equal(isbnOffers[0].inStock, true);
+  assert.equal(isbnOffers[1].store, 'Norli');
+  assert.equal(isbnOffers[1].inStock, false);
+
+  // Cap at 10 offers even when 14 distinct relevant books exist
+  const many = Array.from({ length: 14 }, (_, idx) => ({
+    programId: idx % 2 === 0 ? 1437273961 : 1431792447,
+    productName: idx < 10 ? `Finansregnskap og analyse del ${idx + 1}` : `Analyse notater ${idx}`,
+    productPrice: 200 + idx * 10,
+    inStock: true,
+    productUrl: idx % 2 === 0
+      ? `https://www.norli.no/boker/item-${idx}`
+      : `https://www.ark.no/produkt/boker/item-${idx}`,
+    sku: `9788245000${String(idx).padStart(3, '0')}`,
+    productCategory: 'Fagbøker',
+  }));
+  const capped = normalizeAndRankOffers(many, { query: 'Finansregnskap analyse' });
+  assert.equal(capped.length, 10);
+  // All 10 kept must be the 2-token matches (Finansregnskap + analyse), sorted by price ascending
+  for (let i = 0; i < capped.length; i++) {
+    assert.ok(capped[i].title.includes('Finansregnskap'));
+    if (i > 0) assert.ok(capped[i].priceNok >= capped[i - 1].priceNok);
+  }
+});
+
+test('GET /books/prices via worker.fetch enforces CORS, method, validation, and graceful unconfigured fallback', async () => {
+  const env = makeEnv(); // No ADTRACTION_API_TOKEN
+
+  // Untrusted origin -> 403 without ACAO
+  const evilRes = await worker.fetch(new Request(`${WORKER_URL}/books/prices?q=Bedriftsokonomi`, {
+    method: 'GET',
+    headers: { Origin: 'https://evil.example' },
+  }), env);
+  assert.equal(evilRes.status, 403);
+  assert.equal(evilRes.headers.get('Access-Control-Allow-Origin'), null);
+  assertBaseSecurityHeaders(evilRes);
+
+  // POST method rejected with 405
+  const postRes = await worker.fetch(new Request(`${WORKER_URL}/books/prices?q=Bedriftsokonomi`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  }), env);
+  assert.equal(postRes.status, 405);
+  assertBaseSecurityHeaders(postRes);
+
+  // Validation: missing / too-short / operator-only queries -> 400
+  for (const qs of ['', '?q=a', '?isbn=12345', '?q=AND%20OR%20NOT', '?q=***:::']) {
+    const badRes = await worker.fetch(new Request(`${WORKER_URL}/books/prices${qs}`, {
+      method: 'GET',
+      headers: { Origin: ALLOWED_ORIGIN },
+    }), env);
+    assert.equal(badRes.status, 400, `Expected 400 for /books/prices${qs}`);
+    const body = await badRes.json();
+    assert.equal(body.error, 'Provide a valid book title (min 2 chars) or 13-digit ISBN.');
+    assert.equal(badRes.headers.get('Access-Control-Allow-Origin'), ALLOWED_ORIGIN);
+    assertBaseSecurityHeaders(badRes);
+  }
+
+  // Missing ADTRACTION_API_TOKEN -> 200 graceful unconfigured response with no-store
+  const uncfgRes = await worker.fetch(new Request(`${WORKER_URL}/books/prices?q=EXC%203430%20Financial%20Accounting`, {
+    method: 'GET',
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), env);
+  assert.equal(uncfgRes.status, 200);
+  assert.equal(uncfgRes.headers.get('Access-Control-Allow-Origin'), ALLOWED_ORIGIN);
+  assert.equal(uncfgRes.headers.get('Cache-Control'), 'no-store');
+  assertBaseSecurityHeaders(uncfgRes);
+  const uncfgBody = await uncfgRes.json();
+  assert.equal(uncfgBody.ok, true);
+  assert.equal(uncfgBody.configured, false);
+  assert.equal(uncfgBody.source, 'adtraction');
+  assert.equal(uncfgBody.query, 'Financial Accounting');
+  assert.equal(uncfgBody.isbn, '');
+  assert.deepEqual(uncfgBody.offers, []);
+  assert.deepEqual(uncfgBody.storesChecked, ['Norli', 'ARK']);
+  assert.ok(typeof uncfgBody.cachedAt === 'string' && uncfgBody.cachedAt.length > 10);
+});
+
+test('handlePublicBooks: Adtraction ISBN search, q-as-ISBN detection, 1h approval cache, ISBN->title fallback, and silent degradation', async () => {
+  resetApprovedProgramsCache();
+  const makeReply = (origin = ALLOWED_ORIGIN) => (data, status = 200) => Response.json(data, {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': origin,
+      'Vary': 'Origin',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'X-Frame-Options': 'DENY',
+    },
+  });
+
+  // 1) ISBN inside `q` with hyphens -> treated as ISBN search + v3 approval cached across calls
+  const calls = [];
+  const mockFetch = async (targetUrl, init) => {
+    const body = JSON.parse(init.body);
+    calls.push({ targetUrl, token: init.headers['X-Token'], body });
+    if (targetUrl.includes('/v3/partner/programs/')) {
+      return Response.json([
+        { programId: 1437273961, trackingURL: 'https://track.adtraction.com/t/t?a=1437273961&as=2137904320&t=2&tk=1' },
+      ]);
+    }
+    if (body.keyword.includes('9788245031234')) {
+      return Response.json([
+        {
+          programId: 1437273961,
+          programName: 'Norli',
+          productName: 'Finansregnskap',
+          productPrice: 619,
+          oldPrice: 699,
+          currency: 'NOK',
+          inStock: true,
+          productUrl: 'https://www.norli.no/boker/fagboker/finansregnskap-9788245031234',
+          imageUrl: 'https://www.norli.no/media/finansregnskap.jpg',
+          ean: '9788245031234',
+          sku: '9788245031234',
+        },
+        {
+          programId: 1431792447,
+          programName: 'Ark',
+          productName: 'Finansregnskap',
+          productPrice: 589,
+          currency: 'NOK',
+          inStock: true,
+          productUrl: 'https://www.ark.no/produkt/boker/fagboker/finansregnskap-9788245031234',
+          imageUrl: 'https://images.cdn.europe-west1.gcp.commercetools.com/ark/fin.jpg',
+          ean: null,
+          sku: '9788245031234',
+        },
+      ]);
+    }
+    if (body.keyword === 'Bedriftsøkonomi') {
+      return Response.json([
+        {
+          programId: 1431792447,
+          programName: 'Ark',
+          productName: 'Havanna taxi',
+          productPrice: 89,
+          currency: 'NOK',
+          inStock: true,
+          productUrl: 'https://www.ark.no/produkt/boker/havanna-taxi',
+        },
+        {
+          programId: 1431792447,
+          programName: 'Ark',
+          productName: 'Grunnleggende bedriftsøkonomi',
+          productPrice: 549,
+          currency: 'NOK',
+          inStock: true,
+          productUrl: 'https://www.ark.no/produkt/boker/fagboker/bedriftsokonomi-9788215012345',
+          sku: '9788215012345',
+          productCategory: 'Fagbøker',
+        },
+      ]);
+    }
+    return Response.json([]);
+  };
+
+  const env = makeEnv({ ADTRACTION_API_TOKEN: 'test-adtraction-secret-token' });
+  const req1Url = new URL(`${WORKER_URL}/books/prices?q=978-82-450-3123-4`);
+  const res1 = await handlePublicBooks({
+    request: new Request(req1Url, { method: 'GET' }),
+    url: req1Url,
+    env,
+    reply: makeReply(ALLOWED_ORIGIN),
+    fetchImpl: mockFetch,
+  });
+
+  assert.equal(res1.status, 200);
+  assert.equal(res1.headers.get('Cache-Control'), 'public, max-age=21600');
+  assert.equal(res1.headers.get('Access-Control-Allow-Origin'), ALLOWED_ORIGIN);
+  assertBaseSecurityHeaders(res1);
+  const body1 = await res1.json();
+  assert.equal(body1.ok, true);
+  assert.equal(body1.configured, true);
+  assert.equal(body1.isbn, '9788245031234');
+  assert.equal(body1.query, '');
+  assert.equal(body1.offers.length, 2);
+  // ARK 589 cheaper than Norli 619
+  assert.equal(body1.offers[0].store, 'ARK');
+  assert.equal(body1.offers[0].priceNok, 589);
+  assert.equal(body1.offers[0].affiliated, false);
+  assert.equal(body1.offers[1].store, 'Norli');
+  assert.equal(body1.offers[1].priceNok, 619);
+  assert.equal(body1.offers[1].savingsNok, 80);
+  assert.equal(body1.offers[1].affiliated, true);
+  assert.ok(body1.offers[1].buyUrl.startsWith('https://track.adtraction.com/t/t?'));
+
+  // Verify upstream product search payload shape (programId is string, NO sort, NO inStock on ISBN)
+  const productCall1 = calls.find((c) => c.targetUrl.includes('/v2/partner/products/'));
+  const programCall1 = calls.find((c) => c.targetUrl.includes('/v3/partner/programs/'));
+  assert.equal(productCall1.token, 'test-adtraction-secret-token');
+  assert.equal(productCall1.body.keyword, 'sku:9788245031234 OR ean:9788245031234');
+  assert.equal(productCall1.body.programId, '1437273961,1431792447');
+  assert.equal(typeof productCall1.body.programId, 'string');
+  assert.equal(productCall1.body.market, 'NO');
+  assert.equal(productCall1.body.currency, 'NOK');
+  assert.equal('inStock' in productCall1.body, false);
+  assert.equal('sort' in productCall1.body, false);
+  assert.deepEqual(programCall1.body, { market: 'NO', channelId: 2137904320, approvalStatus: 1 });
+
+  // 2) ISBN returns 0 matches + clean `q` with course code prefix -> falls back once to title search, reuses cached v3 programs
+  const callsBefore2 = calls.length;
+  const req2Url = new URL(`${WORKER_URL}/books/prices?isbn=9788299999999&q=EBA1181%20Bedrifts%C3%B8konomi`);
+  const res2 = await handlePublicBooks({
+    request: new Request(req2Url, { method: 'GET' }),
+    url: req2Url,
+    env,
+    reply: makeReply(ALLOWED_ORIGIN),
+    fetchImpl: mockFetch,
+  });
+  assert.equal(res2.status, 200);
+  const body2 = await res2.json();
+  assert.equal(body2.matchMode, 'title_fallback');
+  assert.equal(body2.query, 'Bedriftsøkonomi');
+  assert.equal(body2.offers.length, 1);
+  assert.equal(body2.offers[0].title, 'Grunnleggende bedriftsøkonomi');
+  assert.equal(body2.offers[0].store, 'ARK');
+
+  const newCalls = calls.slice(callsBefore2);
+  // Approved programs map was cached in memory -> 0 new /v3/partner/programs/ calls, 2 product calls (ISBN + title fallback)
+  assert.equal(newCalls.filter((c) => c.targetUrl.includes('/v3/partner/programs/')).length, 0);
+  assert.equal(newCalls.filter((c) => c.targetUrl.includes('/v2/partner/products/')).length, 2);
+  const fallbackCall = newCalls[1];
+  assert.equal(fallbackCall.body.keyword, 'Bedriftsøkonomi');
+  assert.equal(fallbackCall.body.inStock, true);
+  assert.equal('sort' in fallbackCall.body, false);
+
+  // 3) Upstream timeout / 503 error -> returns 200 degraded: true silently with no-store
+  resetApprovedProgramsCache();
+  const failingFetch = async () => new Response('upstream error', { status: 503 });
+  const req3Url = new URL(`${WORKER_URL}/books/prices?q=Statistikk`);
+  const res3 = await handlePublicBooks({
+    request: new Request(req3Url, { method: 'GET' }),
+    url: req3Url,
+    env,
+    reply: makeReply(ALLOWED_ORIGIN),
+    fetchImpl: failingFetch,
+  });
+  assert.equal(res3.status, 200);
+  assert.equal(res3.headers.get('Cache-Control'), 'no-store');
+  const body3 = await res3.json();
+  assert.equal(body3.ok, true);
+  assert.equal(body3.configured, true);
+  assert.equal(body3.degraded, true);
+  assert.deepEqual(body3.offers, []);
+  assert.deepEqual(body3.storesChecked, ['Norli', 'ARK']);
+
+  // 4) Approval endpoint failure never breaks product search (falls back to direct URLs with affiliated: false)
+  resetApprovedProgramsCache();
+  const partialFailFetch = async (targetUrl) => {
+    if (targetUrl.includes('/v3/partner/programs/')) throw new Error('ETIMEDOUT');
+    return Response.json([
+      {
+        programId: 1437273961,
+        productName: 'Statistikk for økonomer',
+        productPrice: 499,
+        currency: 'NOK',
+        inStock: true,
+        productUrl: 'https://www.norli.no/boker/fagboker/statistikk-for-okonomer-9788205543210',
+        ean: '9788205543210',
+      },
+    ]);
+  };
+  const res4 = await handlePublicBooks({
+    request: new Request(req3Url, { method: 'GET' }),
+    url: req3Url,
+    env,
+    reply: makeReply(ALLOWED_ORIGIN),
+    fetchImpl: partialFailFetch,
+  });
+  assert.equal(res4.status, 200);
+  const body4 = await res4.json();
+  assert.equal(body4.degraded, undefined);
+  assert.equal(body4.offers.length, 1);
+  assert.equal(body4.offers[0].affiliated, false);
+  assert.equal(body4.offers[0].buyUrl, 'https://www.norli.no/boker/fagboker/statistikk-for-okonomer-9788205543210');
+});
+
+test('GET /books/prices Edge Cache caches under canonical internal key without auth/CORS leakage and preserves per-origin ACAO on hit', async () => {
+  resetApprovedProgramsCache();
+  const store = new Map();
+  const savedKeys = [];
+  const savedResponses = [];
+  const mockEdgeCache = {
+    async match(req) {
+      const key = typeof req === 'string' ? req : req.url;
+      const entry = store.get(key);
+      return entry ? entry.clone() : undefined;
+    },
+    async put(req, res) {
+      const key = typeof req === 'string' ? req : req.url;
+      savedKeys.push({ url: key, hasAuth: req instanceof Request ? req.headers.has('Authorization') : false });
+      savedResponses.push(res.clone());
+      store.set(key, res.clone());
+    },
+  };
+
+  let upstreamCalls = 0;
+  const origFetch = globalThis.fetch;
+  const origCaches = globalThis.caches;
+  try {
+    globalThis.caches = { default: mockEdgeCache };
+    globalThis.fetch = async (targetUrl) => {
+      upstreamCalls += 1;
+      if (String(targetUrl).includes('/v3/partner/programs/')) {
+        return Response.json([]);
+      }
+      return Response.json([
+        {
+          programId: 1437273961,
+          productName: 'Mikroøkonomi for studenter',
+          productPrice: 525,
+          currency: 'NOK',
+          inStock: true,
+          productUrl: 'https://www.norli.no/boker/fagboker/mikrookonomi-9788205511111',
+          ean: '9788205511111',
+        },
+      ]);
+    };
+
+    const env = makeEnv({ ADTRACTION_API_TOKEN: 'edge-cache-test-token' });
+
+    // 1st request from ALLOWED_ORIGIN warms cache
+    const res1 = await worker.fetch(new Request(`${WORKER_URL}/books/prices?q=Mikro%C3%B8konomi`, {
+      method: 'GET',
+      headers: {
+        Origin: ALLOWED_ORIGIN,
+        Authorization: `Bearer ${VALID_TOKEN}`,
+      },
+    }), env);
+    assert.equal(res1.status, 200);
+    assert.equal(res1.headers.get('Access-Control-Allow-Origin'), ALLOWED_ORIGIN);
+    assert.equal(res1.headers.get('Cache-Control'), 'public, max-age=21600');
+    assertBaseSecurityHeaders(res1);
+    const body1 = await res1.json();
+    assert.equal(body1.offers.length, 1);
+    assert.equal(upstreamCalls, 2); // 1 products + 1 programs
+
+    // Verify canonical cache key and that cached entry stores NO auth or ACAO headers
+    assert.equal(savedKeys.length, 1);
+    assert.equal(savedKeys[0].url, 'https://studyos.internal/books/prices?q=mikro%C3%B8konomi');
+    assert.equal(savedKeys[0].hasAuth, false);
+    assert.equal(savedResponses[0].headers.get('Access-Control-Allow-Origin'), null);
+    assert.equal(savedResponses[0].headers.get('Cache-Control'), 'public, max-age=21600');
+
+    // 2nd request from ALT_ORIGIN with different casing hits cache (0 upstream calls) & gets ALT_ORIGIN ACAO!
+    const res2 = await worker.fetch(new Request(`${WORKER_URL}/books/prices?q=MIKRO%C3%98KONOMI`, {
+      method: 'GET',
+      headers: { Origin: ALT_ORIGIN },
+    }), env);
+    assert.equal(res2.status, 200);
+    assert.equal(res2.headers.get('Access-Control-Allow-Origin'), ALT_ORIGIN);
+    assert.equal(res2.headers.get('Vary'), 'Origin');
+    assert.equal(res2.headers.get('Cache-Control'), 'public, max-age=21600');
+    assertBaseSecurityHeaders(res2);
+    const body2 = await res2.json();
+    assert.equal(body2.offers.length, 1);
+    assert.equal(body2.offers[0].priceNok, 525);
+    assert.equal(upstreamCalls, 2, 'Expected Edge Cache hit with zero additional upstream fetches');
+  } finally {
+    globalThis.fetch = origFetch;
+    if (origCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = origCaches;
+    resetApprovedProgramsCache();
+  }
 });
