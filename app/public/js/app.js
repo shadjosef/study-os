@@ -3072,6 +3072,92 @@ window.StudyApp = (() => {
     return osloDateTimeMs(examInfo.date, startTime);
   }
 
+  function getExamLifecycle(examInfo, nowMs = Date.now()) {
+    const startMs = examTargetMs(examInfo);
+    if (!Number.isFinite(startMs)) {
+      return { status: 'unscheduled', startMs: null, endMs: null, dateLabel: '' };
+    }
+    const durMs = Math.max(60, Number(examInfo?.durationMinutes || 180)) * 60_000;
+    const endMs = startMs + durMs;
+    let dateLabel = '';
+    try {
+      dateLabel = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Oslo',
+        day: 'numeric',
+        month: 'short',
+      }).format(new Date(startMs));
+    } catch {
+      dateLabel = String(examInfo?.date || '').slice(5);
+    }
+    const status = nowMs >= endMs ? 'completed' : nowMs >= startMs ? 'in_progress' : 'upcoming';
+    return { status, startMs, endMs, dateLabel };
+  }
+
+  function deriveNextTermLabel(nowMs = Date.now()) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Oslo',
+        year: 'numeric',
+        month: 'numeric',
+      }).formatToParts(new Date(nowMs));
+      const y = Number(parts.find((p) => p.type === 'year')?.value || new Date(nowMs).getFullYear());
+      const m = Number(parts.find((p) => p.type === 'month')?.value || (new Date(nowMs).getMonth() + 1));
+      return m >= 8 ? `Spring ${y + 1}` : `Autumn ${y}`;
+    } catch {
+      const d = new Date(nowMs);
+      return d.getMonth() >= 7 ? `Spring ${d.getFullYear() + 1}` : `Autumn ${d.getFullYear()}`;
+    }
+  }
+
+  function compareCoursesByExamLifecycle(a, b, nowMs = Date.now()) {
+    const la = getExamLifecycle(a?.examInfo, nowMs);
+    const lb = getExamLifecycle(b?.examInfo, nowMs);
+    const rank = (s) => (s === 'in_progress' ? 0 : s === 'upcoming' ? 1 : s === 'unscheduled' ? 2 : 3);
+    const ra = rank(la.status);
+    const rb = rank(lb.status);
+    if (ra !== rb) return ra - rb;
+    if (la.status === 'upcoming' || la.status === 'in_progress') {
+      return (la.startMs || 0) - (lb.startMs || 0);
+    }
+    if (la.status === 'completed') {
+      return (lb.endMs || 0) - (la.endMs || 0);
+    }
+    return 0;
+  }
+
+  function getSyncedCanvasPlannerCourses() {
+    const ws = loadWebState();
+    const raw = Array.isArray(ws.canvasSnapshot?.courses) ? ws.canvasSnapshot.courses : [];
+    const seen = new Set();
+    const out = [];
+    for (const c of raw) {
+      if (!c || isProgramShellCourseSafe(c)) continue;
+      const code = String(c.code || '').trim();
+      const title = String(c.name || c.title || code || '').trim();
+      if (!title) continue;
+      const key = (code || title).toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const topics = (Array.isArray(c.topics) ? c.topics : Array.isArray(c.modules) ? c.modules : [])
+        .slice(0, 8)
+        .map((t, idx) => ({ id: String(idx + 1), title: String(typeof t === 'string' ? t : t?.name || '').trim() }))
+        .filter((t) => t.title);
+      out.push({
+        courseId: `canvas:${c.canvasId || c.id || key.replace(/[^a-z0-9]+/g, '-')}`,
+        code: code || 'CANVAS',
+        title,
+        shortTitle: title.slice(0, 34),
+        questionCount: Math.max(12, topics.length * 4),
+        highDlpfcCount: 4,
+        medDlpfcCount: 6,
+        lowDlpfcCount: 4,
+        examInfo: c.examDate ? { date: String(c.examDate).slice(0, 10) } : {},
+        topics,
+      });
+    }
+    return out;
+  }
+
   function normalizeExamPrimaryType(rawType, textHint = '') {
     const t = String(rawType || '').trim().toLowerCase();
     if (t === 'home' || t === 'take_home' || t === 'take-home' || t === 'hjemmeeksamen') return 'home';
@@ -4923,6 +5009,11 @@ window.StudyApp = (() => {
 
   let majorRoadmapCollapsed = false;
   let roadmapPreviewTrackId = '';
+  const HIDE_DONE_EXAMS_KEY = 'study-os-hide-done-exams-v1';
+  let hideCompletedHomeCourses = (() => {
+    try { return localStorage.getItem(HIDE_DONE_EXAMS_KEY) === '1'; } catch { return false; }
+  })();
+  let showArchivedSemesterHome = false;
   let roadmapMenuEl = null;
   let roadmapMenuOpenTimer = null;
   let roadmapMenuCloseTimer = null;
@@ -5250,11 +5341,22 @@ window.StudyApp = (() => {
         })
         .filter((x) => Number.isFinite(x.endMs) && x.endMs > Date.now())
         .sort((x, y) => x.targetMs - y.targetMs)[0];
+      const scheduledCatalog = activeCatalog.filter((c) => getExamLifecycle(c.examInfo).status !== 'unscheduled');
+      const allTermExamsComplete = scheduledCatalog.length > 0
+        && scheduledCatalog.every((c) => getExamLifecycle(c.examInfo).status === 'completed');
+      const doneTermLabel = scheduledCatalog[0]?.semester || 'Current term';
+      const nextTermLabel = deriveNextTermLabel();
       const nextExamTip = nextExam ? formatExamHoverTip(nextExam.c.examInfo, nextExam.targetMs) : '';
       const nextExamChip = nextExam
         ? `<button type="button" class="hero-exam-chip exam-tip-host exam-tip-left" id="btn-hero-next-exam" data-exam-tip="${esc(nextExamTip)}" aria-label="${esc(nextExamTip)}">
              <span class="hero-exam-dot" style="background:${esc(nextExam.c.color)}"></span>
              <span>Next exam · <b>${esc(nextExam.c.code)}</b> in <b class="exam-countdown-live" data-exam-target-ms="${nextExam.targetMs}" data-exam-countdown-mode="hero">${esc(formatExamCountdown(nextExam.targetMs, 'hero'))}</b></span>
+             <span aria-hidden="true">→</span>
+           </button>`
+        : allTermExamsComplete
+        ? `<button type="button" class="hero-exam-chip is-semester-done" id="btn-hero-next-term" title="All ${esc(doneTermLabel)} exams completed — jump to ${esc(nextTermLabel)} subjects &amp; books">
+             ${uiIco('check', { size: 12 })}
+             <span><b>${esc(doneTermLabel)}</b> done · Prep <b>${esc(nextTermLabel)}</b></span>
              <span aria-hidden="true">→</span>
            </button>`
         : '';
@@ -5275,9 +5377,21 @@ window.StudyApp = (() => {
             <button type="button" class="ghost-btn home-guide-btn" id="btn-web-tour">${uiIco('play', { size: 12 })} Guide</button>
           </div>
         </div>`;
+      const heroNextTermBtn = document.getElementById('btn-hero-next-term');
+      if (heroNextTermBtn) {
+        heroNextTermBtn.onclick = () => {
+          const target = document.getElementById('synced-courses-section');
+          const roadmap = document.getElementById('major-roadmap-section');
+          const el = (target && !target.hidden) ? target : (roadmap && !roadmap.hidden ? roadmap : null);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          else openBiSyncHub();
+        };
+      }
       document.getElementById('btn-web-quick-5m').onclick = async () => {
         try { window.StudyWebTelemetry?.track?.('feature_use', 'quick_5m_start'); } catch {}
-        const targetCourse = nextExam?.c || activeCatalog[0];
+        const targetCourse = nextExam?.c
+          || activeCatalog.find((c) => getExamLifecycle(c.examInfo).status !== 'completed')
+          || activeCatalog[0];
         if (!targetCourse) { navigate('exams'); return; }
         const bank = await ensureCourseBank(targetCourse.courseId);
         const avail = (bank.questions || []).filter((q) => q.available !== false);
@@ -5470,6 +5584,13 @@ window.StudyApp = (() => {
       const idSet = new Set(trackCatalogIds);
       visibleCourses = visibleCourses.filter((c) => idSet.has(c.courseId));
     }
+    const nowHomeMs = Date.now();
+    visibleCourses = [...visibleCourses].sort((aCourse, bCourse) => compareCoursesByExamLifecycle(aCourse, bCourse, nowHomeMs));
+    const completedVisibleCourses = visibleCourses.filter((c) => getExamLifecycle(c.examInfo, nowHomeMs).status === 'completed');
+    const allVisibleExamsDone = visibleCourses.length > 0 && completedVisibleCourses.length === visibleCourses.length;
+    const activeVisibleCourses = completedVisibleCourses.length && hideCompletedHomeCourses && !allVisibleExamsDone
+      ? visibleCourses.filter((c) => getExamLifecycle(c.examInfo, nowHomeMs).status !== 'completed')
+      : visibleCourses;
 
     const headingEl = document.getElementById('home-courses-heading-title');
     const headingRow = headingEl?.closest('.home-courses-heading');
@@ -5484,6 +5605,18 @@ window.StudyApp = (() => {
     }
     const controlsEl = headingRow?.querySelector('.home-course-controls') || null;
     const grid = document.getElementById('courses-grid');
+    const roadmapSectionEl = document.getElementById('major-roadmap-section');
+    const homeViewEl = document.getElementById('view-home');
+    if (roadmapSectionEl && headingRow && grid && homeViewEl) {
+      // Seamless semester rollover: once ALL exams in the current term finish, promote Next Semester above the completed archive!
+      if (allVisibleExamsDone && !isNonBiTrack) {
+        if (roadmapSectionEl.nextElementSibling !== headingRow) {
+          homeViewEl.insertBefore(roadmapSectionEl, headingRow);
+        }
+      } else if (grid.nextElementSibling !== roadmapSectionEl) {
+        grid.after(roadmapSectionEl);
+      }
+    }
 
     if (isNonBiTrack) {
       if (headingEl) headingEl.textContent = 'BI Oslo Built-in Practice Banks (Demo)';
@@ -5497,36 +5630,59 @@ window.StudyApp = (() => {
       grid.hidden = !showNonBiDemoBanks;
       if (controlsEl) controlsEl.hidden = !showNonBiDemoBanks;
       headingRow?.classList.toggle('is-collapsed-demo', !showNonBiDemoBanks);
+    } else if (allVisibleExamsDone) {
+      const doneTerm = visibleCourses[0]?.semester || 'Previous Semester';
+      if (headingEl) headingEl.textContent = `Completed · ${doneTerm} (${visibleCourses.length}/${visibleCourses.length} exams done)`;
+      if (headingExtra) {
+        headingExtra.innerHTML = `<button type="button" class="major-filter-link" id="btn-toggle-archived-term">${showArchivedSemesterHome ? 'Hide completed term ▴' : `Show completed courses (${visibleCourses.length}) ▾`}</button>`;
+        headingExtra.querySelector('#btn-toggle-archived-term')?.addEventListener('click', () => {
+          showArchivedSemesterHome = !showArchivedSemesterHome;
+          renderHome();
+        });
+      }
+      grid.hidden = !showArchivedSemesterHome;
+      if (controlsEl) controlsEl.hidden = !showArchivedSemesterHome;
+      headingRow?.classList.toggle('is-collapsed-demo', !showArchivedSemesterHome);
     } else {
       grid.hidden = false;
       if (controlsEl) controlsEl.hidden = false;
       headingRow?.classList.remove('is-collapsed-demo');
+      const extraPills = [];
       if (isBiSubsetTrack) {
         if (headingEl) headingEl.textContent = formatShortTrackHeading(activeTrack);
-        if (headingExtra) {
-          const toggleLabel = showAllMajorBanks
-            ? `Show only ${activeTrack.label || 'my track'} (${trackCatalogIds.length})`
-            : `Show all ${(boot.catalog || []).length} banks`;
-          headingExtra.innerHTML = `<button type="button" class="major-filter-link" id="btn-toggle-all-banks">${esc(toggleLabel)}</button>`;
-          headingExtra.querySelector('#btn-toggle-all-banks')?.addEventListener('click', () => {
-            showAllMajorBanks = !showAllMajorBanks;
-            renderHome();
-          });
-        }
+        const toggleLabel = showAllMajorBanks
+          ? `Show only ${activeTrack.label || 'my track'} (${trackCatalogIds.length})`
+          : `Show all ${(boot.catalog || []).length} banks`;
+        extraPills.push(`<button type="button" class="major-filter-link" id="btn-toggle-all-banks">${esc(toggleLabel)}</button>`);
       } else if (isBiFullTrack) {
         if (headingEl) headingEl.textContent = formatShortTrackHeading(activeTrack);
-        if (headingExtra) headingExtra.innerHTML = '';
       } else {
         if (headingEl) {
           headingEl.textContent = syncedMeta.count > 0
             ? (syncedMeta.isBiOrigin ? 'Core Practice Courses' : 'Practice Banks & Exam Prep')
             : 'Courses';
         }
-        if (headingExtra) headingExtra.innerHTML = '';
+      }
+      if (completedVisibleCourses.length > 0) {
+        extraPills.push(
+          `<button type="button" class="major-filter-link" id="btn-toggle-done-exams">${hideCompletedHomeCourses ? `Show done exams (${completedVisibleCourses.length})` : `Hide done (${completedVisibleCourses.length})`}</button>`
+        );
+      }
+      if (headingExtra) {
+        headingExtra.innerHTML = extraPills.join(' ');
+        headingExtra.querySelector('#btn-toggle-all-banks')?.addEventListener('click', () => {
+          showAllMajorBanks = !showAllMajorBanks;
+          renderHome();
+        });
+        headingExtra.querySelector('#btn-toggle-done-exams')?.addEventListener('click', () => {
+          hideCompletedHomeCourses = !hideCompletedHomeCourses;
+          try { localStorage.setItem(HIDE_DONE_EXAMS_KEY, hideCompletedHomeCourses ? '1' : '0'); } catch {}
+          renderHome();
+        });
       }
     }
 
-    grid.innerHTML = visibleCourses
+    grid.innerHTML = activeVisibleCourses
       .map((c) => {
         const fullCp = a.courseProgress?.[c.courseId] || { total: c.questionCount, done: 0, revisit: 0, in_progress: 0, dueFsrs: 0 };
         const tierCp = homeDifficulty !== 'all' ? fullCp.byTier?.[homeDifficulty] : null;
@@ -5543,6 +5699,14 @@ window.StudyApp = (() => {
         const pct = cp.total ? Math.round((cp.done / cp.total) * 100) : 0;
         const daysLeft = daysUntilDateStr(c.examInfo?.date);
         const targetMs = examTargetMs(c.examInfo);
+        const examLc = getExamLifecycle(c.examInfo, nowHomeMs);
+        const isExamDone = examLc.status === 'completed';
+        const loggedOfficial = isExamDone
+          ? (window.StudyGradesMetrics?.getLoggedGradeForCourse?.(c.courseId, c.code) || null)
+          : null;
+        const officialGradeText = loggedOfficial?.grade
+          ? (loggedOfficial.grade === 'PASS' ? 'Pass' : loggedOfficial.grade === 'FAIL' ? 'Fail' : loggedOfficial.grade)
+          : '';
         const noItemsInDiff = homeDifficulty !== 'all' && cp.total === 0;
         const provMixHtml = '';
         const dbhFallbackCode = c.courseId === 'math-2588' ? 'EBA1180' : '';
@@ -5552,7 +5716,11 @@ window.StudyApp = (() => {
           dbhFallbackCode
         ) || null;
         const examTip = formatExamHoverTip(c.examInfo, targetMs, dbhEntry?.examFormat || c.examFormat);
-        const examBadge = Number.isFinite(targetMs) && targetMs > Date.now() - 14400_000
+        const examBadge = isExamDone
+          ? (officialGradeText
+              ? `<button type="button" class="badge good course-exam-done-pill is-clickable" data-open-official-grade="${esc(c.courseId)}" data-og-code="${esc(c.code)}" data-og-title="${esc(c.title)}" title="Official grade logged (${esc(officialGradeText)}) — click to view percentile or edit">${uiIco('check', { size: 11 })} Official ${esc(officialGradeText)}</button>`
+              : `<span class="badge good course-exam-done-pill exam-tip-host" data-exam-tip="${esc(`Exam completed (${examLc.dateLabel || c.examInfo?.date || ''}) · Log your official grade once results arrive`)}" tabindex="0">${uiIco('check', { size: 11 })} Exam done${examLc.dateLabel ? ` · ${esc(examLc.dateLabel)}` : ''}</span>`)
+          : Number.isFinite(targetMs) && targetMs > nowHomeMs - 14400_000
           ? `<span class="badge exam-tip-host ${daysLeft !== null && daysLeft >= 0 && daysLeft <= 14 ? 'warn' : ''}" data-exam-tip="${esc(examTip)}" aria-label="${esc(examTip)}" tabindex="0"><span class="exam-countdown-live" data-exam-target-ms="${targetMs}" data-exam-countdown-mode="card">${esc(formatExamCountdown(targetMs, 'card'))}</span></span>`
           : '';
         const dbhPillHtml = dbhEntry
@@ -5602,7 +5770,12 @@ window.StudyApp = (() => {
           </article>`;
         }
 
-        return `<article class="course-card" style="--course-accent:${esc(c.color)}">
+        const primaryActionHtml = isExamDone
+          ? `<button type="button" class="ghost-btn course-log-grade-btn" data-open-official-grade="${esc(c.courseId)}" data-og-code="${esc(c.code)}" data-og-title="${esc(c.title)}">${officialGradeText ? `Grade ${esc(officialGradeText)} · Stats` : 'Log grade'}</button>
+             <button type="button" class="ghost-btn" data-smart-course="${esc(c.courseId)}" ${noItemsInDiff ? 'disabled' : ''}>Review</button>`
+          : `<button type="button" class="primary-btn" data-smart-course="${esc(c.courseId)}" ${noItemsInDiff ? 'disabled' : ''}>${noItemsInDiff ? `No ${diffWord} Qs` : primaryCtaLabel}</button>`;
+
+        return `<article class="course-card${isExamDone ? ' course-card-exam-done' : ''}" style="--course-accent:${esc(c.color)}">
           <div>
             <div class="row-between" style="margin:0 0 8px">
               <span class="course-code-pill" style="--pill-color:${esc(c.color)}">${esc(c.code)}${semesters.length > 1 && c.semester ? ` · ${esc(c.semester)}` : ''}</span>
@@ -5622,7 +5795,7 @@ window.StudyApp = (() => {
             ${provMixHtml}
           </div>
           <div class="course-actions">
-            <button type="button" class="primary-btn" data-smart-course="${esc(c.courseId)}" ${noItemsInDiff ? 'disabled' : ''}>${noItemsInDiff ? `No ${diffWord} Qs` : primaryCtaLabel}</button>
+            ${primaryActionHtml}
             <button type="button" class="ghost-btn" data-open-course="${esc(c.courseId)}">${isStaticWeb ? 'Topics' : `All (${c.questionCount})`}</button>
             <button type="button" class="ghost-btn" data-exam-course="${esc(c.courseId)}">Exams</button>
             <button type="button" class="ghost-btn" data-ref-course="${esc(c.courseId)}">Notes</button>
@@ -5634,6 +5807,18 @@ window.StudyApp = (() => {
 
     bindDbhPillClicks(grid);
     bindPensumModalClicks(grid);
+    grid.querySelectorAll('[data-open-official-grade]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        window.StudyGradesMetrics?.openModalForCourse?.({
+          courseId: btn.dataset.openOfficialGrade || '',
+          code: btn.dataset.ogCode || '',
+          inst: '8241',
+          name: btn.dataset.ogTitle || '',
+          school: 'BI Oslo',
+        });
+      });
+    });
 
     grid.querySelectorAll('[data-smart-course]').forEach((b) => {
       b.addEventListener('click', async () => {
@@ -7682,13 +7867,8 @@ window.StudyApp = (() => {
     }
 
     ensureExamCountdownTicker();
-    const sortedCourses = [...boot.catalog].sort((a, b) => {
-      const da = daysUntilDateStr(a.examInfo?.date);
-      const db = daysUntilDateStr(b.examInfo?.date);
-      const va = da !== null && da >= -2 ? da : 999;
-      const vb = db !== null && db >= -2 ? db : 999;
-      return va - vb;
-    });
+    const nowExamsMs = Date.now();
+    const sortedCourses = [...boot.catalog].sort((a, b) => compareCoursesByExamLifecycle(a, b, nowExamsMs));
 
     const records = boot.progress?.records || {};
     const pausedRun = window.StudyRunner?.getRun?.() || null;
@@ -7939,6 +8119,14 @@ window.StudyApp = (() => {
       .map(({ c, maint, maintLocked, papers }) => {
         const daysLeft = daysUntilDateStr(c.examInfo?.date);
         const targetMs = examTargetMs(c.examInfo);
+        const examLc = getExamLifecycle(c.examInfo, nowExamsMs);
+        const isExamDone = examLc.status === 'completed';
+        const loggedOfficial = isExamDone
+          ? (window.StudyGradesMetrics?.getLoggedGradeForCourse?.(c.courseId, c.code) || null)
+          : null;
+        const officialGradeText = loggedOfficial?.grade
+          ? (loggedOfficial.grade === 'PASS' ? 'Pass' : loggedOfficial.grade === 'FAIL' ? 'Fail' : loggedOfficial.grade)
+          : '';
         const dbhFallbackCode = c.courseId === 'math-2588' ? 'EBA1180' : '';
         const dbhEntry = window.StudyMajorTracks?.getDbhEntry?.(c.code, '8241', dbhFallbackCode) || null;
         const examTip = formatExamHoverTip(c.examInfo, targetMs, dbhEntry?.examFormat || c.examFormat);
@@ -7946,8 +8134,11 @@ window.StudyApp = (() => {
           resolveExamFormatPill(c.examInfo, dbhEntry?.examFormat || c.examFormat || null),
           { compact: true }
         );
-        const daysPill =
-          Number.isFinite(targetMs) && targetMs > Date.now() - 14400_000
+        const daysPill = isExamDone
+          ? (officialGradeText
+              ? `<button type="button" class="badge good course-exam-done-pill is-clickable" data-open-official-grade="${esc(c.courseId)}" data-og-code="${esc(c.code)}" data-og-title="${esc(c.title)}" title="Official grade logged (${esc(officialGradeText)}) — click to view stats or edit">${uiIco('check', { size: 11 })} Official ${esc(officialGradeText)}</button>`
+              : `<span class="badge good course-exam-done-pill exam-tip-host" data-exam-tip="${esc(`Exam completed (${examLc.dateLabel || c.examInfo?.date || ''}) · Log your official grade once results arrive`)}" tabindex="0">${uiIco('check', { size: 11 })} Exam done${examLc.dateLabel ? ` · ${esc(examLc.dateLabel)}` : ''}</span>`)
+          : Number.isFinite(targetMs) && targetMs > nowExamsMs - 14400_000
             ? `<span class="badge exam-tip-host ${daysLeft !== null && daysLeft <= 14 && daysLeft >= 0 ? 'warn' : 'gold'}" data-exam-tip="${esc(examTip)}" aria-label="${esc(examTip)}" tabindex="0"><span class="exam-countdown-live" data-exam-target-ms="${targetMs}" data-exam-countdown-mode="exam">${esc(formatExamCountdown(targetMs, 'exam'))}</span></span>`
             : '';
         const mathPrep = c.courseId === 'math-2588' && c.obsidian?.practiceNote
@@ -8010,8 +8201,9 @@ window.StudyApp = (() => {
 
         const showRandomBuilder = selectedExamFilter === 'all' || selectedExamFilter === 'todo' || selectedExamFilter === 'needs_a';
 
+        const showRecallBtn = c.courseId === 'acct-2527' && nowExamsMs < Date.parse('2026-12-21T00:00:00+01:00');
         return `
-          <section class="panel exam-course-card" id="exam-card-${esc(c.courseId)}" style="border-left-color:${esc(c.color)}">
+          <section class="panel exam-course-card${isExamDone ? ' exam-course-card-done' : ''}" id="exam-card-${esc(c.courseId)}" style="border-left-color:${esc(c.color)}">
             <div class="row-between" style="margin-top:0;align-items:flex-start">
               <div style="flex:1;min-width:260px">
                 <span class="eyebrow exam-course-eyebrow" style="--course-accent:${esc(c.color)}">${esc(c.code)} · ${esc(c.examInfo?.format || 'Exam Preparation')}</span>
@@ -8030,8 +8222,9 @@ window.StudyApp = (() => {
                 </div>
               </div>
               <div class="row-actions">
-                ${c.courseId === 'acct-2527' ? '<button type="button" class="primary-btn" data-open-exam-recall="exc3430-2026" style="padding:7px 12px;font-size:12.5px">2026 Exam Recall &amp; Solutions</button>' : ''}
-                ${daysLeft !== null && daysLeft <= 0 && c.code ? `<a class="ghost-btn" href="${esc(resolveStaticWebHref(`./emnebase.html?q=${encodeURIComponent(String(c.code).replace(/\s+/g, ''))}&report=1`))}"${!isStaticWeb ? ' target="_blank" rel="noopener"' : ''} style="padding:7px 12px;font-size:12.5px">${window.StudyI18n?.getLang?.() === 'nb' ? 'Logg karakter (anonymt) →' : 'Log exam grade (anon) →'}</a>` : ''}
+                ${showRecallBtn ? '<button type="button" class="primary-btn" data-open-exam-recall="exc3430-2026" style="padding:7px 12px;font-size:12.5px">2026 Exam Recall &amp; Solutions</button>' : ''}
+                ${isExamDone ? `<button type="button" class="ghost-btn course-log-grade-btn" data-open-official-grade="${esc(c.courseId)}" data-og-code="${esc(c.code)}" data-og-title="${esc(c.title)}" style="padding:7px 12px;font-size:12.5px">${officialGradeText ? `Grade ${esc(officialGradeText)} · Edit` : 'Log grade'}</button>` : ''}
+                ${(isExamDone || (daysLeft !== null && daysLeft <= 0)) && c.code ? `<a class="ghost-btn" href="${esc(resolveStaticWebHref(`./emnebase.html?q=${encodeURIComponent(String(c.code).replace(/\s+/g, ''))}&report=1`))}"${!isStaticWeb ? ' target="_blank" rel="noopener"' : ''} style="padding:7px 12px;font-size:12.5px">${window.StudyI18n?.getLang?.() === 'nb' ? 'Logg karakter (anonymt) →' : 'Report anon →'}</a>` : ''}
                 ${examFmtPillHtml}
                 ${maintBadgeHtml}
                 ${daysPill}
@@ -8271,6 +8464,18 @@ window.StudyApp = (() => {
     root.querySelectorAll('[data-open-exam-recall]').forEach((btn) => {
       btn.addEventListener('click', () => {
         window.StudyExamRecall?.open?.({ tab: 'board' });
+      });
+    });
+    root.querySelectorAll('[data-open-official-grade]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        window.StudyGradesMetrics?.openModalForCourse?.({
+          courseId: btn.dataset.openOfficialGrade || '',
+          code: btn.dataset.ogCode || '',
+          inst: '8241',
+          name: btn.dataset.ogTitle || '',
+          school: 'BI Oslo',
+        });
       });
     });
 
@@ -12751,17 +12956,23 @@ window.StudyApp = (() => {
       ? '<span class="badge">Imported .ics plan</span>'
       : '<span class="badge">Default timetable</span>';
 
-    const courseWeightRows = (boot.catalog || [])
+    const nowSchedMs = Date.now();
+    const courseWeightRows = [...(boot.catalog || [])]
+      .sort((a, b) => compareCoursesByExamLifecycle(a, b, nowSchedMs))
       .map((c) => {
-        const w = prefs.courseWeights?.[c.courseId] ?? 1.0;
+        const lc = getExamLifecycle(c.examInfo, nowSchedMs);
+        const isDone = lc.status === 'completed';
+        const savedW = prefs.courseWeights?.[c.courseId];
+        const w = savedW !== undefined ? Number(savedW) : (isDone ? 0 : 1.0);
         return `
           <label class="field-label" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px">
-            <span><strong>${esc(c.code)}</strong> · ${esc(c.shortTitle)}</span>
-            <select data-course-weight="${esc(c.courseId)}" style="width:145px;padding:5px 8px;font-size:12.5px">
-              <option value="0.5" ${Number(w) === 0.5 ? 'selected' : ''}>0.5× Light</option>
-              <option value="1" ${Number(w) === 1 ? 'selected' : ''}>1.0× Balanced</option>
-              <option value="1.5" ${Number(w) === 1.5 ? 'selected' : ''}>1.5× High Priority</option>
-              <option value="2" ${Number(w) === 2 ? 'selected' : ''}>2.0× Exam Sprint</option>
+            <span><strong>${esc(c.code)}</strong> · ${esc(c.shortTitle)}${isDone ? ' <span class="badge good" style="font-size:10.5px;padding:1px 6px;margin-left:4px">Exam done</span>' : ''}</span>
+            <select data-course-weight="${esc(c.courseId)}" style="width:155px;padding:5px 8px;font-size:12.5px">
+              <option value="0" ${w === 0 ? 'selected' : ''}>0× Skip (done)</option>
+              <option value="0.5" ${w === 0.5 ? 'selected' : ''}>0.5× Light</option>
+              <option value="1" ${w === 1 ? 'selected' : ''}>1.0× Balanced</option>
+              <option value="1.5" ${w === 1.5 ? 'selected' : ''}>1.5× High Priority</option>
+              <option value="2" ${w === 2 ? 'selected' : ''}>2.0× Exam Sprint</option>
             </select>
           </label>`;
       })
@@ -13362,7 +13573,12 @@ window.StudyApp = (() => {
             hourCycle: 'h23',
           }).format(nowDate);
 
-          const coursesPayload = (boot.catalog || []).slice(0, 12).map((c) => {
+          const activePlannerCourses = (boot.catalog || []).filter((c) => {
+            const w = Number(formPrefs.courseWeights?.[c.courseId] ?? (getExamLifecycle(c.examInfo).status === 'completed' ? 0 : 1));
+            return w > 0;
+          });
+          const plannerPool = activePlannerCourses.length ? activePlannerCourses : getSyncedCanvasPlannerCourses();
+          const coursesPayload = plannerPool.slice(0, 12).map((c) => {
             const cp = boot.analytics?.courseProgress?.[c.courseId] || {};
             return {
               courseId: c.courseId,
@@ -13497,8 +13713,15 @@ window.StudyApp = (() => {
         if (file) formPrefs.timeeditUrl = '';
         if (isStaticWeb) {
           const fixed = await resolveFixedTimetableEvents(formPrefs, icsText);
-          const plan = window.StudySchedule.plan(fixed, formPrefs, boot.catalog, boot.analytics?.courseProgress || {}, computeClientStudyEstimate);
-          if (!plan.blocks.length) throw new Error('No time fits these settings. Adjust your wake-up time or rest days.');
+          const eligibleCatalog = (boot.catalog || []).filter((c) => {
+            const lc = getExamLifecycle(c.examInfo);
+            const savedW = formPrefs.courseWeights?.[c.courseId];
+            if (savedW !== undefined) return Number(savedW) > 0;
+            return lc.status !== 'completed';
+          });
+          const planCatalog = eligibleCatalog.length ? eligibleCatalog : getSyncedCanvasPlannerCourses();
+          const plan = window.StudySchedule.plan(fixed, formPrefs, planCatalog, boot.analytics?.courseProgress || {}, computeClientStudyEstimate);
+          if (!plan.blocks.length) throw new Error('All scheduled exams are complete — sync your next semester in Canvas or raise a course weight above 0× to plan.');
           const ws = loadWebState();
           ws.customSchedule = {
             ...ws.customSchedule,

@@ -290,7 +290,21 @@ window.StudySchedule = (() => {
       if (index === 7) placed = 0;
       const current = moveDate(date, index);
       if (noStudy.has((new Date(current).getUTCDay() + 6) % 7)) continue;
-      const candidates = catalog.filter(course => !course.examInfo?.date || course.examInfo.date >= current);
+      const candidates = catalog.filter(course => {
+        const w = prefs.courseWeights?.[course.courseId];
+        if (w !== undefined && Number(w) <= 0) return false;
+        if (!course.examInfo?.date) return true;
+        if (course.examInfo.date < current) return false;
+        if (course.examInfo.date === date) {
+          const st = course.examInfo.startTime
+            || String(course.examInfo.notes || '').match(/\b(\d{2}:\d{2})\s*[–-]\s*\d{2}:\d{2}\b/)?.[1]
+            || '09:00';
+          const durMin = Math.max(60, Number(course.examInfo.durationMinutes || 180));
+          const endMs = wallTime(course.examInfo.date, `${st}:00`) + durMin * minute;
+          if (Number.isFinite(endMs) && now >= endMs) return false;
+        }
+        return true;
+      });
       if (!candidates.length) continue;
       const close = atMinutes(current, until);
       const wakeEpoch = atMinutes(current, Math.max(0, from - 30));

@@ -1742,7 +1742,17 @@ window.StudyMetrics = (() => {
       const rowsHtml = (forecast.courses || []).map((c) => {
         const catCourse = catalogById.get(c.courseId) || null;
         const examFmtPillHtml = renderForecastExamFmtPill(c, catCourse);
-        const isPast = c.daysLeft != null && c.daysLeft < 0;
+        const exactEnded = (() => {
+          if (!catCourse?.examInfo?.date) return false;
+          const startStr = catCourse.examInfo.startTime
+            || String(catCourse.examInfo.notes || '').match(/\b(\d{2}:\d{2})\s*[–-]\s*\d{2}:\d{2}\b/)?.[1]
+            || '09:00';
+          const durMin = Math.max(60, Number(catCourse.examInfo.durationMinutes || 180));
+          const startIso = `${catCourse.examInfo.date}T${startStr}:00+01:00`;
+          const sMs = Date.parse(startIso);
+          return Number.isFinite(sMs) && Date.now() >= sMs + durMin * 60_000;
+        })();
+        const isPast = (c.daysLeft != null && c.daysLeft < 0) || exactEnded;
         const countdownTxt = c.daysLeft == null
           ? 'No exam date'
           : isPast

@@ -451,7 +451,8 @@ def generate_adaptive_schedule(
     records = (progress_state or {}).get("records") or {}
     course_weights: list[tuple[str, float]] = []
     for cid, bank in courses_by_id.items():
-        u_mult = float(custom_weights.get(cid, 1.0) or 1.0)
+        raw_w = custom_weights.get(cid)
+        u_mult = 1.0 if raw_w is None else float(raw_w)
         if u_mult <= 0:
             continue
         qs = [q for q in (bank.get("questions") or []) if q.get("available", True)]
@@ -464,7 +465,8 @@ def generate_adaptive_schedule(
             try:
                 d_left = (date.fromisoformat(exam_str) - start_day).days
                 if d_left < 0:
-                    urgency = 0.25
+                    urgency = 0.0
+                    continue
                 elif d_left <= 7:
                     urgency = 2.4
                 elif d_left <= 14:

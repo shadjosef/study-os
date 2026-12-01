@@ -9465,6 +9465,49 @@ html[data-theme="dark"] .prov-tier-unlogged { color: #cbd5e1; background: rgba(1
   color: var(--muted);
   opacity: 0.88;
 }
+
+/* Completed Exam Course Card & Automatic Semester Rollover */
+.course-card-exam-done {
+  background: color-mix(in srgb, var(--accent) 4%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 20%, var(--line));
+}
+.course-card-exam-done::before {
+  opacity: 0.45;
+}
+.course-card-exam-done .course-bar-fill {
+  opacity: 0.65;
+}
+.course-exam-done-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+button.course-exam-done-pill.is-clickable {
+  cursor: pointer;
+}
+button.course-exam-done-pill.is-clickable:hover {
+  filter: brightness(0.95);
+}
+.course-log-grade-btn {
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  font-weight: 650;
+}
+.course-log-grade-btn:hover {
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.exam-course-card-done {
+  background: color-mix(in srgb, var(--accent) 3%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--line));
+}
+.hero-exam-chip.is-semester-done {
+  background: color-mix(in srgb, var(--accent) 11%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+  color: var(--accent);
+}
 html[data-theme="dark"] .prov-exam { color: #6ee7b7; background: rgba(16, 185, 129, 0.18); }
 html[data-theme="dark"] .prov-exercise { color: #5eead4; background: rgba(20, 184, 166, 0.18); }
 html[data-theme="dark"] .prov-tutoring { color: #7dd3fc; background: rgba(14, 165, 233, 0.18); }
