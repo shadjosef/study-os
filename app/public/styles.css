@@ -6479,7 +6479,7 @@ body {
 }
 .home-dur-seg {
   display: inline-grid;
-  grid-template-columns: repeat(3, minmax(46px, auto));
+  grid-template-columns: repeat(4, minmax(44px, auto));
 }
 .home-dur-seg button {
   padding: 6px 10px;
@@ -7352,8 +7352,8 @@ body.ai-pane-left .ai-pane-resize-handle {
     #global-header .topbar-stats { gap: 3.5px !important; }
     #global-header .brand { gap: 5px; }
     #global-header .brand strong { font-size: 13.5px; }
-    #global-work-action-btn { padding: 5px 7px !important; font-size: 11.5px !important; min-height: 32px; }
-    #hdr-signin-btn { padding: 5px 8px !important; font-size: 11.5px !important; min-height: 32px; }
+    #global-work-action-btn { display: none !important; }
+    #hdr-signin-btn { padding: 5px 10px !important; font-size: 12px !important; min-height: 32px; }
     #hdr-lang-btn {
       min-width: 30px;
       height: 32px !important;
@@ -7394,7 +7394,16 @@ body.ai-pane-left .ai-pane-resize-handle {
     text-align: center;
   }
   .home-dur-seg {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .home-hero-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 7px !important;
+  }
+  .home-hero-actions #btn-web-quick-5m {
+    flex: 1 1 130px;
+    justify-content: center;
   }
 
   /* Clean mobile course card button layout */
@@ -7498,6 +7507,11 @@ body.ai-pane-left .ai-pane-resize-handle {
       display: none !important;
     }
   }
+  @media (max-width: 460px) {
+    #run-break-btn {
+      display: none !important;
+    }
+  }
   @media (max-width: 380px) {
     #runner-header:has(#run-submit-exam-btn:not([hidden])) .runner-header-actions {
       flex: 0 1 auto;
@@ -7506,11 +7520,75 @@ body.ai-pane-left .ai-pane-resize-handle {
     }
   }
 
-  /* Compact non-overlapping Runner action bar on mobile so all MCQ options stay clear */
+  /* High-leverage Mobile Runner ergonomics: sticky thumb-zone action bar, comfortable MCQs, stacked worksheets */
+  @media (max-width: 680px) {
+    .mcq-options {
+      gap: 9px !important;
+    }
+    .mcq-option {
+      min-height: 52px;
+      padding: 12px 13px !important;
+      gap: 11px !important;
+      border-radius: 14px !important;
+      transition: transform 90ms ease, border-color 140ms ease, background 140ms ease;
+    }
+    .mcq-option:active {
+      transform: scale(0.99);
+    }
+    .wf-row {
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: stretch !important;
+      gap: 8px !important;
+      padding: 11px 12px !important;
+    }
+    .wf-input-col {
+      width: 100% !important;
+      justify-content: space-between !important;
+    }
+    .wf-num-wrap {
+      flex: 1 1 auto !important;
+      width: 100%;
+    }
+    .wf-num-wrap input {
+      min-height: 44px;
+      font-size: 16px !important; /* prevents iOS Safari auto-zoom */
+    }
+    .wf-touch-key {
+      min-width: 40px;
+      min-height: 44px;
+      font-size: 16px;
+    }
+    .wf-check-btn {
+      min-height: 44px;
+      padding: 0 14px !important;
+      font-size: 13.5px !important;
+    }
+    .foveal-action-bar {
+      position: sticky;
+      bottom: 0;
+      z-index: 45;
+      margin: 14px -14px -14px !important;
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(22px) saturate(165%);
+      -webkit-backdrop-filter: blur(22px) saturate(165%);
+      border-top: 1px solid var(--line);
+      border-radius: 0 0 var(--radius) var(--radius);
+      gap: 7px !important;
+    }
+    .foveal-action-bar button {
+      min-height: 42px;
+      padding: 9px 13px !important;
+      font-size: 13.5px !important;
+    }
+  }
+
+  /* Compact non-overlapping Runner action bar on tablets (681–820px) */
   .foveal-action-bar {
     margin-top: 14px;
-    padding: 10px 0 2px !important;
-    gap: 8px !important;
+    padding: 10px 0 2px;
+    gap: 8px;
   }
   .foveal-action-bar .row-actions {
     width: 100%;
@@ -7518,8 +7596,8 @@ body.ai-pane-left .ai-pane-resize-handle {
     gap: 6px !important;
   }
   .foveal-action-bar button {
-    padding: 9px 13px !important;
-    font-size: 13.5px !important;
+    padding: 9px 13px;
+    font-size: 13.5px;
   }
   .foveal-action-bar .primary-btn {
     flex: 1 1 auto;
@@ -9960,41 +10038,24 @@ body.runner-split-wide.runner-split-ref .container {
   margin-top: auto;
 }
 
+.runner-mobile-notes-btn {
+  display: none;
+}
+
 @media (max-width: 759px) {
   body.in-runner {
     --runner-rail-width: 0px;
     padding-left: 0;
-    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 0;
   }
   body.in-runner .runner-rail {
-    display: flex;
-    inset: auto auto calc(8px + env(safe-area-inset-bottom, 0px)) 50%;
-    transform: translateX(-50%);
-    width: auto;
-    padding: 4px 8px;
-    flex-direction: row;
-    align-items: center;
-    gap: 4px;
-    border: 1px solid var(--glass-edge, var(--line));
-    border-radius: 999px;
-    background: var(--glass-bg-strong, var(--panel));
-    backdrop-filter: blur(22px) saturate(185%);
-    -webkit-backdrop-filter: blur(22px) saturate(185%);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+    display: none !important;
   }
   .rail-desktop-only {
     display: none !important;
   }
-  body.in-runner .runner-rail-bottom {
-    flex-direction: row;
-    align-items: center;
-    gap: 4px;
-    margin-top: 0;
-  }
-  .runner-rail .runner-icon-btn {
-    width: 40px;
-    height: 40px;
-    border-radius: 999px;
+  .runner-mobile-notes-btn {
+    display: inline-flex !important;
   }
 }
 
@@ -14457,6 +14518,38 @@ body.ai-pane-left .ai-codex-pane.is-micro-narrow .ai-codex-popover.ai-menu-pop {
   grid-template-columns: 1fr;
   gap: 6px;
 }
+.ai-quick-chips-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 6px;
+  padding: 0 2px 7px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.ai-quick-chips-bar::-webkit-scrollbar {
+  display: none;
+}
+.ai-quick-chip {
+  flex: 0 0 auto;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  background: color-mix(in srgb, var(--accent-soft) 50%, var(--panel));
+  color: var(--ink);
+  font: 600 12px/1.25 inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 140ms ease, background 140ms ease, transform 100ms ease;
+}
+.ai-quick-chip:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.ai-quick-chip:active {
+  transform: scale(0.97);
+}
+
 .ai-starter-chip {
   width: 100%;
   display: flex;

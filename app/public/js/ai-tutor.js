@@ -885,6 +885,7 @@ window.StudyAiTutor = (() => {
             ${byok ? '<button type="button" class="ai-set-rm-btn" id="ai-byok-clear" title="Remove personal key" aria-label="Remove personal key">×</button>' : ''}
           </div>
         </div>
+        ${window.StudyApp?.isStaticMode?.() ? '' : `
         <div class="ai-menu-sep"></div>
         <button type="button" class="ai-menu-row ai-menu-foot-row" id="ai-open-mcp-btn">
           <span class="ai-menu-row-main">
@@ -896,7 +897,7 @@ window.StudyAiTutor = (() => {
           <svg class="ai-menu-chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M6 3.5 10.5 8 6 12.5"/>
           </svg>
-        </button>
+        </button>`}
       </div>`;
   }
 
@@ -1680,25 +1681,29 @@ window.StudyAiTutor = (() => {
         </div>`
       : (() => {
           const isCourseCtx = Boolean(snap?.isCourseOverview);
+          const isNumericOrAcct = Boolean(
+            hasQuestion && !isCourseCtx && (
+              snap.courseId === 'acct-2527' || snap.courseId === 'math-2588' || snap.kind === 'calculation' || snap.hasWiseflow
+            )
+          );
           const starterChips = hasQuestion && !isCourseCtx
             ? [
-                { action: 'hint', label: 'Give me a hint', prompt: 'Give me one focused next-step hint without spoiling the final answer.' },
-                { action: 'check', label: 'Check my working', prompt: 'Check my current working and point out where I went right or wrong.' },
-                { action: 'concept', label: 'Key formula & concept', prompt: 'Explain the key concept and formula needed for this problem.' },
-                { action: 'chat', label: 'Walk through step 1', prompt: 'Walk me through just the first step clearly so I can solve the rest myself.' },
+                { action: 'hint', label: 'Explain this step', prompt: 'Explain the exact next step for this problem clearly without spoiling the final answer.' },
+                isNumericOrAcct
+                  ? { action: 'check', label: 'Why is my sign wrong?', prompt: 'Check my numbers, signs (+/−), and rounding — explain why my sign or intermediate step might be off.' }
+                  : { action: 'check', label: 'Check my work', prompt: 'Check my current working and point out where I went right or wrong.' },
+                { action: 'concept', label: 'Show formula from notes', prompt: 'Show the exact formula and rule from the course notes needed for this problem.' },
               ]
             : isCourseCtx
             ? [
                 { action: 'concept', label: 'Syllabus overview', prompt: 'Give me a crisp exam-focused overview of the core topics in this course.' },
                 { action: 'chat', label: 'Quiz me (3 Qs)', prompt: 'Give me 3 active-recall exam questions for this course, one at a time.' },
-                { action: 'concept', label: 'Must-know formulas', prompt: 'List the core formulas, definitions, and common exam traps for this course.' },
-                { action: 'chat', label: 'Exam priority plan', prompt: 'Which topics in this course should I drill first for maximum exam impact?' },
+                { action: 'concept', label: 'Show formula from notes', prompt: 'List the core formulas, definitions, and common exam traps for this course.' },
               ]
             : [
-                { action: 'concept', label: 'Explain a concept', prompt: 'Help me understand a university concept step by step — ask me which course or topic I want to drill.' },
-                { action: 'chat', label: 'Quick formula sheet', prompt: 'Give me a concise formula cheat sheet for my active courses.' },
+                { action: 'concept', label: 'Explain this step', prompt: 'Help me understand a university concept step by step — ask me which course or topic I want to drill.' },
+                { action: 'chat', label: 'Show formula from notes', prompt: 'Give me a concise formula cheat sheet for my active courses.' },
                 { action: 'chat', label: 'Quiz me (3 Qs)', prompt: 'Quiz me with 3 quick exam-style questions, one at a time.' },
-                { action: 'check', label: 'Check my steps', prompt: 'I want to paste or attach my working so you can check it step by step.' },
               ];
           const ctxTag = hasQuestion ? shortContextTag(snap) : '';
           return `
@@ -1706,8 +1711,8 @@ window.StudyAiTutor = (() => {
           ${chatsListHtml}
           <div class="ai-starter-wrap">
             <div class="ai-starter-head">
-              <span class="ai-starter-title">${ctxTag ? `Ready on ${esc(ctxTag)}` : 'Ask Gemini 4 Hydrogen'}</span>
-              <span class="ai-starter-sub">${hasQuestion && !isCourseCtx ? 'Reads your active exercise, notes &amp; tablet snaps' : 'Instant Socratic hints, checks &amp; exam drills'}</span>
+              <span class="ai-starter-title">${ctxTag ? `Ready on ${esc(ctxTag)}` : 'Ask Adamlite'}</span>
+              <span class="ai-starter-sub">${hasQuestion && !isCourseCtx ? 'Reads your active exercise, notes &amp; tablet snaps' : '1-tap hints, sign checks &amp; formulas from notes'}</span>
             </div>
             <div class="ai-starter-grid">
               ${starterChips.map((chip, ci) => `
@@ -1719,6 +1724,19 @@ window.StudyAiTutor = (() => {
           </div>
         </div>`;
         })();
+
+    const isNumericBar = Boolean(
+      hasQuestion && !snap?.isCourseOverview && (
+        snap.courseId === 'acct-2527' || snap.courseId === 'math-2588' || snap.kind === 'calculation' || snap.hasWiseflow
+      )
+    );
+    const composerQuickChipsHtml = (inChat && snap.mode !== 'blind' && !busy)
+      ? `<div class="ai-quick-chips-bar" role="group" aria-label="Quick tutor prompts">
+          <button type="button" class="ai-quick-chip" data-starter-action="hint" data-starter-prompt="Explain the exact next step for this problem clearly without spoiling the final answer."><span>Explain this step</span></button>
+          <button type="button" class="ai-quick-chip" data-starter-action="check" data-starter-prompt="${isNumericBar ? 'Check my numbers, signs (+/−), and rounding — explain why my sign or step might be off.' : 'Check my current working and point out where I went right or wrong.'}"><span>${isNumericBar ? 'Why is my sign wrong?' : 'Check my work'}</span></button>
+          <button type="button" class="ai-quick-chip" data-starter-action="concept" data-starter-prompt="Show the exact formula and rule from the course notes needed for this question."><span>Show formula from notes</span></button>
+        </div>`
+      : '';
 
     const attachChipsHtml = pendingAttachments.length
       ? `<div class="ai-attach-strip">
@@ -1779,6 +1797,7 @@ window.StudyAiTutor = (() => {
       <div class="ai-composer-zone ai-codex-composer-zone">
         ${popoverHtml(byok)}
         ${signInHint}
+        ${composerQuickChipsHtml}
         <form class="ai-composer-card ai-codex-composer" id="ai-tutor-form">
           ${attachChipsHtml}
           <input type="file" id="ai-file-input" multiple accept="image/*,.txt,.md,.csv,.py,.json,.pdf" hidden>
@@ -1894,17 +1913,19 @@ window.StudyAiTutor = (() => {
       renderPane();
     });
 
-    // 1-tap starter chips (high conversion on empty pane)
+    // 1-tap starter & quick chips (high conversion on empty pane & above composer)
     pane.querySelectorAll('[data-starter-action]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         if (busy) return;
-        if (!canAsk) {
-          window.StudyCommunity?.openAuthDialog?.();
-          return;
-        }
         const act = btn.dataset.starterAction || 'chat';
         const prompt = btn.dataset.starterPrompt || '';
         const lbl = btn.querySelector('span')?.textContent?.trim() || prompt;
+        if (!canAsk) {
+          await window.StudyCommunity?.requireProfile?.({ allowDemo: true, forcePrompt: true });
+          if (!window.StudyCommunity?.isSignedIn?.() && !getByokKey()) return;
+          refreshStatus();
+        }
+        try { window.StudyWebTelemetry?.track?.('feature_use', `adamlite_chip:${act}`); } catch {}
         sendTurn(act, prompt, lbl);
       });
     });
@@ -2331,13 +2352,20 @@ window.StudyAiTutor = (() => {
     });
   }
 
-  function askAction(action = 'check', prompt = '', displayLabel = '') {
+  async function askAction(action = 'check', prompt = '', displayLabel = '') {
     open({ tab: 'ai' });
     const byok = getByokKey();
-    const signedIn = Boolean(window.StudyCommunity?.isSignedIn?.());
+    let signedIn = Boolean(window.StudyCommunity?.isSignedIn?.());
     if (!byok && !signedIn) {
-      window.StudyCommunity?.openAuthDialog?.();
-      return;
+      if (typeof window.StudyCommunity?.requireProfile === 'function') {
+        try {
+          const prof = await window.StudyCommunity.requireProfile({ allowDemo: true, forcePrompt: true });
+          signedIn = Boolean(prof && window.StudyCommunity?.isSignedIn?.());
+        } catch {
+          return;
+        }
+      }
+      if (!signedIn) return;
     }
     if (!busy) {
       sendTurn(action, prompt, displayLabel || prompt);

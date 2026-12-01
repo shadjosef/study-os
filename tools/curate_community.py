@@ -247,6 +247,51 @@ def cmd_queue(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_context(args: argparse.Namespace) -> int:
+    """Fetch ALL synced course context (modules, existing sheet, contributions) for deep curation."""
+    want = re.sub(r"[^A-Z0-9_-]", "", args.course_key.upper())
+    want_code = re.sub(r"[^A-Z0-9ÆØÅ]", "", args.course_key.upper())
+    courses = (api_request("/courses", api_base=args.api).get("courses") or [])
+    matched_course = None
+    for c in courses:
+        ck = str(c.get("courseKey") or c.get("id") or "").upper()
+        nc = re.sub(r"[^A-Z0-9ÆØÅ]", "", str(c.get("code") or "").upper())
+        if ck == want or (nc and nc == want_code):
+            matched_course = c
+            break
+    sheet = None
+    try:
+        key_for_sheet = (
+            (matched_course.get("courseKey") or matched_course.get("id")) if matched_course else want
+        ) or want
+        sheet = api_request(f"/reference-sheets/{key_for_sheet}", api_base=args.api).get("sheet")
+    except Exception:
+        sheet = None
+    approved = [
+        s for s in (api_request("/contributions/approved", api_base=args.api).get("sets") or [])
+        if str(s.get("courseKey") or "").upper() == want
+        or re.sub(r"[^A-Z0-9ÆØÅ]", "", str(s.get("code") or "").upper()) == want_code
+    ]
+    pending = []
+    if args.token:
+        try:
+            all_c = api_request("/admin/contributions", token=args.token, api_base=args.api).get("contributions") or []
+            pending = [
+                c for c in all_c
+                if str(c.get("course_key") or "").upper() == want
+                or re.sub(r"[^A-Z0-9ÆØÅ]", "", str(c.get("code") or "").upper()) == want_code
+            ]
+        except Exception:
+            pass
+    print(json.dumps({
+        "course": matched_course,
+        "existingSheet": sheet,
+        "approvedSets": approved,
+        "adminContributions": pending,
+    }, indent=2, ensure_ascii=False))
+    return 0
+
+
 def cmd_validate_sheet(args: argparse.Namespace) -> int:
     md = Path(args.file).read_text(encoding="utf-8")
     ok, errs, stats = validate_sheet_markdown(md)
@@ -345,6 +390,10 @@ def main(argv: list[str] | None = None) -> int:
     p_q.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
     p_q.add_argument("--include-builtin", action="store_true", help="Also include the 5 built-in BI courses")
     p_q.set_defaults(func=cmd_queue)
+
+    p_ctx = sub.add_parser("context", help="Dump all available synced context, sheets & contributions for one course")
+    p_ctx.add_argument("course_key", help="Course key or code (e.g. UIA-BE111 or BE111)")
+    p_ctx.set_defaults(func=cmd_context)
 
     p_vs = sub.add_parser("validate-sheet", help="Validate a Reference Sheet Markdown file")
     p_vs.add_argument("file", help="Path to Markdown file")

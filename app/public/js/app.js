@@ -93,7 +93,7 @@ window.StudyApp = (() => {
   let homeBlockMinutes = (() => {
     try {
       const saved = Number(localStorage.getItem('study-os-home-mins-v1') || 50);
-      return [25, 50, 75].includes(saved) ? saved : 50;
+      return [5, 25, 50, 75].includes(saved) ? saved : 50;
     } catch {
       return 50;
     }
@@ -3624,14 +3624,46 @@ window.StudyApp = (() => {
             <h1 class="hero-title">Study by subject</h1>
             <p class="muted" style="margin:0">${activeCatalog.length} active subjects · ${questionCount.toLocaleString('en-US')} practice questions · ${(boot.references || []).length} formula sheets · WISEflow mocks &amp; Canvas sync</p>
           </div>
-          <div class="row-actions">
-            <button type="button" class="primary-btn" id="btn-web-start-practice">Start practicing</button>
+          <div class="row-actions home-hero-actions">
+            <button type="button" class="primary-btn" id="btn-web-quick-5m" title="Start a fast 5-minute sprint (3 quick questions) right now">Quick 5m</button>
+            <button type="button" class="ghost-btn" id="btn-web-start-practice">Browse topics</button>
             <button type="button" class="ghost-btn" id="btn-web-exams">Mock exams</button>
             <button type="button" class="ghost-btn" id="btn-web-refs">Course notes</button>
             <button type="button" class="ghost-btn" id="btn-web-tour">▶ Guide</button>
             ${biSyncHeroButtonHtml()}
           </div>
         </div>`;
+      document.getElementById('btn-web-quick-5m').onclick = async () => {
+        try { window.StudyWebTelemetry?.track?.('feature_use', 'quick_5m_start'); } catch {}
+        const targetCourse = nextExam?.c || activeCatalog[0];
+        if (!targetCourse) { navigate('exams'); return; }
+        const bank = await ensureCourseBank(targetCourse.courseId);
+        const avail = (bank.questions || []).filter((q) => q.available !== false);
+        const preferred = avail.filter((q) => {
+          const st = getProgressRecord(q.id)?.status || 'not_started';
+          return st !== 'done';
+        });
+        const pool = preferred.length >= 3 ? preferred : avail;
+        // Favor quick-win MCQs / short problems on mobile for instant momentum
+        const quickPool = [...pool].sort((a, b) => {
+          const aQuick = a.kind === 'mcq' ? 0 : (a.pacing?.learning?.target || 10) <= 6 ? 1 : 2;
+          const bQuick = b.kind === 'mcq' ? 0 : (b.pacing?.learning?.target || 10) <= 6 ? 1 : 2;
+          return (aQuick - bQuick) || (Math.random() - 0.5);
+        });
+        const picked = quickPool.slice(0, 3);
+        if (!picked.length) {
+          navigate('course', { courseId: targetCourse.courseId });
+          return;
+        }
+        window.StudyRunner.startRun({
+          courseMeta: targetCourse,
+          bank,
+          questionIds: picked.map((q) => q.id),
+          mode: 'practice',
+          examStyle: 'guided',
+          profile: 'learning',
+        });
+      };
       document.getElementById('btn-web-start-practice').onclick = () => {
         const targetCourse = nextExam?.c || activeCatalog[0];
         if (targetCourse) navigate('course', { courseId: targetCourse.courseId });

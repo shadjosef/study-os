@@ -2194,21 +2194,25 @@ window.StudyRunner = (() => {
       if (compact) {
         return `<div class="source-gate-card source-gate-compact source-gate-book" data-local-dropzone data-course-id="${esc(q.courseId)}" data-source-id="${esc(b.sourceId)}" data-source-kind="book" data-source-title="${esc(b.title)}" data-source-page="${esc(b.page || 1)}">
           <div class="source-gate-copy">
-            <strong>Textbook context · ${esc(b.title)} (${esc(pages)})</strong>
-            <small class="muted">Attach your copy once to read these pages in this browser.</small>
+            <strong>Textbook page not bundled (copyright) · ${esc(b.title)} (${esc(pages)})</strong>
+            <small class="muted">Study-OS can't host copyrighted textbooks. Attach your own PDF once (stays 100% private in this browser), or open the built-in formula notes.</small>
           </div>
-          <div class="row-actions">
+          <div class="row-actions" style="gap:6px;flex-wrap:wrap">
             <label class="primary-btn source-gate-upload-btn" style="padding:6px 12px;font-size:12.5px">
-              Drop / Choose PDF Book
+              Drop / Choose PDF
               <input type="file" accept=".pdf,application/pdf" hidden data-local-pdf-input data-course-id="${esc(q.courseId)}" data-source-id="${esc(b.sourceId)}" data-source-kind="book" data-source-title="${esc(b.title)}" data-source-page="${esc(b.page || 1)}">
             </label>
+            <button type="button" class="ghost-btn" style="padding:6px 11px;font-size:12.5px" data-gate-open-ref>Open Formula Notes</button>
           </div>
         </div>`;
       }
       return `<div class="source-gate-card source-gate-book" data-local-dropzone data-course-id="${esc(q.courseId)}" data-source-id="${esc(b.sourceId)}" data-source-kind="book" data-source-title="${esc(b.title)}" data-source-page="${esc(b.page || 1)}">
         <span class="prov-badge prov-book">Bring Your Own Book · ${esc(pages)}</span>
         <h3 style="margin:8px 0 6px">Drop your own PDF copy of ${esc(b.title)}</h3>
-        <p class="muted" style="margin:0 0 12px;font-size:13.5px">Study-OS never distributes copyrighted publisher textbooks. Drop your own PDF copy once to unlock instant inline reading &amp; automatic page jumps (${esc(pages)}) across every textbook exercise in this course. Your PDF stays <strong>100% private in this browser</strong> (IndexedDB) and is never uploaded.</p>
+        <p class="muted" style="margin:0 0 12px;font-size:13.5px">Study-OS never distributes copyrighted publisher textbooks. Drop your own PDF copy once to unlock instant inline reading &amp; automatic page jumps (${esc(pages)}) across every textbook exercise in this course. Your PDF stays <strong>100% private in this browser</strong> and is never uploaded.</p>
+        <div class="row-actions" style="margin-bottom:10px">
+          <button type="button" class="ghost-btn" data-gate-open-ref>Open Built-In Formula Notes Instead</button>
+        </div>
         <label class="source-dropzone-box">
           <strong>Drop your textbook PDF here or click to choose file</strong>
           <small class="muted">PDF only · jumps automatically to ${esc(pages)} · never leaves your device</small>
@@ -3176,7 +3180,7 @@ window.StudyRunner = (() => {
     activeRun.lastRenderedQid = q.id;
 
     // Top sticky header controls
-    document.getElementById('run-header-title').textContent = `${activeRun.courseMeta.shortTitle} · ${q.title}`;
+    document.getElementById('run-header-title').textContent = `${activeRun.courseMeta.shortTitle || activeRun.courseMeta.code || activeRun.courseMeta.title || 'Course'} · ${q.title}`;
     const ptsBadge = q.points ? ` · ${q.points} pts` : '';
     document.getElementById('run-header-index').textContent = `Question ${activeRun.index + 1} of ${activeRun.questionIds.length}`;
     document.getElementById('run-header-kind').textContent = ` · ${
@@ -3914,6 +3918,7 @@ window.StudyRunner = (() => {
           <span class="runner-topic-label">${esc(questionTopic?.title || 'Topic ' + q.topicId)}</span>
         </div>
         <div class="runner-meta-actions" role="group" aria-label="Question actions">
+          ${canOpenReference ? '<button type="button" class="st-btn runner-pill-tool runner-mobile-notes-btn" data-gate-open-ref title="Course Notes &amp; Formulas (O)">Notes</button>' : ''}
           ${
             isBlindUnfinished
               ? `<button type="button" class="st-btn runner-pill-tool ${st.flagged ? 'active-revisit' : ''}" id="btn-flag-exam" title="Flag question for review (F)">
@@ -4363,6 +4368,12 @@ window.StudyRunner = (() => {
         st.readerTab = 'task';
         toast('Removed local PDF copy from this browser.');
         renderRunner();
+      });
+    });
+
+    card.querySelectorAll('[data-gate-open-ref]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openReferenceDrawer(activeRun.courseMeta, q.obsidianLink?.file || '', q.obsidianLink?.heading || '', { question: q, bank: activeRun.bank });
       });
     });
 
