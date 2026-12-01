@@ -19,7 +19,7 @@ This document tracks shipped architectural milestones and upcoming initiatives a
 - **Defense-in-depth hardening:** Strict CORS allowlist (zero wildcard reflection, no credentials header), 100% parameterized D1 SQL, Turnstile + Worker rate limiting (`AUTH_RATE_LIMIT`), streaming request size caps (`413`), prototype-pollution key filtering, strict TimeEdit/TP SSRF allowlist with `redirect: 'error'`, chunked private material quota enforcement with sandboxed download CSP, and formal disclosure policy in [`SECURITY.md`](../SECURITY.md).
 
 ### Multi-University Sync, IDE Companion, Inline WASM PDF & GEO Hub
-- **Multi-university `Study-OS Sync` Chrome Extension (`v1.7.2`, MV3):** 1-click & opt-in auto-sync for 13+ Norwegian universities plus any `*.instructure.com` Canvas instance, TimeEdit/TP timetables, Ed Discussion, and local-only IndexedDB PDF handoff with zero password or cookie export.
+- **Multi-university `Study-OS Sync` Chrome Extension (`v1.7.7`, MV3):** 1-click & opt-in auto-sync for all 21 Norwegian universities, BI Portal, plus any `*.instructure.com` Canvas instance, TimeEdit/TP timetables, Ed Discussion, and local-only IndexedDB PDF handoff with zero password or cookie export.
 - **VS Code / Antigravity / Cursor Companion (`v0.3.1`) & Local MCP Bridge:** 1-click `.ipynb` deep-links, automatic CSV dataset symlinks, per-subpart AI-Par CodeLens timers, completion sync back to Study-OS, and local FastMCP `stdio` tooling (`tools/study_os_mcp.py`) with blind-exam guardrails.
 - **SEO / GEO Static Hub & Lazy PdfCraft WASM:** Lightweight `seo.css` landing pages, per-page `.md` mirrors, `/llms.txt` & `/llms-full.txt`, optional Cloudflare Edge GEO Worker (`community/edge-geo-worker.mjs`), and SHA-256-verified lazy-loaded PdfCraft WASM PDF editing.
 

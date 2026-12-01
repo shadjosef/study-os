@@ -166,7 +166,7 @@ def _build_copy(lang: str, *, total_qs: int, ext_version: str) -> dict[str, Any]
                     ("3. Henter Canvas, TimeEdit & Ed", "Auto-planlagt", True),
                     ("4. Kurs-PDF-er blir hos deg", "Kun IndexedDB", False),
                 ],
-                "foot": 'Bygget for BI, BBA og studenter verden over — pluss ferdig oppsett for <a href="./universities.html">13+ norske universiteter</a>.',
+                "foot": 'Bygget for BI, BBA og studenter verden over — pluss ferdig oppsett for <a href="./universities.html">21 norske universiteter</a>.',
             },
             "p_curr": {
                 "tag": f"{total_qs:,}+ kildemerkede oppgaver · Null AI-slop",
@@ -460,7 +460,7 @@ def _build_copy(lang: str, *, total_qs: int, ext_version: str) -> dict[str, Any]
                 ("3. Maps Canvas, TimeEdit & Ed", "Auto-scheduled", True),
                 ("4. Course PDFs stay local", "IndexedDB only", False),
             ],
-            "foot": 'Built for BI, BBA &amp; students worldwide — plus pre-mapped syllabus hubs for <a href="./universities.html">13+ Norwegian universities</a>.',
+            "foot": 'Built for BI, BBA &amp; students worldwide — plus pre-mapped syllabus hubs for <a href="./universities.html">21 Norwegian universities</a>.',
         },
         "p_curr": {
             "tag": f"{total_qs:,}+ Source-Tagged Problems · Zero AI Slop",

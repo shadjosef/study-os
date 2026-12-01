@@ -13,11 +13,11 @@ flowchart LR
     CORE["UMD-Lite Core (app/public/js/core/)\nfsrs.js · grading.js · schedule.js · analytics.js"]
     SW["Service Worker (offline-worker.js)\nv2-option-b · Network-First + SWR"]
     IDB["IndexedDB Vault + PDF Stack\nPDF.js LRU Cache · Lazy PdfCraft WASM"]
-    EXT["Study-OS Sync v1.7.2\nChrome MV3 Extension"]
+    EXT["Study-OS Sync v1.7.7\nChrome MV3 Extension"]
   end
 
   subgraph Campus["Signed-In University Portals (Same-Origin Only)"]
-    CANVAS["Canvas LMS\n13+ NO Unis & *.instructure.com"]
+    CANVAS["Canvas LMS & BI Portal\n21 NO Unis & *.instructure.com"]
     TT["TimeEdit & TP\n(.ics Timetables)"]
     ED["Ed Discussion"]
   end
@@ -133,9 +133,9 @@ The optional cloud backend runs as a single modular Cloudflare Worker backed by 
 
 ## 5. Extensions, IDE Companion & MCP Bridge
 
-- **Chrome Sync Extension (`canvas-sync-extension/`, v1.7.2, Manifest V3):**
+- **Chrome Sync Extension (`canvas-sync-extension/`, v1.7.7, Manifest V3):**
   - Uses `scripting`, `storage`, and `alarms` (plus optional `tabs` for opt-in local domain-category focus counters and optional `http://127.0.0.1/*` for desktop sync).
-  - Scoped host permissions cover 13+ Norwegian universities, `*.instructure.com`, TimeEdit/TP, Ed Discussion, and the Study-OS Worker API.
+  - Scoped host permissions cover all 21 Norwegian universities, BI Student Portal, `*.instructure.com`, TimeEdit/TP, Ed Discussion, and the Study-OS Worker API.
   - Injects same-origin collector functions directly into the student's signed-in tabs (zero password reading, zero cookie export), supports 12h Canvas/Ed & 72h TimeEdit auto-sync cooldowns, and bridges local Canvas PDFs straight into the Study-OS tab's IndexedDB vault via `studyos-bridge.js`.
 - **VS Code / Antigravity / Cursor Companion (`tools/study-os-vscode/`, v0.3.1):**
   - Pure VS Code API extension (`extension.js`), built into `app/public/downloads/study-os-companion.vsix` via zero-dep `build_vsix.py`.

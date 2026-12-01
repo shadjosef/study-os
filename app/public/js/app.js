@@ -84,11 +84,25 @@ window.StudyApp = (() => {
     || window.matchMedia?.('(display-mode: window-controls-overlay)')?.matches
     || window.navigator?.standalone === true
   );
+  const isIosOrIpadBrowser = () => {
+    const ua = String(navigator.userAgent || '');
+    return /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && Number(navigator.maxTouchPoints || 0) > 1);
+  };
   const isMacSafariBrowser = () => {
     const ua = String(navigator.userAgent || '');
-    const isMac = /Macintosh|Mac OS X/i.test(ua) && !/iPhone|iPad|iPod/i.test(ua);
+    const isMac = /Macintosh|Mac OS X/i.test(ua) && !isIosOrIpadBrowser();
     const isSafari = /Safari\//i.test(ua) && !/(?:Chrome|CriOS|Chromium|Edg|EdgA|OPR|Brave|Vivaldi|FxiOS|Firefox)\//i.test(ua);
     return isMac && isSafari;
+  };
+  const detectBrowserSyncProfile = () => {
+    const ua = String(navigator.userAgent || '');
+    const isIos = isIosOrIpadBrowser();
+    const isMacSafari = isMacSafariBrowser();
+    const isSafari = isMacSafari || isIos;
+    const isFirefox = /(?:Firefox|FxiOS)\//i.test(ua);
+    const isAndroid = /Android/i.test(ua);
+    const supportsChromeExt = !isSafari && !isFirefox && !isAndroid;
+    return { isIos, isMacSafari, isSafari, isFirefox, isAndroid, supportsChromeExt };
   };
   let deferredInstallPrompt = null;
   let pwaInstalledThisSession = false;
@@ -132,7 +146,7 @@ window.StudyApp = (() => {
       toast('In Safari on macOS: choose File → Add to Dock to install Study-OS as a desktop app.');
       return { outcome: 'manual_safari' };
     }
-    if (/iPhone|iPad|iPod/i.test(String(navigator.userAgent || ''))) {
+    if (isIosOrIpadBrowser()) {
       toast('Tap Share → Add to Home Screen to install Study-OS.');
       return { outcome: 'manual_ios' };
     }
@@ -5369,7 +5383,7 @@ window.StudyApp = (() => {
             </div>
             <span class="eyebrow">Study-OS · Free BI Oslo &amp; Norway Canvas Workspace</span>
             <h1 class="hero-title">Study by subject</h1>
-            <p class="muted" style="margin:0">${activeCatalog.length} active subjects · ${questionCount.toLocaleString('en-US')} practice questions · ${(boot.references || []).length} formula sheets · WISEflow mocks &amp; Canvas sync</p>
+            <p class="muted" style="margin:0">${allTermExamsComplete ? `0 upcoming exams · ${activeCatalog.length} completed subjects` : `${activeCatalog.length} active subjects`} · ${questionCount.toLocaleString('en-US')} practice questions · ${(boot.references || []).length} formula sheets · WISEflow mocks &amp; Canvas sync</p>
           </div>
           <div class="row-actions home-hero-actions">
             <button type="button" class="primary-btn" id="btn-web-quick-5m" title="Start a fast 5-minute sprint (3 quick questions) right now">Quick 5m</button>
@@ -16723,9 +16737,12 @@ window.StudyApp = (() => {
       currentLinkCode = linkCode;
       const signedIn = Boolean(window.StudyCommunity?.isSignedIn?.());
       const nickname = window.StudyCommunity?.getCurrentProfile?.()?.nickname;
+      const browserProfile = detectBrowserSyncProfile();
       const previousExtension = extensionConnected === null && Boolean(document.documentElement.dataset.studyOsSyncExt);
+      const nonChromiumNoExt = extensionConnected === null && !previousExtension && !browserProfile.supportsChromeExt;
       const ws = loadWebState();
       const snap = ws.canvasSnapshot;
+      const savedIcsUrl = String(ws.customSchedule?.prefs?.timeeditUrl || '');
       const syncedCourses = snap?.courses?.length || 0;
       const syncedDeadlines = (snap?.courses || []).reduce((n, c) => n + (c.assignments?.length || 0), 0);
       const hasTe = Boolean(ws.customSchedule?.enabled && ws.customSchedule?.blocks?.length);
@@ -16820,20 +16837,49 @@ window.StudyApp = (() => {
           <button type="button" class="ios-done-btn" id="bi-sync-done">Done</button>
         </div>
         <div class="playbook-body">
-          <article class="playbook-card">
-            <h3 style="margin:0 0 6px;font-size:15px">Study-OS Sync</h3>
-            <p class="muted" role="status" style="margin:0 0 10px;font-size:13px;line-height:1.45">${extensionConnected
-              ? 'Extension connected in this browser.'
-              : !signedIn ? 'Sign in to link the extension to your Study-OS account.'
-              : extensionConnected === false ? (nickname ? `Connect the extension to <strong>${esc(nickname)}</strong>.` : 'Connect the extension to your signed-in account.')
-              : previousExtension ? 'Use a pairing code to connect this version of the extension.'
-              : 'Add the extension to sync your school tabs.'}</p>
-            <div class="row-actions">
-              ${extensionConnected === null && !previousExtension ? `<a class="primary-btn" href="https://chromewebstore.google.com/detail/study-os-sync/${STUDY_OS_SYNC_EXT_ID}" target="_blank" rel="noopener">Add Chrome extension</a>` : ''}
-              ${!signedIn && !extensionConnected ? `<button type="button" class="${extensionConnected === null && !previousExtension ? 'ghost-btn' : 'primary-btn'}" id="bi-signin-btn">Sign in to Study-OS</button>` : ''}
-              ${signedIn && extensionConnected === false ? `<button type="button" class="primary-btn" id="bi-connect-extension" ${connecting ? 'disabled' : ''}>${connecting ? 'Connecting…' : 'Connect &amp; sync now'}</button>` : ''}
-              ${signedIn && extensionConnected === true ? `<button type="button" class="primary-btn" id="bi-sync-now-ext">Sync open tabs now</button>` : ''}
+          <article class="playbook-card${nonChromiumNoExt ? ' safari-sync-card' : ''}">
+            <div class="row-between" style="margin:0 0 6px;gap:8px;flex-wrap:wrap">
+              <h3 style="margin:0;font-size:15px">${nonChromiumNoExt
+                ? (browserProfile.isIos ? 'Safari on iPhone &amp; iPad Sync' : browserProfile.isMacSafari ? 'Safari on macOS Sync' : browserProfile.isFirefox ? 'Firefox &amp; Direct Sync' : 'Direct Browser Sync')
+                : 'Study-OS Sync'}</h3>
+              ${nonChromiumNoExt ? `<span class="badge">${browserProfile.isSafari ? 'Safari Ready' : 'No Extension Needed'}</span>` : ''}
             </div>
+            ${nonChromiumNoExt ? `
+              <p class="muted" role="status" style="margin:0 0 10px;font-size:13px;line-height:1.48">
+                ${browserProfile.isSafari
+                  ? 'Safari does not run Chrome extensions directly. Sync your TimeEdit/TP timetable and PDFs right here — or sync Canvas once in Chrome, Arc, Brave, or Edge and every course, deadline, and cloud PDF appears automatically in Safari.'
+                  : 'Sync your TimeEdit/TP timetable and PDFs directly in this browser — or sync Canvas once from a Chromium desktop browser and your Study-OS account keeps everything in sync here automatically.'}
+              </p>
+              <div class="safari-ics-box">
+                <label class="field-label" style="margin:0">
+                  <span>Direct TimeEdit / TP timetable sync (zero extension)</span>
+                  <div class="safari-ics-row">
+                    <input type="url" id="bi-safari-ics-url" value="${esc(savedIcsUrl)}" placeholder="Paste TimeEdit or TP iCal (.ics) link…" autocomplete="off" autocapitalize="off" spellcheck="false">
+                    <button type="button" class="primary-btn" id="bi-safari-ics-sync">Sync link</button>
+                    <button type="button" class="ghost-btn" id="bi-safari-ics-file-btn">Upload .ics</button>
+                    <input type="file" id="bi-safari-ics-file" accept=".ics,text/calendar" hidden>
+                  </div>
+                </label>
+              </div>
+              <div class="row-actions" style="margin-top:10px;flex-wrap:wrap">
+                ${!signedIn ? '<button type="button" class="primary-btn" id="bi-signin-btn">Sign in to sync across devices</button>' : ''}
+                ${browserProfile.isSafari && !isStandalonePwa() ? `<button type="button" class="ghost-btn" id="bi-safari-install-app">${browserProfile.isIos ? 'Add to Home Screen' : 'Add to Dock'}</button>` : ''}
+                <a class="ghost-btn" href="https://chromewebstore.google.com/detail/study-os-sync/${STUDY_OS_SYNC_EXT_ID}" target="_blank" rel="noopener">Chrome extension ↗</a>
+              </div>
+            ` : `
+              <p class="muted" role="status" style="margin:0 0 10px;font-size:13px;line-height:1.45">${extensionConnected
+                ? 'Extension connected in this browser.'
+                : !signedIn ? 'Sign in to link the extension to your Study-OS account.'
+                : extensionConnected === false ? (nickname ? `Connect the extension to <strong>${esc(nickname)}</strong>.` : 'Connect the extension to your signed-in account.')
+                : previousExtension ? 'Use a pairing code to connect this version of the extension.'
+                : 'Add the extension to sync your school tabs.'}</p>
+              <div class="row-actions">
+                ${extensionConnected === null && !previousExtension ? `<a class="primary-btn" href="https://chromewebstore.google.com/detail/study-os-sync/${STUDY_OS_SYNC_EXT_ID}" target="_blank" rel="noopener">Add Chrome extension</a>` : ''}
+                ${!signedIn && !extensionConnected ? `<button type="button" class="${extensionConnected === null && !previousExtension ? 'ghost-btn' : 'primary-btn'}" id="bi-signin-btn">Sign in to Study-OS</button>` : ''}
+                ${signedIn && extensionConnected === false ? `<button type="button" class="primary-btn" id="bi-connect-extension" ${connecting ? 'disabled' : ''}>${connecting ? 'Connecting…' : 'Connect &amp; sync now'}</button>` : ''}
+                ${signedIn && extensionConnected === true ? `<button type="button" class="primary-btn" id="bi-sync-now-ext">Sync open tabs now</button>` : ''}
+              </div>
+            `}
             ${signedIn && !extensionConnected ? `
               <details id="bi-manual-pair" ${pairingCodeOpen || formattedCode ? 'open' : ''} style="margin-top:10px">
                 <summary>Use a pairing code</summary>
@@ -17015,6 +17061,101 @@ window.StudyApp = (() => {
       };
       dlg.querySelector('#bi-signin-btn')?.addEventListener('click', triggerSignin);
       dlg.querySelector('#bi-mat-signin-btn')?.addEventListener('click', triggerSignin);
+      dlg.querySelector('#bi-safari-install-app')?.addEventListener('click', () => {
+        installDesktopPwa();
+      });
+
+      const applySafariIcsCalendar = async (icsText, sourceUrl = '') => {
+        const fixed = await window.StudySchedule.readCalendar(icsText);
+        if (!fixed.length) throw new Error('No upcoming classes or events found in that .ics calendar.');
+        const wsCur = loadWebState();
+        const basePrefs = {
+          weeklyWorkHours: 0,
+          autoAdjustStudy: true,
+          targetStudyHours: 28,
+          dayStartHour: 8,
+          dayEndHour: 19,
+          wakeTime: '07:30',
+          bedTime: '23:30',
+          blockMinutes: 50,
+          breakMinutes: 10,
+          restDays: [6],
+          courseWeights: {},
+          customNotes: '',
+          ...(wsCur.customSchedule?.prefs || {}),
+          timeeditUrl: sourceUrl || wsCur.customSchedule?.prefs?.timeeditUrl || '',
+        };
+        const eligibleCatalog = (boot.catalog || []).filter((c) => {
+          const lc = getExamLifecycle(c.examInfo);
+          const savedW = basePrefs.courseWeights?.[c.courseId];
+          if (savedW !== undefined) return Number(savedW) > 0;
+          return lc.status !== 'completed';
+        });
+        const planCatalog = eligibleCatalog.length ? eligibleCatalog : getSyncedCanvasPlannerCourses();
+        const plan = window.StudySchedule.plan(fixed, basePrefs, planCatalog, boot.analytics?.courseProgress || {}, computeClientStudyEstimate);
+        wsCur.customSchedule = {
+          ...wsCur.customSchedule,
+          enabled: true,
+          source: sourceUrl ? 'timeedit_auto_scheduler' : 'calendar_plan_import',
+          prefs: basePrefs,
+          blocks: plan.blocks,
+          estimate: plan.estimate,
+          aiSummary: '',
+          updatedAt: new Date().toISOString(),
+        };
+        saveWebState(wsCur);
+        markBiSyncedNow();
+        recomputeWebAnalytics();
+        syncCloudProgress().catch(() => {});
+        toast(`Synced ${fixed.length} timetable events & planned ${plan.studyCount} study blocks.`);
+        if (dlg.open) renderBiDialog(linkCode);
+        if (currentView === 'schedule') renderScheduleStudio();
+        else if (currentView === 'home') renderHome();
+      };
+
+      dlg.querySelector('#bi-safari-ics-sync')?.addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget;
+        const urlInput = dlg.querySelector('#bi-safari-ics-url');
+        const url = String(urlInput?.value || '').trim();
+        if (!url) {
+          toast('Paste a TimeEdit (cloud.timeedit.net) or TP (tp.educloud.no) .ics link first.');
+          urlInput?.focus();
+          return;
+        }
+        if (!window.StudyCommunity?.isSignedIn?.()) {
+          toast('Sign in to fetch live .ics links, or click Upload .ics to import a downloaded file offline.');
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Syncing…';
+        try {
+          const icsText = await window.StudyCommunity.fetchTimeEdit(url);
+          await applySafariIcsCalendar(icsText, url);
+        } catch (err) {
+          toast(err?.message || 'Could not read that timetable link. Try downloading the .ics file and clicking Upload .ics.');
+        } finally {
+          if (btn.isConnected) {
+            btn.disabled = false;
+            btn.textContent = 'Sync link';
+          }
+        }
+      });
+
+      const safariIcsInput = dlg.querySelector('#bi-safari-ics-file');
+      dlg.querySelector('#bi-safari-ics-file-btn')?.addEventListener('click', () => safariIcsInput?.click());
+      safariIcsInput?.addEventListener('change', async () => {
+        const file = safariIcsInput.files?.[0];
+        if (!file) return;
+        try {
+          if (file.size > 2_000_000) throw new Error('Choose an .ics file under 2 MB.');
+          const text = await file.text();
+          await applySafariIcsCalendar(text, '');
+        } catch (err) {
+          toast(err?.message || 'Could not import that .ics file.');
+        } finally {
+          safariIcsInput.value = '';
+        }
+      });
 
       dlg.querySelector('#bi-connect-extension')?.addEventListener('click', async (ev) => {
         if (!ev.isTrusted || connecting || !window.StudyCommunity.isSignedIn()) return;

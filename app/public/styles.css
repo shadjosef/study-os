@@ -144,6 +144,7 @@ summary:focus-visible,
   top: 0;
   z-index: 40;
   background: color-mix(in srgb, var(--panel) 92%, transparent);
+  -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
 }
@@ -889,6 +890,7 @@ html[data-theme="dark"][data-pdf-dark="1"] .pdf-figure img {
   width: min(1160px, calc(100vw - 32px));
   z-index: 35;
   background: color-mix(in srgb, var(--panel) 95%, transparent);
+  -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   border: 1px solid var(--line);
   border-radius: 13px;
@@ -1134,6 +1136,7 @@ html[data-theme="dark"][data-pdf-dark="1"] .pdf-figure img {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.58);
+  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
   z-index: 70;
   display: flex;
@@ -1686,7 +1689,7 @@ html[data-theme="dark"][data-pdf-dark="1"] .img-lightbox img.is-pdf-surface,
   padding: clamp(16px, 4vw, 26px);
   box-shadow: var(--shadow);
 }
-.break-dialog::backdrop { background: rgba(4, 13, 10, .55); backdrop-filter: blur(2px); }
+.break-dialog::backdrop { background: rgba(4, 13, 10, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
 #break-ratio-note { margin: 8px 0 16px; }
 .break-session-actions, .break-tool-list, .break-footer {
   display: flex;
@@ -2245,6 +2248,7 @@ dialog.ios-settings-dialog:focus {
 
 dialog.ios-settings-dialog::backdrop {
   background: rgba(5, 12, 10, 0.56);
+  -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
 
@@ -2254,6 +2258,7 @@ dialog.ios-settings-dialog::backdrop {
   align-items: center;
   padding: 14px 18px 10px;
   background: color-mix(in srgb, var(--ios-grouped-bg) 90%, transparent);
+  -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   flex-shrink: 0;
 }
@@ -5674,6 +5679,7 @@ html:not([data-theme="dark"]) .badge.admin-badge {
     top: 10px;
     z-index: 40;
     background: transparent;
+    -webkit-backdrop-filter: none;
     backdrop-filter: none;
     border-bottom: 0;
     padding: 0 max(18px, env(safe-area-inset-right, 0px)) 0 max(18px, env(safe-area-inset-left, 0px));
@@ -6544,6 +6550,7 @@ html[data-theme="dark"] .break-dialog {
 .member-dialog::backdrop,
 .break-dialog::backdrop {
   background: rgba(5, 11, 9, 0.56);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
 
@@ -6634,6 +6641,7 @@ dialog.cmd-palette-dialog:focus { outline: none; }
 
 dialog.cmd-palette-dialog::backdrop {
   background: rgba(5, 11, 9, 0.48);
+  -webkit-backdrop-filter: blur(7px);
   backdrop-filter: blur(7px);
 }
 
@@ -10571,6 +10579,7 @@ html[data-theme="dark"] .is-debt-row td {
   border-radius: 999px;
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--panel) 90%, transparent);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   color: var(--ink);
   font-size: 11px;
@@ -13493,6 +13502,7 @@ dialog.pdfcraft-dialog::backdrop {
   inset: 0 0 0 var(--runner-rail-width, 0px);
   z-index: 64;
   background: rgba(10, 14, 18, 0.18);
+  -webkit-backdrop-filter: blur(1px);
   backdrop-filter: blur(1px);
 }
 .explorer-backdrop[hidden] { display: none !important; }
@@ -13740,6 +13750,7 @@ details[open] > summary > .exp-chev::before {
 }
 .journal-dialog::backdrop {
   background: rgba(15, 23, 42, 0.42);
+  -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
 }
 .j-shell {
@@ -17391,6 +17402,7 @@ html[data-theme="dark"] .exam-hint-chip.is-info { color: #60a5fa; }
 }
 .draft-img-lightbox::backdrop {
   background: rgba(15, 23, 42, 0.65);
+  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
 .draft-lb-head {
@@ -23377,5 +23389,48 @@ html[data-theme="dark"] .lovdata-action-pill.is-external {
   .law-praktikum-card .lovdata-lookup-btn,
   .law-method-bar .law-method-pill {
     transition: none;
+  }
+}
+
+/* Safari & Non-Chromium Direct Timetable Sync Card */
+.safari-sync-card .safari-ics-box {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  border: 1px solid var(--line);
+}
+
+.safari-ics-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.safari-ics-row input[type="url"] {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+/* Prevent iOS/iPadOS Safari automatic zoom when focusing form inputs */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 760px) {
+    input[type="text"],
+    input[type="url"],
+    input[type="search"],
+    input[type="email"],
+    input[type="password"],
+    textarea,
+    select {
+      font-size: 16px;
+    }
   }
 }
