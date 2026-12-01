@@ -29,6 +29,21 @@ DEFAULT_API = os.environ.get(
     "https://shadjosef-study-os.shadjosef-study-os.workers.dev",
 ).rstrip("/")
 DEFAULT_ORIGIN = os.environ.get("STUDY_OS_ORIGIN", "https://studyos.no")
+TOKEN_FILE = Path.home() / ".config" / "study-os" / "admin-token"
+
+
+def resolve_admin_token(explicit: str = "") -> str:
+    if explicit and explicit.strip():
+        return explicit.strip()
+    env_tok = os.environ.get("STUDY_OS_ADMIN_TOKEN", "").strip()
+    if env_tok:
+        return env_tok
+    try:
+        if TOKEN_FILE.is_file():
+            return TOKEN_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        pass
+    return ""
 
 WATERMARK_RE = re.compile(
     r"\b(studocu|lOMoARcPSD|coursehero|course\s*hero|chegg\.com|"
@@ -307,9 +322,9 @@ def cmd_validate_set(args: argparse.Namespace) -> int:
 
 
 def cmd_publish_sheet(args: argparse.Namespace) -> int:
-    token = args.token or os.environ.get("STUDY_OS_ADMIN_TOKEN", "")
+    token = resolve_admin_token(args.token)
     if not token:
-        print("Error: set STUDY_OS_ADMIN_TOKEN or pass --token.", file=sys.stderr)
+        print(f"Error: set STUDY_OS_ADMIN_TOKEN, save token in {TOKEN_FILE}, or pass --token.", file=sys.stderr)
         return 2
     md = Path(args.file).read_text(encoding="utf-8")
     ok, errs, stats = validate_sheet_markdown(md)
@@ -338,9 +353,9 @@ def cmd_publish_sheet(args: argparse.Namespace) -> int:
 
 
 def cmd_publish_set(args: argparse.Namespace) -> int:
-    token = args.token or os.environ.get("STUDY_OS_ADMIN_TOKEN", "")
+    token = resolve_admin_token(args.token)
     if not token:
-        print("Error: set STUDY_OS_ADMIN_TOKEN or pass --token.", file=sys.stderr)
+        print(f"Error: set STUDY_OS_ADMIN_TOKEN, save token in {TOKEN_FILE}, or pass --token.", file=sys.stderr)
         return 2
     raw = json.loads(Path(args.file).read_text(encoding="utf-8"))
     ok, errs, stats = validate_synthetic_set(raw)
@@ -383,7 +398,7 @@ def cmd_publish_set(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Study-OS Community Curriculum Curation CLI")
     parser.add_argument("--api", default=DEFAULT_API, help="Study-OS Community Worker API base URL")
-    parser.add_argument("--token", default=os.environ.get("STUDY_OS_ADMIN_TOKEN", ""), help="Admin Bearer token")
+    parser.add_argument("--token", default=resolve_admin_token(), help="Admin Bearer token")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_q = sub.add_parser("queue", help="Show prioritized curation queue of synced community courses")
