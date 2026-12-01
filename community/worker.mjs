@@ -20,6 +20,7 @@ import { handlePublicReferenceSheets, handleAuthedReferenceSheets } from './refe
 import { handlePublicGrades } from './grades.mjs';
 import { handlePublicBooks } from './books.mjs';
 import { handlePublicPensum } from './pensum.mjs';
+import { reportWorkerError } from './sentry.mjs';
 
 const encoder = new TextEncoder();
 const hex = (bytes) => [...bytes].map((n) => n.toString(16).padStart(2, '0')).join('');
@@ -452,6 +453,7 @@ export default {
     }
 
     try {
+      return await (async () => {
     const db = env.DB;
     let data = {};
     if (request.method === 'POST') {
@@ -1355,7 +1357,9 @@ export default {
     }
 
     return reply({ error: 'Unknown action.' }, 404);
-    } catch {
+      })();
+    } catch (err) {
+      reportWorkerError(err, env, ctx, { request, route: url?.pathname || '' });
       return reply({ error: 'Internal server error.' }, 500);
     }
   },
