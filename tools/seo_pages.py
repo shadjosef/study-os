@@ -463,7 +463,7 @@ def _publisher_ld(base: str) -> dict[str, Any]:
         "url": f"{base}/",
         "logo": {
             "@type": "ImageObject",
-            "url": f"{base}/pwa/study-os-192.png",
+            "url": f"{base}/pwa/icon-192-v2.png",
             "width": 192,
             "height": 192,
         },
@@ -554,7 +554,7 @@ def generate_growth_seo_pages(
                     "url": page_url,
                     "name": uni["title"],
                     "description": uni["desc"],
-                    "image": f"{base}/og-image.png",
+                    "image": f"{base}/og-image.png?v=2",
                     "dateModified": today,
                     "inLanguage": ["en", "nb"] if page_lang == "en" else ["nb", "en"],
                     "about": [uni["name"], "Canvas LMS", uni["timetable_name"], "Exam Preparation"],
@@ -606,23 +606,23 @@ def generate_growth_seo_pages(
   <meta property="og:url" content="{escape(page_url, quote=True)}">
   <meta property="og:title" content="{escape(uni['title'], quote=True)}">
   <meta property="og:description" content="{escape(uni['desc'], quote=True)}">
-  <meta property="og:image" content="{base}/og-image.png">
+  <meta property="og:image" content="{base}/og-image.png?v=2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Study-OS for {escape(uni['short'], quote=True)} — Canvas LMS and Timetable Sync">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(uni['title'], quote=True)}">
   <meta name="twitter:description" content="{escape(uni['desc'], quote=True)}">
-  <meta name="twitter:image" content="{base}/og-image.png">
+  <meta name="twitter:image" content="{base}/og-image.png?v=2">
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {seo_theme_script}
   <title>{escape(uni['title'])}</title>
-  <link rel="shortcut icon" href="/favicon.ico">
-  <link rel="icon" href="/favicon.ico" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/favicon-48.png" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/favicon-96.png" sizes="96x96">
-  <link rel="icon" type="image/png" href="/pwa/study-os-192.png" sizes="192x192">
-  <link rel="apple-touch-icon" href="/pwa/study-os-192.png">
+  <link rel="shortcut icon" href="/favicon.ico?v=2">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/icon-48-v2.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/icon-96-v2.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/icon-192-v2.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="{escape(seo_css_sub, quote=True)}">
   <script type="application/ld+json">{json.dumps(json_ld, ensure_ascii=False)}</script>
 </head>
@@ -742,7 +742,12 @@ def generate_growth_seo_pages(
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {seo_theme_script}
   <title>University Guides Directory · Study-OS</title>
-  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="shortcut icon" href="/favicon.ico?v=2">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/icon-48-v2.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/icon-96-v2.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/icon-192-v2.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="{escape(seo_css_sub, quote=True)}">
 </head>
 <body>
@@ -810,7 +815,7 @@ def generate_growth_seo_pages(
                 "name": hub_title,
                 "url": f"{base}/universities.html",
                 "description": hub_desc,
-                "image": f"{base}/og-image.png",
+                "image": f"{base}/og-image.png?v=2",
                 "dateModified": today,
                 "inLanguage": ["en", "nb"],
                 "isPartOf": {"@type": "WebSite", "name": "Study-OS", "url": f"{base}/"},
@@ -848,23 +853,23 @@ def generate_growth_seo_pages(
   <meta property="og:url" content="{base}/universities.html">
   <meta property="og:title" content="{escape(hub_title, quote=True)}">
   <meta property="og:description" content="{escape(hub_desc, quote=True)}">
-  <meta property="og:image" content="{base}/og-image.png">
+  <meta property="og:image" content="{base}/og-image.png?v=2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Study-OS Supported Norwegian and Global Canvas Universities">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(hub_title, quote=True)}">
   <meta name="twitter:description" content="{escape(hub_desc, quote=True)}">
-  <meta name="twitter:image" content="{base}/og-image.png">
+  <meta name="twitter:image" content="{base}/og-image.png?v=2">
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {seo_theme_script}
   <title>{escape(hub_title)}</title>
-  <link rel="shortcut icon" href="/favicon.ico">
-  <link rel="icon" href="/favicon.ico" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/favicon-48.png" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/favicon-96.png" sizes="96x96">
-  <link rel="icon" type="image/png" href="/pwa/study-os-192.png" sizes="192x192">
-  <link rel="apple-touch-icon" href="/pwa/study-os-192.png">
+  <link rel="shortcut icon" href="/favicon.ico?v=2">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/icon-48-v2.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/icon-96-v2.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/icon-192-v2.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
   <script type="application/ld+json">{json.dumps(hub_json_ld, ensure_ascii=False)}</script>
 </head>
@@ -970,7 +975,7 @@ def generate_growth_seo_pages(
                 "dateModified": today,
                 "inLanguage": ["nb", "en"],
                 "description": gpa_desc,
-                "image": f"{base}/og-image.png",
+                "image": f"{base}/og-image.png?v=2",
                 "offers": {"@type": "Offer", "price": "0", "priceCurrency": "NOK"},
                 "publisher": _publisher_ld(base),
             },
@@ -1002,23 +1007,23 @@ def generate_growth_seo_pages(
   <meta property="og:url" content="{base}/gpa-calculator.html">
   <meta property="og:title" content="{escape(gpa_title, quote=True)}">
   <meta property="og:description" content="{escape(gpa_desc, quote=True)}">
-  <meta property="og:image" content="{base}/og-image.png">
+  <meta property="og:image" content="{base}/og-image.png?v=2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Study-OS Karaktersnitt Kalkulator for norske universiteter og høyskoler">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(gpa_title, quote=True)}">
   <meta name="twitter:description" content="{escape(gpa_desc, quote=True)}">
-  <meta name="twitter:image" content="{base}/og-image.png">
+  <meta name="twitter:image" content="{base}/og-image.png?v=2">
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {seo_theme_script}
   <title>{escape(gpa_title)}</title>
-  <link rel="shortcut icon" href="/favicon.ico">
-  <link rel="icon" href="/favicon.ico" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/favicon-48.png" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/favicon-96.png" sizes="96x96">
-  <link rel="icon" type="image/png" href="/pwa/study-os-192.png" sizes="192x192">
-  <link rel="apple-touch-icon" href="/pwa/study-os-192.png">
+  <link rel="shortcut icon" href="/favicon.ico?v=2">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/icon-48-v2.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/icon-96-v2.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/icon-192-v2.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
   <script type="application/ld+json">{json.dumps(gpa_json_ld, ensure_ascii=False)}</script>
 </head>
@@ -1446,7 +1451,7 @@ def generate_growth_seo_pages(
                 "name": cmp_title,
                 "url": f"{base}/compare.html",
                 "description": cmp_desc,
-                "image": f"{base}/og-image.png",
+                "image": f"{base}/og-image.png?v=2",
                 "dateModified": today,
                 "inLanguage": ["en", "nb"],
                 "isPartOf": {"@type": "WebSite", "name": "Study-OS", "url": f"{base}/"},
@@ -1478,23 +1483,23 @@ def generate_growth_seo_pages(
   <meta property="og:url" content="{base}/compare.html">
   <meta property="og:title" content="{escape(cmp_title, quote=True)}">
   <meta property="og:description" content="{escape(cmp_desc, quote=True)}">
-  <meta property="og:image" content="{base}/og-image.png">
+  <meta property="og:image" content="{base}/og-image.png?v=2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Study-OS vs Notion, Anki, Quizlet, and Norwegian Exam Portals">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(cmp_title, quote=True)}">
   <meta name="twitter:description" content="{escape(cmp_desc, quote=True)}">
-  <meta name="twitter:image" content="{base}/og-image.png">
+  <meta name="twitter:image" content="{base}/og-image.png?v=2">
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {seo_theme_script}
   <title>{escape(cmp_title)}</title>
-  <link rel="shortcut icon" href="/favicon.ico">
-  <link rel="icon" href="/favicon.ico" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/favicon-48.png" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/favicon-96.png" sizes="96x96">
-  <link rel="icon" type="image/png" href="/pwa/study-os-192.png" sizes="192x192">
-  <link rel="apple-touch-icon" href="/pwa/study-os-192.png">
+  <link rel="shortcut icon" href="/favicon.ico?v=2">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/icon-48-v2.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/icon-96-v2.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/icon-192-v2.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
   <script type="application/ld+json">{json.dumps(cmp_json_ld, ensure_ascii=False)}</script>
 </head>

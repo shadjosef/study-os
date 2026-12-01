@@ -735,6 +735,7 @@ def _render_showcase_variant(
                 "url": page_url,
                 "name": c["title"],
                 "description": c["meta_desc"],
+                "image": f"{base}/og-image.png?v=2",
                 "dateModified": today_iso,
                 "inLanguage": c["html_lang"],
                 "isPartOf": {"@id": f"{base}/#website"},
@@ -750,7 +751,7 @@ def _render_showcase_variant(
                 "publisher": {
                     "@type": "Organization",
                     "name": "Study-OS",
-                    "logo": {"@type": "ImageObject", "url": f"{base}/pwa/study-os-192.png"},
+                    "logo": {"@type": "ImageObject", "url": f"{base}/pwa/icon-192-v2.png", "width": 192, "height": 192},
                 },
             },
             {
@@ -883,16 +884,19 @@ def _render_showcase_variant(
   <meta property="og:url" content="{page_url}">
   <meta property="og:title" content="{escape(c['og_title'])}">
   <meta property="og:description" content="{escape(c['og_desc'])}">
-  <meta property="og:image" content="{base}/og-image.png">
+  <meta property="og:image" content="{base}/og-image.png?v=2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(c['og_title'])}">
   <meta name="twitter:description" content="{escape(c['og_desc'])}">
-  <meta name="twitter:image" content="{base}/og-image.png">
-  <link rel="icon" href="./favicon.ico" sizes="48x48">
-  <link rel="icon" type="image/png" href="./pwa/favicon-96.png" sizes="96x96">
-  <link rel="apple-touch-icon" href="./pwa/study-os-192.png">
+  <meta name="twitter:image" content="{base}/og-image.png?v=2">
+  <link rel="shortcut icon" href="/favicon.ico?v=2">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/icon-48-v2.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/icon-96-v2.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/icon-192-v2.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="{seo_css_root}">
   <link rel="stylesheet" href="{showcase_css}">
   <script type="application/ld+json">{json.dumps(ld_graph, ensure_ascii=False)}</script>
@@ -912,7 +916,7 @@ def _render_showcase_variant(
   <header class="sc-nav-wrap">
     <nav class="sc-nav" id="sc-nav" aria-label="Primary navigation">
       <a class="sc-brand" href="./" data-enter-workspace>
-        <img src="./pwa/favicon-48.png" alt="Study-OS" width="26" height="26">
+        <img src="./pwa/icon-48-v2.png" alt="Study-OS" width="26" height="26">
         <span>Study-OS</span>
       </a>
       <div class="sc-nav-links">
@@ -1277,7 +1281,7 @@ def _render_showcase_variant(
     <div class="sc-footer-grid">
       <div>
         <a class="sc-footer-brand" href="./" data-enter-workspace>
-          <img src="./pwa/favicon-48.png" alt="Study-OS" width="26" height="26" style="border-radius:7px">
+          <img src="./pwa/icon-48-v2.png" alt="Study-OS" width="26" height="26" style="border-radius:7px">
           <span>Study-OS</span>
         </a>
         <p style="margin:0;font-size:13.5px;line-height:1.55;max-width:280px">{c['footer_desc']}</p>

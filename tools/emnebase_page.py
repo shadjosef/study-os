@@ -194,8 +194,21 @@ def generate_emnebase_page(
                 "url": f"{base}/emnebase.html",
                 "name": "Emnebase & Karakterstatistikk Norge — BI, NTNU, UiO, UiB, UiA, NHH, OsloMet, UiT | Study-OS",
                 "description": f"Søk i {total_courses} norske universitetsemner med offisiell HK-dir DBH karakterfordeling (A–F), strykprosent, pensumbøker (Oria, NB.no, Bookis, Finn.no) og gratis eksamensøving.",
+                "image": f"{base}/og-image.png?v=2",
                 "inLanguage": "nb-NO",
                 "dateModified": today_iso,
+                "isPartOf": {"@type": "WebSite", "name": "Study-OS", "url": f"{base}/"},
+                "publisher": {
+                    "@type": "Organization",
+                    "name": "Study-OS",
+                    "url": f"{base}/",
+                    "logo": {
+                        "@type": "ImageObject",
+                        "url": f"{base}/pwa/icon-192-v2.png",
+                        "width": 192,
+                        "height": 192,
+                    },
+                },
             },
             {
                 "@type": "Dataset",
@@ -230,12 +243,17 @@ def generate_emnebase_page(
   <meta property="og:title" content="Emnebase &amp; Karakterstatistikk Norge · Study-OS">
   <meta property="og:description" content="Offisiell karakterstatistikk (HK-dir DBH), strykprosent, lovlig pensumsøk (Oria, NB.no, Bookis, Finn.no) og gratis eksamensøving for {total_unis} norske universiteter.">
   <meta property="og:url" content="{escape(page_url, quote=True)}">
-  <meta property="og:image" content="{escape(base, quote=True)}/og-image.png">
+  <meta property="og:image" content="{escape(base, quote=True)}/og-image.png?v=2">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Emnebase &amp; Karakterstatistikk Norge · Study-OS">
   <meta name="twitter:description" content="Offisiell HK-dir DBH karakterstatistikk, strykprosent og lovlig pensumsøk for 8 norske universiteter.">
-  <meta name="twitter:image" content="{escape(base, quote=True)}/og-image.png">
-  <link rel="icon" type="image/png" href="./pwa/favicon-48.png">
+  <meta name="twitter:image" content="{escape(base, quote=True)}/og-image.png?v=2">
+  <link rel="shortcut icon" href="/favicon.ico?v=2">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/icon-48-v2.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/icon-96-v2.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/icon-192-v2.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
   <link rel="stylesheet" href="{escape(eb_css_href, quote=True)}">
   {seo_theme_script}

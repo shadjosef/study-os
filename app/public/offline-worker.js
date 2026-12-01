@@ -15,6 +15,10 @@ const OPTION_B_ICONS = [
   'pwa/favicon-96.png',
   'pwa/study-os-192.png',
   'pwa/study-os-512.png',
+  'pwa/icon-48-v2.png',
+  'pwa/icon-96-v2.png',
+  'pwa/icon-192-v2.png',
+  'pwa/icon-512-v2.png',
 ];
 
 const DEFAULT_ASSETS = [
