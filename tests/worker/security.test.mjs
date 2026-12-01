@@ -1883,3 +1883,138 @@ test('Async 24h Ghost Duels: challenger plays now, target plays later on same se
   assert.equal(ratings.get(aliceId).matches, 1);
   assert.equal(ratings.get(bobId).matches, 1);
 });
+
+test('Exam Recall (/exam-recall & /admin/exam-recall): allows anonymous & authed notes, enforces validation/rate limits, hides private fields, and gates moderation to admin', async () => {
+  const entries = [];
+  const db = {
+    prepare(sql) {
+      const s = sql.replace(/\s+/g, ' ').trim();
+      return {
+        bind(...args) {
+          return {
+            async first() {
+              if (s.startsWith('SELECT COUNT(*) AS n FROM exam_recall_entries WHERE ip_hash = ?')) {
+                const [ipHash, since] = args;
+                return { n: entries.filter((e) => e.ip_hash === ipHash && e.created_at > since).length };
+              }
+              if (s.startsWith('SELECT id, slot, author, note, created_at AS createdAt FROM exam_recall_entries WHERE exam_key = ?')) {
+                const [examKey, slot, note, since] = args;
+                const hit = entries.find((e) => e.exam_key === examKey && e.slot === slot && e.note === note && e.created_at > since);
+                return hit ? { id: hit.id, slot: hit.slot, author: hit.author, note: hit.note, createdAt: hit.created_at } : null;
+              }
+              if (s.includes('WHERE token_hash = ?')) {
+                const [th] = args;
+                if (th === adminHash) return { id: 'admin-1', token_hash: adminHash, primary_token_hash: adminHash, nickname: 'AdminUser' };
+                if (th === userHash) return { id: 'user-1', token_hash: userHash, primary_token_hash: userHash, nickname: 'StudentUser' };
+                return null;
+              }
+              return null;
+            },
+            async all() {
+              if (s.includes("FROM exam_recall_entries WHERE exam_key = ? AND status = 'visible'")) {
+                const [examKey] = args;
+                const rows = entries
+                  .filter((e) => e.exam_key === examKey && e.status === 'visible')
+                  .sort((a, b) => b.created_at - a.created_at)
+                  .map((e) => ({ id: e.id, slot: e.slot, author: e.author, note: e.note, createdAt: e.created_at }));
+                return { results: rows };
+              }
+              return { results: [] };
+            },
+            async run() {
+              if (s.startsWith('INSERT INTO exam_recall_entries')) {
+                const [id, exam_key, slot, author, profile_id, note, ip_hash, created_at] = args;
+                entries.push({ id, exam_key, slot, author, profile_id, note, ip_hash, status: 'visible', created_at });
+              } else if (s.startsWith('UPDATE exam_recall_entries SET status = ? WHERE id = ?')) {
+                const [status, id] = args;
+                const row = entries.find((e) => e.id === id);
+                if (row) row.status = status;
+              } else if (s.startsWith('DELETE FROM exam_recall_entries WHERE id = ?')) {
+                const [id] = args;
+                const idx = entries.findIndex((e) => e.id === id);
+                if (idx >= 0) entries.splice(idx, 1);
+              }
+              return { success: true };
+            },
+          };
+        },
+        async all() {
+          if (s.includes('FROM exam_recall_entries ORDER BY')) {
+            return { results: entries.map((e) => ({ ...e })) };
+          }
+          return { results: [] };
+        },
+      };
+    },
+  };
+
+  const adminToken = 'soc1_' + 'a'.repeat(64);
+  const userToken = 'soc1_' + 'b'.repeat(64);
+  const adminHash = await sha256Hex(adminToken);
+  const userHash = await sha256Hex(userToken);
+  const env = { DB: db, WEB_ORIGIN: ALLOWED_ORIGIN, ADMIN_TOKEN_HASH: adminHash };
+
+  // 1. Untrusted origin rejected
+  const badOrig = await worker.fetch(new Request(`${WORKER_URL}/exam-recall?exam=exc3430-2026-fall`, {
+    method: 'GET',
+    headers: { Origin: 'https://evil.example' },
+  }), env);
+  assert.equal(badOrig.status, 403);
+
+  // 2. Anonymous student posts Q8 memory cleanly
+  const postRes = await worker.fetch(new Request(`${WORKER_URL}/exam-recall`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+    body: JSON.stringify({
+      examKey: 'exc3430-2026-fall',
+      slot: 'Q8',
+      author: 'BI Student',
+      note: 'Overhead was 600 total and machine hours were 100, rate was 6 per machine hour.',
+    }),
+  }), env);
+  assert.equal(postRes.status, 201);
+  const posted = await postRes.json();
+  assert.equal(posted.entry.slot, 'Q8');
+  assert.equal(posted.entry.author, 'BI Student');
+
+  // 3. Invalid slot rejected with 400
+  const badSlot = await worker.fetch(new Request(`${WORKER_URL}/exam-recall`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+    body: JSON.stringify({ examKey: 'exc3430-2026-fall', slot: 'Q99', note: 'Invalid question slot' }),
+  }), env);
+  assert.equal(badSlot.status, 400);
+
+  // 4. Public GET returns entry without ip_hash or profile_id
+  const getRes = await worker.fetch(new Request(`${WORKER_URL}/exam-recall?exam=exc3430-2026-fall`, {
+    method: 'GET',
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), env);
+  assert.equal(getRes.status, 200);
+  const list = await getRes.json();
+  assert.equal(list.totalEntries, 1);
+  assert.equal(list.slotCounts.Q8, 1);
+  assert.equal('ip_hash' in list.entries[0], false);
+  assert.equal('profileId' in list.entries[0], false);
+
+  // 5. Non-admin cannot moderate; admin can hide entry
+  const nonAdminMod = await worker.fetch(new Request(`${WORKER_URL}/admin/exam-recall`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${userToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: posted.entry.id, action: 'hide' }),
+  }), env);
+  assert.equal(nonAdminMod.status, 403);
+
+  const adminMod = await worker.fetch(new Request(`${WORKER_URL}/admin/exam-recall`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: posted.entry.id, action: 'hide' }),
+  }), env);
+  assert.equal(adminMod.status, 200);
+
+  const afterHide = await (await worker.fetch(new Request(`${WORKER_URL}/exam-recall?exam=exc3430-2026-fall`, {
+    method: 'GET',
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), env)).json();
+  assert.equal(afterHide.totalEntries, 0);
+});

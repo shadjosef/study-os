@@ -5316,6 +5316,7 @@ window.StudyApp = (() => {
                 </div>
               </div>
               <div class="row-actions">
+                ${c.courseId === 'acct-2527' ? '<button type="button" class="primary-btn" data-open-exam-recall="exc3430-2026" style="padding:7px 12px;font-size:12.5px">2026 Exam Recall &amp; Solutions</button>' : ''}
                 ${maintBadgeHtml}
                 ${daysPill}
                 <button type="button" class="ghost-btn" data-exam-ref="${esc(c.courseId)}">Reference</button>
@@ -5535,6 +5536,11 @@ window.StudyApp = (() => {
       btn.addEventListener('click', () => {
         const cm = boot.catalog.find((x) => x.courseId === btn.dataset.examRef);
         if (cm) openReferenceDrawer(cm);
+      });
+    });
+    root.querySelectorAll('[data-open-exam-recall]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.StudyExamRecall?.open?.({ tab: 'board' });
       });
     });
 
@@ -12348,6 +12354,11 @@ window.StudyApp = (() => {
         syncSettingsRows();
       }).catch(() => {});
     }
+
+    window.StudyExamRecall?.init?.({
+      isStaticWeb,
+      hasDeepLink: hasExplicitDeepLink || Boolean(qAccessCode),
+    });
   }
 
   document.addEventListener('DOMContentLoaded', init);

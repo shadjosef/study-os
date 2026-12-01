@@ -15,6 +15,7 @@ import { handleMaterials } from './materials.mjs';
 import { handleTelemetry } from './telemetry.mjs';
 import { handleJournal } from './journal.mjs';
 import { handlePadRelay } from './pad_relay.mjs';
+import { handlePublicExamRecall, handleAdminExamRecall } from './exam_recall.mjs';
 
 const encoder = new TextEncoder();
 const hex = (bytes) => [...bytes].map((n) => n.toString(16).padStart(2, '0')).join('');
@@ -475,6 +476,10 @@ export default {
       return handlePadRelay({ path, request, db, now: Date.now(), data, digest, equalProof, reply });
     }
     if (path === '/courses' && request.method === 'GET') return handleCourses({ path, request, db, reply });
+    if (path === '/exam-recall') {
+      if (!isAllowedWeb) return reply({ error: 'Origin not allowed.' }, 403);
+      return handlePublicExamRecall({ request, url, db, now: Date.now(), data, headers, digest, tokenPattern, reply });
+    }
 
     if (path === '/leaderboard/public' && request.method === 'GET') {
       const offset = Number(url.searchParams.get('offset') || 0);
@@ -673,6 +678,9 @@ export default {
     }
     if (path === '/feedback' || path === '/admin/feedback') {
       return handleFeedback({ request, path, db, me, isAdmin, now, data, reply });
+    }
+    if (path === '/admin/exam-recall') {
+      return handleAdminExamRecall({ request, db, isAdmin, data, reply });
     }
     if (path === '/materials' || path.startsWith('/materials/')) {
       const corsHeaders = headers['Access-Control-Allow-Origin']

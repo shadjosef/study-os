@@ -476,6 +476,19 @@
           <button type="button" class="mini-tool-btn" id="fvt-dismiss-btn" aria-label="Dismiss welcome banner" title="Dismiss">×</button>
         </div>
       </div>
+      <!-- Collective EXC 3430 Autumn 2026 Exam Reconstruction Strip (auto-expires after Dec 20, 2026) -->
+      <div id="exam-recall-banner" class="exam-recall-banner" hidden>
+        <div class="er-banner-copy">
+          <span class="badge warn">EXC 3430 · 01.12.2026</span>
+          <span><strong>Took today&rsquo;s Accounting exam?</strong> Help recreate all 12 questions for next year &amp; check worked solutions for Q11–Q12.</span>
+          <span class="badge good" id="er-banner-count" hidden></span>
+        </div>
+        <div class="er-banner-actions">
+          <button type="button" class="primary-btn" style="padding:6px 13px;font-size:12.5px" id="er-banner-open">Add what you remember →</button>
+          <button type="button" class="ghost-btn" style="padding:6px 11px;font-size:12.5px" id="er-banner-sol">Q11–Q12 Solutions</button>
+          <button type="button" class="mini-tool-btn" id="er-banner-dismiss" aria-label="Dismiss Accounting 2026 exam banner" title="Dismiss">×</button>
+        </div>
+      </div>
       <!-- Active Resume Banner (always top of Home whenever an exam or study run is paused) -->
       <section id="resume-banner" class="resume-card" hidden></section>
 
@@ -1595,6 +1608,9 @@
   <dialog id="share-run-dialog" class="member-dialog playlist-sheet" closedby="any" aria-labelledby="share-run-title">
     <div id="share-run-body"></div>
   </dialog>
+  <dialog id="exam-recall-dialog" class="member-dialog exam-recall-dialog" closedby="any" aria-labelledby="exam-recall-title">
+    <div id="exam-recall-body"></div>
+  </dialog>
   <dialog id="journal-dialog" class="member-dialog journal-dialog" closedby="any" aria-labelledby="journal-title"></dialog>
 
   <div id="img-lightbox" class="img-lightbox" hidden role="dialog" aria-modal="true" aria-label="Fullscreen figure preview">
@@ -1640,6 +1656,7 @@
   <script defer src="./js/desktop-control.js"></script>
   <script defer src="./js/web-telemetry.js"></script>
   <script defer src="./js/journal.js"></script>
+  <script defer src="./js/exam-recall.js"></script>
   <script defer src="./js/app.js"></script>
 </body>
 </html>
