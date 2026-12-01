@@ -1699,7 +1699,49 @@ window.StudyMetrics = (() => {
         targetGrade: uiState.targetGrade,
       });
 
+      const catalogById = new Map((catalog || []).map((item) => [item.courseId, item]));
+      const renderForecastExamFmtPill = (courseRow, catCourse) => {
+        const examInfo = courseRow?.examInfo || catCourse?.examInfo || null;
+        const dbhFallbackCode = courseRow?.courseId === 'math-2588' ? 'EBA1180' : '';
+        const dbhExamFmt = window.StudyMajorTracks?.getDbhEntry?.(courseRow?.code, '8241', dbhFallbackCode)?.examFormat || null;
+        const fallbackFmt = dbhExamFmt || catCourse?.examFormat || courseRow?.examFormat || null;
+        if (!examInfo && !fallbackFmt) return '';
+        if (typeof window.StudyApp?.resolveExamFormatPill === 'function' && typeof window.StudyApp?.renderExamFormatPillHtml === 'function') {
+          return window.StudyApp.renderExamFormatPillHtml(
+            window.StudyApp.resolveExamFormatPill(examInfo, fallbackFmt),
+            { compact: true }
+          );
+        }
+        const src = (examInfo && (examInfo.shortFormat || examInfo.shortLabel || examInfo.format))
+          ? examInfo
+          : (fallbackFmt && (fallbackFmt.shortLabel || fallbackFmt.shortFormat || fallbackFmt.format))
+          ? fallbackFmt
+          : null;
+        if (!src) return '';
+        const rawText = String(src.shortFormat || src.shortLabel || src.format || '').trim();
+        if (!rawText) return '';
+        const hay = `${rawText} ${src.notes || ''}`.toLowerCase();
+        const isHome = src.isHomeExam === true || src.primaryType === 'home' || /\b(?:home\s*exam|take[- ]?home|hjemmeeksamen)\b/i.test(hay);
+        const isOral = !isHome && (src.primaryType === 'oral' || /\b(?:oral\s*exam|muntlig)\b/i.test(hay));
+        const isPort = !isHome && !isOral && (src.primaryType === 'portfolio' || src.primaryType === 'assignment' || /\b(?:portfolio|mappe)\b/i.test(hay));
+        const variantCls = isHome ? 'is-home-exam' : isOral ? 'is-oral-exam' : isPort ? 'is-portfolio-exam' : 'is-school-exam';
+        const icoName = isHome ? 'laptop' : isOral ? 'message' : isPort ? 'book' : 'file';
+        let label = String(src.shortFormat || src.shortLabel || '').trim();
+        if (!label) {
+          const dm = Number(src.durationMinutes);
+          const dur = Number.isFinite(dm) && dm > 0 ? (dm % 60 === 0 ? `${dm / 60}h` : `${Math.round(dm)}m`) : '';
+          const base = isHome ? 'Home Exam' : isOral ? 'Oral Exam' : isPort ? 'Portfolio' : 'School Exam';
+          const pctM = isHome ? hay.match(/(?:home\s*exam(?:\s*\d+)?|hjemmeeksamen)[^.·\n]{0,28}?\(\s*(\d{1,3})\s*%/) : null;
+          const pct = pctM ? `${pctM[1]}%` : (/\b100\s*%\s*mcq\b/i.test(rawText) ? '100% MCQ' : '100%');
+          label = `${base}${dur ? ` ${dur}` : ''}${pct ? ` · ${pct}` : ''}`;
+        }
+        const tip = [src.format || label, src.aids ? `Aids: ${src.aids}` : ''].filter(Boolean).join(' · ');
+        return `<span class="course-exam-fmt-pill ${variantCls} is-compact" title="${esc(tip)}">${uiIco(icoName, { size: 11 })}<span>${esc(label)}</span></span>`;
+      };
+
       const rowsHtml = (forecast.courses || []).map((c) => {
+        const catCourse = catalogById.get(c.courseId) || null;
+        const examFmtPillHtml = renderForecastExamFmtPill(c, catCourse);
         const isPast = c.daysLeft != null && c.daysLeft < 0;
         const countdownTxt = c.daysLeft == null
           ? 'No exam date'
@@ -1814,6 +1856,7 @@ window.StudyMetrics = (() => {
                   <span class="mc-ef-code">${esc(c.code)}</span>
                   <strong class="mc-ef-title">${esc(c.title)}</strong>
                   <span class="mc-ef-countdown ${countdownTone}">${esc(countdownTxt)}</span>
+                  ${examFmtPillHtml}
                 </div>
                 <span class="mc-ef-pace-pill is-${esc(c.paceTone)}">${esc(paceBadgeTxt)}</span>
               </div>

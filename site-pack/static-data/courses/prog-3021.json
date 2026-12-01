@@ -11,7 +11,26 @@
     "date": "2026-11-26",
     "format": "3-hour WISEflow Home Exam (Jupyter Notebook .ipynb submission)",
     "durationMinutes": 180,
-    "notes": "Home Exam 2 (40%, Part 1 & Part 2): Thu 2026-11-26 09:00–12:00 · Device Monitor mandatory · Submit anonymous .ipynb ONLY with executed outputs visible (code without output = 0 pts; upload >=10m early; withdraw old file before re-upload) · Strict 7-package whitelist: pandas, seaborn, matplotlib, random, math, datetime, numpy (other imports deduct points; AI tools = F; 85–100 = A)."
+    "notes": "Home Exam 2 (40%, Part 1 & Part 2): Thu 2026-11-26 09:00–12:00 · Device Monitor mandatory · Submit anonymous .ipynb ONLY with executed outputs visible (code without output = 0 pts; upload >=10m early; withdraw old file before re-upload) · Strict 7-package whitelist: pandas, seaborn, matplotlib, random, math, datetime, numpy (other imports deduct points; AI tools = F; 85–100 = A).",
+    "shortFormat": "Home Exam 3h · 40%",
+    "primaryType": "home",
+    "isHomeExam": true,
+    "homeExamPct": 40,
+    "aids": "7-package Python whitelist · Device Monitor",
+    "parts": [
+      {
+        "type": "home",
+        "label": "Home Exam 2 (.ipynb · Device Monitor)",
+        "weightPct": 40,
+        "duration": "3h"
+      },
+      {
+        "type": "assignment",
+        "label": "Coursework / Home Exam 1",
+        "weightPct": 60,
+        "duration": ""
+      }
+    ]
   },
   "obsidian": {
     "vault": "Obsidian Vault",

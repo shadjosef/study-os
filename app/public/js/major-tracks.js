@@ -695,6 +695,7 @@ window.StudyMajorTracks = (() => {
       pensum: Array.isArray(c.pensum) ? c.pensum : [],
       prevPensum: c.prevPensum || null,
       pensumMeta: c.pensumMeta || null,
+      examFormat: c.examFormat || null,
     };
   }
 

@@ -11,7 +11,20 @@
     "date": "2026-12-04",
     "format": "3-hour written/digital school exam (09:00–12:00)",
     "durationMinutes": 180,
-    "notes": "12 equal-weight problems with full reasoning required; BI-approved calculator and ruler permitted."
+    "notes": "12 equal-weight problems with full reasoning required; BI-approved calculator and ruler permitted.",
+    "shortFormat": "School Exam 3h · 100%",
+    "primaryType": "school",
+    "isHomeExam": false,
+    "homeExamPct": null,
+    "aids": "BI-approved calculator & ruler",
+    "parts": [
+      {
+        "type": "school",
+        "label": "Written / Digital School Exam (12 problems)",
+        "weightPct": 100,
+        "duration": "3h"
+      }
+    ]
   },
   "obsidian": {
     "vault": "Obsidian Vault",

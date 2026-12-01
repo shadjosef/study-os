@@ -165,6 +165,146 @@ export function mergeExamLinks(existingJsonOrArray, incomingLinks, maxLinks = 20
   return out;
 }
 
+const EXAM_PART_TYPES = new Set(['school', 'home', 'portfolio', 'oral', 'assignment']);
+const EXAM_PRIMARY_TYPES = new Set(['school', 'home', 'portfolio', 'oral', 'assignment', 'mixed']);
+const EXAM_TYPE_LABELS = Object.assign(Object.create(null), {
+  school: 'School Exam',
+  home: 'Home Exam',
+  portfolio: 'Portfolio',
+  oral: 'Oral Exam',
+  assignment: 'Assignment',
+});
+
+function formatShortExamLabel(parts) {
+  if (!Array.isArray(parts) || !parts.length) return '';
+  if (parts.length === 1) {
+    const p = parts[0];
+    const name = Object.hasOwn(EXAM_TYPE_LABELS, p.type) ? EXAM_TYPE_LABELS[p.type] : 'Exam';
+    const dur = p.duration ? ` ${p.duration}` : '';
+    const wt = p.weightPct !== null ? ` · ${p.weightPct}%` : '';
+    return `${name}${dur}${wt}`.slice(0, 120);
+  }
+  return parts.slice(0, 3).map((p) => {
+    const name = Object.hasOwn(EXAM_TYPE_LABELS, p.type) ? EXAM_TYPE_LABELS[p.type] : 'Exam';
+    const dur = p.duration ? ` ${p.duration}` : '';
+    const wt = p.weightPct !== null ? (p.duration ? ` · ${p.weightPct}%` : ` ${p.weightPct}%`) : '';
+    return `${name}${dur}${wt}`;
+  }).join(' + ').slice(0, 120);
+}
+
+export function cleanExamFormat(raw) {
+  let obj = raw;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > 4096) return null;
+    try {
+      obj = JSON.parse(trimmed);
+    } catch {
+      return null;
+    }
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+
+  const parts = [];
+  if (Array.isArray(obj.parts)) {
+    for (const item of obj.parts.slice(0, 6)) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const type = String(item.type || '').trim().toLowerCase();
+      if (!EXAM_PART_TYPES.has(type)) continue;
+      const fallbackLabel = Object.hasOwn(EXAM_TYPE_LABELS, type) ? EXAM_TYPE_LABELS[type] : 'Exam';
+      const label = cleanText(item.label || '', 100) || fallbackLabel;
+      let weightPct = null;
+      if (item.weightPct !== null && item.weightPct !== undefined && item.weightPct !== '') {
+        const n = Math.round(Number(item.weightPct));
+        if (Number.isFinite(n) && n >= 0 && n <= 100) weightPct = n;
+      }
+      const duration = cleanText(item.duration || '', 40);
+      parts.push({ type, label, weightPct, duration });
+    }
+  }
+
+  let primaryType = String(obj.primaryType || '').trim().toLowerCase();
+  if (!EXAM_PRIMARY_TYPES.has(primaryType)) {
+    if (parts.length) {
+      const distinct = new Set(parts.map((p) => p.type));
+      primaryType = distinct.size === 1 ? [...distinct][0] : 'mixed';
+    } else {
+      return null;
+    }
+  }
+
+  const shortLabel = cleanText(obj.shortLabel || '', 120) || formatShortExamLabel(parts);
+  if (!shortLabel || shortLabel.length < 2) return null;
+
+  const isHomeExam = Boolean(obj.isHomeExam || primaryType === 'home' || parts.some((p) => p.type === 'home'));
+  let homeExamPct = null;
+  if (isHomeExam) {
+    if (obj.homeExamPct !== null && obj.homeExamPct !== undefined && obj.homeExamPct !== '') {
+      const n = Math.round(Number(obj.homeExamPct));
+      if (Number.isFinite(n) && n >= 0 && n <= 100) homeExamPct = n;
+    } else {
+      const homeParts = parts.filter((p) => p.type === 'home' && p.weightPct !== null);
+      if (homeParts.length) {
+        homeExamPct = Math.min(100, homeParts.reduce((sum, p) => sum + p.weightPct, 0));
+      }
+    }
+  }
+
+  const duration = cleanText(obj.duration || '', 40) || (parts.find((p) => p.duration)?.duration || '');
+  const aids = cleanText(obj.aids || '', 140);
+  const summary = cleanText(obj.summary || '', 280);
+
+  const cleaned = {
+    shortLabel,
+    primaryType,
+    isHomeExam,
+    homeExamPct,
+    duration,
+    aids,
+    parts,
+    summary,
+  };
+  if (JSON.stringify(cleaned).length > 2400) return null;
+  return cleaned;
+}
+
+function examFormatRichness(fmt) {
+  if (!fmt) return 0;
+  return (
+    fmt.parts.length * 10
+    + fmt.parts.filter((p) => p.weightPct !== null).length * 8
+    + fmt.parts.filter((p) => Boolean(p.duration)).length * 4
+    + (fmt.aids ? 6 : 0)
+    + (fmt.duration ? 4 : 0)
+    + (fmt.summary.length >= 16 ? 3 : 0)
+    + (fmt.homeExamPct !== null ? 3 : 0)
+    + (fmt.shortLabel ? 1 : 0)
+  );
+}
+
+export function mergeExamFormat(existingJsonOrObj, incomingRaw) {
+  const existing = cleanExamFormat(existingJsonOrObj);
+  const incoming = cleanExamFormat(incomingRaw);
+  if (!incoming) return existing;
+  if (!existing) return incoming;
+  const exScore = examFormatRichness(existing);
+  const inScore = examFormatRichness(incoming);
+  if (inScore >= exScore) {
+    return {
+      ...incoming,
+      duration: incoming.duration || existing.duration,
+      aids: incoming.aids || existing.aids,
+      summary: incoming.summary || existing.summary,
+    };
+  }
+  return {
+    ...existing,
+    duration: existing.duration || incoming.duration,
+    aids: existing.aids || incoming.aids,
+    summary: existing.summary || incoming.summary,
+  };
+}
+
 const migratedCourseDbs = new WeakSet();
 
 export async function ensureCommunityCourseColumns(db) {
@@ -178,6 +318,9 @@ export async function ensureCommunityCourseColumns(db) {
   } catch {}
   try {
     await db.prepare("ALTER TABLE community_courses ADD COLUMN syllabus_url TEXT NOT NULL DEFAULT ''").run();
+  } catch {}
+  try {
+    await db.prepare("ALTER TABLE community_courses ADD COLUMN exam_format_json TEXT NOT NULL DEFAULT ''").run();
   } catch {}
   if (typeof db === 'object') migratedCourseDbs.add(db);
 }
@@ -455,6 +598,7 @@ export function courseMetadata(item) {
     || (examLinks.find((l) => l.kind === 'exam' || l.kind === 'guide')?.url || '');
   const syllabusUrl = cleanOfficialAcademicUrl(item.syllabusUrl)
     || (examLinks.find((l) => l.kind === 'syllabus')?.url || '');
+  const examFormat = cleanExamFormat(item.examFormat);
   return {
     id: String(item.id),
     name,
@@ -465,6 +609,7 @@ export function courseMetadata(item) {
     examLinks,
     officialExamUrl,
     syllabusUrl,
+    examFormat,
   };
 }
 
@@ -617,12 +762,14 @@ export function cleanPortalSnapshot(raw, prevSnapshot = null) {
       : (typeof item.canvasUrl === 'string' && item.canvasUrl.startsWith('https://canvas.bi.no/')
           ? cleanBiPortalUrl(item.canvasUrl, '')
           : '');
+    const examFormat = cleanExamFormat(item.examFormat);
     courses.push({
       code,
       name: cleanDisplayCourseTitle(rawName || code, code),
       canvasId,
       canvasUrl,
       portalExamUrl: 'https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/',
+      ...(examFormat ? { examFormat } : {}),
     });
     if (courses.length >= 40) break;
   }
@@ -704,12 +851,14 @@ export function cleanPortalSnapshot(raw, prevSnapshot = null) {
     if (!k) continue;
     const ex = mergedCourseMap.get(k);
     if (ex) {
+      const mergedFmt = mergeExamFormat(ex.examFormat, nc.examFormat);
       mergedCourseMap.set(k, {
         code: nc.code || ex.code || '',
         name: (nc.name && nc.name !== nc.code) ? nc.name : (ex.name || nc.name),
         canvasId: nc.canvasId || ex.canvasId || '',
         canvasUrl: nc.canvasUrl || ex.canvasUrl || '',
         portalExamUrl: nc.portalExamUrl || ex.portalExamUrl || 'https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/',
+        ...(mergedFmt ? { examFormat: mergedFmt } : {}),
       });
     } else {
       mergedCourseMap.set(k, nc);
@@ -1040,6 +1189,7 @@ async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, no
       ...(meta.examLinks.length ? { examLinks: meta.examLinks } : {}),
       ...(meta.officialExamUrl ? { officialExamUrl: meta.officialExamUrl } : {}),
       ...(meta.syllabusUrl ? { syllabusUrl: meta.syllabusUrl } : {}),
+      ...(meta.examFormat ? { examFormat: meta.examFormat } : {}),
     });
   }
   const row = await db.prepare('SELECT payload, record_count, attempt_count, session_count FROM study_backups WHERE profile_id = ?')
@@ -1162,7 +1312,7 @@ async function fetchMatchedCommunityAssets(db, courseKeys) {
 
   const assets = {};
   const courseStmts = keys.map((k) => db.prepare(`
-    SELECT course_key, official_exam_url, exam_links_json, verified, contributor_count, status
+    SELECT course_key, official_exam_url, exam_links_json, exam_format_json, verified, contributor_count, status
     FROM community_courses WHERE course_key = ?
   `).bind(k));
   const sheetStmts = keys.map((k) => db.prepare(`
@@ -1223,6 +1373,7 @@ async function fetchMatchedCommunityAssets(db, courseKeys) {
         || (parsedLinks.find((l) => l.kind === 'exam' || l.kind === 'guide')?.url || ''));
     const hasReferenceSheet = Boolean(sRow && (sRow.status === 'ready' || sRow.status === 'verified' || sRow.course_key));
     const approvedSetCount = Math.max(0, Number(kRow?.cnt || 0));
+    const examFormat = isRejected ? null : cleanExamFormat(cRow?.exam_format_json || '');
     assets[key] = {
       hasReferenceSheet,
       approvedSetCount,
@@ -1230,6 +1381,7 @@ async function fetchMatchedCommunityAssets(db, courseKeys) {
       officialExamUrl,
       verified: isRejected ? false : Boolean(cRow?.verified),
       contributorCount: isRejected ? 0 : Number(cRow?.contributor_count || 0),
+      ...(examFormat ? { examFormat } : {}),
     };
   }
   return assets;
@@ -1251,7 +1403,7 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
   // 1. Batch-fetch existing course rows in a single D1 round-trip (eliminates N+1 sequential queries)
   const readStmts = entryList.map(([key]) => db.prepare(`
     SELECT course_key, code, title, canvas_id, canvas_origin, school, status, topics_json,
-      ed_course_id, ed_host, official_exam_url, exam_links_json, syllabus_url, verified
+      ed_course_id, ed_host, official_exam_url, exam_links_json, syllabus_url, exam_format_json, verified
     FROM community_courses WHERE course_key = ?
   `).bind(key));
   const existingByKey = new Map();
@@ -1277,16 +1429,18 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
       || (incomingExamLinks.find((l) => l.kind === 'exam' || l.kind === 'guide')?.url || '');
     const incomingSyllabusUrl = cleanOfficialAcademicUrl(course.syllabusUrl || '')
       || (incomingExamLinks.find((l) => l.kind === 'syllabus')?.url || '');
+    const incomingExamFormat = cleanExamFormat(course.examFormat);
 
     if (!existing) {
       const topicsJson = JSON.stringify(course.topics || []);
       const examLinksJson = JSON.stringify(incomingExamLinks);
+      const examFormatJson = incomingExamFormat ? JSON.stringify(incomingExamFormat) : '';
       writeStmts.push(db.prepare(`
         INSERT INTO community_courses(
           course_key, code, title, canvas_id, canvas_origin, school, status, last_seen_at,
           topics_json, ed_course_id, ed_host, contributor_count, sync_count, verified,
-          official_exam_url, exam_links_json, syllabus_url
-        ) VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, 1, 1, 0, ?, ?, ?)
+          official_exam_url, exam_links_json, syllabus_url, exam_format_json
+        ) VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, 1, 1, 0, ?, ?, ?, ?)
         ON CONFLICT(course_key) DO NOTHING
       `).bind(
         key,
@@ -1301,7 +1455,8 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
         source === 'ed' ? (course.host || 'eu.edstem.org') : '',
         incomingOfficialExamUrl,
         examLinksJson,
-        incomingSyllabusUrl
+        incomingSyllabusUrl,
+        examFormatJson
       ));
       writeStmts.push(db.prepare(`
         INSERT INTO community_course_contributors(course_key, profile_id, synced_at)
@@ -1345,6 +1500,10 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
     const nextSyllabusUrl = existing.status === 'rejected'
       ? existingSyllabusUrl
       : (existingSyllabusUrl || incomingSyllabusUrl || (mergedLinks.find((l) => l.kind === 'syllabus')?.url || ''));
+    const mergedExamFormat = existing.status === 'rejected'
+      ? cleanExamFormat(existing.exam_format_json)
+      : mergeExamFormat(existing.exam_format_json, incomingExamFormat);
+    const nextExamFormatJson = mergedExamFormat ? JSON.stringify(mergedExamFormat) : '';
 
     writeStmts.push(db.prepare(`
       INSERT INTO community_course_contributors(course_key, profile_id, synced_at)
@@ -1365,6 +1524,7 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
         official_exam_url = CASE WHEN ? <> '' THEN ? ELSE official_exam_url END,
         exam_links_json = ?,
         syllabus_url = CASE WHEN ? <> '' THEN ? ELSE syllabus_url END,
+        exam_format_json = CASE WHEN ? <> '' THEN ? ELSE exam_format_json END,
         contributor_count = MAX(1, (SELECT COUNT(*) FROM community_course_contributors WHERE course_key = ?)),
         verified = CASE
           WHEN verified = 1 THEN 1
@@ -1388,6 +1548,7 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
       nextOfficialExamUrl, nextOfficialExamUrl,
       nextExamLinksJson,
       nextSyllabusUrl, nextSyllabusUrl,
+      nextExamFormatJson, nextExamFormatJson,
       key,
       hasTopics,
       key,
@@ -1433,7 +1594,7 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
           topics_json AS topicsJson, contributor_count AS contributorCount,
           sync_count AS syncCount, verified, last_seen_at AS lastSeenAt,
           official_exam_url AS officialExamUrl, exam_links_json AS examLinksJson,
-          syllabus_url AS syllabusUrl
+          syllabus_url AS syllabusUrl, exam_format_json AS examFormatJson
         FROM community_courses
         WHERE status = 'approved'
           AND LOWER(school) = LOWER(?)
@@ -1454,7 +1615,7 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
           topics_json AS topicsJson, contributor_count AS contributorCount,
           sync_count AS syncCount, verified, last_seen_at AS lastSeenAt,
           official_exam_url AS officialExamUrl, exam_links_json AS examLinksJson,
-          syllabus_url AS syllabusUrl
+          syllabus_url AS syllabusUrl, exam_format_json AS examFormatJson
         FROM community_courses
         WHERE status = 'approved' AND LOWER(school) = LOWER(?)
         ORDER BY verified DESC, contributor_count DESC, code ASC, title ASC
@@ -1470,7 +1631,7 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
           topics_json AS topicsJson, contributor_count AS contributorCount,
           sync_count AS syncCount, verified, last_seen_at AS lastSeenAt,
           official_exam_url AS officialExamUrl, exam_links_json AS examLinksJson,
-          syllabus_url AS syllabusUrl
+          syllabus_url AS syllabusUrl, exam_format_json AS examFormatJson
         FROM community_courses
         WHERE status = 'approved'
           AND (
@@ -1491,7 +1652,7 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
           topics_json AS topicsJson, contributor_count AS contributorCount,
           sync_count AS syncCount, verified, last_seen_at AS lastSeenAt,
           official_exam_url AS officialExamUrl, exam_links_json AS examLinksJson,
-          syllabus_url AS syllabusUrl
+          syllabus_url AS syllabusUrl, exam_format_json AS examFormatJson
         FROM community_courses
         WHERE status = 'approved'
         ORDER BY verified DESC, contributor_count DESC, code ASC, title ASC
@@ -1510,6 +1671,7 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
         || (examLinks.find((l) => l.kind === 'exam' || l.kind === 'guide')?.url || '');
       const syllabusUrl = cleanOfficialAcademicUrl(r.syllabusUrl || '')
         || (examLinks.find((l) => l.kind === 'syllabus')?.url || '');
+      const examFormat = cleanExamFormat(r.examFormatJson || '');
       const hasCanvas = Boolean(r.canvasId);
       const origin = hasCanvas ? cleanCanvasOrigin(r.canvasOrigin || DEFAULT_CANVAS_ORIGIN) : '';
       return {
@@ -1525,6 +1687,7 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
         officialExamUrl,
         examLinks,
         syllabusUrl,
+        examFormat: examFormat || null,
         contributorCount: Number(r.contributorCount || 1),
         syncCount: Number(r.syncCount || 1),
         verified: Boolean(r.verified),
@@ -1641,12 +1804,18 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
         const cid = numericId.test(String(item?.canvasId || '')) ? String(item.canvasId) : '';
         const examLinks = cleanExamLinks(portalLinksByCode.get(code) || [], 12);
         const officialExamUrl = examLinks.find((l) => l.kind === 'exam' || l.kind === 'guide')?.url || '';
+        const examFormat = cleanExamFormat(item?.examFormat);
         if (!deduped.has(code)) {
-          deduped.set(code, { id: cid, code, name, topics: [], examLinks, officialExamUrl, syllabusUrl: '', isFiller: false });
-        } else if (examLinks.length) {
+          deduped.set(code, { id: cid, code, name, topics: [], examLinks, officialExamUrl, syllabusUrl: '', examFormat, isFiller: false });
+        } else {
           const prev = deduped.get(code);
-          prev.examLinks = mergeExamLinks(prev.examLinks, examLinks, 20);
-          prev.officialExamUrl = prev.officialExamUrl || officialExamUrl;
+          if (examLinks.length) {
+            prev.examLinks = mergeExamLinks(prev.examLinks, examLinks, 20);
+            prev.officialExamUrl = prev.officialExamUrl || officialExamUrl;
+          }
+          if (examFormat) {
+            prev.examFormat = mergeExamFormat(prev.examFormat, examFormat);
+          }
         }
       }
       // Also merge exam links synced directly from /eksamen/tidligere-eksamensoppgaver/ when courses[] is empty
@@ -1657,7 +1826,7 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
         const name = portalCourseNamesByCode.get(code) || code;
         if (isNonCourseShell(code, name)) continue;
         const officialExamUrl = cleaned.find((l) => l.kind === 'exam' || l.kind === 'guide')?.url || '';
-        deduped.set(code, { id: '', code, name, topics: [], examLinks: cleaned, officialExamUrl, syllabusUrl: '', isFiller: false });
+        deduped.set(code, { id: '', code, name, topics: [], examLinks: cleaned, officialExamUrl, syllabusUrl: '', examFormat: null, isFiller: false });
       }
     } else {
       for (const item of data.courses) {
@@ -1674,6 +1843,7 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
           prev.examLinks = mergeExamLinks(prev.examLinks || [], parsed.examLinks || [], 12);
           prev.officialExamUrl = prev.officialExamUrl || parsed.officialExamUrl || '';
           prev.syllabusUrl = prev.syllabusUrl || parsed.syllabusUrl || '';
+          prev.examFormat = mergeExamFormat(prev.examFormat, parsed.examFormat);
         } else {
           deduped.set(key, parsed);
         }

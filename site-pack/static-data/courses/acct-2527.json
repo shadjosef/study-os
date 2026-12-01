@@ -11,7 +11,20 @@
     "date": "2026-12-01",
     "format": "3-hour FLOWmulti WISEflow digital school exam (180 points)",
     "durationMinutes": 180,
-    "notes": "01.12.2026 09:00–12:00 · 180-pt WISEflow FLOWmulti: 10 MCQs (40 pts) + 4 Multi-Section Exercises (140 pts) · Official 2026 Title Page: whole numbers by default unless 3 decimals with DOT (.) announced (never comma!); minus sign (-50) for outflows/losses; ±2% rounding margin; carry rounded intermediates forward; type '.' in Section 13; zero formula sheet."
+    "notes": "01.12.2026 09:00–12:00 · 180-pt WISEflow FLOWmulti: 10 MCQs (40 pts) + 4 Multi-Section Exercises (140 pts) · Official 2026 Title Page: whole numbers by default unless 3 decimals with DOT (.) announced (never comma!); minus sign (-50) for outflows/losses; ±2% rounding margin; carry rounded intermediates forward; type '.' in Section 13; zero formula sheet.",
+    "shortFormat": "School Exam 3h · 100%",
+    "primaryType": "school",
+    "isHomeExam": false,
+    "homeExamPct": null,
+    "aids": "Closed book · no formula sheet",
+    "parts": [
+      {
+        "type": "school",
+        "label": "WISEflow FLOWmulti (10 MCQs + 4 Exercises)",
+        "weightPct": 100,
+        "duration": "3h"
+      }
+    ]
   },
   "obsidian": {
     "vault": "Obsidian Vault",

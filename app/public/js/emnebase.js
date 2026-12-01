@@ -59,12 +59,16 @@
   let detailOpenSeq = 0;
   let nbFetchSeq = 0;
   let pricesFetchSeq = 0;
+  let examFormatFetchSeq = 0;
   const BOOK_PRICES_CACHE_MAX = 80;
   const bookPricesCache = new Map();
   const bookPricesInflight = new Map();
   const slotPriceSeqMap = new WeakMap();
   const PENSUM_API_CACHE_MAX = 60;
   const pensumApiCache = new Map();
+  const EXAM_FORMAT_CACHE_MAX = 80;
+  const examFormatCache = new Map();
+  const examFormatInflight = new Map();
 
   const esc = (s) => String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -78,6 +82,13 @@
     alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
     star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
     check: '<polyline points="20 6 9 17 4 12"/>',
+    home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/>',
+    clipboard: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
+    folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+    mic: '<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>',
+    layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/>',
+    info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
   };
 
   function ebIcon(name, size = 14) {
@@ -919,12 +930,15 @@
       : `<a class="ghost-btn" href="./?view=course" rel="nofollow">Synk via Canvas →</a>`;
 
     const sparkHtml = buildSparklineHtml(c);
+    const examFmt = getEffectiveExamFormat(c);
+    const examFmtPillHtml = buildExamFormatPillHtml(examFmt);
 
-    return `<article class="eb-card${isCompared ? ' is-compared' : ''}">
+    return `<article class="eb-card${isCompared ? ' is-compared' : ''}" data-course-id="${esc(c.id)}">
       <div class="eb-card-main">
         <div class="eb-card-badges">
           <span class="eb-code-pill">${esc(c.code)}</span>
           <span class="eb-uni-pill">${esc(c.school)}</span>
+          ${examFmtPillHtml}
           ${hasPractice ? `<span class="eb-practice-badge">${ebIcon('star', 12)} Study-OS Øvingsbank</span>` : ''}
           ${hasPractice ? `<span class="eb-uni-pill" title="Bygget på offisiell emnebeskrivelse, Canvas-moduler og HK-dir DBH">✓ Emnebeskrivelse &amp; DBH</span>` : ''}
         </div>
@@ -2544,6 +2558,418 @@
     }
   }
 
+  /* =========================================================================
+   * Official Exam Format & Weighting Cache, Normalization, API Fetch & UI
+   * ========================================================================= */
+  const EXAM_PART_TYPES = new Set(['home', 'school', 'portfolio', 'oral', 'assignment']);
+  const EXAM_PRIMARY_TYPES = new Set(['home', 'school', 'portfolio', 'oral', 'assignment', 'mixed']);
+  const EXAM_TYPE_DEFAULT_LABELS = {
+    home: 'Hjemmeeksamen',
+    school: 'Skoleeksamen',
+    portfolio: 'Mappevurdering',
+    oral: 'Muntlig eksamen',
+    assignment: 'Oppgave',
+    other: 'Vurdering',
+  };
+
+  function getCachedExamFormat(cacheKey) {
+    if (!cacheKey || !examFormatCache.has(cacheKey)) return null;
+    const val = examFormatCache.get(cacheKey);
+    examFormatCache.delete(cacheKey);
+    examFormatCache.set(cacheKey, val);
+    return val;
+  }
+
+  function setCachedExamFormat(cacheKey, data) {
+    if (!cacheKey || !data) return;
+    if (examFormatCache.has(cacheKey)) {
+      examFormatCache.delete(cacheKey);
+    } else if (examFormatCache.size >= EXAM_FORMAT_CACHE_MAX) {
+      const oldestKey = examFormatCache.keys().next().value;
+      if (oldestKey !== undefined) examFormatCache.delete(oldestKey);
+    }
+    examFormatCache.set(cacheKey, data);
+  }
+
+  function fmtExamWeightPct(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return '';
+    if (Math.abs(n - Math.round(n)) < 0.05) return String(Math.round(n));
+    return String(Math.round(n * 10) / 10);
+  }
+
+  function normalizeExamPart(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const rawType = String(raw.type || '').trim().toLowerCase();
+    const type = EXAM_PART_TYPES.has(rawType) ? rawType : 'other';
+    const label = String(raw.label || '').trim() || EXAM_TYPE_DEFAULT_LABELS[type];
+    const hasNumWeight = raw.weightPct != null && raw.weightPct !== '' && Number.isFinite(Number(raw.weightPct));
+    const parsedWeight = hasNumWeight ? Number(raw.weightPct) : null;
+    const weightPct = parsedWeight != null && parsedWeight >= 0 && parsedWeight <= 100
+      ? Math.round(parsedWeight * 10) / 10
+      : null;
+    const duration = String(raw.duration || '').trim();
+    if (!label && weightPct == null && !duration) return null;
+    return { type, label, weightPct, duration };
+  }
+
+  function normalizeExamFormat(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (raw.ok === false || raw.degraded === true) return null;
+
+    const parts = Array.isArray(raw.parts)
+      ? raw.parts.map(normalizeExamPart).filter(Boolean).slice(0, 8)
+      : [];
+
+    let shortLabel = String(raw.shortLabel || '').trim();
+    const duration = String(raw.duration || '').trim();
+    const aids = String(raw.aids || '').trim();
+    const summary = String(raw.summary || '').trim();
+    const officialUrl = isSafeHttpsUrl(raw.officialUrl) ? raw.officialUrl.trim() : '';
+    const source = String(raw.source || '').trim();
+
+    if (!shortLabel && parts.length) {
+      const lead = [...parts].sort((a, b) => Number(b.weightPct || 0) - Number(a.weightPct || 0))[0];
+      const bits = [lead.label];
+      if (lead.duration) bits[0] = `${lead.label} ${lead.duration}`;
+      if (lead.weightPct != null) bits.push(`${fmtExamWeightPct(lead.weightPct)}%`);
+      shortLabel = bits.join(' · ');
+    }
+
+    if (!shortLabel && !parts.length) return null;
+
+    const homeParts = parts.filter((p) => p.type === 'home');
+    const weightedHomeParts = homeParts.filter((p) => p.weightPct != null && p.weightPct > 0);
+    const computedHomePct = weightedHomeParts.length
+      ? Math.min(100, Math.round(weightedHomeParts.reduce((s, p) => s + p.weightPct, 0) * 10) / 10)
+      : null;
+
+    const rawHomePctValid = raw.homeExamPct != null && raw.homeExamPct !== '' && Number.isFinite(Number(raw.homeExamPct));
+    const parsedHomePct = rawHomePctValid ? Number(raw.homeExamPct) : null;
+    const homeExamPct = parsedHomePct != null && parsedHomePct >= 0 && parsedHomePct <= 100
+      ? Math.round(parsedHomePct * 10) / 10
+      : computedHomePct;
+
+    const rawPrimary = String(raw.primaryType || '').trim().toLowerCase();
+    let primaryType = EXAM_PRIMARY_TYPES.has(rawPrimary) ? rawPrimary : '';
+    if (!primaryType) {
+      const distinctTypes = new Set(parts.map((p) => p.type).filter((t) => t !== 'other'));
+      if (distinctTypes.size >= 2) {
+        primaryType = 'mixed';
+      } else if (parts.length && parts[0].type !== 'other') {
+        primaryType = parts[0].type;
+      } else if (raw.isHomeExam === true || (homeExamPct != null && homeExamPct > 0)) {
+        primaryType = 'home';
+      } else {
+        primaryType = 'school';
+      }
+    }
+
+    const isHomeExam = typeof raw.isHomeExam === 'boolean'
+      ? raw.isHomeExam
+      : (primaryType === 'home' || homeParts.length > 0 || (homeExamPct != null && homeExamPct > 0));
+
+    return {
+      ok: true,
+      shortLabel,
+      primaryType,
+      isHomeExam,
+      homeExamPct,
+      duration,
+      aids,
+      parts,
+      summary,
+      officialUrl,
+      source,
+    };
+  }
+
+  function mergeExamFormats(liveFmt, seedFmt) {
+    if (!liveFmt) return seedFmt || null;
+    if (!seedFmt) return liveFmt;
+    return {
+      ok: true,
+      shortLabel: liveFmt.shortLabel || seedFmt.shortLabel,
+      primaryType: liveFmt.primaryType || seedFmt.primaryType,
+      isHomeExam: typeof liveFmt.isHomeExam === 'boolean' ? liveFmt.isHomeExam : seedFmt.isHomeExam,
+      homeExamPct: liveFmt.homeExamPct != null ? liveFmt.homeExamPct : seedFmt.homeExamPct,
+      duration: liveFmt.duration || seedFmt.duration,
+      aids: liveFmt.aids || seedFmt.aids,
+      parts: liveFmt.parts?.length ? liveFmt.parts : (seedFmt.parts || []),
+      summary: liveFmt.summary || seedFmt.summary,
+      officialUrl: liveFmt.officialUrl || seedFmt.officialUrl,
+      source: liveFmt.source || seedFmt.source,
+    };
+  }
+
+  function examFormatSignature(fmt) {
+    if (!fmt) return '';
+    return JSON.stringify({
+      shortLabel: fmt.shortLabel,
+      primaryType: fmt.primaryType,
+      isHomeExam: fmt.isHomeExam,
+      homeExamPct: fmt.homeExamPct,
+      duration: fmt.duration,
+      aids: fmt.aids,
+      summary: fmt.summary,
+      officialUrl: fmt.officialUrl,
+      source: fmt.source,
+      parts: (fmt.parts || []).map((p) => [p.type, p.label, p.weightPct, p.duration]),
+    });
+  }
+
+  function getEffectiveExamFormat(course) {
+    if (!course) return null;
+    const cacheKey = `${course.inst}:${normCode(course.code)}`;
+    const cached = examFormatCache.get(cacheKey);
+    if (cached && cached.ok !== false && cached.shortLabel) return cached;
+    const seed = normalizeExamFormat(course.examFormat);
+    return seed && seed.shortLabel ? seed : null;
+  }
+
+  function getExamFormatTypeClass(fmt) {
+    const pt = String(fmt?.primaryType || '').toLowerCase();
+    if (pt === 'home') return 'is-home-exam';
+    if (pt === 'school') return 'is-school-exam';
+    if (pt === 'portfolio') return 'is-portfolio-exam';
+    if (pt === 'assignment') return 'is-portfolio-exam is-assignment-exam';
+    if (pt === 'oral') return 'is-oral-exam';
+    if (pt === 'mixed') return fmt?.isHomeExam ? 'is-home-exam' : 'is-portfolio-exam is-mixed-exam';
+    return fmt?.isHomeExam ? 'is-home-exam' : 'is-school-exam';
+  }
+
+  function getExamFormatIconName(fmt) {
+    const pt = String(fmt?.primaryType || '').toLowerCase();
+    if (pt === 'home') return 'home';
+    if (pt === 'mixed') return fmt?.isHomeExam ? 'home' : 'layers';
+    if (pt === 'portfolio' || pt === 'assignment') return 'folder';
+    if (pt === 'oral') return 'mic';
+    return 'clipboard';
+  }
+
+  function formatExamFormatSource(source, school) {
+    const raw = String(source || '').trim();
+    const low = raw.toLowerCase();
+    if (!low) return school ? String(school).trim() : 'Offisiell';
+    if (low === 'ntnu' || low.startsWith('ntnu_') || low.startsWith('ntnu-')) return 'NTNU';
+    if (low === 'uib' || low.startsWith('uib_') || low.startsWith('uib-')) return 'UiB';
+    if (low === 'uio' || low.startsWith('uio_') || low.startsWith('uio-')) return 'UiO';
+    if (low === 'oslomet' || low.startsWith('oslomet_') || low.startsWith('oslomet-')) return 'OsloMet';
+    if (low === 'nhh' || low.startsWith('nhh_') || low.startsWith('nhh-')) return 'NHH';
+    if (low === 'uia' || low.startsWith('uia_') || low.startsWith('uia-')) return 'UiA';
+    if (low === 'uit' || low.startsWith('uit_') || low.startsWith('uit-')) return 'UiT';
+    if (low === 'bi_verified' || low === 'bi-verified' || low === 'bi_studyos' || low === 'studyos_verified' || low === 'studyos') {
+      return 'BI Study-OS Verified';
+    }
+    if (low === 'community' || low === 'community_sync' || low === 'community-sync' || low === 'canvas_sync' || low === 'portal_sync') {
+      return 'Community Sync';
+    }
+    if (low === 'emnebase' || low === 'curated') return school ? `${school} · Emnebase` : 'Emnebase';
+    return raw;
+  }
+
+  function buildExamFormatPillHtml(fmt, { large = false } = {}) {
+    if (!fmt || !fmt.shortLabel) return '';
+    const typeCls = getExamFormatTypeClass(fmt);
+    const iconName = getExamFormatIconName(fmt);
+    const sz = large ? 13 : 12;
+    const tip = fmt.summary || fmt.aids || fmt.shortLabel;
+    return `<span class="eb-exam-fmt-pill ${typeCls}${large ? ' is-lg' : ''}" title="${esc(tip)}">${ebIcon(iconName, sz)}<span>${esc(fmt.shortLabel)}</span></span>`;
+  }
+
+  function syncCardExamFormatPill(course, fmt) {
+    if (!course?.id || !fmt?.shortLabel) return;
+    const listEl = document.getElementById('eb-list');
+    if (!listEl) return;
+    const cards = listEl.querySelectorAll('.eb-card[data-course-id]');
+    for (const card of cards) {
+      if (card.dataset.courseId !== course.id) continue;
+      const badges = card.querySelector('.eb-card-badges');
+      if (!badges) break;
+      const html = buildExamFormatPillHtml(fmt);
+      const existing = badges.querySelector('.eb-exam-fmt-pill');
+      if (existing) {
+        existing.outerHTML = html;
+      } else {
+        const uniPill = badges.querySelector('.eb-uni-pill');
+        if (uniPill) {
+          uniPill.insertAdjacentHTML('afterend', html);
+        } else {
+          badges.insertAdjacentHTML('beforeend', html);
+        }
+      }
+      break;
+    }
+  }
+
+  function fetchExamFormatFromApi(inst, code) {
+    const instStr = String(inst || '').trim();
+    const codeStr = String(code || '').trim();
+    const codeNorm = normCode(codeStr);
+    if (!instStr || !codeNorm) return Promise.resolve(null);
+
+    const cacheKey = `${instStr}:${codeNorm}`;
+    const cached = getCachedExamFormat(cacheKey);
+    if (cached) return Promise.resolve(cached);
+
+    if (examFormatInflight.has(cacheKey)) {
+      return examFormatInflight.get(cacheKey);
+    }
+
+    const url = `${API_BASE}/courses/exam-format?inst=${encodeURIComponent(instStr)}&code=${encodeURIComponent(codeStr)}`;
+    const promise = (async () => {
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
+      try {
+        const res = await fetch(url, {
+          headers: { Accept: 'application/json' },
+          ...(ctrl ? { signal: ctrl.signal } : {}),
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (!data || typeof data !== 'object' || data.degraded === true) return null;
+        if (data.ok === true) {
+          const normalized = normalizeExamFormat(data);
+          if (normalized) {
+            setCachedExamFormat(cacheKey, normalized);
+            return normalized;
+          }
+          return {
+            ok: false,
+            officialUrl: isSafeHttpsUrl(data.officialUrl) ? data.officialUrl.trim() : '',
+          };
+        }
+        if (data.ok === false) {
+          return {
+            ok: false,
+            officialUrl: isSafeHttpsUrl(data.officialUrl) ? data.officialUrl.trim() : '',
+            source: String(data.source || '').trim(),
+          };
+        }
+        return null;
+      } catch {
+        return null;
+      } finally {
+        if (timer) clearTimeout(timer);
+        examFormatInflight.delete(cacheKey);
+      }
+    })();
+
+    examFormatInflight.set(cacheKey, promise);
+    return promise;
+  }
+
+  function renderExamFormatLoading(slotEl) {
+    if (!slotEl) return;
+    slotEl.innerHTML = `
+      <div class="eb-exam-fmt-skeleton" aria-busy="true" aria-label="Henter eksamensform og vekting">
+        <span class="eb-exam-fmt-skel-label">${ebIcon('clipboard', 13)}<span>Henter eksamensform &amp; vekting…</span></span>
+        <span class="eb-skel-box eb-exam-fmt-skel-bar" aria-hidden="true"></span>
+      </div>
+    `;
+  }
+
+  function renderExamFormatCard(slotEl, fmt, course, officialLinks) {
+    if (!slotEl || !fmt) return;
+    const typeCls = getExamFormatTypeClass(fmt);
+    const iconName = getExamFormatIconName(fmt);
+    const sourceLabel = formatExamFormatSource(fmt.source, course?.school);
+    const safeOfficialUrl = isSafeHttpsUrl(fmt.officialUrl)
+      ? fmt.officialUrl.trim()
+      : (isSafeHttpsUrl(officialLinks?.syllabusUrl) ? officialLinks.syllabusUrl.trim() : '');
+
+    const parts = Array.isArray(fmt.parts) ? fmt.parts : [];
+    const weightedParts = parts.filter((p) => p.weightPct != null && Number.isFinite(p.weightPct) && p.weightPct > 0);
+    const weightSum = weightedParts.reduce((acc, p) => acc + p.weightPct, 0);
+    const showWeightBar = weightedParts.length >= 1 && weightSum >= 95 && weightSum <= 105;
+
+    const primaryPillHtml = buildExamFormatPillHtml(fmt, { large: true });
+    const showHomePctBadge = fmt.isHomeExam
+      && fmt.homeExamPct != null
+      && fmt.homeExamPct > 0
+      && !showWeightBar
+      && !String(fmt.shortLabel || '').includes('%');
+    const showDurationChip = Boolean(fmt.duration)
+      && !String(fmt.shortLabel || '').toLowerCase().includes(fmt.duration.toLowerCase());
+    const aidsText = fmt.aids
+      ? (/hjelpemidl|aid|permitted|tillatt/i.test(fmt.aids) ? fmt.aids : `Hjelpemidler: ${fmt.aids}`)
+      : '';
+
+    const weightBarAria = showWeightBar
+      ? `Vekting: ${weightedParts.map((p) => `${p.label} ${fmtExamWeightPct(p.weightPct)}%`).join(', ')}`
+      : '';
+
+    const weightBarHtml = showWeightBar
+      ? `<div class="eb-exam-weight-bar" role="img" aria-label="${esc(weightBarAria)}">
+          ${weightedParts.map((p) => {
+            const widthPct = ((p.weightPct / weightSum) * 100).toFixed(2);
+            const segTitle = `${p.label} · ${fmtExamWeightPct(p.weightPct)}%${p.duration ? ` (${p.duration})` : ''}`;
+            return `<span class="eb-exam-weight-seg is-${p.type}" style="width:${widthPct}%" title="${esc(segTitle)}"></span>`;
+          }).join('')}
+        </div>`
+      : '';
+
+    const partsListHtml = parts.length
+      ? `<div class="eb-exam-parts-list" aria-label="Vurderingsdeler">
+          ${parts.map((p) => {
+            const showPct = p.weightPct != null && !p.label.includes('%');
+            const showDur = Boolean(p.duration) && !p.label.toLowerCase().includes(p.duration.toLowerCase());
+            return `<span class="eb-exam-part-chip is-${p.type}">
+              <i class="eb-exam-part-dot" aria-hidden="true"></i>
+              <span class="eb-exam-part-label">${esc(p.label)}</span>
+              ${showPct ? `<strong class="eb-exam-part-pct">${esc(fmtExamWeightPct(p.weightPct))}%</strong>` : ''}
+              ${showDur ? `<span class="eb-exam-part-dur">· ${esc(p.duration)}</span>` : ''}
+            </span>`;
+          }).join('')}
+        </div>`
+      : '';
+
+    const showSummary = Boolean(fmt.summary)
+      && fmt.summary.toLowerCase() !== String(fmt.shortLabel || '').toLowerCase();
+
+    const sourceBadgeHtml = safeOfficialUrl
+      ? `<a class="eb-exam-fmt-source is-link" href="${esc(safeOfficialUrl)}" target="_blank" rel="noopener noreferrer" title="Åpne offisiell emnebeskrivelse">${esc(sourceLabel)} ↗</a>`
+      : `<span class="eb-exam-fmt-source">${esc(sourceLabel)}</span>`;
+
+    slotEl.innerHTML = `
+      <section class="eb-exam-fmt-card ${typeCls}" aria-label="Eksamensform og vekting">
+        <div class="eb-exam-fmt-head">
+          <div class="eb-exam-fmt-title-wrap">
+            <span class="eb-exam-fmt-icon" aria-hidden="true">${ebIcon(iconName, 15)}</span>
+            <h3 class="eb-exam-fmt-title">Eksamensform &amp; vekting</h3>
+          </div>
+          ${sourceBadgeHtml}
+        </div>
+        <div class="eb-exam-fmt-meta-row">
+          ${primaryPillHtml}
+          ${showHomePctBadge ? `<span class="eb-exam-fmt-pill is-home-exam is-lg">${ebIcon('home', 13)}<span>Hjemmeeksamen ${esc(fmtExamWeightPct(fmt.homeExamPct))}%</span></span>` : ''}
+          ${showDurationChip ? `<span class="eb-exam-fmt-meta-chip">${ebIcon('clock', 12)}<span>${esc(fmt.duration)}</span></span>` : ''}
+          ${aidsText ? `<span class="eb-exam-fmt-aids-chip" title="Tillatte hjelpemidler">${ebIcon('info', 12)}<span>${esc(aidsText)}</span></span>` : ''}
+        </div>
+        ${(weightBarHtml || partsListHtml) ? `<div class="eb-exam-weight-wrap">${weightBarHtml}${partsListHtml}</div>` : ''}
+        ${showSummary ? `<p class="eb-exam-fmt-summary">${esc(fmt.summary)}</p>` : ''}
+      </section>
+    `;
+  }
+
+  function renderExamFormatFallback(slotEl, course, officialLinks, apiOfficialUrl = '') {
+    if (!slotEl) return;
+    const candidates = [apiOfficialUrl, officialLinks?.syllabusUrl, officialLinks?.examUrl];
+    let safeUrl = '';
+    for (const raw of candidates) {
+      if (isSafeHttpsUrl(raw)) {
+        safeUrl = raw.trim();
+        break;
+      }
+    }
+    slotEl.innerHTML = `
+      <div class="eb-exam-fmt-fallback">
+        <span class="eb-exam-fmt-fallback-txt">${ebIcon('clipboard', 13)}<span>Eksamensform &amp; vekting er ikke publisert åpent for ${esc(course?.code || 'dette emnet')} ennå.</span></span>
+        ${safeUrl ? `<a class="eb-exam-fmt-fallback-link" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">Se vurderingsform på emnebeskrivelse ↗</a>` : ''}
+      </div>
+    `;
+  }
+
   function formatTermTabLabel(term, idx) {
     const raw = String(term?.label || '').trim();
     if (idx === 0) return raw ? `I år (${raw})` : 'I år';
@@ -2952,6 +3378,8 @@
           </div>
         </div>
 
+        <div id="eb-exam-format-slot" class="eb-exam-fmt-slot" aria-live="polite"></div>
+
         <div class="eb-tabs" role="tablist" aria-label="Emnevisning">
           <button type="button" class="eb-tab" role="tab" id="eb-tab-btn-stats" aria-controls="eb-panel-stats" aria-selected="${startTab === 'stats' ? 'true' : 'false'}" tabindex="${startTab === 'stats' ? '0' : '-1'}" data-tab="stats">Karakterstatistikk</button>
           <button type="button" class="eb-tab" role="tab" id="eb-tab-btn-live" aria-controls="eb-panel-live" aria-selected="${startTab === 'live' ? 'true' : 'false'}" tabindex="${startTab === 'live' ? '0' : '-1'}" data-tab="live">Min karakter &amp; Live kull${saved.grade ? ` <span class="eb-tab-dot">(${esc(saved.grade === 'PASS' ? 'B' : saved.grade === 'FAIL' ? 'IB' : saved.grade)})</span>` : ''}</button>
@@ -3089,6 +3517,7 @@
     let currentPensumData = null;
     let activePensumTermIdx = 0;
 
+    const examFormatSlot = dlg.querySelector('#eb-exam-format-slot');
     const liveSlot = dlg.querySelector('#eb-live-cohort-slot');
     const officialPensumSlot = dlg.querySelector('#eb-official-pensum-slot');
     const pricesSlot = dlg.querySelector('#eb-prices-slot');
@@ -3097,6 +3526,48 @@
     const bookForm = dlg.querySelector('#eb-book-form');
     const bookInp = dlg.querySelector('#eb-book-q');
     const sourcesSlot = dlg.querySelector('#eb-sources-slot');
+
+    const loadExamFormat = async () => {
+      if (!examFormatSlot) return;
+      const cacheKey = `${course.inst}:${normCode(course.code)}`;
+      const cachedFmt = getCachedExamFormat(cacheKey);
+      const seedFmt = normalizeExamFormat(course.examFormat);
+
+      if (cachedFmt) {
+        renderExamFormatCard(examFormatSlot, cachedFmt, course, officialLinks);
+        return;
+      }
+
+      let currentFmt = null;
+      if (seedFmt) {
+        currentFmt = seedFmt;
+        renderExamFormatCard(examFormatSlot, seedFmt, course, officialLinks);
+      } else {
+        renderExamFormatLoading(examFormatSlot);
+      }
+
+      const myExamFmtSeq = ++examFormatFetchSeq;
+      const apiRes = await fetchExamFormatFromApi(course.inst, course.code);
+      if (openId !== detailOpenSeq || myExamFmtSeq !== examFormatFetchSeq || !examFormatSlot.isConnected || !dlg.open) {
+        return;
+      }
+
+      if (apiRes && apiRes.ok === true) {
+        const merged = mergeExamFormats(apiRes, seedFmt);
+        if (merged) {
+          setCachedExamFormat(cacheKey, merged);
+          if (!currentFmt || examFormatSignature(merged) !== examFormatSignature(currentFmt)) {
+            renderExamFormatCard(examFormatSlot, merged, course, officialLinks);
+          }
+          syncCardExamFormatPill(course, merged);
+          return;
+        }
+      }
+
+      if (!currentFmt) {
+        renderExamFormatFallback(examFormatSlot, course, officialLinks, apiRes?.officialUrl || '');
+      }
+    };
 
     const loadBookPrices = (rawQuery) => fetchAndRenderBookPrices(rawQuery, pricesSlot, {
       courseCode: course.code,
@@ -3680,6 +4151,7 @@
     });
 
     if (!dlg.open) dlg.showModal();
+    loadExamFormat();
     if (startTab === 'live') loadLiveIfNeeded(false);
     if (startTab === 'pensum') loadPensumIfNeeded();
   }
@@ -4301,7 +4773,7 @@
         c._major = classifyMajor(c);
         c._codeNorm = normCode(c.code);
         c._nameLower = String(c.name || '').toLowerCase();
-        c._haystack = `${c.code} ${c.name} ${c.school} ${c.dept || ''} ${(c.pensum || []).map((p) => `${p?.title || ''} ${p?.author || ''} ${p?.isbn || ''}`).join(' ')}`.toLowerCase();
+        c._haystack = `${c.code} ${c.name} ${c.school} ${c.dept || ''} ${c.examFormat?.shortLabel || ''} ${(c.pensum || []).map((p) => `${p?.title || ''} ${p?.author || ''} ${p?.isbn || ''}`).join(' ')}`.toLowerCase();
         courseById.set(c.id, c);
       }
 

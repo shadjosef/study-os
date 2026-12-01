@@ -281,6 +281,157 @@ async function collectCanvas() {
     } catch {}
   }
 
+  // Lightweight syllabus/front_page exam format extractor (strictly non-personal assessment lines only)
+  function extractExamFormatFromHtml(html) {
+    if (typeof html !== 'string' || !html.trim()) return null;
+    const text = html
+      .replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(?:p|div|li|tr|h[1-6]|td|th|dd|dt|section)>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/&aelig;/g, 'æ').replace(/&oslash;/g, 'ø').replace(/&aring;/g, 'å')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+    if (!text) return null;
+
+    const FMT_HOME = /\b(?:hjemmeeksamen(?:er)?|heimeeksamen(?:ar)?|heimeksamen(?:ar)?|home\s+exam(?:ination)?s?|take[\s-]home(?:\s+exam)?)\b/i;
+    const FMT_PORTFOLIO = /\b(?:mappevurdering|mappeeksamen|portfolio(?:\s+(?:exam|assessment))?)\b/i;
+    const FMT_ORAL = /\b(?:muntlig(?:\s+eksamen)?|munnleg(?:\s+eksamen)?|oral\s+(?:exam(?:ination)?|assessment))\b/i;
+    const FMT_SCHOOL = /\b(?:skoleeksamen|skuleeksamen|skriftlig(?:\s+digital)?\s+eksamen|skriftleg(?:\s+digital)?\s+eksamen|written(?:\s+digital)?(?:\s+school)?\s+exam(?:ination)?|school\s+exam(?:ination)?)\b/i;
+    const FMT_ASSIGN = /\b(?:semesteroppgav(?:e|er)|prosjektoppgav(?:e|er)|innlevering(?:er|ar)?|coursework|term\s+paper|assignments?)\b/i;
+    const LABELS = { school: 'School Exam', home: 'Home Exam', portfolio: 'Portfolio', oral: 'Oral Exam', assignment: 'Assignment' };
+
+    const detectType = (s) => {
+      if (FMT_HOME.test(s)) return 'home';
+      if (FMT_PORTFOLIO.test(s)) return 'portfolio';
+      if (FMT_ORAL.test(s)) return 'oral';
+      if (FMT_SCHOOL.test(s)) return 'school';
+      if (FMT_ASSIGN.test(s)) return 'assignment';
+      return null;
+    };
+    const pickWeight = (s) => {
+      const pm = s.match(/(\d{1,3})\s*%/);
+      if (pm) {
+        const v = Number(pm[1]);
+        if (v > 0 && v <= 100 && !/(?:minst|minimum|at\s+least)\s+\d{1,3}\s*%/i.test(s)) return v;
+      }
+      const m100 = s.match(/(?:^|[^\d/])(\d{1,3})\s*\/\s*100(?=$|[^\d/])/);
+      if (m100) {
+        const v = Number(m100[1]);
+        if (v > 0 && v <= 100) return v;
+      }
+      const fm = s.match(/(?:^|[^\d/.])([1-9])\s*\/\s*([2-9])(?=$|[^\d/.])/);
+      if (fm && Number(fm[1]) < Number(fm[2])) return Math.round((Number(fm[1]) / Number(fm[2])) * 100);
+      return null;
+    };
+    const pickDur = (s) => {
+      const hm = s.match(/(?<![A-Za-zÆØÅæøå0-9])(\d{1,3}(?:[.,]5)?)\s*-?\s*(?:timers?|timars?|timer|timar|hours?|hrs?)(?![A-Za-zÆØÅæøå])/i)
+        || s.match(/(?<![A-Za-zÆØÅæøå0-9])(\d{1,3}(?:[.,]5)?)\s*([ht])(?![A-Za-zÆØÅæøå0-9])/i);
+      if (hm) {
+        const n = Number(hm[1].replace(',', '.'));
+        if (n >= 0.5 && n <= 168) return `${n}h`;
+      }
+      const dm = s.match(/(?<![A-Za-zÆØÅæøå0-9])(\d{1,2})\s*-?\s*(?:dagers?|dager|dagar|døgn|days?)(?![A-Za-zÆØÅæøå])/i);
+      if (dm) {
+        const n = Number(dm[1]);
+        if (n >= 1 && n <= 30) return `${n}d`;
+      }
+      return '';
+    };
+
+    const parts = [];
+    const matchedLines = [];
+    for (const rawLine of text.split(/\n+/).slice(0, 120)) {
+      const line = rawLine.trim();
+      if (!line || line.length < 4 || line.length > 260) continue;
+      if (/@|https?:\/\/|zoom\.us|teams\.microsoft|passcode|passord|pwd=|studentnr|student\s*id|kandidatnr|fødselsnr|\bfnr\b|telefon|\btlf\b|\+47|\b\d{3}\s?\d{2}\s?\d{3}\b/i.test(line)) continue;
+      if (!detectType(line)) continue;
+      if (/obligatorisk.*godkjent|arbeidskrav.*godkjent|mandatory.*approved/i.test(line) && pickWeight(line) === null) continue;
+
+      const pieces = [];
+      let queue = [line];
+      for (const re of [/\s+\+\s+/, /\s+\/\s+/, /\s+(?:og|and|samt)\s+/i, /,\s+/]) {
+        const next = [];
+        for (const q of queue) {
+          const m = re.exec(q);
+          if (m) {
+            const l = q.slice(0, m.index).trim();
+            const r = q.slice(m.index + m[0].length).trim();
+            if (l && r && detectType(l) && detectType(r)) {
+              next.push(l, r);
+              continue;
+            }
+          }
+          next.push(q);
+        }
+        queue = next;
+      }
+      for (const p of queue) pieces.push(p);
+
+      let lineContributed = false;
+      for (const seg of pieces) {
+        const type = detectType(seg);
+        if (!type) continue;
+        const weightPct = pickWeight(seg);
+        const duration = pickDur(seg);
+        // Require explicit exam form (home/school/portfolio/oral) OR explicit weight for generic assignments
+        if (type === 'assignment' && weightPct === null) continue;
+        const exIdx = parts.findIndex((x) => x.type === type);
+        if (exIdx >= 0) {
+          const ex = parts[exIdx];
+          if (!(ex.weightPct !== null && weightPct !== null && ex.weightPct + weightPct <= 100 && ex.weightPct < 100 && weightPct < 100)) {
+            parts[exIdx] = { type, label: ex.label, weightPct: ex.weightPct ?? weightPct, duration: ex.duration || duration };
+            lineContributed = true;
+            continue;
+          }
+        }
+        if (parts.length < 6) {
+          parts.push({ type, label: LABELS[type], weightPct, duration });
+          lineContributed = true;
+        }
+      }
+      if (lineContributed) matchedLines.push(line);
+    }
+
+    if (!parts.length) return null;
+    if (parts.length === 1 && parts[0].weightPct === null) parts[0].weightPct = 100;
+
+    const types = new Set(parts.map((p) => p.type));
+    const primaryType = types.size === 1 ? [...types][0] : 'mixed';
+    const isHomeExam = parts.some((p) => p.type === 'home');
+    const weightedHome = parts.filter((p) => p.type === 'home' && p.weightPct !== null);
+    const homeExamPct = isHomeExam && weightedHome.length
+      ? Math.min(100, weightedHome.reduce((s, p) => s + p.weightPct, 0))
+      : null;
+    const duration = parts.find((p) => p.duration)?.duration || '';
+    const shortLabel = parts.length === 1
+      ? `${LABELS[parts[0].type]}${parts[0].duration ? ` ${parts[0].duration}` : ''}${parts[0].weightPct !== null ? ` · ${parts[0].weightPct}%` : ''}`.slice(0, 120)
+      : parts.slice(0, 3).map((p) => `${LABELS[p.type]}${p.duration ? ` ${p.duration}` : ''}${p.weightPct !== null ? (p.duration ? ` · ${p.weightPct}%` : ` ${p.weightPct}%`) : ''}`).join(' + ').slice(0, 120);
+
+    const joined = matchedLines.slice(0, 3).join(' ');
+    let aids = '';
+    if (/\b(?:ingen\s+hjelpemidl|uten\s+hjelpemidl|closed[\s-]book|no\s+(?:support\s+)?(?:aids|materials))\b/i.test(joined)) aids = 'Ingen hjelpemidler';
+    else if (/\b(?:alle\s+hjelpemidl|open[\s-]book|all\s+(?:support\s+)?(?:materials|aids)\s+allowed)\b/i.test(joined)) aids = 'Alle hjelpemidler';
+    else if (/\b(?:kalkulator|calculator)\b/i.test(joined) && !/\b(?:ingen|no|ikke|not|uten)\s+(?:bruk\s+av\s+)?(?:kalkulator|calculator)\b/i.test(joined)) aids = 'Kalkulator tillatt';
+    else if (/\blovsamling\b/i.test(joined)) aids = 'Lovsamling';
+
+    return {
+      shortLabel,
+      primaryType,
+      isHomeExam,
+      homeExamPct,
+      duration,
+      aids,
+      parts,
+      summary: `${shortLabel}${aids ? ` · ${aids}` : ''}`.slice(0, 240),
+    };
+  }
+
   async function list(path, params, maximum) {
     let page = new URL(path, canvasOrigin);
     page.search = new URLSearchParams({ per_page: 100, ...params });
@@ -371,6 +522,8 @@ async function collectCanvas() {
       const rawSyllabus = syllabusByCourseId.get(course.id);
       if (rawSyllabus) {
         extractLinksFromHtml(rawSyllabus, examLinks, seenExamUrls);
+        const parsedFmt = extractExamFormatFromHtml(rawSyllabus);
+        if (parsedFmt) course.examFormat = parsedFmt;
       }
 
       try {
@@ -532,7 +685,7 @@ async function collectCanvas() {
       course.recentFeed = recentFeed.slice(0, 12);
       course.lockedItems = lockedItems.slice(0, 12);
 
-      if (!course.topics.length || !examLinks.length) {
+      if (!course.topics.length || !examLinks.length || !course.examFormat) {
         try {
           const fpRes = await fetch(`${canvasOrigin}/api/v1/courses/${course.id}/front_page`, {
             credentials: 'same-origin',
@@ -544,6 +697,10 @@ async function collectCanvas() {
             const fp = JSON.parse((await fpRes.text()).replace(/^\s*while\s*\(1\)\s*;\s*/, ''));
             if (typeof fp?.body === 'string' && fp.body.trim()) {
               extractLinksFromHtml(fp.body, examLinks, seenExamUrls);
+              if (!course.examFormat) {
+                const fpFmt = extractExamFormatFromHtml(fp.body);
+                if (fpFmt) course.examFormat = fpFmt;
+              }
               if (!course.topics.length) {
                 const doc = new DOMParser().parseFromString(fp.body, 'text/html');
                 const extracted = [];

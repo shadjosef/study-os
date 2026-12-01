@@ -11,7 +11,20 @@
     "date": "2026-12-08",
     "format": "3-hour WISEflow BYOD digital school exam",
     "durationMinutes": 180,
-    "notes": "08.12.2026 09:00–12:00 · WISEflow + FLOWlock (Windows/macOS laptops only; BI calculator allowed) · Part 1: 10 MCQs (1/3, no negative marking) + Part 2: 3 Short Answers, max 200w (1/3) + Part 3: 1 Multi-part Analytical Case (1/3) · Holistic qualitative grading on economic judgement (never curriculum-dump)."
+    "notes": "08.12.2026 09:00–12:00 · WISEflow + FLOWlock (Windows/macOS laptops only; BI calculator allowed) · Part 1: 10 MCQs (1/3, no negative marking) + Part 2: 3 Short Answers, max 200w (1/3) + Part 3: 1 Multi-part Analytical Case (1/3) · Holistic qualitative grading on economic judgement (never curriculum-dump).",
+    "shortFormat": "School Exam 3h · 100%",
+    "primaryType": "school",
+    "isHomeExam": false,
+    "homeExamPct": null,
+    "aids": "BI-approved calculator",
+    "parts": [
+      {
+        "type": "school",
+        "label": "WISEflow School Exam (1/3 MCQ · 1/3 Short · 1/3 Case)",
+        "weightPct": 100,
+        "duration": "3h"
+      }
+    ]
   },
   "obsidian": {
     "vault": "Obsidian Vault",

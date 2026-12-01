@@ -257,7 +257,8 @@ CREATE TABLE IF NOT EXISTS community_courses (
   verified INTEGER NOT NULL DEFAULT 0,
   official_exam_url TEXT NOT NULL DEFAULT '',
   exam_links_json TEXT NOT NULL DEFAULT '[]',
-  syllabus_url TEXT NOT NULL DEFAULT ''
+  syllabus_url TEXT NOT NULL DEFAULT '',
+  exam_format_json TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS community_course_contributors (

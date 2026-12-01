@@ -21,6 +21,7 @@ import { handlePublicGrades } from './grades.mjs';
 import { handlePublicBooks } from './books.mjs';
 import { handlePublicPensum } from './pensum.mjs';
 import { handlePublicLovdata } from './lovdata.mjs';
+import { handlePublicExamFormat } from './exam_format.mjs';
 import { reportWorkerError } from './sentry.mjs';
 
 const encoder = new TextEncoder();
@@ -505,6 +506,10 @@ export default {
     if (path === '/lovdata/laws' || path === '/lovdata/section') {
       if (!isAllowedWeb && !isAllowedDesktop) return reply({ error: 'Origin not allowed.' }, 403);
       return handlePublicLovdata(request, env, ctx, reply);
+    }
+    if (path === '/courses/exam-format') {
+      if (!isAllowedWeb && !isAllowedDesktop) return reply({ error: 'Origin not allowed.' }, 403);
+      return handlePublicExamFormat(request, env, ctx, reply);
     }
 
     if (path === '/leaderboard/public' && request.method === 'GET') {

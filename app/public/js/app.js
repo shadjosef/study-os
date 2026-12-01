@@ -3072,21 +3072,340 @@ window.StudyApp = (() => {
     return osloDateTimeMs(examInfo.date, startTime);
   }
 
-  function formatExamHoverTip(examInfo, targetMs) {
+  function normalizeExamPrimaryType(rawType, textHint = '') {
+    const t = String(rawType || '').trim().toLowerCase();
+    if (t === 'home' || t === 'take_home' || t === 'take-home' || t === 'hjemmeeksamen') return 'home';
+    if (t === 'school' || t === 'written' || t === 'skoleeksamen' || t === 'skriftlig') return 'school';
+    if (t === 'portfolio' || t === 'mappe' || t === 'mappevurdering') return 'portfolio';
+    if (t === 'oral' || t === 'muntlig') return 'oral';
+    if (t === 'assignment' || t === 'project' || t === 'paper' || t === 'oppgave' || t === 'innlevering' || t === 'term_paper') return 'assignment';
+    if (t === 'mixed' || t === 'combined' || t === 'delvurdering') return 'mixed';
+    const hay = String(textHint || '').toLowerCase();
+    if (!hay) return '';
+    const hasHome = /\b(?:home\s*exam|take[- ]?home|hjemmeeksamen|digital\s+hjemmeeksamen)\b/i.test(hay);
+    const hasSchool = /\b(?:school\s*exam|skoleeksamen|flowlock|flowmulti|skriftlig\s+eksamen|written\s+exam)\b/i.test(hay);
+    const hasPortfolio = /\b(?:portfolio|mappevurdering|mappeeksamen)\b/i.test(hay);
+    const hasOral = /\b(?:oral\s*exam|muntlig\s*eksamen|muntlig)\b/i.test(hay);
+    const hasAssign = /\b(?:term\s*paper|semesteroppgave|prosjektoppgave|written\s+assignment|course\s+assignment|innleveringsoppgave|essay)\b/i.test(hay);
+    const hits = [hasHome, hasSchool, hasPortfolio, hasOral, hasAssign].filter(Boolean).length;
+    if (hits > 1) return 'mixed';
+    if (hasHome) return 'home';
+    if (hasSchool) return 'school';
+    if (hasPortfolio) return 'portfolio';
+    if (hasOral) return 'oral';
+    if (hasAssign) return 'assignment';
+    return '';
+  }
+
+  function formatExamDurationToken(duration, durationMinutes) {
+    const rawDur = String(duration || '').trim();
+    if (rawDur) {
+      const mHr = rawDur.match(/^(\d+(?:[.,]\d+)?)\s*(?:hours?|hrs?|timer|t|h)$/i);
+      if (mHr) return `${mHr[1].replace(',', '.')}h`;
+      const mDay = rawDur.match(/^(\d+)\s*(?:days?|dager|døgn|d)$/i);
+      if (mDay) return `${mDay[1]}d`;
+      const mMin = rawDur.match(/^(\d+)\s*(?:minutes?|mins?|minutter|min|m)$/i);
+      if (mMin) {
+        const mins = Number(mMin[1]);
+        return mins >= 60 && mins % 60 === 0 ? `${mins / 60}h` : `${mins}m`;
+      }
+      return rawDur.slice(0, 14);
+    }
+    const dm = Number(durationMinutes);
+    if (Number.isFinite(dm) && dm > 0) {
+      if (dm >= 60 && dm % 60 === 0) return `${dm / 60}h`;
+      return `${Math.round(dm)}m`;
+    }
+    return '';
+  }
+
+  function normalizeExamPartsList(partsRaw) {
+    if (!Array.isArray(partsRaw)) return [];
+    return partsRaw
+      .filter((p) => p && typeof p === 'object')
+      .map((p) => {
+        const label = String(p.label || p.name || '').trim();
+        const type = normalizeExamPrimaryType(p.type, label) || 'school';
+        const w = Number(p.weightPct ?? p.weight);
+        const weightPct = Number.isFinite(w) && w > 0 && w <= 100 ? Math.round(w) : null;
+        const duration = formatExamDurationToken(p.duration, p.durationMinutes);
+        return { type, label, weightPct, duration };
+      })
+      .filter((p) => Boolean(p.label || p.type || p.weightPct));
+  }
+
+  function examTypeDisplayName(type, compact = false) {
+    if (type === 'home') return compact ? 'Home' : 'Home Exam';
+    if (type === 'school') return compact ? 'School' : 'School Exam';
+    if (type === 'portfolio') return 'Portfolio';
+    if (type === 'oral') return compact ? 'Oral' : 'Oral Exam';
+    if (type === 'assignment') return compact ? 'Assign.' : 'Assignment';
+    if (type === 'mixed') return 'Mixed Exam';
+    return 'Exam';
+  }
+
+  function buildExamFormatTooltip(shortLabel, rawFormat, parts, aids, source) {
+    const bits = [];
+    const base = String(rawFormat || shortLabel || '').trim();
+    if (base) bits.push(base);
+    if (parts.length > 0) {
+      const partSummary = parts
+        .map((p) => {
+          const name = p.label || examTypeDisplayName(p.type, false);
+          const meta = [p.weightPct != null ? `${p.weightPct}%` : '', p.duration || ''].filter(Boolean).join(', ');
+          return meta ? `${name} (${meta})` : name;
+        })
+        .join(' + ');
+      if (partSummary && !base.toLowerCase().includes(partSummary.toLowerCase())) {
+        bits.push(`Parts: ${partSummary}`);
+      }
+    }
+    if (aids) bits.push(`Aids: ${aids}`);
+    if (source) bits.push(`Source: ${source}`);
+    return bits.join(' · ').slice(0, 280);
+  }
+
+  function hasStructuredExamFormat(obj) {
+    if (!obj || typeof obj !== 'object') return false;
+    return Boolean(
+      (typeof obj.shortFormat === 'string' && obj.shortFormat.trim()) ||
+      (typeof obj.shortLabel === 'string' && obj.shortLabel.trim()) ||
+      (typeof obj.primaryType === 'string' && obj.primaryType.trim()) ||
+      typeof obj.isHomeExam === 'boolean' ||
+      (Number.isFinite(Number(obj.homeExamPct)) && Number(obj.homeExamPct) > 0) ||
+      (Array.isArray(obj.parts) && obj.parts.length > 0)
+    );
+  }
+
+  function resolveExamFormatPill(examInfo, fallbackExamFormat = null) {
+    const primaryObj = examInfo && typeof examInfo === 'object' ? examInfo : null;
+    const fallbackObj = fallbackExamFormat && typeof fallbackExamFormat === 'object' ? fallbackExamFormat : null;
+    const structuredSrc = hasStructuredExamFormat(primaryObj)
+      ? primaryObj
+      : hasStructuredExamFormat(fallbackObj)
+      ? fallbackObj
+      : null;
+
+    if (structuredSrc) {
+      const otherObj = structuredSrc === primaryObj ? fallbackObj : primaryObj;
+      const parts = normalizeExamPartsList(structuredSrc.parts || otherObj?.parts);
+      const explicitLabel = String(structuredSrc.shortFormat || structuredSrc.shortLabel || '').replace(/\s+/g, ' ').trim();
+      let primaryType = normalizeExamPrimaryType(
+        structuredSrc.primaryType,
+        explicitLabel || structuredSrc.format || otherObj?.format || ''
+      );
+      if (!primaryType && parts.length) {
+        const uniqTypes = [...new Set(parts.map((p) => p.type).filter(Boolean))];
+        primaryType = uniqTypes.length === 1 ? uniqTypes[0] : 'mixed';
+      }
+      if (!primaryType) {
+        primaryType = structuredSrc.isHomeExam === true ? 'home' : 'school';
+      }
+
+      const homeParts = parts.filter((p) => p.type === 'home' || /home\s*exam|hjemmeeksamen|take[- ]?home/i.test(p.label));
+      const isHomeExam = structuredSrc.isHomeExam === true
+        || primaryType === 'home'
+        || homeParts.length > 0;
+
+      let homeExamPct = null;
+      const rawHomePct = Number(structuredSrc.homeExamPct);
+      if (Number.isFinite(rawHomePct) && rawHomePct > 0 && rawHomePct <= 100) {
+        homeExamPct = Math.round(rawHomePct);
+      } else if (homeParts.length > 0) {
+        const sumHome = homeParts.reduce((s, p) => s + (p.weightPct || 0), 0);
+        if (sumHome > 0 && sumHome <= 100) homeExamPct = sumHome;
+      } else if (isHomeExam && primaryType === 'home') {
+        const mPct = explicitLabel.match(/\b(\d{1,3})\s*%/);
+        if (mPct) {
+          const parsed = Number(mPct[1]);
+          if (parsed > 0 && parsed <= 100) homeExamPct = parsed;
+        }
+      }
+
+      const dur = formatExamDurationToken(
+        structuredSrc.duration || otherObj?.duration,
+        structuredSrc.durationMinutes || otherObj?.durationMinutes
+      );
+      const aids = String(structuredSrc.aids || otherObj?.aids || '').trim();
+      const source = String(structuredSrc.source || otherObj?.source || '').trim();
+
+      let shortLabel = explicitLabel;
+      if (!shortLabel) {
+        if (parts.length === 1) {
+          const p = parts[0];
+          const pName = examTypeDisplayName(p.type || primaryType, false);
+          const pDur = p.duration || dur;
+          const pctStr = p.weightPct != null ? `${p.weightPct}%` : (homeExamPct != null ? `${homeExamPct}%` : '');
+          shortLabel = `${pName}${pDur ? ` ${pDur}` : ''}${pctStr ? ` · ${pctStr}` : ''}`;
+        } else if (parts.length === 2 && parts.every((p) => p.weightPct != null)) {
+          const ordered = [...parts].sort((a, b) => (a.type === 'home' ? -1 : b.type === 'home' ? 1 : 0));
+          if (ordered[0].type === ordered[1].type) {
+            shortLabel = `${examTypeDisplayName(ordered[0].type, false)} · ${ordered[0].weightPct}% + ${ordered[1].weightPct}%`;
+          } else {
+            shortLabel = `${examTypeDisplayName(ordered[0].type, true)} ${ordered[0].weightPct}% + ${examTypeDisplayName(ordered[1].type, true)} ${ordered[1].weightPct}%`;
+          }
+        } else if (parts.length > 1) {
+          if (isHomeExam && homeExamPct != null) {
+            shortLabel = `Home ${homeExamPct}% · ${parts.length} parts`;
+          } else {
+            const pcts = parts.map((p) => p.weightPct).filter((w) => w != null);
+            shortLabel = pcts.length
+              ? `${examTypeDisplayName(primaryType, false)} · ${pcts.join('/')}%`
+              : `${examTypeDisplayName(primaryType, false)} · ${parts.length} parts`;
+          }
+        } else {
+          const pctTail = homeExamPct != null ? ` · ${homeExamPct}%` : '';
+          shortLabel = `${examTypeDisplayName(primaryType, false)}${dur ? ` ${dur}` : ''}${pctTail}`;
+        }
+      }
+
+      if (!shortLabel) return null;
+      const tooltip = buildExamFormatTooltip(
+        shortLabel,
+        structuredSrc.format || otherObj?.format || shortLabel,
+        parts,
+        aids,
+        source
+      );
+      return {
+        shortLabel,
+        primaryType,
+        isHomeExam,
+        homeExamPct,
+        aids,
+        parts,
+        tooltip,
+      };
+    }
+
+    // Legacy fallback: derive concise label from raw format + notes + durationMinutes
+    const rawSrc = (primaryObj && (primaryObj.format || primaryObj.notes))
+      ? primaryObj
+      : (fallbackObj && (fallbackObj.format || fallbackObj.notes))
+      ? fallbackObj
+      : null;
+    if (!rawSrc) return null;
+
+    const rawFormat = String(rawSrc.format || '').trim();
+    const rawNotes = String(rawSrc.notes || '').trim();
+    if (!rawFormat && !rawNotes) return null;
+
+    const primaryType = normalizeExamPrimaryType('', rawFormat) || normalizeExamPrimaryType('', rawNotes);
+    if (!primaryType) return null;
+
+    const isHomeExam = primaryType === 'home' || /\b(?:home\s*exam|take[- ]?home|hjemmeeksamen)\b/i.test(`${rawFormat} ${rawNotes}`);
+
+    let dur = formatExamDurationToken(rawSrc.duration, rawSrc.durationMinutes);
+    if (!dur) {
+      const mDur = rawFormat.match(/\b(\d+(?:[.,]\d+)?)\s*(?:-|\s)?(?:hours?|hrs?|timer|h)\b/i);
+      if (mDur) dur = `${mDur[1].replace(',', '.')}h`;
+      else {
+        const mDays = rawFormat.match(/\b(\d+)\s*(?:-|\s)?(?:days?|dager|døgn)\b/i);
+        if (mDays) dur = `${mDays[1]}d`;
+      }
+    }
+
+    let homeExamPct = null;
+    let weightPct = null;
+    const homePctMatch = `${rawFormat} ${rawNotes}`.match(/(?:home\s*exam(?:\s*\d+)?|hjemmeeksamen|take[- ]?home)[^.·\n]{0,28}?\(\s*(\d{1,3})\s*%/i)
+      || `${rawFormat} ${rawNotes}`.match(/(?:home\s*exam(?:\s*\d+)?|hjemmeeksamen|take[- ]?home)[^.·\n]{0,18}?\b(\d{1,3})\s*%/i)
+      || `${rawFormat} ${rawNotes}`.match(/(?<![±~])\b(\d{1,3})\s*%\s*(?:home\s*exam|hjemmeeksamen|take[- ]?home)/i);
+    if (homePctMatch) {
+      const v = Number(homePctMatch[1]);
+      if (v > 0 && v <= 100) {
+        homeExamPct = v;
+        weightPct = v;
+      }
+    }
+    const isMcqOnly = /\b100\s*%\s*mcq\b/i.test(rawFormat);
+    if (weightPct == null) {
+      const fmtPctMatch = rawFormat.match(/(?<![±~])\b(100|[1-9]0|[1-9]5)\s*%/);
+      if (fmtPctMatch) {
+        const v = Number(fmtPctMatch[1]);
+        if (v > 0 && v <= 100) weightPct = v;
+      }
+    }
+    if (weightPct == null && (primaryType === 'school' || primaryType === 'home' || primaryType === 'portfolio' || primaryType === 'oral')) {
+      weightPct = 100;
+    }
+
+    let aids = String(rawSrc.aids || '').trim();
+    if (!aids) {
+      const hay = `${rawFormat} ${rawNotes}`;
+      if (/zero\s+formula\s+sheet|no\s+aids|ingen\s+hjelpemidler|closed[- ]?book/i.test(hay)) {
+        aids = /zero\s+formula\s+sheet/i.test(hay) ? 'No formula sheet' : 'Closed book';
+      } else if (/calculator\s+and\s+ruler/i.test(hay)) {
+        aids = 'BI calculator & ruler allowed';
+      } else if (/bi[- ]?(?:approved\s+)?calculator|kalkulator/i.test(hay)) {
+        aids = 'BI calculator allowed';
+      } else if (/open[- ]?book|alle\s+hjelpemidler/i.test(hay)) {
+        aids = 'Open book / all aids';
+      } else if (/lovsamling|lovdata/i.test(hay)) {
+        aids = 'Lovdata / statutes allowed';
+      } else if (/strict\s+7-package\s+whitelist/i.test(hay)) {
+        aids = '7 Python packages only (no AI)';
+      }
+    }
+
+    const baseName = examTypeDisplayName(primaryType, false);
+    const pctLabel = isMcqOnly ? '100% MCQ' : (weightPct != null ? `${weightPct}%` : '');
+    const shortLabel = `${baseName}${dur ? ` ${dur}` : ''}${pctLabel ? ` · ${pctLabel}` : ''}`;
+    const parts = weightPct != null
+      ? [{ type: primaryType, label: baseName, weightPct, duration: dur }]
+      : [];
+    const tooltip = buildExamFormatTooltip(shortLabel, rawFormat || shortLabel, parts, aids, '');
+
+    return {
+      shortLabel,
+      primaryType,
+      isHomeExam,
+      homeExamPct,
+      aids,
+      parts,
+      tooltip,
+    };
+  }
+
+  function renderExamFormatPillHtml(fmt, opts = {}) {
+    if (!fmt || !fmt.shortLabel) return '';
+    let variantCls = 'is-school-exam';
+    let iconName = 'file';
+    if (fmt.isHomeExam || fmt.primaryType === 'home') {
+      variantCls = 'is-home-exam';
+      iconName = 'laptop';
+    } else if (fmt.primaryType === 'oral') {
+      variantCls = 'is-oral-exam';
+      iconName = 'message';
+    } else if (fmt.primaryType === 'portfolio' || fmt.primaryType === 'assignment' || fmt.primaryType === 'mixed') {
+      variantCls = 'is-portfolio-exam';
+      iconName = 'book';
+    }
+    const extraCls = `${opts.compact ? ' is-compact' : ''}${opts.extraClass ? ` ${esc(String(opts.extraClass).trim())}` : ''}`;
+    const tip = fmt.tooltip || fmt.shortLabel;
+    const icoHtml = uiIco(iconName, { size: 11 });
+    return `<span class="course-exam-fmt-pill ${variantCls}${extraCls}" title="${esc(tip)}">${icoHtml}<span>${esc(fmt.shortLabel)}</span></span>`;
+  }
+
+  function formatExamHoverTip(examInfoOrCourse, targetMs, fallbackExamFormat = null) {
+    const isCourseObj = Boolean(examInfoOrCourse && typeof examInfoOrCourse === 'object' && examInfoOrCourse.examInfo);
+    const examInfo = isCourseObj ? examInfoOrCourse.examInfo : examInfoOrCourse;
     if (!examInfo?.date) return '';
+    const effectiveTargetMs = Number.isFinite(targetMs) ? targetMs : examTargetMs(examInfo);
     const startTime =
       examInfo.startTime ||
       String(examInfo.notes || '').match(/\b(\d{2}:\d{2})\s*[–-]\s*\d{2}:\d{2}\b/)?.[1] ||
       '09:00';
     let dateLabel = examInfo.date;
     try {
-      const dt = new Date(Number.isFinite(targetMs) ? targetMs : `${examInfo.date}T09:00:00+01:00`);
+      const dt = new Date(Number.isFinite(effectiveTargetMs) ? effectiveTargetMs : `${examInfo.date}T09:00:00+01:00`);
       dateLabel = new Intl.DateTimeFormat('en-GB', {
         weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Oslo',
       }).format(dt);
     } catch {}
-    const totalHours = Number.isFinite(targetMs) ? Math.max(0, Math.floor((targetMs - Date.now()) / 3600000)) : null;
-    return `Exam: ${dateLabel} · ${startTime} Oslo${totalHours !== null ? ` (${totalHours}h left)` : ''}`;
+    const totalHours = Number.isFinite(effectiveTargetMs) ? Math.max(0, Math.floor((effectiveTargetMs - Date.now()) / 3600000)) : null;
+    const fmt = resolveExamFormatPill(examInfo, fallbackExamFormat || (isCourseObj ? examInfoOrCourse.examFormat : null));
+    const fmtSuffix = fmt?.shortLabel ? ` · ${fmt.shortLabel}` : '';
+    return `Exam: ${dateLabel} · ${startTime} Oslo${totalHours !== null ? ` (${totalHours}h left)` : ''}${fmtSuffix}`;
   }
 
   function formatExamCountdown(targetMs, mode = 'card', nowMs = Date.now(), durationMin = 180) {
@@ -5157,10 +5476,6 @@ window.StudyApp = (() => {
         const pct = cp.total ? Math.round((cp.done / cp.total) * 100) : 0;
         const daysLeft = daysUntilDateStr(c.examInfo?.date);
         const targetMs = examTargetMs(c.examInfo);
-        const examTip = formatExamHoverTip(c.examInfo, targetMs);
-        const examBadge = Number.isFinite(targetMs) && targetMs > Date.now() - 14400_000
-          ? `<span class="badge exam-tip-host ${daysLeft !== null && daysLeft >= 0 && daysLeft <= 14 ? 'warn' : ''}" data-exam-tip="${esc(examTip)}" aria-label="${esc(examTip)}" tabindex="0"><span class="exam-countdown-live" data-exam-target-ms="${targetMs}" data-exam-countdown-mode="card">${esc(formatExamCountdown(targetMs, 'card'))}</span></span>`
-          : '';
         const noItemsInDiff = homeDifficulty !== 'all' && cp.total === 0;
         const provMixHtml = '';
         const dbhFallbackCode = c.courseId === 'math-2588' ? 'EBA1180' : '';
@@ -5169,6 +5484,10 @@ window.StudyApp = (() => {
           '8241',
           dbhFallbackCode
         ) || null;
+        const examTip = formatExamHoverTip(c.examInfo, targetMs, dbhEntry?.examFormat || c.examFormat);
+        const examBadge = Number.isFinite(targetMs) && targetMs > Date.now() - 14400_000
+          ? `<span class="badge exam-tip-host ${daysLeft !== null && daysLeft >= 0 && daysLeft <= 14 ? 'warn' : ''}" data-exam-tip="${esc(examTip)}" aria-label="${esc(examTip)}" tabindex="0"><span class="exam-countdown-live" data-exam-target-ms="${targetMs}" data-exam-countdown-mode="card">${esc(formatExamCountdown(targetMs, 'card'))}</span></span>`
+          : '';
         const dbhPillHtml = dbhEntry
           ? renderDbhPillHtml(dbhEntry, {
               courseId: c.courseId,
@@ -5178,6 +5497,9 @@ window.StudyApp = (() => {
               school: 'BI Oslo',
             })
           : '';
+        const examFmtPillHtml = renderExamFormatPillHtml(
+          resolveExamFormatPill(c.examInfo, dbhEntry?.examFormat || c.examFormat || null)
+        );
         const pensumSummary = window.StudyMajorTracks?.getPensumSummary?.('8241', c.code, dbhFallbackCode) || null;
         const pensumBtnHtml = renderPensumBtnHtml({
           summary: pensumSummary,
@@ -5203,7 +5525,7 @@ window.StudyApp = (() => {
               </div>
               <h3 class="course-card-title"><button type="button" class="course-card-title-btn" data-open-course="${esc(c.courseId)}">${esc(c.title)}</button></h3>
               <p class="muted course-maintenance-note">${esc(maint.shortNote)}</p>
-              ${dbhPillHtml ? `<div class="course-dbh-row">${dbhPillHtml}</div>` : ''}
+              ${(dbhPillHtml || examFmtPillHtml) ? `<div class="course-dbh-row">${dbhPillHtml}${examFmtPillHtml}</div>` : ''}
             </div>
             <div class="course-actions">
               <button type="button" class="ghost-btn" disabled aria-disabled="true">${esc(maint.badge)}</button>
@@ -5228,6 +5550,7 @@ window.StudyApp = (() => {
               <span><b>${cp.done}</b>/${cp.total} ${diffWord ? `${diffWord.toLowerCase()} ` : ''}done</span>
               <span>· <b>${cp.revisit}</b> revisit</span>
               ${dbhPillHtml}
+              ${examFmtPillHtml}
             </div>
             ${provMixHtml}
           </div>
@@ -5408,6 +5731,12 @@ window.StudyApp = (() => {
                 school: schoolInfo.school || dbhEntry.school,
               })
             : '';
+          const examFmtPillHtml = renderExamFormatPillHtml(
+            resolveExamFormatPill(
+              c.examFormat || matchedComm?.examFormat || assetHit?.examFormat || related?.examInfo || c.examInfo || null,
+              dbhEntry?.examFormat || null
+            )
+          );
           const syncedPensumCode = c.code || dbhEntry?.code || '';
           const syncedPensumSummary = syncedPensumCode
             ? (window.StudyMajorTracks?.getPensumSummary?.(dbhEntry?.inst || courseInst, syncedPensumCode) || null)
@@ -5435,7 +5764,7 @@ window.StudyApp = (() => {
                 </div>
               </div>
               <h3 class="course-card-title" style="cursor:default">${esc(c.name)}</h3>
-              ${dbhPillHtml ? `<div class="course-dbh-row">${dbhPillHtml}</div>` : ''}
+              ${(dbhPillHtml || examFmtPillHtml) ? `<div class="course-dbh-row">${dbhPillHtml}${examFmtPillHtml}</div>` : ''}
               ${nextDue
                 ? `<p class="synced-course-deadlines">Next: <strong>${esc(nextDue.name)}</strong> · ${esc(fmtShortDate(nextDue.dueAt))}</p>`
                 : `<p class="synced-course-deadlines">Synced from ${esc(schoolInfo.school || 'Canvas')} · ${topics.length ? `${topics.length} module${topics.length === 1 ? '' : 's'}` : 'Ready for custom study sets'}</p>`}
@@ -5735,6 +6064,11 @@ window.StudyApp = (() => {
 
     const catalogIdSet = new Set((boot.catalog || []).map((c) => c.courseId).filter(Boolean));
     const catalogCodeSet = new Set((boot.catalog || []).map((c) => normCourseCodeSafe(c.code)).filter(Boolean));
+    const catalogByCode = new Map();
+    for (const c of boot.catalog || []) {
+      const nc = normCourseCodeSafe(c.code);
+      if (nc && !catalogByCode.has(nc)) catalogByCode.set(nc, c);
+    }
     const canvasCodeSet = new Set(
       canvasCoursesRaw
         .filter((c) => c && !isProgramShellCourseSafe(c))
@@ -5895,6 +6229,7 @@ window.StudyApp = (() => {
       const mySets = window.StudySets?.getSetsForCourse?.(item.code || '', item.title || '') || [];
 
       const dbhEntry = window.StudyMajorTracks?.getDbhEntry?.(item.code, item.inst, item.dbhCode || '') || null;
+      const catalogCourse = (nc && catalogByCode.get(nc)) || (dbhNc && catalogByCode.get(dbhNc)) || null;
       const modalCode = dbhEntry?.code || item.dbhCode || item.code;
       const dbhPillHtml = dbhEntry
         ? renderDbhPillHtml(dbhEntry, {
@@ -5904,6 +6239,12 @@ window.StudyApp = (() => {
             school: item.school || dbhEntry.school,
           })
         : '';
+      const examFmtPillHtml = renderExamFormatPillHtml(
+        resolveExamFormatPill(
+          dbhEntry?.examFormat || comm?.examFormat || item.portalMatch?.examFormat || catalogCourse?.examInfo || null,
+          catalogCourse?.examInfo || null
+        )
+      );
       const pensumSummary = window.StudyMajorTracks?.getPensumSummary?.(
         dbhEntry?.inst || item.inst,
         item.code,
@@ -5978,7 +6319,7 @@ window.StudyApp = (() => {
             ${item.termHint ? `<span class="roadmap-term-chip">${esc(item.termHint)}</span>` : ''}
           </div>
           <h3 class="roadmap-tile-title">${esc(item.title)}</h3>
-          ${dbhPillHtml ? `<div class="course-dbh-row">${dbhPillHtml}</div>` : ''}
+          ${(dbhPillHtml || examFmtPillHtml) ? `<div class="course-dbh-row">${dbhPillHtml}${examFmtPillHtml}</div>` : ''}
           ${pensumHintHtml}
           <div class="roadmap-sync-wrap">${syncBlockHtml}</div>
         </div>
@@ -7358,7 +7699,13 @@ window.StudyApp = (() => {
       .map(({ c, maint, maintLocked, papers }) => {
         const daysLeft = daysUntilDateStr(c.examInfo?.date);
         const targetMs = examTargetMs(c.examInfo);
-        const examTip = formatExamHoverTip(c.examInfo, targetMs);
+        const dbhFallbackCode = c.courseId === 'math-2588' ? 'EBA1180' : '';
+        const dbhEntry = window.StudyMajorTracks?.getDbhEntry?.(c.code, '8241', dbhFallbackCode) || null;
+        const examTip = formatExamHoverTip(c.examInfo, targetMs, dbhEntry?.examFormat || c.examFormat);
+        const examFmtPillHtml = renderExamFormatPillHtml(
+          resolveExamFormatPill(c.examInfo, dbhEntry?.examFormat || c.examFormat || null),
+          { compact: true }
+        );
         const daysPill =
           Number.isFinite(targetMs) && targetMs > Date.now() - 14400_000
             ? `<span class="badge exam-tip-host ${daysLeft !== null && daysLeft <= 14 && daysLeft >= 0 ? 'warn' : 'gold'}" data-exam-tip="${esc(examTip)}" aria-label="${esc(examTip)}" tabindex="0"><span class="exam-countdown-live" data-exam-target-ms="${targetMs}" data-exam-countdown-mode="exam">${esc(formatExamCountdown(targetMs, 'exam'))}</span></span>`
@@ -7380,6 +7727,7 @@ window.StudyApp = (() => {
                   <p class="muted" style="font-size:13.5px;margin:6px 0 0">${esc(maint.detail)}</p>
                 </div>
                 <div class="row-actions">
+                  ${examFmtPillHtml}
                   ${maintBadgeHtml}
                   ${daysPill}
                   <button type="button" class="ghost-btn" data-exam-ref="${esc(c.courseId)}">Reference</button>
@@ -7444,6 +7792,7 @@ window.StudyApp = (() => {
               <div class="row-actions">
                 ${c.courseId === 'acct-2527' ? '<button type="button" class="primary-btn" data-open-exam-recall="exc3430-2026" style="padding:7px 12px;font-size:12.5px">2026 Exam Recall &amp; Solutions</button>' : ''}
                 ${daysLeft !== null && daysLeft <= 0 && c.code ? `<a class="ghost-btn" href="${esc(resolveStaticWebHref(`./emnebase.html?q=${encodeURIComponent(String(c.code).replace(/\s+/g, ''))}&report=1`))}"${!isStaticWeb ? ' target="_blank" rel="noopener"' : ''} style="padding:7px 12px;font-size:12.5px">${window.StudyI18n?.getLang?.() === 'nb' ? 'Logg karakter (anonymt) →' : 'Log exam grade (anon) →'}</a>` : ''}
+                ${examFmtPillHtml}
                 ${maintBadgeHtml}
                 ${daysPill}
                 <button type="button" class="ghost-btn" data-exam-ref="${esc(c.courseId)}">Reference</button>
@@ -12072,11 +12421,47 @@ window.StudyApp = (() => {
         .map(task => ({
           ...task,
           course: course.name,
+          courseCode: course.code || '',
+          courseExamFormat: course.examFormat || course.examInfo || null,
+          courseOrigin: cOrigin,
           url: typeof task.url === 'string' && task.url.startsWith('https://')
             ? task.url
             : `${cOrigin}/courses/${course.id}/assignments/${task.id}`,
         }));
     }).sort((a, b) => a.dueAt.localeCompare(b.dueAt)).slice(0, 15);
+    const schedCatalogByCode = new Map();
+    for (const c of boot.catalog || []) {
+      const nc = normCourseCodeSafe(c.code);
+      if (nc && !schedCatalogByCode.has(nc)) schedCatalogByCode.set(nc, c);
+    }
+    const schedCommByCode = new Map();
+    for (const cc of cachedCommunityCourses || []) {
+      const nc = normCourseCodeSafe(cc?.code);
+      if (nc && !schedCommByCode.has(nc)) schedCommByCode.set(nc, cc);
+    }
+    const schedSchoolInst = resolveDbhInstForSchool(personalCanvas?.school || '', snapOrigin) || '8241';
+    const schedIsExamText = (txt) => /\b(?:exam|eksamen|hjemmeeksamen|skoleeksamen|take[- ]?home|portfolio|mappe(?:vurdering|eksamen)?|oral|muntlig|midterm|delprøve|semesteroppgave|term\s*paper|wiseflow)\b/i.test(String(txt || ''));
+    const resolveScheduleExamPillHtml = ({ code = '', title = '', courseObj = null, directFormat = null, courseFormat = null, school = '', origin = '', requireExamHint = false } = {}) => {
+      const hasDirect = Boolean(directFormat && typeof directFormat === 'object');
+      if (requireExamHint && !hasDirect && !schedIsExamText(title)) return '';
+      const rawCode = String(code || '').trim()
+        || String(title || '').match(/\b([A-ZÆØÅ]{2,5}\s?\d{3,4}[A-Z]?)\b/)?.[1]
+        || '';
+      const nc = normCourseCodeSafe(rawCode);
+      const cat = courseObj || (nc && schedCatalogByCode.get(nc)) || null;
+      const comm = (nc && schedCommByCode.get(nc)) || null;
+      const inst = resolveDbhInstForSchool(school || personalCanvas?.school || '', origin || snapOrigin) || schedSchoolInst;
+      const dbhFallback = cat?.courseId === 'math-2588' ? 'EBA1180' : '';
+      const dbh = (rawCode || dbhFallback)
+        ? (window.StudyMajorTracks?.getDbhEntry?.(rawCode || cat?.code || '', inst, dbhFallback) || null)
+        : null;
+      const titleFallback = title && schedIsExamText(title) ? { format: title } : null;
+      const fmt = resolveExamFormatPill(
+        directFormat || courseFormat || cat?.examInfo || comm?.examFormat || null,
+        dbh?.examFormat || titleFallback
+      );
+      return renderExamFormatPillHtml(fmt, { compact: true });
+    };
     let suggestCourses = true;
     try { suggestCourses = localStorage.getItem('study-os-course-suggestions') !== 'off'; } catch {}
     const prefs = {
@@ -12340,6 +12725,14 @@ window.StudyApp = (() => {
                         const isStudy = b.blockKind === 'study_block' || b.blockKind === 'recall_sprint';
                         const m = describeScheduledBlock(b);
                         const bc = m.course;
+                        const examRowFmtPillHtml = b.blockKind === 'exam'
+                          ? resolveScheduleExamPillHtml({
+                              code: bc?.code || '',
+                              title: m.displayTitle || b.title || '',
+                              courseObj: bc,
+                              directFormat: b.examFormat || null,
+                            })
+                          : '';
                         const statusPill = m.st.isDebt
                           ? '<span class="badge debt">DEBT</span>'
                           : m.st.timingState === 'live_now'
@@ -12355,6 +12748,7 @@ window.StudyApp = (() => {
                           <td>
                             ${m.showTopicPill ? `<div class="sched-mini-topic">${esc(m.topicLabel)}</div>` : ''}
                             <strong>${esc(m.displayTitle)}</strong>
+                            ${examRowFmtPillHtml ? `<div class="course-dbh-row" style="margin-top:4px">${examRowFmtPillHtml}</div>` : ''}
                           </td>
                           <td>${isStudy ? `<span class="diff-badge diff-${m.dlpfc.tier}" data-layout-tier="${m.dlpfc.tier}">${esc(m.dlpfc.label)}</span>` : '<small class="muted">—</small>'}</td>
                           <td>${statusPill}</td>
@@ -12413,11 +12807,24 @@ window.StudyApp = (() => {
               </summary>
               <div class="ed-expander-body">
                 <ul class="sch-deadline-list">
-                  ${due.map((task) => `
+                  ${due.map((task) => {
+                    const taskFmtPillHtml = resolveScheduleExamPillHtml({
+                      code: task.courseCode || '',
+                      title: `${task.name || ''} ${task.course || ''}`.trim(),
+                      directFormat: task.examFormat || null,
+                      courseFormat: task.courseExamFormat || null,
+                      origin: task.courseOrigin || snapOrigin,
+                      requireExamHint: true,
+                    });
+                    return `
                     <li>
-                      <a href="${esc(task.url)}" target="_blank" rel="noopener">${esc(task.name)}</a>
+                      <div class="sch-deadline-head">
+                        <a href="${esc(task.url)}" target="_blank" rel="noopener">${esc(task.name)}</a>
+                        ${taskFmtPillHtml}
+                      </div>
                       <small>${esc(task.course)} · ${esc(new Date(task.dueAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</small>
-                    </li>`).join('')}
+                    </li>`;
+                  }).join('')}
                 </ul>
               </div>
             </details>` : ''}
@@ -12443,11 +12850,22 @@ window.StudyApp = (() => {
                   <div>
                     <div class="eyebrow" style="margin-bottom:6px">Official BI Deadlines (Frister)</div>
                     <ul class="sch-deadline-list">
-                      ${portalDeadlines.slice(0, 8).map((d) => `
+                      ${portalDeadlines.slice(0, 8).map((d) => {
+                        const dFmtPillHtml = resolveScheduleExamPillHtml({
+                          code: d.courseCode || d.code || '',
+                          title: d.title || '',
+                          directFormat: d.examFormat || null,
+                          school: 'BI Oslo',
+                        });
+                        return `
                         <li>
-                          <a href="${esc(safePortalLink(d.url))}" target="_blank" rel="noopener">${esc(d.title)}</a>
+                          <div class="sch-deadline-head">
+                            <a href="${esc(safePortalLink(d.url))}" target="_blank" rel="noopener">${esc(d.title)}</a>
+                            ${dFmtPillHtml}
+                          </div>
                           ${d.dateText ? `<small>${esc(d.dateText)}</small>` : ''}
-                        </li>`).join('')}
+                        </li>`;
+                      }).join('')}
                     </ul>
                   </div>` : ''}
                 ${portalEvents.length ? `
@@ -12475,11 +12893,22 @@ window.StudyApp = (() => {
                   <div>
                     <div class="eyebrow" style="margin-bottom:6px">Your BI Past Exam Links (${portalExamLinks.length} · opens on portal.bi.no)</div>
                     <ul class="sch-deadline-list">
-                      ${portalExamLinks.slice(0, 12).map((lk) => `
+                      ${portalExamLinks.slice(0, 12).map((lk) => {
+                        const lkFmtPillHtml = resolveScheduleExamPillHtml({
+                          code: lk.courseCode || '',
+                          title: lk.label || '',
+                          directFormat: lk.examFormat || null,
+                          school: 'BI Oslo',
+                        });
+                        return `
                         <li>
-                          <a href="${esc(safePortalLink(lk.url))}" target="_blank" rel="noopener"><b>${esc(lk.courseCode || 'BI')}</b> · ${esc(lk.label)}</a>
+                          <div class="sch-deadline-head">
+                            <a href="${esc(safePortalLink(lk.url))}" target="_blank" rel="noopener"><b>${esc(lk.courseCode || 'BI')}</b> · ${esc(lk.label)}</a>
+                            ${lkFmtPillHtml}
+                          </div>
                           <small>${esc([lk.year, lk.semester, lk.kind === 'guide' ? 'Sensorveiledning' : 'Eksamen'].filter(Boolean).join(' · '))}</small>
-                        </li>`).join('')}
+                        </li>`;
+                      }).join('')}
                     </ul>
                   </div>` : ''}
               </div>
@@ -13261,6 +13690,9 @@ window.StudyApp = (() => {
                 school: schoolName || dbhEntry.school,
               })
             : '';
+          const examFmtPillHtml = renderExamFormatPillHtml(
+            resolveExamFormatPill(course.examFormat || course.examInfo || null, dbhEntry?.examFormat || null)
+          );
           const lastSeenMs = typeof course.lastSeenAt === 'number'
             ? course.lastSeenAt
             : Date.parse(String(course.lastSeenAt || ''));
@@ -13319,7 +13751,7 @@ window.StudyApp = (() => {
                 ${examInfo.url ? ` · <a target="_blank" rel="noopener" href="${esc(examInfo.url)}" title="${esc(examInfo.tooltip)}">${uiIco('external', { size: 12 })} Past Exams${examInfo.count > 1 ? ` (${examInfo.count})` : ''}</a>` : ''}
                 ${examInfo.syllabusUrl && examInfo.syllabusUrl !== examInfo.url ? ` · <a target="_blank" rel="noopener" href="${esc(examInfo.syllabusUrl)}">Syllabus ↗</a>` : ''}
               </p>
-              ${(dbhPillHtml || staleChipHtml) ? `<div class="course-dbh-row">${dbhPillHtml}${staleChipHtml}</div>` : ''}
+              ${(dbhPillHtml || examFmtPillHtml || staleChipHtml) ? `<div class="course-dbh-row">${dbhPillHtml}${examFmtPillHtml}${staleChipHtml}</div>` : ''}
               ${provChipsHtml ? `<div class="community-course-topics" style="margin-bottom:5px">${provChipsHtml}</div>` : ''}
               ${topicsHtml}
             </div>
@@ -16581,5 +17013,7 @@ window.StudyApp = (() => {
     flushPendingDrafts,
     logAttempt,
     logSession,
+    resolveExamFormatPill,
+    renderExamFormatPillHtml,
   };
 })();

@@ -19,6 +19,24 @@
   --grade-f: #ef4444;
   --grade-f-ink: #b91c1c;
   --grade-f-soft: rgba(239, 68, 68, 0.13);
+  --exam-home: #0d9488;
+  --exam-home-ink: #0f5f58;
+  --exam-home-soft: rgba(13, 148, 136, 0.13);
+  --exam-school: #2563eb;
+  --exam-school-ink: #1d4ed8;
+  --exam-school-soft: rgba(37, 99, 235, 0.12);
+  --exam-portfolio: #7c3aed;
+  --exam-portfolio-ink: #6d28d9;
+  --exam-portfolio-soft: rgba(124, 58, 237, 0.12);
+  --exam-oral: #d97706;
+  --exam-oral-ink: #92400e;
+  --exam-oral-soft: rgba(217, 119, 6, 0.14);
+  --exam-assignment: #e11d48;
+  --exam-assignment-ink: #be123c;
+  --exam-assignment-soft: rgba(225, 29, 72, 0.12);
+  --exam-other: #475569;
+  --exam-other-ink: #334155;
+  --exam-other-soft: rgba(71, 85, 105, 0.11);
 }
 
 :root[data-theme="dark"],
@@ -35,6 +53,24 @@ html[data-theme="dark"] {
   --grade-e-soft: rgba(249, 115, 22, 0.2);
   --grade-f-ink: #fca5a5;
   --grade-f-soft: rgba(239, 68, 68, 0.2);
+  --exam-home: #2dd4bf;
+  --exam-home-ink: #5eead4;
+  --exam-home-soft: rgba(45, 212, 191, 0.18);
+  --exam-school: #60a5fa;
+  --exam-school-ink: #93c5fd;
+  --exam-school-soft: rgba(96, 165, 250, 0.18);
+  --exam-portfolio: #a78bfa;
+  --exam-portfolio-ink: #c4b5fd;
+  --exam-portfolio-soft: rgba(167, 139, 250, 0.18);
+  --exam-oral: #fbbf24;
+  --exam-oral-ink: #fcd34d;
+  --exam-oral-soft: rgba(251, 191, 36, 0.19);
+  --exam-assignment: #fb7185;
+  --exam-assignment-ink: #fda4af;
+  --exam-assignment-soft: rgba(251, 113, 133, 0.18);
+  --exam-other: #94a3b8;
+  --exam-other-ink: #cbd5e1;
+  --exam-other-soft: rgba(148, 163, 184, 0.18);
 }
 
 /* Wider, modern layout exclusively for Emnebase (never modifying seo.css) */
@@ -2611,6 +2647,560 @@ html[data-theme="dark"] .eb-skel-box {
   .eb-skel-box {
     animation: none;
   }
+  .eb-exam-weight-seg {
+    transition: none;
+  }
+}
+
+/* Official Exam Format & Weighting (iOS 27 Liquid Glass Card, Pills & Weighted Split Bar) */
+.eb-exam-fmt-slot {
+  min-width: 0;
+}
+.eb-exam-fmt-slot:empty {
+  display: none;
+}
+
+.eb-exam-fmt-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.005em;
+  background: var(--exam-school-soft);
+  color: var(--exam-school-ink);
+  border: 1px solid color-mix(in srgb, var(--exam-school) 32%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48);
+  max-width: 100%;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.eb-exam-fmt-pill > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.eb-exam-fmt-pill.is-home-exam {
+  background: var(--exam-home-soft);
+  color: var(--exam-home-ink);
+  border-color: color-mix(in srgb, var(--exam-home) 36%, transparent);
+}
+.eb-exam-fmt-pill.is-school-exam {
+  background: var(--exam-school-soft);
+  color: var(--exam-school-ink);
+  border-color: color-mix(in srgb, var(--exam-school) 32%, transparent);
+}
+.eb-exam-fmt-pill.is-portfolio-exam {
+  background: var(--exam-portfolio-soft);
+  color: var(--exam-portfolio-ink);
+  border-color: color-mix(in srgb, var(--exam-portfolio) 34%, transparent);
+}
+.eb-exam-fmt-pill.is-oral-exam {
+  background: var(--exam-oral-soft);
+  color: var(--exam-oral-ink);
+  border-color: color-mix(in srgb, var(--exam-oral) 36%, transparent);
+}
+.eb-exam-fmt-pill.is-assignment-exam {
+  background: var(--exam-assignment-soft);
+  color: var(--exam-assignment-ink);
+  border-color: color-mix(in srgb, var(--exam-assignment) 34%, transparent);
+}
+.eb-exam-fmt-pill.is-mixed-exam {
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+}
+.eb-exam-fmt-pill.is-lg {
+  padding: 4px 11px;
+  font-size: 12.5px;
+  gap: 5px;
+}
+
+.eb-exam-fmt-card {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 13px 15px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--ink) 11%, transparent);
+  background:
+    radial-gradient(ellipse 70% 80% at 6% 0%, rgba(255, 255, 255, 0.72), transparent 62%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(242, 247, 250, 0.72) 100%);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.04),
+    0 6px 20px rgba(15, 23, 42, 0.055);
+  min-width: 0;
+}
+.eb-exam-fmt-card.is-home-exam {
+  border-color: color-mix(in srgb, var(--exam-home) 32%, var(--line));
+  background:
+    radial-gradient(ellipse 64% 72% at 4% 0%, rgba(13, 148, 136, 0.11), transparent 66%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(240, 250, 248, 0.76) 100%);
+}
+.eb-exam-fmt-card.is-school-exam {
+  border-color: color-mix(in srgb, var(--exam-school) 26%, var(--line));
+  background:
+    radial-gradient(ellipse 64% 72% at 4% 0%, rgba(37, 99, 235, 0.08), transparent 66%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(242, 246, 253, 0.76) 100%);
+}
+.eb-exam-fmt-card.is-portfolio-exam {
+  border-color: color-mix(in srgb, var(--exam-portfolio) 28%, var(--line));
+  background:
+    radial-gradient(ellipse 64% 72% at 4% 0%, rgba(124, 58, 237, 0.09), transparent 66%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(247, 244, 254, 0.76) 100%);
+}
+.eb-exam-fmt-card.is-oral-exam {
+  border-color: color-mix(in srgb, var(--exam-oral) 30%, var(--line));
+}
+.eb-exam-fmt-card.is-assignment-exam {
+  border-color: color-mix(in srgb, var(--exam-assignment) 28%, var(--line));
+}
+
+.eb-exam-fmt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.eb-exam-fmt-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.eb-exam-fmt-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+  flex-shrink: 0;
+}
+.eb-exam-fmt-card.is-home-exam .eb-exam-fmt-icon {
+  background: var(--exam-home-soft);
+  color: var(--exam-home-ink);
+}
+.eb-exam-fmt-card.is-school-exam .eb-exam-fmt-icon {
+  background: var(--exam-school-soft);
+  color: var(--exam-school-ink);
+}
+.eb-exam-fmt-card.is-portfolio-exam .eb-exam-fmt-icon {
+  background: var(--exam-portfolio-soft);
+  color: var(--exam-portfolio-ink);
+}
+.eb-exam-fmt-card.is-oral-exam .eb-exam-fmt-icon {
+  background: var(--exam-oral-soft);
+  color: var(--exam-oral-ink);
+}
+.eb-exam-fmt-card.is-assignment-exam .eb-exam-fmt-icon {
+  background: var(--exam-assignment-soft);
+  color: var(--exam-assignment-ink);
+}
+.eb-exam-fmt-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 720;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.eb-exam-fmt-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--ink) 6%, var(--panel));
+  color: var(--muted);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eb-exam-fmt-source.is-link {
+  text-decoration: none;
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  transition: border-color 130ms ease, background 130ms ease, color 130ms ease;
+}
+.eb-exam-fmt-source.is-link:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  text-decoration: none;
+}
+
+.eb-exam-fmt-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.eb-exam-fmt-meta-chip,
+.eb-exam-fmt-aids-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.8px;
+  font-weight: 620;
+  line-height: 1.35;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  border: 1px solid var(--line);
+  max-width: 100%;
+  min-width: 0;
+}
+.eb-exam-fmt-meta-chip > span,
+.eb-exam-fmt-aids-chip > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.eb-exam-weight-wrap {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.eb-exam-weight-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  height: 10px;
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+.eb-exam-weight-seg {
+  height: 100%;
+  min-width: 4px;
+  border-radius: 999px;
+  background: var(--seg-col, var(--exam-other));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), filter 130ms ease;
+}
+.eb-exam-weight-seg:hover {
+  filter: brightness(1.08);
+}
+.eb-exam-weight-seg.is-home { --seg-col: var(--exam-home); }
+.eb-exam-weight-seg.is-school { --seg-col: var(--exam-school); }
+.eb-exam-weight-seg.is-portfolio { --seg-col: var(--exam-portfolio); }
+.eb-exam-weight-seg.is-oral { --seg-col: var(--exam-oral); }
+.eb-exam-weight-seg.is-assignment { --seg-col: var(--exam-assignment); }
+.eb-exam-weight-seg.is-other { --seg-col: var(--exam-other); }
+
+.eb-exam-parts-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.eb-exam-part-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 620;
+  line-height: 1.3;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52);
+  max-width: 100%;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.eb-exam-part-chip.is-home {
+  --seg-col: var(--exam-home);
+  --seg-ink: var(--exam-home-ink);
+  border-color: color-mix(in srgb, var(--exam-home) 34%, var(--line));
+  background: color-mix(in srgb, var(--exam-home-soft) 72%, var(--panel));
+}
+.eb-exam-part-chip.is-school {
+  --seg-col: var(--exam-school);
+  --seg-ink: var(--exam-school-ink);
+  border-color: color-mix(in srgb, var(--exam-school) 30%, var(--line));
+  background: color-mix(in srgb, var(--exam-school-soft) 68%, var(--panel));
+}
+.eb-exam-part-chip.is-portfolio {
+  --seg-col: var(--exam-portfolio);
+  --seg-ink: var(--exam-portfolio-ink);
+  border-color: color-mix(in srgb, var(--exam-portfolio) 30%, var(--line));
+  background: color-mix(in srgb, var(--exam-portfolio-soft) 68%, var(--panel));
+}
+.eb-exam-part-chip.is-oral {
+  --seg-col: var(--exam-oral);
+  --seg-ink: var(--exam-oral-ink);
+  border-color: color-mix(in srgb, var(--exam-oral) 34%, var(--line));
+  background: color-mix(in srgb, var(--exam-oral-soft) 72%, var(--panel));
+}
+.eb-exam-part-chip.is-assignment {
+  --seg-col: var(--exam-assignment);
+  --seg-ink: var(--exam-assignment-ink);
+  border-color: color-mix(in srgb, var(--exam-assignment) 32%, var(--line));
+  background: color-mix(in srgb, var(--exam-assignment-soft) 68%, var(--panel));
+}
+.eb-exam-part-chip.is-other {
+  --seg-col: var(--exam-other);
+  --seg-ink: var(--exam-other-ink);
+}
+.eb-exam-part-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--seg-col, var(--exam-other));
+}
+.eb-exam-part-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.eb-exam-part-pct {
+  font-weight: 780;
+  color: var(--seg-ink, var(--ink));
+  white-space: nowrap;
+}
+.eb-exam-part-dur {
+  color: var(--muted);
+  font-size: 11.2px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.eb-exam-fmt-summary {
+  margin: 0;
+  font-size: 12.2px;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* 1-Line Skeleton & Official Link Fallback */
+.eb-exam-fmt-skeleton,
+.eb-exam-fmt-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 9px 13px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel-alt) 78%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  min-width: 0;
+}
+.eb-exam-fmt-skel-label,
+.eb-exam-fmt-fallback-txt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.2px;
+  font-weight: 600;
+  color: var(--muted);
+  min-width: 0;
+}
+.eb-exam-fmt-skel-label > span,
+.eb-exam-fmt-fallback-txt > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.eb-exam-fmt-skel-bar {
+  width: 112px;
+  max-width: 40%;
+  height: 14px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.eb-exam-fmt-fallback-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.eb-exam-fmt-fallback-link:hover {
+  text-decoration: underline;
+}
+
+:root[data-theme="dark"] .eb-exam-fmt-pill,
+html[data-theme="dark"] .eb-exam-fmt-pill,
+:root[data-theme="dark"] .eb-exam-part-chip,
+html[data-theme="dark"] .eb-exam-part-chip {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+:root[data-theme="dark"] .eb-exam-fmt-card,
+html[data-theme="dark"] .eb-exam-fmt-card {
+  border-color: rgba(255, 255, 255, 0.13);
+  background:
+    radial-gradient(ellipse 70% 80% at 6% 0%, rgba(255, 255, 255, 0.06), transparent 62%),
+    linear-gradient(155deg, rgba(28, 39, 36, 0.84) 0%, rgba(19, 27, 25, 0.74) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 10px 28px rgba(0, 0, 0, 0.32);
+}
+:root[data-theme="dark"] .eb-exam-fmt-card.is-home-exam,
+html[data-theme="dark"] .eb-exam-fmt-card.is-home-exam {
+  border-color: color-mix(in srgb, var(--exam-home) 34%, rgba(255, 255, 255, 0.1));
+  background:
+    radial-gradient(ellipse 68% 76% at 5% 0%, rgba(45, 212, 191, 0.15), transparent 65%),
+    linear-gradient(155deg, rgba(24, 38, 36, 0.86) 0%, rgba(17, 26, 24, 0.76) 100%);
+}
+:root[data-theme="dark"] .eb-exam-fmt-card.is-school-exam,
+html[data-theme="dark"] .eb-exam-fmt-card.is-school-exam {
+  border-color: color-mix(in srgb, var(--exam-school) 32%, rgba(255, 255, 255, 0.1));
+  background:
+    radial-gradient(ellipse 68% 76% at 5% 0%, rgba(96, 165, 250, 0.13), transparent 65%),
+    linear-gradient(155deg, rgba(24, 34, 42, 0.86) 0%, rgba(18, 25, 30, 0.76) 100%);
+}
+:root[data-theme="dark"] .eb-exam-fmt-card.is-portfolio-exam,
+html[data-theme="dark"] .eb-exam-fmt-card.is-portfolio-exam {
+  border-color: color-mix(in srgb, var(--exam-portfolio) 34%, rgba(255, 255, 255, 0.1));
+  background:
+    radial-gradient(ellipse 68% 76% at 5% 0%, rgba(167, 139, 250, 0.14), transparent 65%),
+    linear-gradient(155deg, rgba(30, 31, 44, 0.86) 0%, rgba(20, 22, 30, 0.76) 100%);
+}
+:root[data-theme="dark"] .eb-exam-fmt-card.is-oral-exam,
+html[data-theme="dark"] .eb-exam-fmt-card.is-oral-exam {
+  border-color: color-mix(in srgb, var(--exam-oral) 34%, rgba(255, 255, 255, 0.1));
+  background:
+    radial-gradient(ellipse 68% 76% at 5% 0%, rgba(251, 191, 36, 0.14), transparent 65%),
+    linear-gradient(155deg, rgba(42, 35, 24, 0.86) 0%, rgba(28, 24, 18, 0.76) 100%);
+}
+:root[data-theme="dark"] .eb-exam-fmt-card.is-assignment-exam,
+html[data-theme="dark"] .eb-exam-fmt-card.is-assignment-exam {
+  border-color: color-mix(in srgb, var(--exam-assignment) 34%, rgba(255, 255, 255, 0.1));
+  background:
+    radial-gradient(ellipse 68% 76% at 5% 0%, rgba(251, 113, 133, 0.14), transparent 65%),
+    linear-gradient(155deg, rgba(42, 26, 32, 0.86) 0%, rgba(28, 19, 23, 0.76) 100%);
+}
+:root[data-theme="dark"] .eb-exam-fmt-source.is-link:hover,
+html[data-theme="dark"] .eb-exam-fmt-source.is-link:hover {
+  color: #091512;
+}
+:root[data-theme="dark"] .eb-exam-fmt-skeleton,
+html[data-theme="dark"] .eb-exam-fmt-skeleton,
+:root[data-theme="dark"] .eb-exam-fmt-fallback,
+html[data-theme="dark"] .eb-exam-fmt-fallback {
+  background: rgba(26, 35, 32, 0.76);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+:root[data-theme="dark"] .eb-exam-weight-bar,
+html[data-theme="dark"] .eb-exam-weight-bar {
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+:root[data-theme="dark"] .eb-exam-weight-seg,
+html[data-theme="dark"] .eb-exam-weight-seg {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --exam-home: #2dd4bf;
+    --exam-home-ink: #5eead4;
+    --exam-home-soft: rgba(45, 212, 191, 0.18);
+    --exam-school: #60a5fa;
+    --exam-school-ink: #93c5fd;
+    --exam-school-soft: rgba(96, 165, 250, 0.18);
+    --exam-portfolio: #a78bfa;
+    --exam-portfolio-ink: #c4b5fd;
+    --exam-portfolio-soft: rgba(167, 139, 250, 0.18);
+    --exam-oral: #fbbf24;
+    --exam-oral-ink: #fcd34d;
+    --exam-oral-soft: rgba(251, 191, 36, 0.19);
+    --exam-assignment: #fb7185;
+    --exam-assignment-ink: #fda4af;
+    --exam-assignment-soft: rgba(251, 113, 133, 0.18);
+    --exam-other: #94a3b8;
+    --exam-other-ink: #cbd5e1;
+    --exam-other-soft: rgba(148, 163, 184, 0.18);
+  }
+  :root:not([data-theme="light"]) .eb-exam-fmt-pill,
+  :root:not([data-theme="light"]) .eb-exam-part-chip {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+  :root:not([data-theme="light"]) .eb-exam-fmt-card {
+    border-color: rgba(255, 255, 255, 0.13);
+    background:
+      radial-gradient(ellipse 70% 80% at 6% 0%, rgba(255, 255, 255, 0.06), transparent 62%),
+      linear-gradient(155deg, rgba(28, 39, 36, 0.84) 0%, rgba(19, 27, 25, 0.74) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.11),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+      0 10px 28px rgba(0, 0, 0, 0.32);
+  }
+  :root:not([data-theme="light"]) .eb-exam-fmt-card.is-home-exam {
+    border-color: color-mix(in srgb, var(--exam-home) 34%, rgba(255, 255, 255, 0.1));
+    background:
+      radial-gradient(ellipse 68% 76% at 5% 0%, rgba(45, 212, 191, 0.15), transparent 65%),
+      linear-gradient(155deg, rgba(24, 38, 36, 0.86) 0%, rgba(17, 26, 24, 0.76) 100%);
+  }
+  :root:not([data-theme="light"]) .eb-exam-fmt-card.is-school-exam {
+    border-color: color-mix(in srgb, var(--exam-school) 32%, rgba(255, 255, 255, 0.1));
+    background:
+      radial-gradient(ellipse 68% 76% at 5% 0%, rgba(96, 165, 250, 0.13), transparent 65%),
+      linear-gradient(155deg, rgba(24, 34, 42, 0.86) 0%, rgba(18, 25, 30, 0.76) 100%);
+  }
+  :root:not([data-theme="light"]) .eb-exam-fmt-card.is-portfolio-exam {
+    border-color: color-mix(in srgb, var(--exam-portfolio) 34%, rgba(255, 255, 255, 0.1));
+    background:
+      radial-gradient(ellipse 68% 76% at 5% 0%, rgba(167, 139, 250, 0.14), transparent 65%),
+      linear-gradient(155deg, rgba(30, 31, 44, 0.86) 0%, rgba(20, 22, 30, 0.76) 100%);
+  }
+  :root:not([data-theme="light"]) .eb-exam-fmt-card.is-oral-exam {
+    border-color: color-mix(in srgb, var(--exam-oral) 34%, rgba(255, 255, 255, 0.1));
+    background:
+      radial-gradient(ellipse 68% 76% at 5% 0%, rgba(251, 191, 36, 0.14), transparent 65%),
+      linear-gradient(155deg, rgba(42, 35, 24, 0.86) 0%, rgba(28, 24, 18, 0.76) 100%);
+  }
+  :root:not([data-theme="light"]) .eb-exam-fmt-card.is-assignment-exam {
+    border-color: color-mix(in srgb, var(--exam-assignment) 34%, rgba(255, 255, 255, 0.1));
+    background:
+      radial-gradient(ellipse 68% 76% at 5% 0%, rgba(251, 113, 133, 0.14), transparent 65%),
+      linear-gradient(155deg, rgba(42, 26, 32, 0.86) 0%, rgba(28, 19, 23, 0.76) 100%);
+  }
+  :root:not([data-theme="light"]) .eb-exam-fmt-source.is-link:hover {
+    color: #091512;
+  }
+  :root:not([data-theme="light"]) .eb-exam-fmt-skeleton,
+  :root:not([data-theme="light"]) .eb-exam-fmt-fallback {
+    background: rgba(26, 35, 32, 0.76);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  :root:not([data-theme="light"]) .eb-exam-weight-bar {
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+  :root:not([data-theme="light"]) .eb-exam-weight-seg {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
 }
 
 /* Sticky Bottom Course Comparator Tray */
@@ -2964,5 +3554,27 @@ html[data-theme="dark"] .eb-compare-bar {
   }
   .eb-book-offer-nums {
     justify-content: flex-start;
+  }
+  .eb-exam-fmt-card {
+    padding: 11px 12px;
+    gap: 8px;
+    border-radius: 14px;
+  }
+  .eb-exam-fmt-pill.is-lg {
+    font-size: 12px;
+    padding: 3px 9px;
+  }
+  .eb-exam-part-chip {
+    font-size: 11.5px;
+    padding: 3px 8px;
+  }
+  .eb-exam-fmt-fallback {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 9px 11px;
+  }
+  .eb-exam-fmt-fallback-link {
+    white-space: normal;
   }
 }

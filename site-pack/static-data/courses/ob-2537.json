@@ -12,7 +12,20 @@
     "mockDate": "2026-11-19",
     "format": "3-hour WISEflow BYOD digital school exam (100% MCQ)",
     "durationMinutes": 180,
-    "notes": "Official Mock Exam: Thu 2026-11-19 (25 MCQs, 90 min, WISEflow FLOWmulti with 'I prefer not to answer' option; ~45% crisp definition traps + ~55% two-sentence applied vignettes) · Final Exam: Mon 2026-12-14 14:00–17:00 (50 MCQs × 2 pts = 100 pts, A = 85–100 / >=43 correct)."
+    "notes": "Official Mock Exam: Thu 2026-11-19 (25 MCQs, 90 min, WISEflow FLOWmulti with 'I prefer not to answer' option; ~45% crisp definition traps + ~55% two-sentence applied vignettes) · Final Exam: Mon 2026-12-14 14:00–17:00 (50 MCQs × 2 pts = 100 pts, A = 85–100 / >=43 correct).",
+    "shortFormat": "School Exam 3h · 100% MCQ",
+    "primaryType": "school",
+    "isHomeExam": false,
+    "homeExamPct": null,
+    "aids": "Closed book",
+    "parts": [
+      {
+        "type": "school",
+        "label": "WISEflow Digital School Exam (50 MCQs)",
+        "weightPct": 100,
+        "duration": "3h"
+      }
+    ]
   },
   "obsidian": {
     "vault": "Obsidian Vault",
