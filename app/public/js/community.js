@@ -1222,8 +1222,6 @@ window.StudyCommunity = (() => {
     } else if (available && root.querySelector('#community-locked') && !openingBreak) {
       openingBreak = true;
       render().finally(() => { openingBreak = false; });
-    } else if (available && token && Date.now() - lastChatAt >= 30_000) {
-      refreshChat(root).catch(() => {});
     }
   }
 
@@ -3666,7 +3664,32 @@ window.StudyCommunity = (() => {
     return copy;
   }
 
-  function chessLeaderboardHtml({ rows, meId = '', offset = 0, now = Date.now(), isDemo = false, isPublicGuest = false, tab = 'overall', hasMoreRanks = false }) {
+  const LEADERBOARD_PAGE_SIZE = 50;
+
+  function mergeUniqueBoardRows(existingRows, incomingRows) {
+    const seen = new Set();
+    const out = [];
+    const keyOf = (r) => (r?.id ? `id:${r.id}` : `nick:${String(r?.nickname || '').toLowerCase()}`);
+    for (const row of existingRows || []) {
+      const k = keyOf(row);
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push(row);
+      }
+    }
+    let added = 0;
+    for (const row of incomingRows || []) {
+      const k = keyOf(row);
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push(row);
+        added += 1;
+      }
+    }
+    return { rows: out, added };
+  }
+
+  function chessLeaderboardHtml({ rows, meId = '', offset = 0, now = Date.now(), isDemo = false, isPublicGuest = false, tab = 'overall', hasMoreRanks = false, totalMembers = 0 }) {
     const sorted = sortBoardRows(rows, tab);
     const crownSvg = '<svg class="lb-crown" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 18h18v2H3v-2zm0-2L1 7l5.5 3.5L12 4l5.5 6.5L23 7l-2 9H3z"/></svg>';
 
@@ -3852,10 +3875,25 @@ window.StudyCommunity = (() => {
             <th>Status</th>
           </tr></thead>
           <tbody>${rowsHtml}</tbody></table></div>` : '<p class="muted">No ranked members yet.</p>'}
-        ${!isDemo && (offset || hasMoreRanks) ? `<div class="row-actions" style="margin-top:12px">
-          <button type="button" class="ghost-btn" id="community-ranks-prev" ${offset ? '' : 'disabled'}>Previous</button>
-          <button type="button" class="ghost-btn" id="community-ranks-next" ${hasMoreRanks ? '' : 'disabled'}>Next</button>
-        </div>` : ''}
+        ${(() => {
+          const shownCount = sorted.length;
+          const canExpand = !isDemo && Boolean(hasMoreRanks);
+          const canCollapse = !isDemo && shownCount > LEADERBOARD_PAGE_SIZE;
+          if (!canExpand && !canCollapse) return '';
+          const totalNum = Number(totalMembers) || 0;
+          const remaining = totalNum > shownCount ? totalNum - shownCount : 0;
+          const nextBatch = remaining > 0 ? Math.min(LEADERBOARD_PAGE_SIZE, remaining) : LEADERBOARD_PAGE_SIZE;
+          const countLabel = totalNum > shownCount
+            ? `Showing 1–${shownCount} of ${totalNum}`
+            : `Showing 1–${shownCount}`;
+          return `<div class="lb-pagination-bar">
+            <span class="lb-pagination-meta muted">${countLabel}</span>
+            <div class="row-actions">
+              ${canCollapse ? `<button type="button" class="ghost-btn" id="community-ranks-collapse">Collapse to top ${LEADERBOARD_PAGE_SIZE}</button>` : ''}
+              ${canExpand ? `<button type="button" class="ghost-btn" id="community-ranks-more">Next ${nextBatch}</button>` : ''}
+            </div>
+          </div>`;
+        })()}
       </section>`;
   }
 
@@ -4227,29 +4265,6 @@ window.StudyCommunity = (() => {
           </div>
         </section>
         ${chessLeaderboardHtml({ rows: DEMO_LEADERBOARD_ROWS, offset: 0, now: Date.now(), isDemo: true, tab: activeBoardTab })}
-        <section class="panel">
-          <h2>Chat &amp; messages</h2>
-          ${interactive ? `
-            <form id="community-demo-chat" class="community-demo-form">
-              <label class="field-label">Send to
-                <select name="channel">
-                  <option value="global">Global chat</option>
-                  <option value="direct">Mira · Direct message</option>
-                </select>
-              </label>
-              <ul id="community-demo-messages" class="community-messages" aria-live="polite"></ul>
-              <label class="field-label">Message
-                <input name="message" maxlength="300" placeholder="Try writing a message" autocomplete="off" required>
-              </label>
-              <button type="submit" class="ghost-btn">Send demo message</button>
-            </form>
-          ` : `
-            <ul class="community-messages">
-              <li><strong>Noah</strong><p>Anyone up for a group session after break?</p></li>
-              <li><strong>Lin</strong><p>Yes! I’m reviewing the last two chapters.</p></li>
-            </ul>
-          `}
-        </section>
       </div>`;
   }
 
@@ -4284,12 +4299,16 @@ window.StudyCommunity = (() => {
   }
 
   async function renderPublicCommunity(root, offset = 0, { forceRefresh = false } = {}) {
-    const cleanOffset = Math.max(0, Number(offset) || 0);
-    const data = await fetchPublicLeaderboard(cleanOffset, { force: forceRefresh });
+    const data = await fetchPublicLeaderboard(0, { force: forceRefresh });
     if (token || !root.isConnected) return;
     const isLive = Boolean(data.live);
+    let loadedRows = [...(data.ranks || [])];
+    let nextOffset = loadedRows.length;
+    let hasMore = Boolean(data.hasMoreRanks) && nextOffset <= 1000;
+    let totalMembers = Number(data.totalMembers || 0);
+    let boardNow = data.now;
     const liveBadges = isLive
-      ? `<span class="badge good">Public · Live</span>${data.totalMembers ? `<span class="badge">${data.totalMembers} students</span>` : ''}${data.activeNow ? `<span class="badge lb-live-pulse"><span class="live-dot" aria-hidden="true"></span> ${data.activeNow} studying now</span>` : ''}`
+      ? `<span class="badge good">Public · Live</span>${totalMembers ? `<span class="badge">${totalMembers} students</span>` : ''}${data.activeNow ? `<span class="badge lb-live-pulse"><span class="live-dot" aria-hidden="true"></span> ${data.activeNow} studying now</span>` : ''}`
       : '<span class="badge">Leaderboard Preview</span>';
     root.innerHTML = `
       <section class="panel community-public-hero" id="community-public-view">
@@ -4307,14 +4326,15 @@ window.StudyCommunity = (() => {
         </div>
       </section>
       <div id="community-leaderboard-mount">${chessLeaderboardHtml({
-        rows: data.ranks,
+        rows: loadedRows,
         meId: '',
-        offset: cleanOffset,
-        now: data.now,
+        offset: 0,
+        now: boardNow,
         isDemo: !isLive,
         isPublicGuest: true,
         tab: activeBoardTab,
-        hasMoreRanks: data.hasMoreRanks,
+        hasMoreRanks: hasMore,
+        totalMembers,
       })}</div>
       <section class="panel room-hub-panel">
         <div class="row-between" style="margin:0 0 8px;flex-wrap:wrap;gap:8px">
@@ -4339,33 +4359,77 @@ window.StudyCommunity = (() => {
     root.querySelector('#community-join-live')?.addEventListener('click', openAuth);
     root.querySelector('#community-join-rooms')?.addEventListener('click', openAuth);
 
+    const repaintPublicBoard = () => {
+      const mount = root.querySelector('#community-leaderboard-mount');
+      if (!mount) return;
+      mount.innerHTML = chessLeaderboardHtml({
+        rows: loadedRows,
+        meId: '',
+        offset: 0,
+        now: boardNow,
+        isDemo: !isLive,
+        isPublicGuest: true,
+        tab: activeBoardTab,
+        hasMoreRanks: hasMore,
+        totalMembers,
+      });
+      bindPublicBoard();
+    };
+
     const bindPublicBoard = () => {
       const mount = root.querySelector('#community-leaderboard-mount');
       if (!mount) return;
       mount.querySelectorAll('[data-lb-tab]').forEach((btn) => {
         btn.onclick = () => {
           activeBoardTab = btn.dataset.lbTab || 'overall';
-          mount.innerHTML = chessLeaderboardHtml({
-            rows: data.ranks,
-            meId: '',
-            offset: cleanOffset,
-            now: data.now,
-            isDemo: !isLive,
-            isPublicGuest: true,
-            tab: activeBoardTab,
-            hasMoreRanks: data.hasMoreRanks,
-          });
-          bindPublicBoard();
+          repaintPublicBoard();
         };
       });
       const refreshBtn = mount.querySelector('#community-stats');
-      if (refreshBtn) refreshBtn.onclick = () => renderPublicCommunity(root, cleanOffset, { forceRefresh: true });
-      const prevBtn = mount.querySelector('#community-ranks-prev');
-      if (prevBtn) prevBtn.onclick = () => renderPublicCommunity(root, Math.max(0, cleanOffset - 50));
-      const nextBtn = mount.querySelector('#community-ranks-next');
-      if (nextBtn) nextBtn.onclick = () => renderPublicCommunity(root, cleanOffset + 50);
+      if (refreshBtn) refreshBtn.onclick = () => renderPublicCommunity(root, 0, { forceRefresh: true });
+      const moreBtn = mount.querySelector('#community-ranks-more');
+      if (moreBtn) {
+        moreBtn.onclick = async () => {
+          if (moreBtn.disabled) return;
+          moreBtn.disabled = true;
+          moreBtn.textContent = 'Loading…';
+          try {
+            if (nextOffset > 1000) {
+              hasMore = false;
+              repaintPublicBoard();
+              return;
+            }
+            const nextData = await fetchPublicLeaderboard(nextOffset, { force: forceRefresh });
+            if (token || !mount.isConnected) return;
+            const merged = mergeUniqueBoardRows(loadedRows, nextData.ranks);
+            loadedRows = merged.rows;
+            nextOffset += (nextData.ranks || []).length;
+            boardNow = nextData.now || boardNow;
+            if (nextData.totalMembers) totalMembers = Math.max(totalMembers, Number(nextData.totalMembers) || 0);
+            hasMore = Boolean(nextData.hasMoreRanks) && merged.added > 0 && nextOffset <= 1000;
+            repaintPublicBoard();
+          } catch {
+            moreBtn.disabled = false;
+            repaintPublicBoard();
+          }
+        };
+      }
+      const collapseBtn = mount.querySelector('#community-ranks-collapse');
+      if (collapseBtn) {
+        collapseBtn.onclick = () => {
+          const hadExtra = loadedRows.length > LEADERBOARD_PAGE_SIZE;
+          loadedRows = loadedRows.slice(0, LEADERBOARD_PAGE_SIZE);
+          nextOffset = loadedRows.length;
+          hasMore = hadExtra || hasMore;
+          repaintPublicBoard();
+          const panel = mount.querySelector('.lb-arena-panel');
+          if (panel && panel.getBoundingClientRect().top < 64) {
+            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        };
+      }
       if (isLive) {
-        bindMemberTriggers(mount, data.ranks, { isPublicGuest: true, onRequireAuth: openAuth });
+        bindMemberTriggers(mount, loadedRows, { isPublicGuest: true, onRequireAuth: openAuth });
       }
     };
     bindPublicBoard();
@@ -5055,19 +5119,12 @@ window.StudyCommunity = (() => {
   }
 
   function renderDashboard(root, dashboardData, offset) {
-    const { me, ranks, hasMoreRanks, contacts, messages, blocked, now } = dashboardData;
-    const messageRows = messages.map((row) => {
-      const peerName = row.sender === me.id ? row.recipientName : row.senderName;
-      const peerAvatar = row.sender === me.id ? row.recipientAvatar : row.senderAvatar;
-      return `
-      <li>
-        <div class="row-between"><span class="community-member-inline">${avatarHtml(peerName, peerAvatar, 24)}<strong>${row.sender === me.id ? 'To ' + esc(row.recipientName) : 'From ' + esc(row.senderName)}</strong></span>
-        <small>${esc(new Date(row.createdAt).toLocaleString())}</small></div>
-        <p>${esc(displayMessageBody(row.message))}</p>${roomInviteChipHtml(row.message)}
-        ${row.sender === me.id ? '' : `<button type="button" class="ghost-btn" data-block-profile="${esc(row.sender)}">Block sender</button>`}
-      </li>`;
-    }).join('');
-    inspectIncomingShares(messages.filter((row) => row.recipient === me.id));
+    const { me, ranks, hasMoreRanks, messages, blocked, now } = dashboardData;
+    let loadedRows = [...(ranks || [])];
+    let nextOffset = loadedRows.length;
+    let hasMore = Boolean(hasMoreRanks);
+    let boardNow = now;
+    inspectIncomingShares((messages || []).filter((row) => row.recipient === me.id));
     const welcomeRemMin = !workClock.canUseBreakTools() && Number(me.welcomeCommunityUntil || 0) > Date.now()
       ? Math.max(1, Math.ceil((Number(me.welcomeCommunityUntil) - Date.now()) / 60_000))
       : 0;
@@ -5101,28 +5158,12 @@ window.StudyCommunity = (() => {
       </section>
       ${adminPanelHtml(me)}
       ${window.StudyRooms.lobbyHtml()}
-      <div id="community-leaderboard-mount">${chessLeaderboardHtml({ rows: ranks, meId: me.id, offset, now, isDemo: false, tab: activeBoardTab, hasMoreRanks })}</div>
+      <div id="community-leaderboard-mount">${chessLeaderboardHtml({ rows: loadedRows, meId: me.id, offset: 0, now: boardNow, isDemo: false, tab: activeBoardTab, hasMoreRanks: hasMore })}</div>
       ${edDiscussionSectionHtml()}
-      <section class="panel">
-        <div class="row-between"><h2>Global chat</h2><button type="button" class="ghost-btn" id="community-chat-refresh">Refresh</button></div>
-        <p class="muted">All Community members can read these conversations during breaks or 18:00–22:30 Oslo time.</p>
-        <form id="community-chat">
-          <label class="field-label">Message <textarea name="message" rows="2" maxlength="1500" required></textarea></label>
-          <button type="submit" class="primary-btn">Post to chat</button>
-        </form>
-        <ul class="community-messages" id="community-chat-list"></ul>
-      </section>
-      <section class="panel">
-        <div class="row-between"><h2>Messages</h2><button type="button" class="ghost-btn" id="community-refresh">Refresh</button></div>
-        ${contacts.length ? `<form id="community-message">
-          <label class="field-label">Recipient <select name="recipient">${contacts.map((p) => `<option value="${esc(p.id)}">${esc(p.nickname)}</option>`).join('')}</select></label>
-          <label class="field-label">Message <textarea name="message" rows="3" maxlength="1500" required></textarea></label>
-          <button type="submit" class="primary-btn">Send message</button>
-        </form>` : '<p class="muted">Messages become available when another member joins.</p>'}
-        <ul class="community-messages">${messageRows}</ul>
-        ${blocked.length ? `<details><summary>Blocked members</summary>${blocked.map((p) =>
-          `<p>${esc(p.nickname)} <button type="button" class="ghost-btn" data-unblock-profile="${esc(p.id)}">Unblock</button></p>`).join('')}</details>` : ''}
-      </section>
+      ${blocked.length ? `<details class="panel">
+        <summary>Blocked members (${blocked.length})</summary>
+        ${blocked.map((p) => `<p>${esc(p.nickname)} <button type="button" class="ghost-btn" data-unblock-profile="${esc(p.id)}">Unblock</button></p>`).join('')}
+      </details>` : ''}
       <details id="community-set-panel" class="panel">
         <summary>Shared study sets</summary>
         <div id="community-study-sets"></div>
@@ -5139,29 +5180,64 @@ window.StudyCommunity = (() => {
         finally { element.disabled = false; }
       };
     };
+    const repaintDashboardBoard = () => {
+      const mount = root.querySelector('#community-leaderboard-mount');
+      if (!mount) return;
+      mount.innerHTML = chessLeaderboardHtml({ rows: loadedRows, meId: me.id, offset: 0, now: boardNow, isDemo: false, tab: activeBoardTab, hasMoreRanks: hasMore });
+      bindLeaderboardControls();
+    };
     const bindLeaderboardControls = () => {
       const mount = root.querySelector('#community-leaderboard-mount');
       if (!mount) return;
       mount.querySelectorAll('[data-lb-tab]').forEach((btn) => {
         btn.onclick = () => {
           activeBoardTab = btn.dataset.lbTab || 'overall';
-          mount.innerHTML = chessLeaderboardHtml({ rows: ranks, meId: me.id, offset, now, isDemo: false, tab: activeBoardTab, hasMoreRanks });
-          bindLeaderboardControls();
+          repaintDashboardBoard();
         };
       });
-      doAction(mount.querySelector('#community-stats'), () => render(offset));
-      doAction(mount.querySelector('#community-ranks-prev'), () => render(offset - 50));
-      doAction(mount.querySelector('#community-ranks-next'), () => render(offset + 50));
-      bindMemberTriggers(mount, ranks, {
+      doAction(mount.querySelector('#community-stats'), () => render(0));
+      const moreBtn = mount.querySelector('#community-ranks-more');
+      if (moreBtn) {
+        moreBtn.onclick = async () => {
+          if (moreBtn.disabled) return;
+          moreBtn.disabled = true;
+          moreBtn.textContent = 'Loading…';
+          try {
+            const nextPage = await request('/dashboard?offset=' + nextOffset);
+            if (!mount.isConnected) return;
+            const merged = mergeUniqueBoardRows(loadedRows, nextPage.ranks);
+            loadedRows = merged.rows;
+            nextOffset += (nextPage.ranks || []).length;
+            boardNow = nextPage.now || boardNow;
+            hasMore = Boolean(nextPage.hasMoreRanks) && merged.added > 0;
+            repaintDashboardBoard();
+          } catch (error) {
+            status.textContent = error?.message || 'Could not load more rankings.';
+            moreBtn.disabled = false;
+            repaintDashboardBoard();
+          }
+        };
+      }
+      const collapseBtn = mount.querySelector('#community-ranks-collapse');
+      if (collapseBtn) {
+        collapseBtn.onclick = () => {
+          const hadExtra = loadedRows.length > LEADERBOARD_PAGE_SIZE;
+          loadedRows = loadedRows.slice(0, LEADERBOARD_PAGE_SIZE);
+          nextOffset = loadedRows.length;
+          hasMore = hadExtra || hasMore;
+          repaintDashboardBoard();
+          const panel = mount.querySelector('.lb-arena-panel');
+          if (panel && panel.getBoundingClientRect().top < 64) {
+            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        };
+      }
+      bindMemberTriggers(mount, loadedRows, {
         isPublicGuest: false,
-        onJumpDm: (memberId) => {
-          const dmForm = root.querySelector('#community-message');
-          const sel = dmForm?.querySelector('select[name="recipient"]');
-          if (sel) sel.value = memberId;
-          dmForm?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          dmForm?.querySelector('textarea[name="message"], input[name="message"]')?.focus();
+        onJumpDm: (memberId, memberName) => {
+          window.StudyAiTutor?.openChat?.({ peerId: memberId, peerName: memberName || '' });
         },
-        onBlockChanged: () => render(offset),
+        onBlockChanged: () => render(0),
       });
     };
     bindLeaderboardControls();
@@ -5170,37 +5246,21 @@ window.StudyCommunity = (() => {
       status.textContent = 'Profile key copied. Keep it somewhere private.';
     });
     profileActions(root);
-    bindProfileEditor(root, me, () => render(offset));
+    bindProfileEditor(root, me, () => render(0));
     bindFeedbackPanel(root);
     bindAdminPanel(root, me);
     window.StudyRooms.bindLobby(root);
     mountEdDiscussionSection(root);
-    bindChatJoinButtons(root);
-    doAction(root.querySelector('#community-refresh'), () => render(offset));
-    doAction(root.querySelector('#community-chat-refresh'), () => refreshChat(root));
-    action(root.querySelector('#community-chat'), async (form) => {
-      await request('/chat', { message: form.get('message') });
-      root.querySelector('#community-chat')?.reset();
-      await refreshChat(root);
-    }, status);
-    refreshChat(root).catch((error) => { status.textContent = error.message; });
     root.querySelector('#community-set-panel').ontoggle = (event) => {
       if (event.currentTarget.open) {
         renderStudySets(root, me).catch((error) => { status.textContent = error.message; });
       }
     };
-
-    const messageForm = root.querySelector('#community-message');
-    if (messageForm) action(messageForm, async (form) => {
-      await request('/message', { recipient: form.get('recipient'), message: form.get('message') });
-      await render();
-      toast('Message sent.');
-    }, status);
     for (const button of root.querySelectorAll('[data-block-profile], [data-unblock-profile]')) {
       doAction(button, async () => {
         await request('/block', { profile: button.dataset.blockProfile || button.dataset.unblockProfile,
           blocked: Boolean(button.dataset.blockProfile) });
-        await render();
+        await render(0);
       });
     }
   }
