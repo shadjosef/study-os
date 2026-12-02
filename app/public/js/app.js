@@ -4179,19 +4179,28 @@ window.StudyApp = (() => {
 
   function renderDbhPillHtml(entry, modalOpts = {}) {
     if (!entry) return '';
+    const isNb = window.StudyI18n?.getLang?.() === 'nb';
     const tier = dbhTierClass(entry);
     const avg = entry.avg != null ? Number(entry.avg) : NaN;
     const fail = entry.failPct != null ? Number(entry.failPct) : NaN;
     const failStr = Number.isFinite(fail)
       ? (fail >= 10 ? `${Math.round(fail)}%` : `${fail.toFixed(1)}%`)
       : '';
+    const avgWord = isNb ? 'Snitt' : 'Avg';
+    const failWord = isNb ? 'Stryk' : 'Fail';
+    const rawGrade = String(entry.grade || '').trim();
+    const gradeDisplay = (!isNb && rawGrade.toLowerCase() === 'bestått')
+      ? 'Pass'
+      : (rawGrade || (isNb ? 'B/IB' : 'Pass/Fail'));
     const text = Number.isFinite(avg)
-      ? `Snitt ${entry.grade || ''} (${avg.toFixed(2)})${failStr ? ` · Stryk ${failStr}` : ''}`.replace(/\s+/g, ' ').trim()
-      : `${entry.grade || 'B/IB'}${failStr ? ` · Stryk ${failStr}` : ''}`;
+      ? `${avgWord} ${gradeDisplay} (${avg.toFixed(2)})${failStr ? ` · ${failWord} ${failStr}` : ''}`.replace(/\s+/g, ' ').trim()
+      : `${gradeDisplay}${failStr ? ` · ${failWord} ${failStr}` : ''}`;
     const totalTxt = Number(entry.total || 0) > 0
-      ? `${Number(entry.total).toLocaleString('en-US')} candidates · `
+      ? `${Number(entry.total).toLocaleString(isNb ? 'nb-NO' : 'en-US')} ${isNb ? 'kandidater' : 'candidates'} · `
       : '';
-    const tip = `HK-dir DBH official exam stats (${totalTxt}click for 5-year trend & anonymous cohort)`;
+    const tip = isNb
+      ? `HK-dir DBH offisiell karakterstatistikk (${totalTxt}klikk for 5-års trend og anonym kohort)`
+      : `HK-dir DBH official exam stats (${totalTxt}click for 5-year trend & anonymous cohort)`;
     return `<button type="button" class="course-dbh-pill ${tier}" data-dbh-open="1" data-dbh-course-id="${esc(modalOpts.courseId || '')}" data-dbh-code="${esc(modalOpts.code || entry.code || '')}" data-dbh-inst="${esc(modalOpts.inst || entry.inst || '')}" data-dbh-name="${esc(modalOpts.name || entry.name || '')}" data-dbh-school="${esc(modalOpts.school || entry.school || '')}" title="${esc(tip)}">${esc(text)}</button>`;
   }
 
