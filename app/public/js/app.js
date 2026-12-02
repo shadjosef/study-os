@@ -1868,7 +1868,7 @@ window.StudyApp = (() => {
     const mins = hydrated?.estMin || Number(block.focusMinutes || 50);
     const altSuffix = hydrated?.swapped ? ` · Alt #${hydrated.swapCycle || 1}` : '';
     const queueLabel = qCount > 0
-      ? `${qCount} ${qCount === 1 ? 'task' : 'tasks'} · ~${Math.max(10, Math.round(mins))}m${altSuffix}`
+      ? `~${Math.max(10, Math.round(mins))}m${altSuffix}`
       : `${Math.max(15, Number(block.focusMinutes || 50))}m block`;
 
     return {
@@ -1946,7 +1946,7 @@ window.StudyApp = (() => {
     const altSuffix = info.swapped ? ` · Alt #${info.swapCycle || 1}` : '';
     document.querySelectorAll(`[data-sched-count-for="${escId}"]`).forEach((el) => {
       el.textContent = info.count > 0
-        ? `${info.count} ${info.count === 1 ? 'task' : 'tasks'} · ~${Math.max(10, info.estMin)}m${altSuffix}`
+        ? `~${Math.max(10, info.estMin)}m${altSuffix}`
         : `${Number(block.focusMinutes || 50)}m review`;
     });
     if (info.topicLabel) {
@@ -5155,42 +5155,7 @@ window.StudyApp = (() => {
       resumeEl.hidden = true;
     }
 
-    // 2. Circadian Difficulty Bar + Zero-Decision-Fatigue Google Calendar Hero
-    const resolvedFocus = getResolvedFocusMode();
-    const autoTarget = getCircadianAutoTarget();
-    const focusExplain = (sessionFocusMode === 'auto' && autoTarget.explain) ||
-      (resolvedFocus === 'high_dlpfc'
-        ? 'Prioritizes new multi-step problems across topics.'
-        : resolvedFocus === 'med_dlpfc'
-        ? 'Prioritizes standard calculations and familiar problems.'
-        : 'Prioritizes spaced reviews and concept checks.');
-
-    const autoShort =
-      autoTarget.mode === 'high_dlpfc' ? 'High' : autoTarget.mode === 'med_dlpfc' ? 'Med' : 'Low';
-
-    const focusBarHtml = `
-      <div class="focus-mode-bar ${resolvedFocus === 'high_dlpfc' ? 'pre15-active' : ''}">
-        <div>
-          <span class="eyebrow" style="margin:0">${esc(autoTarget.windowLabel)}</span>
-          <div style="font-size:13.5px;font-weight:600;margin-top:2px">${esc(focusExplain)}</div>
-        </div>
-        <div class="focus-mode-pills" role="group" aria-label="Session difficulty">
-          <button type="button" class="preset-chip ${sessionFocusMode === 'auto' ? 'active' : ''}" data-focus-mode="auto">
-            Auto (${autoShort})
-          </button>
-          <button type="button" class="preset-chip ${sessionFocusMode === 'high_dlpfc' ? 'active' : ''}" data-focus-mode="high_dlpfc">
-            High
-          </button>
-          <button type="button" class="preset-chip ${sessionFocusMode === 'med_dlpfc' ? 'active' : ''}" data-focus-mode="med_dlpfc">
-            Med
-          </button>
-          <button type="button" class="preset-chip ${sessionFocusMode === 'low_dlpfc' ? 'active' : ''}" data-focus-mode="low_dlpfc">
-            Low
-          </button>
-        </div>
-      </div>
-    `;
-
+    // 2. Zero-Decision-Fatigue Google Calendar Hero (circadian difficulty runs automatically in the background)
     const heroEl = document.getElementById('up-next-hero');
     const qState = getScheduledQueueState();
     const primary = qState.queue[0] || null;
@@ -5226,7 +5191,6 @@ window.StudyApp = (() => {
       const title = homeBlockTitle(pMeta.topicLabel, cMeta);
 
       heroEl.innerHTML = `
-        ${focusBarHtml}
         ${debtBannerHtml}
         <div class="hero-queue-card ${isDebt ? 'is-debt' : isLive ? 'is-live' : ''}" id="hero-active-block" role="button" tabindex="0" style="--sched-accent:${esc(cMeta?.color || 'var(--accent)')}">
           <div class="hero-queue-main">
@@ -5235,7 +5199,6 @@ window.StudyApp = (() => {
               ${coursePill}
               ${homeBlockDifficulty(pMeta.dlpfc.tier)}
               ${primary.location ? `<span class="badge">${esc(primary.location)}</span>` : ''}
-              ${heroMajorPillHtml}
             </div>
             <h1 class="hero-title" data-sched-topic-for="${esc(primary.eventId)}" style="margin:6px 0 4px">${esc(title)}</h1>
             <div class="hero-queue-sub">
@@ -5468,7 +5431,6 @@ window.StudyApp = (() => {
       }
     } else {
       heroEl.innerHTML = `
-        ${focusBarHtml}
         <div class="hero-top">
           <div style="min-width:0;max-width:100%">
             <div class="hero-meta-chips">${heroMajorPillHtml}</div>

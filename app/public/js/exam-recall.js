@@ -521,21 +521,10 @@ window.StudyExamRecall = (() => {
   }
 
   function bindBanner() {
+    // Sunset on Home: keep the Dec 1 recall strip hidden so Home stays uncluttered.
+    // The 2026 Exam Recall & Solutions modal remains accessible inside the EXC 3430 Exams view.
     const bar = document.getElementById('exam-recall-banner');
-    if (!bar || !isCampaignActive()) return;
-    let dismissed = false;
-    try { dismissed = localStorage.getItem(BANNER_DISMISSED_KEY) === '1'; } catch {}
-    if (!dismissed) {
-      bar.hidden = false;
-      const tourBar = document.getElementById('first-visit-tour-bar');
-      if (tourBar) tourBar.hidden = true;
-    }
-    bar.querySelector('#er-banner-open')?.addEventListener('click', () => open({ tab: 'board' }));
-    bar.querySelector('#er-banner-sol')?.addEventListener('click', () => open({ tab: 'solutions' }));
-    bar.querySelector('#er-banner-dismiss')?.addEventListener('click', () => {
-      bar.hidden = true;
-      try { localStorage.setItem(BANNER_DISMISSED_KEY, '1'); } catch {}
-    });
+    if (bar) bar.hidden = true;
   }
 
   function init({ isStaticWeb = false, hasDeepLink = false } = {}) {
@@ -552,24 +541,7 @@ window.StudyExamRecall = (() => {
     bindBanner();
     if (explicit) {
       open({ tab: 'board' });
-      return;
     }
-
-    // Calm one-time auto-popup on desktop public web Home (never interrupts mobile cold visits, deep links, or E2E)
-    if (!isStaticWeb || hasDeepLink || navigator.webdriver || window.innerWidth < 760) return;
-    let seen = false;
-    try { seen = localStorage.getItem(SEEN_KEY) === '1'; } catch {}
-    if (seen) {
-      fetchEntries();
-      return;
-    }
-    setTimeout(() => {
-      const home = document.getElementById('view-home');
-      const anyOpenDialog = document.querySelector('dialog[open]');
-      if (home && !home.hidden && !anyOpenDialog) {
-        open({ tab: 'board' });
-      }
-    }, 900);
   }
 
   return { init, open, close, fetchEntries };
