@@ -5356,8 +5356,14 @@ window.StudyApp = (() => {
         .filter((x) => Number.isFinite(x.endMs) && x.endMs > Date.now())
         .sort((x, y) => x.targetMs - y.targetMs)[0];
       const scheduledCatalog = activeCatalog.filter((c) => getExamLifecycle(c.examInfo).status !== 'unscheduled');
-      const allTermExamsComplete = scheduledCatalog.length > 0
-        && scheduledCatalog.every((c) => getExamLifecycle(c.examInfo).status === 'completed');
+      const completedCatalogCount = scheduledCatalog.filter((c) => getExamLifecycle(c.examInfo).status === 'completed').length;
+      const upcomingCatalogCount = Math.max(0, activeCatalog.length - completedCatalogCount);
+      const allTermExamsComplete = scheduledCatalog.length > 0 && completedCatalogCount === scheduledCatalog.length;
+      const subjectSummaryLabel = allTermExamsComplete
+        ? `0 upcoming exams · ${completedCatalogCount} completed subjects`
+        : completedCatalogCount > 0
+        ? `${upcomingCatalogCount} upcoming · ${completedCatalogCount} completed`
+        : `${activeCatalog.length} active subjects`;
       const doneTermLabel = scheduledCatalog[0]?.semester || 'Current term';
       const nextTermLabel = deriveNextTermLabel();
       const nextExamTip = nextExam ? formatExamHoverTip(nextExam.c.examInfo, nextExam.targetMs) : '';
@@ -5383,7 +5389,7 @@ window.StudyApp = (() => {
             </div>
             <span class="eyebrow">Study-OS · Free BI Oslo &amp; Norway Canvas Workspace</span>
             <h1 class="hero-title">Study by subject</h1>
-            <p class="muted" style="margin:0">${allTermExamsComplete ? `0 upcoming exams · ${activeCatalog.length} completed subjects` : `${activeCatalog.length} active subjects`} · ${questionCount.toLocaleString('en-US')} practice questions · ${(boot.references || []).length} formula sheets · WISEflow mocks &amp; Canvas sync</p>
+            <p class="muted" style="margin:0">${subjectSummaryLabel} · ${questionCount.toLocaleString('en-US')} practice questions · ${(boot.references || []).length} formula sheets · WISEflow mocks &amp; Canvas sync</p>
           </div>
           <div class="row-actions home-hero-actions">
             <button type="button" class="primary-btn" id="btn-web-quick-5m" title="Start a fast 5-minute sprint (3 quick questions) right now">Quick 5m</button>
@@ -8871,7 +8877,7 @@ window.StudyApp = (() => {
       return `<button type="button" class="playlist-preview-row${isStart ? ' is-start' : ''}" data-pl-start-idx="${idx}">
         <span class="playlist-row-num">${idx + 1}</span>
         <span class="playlist-row-copy">
-          <strong>${esc(q.title)}</strong>
+          <strong>${window.StudyUI?.renderInlineMath ? window.StudyUI.renderInlineMath(q.title) : esc(q.title)}</strong>
           ${tLbl ? `<small class="muted">${esc(tLbl)}</small>` : ''}
         </span>
         <span class="playlist-row-meta">
@@ -11007,7 +11013,7 @@ window.StudyApp = (() => {
         const stHalfSvg = '<svg class="st-ico" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 0 0 11z" fill="currentColor" stroke="none"/></svg>';
         return `<tr class="exp-task-row${isDone ? ' is-done-row' : ''}" data-launch-qid="${esc(q.id)}">
           <td class="exp-col-q">
-            <button type="button" class="exp-row-title-btn" data-solo-qid="${esc(q.id)}">${esc(q.title)}</button>
+            <button type="button" class="exp-row-title-btn" data-solo-qid="${esc(q.id)}">${window.StudyUI?.renderInlineMath ? window.StudyUI.renderInlineMath(q.title) : esc(q.title)}</button>
             ${conceptSub ? `<div class="exp-row-concept">${esc(conceptSub)}</div>` : ''}
             <div class="exp-row-meta">${masteryPill}${priorityPill}${aiPill}${provPill}<small class="muted">${esc(q.localId || q.id)}</small></div>
           </td>

@@ -7,7 +7,7 @@
 'use strict';
 
 window.StudyRunner = (() => {
-  const { esc, examLabel, clockSec, minLabel, renderMarkdownWithMath, toast, openReferenceDrawer, workClock, devMode, icon } = window.StudyUI;
+  const { esc, examLabel, clockSec, minLabel, renderInlineMath, renderMarkdownWithMath, toast, openReferenceDrawer, workClock, devMode, icon } = window.StudyUI;
   const {
     parseWiseflowNumber,
     formatWfNum,
@@ -3295,7 +3295,8 @@ window.StudyRunner = (() => {
     activeRun.lastRenderedQid = q.id;
 
     // Top sticky header controls
-    document.getElementById('run-header-title').textContent = `${activeRun.courseMeta.shortTitle || activeRun.courseMeta.code || activeRun.courseMeta.title || 'Course'} · ${q.title}`;
+    const runCoursePrefix = activeRun.courseMeta.shortTitle || activeRun.courseMeta.code || activeRun.courseMeta.title || 'Course';
+    document.getElementById('run-header-title').innerHTML = `${esc(runCoursePrefix)} · ${renderInlineMath(q.title)}`;
     const ptsBadge = q.points ? ` · ${q.points} pts` : '';
     document.getElementById('run-header-index').textContent = `Question ${activeRun.index + 1} of ${activeRun.questionIds.length}`;
     document.getElementById('run-header-kind').textContent = ` · ${
@@ -3401,10 +3402,10 @@ window.StudyRunner = (() => {
       const cleanTitle = String(q.title || '').replace(/\s*\(\d+\s*pts?\)\s*$/i, '');
       const headerHtml = isExamSheet && q.points
         ? `<div class="exam-paper-header">
-             <h2>${esc(cleanTitle)}</h2>
+             <h2>${renderInlineMath(cleanTitle)}</h2>
              <span class="exam-paper-pts">(${Number(q.points)} points in total)</span>
            </div>`
-        : `<h2 style="margin-top:0">${esc(q.title)}</h2>`;
+        : `<h2 style="margin-top:0">${renderInlineMath(q.title)}</h2>`;
       const inlineGateRefs = lockedSourceRefs.filter((r) => r.role !== 'solution');
       const taskGateHtml = inlineGateRefs.length ? renderSourceContextGate(q, inlineGateRefs, true) : '';
       const renderedAssetPageKeys = new Set([

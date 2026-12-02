@@ -8,6 +8,7 @@ const validActions = new Set(['hint', 'check', 'concept', 'solution', 'chat']);
 const validThinking = new Set(['minimal', 'low', 'medium', 'high']);
 const defaultDailyLimit = 40;
 const adminDailyLimit = 200;
+const defaultGlobalDailyLimit = 2_500;
 const LOVDATA_GROUNDING_TIMEOUT_MS = 1_800;
 
 const DISCIPLINE_ALIASES = Object.assign(Object.create(null), {
@@ -309,6 +310,14 @@ function dailyLimitFor(env, isAdmin) {
   if (isAdmin) return adminDailyLimit;
   const parsed = Number(env.AI_DAILY_LIMIT);
   return Number.isSafeInteger(parsed) && parsed >= 5 && parsed <= 500 ? parsed : defaultDailyLimit;
+}
+
+export function globalDailyLimitFor(env = {}) {
+  const raw = env?.AI_GLOBAL_DAILY_LIMIT;
+  if (raw === undefined || raw === null || String(raw).trim() === '') return defaultGlobalDailyLimit;
+  const parsed = Number(raw);
+  if (parsed === 0) return 0; // explicitly disabled
+  return Number.isSafeInteger(parsed) && parsed >= 50 && parsed <= 100_000 ? parsed : defaultGlobalDailyLimit;
 }
 
 function activeProviderInfo(env) {
@@ -867,6 +876,17 @@ async function getUsage(db, profileId, dayUtc) {
   return Number(row?.used_count || 0);
 }
 
+async function getGlobalUsage(db, dayUtc) {
+  try {
+    const row = await db.prepare('SELECT COALESCE(SUM(used_count), 0) AS total FROM ai_usage WHERE day_utc = ?')
+      .bind(dayUtc).first();
+    const total = Number(row?.total || 0);
+    return Number.isFinite(total) && total >= 0 ? total : 0;
+  } catch {
+    return 0;
+  }
+}
+
 async function reserveUsage(db, profileId, dayUtc, limit, now) {
   const usedBefore = await getUsage(db, profileId, dayUtc);
   if (usedBefore >= limit) return { allowed: false, used: usedBefore };
@@ -894,16 +914,22 @@ async function refundUsage(db, profileId, dayUtc, now) {
 export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin, now, data, reply, corsHeaders = {} }) {
   const dayUtc = new Date(now).toISOString().slice(0, 10);
   const limit = dailyLimitFor(env, isAdmin);
+  const globalLimit = globalDailyLimitFor(env);
   const info = activeProviderInfo(env);
 
   if (path === '/ai/status' && request.method === 'GET') {
     const used = await getUsage(db, me.id, dayUtc);
-    return reply({
+    const out = {
       ...info,
       used,
       limit,
       remaining: Math.max(0, limit - used),
-    });
+    };
+    if (isAdmin) {
+      out.globalUsed = await getGlobalUsage(db, dayUtc);
+      out.globalLimit = globalLimit;
+    }
+    return reply(out);
   }
 
   if (path === '/ai/tutor' && request.method === 'POST') {
@@ -980,11 +1006,22 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
     );
     const geminiKey = typeof env.GEMINI_API_KEY === 'string' ? env.GEMINI_API_KEY.trim() : '';
     const hasCf = Boolean(env.AI && typeof env.AI.run === 'function');
+    const globalUsed = !isAdmin && globalLimit > 0 ? await getGlobalUsage(db, dayUtc) : 0;
+    const allowPaidGemini = isAdmin || globalLimit === 0 || globalUsed < globalLimit;
+    if (!allowPaidGemini && !hasCf) {
+      await refundUsage(db, me.id, dayUtc, now);
+      return reply({
+        error: 'Daily community AI capacity reached for today — resets at 00:00 UTC.',
+        used: usedBefore,
+        limit,
+        remaining: Math.max(0, limit - usedBefore),
+      }, 429);
+    }
     let triedGemini = false;
     let firstError = null;
 
     // Fast Real-Time SSE Streaming path
-    if (wantStream && geminiKey.length > 10) {
+    if (wantStream && allowPaidGemini && geminiKey.length > 10) {
       triedGemini = true;
       try {
         const streamInfo = await openGeminiStream(geminiKey, systemInstruction, effectiveContext, history, userPrompt, {
@@ -1059,7 +1096,7 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
     }
 
     let result = null;
-    if (!triedGemini && geminiKey.length > 10) {
+    if (!triedGemini && allowPaidGemini && geminiKey.length > 10) {
       try {
         result = await callGemini(geminiKey, systemInstruction, effectiveContext, history, userPrompt, {
           thinking,
@@ -1186,9 +1223,20 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
 
     const geminiKey = typeof env.GEMINI_API_KEY === 'string' ? env.GEMINI_API_KEY.trim() : '';
     const hasCf = Boolean(env.AI && typeof env.AI.run === 'function');
+    const globalUsed = !isAdmin && globalLimit > 0 ? await getGlobalUsage(db, dayUtc) : 0;
+    const allowPaidGemini = isAdmin || globalLimit === 0 || globalUsed < globalLimit;
+    if (!allowPaidGemini && !hasCf) {
+      await refundUsage(db, me.id, dayUtc, now);
+      return reply({
+        error: 'Daily community AI capacity reached for today — use the "Your Own AI" tab anytime or try again after 00:00 UTC.',
+        used: Math.max(0, usedAfter - 1),
+        limit,
+        remaining: Math.max(0, limit - Math.max(0, usedAfter - 1)),
+      }, 429);
+    }
     let result = null;
     let firstError = null;
-    if (geminiKey.length > 10) {
+    if (allowPaidGemini && geminiKey.length > 10) {
       try {
         result = await callGemini(geminiKey, sys, '', [], promptParts, {
           modelId: 'gemini-4-hydrogen',
@@ -1370,9 +1418,20 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
 
     const geminiKey = typeof env.GEMINI_API_KEY === 'string' ? env.GEMINI_API_KEY.trim() : '';
     const hasCf = Boolean(env.AI && typeof env.AI.run === 'function');
+    const globalUsed = !isAdmin && globalLimit > 0 ? await getGlobalUsage(db, dayUtc) : 0;
+    const allowPaidGemini = isAdmin || globalLimit === 0 || globalUsed < globalLimit;
+    if (!allowPaidGemini && !hasCf) {
+      await refundUsage(db, me.id, dayUtc, now);
+      return reply({
+        error: 'Daily community AI capacity reached for today — use Quick auto-plan anytime or try again after 00:00 UTC.',
+        used: Math.max(0, usedAfter - 1),
+        limit,
+        remaining: Math.max(0, limit - Math.max(0, usedAfter - 1)),
+      }, 429);
+    }
     let result = null;
     let firstError = null;
-    if (geminiKey.length > 10) {
+    if (allowPaidGemini && geminiKey.length > 10) {
       try {
         result = await callGemini(geminiKey, sys, '', [], userPrompt, {
           modelId: 'gemini-4-hydrogen',

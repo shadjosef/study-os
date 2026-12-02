@@ -49,8 +49,12 @@ English
 | Asset | Dimensions | Status | Filename |
 |-------|-----------|--------|----------|
 | Store Icon [REQUIRED] | 128×128 PNG | ✅ Ready | `icons/icon-128.png` |
-| Screenshot 1 [REQUIRED] | 1280×800 PNG | ✅ Ready | `store-assets/screenshot-1280x800.png` |
-| Small Promo Tile [RECOMMENDED] | 440×280 PNG | ✅ Ready | `store-assets/promo-small-440x280.png` |
+| Screenshot 1 [REQUIRED] | 1280×800 PNG (24-bit RGB) | ✅ Ready | `store-assets/screenshot-1280x800.png` |
+| Screenshot 2 (3-Pane Workspace) | 1280×800 PNG (24-bit RGB) | ✅ Ready | `store-assets/screenshot-2-workspace-1280x800.png` |
+| Screenshot 3 (Home Dashboard & Exam Formats) | 1280×800 PNG (24-bit RGB) | ✅ Ready | `store-assets/screenshot-3-home-1280x800.png` |
+| Screenshot 4 (Emnebase DBH Grade Explorer) | 1280×800 PNG (24-bit RGB) | ✅ Ready | `store-assets/screenshot-4-emnebase-1280x800.png` |
+| Small Promo Tile [RECOMMENDED] | 440×280 PNG (24-bit RGB) | ✅ Ready | `store-assets/promo-small-440x280.png` |
+| Marquee Promo Tile [OPTIONAL] | 1400×560 PNG (24-bit RGB) | ✅ Ready | `store-assets/promo-marquee-1400x560.png` |
 | Demo Animation (web/docs only, excluded from ZIP) | — | ✅ Ready | `store-assets/study-os-sync-demo.gif` |
 
 ---

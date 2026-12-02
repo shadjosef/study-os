@@ -18,7 +18,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-147d64?style=flat-square&labelColor=334155" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/built%20with-Zero--dep%20JS%20%26%20Python-147d64?style=flat-square&labelColor=334155" alt="Built with zero-dep JS & Python" /><br/>
   <img src="https://img.shields.io/badge/runs%20on-Web%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-147d64?style=flat-square&labelColor=334155" alt="Runs on Web, macOS, Windows, Linux" />
-  <img src="https://img.shields.io/badge/tests-111%20passing-0f5f4c?style=flat-square&labelColor=334155" alt="111 automated tests passing" /><br/>
+  <img src="https://img.shields.io/badge/tests-235%20passing-0f5f4c?style=flat-square&labelColor=334155" alt="235 automated tests passing" /><br/>
   <img src="https://img.shields.io/badge/local--first-EU%20GDPR-0f5f4c?style=flat-square&labelColor=334155" alt="Local-first EU GDPR" />
   <a href="https://github.com/shadjosef/study-os/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/shadjosef/study-os/ci.yml?style=flat-square&label=CI&labelColor=334155" alt="Study-OS CI" /></a>
   <a href="https://github.com/shadjosef/study-os/actions/workflows/pages.yml"><img src="https://img.shields.io/github/actions/workflow/status/shadjosef/study-os/pages.yml?style=flat-square&label=Pages&labelColor=334155" alt="Deploy Static Hub" /></a>
@@ -35,7 +35,7 @@
   <a href="https://studyos.no/notes.html">Course Notes</a> ·
   <a href="https://studyos.no/bi-canvas-timeedit-sync.html">Chrome Extension</a> ·
   <a href="docs/DESKTOP_TELEMETRY.md">Desktop Edition</a> ·
-  <a href="https://studyos.no/universities.html">13+ Universities</a> ·
+  <a href="https://studyos.no/universities.html">21 Universities</a> ·
   <a href="https://studyos.no/norsk.html">Norsk</a>
 </p>
 
@@ -50,7 +50,7 @@
 </div>
 
 > [!NOTE]
-> **Built in Oslo for university exam season.** Study-OS is free, ad-free, and open source (`MIT`). Works out of the box with 1,185+ curated BI Norwegian Business School exercises and connects to **13+ Norwegian universities** (BI, NTNU, UiO, NHH, UiB, UiA, OsloMet, UiS, UiT, USN, NMBU, HVL, Kristiania) and any `*.instructure.com` Canvas school.
+> **Built in Oslo for university exam season.** Study-OS is free, ad-free, and open source (`MIT`). Works out of the box with 1,185+ curated BI Norwegian Business School exercises and connects to **all 21 Norwegian universities & colleges** (BI, NTNU, UiO, NHH, UiB, UiA, OsloMet, UiS, UiT, USN, NMBU, HVL, Kristiania, Nord, INN, HiØ, MF, VID, AHO, NIH, KHiO) and any `*.instructure.com` Canvas school.
 
 <p align="center">
   <a href="#walkthrough">Walkthrough</a> ·

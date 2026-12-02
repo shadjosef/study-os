@@ -4540,6 +4540,35 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     return `${origin}${p === '/index.html' ? '/' : p}`;
   }
 
+  function renderInlineMath(text) {
+    const raw = String(text ?? '');
+    if (!raw || (!raw.includes('$') && !raw.includes('\\('))) return esc(raw);
+    const re = /\$(?!\s)([^$\n]+?)(?<!\s)\$|\\\(([^\n]+?)\\\)/g;
+    let out = '';
+    let last = 0;
+    let m;
+    while ((m = re.exec(raw)) !== null) {
+      out += esc(raw.slice(last, m.index));
+      const tex = (m[1] ?? m[2] ?? '').trim();
+      // Preserve bare currency ranges like "$50 to $80" if the match looks like plain prose between two prices
+      const looksLikeCurrencyProse = m[1] !== undefined && /^\d+(?:[.,]\d+)?\s+[a-zA-Z]/.test(tex) && !/[\\^_{}=<>+\-*/()]/.test(tex);
+      if (looksLikeCurrencyProse || !tex) {
+        out += esc(m[0]);
+      } else if (window.katex) {
+        try {
+          out += window.katex.renderToString(tex, { displayMode: false, throwOnError: false, strict: false });
+        } catch {
+          out += `<code>${esc(tex)}</code>`;
+        }
+      } else {
+        out += `<code>${esc(tex)}</code>`;
+      }
+      last = m.index + m[0].length;
+    }
+    out += esc(raw.slice(last));
+    return out;
+  }
+
   return {
     esc,
     icon,
@@ -4551,6 +4580,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     formatSyncAge,
     headingSlug,
     cleanOutlineTitle,
+    renderInlineMath,
     renderMarkdownWithMath,
     renderNoteProgressive,
     findRelevantReferenceHeadings,
