@@ -522,6 +522,19 @@ window.StudyRunner = (() => {
 
   const RUNNER_UI_KEY = 'study-os-runner-ui-v3';
   const dockReferenceLayout = matchMedia('(min-width: 1020px)');
+  function hasTriPaneRoom() {
+    if (!dockReferenceLayout.matches) return false;
+    const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+    const railW = vw >= 821 ? 42 : 0;
+    const aiOpen = document.body.classList.contains('ai-pane-open')
+      && (document.body.classList.contains('ai-pane-right') || document.body.classList.contains('ai-pane-left'));
+    let aiW = 0;
+    if (aiOpen) {
+      const raw = getComputedStyle(document.documentElement).getPropertyValue('--ai-pane-w');
+      aiW = Math.max(300, parseInt(raw, 10) || 380);
+    }
+    return (vw - railW - aiW) >= 1060;
+  }
   function getRunnerUiPrefs() {
     try {
       return JSON.parse(localStorage.getItem(RUNNER_UI_KEY)) || {};
@@ -3261,7 +3274,7 @@ window.StudyRunner = (() => {
     const canOpenReference = Boolean(q.obsidianLink?.file ||
       activeRun.courseMeta.obsidian?.mainReference || activeRun.courseMeta.obsidian?.workedExamples ||
       activeRun.courseMeta.obsidian?.practiceNote);
-    const isTriPane = isSplit && canOpenReference && dockReferenceLayout.matches && Boolean(uiPrefs.dockRefPane);
+    const isTriPane = isSplit && canOpenReference && hasTriPaneRoom() && Boolean(uiPrefs.dockRefPane);
     const refButton = document.getElementById('run-ref-btn');
     refButton.hidden = !canOpenReference;
     refButton.setAttribute('aria-expanded', String(isTriPane));

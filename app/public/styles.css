@@ -5099,7 +5099,7 @@ dialog.mc-og-dialog[open],
 .mc-tooltip {
   position: absolute;
   top: 10px;
-  z-index: 12;
+  z-index: 80;
   min-width: 185px;
   max-width: 240px;
   padding: 9px 11px;
@@ -7995,9 +7995,9 @@ body.ai-pane-left .ai-pane-resize-handle {
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
     align-items: center;
-    gap: 2px;
-    width: min(430px, calc(100vw - 20px));
-    padding: 6px;
+    gap: 1px;
+    width: min(468px, calc(100vw - 16px));
+    padding: 5px;
     border-radius: 28px;
     border: 1px solid rgba(255, 255, 255, 0.58);
     background: rgba(255, 255, 255, 0.78);
@@ -11026,7 +11026,7 @@ body.runner-split-wide.runner-split-ref .container {
   border-right: 1px solid var(--line);
 }
 
-@media (min-width: 760px) {
+@media (min-width: 821px) {
   :root {
     --runner-rail-width: 42px;
     --explorer-w: 304px;
