@@ -1,0 +1,97 @@
+name: Semester-End Emnebase & Past-Exam Archive Refresh
+
+on:
+  schedule:
+    # Runs automatically at the end of Spring (June 20) and Autumn (Dec 20) semesters at 05:00 UTC
+    - cron: "0 5 20 6,12 *"
+  workflow_dispatch:
+    inputs:
+      refresh_dbh:
+        description: "Also re-fetch HK-dir / DBH grade distributions before crawling exam archives"
+        type: boolean
+        default: false
+      workers:
+        description: "Parallel HTTP worker threads for university archive verification"
+        type: string
+        default: "20"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: "semester-refresh"
+  cancel-in-progress: false
+
+jobs:
+  refresh-archives:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Optional HK-dir / DBH grade refresh
+        if: ${{ inputs.refresh_dbh == true }}
+        run: |
+          python3 tools/fetch_dbh_grades.py
+
+      - name: Crawl & verify official university course pages, exam archives & exam formats
+        run: |
+          WORKERS="${{ inputs.workers || '20' }}"
+          python3 tools/fetch_exam_archives.py --workers "$WORKERS"
+
+      - name: Validate updated emnebase.json, build static site & run SEO audit
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("app/public/emnebase.json").read_text(encoding="utf-8"))
+          courses = data.get("courses", [])
+          assert len(courses) >= 1200, f"Unexpectedly few courses: {len(courses)}"
+          with_url = sum(1 for c in courses if c.get("courseUrl"))
+          with_arch = sum(1 for c in courses if c.get("examArchiveUrl"))
+          with_fmt = sum(1 for c in courses if c.get("examFormat"))
+          print(f"Verified emnebase.json: {len(courses)} courses, {with_url} direct courseUrls, {with_arch} examArchiveUrls, {with_fmt} examFormats")
+          assert with_url >= 800, f"Too few verified courseUrls ({with_url}); aborting refresh to protect existing links"
+          PY
+          python3 tools/build_public_site.py --out /tmp/study-os-refresh-dist
+          python3 tools/seo_audit.py --dir /tmp/study-os-refresh-dist
+
+      - name: Run Node unit tests
+        run: |
+          mapfile -t test_files < <(find tests -name '*.test.mjs' -type f | sort)
+          node --test "${test_files[@]}"
+
+      - name: Open Semester Refresh Pull Request if emnebase.json changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet app/public/emnebase.json; then
+            echo "No changes in app/public/emnebase.json — everything is already up to date."
+            exit 0
+          fi
+          STAMP=$(date -u +%Y-%m-%d)
+          BRANCH="chore/semester-refresh-${STAMP}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add app/public/emnebase.json
+          git commit -m "chore(emnebase): semester-end verified exam archive & format refresh (${STAMP})"
+          git push --force-with-lease origin "$BRANCH"
+          if gh pr list --head "$BRANCH" --state open --json number --jq 'length' | grep -q '^0$'; then
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "Semester Refresh: Verified Past-Exam Archives & Formats (${STAMP})" \
+              --body "Automated end-of-semester crawl via \`tools/fetch_exam_archives.py\`.\n\n- Verified HTTP 200 direct university course pages, official past-exam archives, and exam formats across BI, NTNU, UiO, UiB, OsloMet, NHH, UiT, and UiA.\n- Verified static site build, \`tools/seo_audit.py\`, and full Node unit test suite."
+          else
+            echo "Open PR already exists for ${BRANCH}; branch updated."
+          fi

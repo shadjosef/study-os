@@ -1394,6 +1394,48 @@ window.StudyPdf = (() => {
     }
   }
 
+  async function extractFilePages(file, maxPages = 30) {
+    if (!file) throw new Error('Choose a PDF file first.');
+    const pdf = await pdfEngine();
+    const data = new Uint8Array(await file.arrayBuffer());
+    const task = pdf.getDocument({ data, disableAutoFetch: true });
+    try {
+      const doc = await task.promise;
+      const totalPages = Math.max(1, Number(doc.numPages) || 1);
+      const pageCount = Math.min(totalPages, maxPages);
+      const pages = [];
+      for (let p = 1; p <= pageCount; p++) {
+        const page = await doc.getPage(p);
+        const content = await page.getTextContent();
+        const items = content.items || [];
+        let lines = [];
+        let curLine = '';
+        let prevY = null;
+        for (const item of items) {
+          const str = typeof item?.str === 'string' ? item.str : '';
+          const y = Array.isArray(item?.transform) ? Math.round(Number(item.transform[5]) || 0) : null;
+          if (prevY !== null && y !== null && Math.abs(y - prevY) > 4) {
+            if (curLine.trim()) lines.push(curLine.trim());
+            curLine = str;
+          } else {
+            curLine += (curLine && str && !curLine.endsWith(' ') && !str.startsWith(' ') ? ' ' : '') + str;
+          }
+          if (item?.hasEOL) {
+            if (curLine.trim()) lines.push(curLine.trim());
+            curLine = '';
+          }
+          if (y !== null) prevY = y;
+        }
+        if (curLine.trim()) lines.push(curLine.trim());
+        const text = lines.join('\n').trim();
+        if (text) pages.push({ page: p, text });
+      }
+      return { pages, pagesRead: pageCount, totalPages };
+    } finally {
+      task.destroy().catch(() => {});
+    }
+  }
+
   return {
     warm,
     prefetch,
@@ -1406,6 +1448,7 @@ window.StudyPdf = (() => {
     dispose,
     disposeInline,
     extractFileText,
+    extractFilePages,
     hasSavedExcerpt: source => Boolean(savedRange(source, source.page)),
     textForPage,
     clearText: () => pageText.clear(),

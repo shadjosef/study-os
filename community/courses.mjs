@@ -305,6 +305,124 @@ export function mergeExamFormat(existingJsonOrObj, incomingRaw) {
   };
 }
 
+export function cleanExamBlueprint(raw) {
+  let obj = raw;
+  if (typeof obj === 'string') {
+    const trimmed = obj.trim();
+    if (!trimmed) return null;
+    try { obj = JSON.parse(trimmed); } catch { return null; }
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+
+  const durationMin = Math.max(30, Math.min(720, Math.round(Number(obj.durationMin) || 180)));
+  const questionCount = Math.max(1, Math.min(60, Math.round(Number(obj.questionCount) || 0)));
+  if (!questionCount) return null;
+
+  const rawMcq = Math.max(0, Math.min(100, Math.round(Number(obj.mcqPct) || 0)));
+  const writtenPct = Math.max(0, Math.min(100, 100 - rawMcq));
+  const language = obj.language === 'nb' ? 'nb' : 'en';
+  const examFormat = cleanText(obj.examFormat || '', 64);
+  const sampleCount = Math.max(1, Math.min(500, Math.round(Number(obj.sampleCount) || 1)));
+
+  const rawSems = Array.isArray(obj.semesters)
+    ? obj.semesters
+    : (obj.semester ? [obj.semester] : []);
+  const semesters = [...new Set(
+    rawSems
+      .map((s) => cleanText(String(s || ''), 28))
+      .filter((s) => /^(?:Høst|Vår|Autumn|Fall|Spring|Kont(?:inuasjon)?)\s+20[12]\d$/i.test(s))
+  )].slice(0, 8);
+
+  const rawTopics = Array.isArray(obj.topics) ? obj.topics : [];
+  const topicMap = new Map();
+  for (const t of rawTopics.slice(0, 16)) {
+    if (!t || typeof t !== 'object') continue;
+    const name = cleanText(t.name || '', 72);
+    if (!name || name.length < 2) continue;
+    const key = name.toLowerCase();
+    const weightPct = Math.max(1, Math.min(100, Math.round(Number(t.weightPct) || 10)));
+    const examHits = Math.max(1, Math.min(500, Math.round(Number(t.examHits) || 1)));
+    const prev = topicMap.get(key);
+    if (!prev || weightPct > prev.weightPct) {
+      topicMap.set(key, { name, weightPct, examHits });
+    }
+  }
+  const topics = [...topicMap.values()]
+    .sort((a, b) => b.weightPct - a.weightPct)
+    .slice(0, 10);
+
+  if (!topics.length) return null;
+
+  return {
+    schemaVersion: 1,
+    examFormat: examFormat || (language === 'nb' ? `Skoleeksamen ${Math.round(durationMin / 60)}t` : `Written Exam ${Math.round(durationMin / 60)}h`),
+    durationMin,
+    language,
+    questionCount,
+    mcqPct: rawMcq,
+    writtenPct,
+    sampleCount,
+    semesters,
+    topics,
+    updatedAt: Number(obj.updatedAt) || 0,
+  };
+}
+
+export function mergeExamBlueprints(existingRaw, incomingRaw, now = Date.now()) {
+  const existing = cleanExamBlueprint(existingRaw);
+  const incoming = cleanExamBlueprint(incomingRaw);
+  if (!incoming) return existing;
+  if (!existing) return { ...incoming, sampleCount: 1, updatedAt: now };
+
+  const prevN = Math.max(1, Number(existing.sampleCount) || 1);
+  const nextN = Math.min(500, prevN + 1);
+  const blend = (a, b) => Math.round(((a * prevN) + b) / nextN);
+
+  const topicMap = new Map();
+  for (const t of existing.topics) {
+    topicMap.set(t.name.toLowerCase(), {
+      name: t.name,
+      weightSum: t.weightPct * prevN,
+      examHits: Math.min(nextN, Math.max(1, t.examHits || prevN)),
+    });
+  }
+  for (const t of incoming.topics) {
+    const k = t.name.toLowerCase();
+    const cur = topicMap.get(k);
+    if (cur) {
+      cur.weightSum += t.weightPct;
+      cur.examHits = Math.min(nextN, cur.examHits + 1);
+    } else {
+      topicMap.set(k, { name: t.name, weightSum: t.weightPct, examHits: 1 });
+    }
+  }
+  const mergedTopics = [...topicMap.values()]
+    .map((t) => ({
+      name: t.name,
+      weightPct: Math.max(1, Math.min(100, Math.round(t.weightSum / nextN))),
+      examHits: t.examHits,
+    }))
+    .sort((a, b) => (b.examHits - a.examHits) || (b.weightPct - a.weightPct))
+    .slice(0, 10);
+
+  const semesters = [...new Set([...(existing.semesters || []), ...(incoming.semesters || [])])].slice(0, 8);
+  const mcqPct = Math.max(0, Math.min(100, blend(existing.mcqPct, incoming.mcqPct)));
+
+  return {
+    schemaVersion: 1,
+    examFormat: incoming.examFormat || existing.examFormat,
+    durationMin: blend(existing.durationMin, incoming.durationMin),
+    language: incoming.language || existing.language,
+    questionCount: Math.max(1, blend(existing.questionCount, incoming.questionCount)),
+    mcqPct,
+    writtenPct: 100 - mcqPct,
+    sampleCount: nextN,
+    semesters,
+    topics: mergedTopics,
+    updatedAt: now,
+  };
+}
+
 const migratedCourseDbs = new WeakSet();
 
 export async function ensureCommunityCourseColumns(db) {
@@ -321,6 +439,9 @@ export async function ensureCommunityCourseColumns(db) {
   } catch {}
   try {
     await db.prepare("ALTER TABLE community_courses ADD COLUMN exam_format_json TEXT NOT NULL DEFAULT ''").run();
+  } catch {}
+  try {
+    await db.prepare("ALTER TABLE community_courses ADD COLUMN exam_blueprint_json TEXT NOT NULL DEFAULT ''").run();
   } catch {}
   if (typeof db === 'object') migratedCourseDbs.add(db);
 }
@@ -1312,7 +1433,7 @@ async function fetchMatchedCommunityAssets(db, courseKeys) {
 
   const assets = {};
   const courseStmts = keys.map((k) => db.prepare(`
-    SELECT course_key, official_exam_url, exam_links_json, exam_format_json, verified, contributor_count, status
+    SELECT course_key, official_exam_url, exam_links_json, exam_format_json, exam_blueprint_json, verified, contributor_count, status
     FROM community_courses WHERE course_key = ?
   `).bind(k));
   const sheetStmts = keys.map((k) => db.prepare(`
@@ -1374,6 +1495,7 @@ async function fetchMatchedCommunityAssets(db, courseKeys) {
     const hasReferenceSheet = Boolean(sRow && (sRow.status === 'ready' || sRow.status === 'verified' || sRow.course_key));
     const approvedSetCount = Math.max(0, Number(kRow?.cnt || 0));
     const examFormat = isRejected ? null : cleanExamFormat(cRow?.exam_format_json || '');
+    const examBlueprint = isRejected ? null : cleanExamBlueprint(cRow?.exam_blueprint_json || '');
     assets[key] = {
       hasReferenceSheet,
       approvedSetCount,
@@ -1382,6 +1504,7 @@ async function fetchMatchedCommunityAssets(db, courseKeys) {
       verified: isRejected ? false : Boolean(cRow?.verified),
       contributorCount: isRejected ? 0 : Number(cRow?.contributor_count || 0),
       ...(examFormat ? { examFormat } : {}),
+      ...(examBlueprint ? { examBlueprint } : {}),
     };
   }
   return assets;
@@ -1594,7 +1717,8 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
           topics_json AS topicsJson, contributor_count AS contributorCount,
           sync_count AS syncCount, verified, last_seen_at AS lastSeenAt,
           official_exam_url AS officialExamUrl, exam_links_json AS examLinksJson,
-          syllabus_url AS syllabusUrl, exam_format_json AS examFormatJson
+          syllabus_url AS syllabusUrl, exam_format_json AS examFormatJson,
+          exam_blueprint_json AS examBlueprintJson
         FROM community_courses
         WHERE status = 'approved'
           AND LOWER(school) = LOWER(?)
@@ -1615,7 +1739,8 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
           topics_json AS topicsJson, contributor_count AS contributorCount,
           sync_count AS syncCount, verified, last_seen_at AS lastSeenAt,
           official_exam_url AS officialExamUrl, exam_links_json AS examLinksJson,
-          syllabus_url AS syllabusUrl, exam_format_json AS examFormatJson
+          syllabus_url AS syllabusUrl, exam_format_json AS examFormatJson,
+          exam_blueprint_json AS examBlueprintJson
         FROM community_courses
         WHERE status = 'approved' AND LOWER(school) = LOWER(?)
         ORDER BY verified DESC, contributor_count DESC, code ASC, title ASC
@@ -1631,7 +1756,8 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
           topics_json AS topicsJson, contributor_count AS contributorCount,
           sync_count AS syncCount, verified, last_seen_at AS lastSeenAt,
           official_exam_url AS officialExamUrl, exam_links_json AS examLinksJson,
-          syllabus_url AS syllabusUrl, exam_format_json AS examFormatJson
+          syllabus_url AS syllabusUrl, exam_format_json AS examFormatJson,
+          exam_blueprint_json AS examBlueprintJson
         FROM community_courses
         WHERE status = 'approved'
           AND (
@@ -1652,7 +1778,8 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
           topics_json AS topicsJson, contributor_count AS contributorCount,
           sync_count AS syncCount, verified, last_seen_at AS lastSeenAt,
           official_exam_url AS officialExamUrl, exam_links_json AS examLinksJson,
-          syllabus_url AS syllabusUrl, exam_format_json AS examFormatJson
+          syllabus_url AS syllabusUrl, exam_format_json AS examFormatJson,
+          exam_blueprint_json AS examBlueprintJson
         FROM community_courses
         WHERE status = 'approved'
         ORDER BY verified DESC, contributor_count DESC, code ASC, title ASC
@@ -1672,6 +1799,7 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
       const syllabusUrl = cleanOfficialAcademicUrl(r.syllabusUrl || '')
         || (examLinks.find((l) => l.kind === 'syllabus')?.url || '');
       const examFormat = cleanExamFormat(r.examFormatJson || '');
+      const examBlueprint = cleanExamBlueprint(r.examBlueprintJson || '');
       const hasCanvas = Boolean(r.canvasId);
       const origin = hasCanvas ? cleanCanvasOrigin(r.canvasOrigin || DEFAULT_CANVAS_ORIGIN) : '';
       return {
@@ -1688,6 +1816,7 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
         examLinks,
         syllabusUrl,
         examFormat: examFormat || null,
+        examBlueprint: examBlueprint || null,
         contributorCount: Number(r.contributorCount || 1),
         syncCount: Number(r.syncCount || 1),
         verified: Boolean(r.verified),
@@ -1885,6 +2014,60 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
       addedTopicsCount: communityStats.addedTopicsCount || 0,
       matchedCommunityAssets,
     });
+  }
+
+  // Layer 3: Copyright-safe anonymized Exam Blueprint submission & multi-semester consensus merge.
+  // Accepts ONLY structural statistics (duration, format, MCQ/written mix, topic weight %) — ZERO verbatim text!
+  if (path === '/courses/blueprint' && request.method === 'POST' && me) {
+    await ensureCommunityCourseColumns(db);
+    const rawCode = cleanText(data.code || data.courseCode || data.blueprint?.courseCode || '', 32);
+    const normCode = normalizeCourseCode(rawCode, data.title || data.courseTitle || '')
+      || rawCode.toUpperCase().replace(/[^A-Z0-9ÆØÅ]/g, '').slice(0, 24);
+    if (!normCode || !/[A-ZÆØÅ]/.test(normCode) || !/\d/.test(normCode)) {
+      return reply({ error: 'Provide a valid course code (e.g. BED-100, EBA1181, SØK1001).' }, 400);
+    }
+    const rawSchool = normalizeSchoolName(data.school || data.blueprint?.school || '') || 'BI Oslo';
+    const slug = schoolSlugForName(rawSchool) || 'BI';
+    const courseKey = slug === 'BI' ? normCode : `${slug}-${normCode}`;
+    const incoming = cleanExamBlueprint(data.blueprint || data);
+    if (!incoming) {
+      return reply({ error: 'Invalid exam blueprint payload (needs questionCount and at least 1 topic).' }, 400);
+    }
+    const existing = await db.prepare(
+      'SELECT course_key, title, exam_blueprint_json, topics_json, status FROM community_courses WHERE course_key = ?'
+    ).bind(courseKey).first().catch(() => null);
+
+    if (existing?.status === 'rejected') {
+      return reply({ error: 'This course entry is locked by moderators.' }, 403);
+    }
+
+    const merged = mergeExamBlueprints(existing?.exam_blueprint_json || '', incoming, now);
+    const mergedJson = JSON.stringify(merged);
+    const courseTitle = cleanText(data.title || data.courseTitle || existing?.title || `${normCode} (${rawSchool})`, 140);
+
+    if (!existing) {
+      const initTopics = JSON.stringify(merged.topics.map((t) => t.name).slice(0, 12));
+      await db.prepare(`
+        INSERT INTO community_courses(
+          course_key, code, title, canvas_id, canvas_origin, school, status, last_seen_at,
+          topics_json, contributor_count, sync_count, verified, exam_blueprint_json
+        )
+        VALUES (?, ?, ?, '', '', ?, 'approved', ?, ?, 1, 1, 0, ?)
+      `).bind(courseKey, normCode, courseTitle, rawSchool, now, initTopics, mergedJson).run();
+    } else {
+      await db.prepare(`
+        UPDATE community_courses
+        SET exam_blueprint_json = ?, last_seen_at = ?
+        WHERE course_key = ?
+      `).bind(mergedJson, now, courseKey).run();
+    }
+
+    await db.prepare(`
+      INSERT OR IGNORE INTO community_course_contributors(course_key, profile_id, synced_at)
+      VALUES (?, ?, ?)
+    `).bind(courseKey, me.id, now).run().catch(() => {});
+
+    return reply({ ok: true, courseKey, school: rawSchool, code: normCode, examBlueprint: merged });
   }
 
   // Legacy/manual propose route (now also merges & deduplicates cleanly, public by default)

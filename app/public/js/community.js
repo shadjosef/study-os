@@ -5543,6 +5543,7 @@ window.StudyCommunity = (() => {
       return data?.sheet || null;
     },
     generateReferenceSheet: (payload) => request('/reference-sheets/generate', payload),
+    submitExamBlueprint: (payload) => request('/courses/blueprint', payload),
     submitContribution: (payload) => request('/contributions/submit', payload),
     listApprovedContributions: async () => {
       if (!api) return [];

@@ -70,12 +70,12 @@ Object.freeze(INST_CODE_ALIASES);
 const OFFICIAL_URL_BUILDERS = Object.assign(Object.create(null), {
   '8241': (enc) => `https://www.bi.no/finn/?q=${enc}`,
   '1150': (enc) => `https://www.ntnu.no/studier/emner/${enc}`,
-  '1110': (enc) => `https://www.uio.no/studier/emner/alle/?query=${enc}`,
+  '1110': (enc) => `https://www.uio.no/?vrtx=searchuio&query=${enc}`,
   '1120': (_enc, encLower) => `https://www.uib.no/studier/emner/${encLower}`,
-  '1171': (enc) => `https://www.uia.no/studier/emner/?q=${enc}`,
-  '1240': (_enc, encLower) => `https://www.nhh.no/emner/${encLower}/`,
+  '1171': (_enc, encLower) => `https://www.uia.no/studier/emner/2026/host/${encLower}.html`,
+  '1240': (enc) => `https://www.nhh.no/sok/?q=${enc}`,
   '1175': (enc) => `https://student.oslomet.no/studier/-/studieinfo/emne/${enc}`,
-  '1130': (enc) => `https://uit.no/utdanning/emner?search=${enc}`,
+  '1130': (enc) => `https://uit.no/utdanning/emner?p_searchstring=${enc}`,
   '1173': (enc) => `https://www.nmbu.no/emner/${enc}`,
   '1160': (enc) => `https://www.uis.no/nb/emne-og-studiesok?q=${enc}`,
   '1176': (enc) => `https://www.usn.no/studier/studie-og-emneplaner/?q=${enc}`,
@@ -1268,8 +1268,9 @@ async function fetchLiveUniversityFormat(instMeta, normCode, fetchImpl) {
   if (instMeta.liveParser === 'uia') {
     const slug = encodeURIComponent(normCode.toLowerCase());
     const candidates = [
-      `https://www.uia.no/studier/emner/2025/host/${slug}.html`,
+      `https://www.uia.no/studier/emner/2026/host/${slug}.html`,
       `https://www.uia.no/studier/emner/2026/var/${slug}.html`,
+      `https://www.uia.no/studier/emner/2025/host/${slug}.html`,
       `https://www.uia.no/studier/emner/2025/var/${slug}.html`,
       `https://www.uia.no/studier/emner/2024/host/${slug}.html`,
     ];

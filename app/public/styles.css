@@ -11902,7 +11902,7 @@ dialog.ai-set-modal {
 .ai-set-tabs {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   margin-bottom: 10px;
 }
 .ai-set-tabs button {
@@ -11910,6 +11910,120 @@ dialog.ai-set-modal {
   white-space: nowrap;
   font-size: 12.5px;
   padding: 7px 6px;
+}
+.exam-blueprint-banner {
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel-alt));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  font-size: 12.5px;
+}
+.exam-blueprint-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel-alt));
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  font-size: 12px;
+  line-height: 1.35;
+}
+.exam-blueprint-strip span {
+  min-width: 0;
+  color: var(--muted);
+}
+.exam-blueprint-strip b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.exam-pdf-privacy-note {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel-alt));
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  font-size: 12.5px;
+}
+.exam-pdf-drop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.exam-pdf-dropzone {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 40%, var(--line));
+  background: var(--panel-alt);
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.exam-pdf-dropzone:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel-alt));
+}
+.exam-pdf-dropzone.has-file {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel-alt));
+}
+.exam-pdf-dropzone.is-muted {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+.exam-pdf-drop-title {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+  word-break: break-word;
+}
+.exam-pdf-preview {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel-alt);
+}
+.exam-pdf-preview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.exam-pdf-preview-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+.exam-pdf-q-title {
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.exam-pdf-q-meta {
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .ai-set-grid-2 {
   display: grid;
@@ -11976,12 +12090,20 @@ dialog.ai-set-modal {
   .school-picker-custom,
   .ai-set-grid-2,
   .ai-set-grid-3,
+  .exam-pdf-drop-grid,
   .sync-school-custom-row {
     grid-template-columns: 1fr;
+  }
+  .ai-set-tabs {
+    grid-template-columns: repeat(2, 1fr);
   }
   .ai-set-tabs button {
     font-size: 11.5px;
     padding: 7px 4px;
+  }
+  .exam-pdf-preview-row {
+    flex-direction: column;
+    gap: 2px;
   }
 }
 

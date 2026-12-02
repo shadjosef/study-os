@@ -3791,12 +3791,12 @@ window.StudyApp = (() => {
   const SCHOOL_SLUG_META = {
     BI: { label: 'BI Oslo', timetableUrl: 'https://cloud.timeedit.net/bi/web/public/ri1Q7.html', timetableLabel: 'BI TimeEdit', examUrl: () => 'https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/' },
     NTNU: { label: 'NTNU', timetableUrl: 'https://tp.educloud.no/ntnu/', timetableLabel: 'NTNU TP', examUrl: (cEnc) => `https://www.ntnu.no/studier/emner/${cEnc}` },
-    UIO: { label: 'UiO', timetableUrl: 'https://tp.educloud.no/uio/', timetableLabel: 'UiO TP', examUrl: (cEnc) => `https://www.uio.no/studier/emner/alle/?query=${cEnc}` },
-    UIB: { label: 'UiB', timetableUrl: 'https://tp.educloud.no/uib/', timetableLabel: 'UiB TP', examUrl: (cEnc) => `https://www.uib.no/emne/${cEnc}` },
-    UIA: { label: 'UiA', timetableUrl: 'https://tp.educloud.no/uia/', timetableLabel: 'UiA TP', examUrl: (cEnc) => `https://www.uia.no/studier/emner/?q=${cEnc}` },
-    NHH: { label: 'NHH', timetableUrl: 'https://cloud.timeedit.net/nhh/web/', timetableLabel: 'NHH TimeEdit', examUrl: (cEnc) => `https://www.nhh.no/en/search/?q=${cEnc}` },
+    UIO: { label: 'UiO', timetableUrl: 'https://tp.educloud.no/uio/', timetableLabel: 'UiO TP', examUrl: (cEnc) => `https://www.uio.no/?vrtx=searchuio&query=${cEnc}` },
+    UIB: { label: 'UiB', timetableUrl: 'https://tp.educloud.no/uib/', timetableLabel: 'UiB TP', examUrl: (cEnc) => `https://www.uib.no/studier/emner/${String(cEnc || '').toLowerCase()}` },
+    UIA: { label: 'UiA', timetableUrl: 'https://tp.educloud.no/uia/', timetableLabel: 'UiA TP', examUrl: (cEnc) => `https://www.uia.no/studier/emner/2026/host/${String(cEnc || '').toLowerCase()}.html` },
+    NHH: { label: 'NHH', timetableUrl: 'https://cloud.timeedit.net/nhh/web/', timetableLabel: 'NHH TimeEdit', examUrl: (cEnc) => `https://www.nhh.no/sok/?q=${cEnc}` },
     OSLOMET: { label: 'OsloMet', timetableUrl: 'https://tp.educloud.no/oslomet/', timetableLabel: 'OsloMet TP', examUrl: (cEnc) => `https://student.oslomet.no/studier/-/studieinfo/emne/${cEnc}` },
-    UIT: { label: 'UiT', timetableUrl: 'https://tp.educloud.no/uit/', timetableLabel: 'UiT TP', examUrl: (cEnc) => `https://uit.no/utdanning/emner?search=${cEnc}` },
+    UIT: { label: 'UiT', timetableUrl: 'https://tp.educloud.no/uit/', timetableLabel: 'UiT TP', examUrl: (cEnc) => `https://uit.no/utdanning/emner?p_searchstring=${cEnc}` },
     NMBU: { label: 'NMBU', timetableUrl: 'https://cloud.timeedit.net/nmbu/web/', timetableLabel: 'NMBU TimeEdit', examUrl: (cEnc) => `https://www.nmbu.no/emne/${cEnc}` },
     UIS: { label: 'UiS', timetableUrl: 'https://tp.educloud.no/uis/', timetableLabel: 'UiS TP', examUrl: (cEnc) => `https://www.uis.no/nb/course/${cEnc}` },
     USN: { label: 'USN', timetableUrl: 'https://cloud.timeedit.net/usn/web/', timetableLabel: 'USN TimeEdit', examUrl: (cEnc) => `https://www.usn.no/studier/emner/?q=${cEnc}` },
@@ -3914,6 +3914,18 @@ window.StudyApp = (() => {
     const cTrim = String(course?.code || '').trim();
     if (!cTrim) return { url: '', count: 0, links: [], isShared: false, syllabusUrl, tooltip: '' };
     const slug = canonicalSchoolSlug(schoolName || course?.school || '', canvasOrigin || course?.canvasOrigin || '');
+    // Prefer verified HTTP-200 deep links from emnebase.json (direct archive or course page) over generic search links!
+    const dbh = window.StudyMajorTracks?.getDbhEntry?.(cTrim, schoolName || course?.school || slug || '') || null;
+    const dbhArchive = safeOfficialAcademicUrl(dbh?.examArchiveUrl);
+    const dbhCourse = safeOfficialAcademicUrl(dbh?.courseUrl);
+    if (dbhArchive || dbhCourse) {
+      const resolvedUrl = dbhArchive || dbhCourse;
+      const resolvedSyllabus = syllabusUrl || dbhCourse;
+      const tip = dbhArchive
+        ? (dbh.examArchiveLabel || `Verified ${dbh.school || slug} past exam archive`)
+        : `Verified ${dbh.school || slug} course & exam page`;
+      return { url: resolvedUrl, count: dbhArchive ? 1 : 0, links: [], isShared: Boolean(dbhArchive), isVerified: true, syllabusUrl: resolvedSyllabus, tooltip: tip };
+    }
     if (slug && Object.hasOwn(SCHOOL_SLUG_META, slug)) {
       const url = SCHOOL_SLUG_META[slug].examUrl(encodeURIComponent(cTrim));
       return { url, count: 0, links: [], isShared: false, syllabusUrl, tooltip: `Official ${SCHOOL_SLUG_META[slug].label} course & exam page` };
@@ -5966,6 +5978,22 @@ window.StudyApp = (() => {
             syllabusUrl: matchedComm?.syllabusUrl || c.syllabusUrl || '',
           };
           const examInfo = resolveCourseExamInfo(mergedExamSource, schoolInfo.school, courseOrigin);
+          const examBlueprint = (matchedComm?.examBlueprint && Array.isArray(matchedComm.examBlueprint.topics) && matchedComm.examBlueprint.topics.length)
+            ? matchedComm.examBlueprint
+            : (assetHit?.examBlueprint && Array.isArray(assetHit.examBlueprint.topics) && assetHit.examBlueprint.topics.length)
+              ? assetHit.examBlueprint
+              : null;
+          const examBlueprintStripHtml = examBlueprint
+            ? (() => {
+                const samples = Math.max(1, Number(examBlueprint.sampleCount || 1));
+                const hrs = Math.round(((Number(examBlueprint.durationMin) || 180) / 60) * 10) / 10;
+                const topStr = examBlueprint.topics.slice(0, 2).map((t) => `${t.name} ${Math.round(Number(t.weightPct) || 0)}%`).join(' · ');
+                return `<div class="exam-blueprint-strip">
+                  <span>Blueprint (${samples} paper${samples === 1 ? '' : 's'} · ${hrs}h): <b>${esc(topStr)}</b></span>
+                  <button type="button" class="ghost-btn" style="padding:3px 8px;font-size:11.5px;flex-shrink:0" data-synced-blueprint="${idx}">Blueprint Drill →</button>
+                </div>`;
+              })()
+            : '';
           const dbhPillHtml = dbhEntry
             ? renderDbhPillHtml(dbhEntry, {
                 code: c.code || dbhEntry.code,
@@ -6023,6 +6051,7 @@ window.StudyApp = (() => {
                      </div>
                    </div>`
                 : ''}
+              ${examBlueprintStripHtml}
             </div>
             <div class="course-actions">
               ${latestSet
@@ -6040,6 +6069,7 @@ window.StudyApp = (() => {
               ${examInfo.url
                 ? `<a class="ghost-btn" href="${esc(examInfo.url)}" target="_blank" rel="noopener" title="${esc(examInfo.tooltip)}">${uiIco('external', { size: 12 })} Past Exams${examInfo.count > 1 ? ` (${examInfo.count})` : ''}</a>`
                 : ''}
+              <button type="button" class="ghost-btn" data-synced-exam-pdf="${idx}" title="Parse a downloaded past-exam PDF privately in your browser">+ Exam PDF</button>
               <a class="ghost-btn" href="${esc(courseUrl)}" target="_blank" rel="noopener">Canvas ↗</a>
             </div>
           </article>`;
@@ -6086,7 +6116,44 @@ window.StudyApp = (() => {
       btn.addEventListener('click', () => {
         const c = syncedExtra[Number(btn.dataset.syncedGen)];
         if (!c || !window.StudySets?.openGenerator) return;
+        const cOrigin = typeof c.url === 'string' && c.url.startsWith('https://') ? safeCanvasOrigin(c.url) : schoolInfo.origin;
+        const mc = commAssets.findMatchedCourse(c.code, { school: schoolInfo.school, canvasOrigin: cOrigin });
         window.StudySets.openGenerator({
+          courseCode: c.code || '',
+          courseTitle: c.name || '',
+          school: schoolInfo.school || '',
+          topics: Array.isArray(c.topics) ? c.topics : [],
+          blueprint: mc?.examBlueprint || null,
+        });
+      });
+    });
+    section.querySelectorAll('[data-synced-blueprint]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const c = syncedExtra[Number(btn.dataset.syncedBlueprint)];
+        if (!c || !window.StudySets?.openGenerator) return;
+        const cOrigin = typeof c.url === 'string' && c.url.startsWith('https://') ? safeCanvasOrigin(c.url) : schoolInfo.origin;
+        const mc = commAssets.findMatchedCourse(c.code, { school: schoolInfo.school, canvasOrigin: cOrigin });
+        const slugCur = canonicalSchoolSlug(schoolInfo.school, cOrigin);
+        const ncCur = normCourseCodeSafe(c.code);
+        const aHit = (mc?.id && Object.hasOwn(lastSyncedMatchedAssets, mc.id) && lastSyncedMatchedAssets[mc.id])
+          || (slugCur && ncCur && Object.hasOwn(lastSyncedMatchedAssets, `${slugCur}-${ncCur}`) && lastSyncedMatchedAssets[`${slugCur}-${ncCur}`])
+          || (ncCur && Object.hasOwn(lastSyncedMatchedAssets, ncCur) && lastSyncedMatchedAssets[ncCur])
+          || null;
+        window.StudySets.openGenerator({
+          tab: 'gemini',
+          courseCode: c.code || '',
+          courseTitle: c.name || '',
+          school: schoolInfo.school || '',
+          topics: Array.isArray(c.topics) ? c.topics : [],
+          blueprint: mc?.examBlueprint || aHit?.examBlueprint || null,
+        });
+      });
+    });
+    section.querySelectorAll('[data-synced-exam-pdf]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const c = syncedExtra[Number(btn.dataset.syncedExamPdf)];
+        if (!c || !window.StudySets?.openExamPdfImporter) return;
+        window.StudySets.openExamPdfImporter({
           courseCode: c.code || '',
           courseTitle: c.name || '',
           school: schoolInfo.school || '',
@@ -8343,6 +8410,7 @@ window.StudyApp = (() => {
             ${isStaticWeb && !getBiSyncStatus().hasEverSynced
               ? `<button type="button" class="primary-btn" id="btn-exams-sync-bi" style="padding:6px 12px;font-size:12.5px">Sync BI Canvas</button>`
               : ''}
+            <button type="button" class="ghost-btn" id="btn-exams-import-pdf" style="padding:6px 11px;font-size:12.5px" title="Turn any downloaded university past-exam PDF into a timed Study-OS paper privately in your browser">+ Import Past Exam PDF</button>
             <a class="ghost-btn" href="https://portal.bi.no/en/exams/former-examination-papers" target="_blank" rel="noopener" style="padding:6px 11px;font-size:12.5px">BI past papers ↗</a>
             ${isStaticWeb && members.enabled && !members.isUnlocked()
               ? `<button type="button" class="ghost-btn" id="btn-exams-unlock-member" style="padding:6px 11px;font-size:12.5px">Owner PDF key</button>`
@@ -8363,6 +8431,11 @@ window.StudyApp = (() => {
     });
     root.querySelector('#btn-exams-sync-bi')?.addEventListener('click', () => {
       openBiSyncHub();
+    });
+    root.querySelector('#btn-exams-import-pdf')?.addEventListener('click', () => {
+      window.StudySets?.openExamPdfImporter?.({
+        school: getUserSchoolConfig()?.name || '',
+      });
     });
     root.querySelector('#btn-exams-unlock-member')?.addEventListener('click', () => {
       document.getElementById('btn-member-library')?.click();
@@ -14197,10 +14270,25 @@ window.StudyApp = (() => {
             ? `<button type="button" class="ghost-btn" data-comm-open-sheet="${esc(matchedSheet.courseKey)}">${matchedSheet.status === 'verified' ? `${uiIco('star', { size: 12 })} Reference Sheet` : 'Reference Sheet'}</button>`
             : `<button type="button" class="ghost-btn" data-comm-gen-sheet="${idx}">+ Ref Sheet</button>`;
           const examInfo = resolveCourseExamInfo(course, schoolName, origin);
+          const commBp = (course.examBlueprint && Array.isArray(course.examBlueprint.topics) && course.examBlueprint.topics.length)
+            ? course.examBlueprint
+            : null;
+          const commBpStripHtml = commBp
+            ? (() => {
+                const samples = Math.max(1, Number(commBp.sampleCount || 1));
+                const hrs = Math.round(((Number(commBp.durationMin) || 180) / 60) * 10) / 10;
+                const topStr = commBp.topics.slice(0, 2).map((t) => `${t.name} ${Math.round(Number(t.weightPct) || 0)}%`).join(' · ');
+                return `<div class="exam-blueprint-strip">
+                  <span>Blueprint (${samples} paper${samples === 1 ? '' : 's'} · ${hrs}h): <b>${esc(topStr)}</b></span>
+                  <button type="button" class="ghost-btn" style="padding:3px 8px;font-size:11.5px;flex-shrink:0" data-comm-blueprint="${idx}">Blueprint Drill →</button>
+                </div>`;
+              })()
+            : '';
           const provChipsHtml = [
             matchedSheet?.status === 'verified' ? `<span class="topic-mini-chip" style="color:var(--accent)">${uiIco('check', { size: 11 })} Official Syllabus</span>` : '',
             topics.length ? `<span class="topic-mini-chip">${uiIco('check', { size: 11 })} Canvas Modules</span>` : '',
             commApproved.length ? `<span class="topic-mini-chip" style="color:var(--accent)">${uiIco('check', { size: 11 })} Verified Original Drills</span>` : '',
+            commBp ? `<span class="topic-mini-chip" style="color:var(--accent)">${uiIco('check', { size: 11 })} Exam Blueprint</span>` : '',
             examInfo.isShared && examInfo.url
               ? `<a class="topic-mini-chip" style="color:var(--accent);text-decoration:none" target="_blank" rel="noopener" href="${esc(examInfo.url)}" title="${esc(examInfo.tooltip)}">${uiIco('external', { size: 11 })} Past Exams${examInfo.count > 1 ? ` (${examInfo.count})` : ''}</a>`
               : '',
@@ -14225,11 +14313,13 @@ window.StudyApp = (() => {
               ${(dbhPillHtml || examFmtPillHtml || staleChipHtml) ? `<div class="course-dbh-row">${dbhPillHtml}${examFmtPillHtml}${staleChipHtml}</div>` : ''}
               ${provChipsHtml ? `<div class="community-course-topics" style="margin-bottom:5px">${provChipsHtml}</div>` : ''}
               ${topicsHtml}
+              ${commBpStripHtml}
             </div>
             <div class="course-actions">
               ${practiceBtnHtml}
               <button type="button" class="${practiceBtnHtml ? 'ghost-btn' : 'primary-btn'}" data-comm-gen="${idx}">${practiceBtnHtml ? '+ New Set' : 'Build Study Set'}</button>
               ${refSheetBtnHtml}
+              <button type="button" class="ghost-btn" data-comm-exam-pdf="${idx}" title="Import a local past-exam PDF privately">+ Exam PDF</button>
               <button type="button" class="ghost-btn" data-comm-ai="${idx}">Ask Adamlite</button>
             </div>
           </article>`;
@@ -14314,6 +14404,33 @@ window.StudyApp = (() => {
           const course = shown[Number(btn.dataset.commGen)];
           if (!course || !window.StudySets?.openGenerator) return;
           window.StudySets.openGenerator({
+            courseCode: course.code || '',
+            courseTitle: course.title || '',
+            school: course.school || '',
+            topics: Array.isArray(course.topics) ? course.topics : [],
+            blueprint: course.examBlueprint || null,
+          });
+        });
+      });
+      grid.querySelectorAll('[data-comm-blueprint]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const course = shown[Number(btn.dataset.commBlueprint)];
+          if (!course || !window.StudySets?.openGenerator) return;
+          window.StudySets.openGenerator({
+            tab: 'gemini',
+            courseCode: course.code || '',
+            courseTitle: course.title || '',
+            school: course.school || '',
+            topics: Array.isArray(course.topics) ? course.topics : [],
+            blueprint: course.examBlueprint || null,
+          });
+        });
+      });
+      grid.querySelectorAll('[data-comm-exam-pdf]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const course = shown[Number(btn.dataset.commExamPdf)];
+          if (!course || !window.StudySets?.openExamPdfImporter) return;
+          window.StudySets.openExamPdfImporter({
             courseCode: course.code || '',
             courseTitle: course.title || '',
             school: course.school || '',

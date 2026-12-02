@@ -674,7 +674,7 @@ export default {
     if (path === '/schedule/timeedit-push' && request.method === 'POST') return pushTimeEditFeed(db, me.id, data, now, reply);
     if (path === '/schedule/timeedit-feed' && request.method === 'GET') return getTimeEditFeed(db, me.id, reply);
     const isAdmin = isAdminMember(env, me, tokenHash);
-    if (path === '/courses/sync' || path === '/courses/propose' || path === '/admin/courses') {
+    if (path === '/courses/sync' || path === '/courses/propose' || path === '/courses/blueprint' || path === '/admin/courses') {
       return handleCourses({ path, request, url, db, data, me, isAdmin, now, reply });
     }
     if (path === '/auth/redeem-code' && request.method === 'POST') {

@@ -420,29 +420,29 @@
       syllabusLabel: 'NTNU emnebeskrivelse',
     }),
     '1110': (enc, _encLower, code) => ({
-      examUrl: `https://www.uio.no/studier/emner/alle/?query=${enc}`,
+      examUrl: `https://www.uio.no/?vrtx=searchuio&query=${enc}`,
       examLabel: 'UiO · Emneside & eksamensoppgaver',
-      syllabusUrl: `https://www.uio.no/studier/emner/alle/?query=${enc}`,
+      syllabusUrl: `https://www.uio.no/?vrtx=searchuio&query=${enc}`,
       syllabusLabel: 'UiO emnebeskrivelse',
-      archiveUrl: `https://www.uio.no/sok/?qt=${encodeURIComponent(`${code} tidligere eksamensoppgaver`)}&qp=${encodeURIComponent('url:www.uio.no/studier/emner/')}`,
+      archiveUrl: `https://www.uio.no/?vrtx=searchuio&query=${encodeURIComponent(`${code} tidligere eksamensoppgaver`)}`,
       archiveLabel: 'UiO · Eksamensarkiv (uio.no/studier/emner)',
     }),
-    '1120': (enc) => ({
-      examUrl: `https://www.uib.no/emne/${enc}`,
+    '1120': (_enc, encLower) => ({
+      examUrl: `https://www.uib.no/studier/emner/${encLower}`,
       examLabel: 'UiB · Emneside & eksamen',
-      syllabusUrl: `https://www.uib.no/emne/${enc}`,
+      syllabusUrl: `https://www.uib.no/studier/emner/${encLower}`,
       syllabusLabel: 'UiB emnebeskrivelse',
     }),
-    '1171': (enc) => ({
-      examUrl: `https://www.uia.no/studier/emner/?q=${enc}`,
+    '1171': (_enc, encLower) => ({
+      examUrl: `https://www.uia.no/studier/emner/2026/host/${encLower}.html`,
       examLabel: 'UiA · Emnebeskrivelse & eksamen',
-      syllabusUrl: `https://www.uia.no/studier/emner/?q=${enc}`,
+      syllabusUrl: `https://www.uia.no/studier/emner/2026/host/${encLower}.html`,
       syllabusLabel: 'UiA emnebeskrivelse',
     }),
-    '1240': (enc, encLower) => ({
-      examUrl: `https://www.nhh.no/emner/${encLower}/`,
+    '1240': (enc) => ({
+      examUrl: `https://www.nhh.no/sok/?q=${enc}`,
       examLabel: 'NHH · Emneside & eksamen',
-      syllabusUrl: `https://www.nhh.no/en/search/?q=${enc}`,
+      syllabusUrl: `https://www.nhh.no/sok/?q=${enc}`,
       syllabusLabel: 'NHH emnesøk',
     }),
     '1175': (enc) => ({
@@ -452,9 +452,9 @@
       syllabusLabel: 'OsloMet emneplan',
     }),
     '1130': (enc) => ({
-      examUrl: `https://uit.no/utdanning/emner?search=${enc}`,
+      examUrl: `https://uit.no/utdanning/emner?p_searchstring=${enc}`,
       examLabel: 'UiT · Emnekatalog & eksamen',
-      syllabusUrl: `https://uit.no/utdanning/emner?search=${enc}`,
+      syllabusUrl: `https://uit.no/utdanning/emner?p_searchstring=${enc}`,
       syllabusLabel: 'UiT emnekatalog',
     }),
     '1173': (enc) => ({
@@ -563,7 +563,19 @@
     if (!code && inst !== '8241') return null;
     const enc = encodeURIComponent(code);
     const encLower = encodeURIComponent(code.toLowerCase());
-    return OFFICIAL_INST_LINK_BUILDERS[inst](enc, encLower, code);
+    const base = OFFICIAL_INST_LINK_BUILDERS[inst](enc, encLower, code);
+    const verifiedCourse = isSafeHttpsUrl(course?.courseUrl) ? course.courseUrl.trim() : '';
+    const verifiedArchive = isSafeHttpsUrl(course?.examArchiveUrl) ? course.examArchiveUrl.trim() : '';
+    const verifiedArchiveLabel = String(course?.examArchiveLabel || '').trim();
+    if (!verifiedCourse && !verifiedArchive) return base;
+    return {
+      ...base,
+      examUrl: verifiedArchive || verifiedCourse || base.examUrl,
+      examLabel: verifiedArchive ? (verifiedArchiveLabel || base.examLabel) : base.examLabel,
+      syllabusUrl: verifiedCourse || base.syllabusUrl,
+      ...(verifiedArchive ? { archiveUrl: verifiedArchive, archiveLabel: verifiedArchiveLabel || base.archiveLabel || 'Tidligere eksamensoppgaver' } : {}),
+      verifiedDirect: true,
+    };
   }
 
   function isSafeHttpsUrl(raw) {

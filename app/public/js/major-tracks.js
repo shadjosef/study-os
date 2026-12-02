@@ -696,6 +696,9 @@ window.StudyMajorTracks = (() => {
       prevPensum: c.prevPensum || null,
       pensumMeta: c.pensumMeta || null,
       examFormat: c.examFormat || null,
+      courseUrl: typeof c.courseUrl === 'string' ? c.courseUrl : '',
+      examArchiveUrl: typeof c.examArchiveUrl === 'string' ? c.examArchiveUrl : '',
+      examArchiveLabel: typeof c.examArchiveLabel === 'string' ? c.examArchiveLabel : '',
     };
   }
 

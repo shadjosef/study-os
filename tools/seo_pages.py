@@ -701,6 +701,7 @@ def generate_growth_seo_pages(
       <div class="seo-cta-row" style="margin-top:8px">
         <a class="ghost-btn" href="../bi-oslo.html">BI Oslo</a>
         {sibling_links}
+        <a class="ghost-btn" href="../emnebase.html">Emnebase (1,600+ Courses &amp; Past Exams)</a>
         <a class="ghost-btn" href="../wiseflow-practice.html">WISEflow Exams</a>
         <a class="ghost-btn" href="../compare.html">Study-OS vs Notion &amp; Anki</a>
       </div>
@@ -710,6 +711,7 @@ def generate_growth_seo_pages(
       <span>Study-OS · Independent student project in Norway (not officially affiliated with {escape(uni['name'])}).</span>
       <nav aria-label="Footer links">
         <a href="../">App</a>
+        <a href="../emnebase.html">Emnebase</a>
         <a href="../universities.html">Universities</a>
         <a href="../norsk.html" lang="nb">Norsk</a>
         <a href="../gpa-calculator.html">GPA Calculator</a>
@@ -932,6 +934,7 @@ def generate_growth_seo_pages(
       <span>Study-OS · Independent open-source student workspace in Norway.</span>
       <nav aria-label="Footer links">
         <a href="./">App</a>
+        <a href="./emnebase.html">Emnebase</a>
         <a href="./bi-oslo.html">BI Oslo</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
@@ -1137,6 +1140,7 @@ def generate_growth_seo_pages(
       <span>Study-OS · Gratis studentverktøy i Norge · Ingen sporing eller reklame.</span>
       <nav aria-label="Footer links">
         <a href="./">App</a>
+        <a href="./emnebase.html">Emnebase</a>
         <a href="./universities.html">Universities</a>
         <a href="./bi-oslo.html">BI Oslo</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
@@ -1575,6 +1579,7 @@ def generate_growth_seo_pages(
       <span>Study-OS · Independent open-source student workspace.</span>
       <nav aria-label="Footer links">
         <a href="./">App</a>
+        <a href="./emnebase.html">Emnebase</a>
         <a href="./universities.html">Universities</a>
         <a href="./gpa-calculator.html">GPA Calculator</a>
         <a href="./bi-oslo.html">BI Oslo</a>

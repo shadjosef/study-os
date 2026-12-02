@@ -40,6 +40,12 @@ window.StudySets = (() => {
       const qCreatedAt = typeof (q.generatedAt || q.createdAt || q.provenance?.createdAt) === 'string'
         ? String(q.generatedAt || q.createdAt || q.provenance?.createdAt).trim().slice(0, 40)
         : '';
+      const estMin = Number.isFinite(Number(q.estMin)) && Number(q.estMin) > 0
+        ? Math.max(1, Math.min(180, Math.round(Number(q.estMin))))
+        : 0;
+      const weightPct = Number.isFinite(Number(q.weightPct)) && Number(q.weightPct) > 0
+        ? Math.max(1, Math.min(100, Math.round(Number(q.weightPct))))
+        : 0;
       out.push({
         title: String(q.title || `Question ${out.length + 1}`).trim().slice(0, 100),
         kind: isMcq ? 'mcq' : 'written',
@@ -47,6 +53,9 @@ window.StudySets = (() => {
         topic: String(q.topic || '').trim().slice(0, 80),
         promptMarkdown,
         ...(isMcq ? { options: rawOptions, answerIndex: ansIdx } : {}),
+        ...(isMcq && q.answerUnverified ? { answerUnverified: true } : {}),
+        ...(estMin ? { estMin } : {}),
+        ...(weightPct ? { weightPct } : {}),
         hint: String(q.hint || '').trim().slice(0, 360),
         solutionMarkdown,
         ...(qModel ? { llmModel: qModel } : {}),
@@ -105,6 +114,11 @@ window.StudySets = (() => {
       ? raw.cards.slice(0, 30).filter((c) => Array.isArray(c) && c.length === 2).map(([q, a]) => [String(q).trim(), String(a).trim()])
       : null;
 
+    const examMinutes = Number.isFinite(Number(raw.examMinutes)) && Number(raw.examMinutes) > 0
+      ? Math.max(15, Math.min(720, Math.round(Number(raw.examMinutes))))
+      : 0;
+    const isPastExam = Boolean(raw.isPastExam || defaults.isPastExam);
+
     return {
       id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim().slice(0, 64) : makeId(),
       title,
@@ -114,6 +128,10 @@ window.StudySets = (() => {
       modelLabel: String(raw.modelLabel || defaults.modelLabel || '').trim().slice(0, 48),
       modelId: String(raw.modelId || defaults.modelId || '').trim().slice(0, 64),
       createdAt: typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : new Date().toISOString(),
+      ...(isPastExam ? { isPastExam: true } : {}),
+      ...(examMinutes ? { examMinutes } : {}),
+      ...(raw.semester ? { semester: String(raw.semester).trim().slice(0, 32) } : {}),
+      ...(raw.examFormat ? { examFormat: String(raw.examFormat).trim().slice(0, 64) } : {}),
       questions,
       ...(legacyCards ? { cards: legacyCards } : {}),
     };
@@ -154,7 +172,8 @@ window.StudySets = (() => {
   }
 
   function exportForSync() {
-    return list().slice(0, 25).map((s) => ({
+    // Keep private local Past Exam PDF imports strictly on-device (Åndsverkloven § 26)
+    return list().filter((s) => !s.isPastExam).slice(0, 25).map((s) => ({
       id: s.id,
       title: s.title,
       courseCode: s.courseCode || '',
@@ -206,20 +225,22 @@ window.StudySets = (() => {
     });
   }
 
-  function toRunnerConfig(rawSet) {
+  function toRunnerConfig(rawSet, opts = {}) {
     const set = normalizeSet(rawSet);
     const topicNames = [...new Set(set.questions.map((q) => q.topic || set.courseCode || 'Practice'))];
     const topics = topicNames.map((name, idx) => ({ id: `t-${idx + 1}`, title: name }));
     const topicMap = new Map(topics.map((t) => [t.title, t.id]));
 
-    const setModel = set.modelLabel || 'AI Study Set (model unlogged)';
+    const isPastExam = Boolean(set.isPastExam);
+    const setModel = set.modelLabel || (isPastExam ? 'Local Past Exam PDF' : 'AI Study Set (model unlogged)');
     const setModelId = set.modelId || '';
     const questions = set.questions.map((q, idx) => {
       const isMcq = q.kind === 'mcq' && Array.isArray(q.options) && q.options.length >= 2;
       const diff = [1, 2, 3].includes(Number(q.difficulty)) ? Number(q.difficulty) : 2;
       const qModel = q.llmModel || setModel;
       const qModelId = q.llmModelId || setModelId;
-      const qTier = window.StudyProvenance?.classifyModelTier?.(qModel)?.tier || 'standard';
+      const qTier = isPastExam ? 'verified' : (window.StudyProvenance?.classifyModelTier?.(qModel)?.tier || 'standard');
+      const est = Number(q.estMin) || 0;
       return {
         id: `custom:${set.id}:q${idx + 1}`,
         title: q.title || `Question ${idx + 1}`,
@@ -227,24 +248,24 @@ window.StudySets = (() => {
         difficulty: diff,
         dlpfcBase: diff,
         topicId: topicMap.get(q.topic || set.courseCode || 'Practice') || 't-1',
-        collectionId: 'custom-set',
-        origin: 'synthetic_drill',
+        collectionId: isPastExam ? 'local-past-exam' : 'custom-set',
+        origin: isPastExam ? 'local_past_exam' : 'synthetic_drill',
         promptMarkdown: q.promptMarkdown,
         ...(isMcq ? { options: q.options, answerIndex: q.answerIndex } : {}),
         hints: q.hint ? [q.hint] : [],
         solutionMarkdown: q.solutionMarkdown,
         pacing: {
-          learning: { target: isMcq ? 2 : 5 },
-          exam: { target: isMcq ? 1.5 : 4 },
+          learning: { target: est || (isMcq ? 2 : 5) },
+          exam: { target: est || (isMcq ? 1.5 : 4) },
         },
         available: true,
-        synthetic: true,
+        synthetic: !isPastExam,
         llmModel: qModel,
         ...(qModelId ? { llmModelId: qModelId } : {}),
         provenance: {
-          category: 'ai_synthetic',
-          label: 'AI Study Set',
-          synthetic: true,
+          category: isPastExam ? 'local_past_exam' : 'ai_synthetic',
+          label: isPastExam ? 'Local Past Exam PDF' : 'AI Study Set',
+          synthetic: !isPastExam,
           llmModel: qModel,
           ...(qModelId ? { llmModelId: qModelId } : {}),
           modelTier: qTier,
@@ -256,7 +277,7 @@ window.StudySets = (() => {
 
     const courseMeta = {
       courseId: `custom-set:${set.id}`,
-      code: set.courseCode || 'STUDY SET',
+      code: set.courseCode || (isPastExam ? 'PAST EXAM' : 'STUDY SET'),
       title: set.title,
       shortTitle: set.courseCode ? `${set.courseCode}` : set.title.slice(0, 24),
       color: '#0f766e',
@@ -265,16 +286,31 @@ window.StudySets = (() => {
     };
 
     const colSummary = window.StudyProvenance?.summarizeCollection?.(
-      { id: 'custom-set', title: set.title, kind: 'drill', llmModel: setModel, llmModelId: setModelId, createdAt: set.createdAt },
+      { id: isPastExam ? 'local-past-exam' : 'custom-set', title: set.title, kind: isPastExam ? 'past_exam' : 'drill', llmModel: setModel, llmModelId: setModelId, createdAt: set.createdAt },
       questions
     );
     const bank = {
       courseId: courseMeta.courseId,
       questions,
       topics,
-      collections: [{ id: 'custom-set', title: set.title, kind: 'drill', provenance: colSummary || undefined }],
+      collections: [{ id: isPastExam ? 'local-past-exam' : 'custom-set', title: set.title, kind: isPastExam ? 'past_exam' : 'drill', provenance: colSummary || undefined }],
       sources: {},
     };
+
+    const wantExam = opts.mode === 'exam';
+    if (wantExam) {
+      const mins = Math.max(15, Math.min(720, Number(opts.examMinutes || set.examMinutes) || 180));
+      return {
+        courseMeta,
+        bank,
+        questionIds: questions.map((q) => q.id),
+        mode: 'exam',
+        examStyle: opts.examStyle === 'blind' ? 'blind' : 'guided',
+        examBudgetSec: mins * 60,
+        examTitle: set.title,
+        profile: 'exam',
+      };
+    }
 
     return {
       courseMeta,
@@ -285,12 +321,12 @@ window.StudySets = (() => {
     };
   }
 
-  function launchSet(rawSet) {
+  function launchSet(rawSet, opts = {}) {
     if (!window.StudyRunner?.startRun) {
       toast('Study Runner is still loading — try again in a second.');
       return;
     }
-    const config = toRunnerConfig(rawSet);
+    const config = toRunnerConfig(rawSet, opts);
     window.StudyRunner.startRun(config);
   }
 
@@ -383,7 +419,27 @@ window.StudySets = (() => {
     return true;
   }
 
-  function buildByoAiPrompt({ courseCode = '', courseTitle = '', school = '', topics = [], sourceText = '', count = 8, style = 'mixed', language = 'auto' } = {}) {
+  function formatBlueprintContext(blueprint) {
+    if (!blueprint || typeof blueprint !== 'object') return '';
+    const bits = [];
+    if (blueprint.examFormat) bits.push(`Format: ${blueprint.examFormat}`);
+    if (Number(blueprint.durationMin) > 0) bits.push(`Duration: ${Math.round(Number(blueprint.durationMin))} min`);
+    if (Number.isFinite(Number(blueprint.mcqPct)) && Number.isFinite(Number(blueprint.writtenPct))) {
+      bits.push(`Mix: ${Math.round(Number(blueprint.mcqPct))}% MCQ / ${Math.round(Number(blueprint.writtenPct))}% written`);
+    }
+    if (Number(blueprint.sampleCount) > 0) {
+      bits.push(`Based on ${Number(blueprint.sampleCount)} real past paper${Number(blueprint.sampleCount) === 1 ? '' : 's'}`);
+    }
+    const topics = Array.isArray(blueprint.topics) ? blueprint.topics.filter((t) => t && t.name) : [];
+    const lines = [
+      'Verified Course Exam Blueprint (match this weighting with 100% original questions):',
+      bits.length ? `- ${bits.join(' · ')}` : '',
+      ...topics.slice(0, 8).map((t) => `- ${t.name}: ~${Math.round(Number(t.weightPct) || 0)}% weight${Number(t.examHits) > 1 ? ` (appeared on ${t.examHits} past exams)` : ''}`),
+    ].filter(Boolean);
+    return lines.join('\n');
+  }
+
+  function buildByoAiPrompt({ courseCode = '', courseTitle = '', school = '', topics = [], sourceText = '', blueprint = null, count = 8, style = 'mixed', language = 'auto' } = {}) {
     const langLine = language === 'nb'
       ? 'Write all questions, options, hints, and worked solutions in Norwegian Bokmål.'
       : language === 'en'
@@ -394,11 +450,13 @@ window.StudySets = (() => {
       : style === 'written'
       ? 'Make every question kind="written" (active-recall, calculation, derivation, or case analysis).'
       : 'Mix ~60% kind="mcq" (4 plausible options, answerIndex 0–3) and ~40% kind="written".';
+    const bpBlock = formatBlueprintContext(blueprint);
 
     return [
       `Create ${count} original, university exam-grade practice questions for Study-OS.`,
       courseCode || courseTitle ? `Course: ${[courseCode, courseTitle].filter(Boolean).join(' · ')}` : 'Course: [Your Course Name]',
       school ? `School: ${school}` : '',
+      bpBlock,
       topics.length ? `Syllabus / Canvas modules:\n- ${topics.join('\n- ')}` : '',
       sourceText ? `My lecture notes / excerpt:\n${sourceText.slice(0, 6000)}` : '',
       '',
@@ -477,16 +535,28 @@ window.StudySets = (() => {
     }
 
     const schoolCfg = window.StudyApp?.getUserSchoolConfig?.() || {};
+    const bp = prefill.blueprint && typeof prefill.blueprint === 'object' ? prefill.blueprint : null;
+    const bpTopics = bp && Array.isArray(bp.topics)
+      ? bp.topics.filter((t) => t && t.name).map((t) => `${t.name} (${Math.round(Number(t.weightPct) || 0)}%)`)
+      : [];
+    const defaultTopicsText = Array.isArray(prefill.topics) && prefill.topics.length
+      ? prefill.topics.filter(Boolean).slice(0, 15).join(', ')
+      : String(prefill.topics || '') || bpTopics.join(', ');
+    const defaultStyle = prefill.style
+      || (bp ? (Number(bp.mcqPct) >= 75 ? 'mcq' : Number(bp.writtenPct) >= 75 ? 'written' : 'mixed') : 'mixed');
+    const defaultLang = prefill.language
+      || (bp && (bp.language === 'nb' || bp.language === 'en') ? bp.language : 'auto');
     const state = {
       tab: prefill.tab || 'gemini',
-      courseCode: String(prefill.courseCode || '').trim(),
+      courseCode: String(prefill.courseCode || bp?.courseCode || '').trim(),
       courseTitle: String(prefill.courseTitle || '').trim(),
-      school: String(prefill.school || schoolCfg.name || '').trim(),
-      topicsText: Array.isArray(prefill.topics) ? prefill.topics.filter(Boolean).slice(0, 15).join(', ') : String(prefill.topics || ''),
+      school: String(prefill.school || bp?.school || schoolCfg.name || '').trim(),
+      topicsText: defaultTopicsText,
       sourceText: String(prefill.sourceText || ''),
+      blueprint: bp,
       count: Number(prefill.count) || 8,
-      style: prefill.style || 'mixed',
-      language: prefill.language || 'auto',
+      style: defaultStyle,
+      language: defaultLang,
       contributeOptIn: prefill.contributeOptIn !== false,
       pdfStatus: '',
       statusMsg: '',
@@ -495,9 +565,40 @@ window.StudySets = (() => {
       importJson: '',
       manualTitle: prefill.courseCode ? `${prefill.courseCode} Quick Cards` : '',
       manualText: '',
+      // Layer 2: Local Past Exam PDF state
+      examBusy: false,
+      examParsed: null,
+      examFileName: '',
+      examSolFileName: '',
+      examSolMatched: 0,
+      examPaperTitle: '',
+      examDurationMin: Number(bp?.durationMin) || 180,
+      examStyle: 'guided',
+      examShareBlueprint: true,
+      examStatus: '',
     };
 
     const getTopicsArr = () => state.topicsText.split(/[,\n]+/).map((s) => s.trim()).filter(Boolean).slice(0, 20);
+
+    const renderBlueprintBannerHtml = () => {
+      if (!state.blueprint) return '';
+      const b = state.blueprint;
+      const topList = Array.isArray(b.topics) ? b.topics.slice(0, 4) : [];
+      const metaBits = [
+        Number(b.sampleCount) > 0 ? `${Number(b.sampleCount)} past paper${Number(b.sampleCount) === 1 ? '' : 's'}` : 'Exam Blueprint',
+        Number(b.durationMin) > 0 ? `${Math.round(Number(b.durationMin) / 60 * 10) / 10}h` : '',
+        Number.isFinite(Number(b.mcqPct)) ? `${Math.round(Number(b.mcqPct))}% MCQ` : '',
+      ].filter(Boolean).join(' · ');
+      return `
+        <div class="exam-blueprint-banner">
+          <div class="row-between" style="gap:8px;flex-wrap:wrap;margin-bottom:4px">
+            <strong>Exam-Weighted Blueprint Active</strong>
+            <span class="badge good">${esc(metaBits)}</span>
+          </div>
+          ${topList.length ? `<div class="community-course-topics" style="margin:2px 0 0">${topList.map((t) => `<span class="topic-mini-chip">${esc(t.name)} · ${Math.round(Number(t.weightPct) || 0)}%</span>`).join('')}</div>` : ''}
+        </div>
+      `;
+    };
 
     const paint = () => {
       const signedIn = Boolean(window.StudyCommunity?.isSignedIn?.());
@@ -509,17 +610,25 @@ window.StudySets = (() => {
         school: state.school,
         topics,
         sourceText: state.sourceText,
+        blueprint: state.blueprint,
         count: state.count,
         style: state.style,
         language: state.language,
       });
+      const bpPreview = state.examParsed && window.StudyExamPdfParser?.extractCopyrightSafeBlueprint
+        ? window.StudyExamPdfParser.extractCopyrightSafeBlueprint(state.examParsed, {
+            courseCode: state.courseCode,
+            school: state.school,
+            durationMin: state.examDurationMin,
+          })
+        : null;
 
       dlg.innerHTML = `
         <div class="playbook-head">
           <div>
-            <span class="eyebrow">Custom Study Sets · Any School &amp; Course</span>
+            <span class="eyebrow">Custom Study Sets &amp; Local Past Exams · Any School</span>
             <h2 id="ai-set-modal-title" style="margin:2px 0 4px">Study Set Studio</h2>
-            <p class="muted" style="margin:0;font-size:13px">Build practice MCQs, written questions, or quick flashcards with built-in AI or ChatGPT / Claude — and study them right inside Study-OS.</p>
+            <p class="muted" style="margin:0;font-size:13px">Import your own Past Exam PDFs privately in-browser, or build original exam-weighted drills with Gemini 4 Hydrogen or ChatGPT / Claude.</p>
           </div>
           <button type="button" class="ios-done-btn" id="ai-set-done">Done</button>
         </div>
@@ -531,22 +640,114 @@ window.StudySets = (() => {
                 ${state.createdSet.modelLabel ? `<span class="badge">${esc(state.createdSet.modelLabel)}</span>` : ''}
               </div>
               <h3 style="margin:0 0 6px;font-size:17px">${esc(state.createdSet.title)}</h3>
-              <p class="muted" style="margin:0 0 12px;font-size:13px">Saved to <b>My Study Sets</b>${signedIn ? ' and synced to your account' : ''}. Launch in the full Study-OS Runner with hints, worked solutions, math rendering &amp; pace timer.</p>
+              <p class="muted" style="margin:0 0 12px;font-size:13px">Saved to <b>My Study Sets</b>${state.createdSet.isPastExam ? ' (kept strictly local on this device)' : (signedIn ? ' and synced to your account' : '')}. Launch in the full Study-OS Runner with worked solutions, math rendering &amp; pace timer.</p>
               <div class="row-actions" style="flex-wrap:wrap">
-                <button type="button" class="primary-btn" id="ai-set-launch-now">Start Practicing Now →</button>
-                <button type="button" class="ghost-btn" id="ai-set-copy-share">Copy Share Link</button>
+                ${state.createdSet.isPastExam
+                  ? `<button type="button" class="primary-btn" id="ai-set-launch-exam">Start Timed Exam (${state.createdSet.examMinutes || 180}m) →</button>
+                     <button type="button" class="ghost-btn" id="ai-set-launch-now">Practice Mode</button>`
+                  : `<button type="button" class="primary-btn" id="ai-set-launch-now">Start Practicing Now →</button>
+                     <button type="button" class="ghost-btn" id="ai-set-copy-share">Copy Share Link</button>`}
                 <button type="button" class="ghost-btn" id="ai-set-make-another">Create Another</button>
               </div>
             </article>
           ` : `
             <div class="ios-segmented ai-set-tabs" role="tablist" aria-label="Study set creation method">
               <button type="button" role="tab" class="${state.tab === 'gemini' ? 'active' : ''}" data-set-tab="gemini" aria-selected="${state.tab === 'gemini'}">Built-in AI</button>
+              <button type="button" role="tab" class="${state.tab === 'exam_pdf' ? 'active' : ''}" data-set-tab="exam_pdf" aria-selected="${state.tab === 'exam_pdf'}">Past Exam PDF</button>
               <button type="button" role="tab" class="${state.tab === 'byo' ? 'active' : ''}" data-set-tab="byo" aria-selected="${state.tab === 'byo'}">ChatGPT / Claude</button>
               <button type="button" role="tab" class="${state.tab === 'manual' ? 'active' : ''}" data-set-tab="manual" aria-selected="${state.tab === 'manual'}">Quick Cards</button>
             </div>
 
+            ${state.tab === 'exam_pdf' ? `
+              <article class="playbook-card">
+                <div class="exam-pdf-privacy-note">
+                  <strong>Private Local Past-Exam Importer</strong>
+                  <small class="muted">Parses your downloaded exam PDF 100% in your browser (Åndsverkloven § 26 private study). Zero PDF files or verbatim exam questions are ever uploaded.</small>
+                </div>
+                <div class="exam-pdf-drop-grid">
+                  <label class="exam-pdf-dropzone ${state.examFileName ? 'has-file' : ''}">
+                    <span class="exam-pdf-drop-title">${state.examFileName ? esc(state.examFileName) : '1. Choose Past Exam PDF'}</span>
+                    <small class="muted">${state.examParsed ? `${state.examParsed.questions.length} Qs · ${state.examParsed.meta?.totalPages || 0} pages parsed locally` : 'Norwegian or English university exam (.pdf)'}</small>
+                    <input type="file" id="exam-pdf-file" accept=".pdf" hidden>
+                  </label>
+                  <label class="exam-pdf-dropzone ${state.examSolFileName ? 'has-file' : ''} ${!state.examParsed ? 'is-muted' : ''}">
+                    <span class="exam-pdf-drop-title">${state.examSolFileName ? esc(state.examSolFileName) : '2. Solution / Sensorveiledning (optional)'}</span>
+                    <small class="muted">${state.examSolMatched > 0 ? `Paired solutions to ${state.examSolMatched}/${state.examParsed?.questions?.length || 0} Qs` : 'Auto-pairs fasit & MCQ answer keys by question number'}</small>
+                    <input type="file" id="exam-sol-file" accept=".pdf" ${!state.examParsed ? 'disabled' : ''} hidden>
+                  </label>
+                </div>
+                ${state.examStatus ? `<p class="muted" role="status" style="margin:8px 0 0;font-size:12.5px;color:var(--accent)">${esc(state.examStatus)}</p>` : ''}
+
+                <div class="ai-set-grid-2" style="margin-top:10px">
+                  <label class="field-label">Course code
+                    <input type="text" id="exam-pdf-code" maxlength="32" value="${esc(state.courseCode)}" placeholder="e.g. BED-100, MAT1100, TDT4109">
+                  </label>
+                  <label class="field-label">Paper title
+                    <input type="text" id="exam-pdf-title" maxlength="100" value="${esc(state.examPaperTitle)}" placeholder="e.g. BED-100 · Høst 2024 Past Exam">
+                  </label>
+                </div>
+                <div class="ai-set-grid-3" style="margin-top:8px">
+                  <label class="field-label">School
+                    <input type="text" id="exam-pdf-school" maxlength="48" value="${esc(state.school)}" placeholder="e.g. UiA, NTNU, UiO, BI">
+                  </label>
+                  <label class="field-label">Timer (minutes)
+                    <input type="number" id="exam-pdf-dur" min="15" max="720" step="15" value="${esc(String(state.examDurationMin || 180))}">
+                  </label>
+                  <label class="field-label">Simulation mode
+                    <select id="exam-pdf-style">
+                      <option value="guided" ${state.examStyle === 'guided' ? 'selected' : ''}>Guided · Instant Check</option>
+                      <option value="blind" ${state.examStyle === 'blind' ? 'selected' : ''}>Strict Blind · Submit at End</option>
+                    </select>
+                  </label>
+                </div>
+
+                ${state.examParsed && state.examParsed.questions.length ? `
+                  <div class="exam-pdf-preview">
+                    <div class="row-between" style="gap:8px;flex-wrap:wrap;margin-bottom:6px">
+                      <strong style="font-size:13px">Parsed Exam Structure (${state.examParsed.questions.length} questions)</strong>
+                      <div class="row-actions" style="gap:5px;flex-wrap:wrap">
+                        ${state.examParsed.meta?.semester ? `<span class="badge">${esc(state.examParsed.meta.semester)}</span>` : ''}
+                        ${bpPreview ? `<span class="badge good">${bpPreview.mcqPct}% MCQ · ${bpPreview.writtenPct}% Written</span>` : ''}
+                      </div>
+                    </div>
+                    ${bpPreview?.topics?.length ? `
+                      <div class="community-course-topics" style="margin:0 0 8px">
+                        ${bpPreview.topics.slice(0, 6).map((t) => `<span class="topic-mini-chip">${esc(t.name)} · ${t.weightPct}%</span>`).join('')}
+                      </div>
+                    ` : ''}
+                    <div class="exam-pdf-preview-list">
+                      ${state.examParsed.questions.map((q) => `
+                        <div class="exam-pdf-preview-row">
+                          <span class="exam-pdf-q-title">${esc(q.title)}</span>
+                          <span class="exam-pdf-q-meta">${esc(q.topic)} · ${q.kind === 'mcq' ? `MCQ (${q.options?.length || 0})` : 'Written'} · ~${q.estMin || 15}m${q.weightPct ? ` (${q.weightPct}%)` : ''}</span>
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>
+
+                  <label class="contrib-optin-row" style="margin-top:10px">
+                    <input type="checkbox" id="exam-pdf-share-bp" ${state.examShareBlueprint ? 'checked' : ''} ${!signedIn ? 'disabled' : ''}>
+                    <span>
+                      <strong>Share anonymous Exam Blueprint to help classmates${!signedIn ? ' (sign in to contribute)' : ''}</strong>
+                      <small class="muted">Caches ONLY structural stats (duration, MCQ/written %, topic weights) in Study-OS so future students syncing ${esc(state.courseCode || 'this course')} get 1-click Exam-Weighted Drills. Zero PDFs or question text ever leave your browser.</small>
+                    </span>
+                  </label>
+                ` : ''}
+
+                <div class="row-actions" style="margin-top:12px;flex-wrap:wrap;align-items:center">
+                  <button type="button" class="primary-btn" id="exam-pdf-launch-btn" ${state.examBusy || !state.examParsed?.questions?.length ? 'disabled' : ''}>
+                    ${state.examBusy ? 'Parsing PDF locally…' : `Start Timed Exam (${state.examDurationMin || 180}m) →`}
+                  </button>
+                  <button type="button" class="ghost-btn" id="exam-pdf-save-btn" ${state.examBusy || !state.examParsed?.questions?.length ? 'disabled' : ''}>
+                    Save Local Playlist
+                  </button>
+                </div>
+              </article>
+            ` : ''}
+
             ${state.tab === 'gemini' ? `
               <article class="playbook-card">
+                ${renderBlueprintBannerHtml()}
                 ${!signedIn && canUseBuiltIn ? `
                   <div class="ai-set-auth-note">
                     <div>
@@ -621,6 +822,7 @@ window.StudySets = (() => {
 
             ${state.tab === 'byo' ? `
               <article class="playbook-card">
+                ${renderBlueprintBannerHtml()}
                 <p class="muted" style="margin:0 0 10px;font-size:13px">Use <b>ChatGPT, Claude, Gemini</b>, or any local LLM with zero limits or sign-in. Fill your topic below, copy the ready-made prompt, and paste the JSON response back here.</p>
                 <div class="ai-set-grid-2">
                   <label class="field-label">Course code <small class="muted">(optional)</small>
@@ -692,6 +894,11 @@ window.StudySets = (() => {
       dlg.querySelector('#ai-set-done')?.addEventListener('click', () => dlg.close());
 
       if (state.createdSet) {
+        dlg.querySelector('#ai-set-launch-exam')?.addEventListener('click', () => {
+          const target = state.createdSet;
+          dlg.close();
+          launchSet(target, { mode: 'exam', examStyle: state.examStyle, examMinutes: target.examMinutes || state.examDurationMin || 180 });
+        });
         dlg.querySelector('#ai-set-launch-now')?.addEventListener('click', () => {
           const target = state.createdSet;
           dlg.close();
@@ -721,6 +928,161 @@ window.StudySets = (() => {
           paint();
         };
       });
+
+      // Layer 2: Past Exam PDF tab bindings
+      dlg.querySelector('#exam-pdf-code')?.addEventListener('input', (e) => { state.courseCode = e.target.value; });
+      dlg.querySelector('#exam-pdf-title')?.addEventListener('input', (e) => { state.examPaperTitle = e.target.value; });
+      dlg.querySelector('#exam-pdf-school')?.addEventListener('input', (e) => { state.school = e.target.value; });
+      dlg.querySelector('#exam-pdf-dur')?.addEventListener('change', (e) => {
+        const mins = Math.max(15, Math.min(720, Math.round(Number(e.target.value) || 180)));
+        state.examDurationMin = mins;
+        const launchBtn = dlg.querySelector('#exam-pdf-launch-btn');
+        if (launchBtn && !state.examBusy) launchBtn.textContent = `Start Timed Exam (${mins}m) →`;
+      });
+      dlg.querySelector('#exam-pdf-style')?.addEventListener('change', (e) => {
+        state.examStyle = e.target.value === 'blind' ? 'blind' : 'guided';
+      });
+      dlg.querySelector('#exam-pdf-share-bp')?.addEventListener('change', (e) => {
+        state.examShareBlueprint = Boolean(e.target.checked);
+      });
+
+      dlg.querySelector('#exam-pdf-file')?.addEventListener('change', async (ev) => {
+        const file = ev.target.files?.[0];
+        if (!file) return;
+        state.examBusy = true;
+        state.examFileName = file.name;
+        state.examSolFileName = '';
+        state.examSolMatched = 0;
+        state.examStatus = `Parsing "${file.name}" privately on your device…`;
+        paint();
+        try {
+          if (!window.StudyPdf?.extractFilePages) throw new Error('PDF reader is still loading — try again in a second.');
+          if (!window.StudyExamPdfParser?.parseExamPdfPages) throw new Error('Exam PDF parser is still loading — refresh and try again.');
+          const extracted = await window.StudyPdf.extractFilePages(file, 30);
+          if (!extracted.pages.length) {
+            throw new Error('No selectable text found in this PDF (it may be a scanned image).');
+          }
+          const parsed = window.StudyExamPdfParser.parseExamPdfPages(extracted.pages, {
+            fileName: file.name,
+            courseCode: state.courseCode,
+            courseTitle: state.courseTitle,
+            school: state.school,
+            topics: getTopicsArr(),
+          });
+          if (!parsed.questions.length) {
+            throw new Error(parsed.warnings?.[0] || 'Could not detect questions in this PDF.');
+          }
+          state.examParsed = parsed;
+          if (!state.courseCode && parsed.meta?.courseCode) state.courseCode = parsed.meta.courseCode;
+          if (parsed.meta?.durationMin) state.examDurationMin = parsed.meta.durationMin;
+          const cleanBase = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+          state.examPaperTitle = [
+            state.courseCode || parsed.meta?.courseCode,
+            parsed.meta?.semester ? `${parsed.meta.semester} Past Exam` : cleanBase,
+          ].filter(Boolean).join(' · ').slice(0, 100);
+          state.examStatus = parsed.warnings?.length
+            ? parsed.warnings[0]
+            : `Parsed ${parsed.questions.length} question${parsed.questions.length === 1 ? '' : 's'} from ${extracted.pagesRead}/${extracted.totalPages} pages locally.`;
+        } catch (err) {
+          state.examParsed = null;
+          state.examStatus = err?.message || 'Could not parse this PDF.';
+        } finally {
+          state.examBusy = false;
+          paint();
+        }
+      });
+
+      dlg.querySelector('#exam-sol-file')?.addEventListener('change', async (ev) => {
+        const file = ev.target.files?.[0];
+        if (!file || !state.examParsed) return;
+        state.examBusy = true;
+        state.examSolFileName = file.name;
+        state.examStatus = `Pairing solution key "${file.name}" locally…`;
+        paint();
+        try {
+          if (!window.StudyPdf?.extractFilePages || !window.StudyExamPdfParser?.pairSolutionPdfPages) {
+            throw new Error('PDF parser is still loading — try again.');
+          }
+          const extracted = await window.StudyPdf.extractFilePages(file, 30);
+          const paired = window.StudyExamPdfParser.pairSolutionPdfPages(state.examParsed.questions, extracted.pages);
+          state.examParsed = { ...state.examParsed, questions: paired.questions };
+          state.examSolMatched = paired.matchedCount;
+          state.examStatus = paired.matchedCount > 0
+            ? `Paired worked solutions to ${paired.matchedCount}/${paired.questions.length} questions (kept 100% local).`
+            : 'Read solution PDF, but could not match question numbers automatically.';
+        } catch (err) {
+          state.examStatus = err?.message || 'Could not parse solution PDF.';
+        } finally {
+          state.examBusy = false;
+          paint();
+        }
+      });
+
+      const finalizeExamPdf = (launchMode) => {
+        if (!state.examParsed?.questions?.length) return;
+        try {
+          const title = String(state.examPaperTitle || `${state.courseCode || 'Past Exam'} Local Paper`).trim().slice(0, 100);
+          const mins = Math.max(15, Math.min(720, Math.round(Number(state.examDurationMin) || 180)));
+          const saved = save({
+            title,
+            courseCode: state.courseCode.trim(),
+            courseTitle: state.courseTitle.trim() || title,
+            school: state.school.trim(),
+            modelLabel: 'Local Past Exam PDF',
+            isPastExam: true,
+            examMinutes: mins,
+            semester: state.examParsed.meta?.semester || '',
+            examFormat: state.examParsed.meta?.examFormat || '',
+            questions: state.examParsed.questions,
+          }, { sync: false });
+
+          // Layer 3: Optional copyright-safe anonymous Exam Blueprint submission
+          if (
+            state.examShareBlueprint
+            && window.StudyCommunity?.isSignedIn?.()
+            && window.StudyCommunity?.submitExamBlueprint
+            && window.StudyExamPdfParser?.extractCopyrightSafeBlueprint
+            && state.courseCode.trim()
+          ) {
+            const blueprint = window.StudyExamPdfParser.extractCopyrightSafeBlueprint(state.examParsed, {
+              courseCode: state.courseCode.trim(),
+              school: state.school.trim() || window.StudyCommunity.getCurrentProfile?.()?.school || '',
+              durationMin: mins,
+            });
+            if (blueprint) {
+              window.StudyCommunity.submitExamBlueprint({
+                school: blueprint.school || state.school.trim() || 'Other',
+                code: state.courseCode.trim(),
+                title: state.courseTitle.trim() || state.courseCode.trim(),
+                blueprint,
+              }).then((res) => {
+                if (res?.ok) {
+                  toast(`Anonymous Exam Blueprint updated for ${state.courseCode.trim()}!`);
+                }
+              }).catch(() => {});
+            }
+          }
+
+          render();
+          window.StudyApp?.renderHome?.();
+          if (launchMode === 'exam') {
+            dlg.close();
+            launchSet(saved, { mode: 'exam', examStyle: state.examStyle, examMinutes: mins });
+            toast(`Started timed local exam: ${saved.title} (${mins}m)`);
+          } else {
+            state.createdSet = saved;
+            state.statusMsg = '';
+            paint();
+            toast(`Saved local Past Exam "${saved.title}" (${saved.questions.length} Qs)`);
+          }
+        } catch (err) {
+          state.examStatus = err?.message || 'Could not save parsed exam.';
+          paint();
+        }
+      };
+
+      dlg.querySelector('#exam-pdf-launch-btn')?.addEventListener('click', () => finalizeExamPdf('exam'));
+      dlg.querySelector('#exam-pdf-save-btn')?.addEventListener('click', () => finalizeExamPdf('save'));
 
       dlg.querySelector('#ai-set-signin')?.addEventListener('click', async () => {
         dlg.close();
@@ -778,12 +1140,14 @@ window.StudySets = (() => {
         state.statusMsg = 'Asking Gemini 4 Hydrogen to build your exam set…';
         paint();
         try {
+          const bpContext = formatBlueprintContext(state.blueprint);
+          const mergedSource = [bpContext, state.sourceText.trim()].filter(Boolean).join('\n\n').slice(0, 16000);
           const res = await window.StudyCommunity.generateAiSet({
             courseCode: state.courseCode.trim(),
             courseTitle: state.courseTitle.trim(),
             school: state.school,
             topics: topicsArr,
-            sourceText: state.sourceText.trim(),
+            sourceText: mergedSource,
             count: state.count,
             style: state.style,
             language: state.language,
@@ -979,6 +1343,7 @@ window.StudySets = (() => {
         </div>
         <div class="row-actions" style="flex-wrap:wrap;gap:6px">
           <button type="button" class="primary-btn" id="btn-open-set-studio">+ New Study Set</button>
+          <button type="button" class="ghost-btn" id="btn-open-set-exam-pdf">Import Exam PDF</button>
           <button type="button" class="ghost-btn" id="btn-open-set-byo">Import JSON</button>
         </div>
       </div>
@@ -1045,9 +1410,15 @@ window.StudySets = (() => {
                   ${topics.length ? `<div class="community-course-topics" style="margin:6px 0 8px">${topics.map((t) => `<span class="topic-mini-chip">${esc(t)}</span>`).join('')}</div>` : ''}
                 </div>
                 <div class="row-actions" style="flex-wrap:wrap;gap:6px;margin-top:8px">
-                  <button type="button" class="primary-btn" style="padding:6px 12px;font-size:13px" data-launch-study-set="${esc(set.id)}">Practice →</button>
-                  <button type="button" class="ghost-btn" style="padding:6px 10px;font-size:12.5px" data-share-link-set="${esc(set.id)}" title="Copy a direct link to send to classmates">Share Link</button>
-                  ${canShareCommunity ? `<button type="button" class="ghost-btn" style="padding:6px 10px;font-size:12.5px" data-share-community-set="${esc(set.id)}">Community</button>` : ''}
+                  ${set.isPastExam ? `
+                    <button type="button" class="primary-btn" style="padding:6px 12px;font-size:13px" data-launch-exam-set="${esc(set.id)}">Timed Exam (${set.examMinutes || 180}m) →</button>
+                    <button type="button" class="ghost-btn" style="padding:6px 10px;font-size:12.5px" data-launch-study-set="${esc(set.id)}">Practice</button>
+                    <span class="course-school-pill" title="Kept strictly local in your browser under Åndsverkloven § 26">Local private</span>
+                  ` : `
+                    <button type="button" class="primary-btn" style="padding:6px 12px;font-size:13px" data-launch-study-set="${esc(set.id)}">Practice →</button>
+                    <button type="button" class="ghost-btn" style="padding:6px 10px;font-size:12.5px" data-share-link-set="${esc(set.id)}" title="Copy a direct link to send to classmates">Share Link</button>
+                    ${canShareCommunity ? `<button type="button" class="ghost-btn" style="padding:6px 10px;font-size:12.5px" data-share-community-set="${esc(set.id)}">Community</button>` : ''}
+                  `}
                   <button type="button" class="ghost-btn" style="padding:6px 10px;font-size:12.5px" data-remove-study-set="${esc(set.id)}" aria-label="Remove ${esc(set.title)}">Remove</button>
                 </div>
               </article>
@@ -1062,6 +1433,7 @@ window.StudySets = (() => {
     `;
 
     root.querySelector('#btn-open-set-studio')?.addEventListener('click', () => openGenerator({ tab: 'gemini' }));
+    root.querySelector('#btn-open-set-exam-pdf')?.addEventListener('click', () => openGenerator({ tab: 'exam_pdf' }));
     root.querySelector('#btn-open-set-byo')?.addEventListener('click', () => openGenerator({ tab: 'byo' }));
 
     root.querySelector('#study-set-draft-dismiss')?.addEventListener('click', () => {
@@ -1089,6 +1461,12 @@ window.StudySets = (() => {
       btn.onclick = () => {
         const target = sets.find((s) => s.id === btn.dataset.launchStudySet);
         if (target) launchSet(target);
+      };
+    });
+    root.querySelectorAll('[data-launch-exam-set]').forEach((btn) => {
+      btn.onclick = () => {
+        const target = sets.find((s) => s.id === btn.dataset.launchExamSet);
+        if (target) launchSet(target, { mode: 'exam', examStyle: 'guided', examMinutes: target.examMinutes || 180 });
       };
     });
 
@@ -1147,13 +1525,19 @@ window.StudySets = (() => {
     await activateDraft();
   });
 
+  function openExamPdfImporter(prefill = {}) {
+    return openGenerator({ ...prefill, tab: 'exam_pdf' });
+  }
+
   return {
     list,
     normalizeSet,
     save,
     remove,
+    toRunnerConfig,
     launchSet,
     openGenerator,
+    openExamPdfImporter,
     encodeShareLink,
     getSetsForCourse,
     exportForSync,
