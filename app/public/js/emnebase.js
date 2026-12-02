@@ -3471,6 +3471,7 @@
             ` : ''}
             <div class="eb-detail-cta-bar">
               ${primaryPracticeCta}
+              <a class="ghost-btn" href="./?import_exam=1&amp;course_code=${encodeURIComponent(course.code || '')}&amp;school=${encodeURIComponent(course.school || '')}&amp;course_title=${encodeURIComponent(String(course.name || '').slice(0, 90))}" title="Åpne egen nedlastet eksamens-PDF i privat tidsstyrt prøveeksamen (Åndsverkloven § 26)">Øv på eksamens-PDF →</a>
               <button type="button" class="ghost-btn" data-jump-tab="live">${saved.grade ? 'Endre min karakter' : 'Logg din karakter anonymt →'}</button>
             </div>
           </section>

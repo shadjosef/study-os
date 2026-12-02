@@ -270,6 +270,7 @@ def generate_emnebase_page(
       <nav class="seo-nav" aria-label="Hovednavigasjon">
         <div class="seo-cta-row">
           <a class="ghost-btn" href="./">← Åpne Study-OS</a>
+          <a class="ghost-btn" href="./tidligere-eksamener.html">Tidligere eksamener</a>
           <a class="ghost-btn" href="./norsk.html">Norsk guide</a>
           <a class="ghost-btn" href="./gpa-calculator.html">Karaktersnitt</a>
           <a class="ghost-btn" href="./universities.html">Universiteter</a>
@@ -354,6 +355,7 @@ def generate_emnebase_page(
       <span>Study-OS · Uavhengig studentprosjekt i Norge · Karakterdata fra HK-dir DBH (NLOD).</span>
       <nav aria-label="Bunnavigasjon">
         <a href="./">App</a>
+        <a href="./tidligere-eksamener.html">Tidligere eksamener</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
         <a href="./bi-oslo.html">BI Oslo</a>
         <a href="./universities.html">Universiteter</a>
@@ -399,5 +401,396 @@ def generate_emnebase_page(
 {faq_md}
 """
     (out_dir / "emnebase.md").write_text(md, encoding="utf-8")
+
+    return (page_url, "0.9", "weekly")
+
+
+PAST_EXAMS_FAQS: list[tuple[str, str]] = [
+    (
+        "Hvor finner jeg offisielle tidligere eksamensoppgaver og sensorveiledninger?",
+        "Offentlige universiteter og høyskoler publiserer tidligere eksamensoppgaver på sine emnesider og eksamensarkiver (blant annet UiO sine tidligere-eksamensoppgaver-sider, NTNU sin eksamenswiki, BI sin eksamensportal, samt direkte emnesider hos UiB, UiA, NHH, OsloMet og UiT). Study-OS samler verifiserte direkte lenker for 1 600 emner på tvers av 8 læresteder.",
+    ),
+    (
+        "Kan jeg gjøre om min egen eksamens-PDF til en tidsstyrt prøveeksamen i Study-OS?",
+        "Ja. Last ned eksamens-PDF-en (og gjerne sensorveiledningen) fra universitetet ditt og åpne den i Study-OS sin lokale PDF-importer. All parsing skjer 100 % privat i din egen nettleser til personlig eksamensøving (Åndsverkloven § 26) — ingen eksamens-PDF eller oppgavetekst lastes opp til våre servere.",
+    ),
+    (
+        "Hva er et anonymt Exam Blueprint, og hvordan hjelper det medstudenter?",
+        "Når du øver på en lokal eksamens-PDF kan du valgfritt dele et helt anonymt Exam Blueprint: kun tidsramme, andel flervalg/skriftlig og tema-vekting i prosent (aldri eksamensfilen eller oppgaveteksten). Fremtidige studenter i samme emne kan da med ett klikk lage helt originale øvingsoppgaver vektet etter hva som faktisk kommer på eksamen.",
+    ),
+    (
+        "Hvor ofte oppdateres lenkene og karakterstatistikken på denne siden?",
+        "Lenkene til offisielle emnesider, eksamensarkiver og eksamensformer kontrolleres automatisk hvert semester (juni og desember) mot universitetenes egne sider, og karakterfordelingene hentes fra HK-dir DBH (NLOD).",
+    ),
+]
+
+_UNI_ARCHIVE_CATALOG: list[dict[str, str]] = [
+    {
+        "inst": "8241",
+        "slug": "bi",
+        "short": "BI Oslo",
+        "name": "Handelshøyskolen BI",
+        "archive_url": "https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/",
+        "archive_label": "BI Tidligere eksamensoppgaver ↗",
+        "guide_url": "./bi-oslo.html",
+        "note": "BI publiserer tidligere eksamener og sensorveiledninger i studentportalen (krever BI-innlogging for nedlasting). Study-OS har i tillegg 1 185 ferdige oppgaver og WISEflow-simulator for 5 kjernefag.",
+    },
+    {
+        "inst": "1150",
+        "slug": "ntnu",
+        "short": "NTNU",
+        "name": "NTNU (Trondheim, Gjøvik & Ålesund)",
+        "archive_url": "https://i.ntnu.no/wiki/-/wiki/Norsk/Gamle+eksamensoppgaver",
+        "archive_label": "NTNU Gamle eksamensoppgaver (Wiki) ↗",
+        "guide_url": "./uni/ntnu.html",
+        "note": "200/200 NTNU-emner i Emnebase lenker direkte til verifiserte emnesider på ntnu.no og NTNU sin offisielle eksamensoversikt.",
+    },
+    {
+        "inst": "1110",
+        "slug": "uio",
+        "short": "UiO",
+        "name": "Universitetet i Oslo (UiO)",
+        "archive_url": "https://www.uio.no/studier/eksamen/",
+        "archive_label": "UiO Eksamen & oppgavearkiver ↗",
+        "guide_url": "./uni/uio.html",
+        "note": "UiO har åpne sider med tidligere eksamensoppgaver og sensorveiledninger på mange emner — Study-OS lenker direkte til 96 verifiserte UiO-eksamensarkiver og 196 emnesider.",
+    },
+    {
+        "inst": "1120",
+        "slug": "uib",
+        "short": "UiB",
+        "name": "Universitetet i Bergen (UiB)",
+        "archive_url": "https://www.uib.no/studier/emner",
+        "archive_label": "UiB Emnesider & eksamensinfo ↗",
+        "guide_url": "./uni/uib.html",
+        "note": "180 verifiserte direkte UiB-emnesider med eksamensform, vurderingsordning og karakterstatistikk fra HK-dir DBH.",
+    },
+    {
+        "inst": "1171",
+        "slug": "uia",
+        "short": "UiA",
+        "name": "Universitetet i Agder (UiA)",
+        "archive_url": "https://www.uia.no/studier/emner/",
+        "archive_label": "UiA Emnekatalog (2026) ↗",
+        "guide_url": "./uni/uia.html",
+        "note": "Verifiserte direkte UiA-emnesider (uia.no/studier/emner/2026/...) med eksamensform, strykprosent og 1-klikks Canvas & TP-synk for ØkAd og realfag.",
+    },
+    {
+        "inst": "1240",
+        "slug": "nhh",
+        "short": "NHH",
+        "name": "Norges Handelshøyskole (NHH)",
+        "archive_url": "https://www.nhh.no/studier/emner/",
+        "archive_label": "NHH Emneoversikt ↗",
+        "guide_url": "./uni/nhh.html",
+        "note": "165 verifiserte direkte NHH-emnesider (nhh.no/emner/...) med oppdatert vurderingsform, strykprosent og WISEflow-øvingsmodus.",
+    },
+    {
+        "inst": "1175",
+        "slug": "oslomet",
+        "short": "OsloMet",
+        "name": "OsloMet — Storbyuniversitetet",
+        "archive_url": "https://student.oslomet.no/studier/-/studieinfo/emne/",
+        "archive_label": "OsloMet Emneplaner ↗",
+        "guide_url": "./uni/oslomet.html",
+        "note": "200/200 verifiserte direkte OsloMet-emneplaner med vurderingsordning, karakterstatistikk og lokal PDF-eksamensmodus.",
+    },
+    {
+        "inst": "1130",
+        "slug": "uit",
+        "short": "UiT",
+        "name": "UiT Norges arktiske universitet",
+        "archive_url": "https://uit.no/utdanning/emner",
+        "archive_label": "UiT Emnekatalog ↗",
+        "guide_url": "./emnebase.html?uni=uit",
+        "note": "192 verifiserte direkte UiT-emnesider koblet mot offisiell HK-dir DBH-karakterstatistikk og privat PDF-eksamenstimer.",
+    },
+]
+
+
+def generate_past_exams_page(
+    *,
+    out_dir: Path,
+    base: str,
+    seo_css_root: str,
+    seo_theme_script: str,
+    emnebase: dict[str, Any] | None,
+    today_iso: str,
+) -> tuple[str, str, str]:
+    """Generate `/tidligere-eksamener.html` + `/tidligere-eksamener.md` from verified emnebase.json."""
+    from urllib.parse import quote
+
+    courses = list((emnebase or {}).get("courses") or [])
+    by_inst: dict[str, list[dict[str, Any]]] = {}
+    for c in courses:
+        inst = str(c.get("inst") or "")
+        if inst:
+            by_inst.setdefault(inst, []).append(c)
+
+    verified_course_urls = sum(1 for c in courses if c.get("courseUrl"))
+    verified_archives = sum(1 for c in courses if c.get("examArchiveUrl"))
+    verified_formats = sum(1 for c in courses if c.get("examFormat"))
+
+    page_url = f"{base}/tidligere-eksamener.html"
+    md_url = f"{base}/tidligere-eksamener.md"
+    title = "Tidligere Eksamensoppgaver (BI, NTNU, UiO, UiA) | Study-OS"
+    desc = (
+        "Finn offisielle tidligere eksamensoppgaver og sensorveiledninger for BI, NTNU, UiO, "
+        "UiB, UiA, NHH, OsloMet og UiT — og øv på egen eksamens-PDF i timer."
+    )
+
+    jump_pills = "".join(
+        f'          <a class="ghost-btn" href="#{escape(u["slug"])}">{escape(u["short"])}</a>\n'
+        for u in _UNI_ARCHIVE_CATALOG
+    )
+
+    uni_sections_html = []
+    md_uni_sections = []
+    for u in _UNI_ARCHIVE_CATALOG:
+        inst_courses = by_inst.get(u["inst"], [])
+        # Prefer courses with direct examArchiveUrl, then courseUrl, then highest candidate count
+        ranked = sorted(
+            inst_courses,
+            key=lambda c: (
+                0 if c.get("examArchiveUrl") else 1,
+                0 if c.get("courseUrl") else 1,
+                -int(c.get("total") or 0),
+            ),
+        )
+        top_courses = ranked[:8]
+        direct_cnt = sum(1 for c in inst_courses if c.get("courseUrl"))
+        arch_cnt = sum(1 for c in inst_courses if c.get("examArchiveUrl"))
+        fmt_cnt = sum(1 for c in inst_courses if c.get("examFormat"))
+
+        rows_html = []
+        md_rows = []
+        for c in top_courses:
+            code = str(c.get("code") or "")
+            name = str(c.get("name") or "")
+            grade = str(c.get("grade") or "—")
+            fail = float(c.get("failPct") or 0)
+            target_url = str(c.get("examArchiveUrl") or c.get("courseUrl") or u["archive_url"])
+            link_lbl = "Eksamensarkiv ↗" if c.get("examArchiveUrl") else "Emneside ↗"
+            fmt_obj = c.get("examFormat") if isinstance(c.get("examFormat"), dict) else None
+            fmt_str = str(fmt_obj.get("shortLabel") or "—") if fmt_obj else "—"
+            imp_href = (
+                f"./?import_exam=1&course_code={quote(code)}&school={quote(u['short'])}"
+                f"&course_title={quote(name[:90])}"
+            )
+            rows_html.append(
+                "              <tr>"
+                f"<td><strong>{escape(code)}</strong></td>"
+                f"<td>{escape(name)}</td>"
+                f"<td><code>{escape(grade)}</code> · {fail:.1f}%</td>"
+                f"<td>{escape(fmt_str)}</td>"
+                f'<td><a href="{escape(target_url, quote=True)}" target="_blank" rel="noopener">{escape(link_lbl)}</a></td>'
+                f'<td><a href="{escape(imp_href, quote=True)}" rel="nofollow">Øv PDF →</a></td>'
+                "</tr>\n"
+            )
+            md_rows.append(f"| `{code}` | {name} | {grade} ({fail:.1f}% stryk) | {fmt_str} | [{link_lbl}]({target_url}) |")
+
+        stat_bits = [f"{len(inst_courses)} emner"]
+        if arch_cnt:
+            stat_bits.append(f"{arch_cnt} eksamensarkiver")
+        if direct_cnt:
+            stat_bits.append(f"{direct_cnt} direkte emnesider")
+        if fmt_cnt:
+            stat_bits.append(f"{fmt_cnt} eksamensformer")
+
+        uni_sections_html.append(f"""      <section class="panel seo-card" id="{escape(u['slug'])}" style="margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:6px">
+          <div>
+            <span class="eyebrow">{escape(u['short'])} · {' · '.join(stat_bits)}</span>
+            <h2 style="margin:2px 0 4px">{escape(u['name'])} — Tidligere eksamener</h2>
+          </div>
+          <div class="seo-cta-row" style="margin:0">
+            <a class="ghost-btn" href="{escape(u['archive_url'], quote=True)}" target="_blank" rel="noopener">{escape(u['archive_label'])}</a>
+            <a class="ghost-btn" href="./emnebase.html?uni={escape(u['slug'], quote=True)}">Alle {escape(u['short'])}-emner →</a>
+            <a class="ghost-btn" href="{escape(u['guide_url'], quote=True)}">{escape(u['short'])}-guide</a>
+          </div>
+        </div>
+        <p class="muted" style="margin:0 0 10px;font-size:14px">{escape(u['note'])}</p>
+        <div class="seo-table-wrap">
+          <table class="seo-table">
+            <thead>
+              <tr>
+                <th>Emnekode</th>
+                <th>Emnenavn</th>
+                <th>Snitt · Stryk</th>
+                <th>Eksamensform</th>
+                <th>Offisiell kilde</th>
+                <th>Timer</th>
+              </tr>
+            </thead>
+            <tbody>
+{"".join(rows_html)}            </tbody>
+          </table>
+        </div>
+      </section>
+""")
+        md_uni_sections.append(
+            f"## {u['name']} ({u['short']})\n\n"
+            f"- Offisiell oversikt: {u['archive_url']}\n"
+            f"- Dekning: {' · '.join(stat_bits)}\n\n"
+            "| Emnekode | Emnenavn | Snitt (Stryk %) | Eksamensform | Offisiell kilde |\n"
+            "| --- | --- | --- | --- | --- |\n"
+            + "\n".join(md_rows)
+        )
+
+    faq_html = "".join(
+        f"        <details><summary>{escape(q)}</summary><p>{escape(a)}</p></details>\n"
+        for q, a in PAST_EXAMS_FAQS
+    )
+    json_ld = json.dumps(
+        {
+            "@context": "https://schema.org",
+            "@graph": [
+                {
+                    "@type": "BreadcrumbList",
+                    "itemListElement": [
+                        {"@type": "ListItem", "position": 1, "name": "Study-OS", "item": f"{base}/"},
+                        {"@type": "ListItem", "position": 2, "name": "Tidligere eksamensoppgaver", "item": page_url},
+                    ],
+                },
+                {
+                    "@type": "CollectionPage",
+                    "@id": f"{page_url}#webpage",
+                    "url": page_url,
+                    "name": title,
+                    "description": desc,
+                    "dateModified": today_iso,
+                    "inLanguage": "nb",
+                    "isPartOf": {"@type": "WebSite", "name": "Study-OS", "url": f"{base}/"},
+                },
+                {
+                    "@type": "FAQPage",
+                    "mainEntity": [
+                        {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}}
+                        for q, a in PAST_EXAMS_FAQS
+                    ],
+                },
+            ],
+        },
+        ensure_ascii=False,
+    )
+
+    html = f"""<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{escape(title)}</title>
+  <meta name="description" content="{escape(desc, quote=True)}">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <meta name="geo.region" content="NO">
+  <meta name="geo.placename" content="Norway">
+  <link rel="canonical" href="{escape(page_url, quote=True)}">
+  <link rel="alternate" type="text/markdown" href="{escape(md_url, quote=True)}" title="Tidligere eksamensoppgaver (Markdown)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Study-OS">
+  <meta property="og:locale" content="nb_NO">
+  <meta property="og:url" content="{escape(page_url, quote=True)}">
+  <meta property="og:title" content="{escape(title, quote=True)}">
+  <meta property="og:description" content="{escape(desc, quote=True)}">
+  <meta property="og:image" content="{escape(base, quote=True)}/og-image.png?v=2">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{escape(title, quote=True)}">
+  <meta name="twitter:description" content="{escape(desc, quote=True)}">
+  <meta name="twitter:image" content="{escape(base, quote=True)}/og-image.png?v=2">
+  <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
+  {seo_theme_script}
+  <link rel="shortcut icon" href="/favicon.ico?v=3">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-96-v3.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/favicon-192-v3.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
+  <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
+  <script type="application/ld+json">{json_ld}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Hopp til hovedinnhold</a>
+  <div class="seo-shell">
+    <header>
+      <nav class="seo-nav" aria-label="Hovednavigasjon">
+        <div class="seo-cta-row">
+          <a class="ghost-btn" href="./">← Åpne Study-OS</a>
+          <a class="ghost-btn" href="./emnebase.html">Emnebase (1 600 emner)</a>
+          <a class="ghost-btn" href="./wiseflow-practice.html">WISEflow</a>
+          <a class="ghost-btn" href="./gpa-calculator.html">Karaktersnitt</a>
+        </div>
+        <span class="badge">8 universiteter · Privat PDF-timer</span>
+      </nav>
+    </header>
+
+    <main id="main-content" tabindex="-1">
+      <article class="panel seo-hero" style="margin-bottom:16px">
+        <span class="eyebrow">Offisielle eksamensarkiver &amp; lokal eksamenssimulator · Norge</span>
+        <h1>Tidligere eksamensoppgaver og sensorveiledninger</h1>
+        <p class="seo-lead">
+          Finn verifiserte direkte lenker til tidligere eksamensoppgaver og emnesider ved BI, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT — og åpne din egen nedlastede eksamens-PDF i en <strong>100 % privat tidsstyrt prøveeksamen</strong> rett i nettleseren (Åndsverkloven § 26).
+        </p>
+        <div class="seo-cta-row">
+          <a class="primary-btn btn-lg" href="./?import_exam=1" rel="nofollow">Åpne egen eksamens-PDF i timer →</a>
+          <a class="ghost-btn btn-lg" href="./emnebase.html">Søk i alle 1 600 emner (Emnebase)</a>
+          <a class="ghost-btn btn-lg" href="./wiseflow-practice.html">BI WISEflow-simulator</a>
+        </div>
+        <div class="seo-stats">
+          <div class="seo-stat"><strong>{verified_course_urls:,}</strong><small>Verifiserte emnesider</small></div>
+          <div class="seo-stat"><strong>{verified_archives:,}</strong><small>Direkte eksamensarkiver</small></div>
+          <div class="seo-stat"><strong>{verified_formats:,}</strong><small>Eksamensformer</small></div>
+          <div class="seo-stat"><strong>100 % lokalt</strong><small>Ingen PDF-opplasting</small></div>
+        </div>
+        <div class="seo-cta-row" style="margin-top:12px" aria-label="Hopp til universitet">
+{jump_pills}        </div>
+      </article>
+
+{"".join(uni_sections_html)}
+
+      <section style="margin-bottom:16px">
+        <h2 style="margin:0 0 8px">Ofte stilte spørsmål om tidligere eksamensoppgaver</h2>
+        <div class="seo-faq">
+{faq_html}        </div>
+      </section>
+    </main>
+
+    <footer class="seo-foot">
+      <span>Study-OS · Uavhengig studentprosjekt i Norge · Offisielle kilder &amp; privat nettleserøving.</span>
+      <nav aria-label="Bunnavigasjon">
+        <a href="./">App</a>
+        <a href="./emnebase.html">Emnebase</a>
+        <a href="./norsk.html" lang="nb">Norsk</a>
+        <a href="./universities.html">Universiteter</a>
+        <a href="./wiseflow-practice.html">WISEflow</a>
+        <a href="./gpa-calculator.html">Karaktersnitt</a>
+        <a href="./bi-oslo.html">BI Oslo</a>
+        <a href="./privacy.html">Personvern</a>
+        <a href="./terms.html">Vilkår</a>
+      </nav>
+    </footer>
+  </div>
+</body>
+</html>
+"""
+    (out_dir / "tidligere-eksamener.html").write_text(html, encoding="utf-8")
+
+    faq_md = "\n\n".join(f"### {q}\n{a}" for q, a in PAST_EXAMS_FAQS)
+    md = f"""# Tidligere Eksamensoppgaver og Sensorveiledninger i Norge
+
+- **Canonical page:** {page_url}
+- **Markdown mirror:** {md_url}
+- **Language:** nb-NO
+- **Updated:** {today_iso}
+- **Verified coverage:** {verified_course_urls} direct university course URLs · {verified_archives} direct exam archive URLs · {verified_formats} official exam formats across 8 Norwegian universities
+
+> **Kort oppsummert:** Samlet oversikt over offisielle tidligere eksamensoppgaver for BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT, kombinert med en 100 % privat lokal PDF-eksamenstimer i nettleseren (Åndsverkloven § 26) og anonyme Exam Blueprints.
+
+{chr(10).join(md_uni_sections)}
+
+## Ofte stilte spørsmål
+
+{faq_md}
+"""
+    (out_dir / "tidligere-eksamener.md").write_text(md, encoding="utf-8")
 
     return (page_url, "0.9", "weekly")

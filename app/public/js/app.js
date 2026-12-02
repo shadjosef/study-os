@@ -16257,6 +16257,14 @@ window.StudyApp = (() => {
     const qDiffRaw = (params.get('diff') || '').trim().toLowerCase();
     const autoStart = params.get('autostart') === '1';
     const connectExtension = isStaticWeb && params.get('connect_extension') === '1';
+    const importExamDeepLink = params.get('import_exam') === '1';
+    const importExamPrefill = importExamDeepLink
+      ? {
+          courseCode: (params.get('course_code') || '').trim().slice(0, 32),
+          courseTitle: (params.get('course_title') || '').trim().slice(0, 140),
+          school: (params.get('school') || '').trim().slice(0, 48),
+        }
+      : null;
 
     if (qAccessCode) {
       // Remember the class code across the session even if user clicks "Preview first" before signing in
@@ -16330,6 +16338,7 @@ window.StudyApp = (() => {
       || autoEvent
       || qCourse
       || connectExtension
+      || importExamDeepLink
     );
     const restoredRun = await window.StudyRunner?.restorePersistedRun?.({ autoOpen: !hasExplicitDeepLink });
     if (restoredRun?.opened) {
@@ -16337,6 +16346,15 @@ window.StudyApp = (() => {
     }
     if (restoredRun?.restored) {
       renderHome();
+    }
+
+    if (importExamDeepLink) {
+      window.history.replaceState({}, '', window.location.pathname);
+      await navigate('exams', { fromBoot: true });
+      setTimeout(() => {
+        window.StudySets?.openExamPdfImporter?.(importExamPrefill || {});
+      }, 60);
+      return;
     }
 
     if (connectExtension) {

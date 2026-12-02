@@ -922,7 +922,7 @@ def _apply_static_a11y_landmarks(out_dir: Path) -> None:
 def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str = "https://studyos.no") -> list[str]:
     """Generate indexable static Oslo, multi-university & per-course HTML pages, GEO Markdown mirrors, and sitemap.xml."""
     from seo_pages import CHROME_WEB_STORE_URL, COMPARE_FAQS, GPA_FAQS, UNIVERSITIES, generate_growth_seo_pages
-    from emnebase_page import generate_emnebase_page, load_emnebase_data, render_course_dbh_card_html
+    from emnebase_page import generate_emnebase_page, generate_past_exams_page, load_emnebase_data, render_course_dbh_card_html
 
     emnebase_data = load_emnebase_data(ROOT_DIR)
 
@@ -1617,10 +1617,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     (out_dir / "bi-oslo.html").write_text(oslo_html, encoding="utf-8")
 
     # 3. Pure Norwegian Bokmål landing page (`/norsk.html`, lang="nb") — reciprocal hreflang with `/`
-    nb_title = "Study-OS Norge — Eksamensøving, Canvas & WISEflow"
+    nb_title = "Study-OS Norge — Eksamensøving, Emnebase & Canvas"
     nb_desc = (
-        f"Gratis studieplattform for BI, NTNU, UiO, NHH, UiA, UiB & OsloMet: {total_qs:,} øvingsoppgaver, "
-        f"WISEflow-simulator, Emnebase-statistikk og Canvas-synk."
+        f"Gratis norsk studieplattform for BI, NTNU, UiO, NHH, UiA, UiB & OsloMet: {total_qs:,} oppgaver, "
+        f"karakterstatistikk for 1 600 emner og egne eksamens-PDF-er."
     )
     nb_faqs = [
         (
@@ -1731,13 +1731,13 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     <main id="main-content" tabindex="-1">
       <article class="panel seo-hero">
         <span class="eyebrow">Norge · BI Oslo, UiA, NTNU, UiO, NHH, UiB &amp; OsloMet</span>
-        <h1>Gratis eksamensøving, Canvas-synk &amp; WISEflow for norske studenter</h1>
+        <h1>Gratis eksamensøving, karakterstatistikk &amp; Canvas-synk i Norge</h1>
         <p class="seo-lead">{escape(nb_desc)}</p>
         <div class="seo-cta-row">
           <a class="primary-btn btn-lg" href="./">Start øving i Study-OS →</a>
-          <a class="ghost-btn btn-lg" href="./universities.html">Velg universitet (UiA, NTNU, UiO, NHH…)</a>
+          <a class="ghost-btn btn-lg" href="./tidligere-eksamener.html">Tidligere eksamensoppgaver</a>
+          <a class="ghost-btn btn-lg" href="./emnebase.html">Emnebase (1 600 emner)</a>
           <a class="ghost-btn btn-lg" href="./gpa-calculator.html">Karaktersnitt Kalkulator</a>
-          <a class="ghost-btn btn-lg" href="./bi-canvas-timeedit-sync.html">Canvas &amp; TimeEdit/TP Sync</a>
         </div>
         <div class="seo-stats">
           <div class="seo-stat"><strong>{len(catalog)}</strong><small>Komplette fagbanker</small></div>
@@ -1794,6 +1794,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         <a href="./bi-oslo.html" lang="en">BI Oslo</a>
         <a href="./universities.html">Universiteter</a>
         <a href="./emnebase.html">Emnebase</a>
+        <a href="./tidligere-eksamener.html">Tidligere eksamener</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
         <a href="./gpa-calculator.html">Karaktersnitt</a>
         <a href="./bi-canvas-timeedit-sync.html">Canvas Sync</a>
@@ -1811,10 +1812,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     sitemap_urls.append((f"{base}/norsk.html", "0.9", "weekly"))
 
     # 4. WISEflow FLOWmulti & BYOD Simulator landing page (`/wiseflow-practice.html`)
-    wf_title = "BI WISEflow Øving & FLOWmulti Simulator | Study-OS"
+    wf_title = "WISEflow BI & NHH — FLOWmulti-øving & Eksamener | Study-OS"
     wf_desc = (
-        f"Gratis BI WISEflow øving & 3-timers FLOWmulti-simulator (BI Oslo & NHH): {total_flowmulti} flerfeltsoppgaver, "
-        f"desimalpunktum (.), ±2 % margin & direkte retting."
+        f"Skal du ha WISEflow-eksamen på BI eller NHH? Øv gratis på {total_flowmulti} FLOWmulti-oppgaver, "
+        f"3t prøveeksamener, desimalpunktum (.) og egne gamle eksamens-PDF-er."
     )
     wf_faqs = [
         (
@@ -1945,9 +1946,9 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
       </p>
       <div class="seo-cta-row">
         <a class="primary-btn btn-lg" href="./?view=exams" rel="nofollow">Launch WISEflow Exams Hub →</a>
+        <a class="ghost-btn btn-lg" href="./?import_exam=1" rel="nofollow">Øv på egen eksamens-PDF →</a>
+        <a class="ghost-btn btn-lg" href="./tidligere-eksamener.html">Tidligere eksamener</a>
         <a class="ghost-btn btn-lg" href="./courses/acct-2527.html">EXC/BØK 3430 FLOWmulti</a>
-        <a class="ghost-btn btn-lg" href="./courses/econ-2522.html">EXC/SØK 3420 Economics</a>
-        <a class="ghost-btn btn-lg" href="./courses/ob-2537.html">EXC/ORG 3460 MCQ</a>
       </div>
     </article>
 
@@ -2606,6 +2607,17 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         today_iso=today_iso,
     )
     sitemap_urls.append(emnebase_entry)
+
+    # 6B4. Verified Norwegian Past-Exam Archives & Private PDF Simulator Hub (`/tidligere-eksamener.html` + `.md`)
+    past_exams_entry = generate_past_exams_page(
+        out_dir=out_dir,
+        base=base,
+        seo_css_root=seo_css_root,
+        seo_theme_script=SEO_THEME_SCRIPT,
+        emnebase=emnebase_data,
+        today_iso=today_iso,
+    )
+    sitemap_urls.append(past_exams_entry)
 
     # 6C. Ensure every generated university/tool SEO page has skip-to-content + top-level <header>/<main>/<footer/> landmarks
     _apply_static_a11y_landmarks(out_dir)
