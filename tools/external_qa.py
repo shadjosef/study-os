@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import html as html_lib
 import json
 import re
 import ssl
@@ -66,14 +67,14 @@ def fetch(
 
 def extract_title(html: str) -> str:
     m = TITLE_RE.search(html)
-    return re.sub(r"\s+", " ", m.group(1)).strip() if m else ""
+    return html_lib.unescape(re.sub(r"\s+", " ", m.group(1)).strip()) if m else ""
 
 
 def extract_meta(regex: re.Pattern[str], html: str) -> str:
     m = regex.search(html)
     if not m:
         return ""
-    return (m.group(1) or m.group(2) or "").strip()
+    return html_lib.unescape((m.group(1) or m.group(2) or "").strip())
 
 
 def run_qa(site: str, worker: str, sample_per_inst: int) -> tuple[list[str], list[str], dict[str, Any]]:
