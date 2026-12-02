@@ -891,11 +891,11 @@ def _render_showcase_variant(
   <meta name="twitter:title" content="{escape(c['og_title'])}">
   <meta name="twitter:description" content="{escape(c['og_desc'])}">
   <meta name="twitter:image" content="{base}/og-image.png?v=2">
-  <link rel="shortcut icon" href="/favicon.ico?v=2">
-  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-48-v2.png" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-96-v2.png" sizes="96x96">
-  <link rel="icon" type="image/png" href="/pwa/icon-192-v2.png" sizes="192x192">
+  <link rel="shortcut icon" href="/favicon.ico?v=3">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-96-v3.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/favicon-192-v3.png" sizes="192x192">
   <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="{seo_css_root}">
   <link rel="stylesheet" href="{showcase_css}">

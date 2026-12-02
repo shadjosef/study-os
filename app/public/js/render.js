@@ -1657,7 +1657,15 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
   // ---------------------------------------------------------------------------
   const WORK_CAP_SEC = 75 * 60; // Hard 75:00 working interval cap
   const WORK_WAVE_KEY = 'study-os-work-wave-v1';
+  const WORK_TAB_KEY = 'study-os-work-tab-v1';
   let workTickHandle = null;
+
+  function setWorkTabFlag(active) {
+    try {
+      if (active) sessionStorage.setItem(WORK_TAB_KEY, '1');
+      else sessionStorage.removeItem(WORK_TAB_KEY);
+    } catch {}
+  }
 
   const osloDayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Oslo' });
 
@@ -1768,13 +1776,35 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         st.backendActiveFloorSec = 0;
         st.backendAwayFloorSec = 0;
       }
-      // Clear stale abandoned wave if browser was closed >2.5 hours ago — NEVER fabricate fake active study hours!
-      if (st.mode === 'working' && st.waveStartedAtMs && now - st.waveStartedAtMs > (WORK_CAP_SEC + 5400) * 1000) {
-        st.mode = 'idle';
-        st.waveStartedAtMs = null;
-        st.wavePausedOffsetMs = 0;
-        st.wavePausedSinceMs = null;
-        st.wavePauseReason = '';
+      // Clear stale or closed-tab working wave so opening Study-OS fresh NEVER auto-starts a 75m session!
+      if (!st.devPausedAtMs && st.mode === 'working' && st.waveStartedAtMs) {
+        let sameWorkTab = false;
+        try { sameWorkTab = sessionStorage.getItem(WORK_TAB_KEY) === '1'; } catch {}
+        const lastSeen = Number(st.lastSavedAtMs || st.waveStartedAtMs || 0);
+        const staleGapMs = Math.max(0, now - lastSeen);
+        const isStaleSession =
+          (!sameWorkTab && staleGapMs > 120_000) ||
+          staleGapMs > 600_000 ||
+          (now - st.waveStartedAtMs > (WORK_CAP_SEC + 5400) * 1000);
+        if (isStaleSession) {
+          const pausedMs =
+            (Number(st.wavePausedOffsetMs) || 0) +
+            (st.wavePausedSinceMs ? Math.max(0, lastSeen - st.wavePausedSinceMs) : 0);
+          const priorElapsed = Math.min(
+            WORK_CAP_SEC,
+            Math.max(0, Math.floor((lastSeen - st.waveStartedAtMs - pausedMs) / 1000))
+          );
+          if (priorElapsed >= 60) {
+            st.dayBankedSec = (Number(st.dayBankedSec) || 0) + priorElapsed;
+            st.dayWaves = (Number(st.dayWaves) || 0) + 1;
+            st.lastWaveSec = priorElapsed;
+          }
+          st.mode = 'idle';
+          st.waveStartedAtMs = null;
+          st.wavePausedOffsetMs = 0;
+          st.wavePausedSinceMs = null;
+          st.wavePauseReason = '';
+        }
       }
       if (st.mode === 'break' && st.breakEndsAtMs && now - st.breakEndsAtMs > 3600 * 1000) {
         const cap = Math.max(0, Number(st.breakTotalSec) || 300);
@@ -2133,9 +2163,11 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
   function saveWorkState(allowDevPause = false) {
     if (devModeActive && !allowDevPause) return;
     try {
+      const now = Date.now();
+      workState.lastSavedAtMs = now;
       snapshotDayToHistory(workState);
       localStorage.setItem(WORK_WAVE_KEY, JSON.stringify(workState));
-      lastScreenSaveMs = Date.now();
+      lastScreenSaveMs = now;
     } catch {}
   }
 
@@ -2299,6 +2331,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       workState.wavePausedSinceMs = null;
       workState.wavePauseReason = '';
       workState.breakEndsAtMs = null;
+      setWorkTabFlag(true);
       saveWorkState();
       document.getElementById('break-modal').close();
       soundMasker.syncWithWorkMode('working');
@@ -2373,6 +2406,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       workState.breakStartedAtMs = null;
       workState.breakEndsAtMs = null;
       workState.breakBankedSec = 0;
+      setWorkTabFlag(true);
       saveWorkState();
       document.getElementById('break-modal').close();
       window.StudyRunner?.onBreakStateChange?.(false);
@@ -2392,7 +2426,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         const elapsed = currentWaveElapsedSec(now);
         if (elapsed >= 60) {
           workState.dayBankedSec = (workState.dayBankedSec || 0) + elapsed;
-          workState.dayWaves = (workState.dayWaves || 0) + 1;
+          workState.dayWaves = (Number(workState.dayWaves) || 0) + 1;
         }
       }
       workState.mode = 'idle';
@@ -2403,6 +2437,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       workState.breakStartedAtMs = null;
       workState.breakEndsAtMs = null;
       workState.breakBankedSec = 0;
+      setWorkTabFlag(false);
       saveWorkState();
       document.getElementById('break-modal').close();
       window.StudyRunner?.onBreakStateChange?.(false, true);

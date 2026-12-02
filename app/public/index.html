@@ -52,11 +52,11 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="shortcut icon" href="/favicon.ico?v=2">
-  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-48-v2.png" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-96-v2.png" sizes="96x96">
-  <link rel="icon" type="image/png" href="/pwa/icon-192-v2.png" sizes="192x192">
+  <link rel="shortcut icon" href="/favicon.ico?v=3">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-96-v3.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/favicon-192-v3.png" sizes="192x192">
   <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <title>Study-OS — Free Exam Prep, WISEflow &amp; Canvas Sync</title>
   <script type="application/ld+json">
@@ -146,9 +146,9 @@
   <noscript><link rel="stylesheet" href="./vendor/katex.min.css"></noscript>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <a class="skip-link" href="#main-content" data-nosnippet>Skip to main content</a>
   <!-- Top Global Navigation (hidden during active runner mode for zero distraction) -->
-  <header id="global-header" class="topbar">
+  <header id="global-header" class="topbar" data-nosnippet>
     <div class="topbar-inner">
       <button type="button" class="brand" id="nav-brand">
         <img class="brand-logo" src="./pwa/icon-48-v2.png" width="24" height="24" alt="" decoding="async">
@@ -198,7 +198,7 @@
   </header>
 
   <!-- Sticky Distraction-Free Runner Bar (visible ONLY during active study run) -->
-  <header id="runner-header" class="runner-topbar" hidden>
+  <header id="runner-header" class="runner-topbar" hidden data-nosnippet>
     <div class="runner-topbar-inner">
       <button type="button" class="ghost-btn" id="run-exit-btn" title="Return to Hub" aria-label="Return to Hub">←<span class="runner-exit-label"> Hub</span></button>
       <div class="runner-title-wrap">
@@ -244,7 +244,7 @@
     </section>
   </header>
 
-  <nav class="runner-rail app-rail" aria-label="Workspace tools">
+  <nav class="runner-rail app-rail" aria-label="Workspace tools" data-nosnippet>
     <button type="button" class="rail-brand-btn rail-desktop-only" id="rail-brand-btn" title="StudyOS.no · Home" aria-label="StudyOS.no Home">
       <img src="./pwa/icon-48-v2.png" width="24" height="24" alt="" decoding="async">
     </button>
@@ -285,7 +285,7 @@
 
   <!-- VS Code-style Study Explorer Sidebar (flush beside the left rail) -->
   <div id="site-explorer-backdrop" class="explorer-backdrop" hidden></div>
-  <aside id="site-explorer-drawer" class="explorer-drawer" hidden aria-label="Study-OS Explorer">
+  <aside id="site-explorer-drawer" class="explorer-drawer" hidden aria-label="Study-OS Explorer" data-nosnippet>
     <div class="explorer-head">
       <span class="explorer-title">EXPLORER</span>
       <div class="explorer-head-actions">
@@ -304,9 +304,9 @@
     <div id="explorer-resize-handle" class="explorer-resize-handle" role="separator" aria-orientation="vertical" aria-label="Resize Explorer sidebar" title="Drag to resize Explorer"></div>
   </aside>
 
-  <dialog id="profile-gate" class="member-dialog auth-sheet" closedby="none" tabindex="-1" aria-label="Sign in to Study-OS"></dialog>
-  <dialog id="account-security-dialog" class="member-dialog security-sheet" tabindex="-1" aria-labelledby="security-sheet-title"></dialog>
-  <dialog id="tutor-dialog" class="member-dialog" aria-labelledby="tutor-title">
+  <dialog data-nosnippet id="profile-gate" class="member-dialog auth-sheet" closedby="none" tabindex="-1" aria-label="Sign in to Study-OS"></dialog>
+  <dialog data-nosnippet id="account-security-dialog" class="member-dialog security-sheet" tabindex="-1" aria-labelledby="security-sheet-title"></dialog>
+  <dialog data-nosnippet id="tutor-dialog" class="member-dialog" aria-labelledby="tutor-title">
     <h2 id="tutor-title">Adamlite &amp; Desktop MCP</h2>
     <p>Connect Study-OS to your preferred assistant once. Live sharing sends the current practice question, your working, and readable source text to the local bridge.</p>
     <div class="row-actions">
@@ -326,7 +326,7 @@
       <button type="submit" class="ghost-btn">Close</button>
     </form>
   </dialog>
-  <dialog id="study-admin-dialog" class="member-dialog" aria-labelledby="study-admin-title">
+  <dialog data-nosnippet id="study-admin-dialog" class="member-dialog" aria-labelledby="study-admin-title">
     <h2 id="study-admin-title">Study-OS admin</h2>
     <div class="row-actions">
       <button type="button" class="ghost-btn" id="admin-open-sync">Sync Canvas or Ed</button>
@@ -349,7 +349,7 @@
     <p id="study-admin-status" role="status"></p>
     <form method="dialog"><button type="submit" class="ghost-btn">Close</button></form>
   </dialog>
-  <dialog id="canvas-sync-dialog" class="member-dialog" aria-labelledby="canvas-sync-title">
+  <dialog data-nosnippet id="canvas-sync-dialog" class="member-dialog" aria-labelledby="canvas-sync-title">
     <h2 id="canvas-sync-title">Sync course materials</h2>
     <p><a class="ghost-btn" href="./canvas-connect.html" target="_blank" rel="noopener nofollow">Sync Canvas deadlines with your browser</a></p>
     <form method="dialog" id="canvas-sync-form">
@@ -403,7 +403,7 @@
       <button type="submit" class="ghost-btn">Close</button>
     </form>
   </dialog>
-  <dialog id="canvas-files-dialog" class="member-dialog" aria-labelledby="canvas-files-title">
+  <dialog data-nosnippet id="canvas-files-dialog" class="member-dialog" aria-labelledby="canvas-files-title">
     <h2 id="canvas-files-title">Add books and course files</h2>
     <form id="canvas-files-form" method="dialog">
       <label class="field-label">Course <select name="course" required></select></label>
@@ -419,21 +419,21 @@
       <button class="ghost-btn" type="submit">Close</button>
     </form>
   </dialog>
-  <dialog id="local-book-dialog" class="member-dialog" aria-labelledby="local-book-title">
+  <dialog data-nosnippet id="local-book-dialog" class="member-dialog" aria-labelledby="local-book-title">
     <div class="row-between">
       <h2 id="local-book-title"></h2>
       <form method="dialog"><button type="submit" class="ghost-btn">Close PDF</button></form>
     </div>
     <div id="local-book-reader"></div>
   </dialog>
-  <dialog id="question-copy-preview" class="member-dialog" aria-label="Copy question and answers">
+  <dialog data-nosnippet id="question-copy-preview" class="member-dialog" aria-label="Copy question and answers">
     <h2>Copy question and answers</h2>
     <p>Select and copy the text below.</p>
     <textarea readonly rows="14" aria-label="Question and answers"></textarea>
     <form method="dialog"><button type="submit" class="ghost-btn">Close</button></form>
   </dialog>
   <main id="main-content" class="container" tabindex="-1">
-    <aside id="mobile-sync-tip" class="mobile-sync-tip" aria-label="Get your plan on this phone" hidden>
+    <aside id="mobile-sync-tip" class="mobile-sync-tip" aria-label="Get your plan on this phone" hidden data-nosnippet>
       <div>
         <strong>Bring your study plan here</strong>
         <p>Connect TimeEdit and Canvas on your computer, then use the same Study-OS profile on this phone.</p>
@@ -444,7 +444,7 @@
       </div>
     </aside>
     <div id="toast" class="toast" popover="manual" hidden role="status" aria-live="polite"></div>
-    <dialog id="member-dialog" class="member-dialog" aria-labelledby="member-title">
+    <dialog data-nosnippet id="member-dialog" class="member-dialog" aria-labelledby="member-title">
       <form id="member-form" novalidate>
         <h2 id="member-title">Unlock course PDFs</h2>
         <p class="muted">Enter your short class access code (e.g. <code>BI2026</code>) — or a 48-character <code>sos1_…</code> archive key.</p>
@@ -632,7 +632,7 @@
   </main>
 
   <!-- iOS 26/27 LIQUID GLASS FLOATING MOBILE BOTTOM TAB BAR -->
-  <nav id="mobile-tab-bar" class="mobile-glass-dock" aria-label="Mobile navigation">
+  <nav id="mobile-tab-bar" class="mobile-glass-dock" aria-label="Mobile navigation" data-nosnippet>
     <button type="button" class="mobile-dock-btn active" data-nav="home" aria-current="page">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M3 10.5L12 3l9 7.5"></path>
@@ -692,7 +692,7 @@
   </nav>
 
   <!-- SLIDE-OVER COURSE REFERENCE SIDEBAR (ChatGPT-style sleek drawer) -->
-  <aside id="ref-drawer" class="ref-drawer" hidden aria-hidden="true" aria-label="Course Reference Sidebar">
+  <aside id="ref-drawer" class="ref-drawer" hidden aria-hidden="true" aria-label="Course Reference Sidebar" data-nosnippet>
     <div class="ref-drawer-header">
       <div class="ref-drawer-title-group">
         <svg class="ref-drawer-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -812,7 +812,7 @@
   </div>
 
   <!-- SCALED 1:5 OFF-SCREEN RECOVERY BREAK MODAL (TIED TO UNIVERSAL 75M WORKING CAP) -->
-  <dialog id="break-modal" class="break-dialog" closedby="none" aria-labelledby="break-modal-title" aria-describedby="break-ratio-note">
+  <dialog data-nosnippet id="break-modal" class="break-dialog" closedby="none" aria-labelledby="break-modal-title" aria-describedby="break-ratio-note">
     <h2 id="break-modal-title">Study break</h2>
     <div class="break-timer-display" id="break-countdown-lbl" role="timer" aria-label="Break time remaining">05:00</div>
     <p class="muted" id="break-ratio-note"></p>
@@ -833,7 +833,7 @@
     </div>
   </dialog>
 
-  <dialog id="exam-history-dialog" class="member-dialog exam-history-dialog" aria-labelledby="exam-history-title">
+  <dialog data-nosnippet id="exam-history-dialog" class="member-dialog exam-history-dialog" aria-labelledby="exam-history-title">
     <div class="exam-history-head">
       <div>
         <span class="eyebrow" id="exam-history-eyebrow">Exam Attempts</span>
@@ -844,7 +844,7 @@
     <div id="exam-history-body" class="exam-history-body"></div>
   </dialog>
 
-  <dialog id="layout-dialog" class="member-dialog" aria-labelledby="layout-title">
+  <dialog data-nosnippet id="layout-dialog" class="member-dialog" aria-labelledby="layout-title">
     <form id="layout-form">
       <h2 id="layout-title">Layout presets</h2>
       <label class="field-label">Preset <select id="layout-preset"></select></label>
@@ -865,7 +865,7 @@
   </dialog>
 
   <!-- iOS-STYLE SETTINGS SHEET (All Preferences, Sound, AI, Sync & Backup) -->
-  <dialog id="settings-dialog" class="ios-settings-dialog" tabindex="-1" aria-labelledby="settings-title">
+  <dialog data-nosnippet id="settings-dialog" class="ios-settings-dialog" tabindex="-1" aria-labelledby="settings-title">
     <div class="ios-settings-header">
       <div class="ios-settings-header-spacer" aria-hidden="true"></div>
       <h2 id="settings-title">Settings</h2>
@@ -1673,7 +1673,7 @@
   </dialog>
 
   <!-- SPOTLIGHT / LIQUID GLASS QUICK JUMP COMMAND PALETTE (⌘K / Ctrl+K) -->
-  <dialog id="cmd-palette-dialog" class="cmd-palette-dialog" tabindex="-1" aria-label="Quick Jump">
+  <dialog data-nosnippet id="cmd-palette-dialog" class="cmd-palette-dialog" tabindex="-1" aria-label="Quick Jump">
     <div class="cmd-search-bar">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="11" cy="11" r="7"></circle>
@@ -1688,19 +1688,19 @@
   <!-- BREAK-AWARE LIVE DUEL INVITE FLOATING POP-UP & CHALLENGE MODAL -->
   <div id="share-floating-host" class="share-floating-host" hidden></div>
   <div id="duel-floating-host" class="duel-floating-host" hidden></div>
-  <dialog id="duel-challenge-dialog" class="member-dialog duel-challenge-dialog" tabindex="-1" aria-labelledby="duel-challenge-title"></dialog>
+  <dialog data-nosnippet id="duel-challenge-dialog" class="member-dialog duel-challenge-dialog" tabindex="-1" aria-labelledby="duel-challenge-title"></dialog>
 
   <!-- RETINA FIGURE ZOOM LIGHTBOX -->
-  <dialog id="shared-playlist-dialog" class="member-dialog playlist-sheet" closedby="any" aria-labelledby="shared-playlist-title">
+  <dialog data-nosnippet id="shared-playlist-dialog" class="member-dialog playlist-sheet" closedby="any" aria-labelledby="shared-playlist-title">
     <div id="shared-playlist-body"></div>
   </dialog>
-  <dialog id="share-run-dialog" class="member-dialog playlist-sheet" closedby="any" aria-labelledby="share-run-title">
+  <dialog data-nosnippet id="share-run-dialog" class="member-dialog playlist-sheet" closedby="any" aria-labelledby="share-run-title">
     <div id="share-run-body"></div>
   </dialog>
-  <dialog id="exam-recall-dialog" class="member-dialog exam-recall-dialog" closedby="any" aria-labelledby="exam-recall-title">
+  <dialog data-nosnippet id="exam-recall-dialog" class="member-dialog exam-recall-dialog" closedby="any" aria-labelledby="exam-recall-title">
     <div id="exam-recall-body"></div>
   </dialog>
-  <dialog id="journal-dialog" class="member-dialog journal-dialog" closedby="any" aria-labelledby="journal-title"></dialog>
+  <dialog data-nosnippet id="journal-dialog" class="member-dialog journal-dialog" closedby="any" aria-labelledby="journal-title"></dialog>
 
   <div id="img-lightbox" class="img-lightbox" hidden role="dialog" aria-modal="true" aria-label="Fullscreen figure preview">
     <div class="img-lightbox-bar">

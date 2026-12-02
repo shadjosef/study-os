@@ -811,11 +811,11 @@ SEO_PAGE_STYLE = """  <style>
     .seo-preview-media img { display: block; width: 100%; height: auto; }
   </style>"""
 
-SEO_ICON_LINKS = """  <link rel="shortcut icon" href="/favicon.ico?v=2">
-  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-48-v2.png" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-96-v2.png" sizes="96x96">
-  <link rel="icon" type="image/png" href="/pwa/icon-192-v2.png" sizes="192x192">
+SEO_ICON_LINKS = """  <link rel="shortcut icon" href="/favicon.ico?v=3">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-96-v3.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/favicon-192-v3.png" sizes="192x192">
   <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">"""
 
 COURSE_NO_BLURBS: dict[str, str] = {

@@ -1400,7 +1400,17 @@ window.StudyRunner = (() => {
     } catch {}
   }
 
+  const RUNNER_LIVE_TAB_KEY = 'study-os-runner-live-tab-v1';
+
+  function setRunnerLiveTabFlag(isLive) {
+    try {
+      if (isLive) sessionStorage.setItem(RUNNER_LIVE_TAB_KEY, '1');
+      else sessionStorage.removeItem(RUNNER_LIVE_TAB_KEY);
+    } catch {}
+  }
+
   function clearPersistedRun() {
+    setRunnerLiveTabFlag(false);
     try { localStorage.removeItem(ACTIVE_RUN_KEY); } catch {}
   }
 
@@ -1559,8 +1569,12 @@ window.StudyRunner = (() => {
       st.inlineRefShowBg = Boolean(rawSt.inlineRefShowBg);
     }
 
-    if (autoOpen && saved.inRunner) {
+    let sameLiveTab = false;
+    try { sameLiveTab = sessionStorage.getItem(RUNNER_LIVE_TAB_KEY) === '1'; } catch {}
+    const freshReload = Boolean(saved.savedAtMs && (Date.now() - Number(saved.savedAtMs)) < 120_000);
+    if (autoOpen && saved.inRunner && sameLiveTab && freshReload) {
       workClock?.ensureWorking?.();
+      setRunnerLiveTabFlag(true);
       window.StudyPdf?.warm?.();
       document.getElementById('global-header').hidden = true;
       document.getElementById('runner-header').hidden = false;
@@ -1574,6 +1588,11 @@ window.StudyRunner = (() => {
       const label = activeRun.examTitle || activeRun.courseMeta.shortTitle || activeRun.courseMeta.title;
       toast(`Restored ${label} · Q${activeRun.index + 1} of ${activeRun.questionIds.length}`);
       return { restored: true, opened: true };
+    }
+    if (saved.inRunner) {
+      // Opening Study-OS in a fresh tab or after closing it should stay calmly paused on Home
+      // without auto-jumping into a run or auto-starting the 75m session timer.
+      persistActiveRun(false);
     }
 
     clearInterval(tickInterval);
@@ -1882,6 +1901,7 @@ window.StudyRunner = (() => {
 
     // Auto-start universal non-pausable 75m working interval when entering any run
     workClock?.ensureWorking?.();
+    setRunnerLiveTabFlag(true);
     window.StudyPdf?.warm?.();
 
     document.getElementById('global-header').hidden = true;
@@ -6874,7 +6894,12 @@ window.StudyRunner = (() => {
       closeFloatingParBar();
       activeRun = null;
       clearPersistedRun();
+      const wc = workClock?.getState?.();
+      if (wc && wc.mode === 'working' && wc.elapsedSec < 60) {
+        workClock.endSession();
+      }
     } else {
+      setRunnerLiveTabFlag(false);
       persistActiveRun(false);
     }
 
@@ -6891,6 +6916,7 @@ window.StudyRunner = (() => {
   function resumePausedRun() {
     if (!activeRun) return;
     workClock?.ensureWorking?.();
+    setRunnerLiveTabFlag(true);
     document.getElementById('global-header').hidden = true;
     document.getElementById('runner-header').hidden = false;
     syncRunnerExitButtonLabel();

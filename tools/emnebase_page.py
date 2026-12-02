@@ -252,11 +252,11 @@ def generate_emnebase_page(
   <meta name="twitter:title" content="Emnebase &amp; Karakterstatistikk Norge · Study-OS">
   <meta name="twitter:description" content="Offisiell HK-dir DBH karakterstatistikk, strykprosent og lovlig pensumsøk for 8 norske universiteter.">
   <meta name="twitter:image" content="{escape(base, quote=True)}/og-image.png?v=2">
-  <link rel="shortcut icon" href="/favicon.ico?v=2">
-  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-48-v2.png" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-96-v2.png" sizes="96x96">
-  <link rel="icon" type="image/png" href="/pwa/icon-192-v2.png" sizes="192x192">
+  <link rel="shortcut icon" href="/favicon.ico?v=3">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-96-v3.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/favicon-192-v3.png" sizes="192x192">
   <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
   <link rel="stylesheet" href="{escape(eb_css_href, quote=True)}">

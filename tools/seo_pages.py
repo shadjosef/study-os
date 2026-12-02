@@ -617,11 +617,11 @@ def generate_growth_seo_pages(
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {seo_theme_script}
   <title>{escape(uni['title'])}</title>
-  <link rel="shortcut icon" href="/favicon.ico?v=2">
-  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-48-v2.png" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-96-v2.png" sizes="96x96">
-  <link rel="icon" type="image/png" href="/pwa/icon-192-v2.png" sizes="192x192">
+  <link rel="shortcut icon" href="/favicon.ico?v=3">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-96-v3.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/favicon-192-v3.png" sizes="192x192">
   <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="{escape(seo_css_sub, quote=True)}">
   <script type="application/ld+json">{json.dumps(json_ld, ensure_ascii=False)}</script>
@@ -742,11 +742,11 @@ def generate_growth_seo_pages(
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {seo_theme_script}
   <title>University Guides Directory · Study-OS</title>
-  <link rel="shortcut icon" href="/favicon.ico?v=2">
-  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-48-v2.png" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-96-v2.png" sizes="96x96">
-  <link rel="icon" type="image/png" href="/pwa/icon-192-v2.png" sizes="192x192">
+  <link rel="shortcut icon" href="/favicon.ico?v=3">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-96-v3.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/favicon-192-v3.png" sizes="192x192">
   <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="{escape(seo_css_sub, quote=True)}">
 </head>
@@ -864,11 +864,11 @@ def generate_growth_seo_pages(
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {seo_theme_script}
   <title>{escape(hub_title)}</title>
-  <link rel="shortcut icon" href="/favicon.ico?v=2">
-  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-48-v2.png" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-96-v2.png" sizes="96x96">
-  <link rel="icon" type="image/png" href="/pwa/icon-192-v2.png" sizes="192x192">
+  <link rel="shortcut icon" href="/favicon.ico?v=3">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-96-v3.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/favicon-192-v3.png" sizes="192x192">
   <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
   <script type="application/ld+json">{json.dumps(hub_json_ld, ensure_ascii=False)}</script>
@@ -1018,11 +1018,11 @@ def generate_growth_seo_pages(
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {seo_theme_script}
   <title>{escape(gpa_title)}</title>
-  <link rel="shortcut icon" href="/favicon.ico?v=2">
-  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-48-v2.png" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-96-v2.png" sizes="96x96">
-  <link rel="icon" type="image/png" href="/pwa/icon-192-v2.png" sizes="192x192">
+  <link rel="shortcut icon" href="/favicon.ico?v=3">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-96-v3.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/favicon-192-v3.png" sizes="192x192">
   <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
   <script type="application/ld+json">{json.dumps(gpa_json_ld, ensure_ascii=False)}</script>
@@ -1494,11 +1494,11 @@ def generate_growth_seo_pages(
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {seo_theme_script}
   <title>{escape(cmp_title)}</title>
-  <link rel="shortcut icon" href="/favicon.ico?v=2">
-  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-48-v2.png" sizes="48x48">
-  <link rel="icon" type="image/png" href="/pwa/icon-96-v2.png" sizes="96x96">
-  <link rel="icon" type="image/png" href="/pwa/icon-192-v2.png" sizes="192x192">
+  <link rel="shortcut icon" href="/favicon.ico?v=3">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-96-v3.png" sizes="96x96">
+  <link rel="icon" type="image/png" href="/pwa/favicon-192-v3.png" sizes="192x192">
   <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
   <script type="application/ld+json">{json.dumps(cmp_json_ld, ensure_ascii=False)}</script>
