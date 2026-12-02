@@ -26,6 +26,7 @@ const ALLOWED_UPSTREAM_HOSTS = new Set([
   'www.uib.no',
   'student.oslomet.no',
   'www.uio.no',
+  'www.uia.no',
 ]);
 
 const RAW_INST_LIST = [
@@ -33,7 +34,7 @@ const RAW_INST_LIST = [
   { inst: '1150', school: 'NTNU', slug: 'NTNU', liveParser: 'ntnu', sourceLabel: 'NTNU Emnebeskrivelse' },
   { inst: '1110', school: 'UiO', slug: 'UIO', liveParser: 'uio', sourceLabel: 'UiO Emnebeskrivelse' },
   { inst: '1120', school: 'UiB', slug: 'UIB', liveParser: 'uib', sourceLabel: 'UiB Emnebeskrivelse' },
-  { inst: '1171', school: 'UiA', slug: 'UIA', liveParser: null, sourceLabel: 'UiA Emnebeskrivelse' },
+  { inst: '1171', school: 'UiA', slug: 'UIA', liveParser: 'uia', sourceLabel: 'UiA Emnebeskrivelse' },
   { inst: '1240', school: 'NHH', slug: 'NHH', liveParser: null, sourceLabel: 'NHH Emnebeskrivelse' },
   { inst: '1175', school: 'OsloMet', slug: 'OSLOMET', liveParser: 'oslomet', sourceLabel: 'OsloMet Emnebeskrivelse' },
   { inst: '1130', school: 'UiT', slug: 'UIT', liveParser: null, sourceLabel: 'UiT Emnebeskrivelse' },
@@ -1173,6 +1174,30 @@ export function parseUioExamHtml(html) {
   return parseAssessmentText(examBody, { aidsText });
 }
 
+// 5. UiA (1171): https://www.uia.no/studier/emner/{year}/{term}/{code_lower}.html
+export function parseUiaExamHtml(html) {
+  if (typeof html !== 'string' || !html.trim()) return null;
+  const headingRe = /<h([234])[^>]*>([\s\S]{0,260}?)<\/h\1>/gi;
+  let examHtml = '';
+  let aidsText = '';
+  let m;
+  while ((m = headingRe.exec(html)) !== null) {
+    const title = cleanInline(m[2], 80);
+    if (!examHtml && /^(?:eksamen|vurdering(?:sform|sformer)?|examination|assessment)$/i.test(title)) {
+      const tail = html.slice(m.index + m[0].length, m.index + m[0].length + 2800);
+      const body = tail.split(/<h[234]\b|<\/section>/i)[0];
+      if (htmlToLines(body).length >= 6) {
+        examHtml = body;
+      }
+    } else if (!aidsText && /^(?:hjelpemidler(?:\s+til\s+eksamen)?|tillatte\s+hjelpemidler|examination\s+aids?|permitted\s+aids?)$/i.test(title)) {
+      const tail = html.slice(m.index + m[0].length, m.index + m[0].length + 1200);
+      aidsText = cleanInline(tail.split(/<h[234]\b|<\/section>/i)[0], MAX_AIDS_CHARS);
+    }
+  }
+  if (!examHtml) return null;
+  return parseAssessmentText(examHtml, { aidsText });
+}
+
 async function fetchLiveUniversityFormat(instMeta, normCode, fetchImpl) {
   const defaultUrl = officialUrlForCourse(instMeta.inst, normCode);
 
@@ -1205,27 +1230,61 @@ async function fetchLiveUniversityFormat(instMeta, normCode, fetchImpl) {
   }
 
   if (instMeta.liveParser === 'oslomet') {
-    const url = `https://student.oslomet.no/studier/-/studieinfo/emne/${encodeURIComponent(normCode)}`;
+    const enc = encodeURIComponent(normCode);
+    const url = `https://student.oslomet.no/studier/-/studieinfo/emne/${enc}`;
     try {
       const res = await fetchAllowlistedHtml(fetchImpl, url, 'student.oslomet.no');
-      if (!res || !res.ok) {
-        return { parsed: null, degraded: res?.status !== 404, officialUrl: url };
+      let termUrl = '';
+      if (res && res.ok) {
+        const html = await readBoundedHtml(res);
+        const parsed = parseOsloMetExamHtml(html);
+        if (parsed) return { parsed, degraded: false, officialUrl: url };
+        termUrl = extractOsloMetTermUrl(html, normCode);
       }
-      const html = await readBoundedHtml(res);
-      const parsed = parseOsloMetExamHtml(html);
-      if (parsed) return { parsed, degraded: false, officialUrl: url };
-      const termUrl = extractOsloMetTermUrl(html, normCode);
-      if (termUrl) {
-        const termRes = await fetchAllowlistedHtml(fetchImpl, termUrl, 'student.oslomet.no');
-        if (termRes && termRes.ok) {
-          const termParsed = parseOsloMetExamHtml(await readBoundedHtml(termRes));
-          if (termParsed) return { parsed: termParsed, degraded: false, officialUrl: termUrl };
-        }
+      const fallbacks = [
+        ...(termUrl ? [termUrl] : []),
+        `https://student.oslomet.no/studier/-/studieinfo/emne/${enc}/2025/H%C3%98ST`,
+        `https://student.oslomet.no/studier/-/studieinfo/emne/${enc}/2026/V%C3%85R`,
+        `https://student.oslomet.no/studier/-/studieinfo/emne/${enc}/2025/V%C3%85R`,
+      ];
+      const seen = new Set();
+      for (const candidateUrl of fallbacks) {
+        if (!candidateUrl || seen.has(candidateUrl)) continue;
+        seen.add(candidateUrl);
+        try {
+          const termRes = await fetchAllowlistedHtml(fetchImpl, candidateUrl, 'student.oslomet.no');
+          if (termRes && termRes.ok) {
+            const termParsed = parseOsloMetExamHtml(await readBoundedHtml(termRes));
+            if (termParsed) return { parsed: termParsed, degraded: false, officialUrl: candidateUrl };
+          }
+        } catch {}
       }
       return { parsed: null, degraded: false, officialUrl: url };
     } catch {
       return { parsed: null, degraded: true, officialUrl: url };
     }
+  }
+
+  if (instMeta.liveParser === 'uia') {
+    const slug = encodeURIComponent(normCode.toLowerCase());
+    const candidates = [
+      `https://www.uia.no/studier/emner/2025/host/${slug}.html`,
+      `https://www.uia.no/studier/emner/2026/var/${slug}.html`,
+      `https://www.uia.no/studier/emner/2025/var/${slug}.html`,
+      `https://www.uia.no/studier/emner/2024/host/${slug}.html`,
+    ];
+    let anyNetworkErr = false;
+    for (const candidateUrl of candidates) {
+      try {
+        const res = await fetchAllowlistedHtml(fetchImpl, candidateUrl, 'www.uia.no');
+        if (!res || !res.ok) continue;
+        const parsed = parseUiaExamHtml(await readBoundedHtml(res));
+        if (parsed) return { parsed, degraded: false, officialUrl: candidateUrl };
+      } catch {
+        anyNetworkErr = true;
+      }
+    }
+    return { parsed: null, degraded: anyNetworkErr, officialUrl: defaultUrl };
   }
 
   if (instMeta.liveParser === 'uio') {

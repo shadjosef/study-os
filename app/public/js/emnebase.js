@@ -37,6 +37,7 @@
   const VALID_MAJORS = new Set(MAJORS.map((m) => m.id));
   const VALID_SORTS = new Set(['popular', 'practice_first', 'fail_desc', 'hardest', 'easiest', 'most_rated', 'alpha']);
   const VALID_SCALES = new Set(['all', 'A-F', 'B/IB']);
+  const VALID_FORMATS = new Set(['all', 'home', 'school', 'portfolio', 'oral', 'mixed']);
   const VALID_TABS = new Set(['stats', 'live', 'pensum']);
 
   let payload = null;
@@ -46,6 +47,7 @@
   let selectedUni = 'all';
   let selectedMajor = 'all';
   let scaleFilter = 'all';
+  let formatFilter = 'all';
   let sortBy = 'popular';
   let practiceOnly = false;
   let query = '';
@@ -234,6 +236,7 @@
     const q = overrides.q !== undefined ? overrides.q : query.trim();
     const sort = overrides.sort !== undefined ? overrides.sort : sortBy;
     const scale = overrides.scale !== undefined ? overrides.scale : scaleFilter;
+    const format = overrides.format !== undefined ? overrides.format : formatFilter;
     const prac = overrides.practice !== undefined ? overrides.practice : practiceOnly;
     const courseId = overrides.course !== undefined ? overrides.course : activeDetailCourseId;
     const tab = overrides.tab !== undefined ? overrides.tab : activeDetailTab;
@@ -247,6 +250,7 @@
     if (q) sp.set('q', q);
     if (sort && sort !== 'popular') sp.set('sort', sort);
     if (scale && scale !== 'all') sp.set('scale', scale);
+    if (format && format !== 'all') sp.set('format', format);
     if (prac) sp.set('practice', '1');
     if (courseId) {
       sp.set('course', courseId);
@@ -970,6 +974,30 @@
     </article>`;
   }
 
+  function matchesExamFormatFilter(course, filterVal) {
+    if (!filterVal || filterVal === 'all') return true;
+    const fmt = getEffectiveExamFormat(course);
+    if (!fmt) return false;
+    const pt = String(fmt.primaryType || '').toLowerCase();
+    const parts = Array.isArray(fmt.parts) ? fmt.parts : [];
+    if (filterVal === 'home') {
+      return Boolean(fmt.isHomeExam || pt === 'home' || (Number.isFinite(fmt.homeExamPct) && fmt.homeExamPct > 0) || parts.some((p) => p?.type === 'home'));
+    }
+    if (filterVal === 'school') {
+      return pt === 'school' || parts.some((p) => p?.type === 'school');
+    }
+    if (filterVal === 'portfolio') {
+      return pt === 'portfolio' || pt === 'assignment' || parts.some((p) => p?.type === 'portfolio' || p?.type === 'assignment');
+    }
+    if (filterVal === 'oral') {
+      return pt === 'oral' || parts.some((p) => p?.type === 'oral');
+    }
+    if (filterVal === 'mixed') {
+      return pt === 'mixed' || parts.length >= 2;
+    }
+    return true;
+  }
+
   function getFiltered() {
     if (!payload) return [];
     const q = query.trim().toLowerCase();
@@ -977,6 +1005,7 @@
       if (selectedUni !== 'all' && c.inst !== selectedUni) return false;
       if (selectedMajor !== 'all' && c._major !== selectedMajor) return false;
       if (scaleFilter !== 'all' && c.scale !== scaleFilter) return false;
+      if (formatFilter !== 'all' && !matchesExamFormatFilter(c, formatFilter)) return false;
       if (practiceOnly && !c.practice) return false;
       if (q) {
         const hay = c._haystack || '';
@@ -1012,6 +1041,7 @@
     return selectedUni !== 'all'
       || selectedMajor !== 'all'
       || scaleFilter !== 'all'
+      || formatFilter !== 'all'
       || practiceOnly
       || query.trim() !== '';
   }
@@ -1020,15 +1050,18 @@
     selectedUni = 'all';
     selectedMajor = 'all';
     scaleFilter = 'all';
+    formatFilter = 'all';
     practiceOnly = false;
     query = '';
     shownLimit = PAGE_SIZE;
 
     const searchEl = document.getElementById('eb-search');
     const scaleEl = document.getElementById('eb-scale');
+    const formatEl = document.getElementById('eb-format');
     const clearBtn = document.getElementById('eb-search-clear');
     if (searchEl) searchEl.value = '';
     if (scaleEl) scaleEl.value = 'all';
+    if (formatEl) formatEl.value = 'all';
     if (clearBtn) clearBtn.hidden = true;
     closeAutocomplete();
 
@@ -2774,7 +2807,11 @@
     const iconName = getExamFormatIconName(fmt);
     const sz = large ? 13 : 12;
     const tip = fmt.summary || fmt.aids || fmt.shortLabel;
-    return `<span class="eb-exam-fmt-pill ${typeCls}${large ? ' is-lg' : ''}" title="${esc(tip)}">${ebIcon(iconName, sz)}<span>${esc(fmt.shortLabel)}</span></span>`;
+    let label = String(fmt.shortLabel);
+    if (!large && fmt.isHomeExam && Number.isFinite(fmt.homeExamPct) && fmt.homeExamPct > 0 && !/home|hjemme/i.test(label)) {
+      label = `${label} · Home ${fmtExamWeightPct(fmt.homeExamPct)}%`;
+    }
+    return `<span class="eb-exam-fmt-pill ${typeCls}${large ? ' is-lg' : ''}" title="${esc(tip)}">${ebIcon(iconName, sz)}<span>${esc(label)}</span></span>`;
   }
 
   function syncCardExamFormatPill(course, fmt) {
@@ -4727,6 +4764,7 @@
   async function init() {
     const searchEl = document.getElementById('eb-search');
     const clearBtn = document.getElementById('eb-search-clear');
+    const formatEl = document.getElementById('eb-format');
     const scaleEl = document.getElementById('eb-scale');
     const sortEl = document.getElementById('eb-sort');
     const shareBtn = document.getElementById('eb-share-link');
@@ -4740,6 +4778,7 @@
     const majorParam = (sp.get('major') || '').trim().toLowerCase();
     const sortParam = (sp.get('sort') || '').trim().toLowerCase();
     const scaleParam = (sp.get('scale') || '').trim();
+    const formatParam = (sp.get('format') || '').trim().toLowerCase();
     const practiceParam = sp.get('practice') === '1';
     const courseParam = (sp.get('course') || '').trim();
     const tabParam = (sp.get('tab') || '').trim().toLowerCase();
@@ -4760,6 +4799,10 @@
       scaleFilter = scaleParam;
       if (scaleEl) scaleEl.value = scaleFilter;
     }
+    if (VALID_FORMATS.has(formatParam)) {
+      formatFilter = formatParam;
+      if (formatEl) formatEl.value = formatFilter;
+    }
     if (practiceParam) practiceOnly = true;
 
     try {
@@ -4773,7 +4816,11 @@
         c._major = classifyMajor(c);
         c._codeNorm = normCode(c.code);
         c._nameLower = String(c.name || '').toLowerCase();
-        c._haystack = `${c.code} ${c.name} ${c.school} ${c.dept || ''} ${c.examFormat?.shortLabel || ''} ${(c.pensum || []).map((p) => `${p?.title || ''} ${p?.author || ''} ${p?.isbn || ''}`).join(' ')}`.toLowerCase();
+        const ef = c.examFormat;
+        const efKw = ef
+          ? `${ef.shortLabel || ''} ${ef.summary || ''} ${ef.isHomeExam ? 'hjemmeeksamen home exam' : ''} ${ef.primaryType === 'school' ? 'skoleeksamen school exam' : ''} ${ef.primaryType === 'portfolio' ? 'mappe mappevurdering portfolio' : ''} ${ef.primaryType === 'oral' ? 'muntlig oral' : ''}`
+          : '';
+        c._haystack = `${c.code} ${c.name} ${c.school} ${c.dept || ''} ${efKw} ${(c.pensum || []).map((p) => `${p?.title || ''} ${p?.author || ''} ${p?.isbn || ''}`).join(' ')}`.toLowerCase();
         courseById.set(c.id, c);
       }
 
@@ -4895,6 +4942,13 @@
         searchEl.focus();
         searchEl.select();
       }
+    });
+
+    formatEl?.addEventListener('change', () => {
+      formatFilter = VALID_FORMATS.has(formatEl.value) ? formatEl.value : 'all';
+      shownLimit = PAGE_SIZE;
+      renderList();
+      syncUrlState();
     });
 
     scaleEl?.addEventListener('change', () => {

@@ -166,7 +166,9 @@ def generate_emnebase_page(
     ssr_preview = "".join(
         f'<article class="eb-card">'
         f'<div class="eb-card-main">'
-        f'<div class="eb-card-badges"><span class="eb-code-pill">{escape(str(c["code"]))}</span><span class="eb-uni-pill">{escape(str(c["school"]))}</span></div>'
+        f'<div class="eb-card-badges"><span class="eb-code-pill">{escape(str(c["code"]))}</span><span class="eb-uni-pill">{escape(str(c["school"]))}</span>'
+        + (f'<span class="eb-exam-fmt-pill">{escape(str(c["examFormat"]["shortLabel"]))}</span>' if isinstance(c.get("examFormat"), dict) and c["examFormat"].get("shortLabel") else '')
+        + f'</div>'
         f'<h2 class="eb-title">{escape(str(c["name"]))}</h2>'
         f'<p class="eb-sub">{escape(str(c.get("credits") or 7.5))} stp · {escape(str(c.get("scale") or "A-F"))}</p>'
         f'</div>'
@@ -297,6 +299,14 @@ def generate_emnebase_page(
             <button type="button" id="eb-search-clear" class="eb-search-clear" aria-label="Tøm søk" hidden>&times;</button>
             <div id="eb-autocomplete" class="eb-autocomplete" role="listbox" aria-label="Hurtigforslag" hidden></div>
           </div>
+          <select id="eb-format" class="eb-select eb-select-format" aria-label="Filtrer på eksamensform">
+            <option value="all">Alle eksamensformer</option>
+            <option value="home">Hjemmeeksamen</option>
+            <option value="school">Skoleeksamen</option>
+            <option value="portfolio">Mappe / Oppgave</option>
+            <option value="oral">Muntlig</option>
+            <option value="mixed">Delt vurdering</option>
+          </select>
           <select id="eb-scale" class="eb-select eb-select-scale" aria-label="Filtrer på karakterskala">
             <option value="all">Alle skalaer</option>
             <option value="A-F">A–F</option>

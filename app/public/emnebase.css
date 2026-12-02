@@ -263,6 +263,9 @@ html[data-theme="dark"] .eb-autocomplete {
   font-family: inherit;
   max-width: 100%;
 }
+.eb-select-format {
+  min-width: 158px;
+}
 .eb-select-scale {
   min-width: 126px;
 }
