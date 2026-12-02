@@ -179,6 +179,8 @@ def audit(dist_dir: Path, base_url: str = "https://studyos.no") -> list[str]:
         title = re.sub(r"\s+", " ", "".join(p.title_parts)).strip()
         if not title:
             errors.append(f"{label}: missing <title>")
+        elif len(title) > 60:
+            errors.append(f"{label}: <title> exceeds 60 chars ({len(title)}): '{title}'")
         elif title in seen_titles:
             errors.append(f"Duplicate <title> '{title}' on {label} and {seen_titles[title]}")
         else:
@@ -186,6 +188,8 @@ def audit(dist_dir: Path, base_url: str = "https://studyos.no") -> list[str]:
 
         if len(p.meta_desc) < 60:
             errors.append(f"{label}: meta description too short ({len(p.meta_desc)} chars)")
+        elif len(p.meta_desc) > 160:
+            errors.append(f"{label}: meta description exceeds 160 chars ({len(p.meta_desc)} chars)")
         if not p.canonical:
             errors.append(f"{label}: missing canonical link")
         elif p.canonical != url:
@@ -269,8 +273,10 @@ def audit(dist_dir: Path, base_url: str = "https://studyos.no") -> list[str]:
         if count == 0:
             errors.append(f"Orphan sitemap page (0 inbound internal links): {url}")
 
-    # Verify utility & directory fallback pages exist and carry noindex (no 301->404 traps or index leaks)
+    # Verify utility, legal & directory fallback pages exist and carry noindex (no 301->404 traps or SERP hijacks)
     noindex_required = [
+        ("privacy.html", True),
+        ("terms.html", True),
         ("canvas-connect.html", True),
         ("tutor-bridge.html", True),
         ("404.html", True),

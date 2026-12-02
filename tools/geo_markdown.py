@@ -220,11 +220,11 @@ def generate_geo_markdown(
     _write_md("index.md", index_md)
 
     # 1B. `/welcome.md` (EN) + `/velkommen.md` (NB) — Interactive Showcase & Video Tour Markdown Mirrors
-    welcome_md = f"""# Study-OS · Built for BI, BBA & Any Canvas University · AI Tutor, Metrics & 1v1 Duels
+    welcome_md = f"""# Study-OS — University Exam Prep, Canvas Sync & AI Tutor
 
 {_meta_block(canonical=f"{base}/welcome.html", md_url=f"{base}/welcome.md", lang="en", updated=today_iso, extra=[("Norwegian Showcase", f"{base}/velkommen.html"), ("Live App", f"{base}/"), ("Source code", "https://github.com/shadjosef/study-os")])}
 
-> Free, open-source, local-first university exam workspace built for BI, BBA, and Economics students — and compatible with any Canvas (`*.instructure.com`) university worldwide. Zero AI slop: exercises come directly from real lectures, past exams, Canvas assignments, textbooks, Ed Discussion, and TimeEdit, paired with student-maintained curriculum reference sheets built with frontier reasoning models, Beat-the-AI live pacing, Auto-Reveal worked solutions, 3-hour Trial Exams, Adamlite (Hydrogen 4) + Adamlite Synced, live exam grade & GPA estimates in Metrics, Adaptive Calendar, Mobile PWA, Side Chat, and 1v1 Async 24h Duels.
+> Free university exam workspace for BI, BBA, Economics, and any Canvas (`*.instructure.com`) university worldwide. Exercises come directly from real lectures, past exams, Canvas assignments, textbooks, Ed Discussion, and TimeEdit, paired with student-maintained curriculum reference sheets, Beat-the-AI live pacing, Auto-Reveal worked solutions, 3-hour Trial Exams, Adamlite (Hydrogen 4) + Adamlite Synced, live exam grade & GPA estimates in Metrics, Adaptive Calendar, Mobile PWA, Side Chat, and 1v1 Async 24h Duels.
 
 ## Core Capabilities Featured on the Showcase Page
 

@@ -37,10 +37,10 @@ UNIVERSITIES: list[dict[str, Any]] = [
         "timetable_url": "https://tp.educloud.no/uia/",
         "exam_platform": "Inspera Assessment & WISEflow",
         "program_focus": "Økonomi og administrasjon (ØkAd), finans, teknologi og ledelse",
-        "title": "UiA Canvas & TP Timeplan Sync · Gratis Eksamensøving (ØkAd) · Study-OS",
+        "title": "UiA Canvas & TP Sync — Gratis eksamensøving | Study-OS",
         "desc": (
-            "Synk UiA Canvas (uia.instructure.com) og TP-timeplan (tp.educloud.no/uia) i 1 klikk. "
-            "Gratis eksamensøving for UiA ØkAd (BED-100, MA-155, SE-100, ORG-100), notater og AI-veileder."
+            "Synk UiA Canvas (uia.instructure.com) og TP-timeplan i 1 klikk. "
+            "Gratis eksamensøving for UiA ØkAd (BED-100, MA-155, SE-100, ORG-100) og AI-veileder."
         ),
         "lead_en": (
             "Connect your University of Agder Canvas courses and TP timetable in 30 seconds — with automatic "
@@ -96,10 +96,10 @@ UNIVERSITIES: list[dict[str, Any]] = [
         "timetable_url": "https://tp.educloud.no/ntnu/",
         "exam_platform": "Inspera Assessment",
         "program_focus": "Indøk (TIØ), Samfunnsøkonomi (SØK), ØkAd (BØA), Data & Matte (TDT/TMA)",
-        "title": "NTNU Canvas & TP Timeplan Sync · Øvingsoppgaver & AI-Veileder · Study-OS",
+        "title": "NTNU Canvas & TP Sync — Gratis eksamensøving | Study-OS",
         "desc": (
-            "Synk NTNU-emner og frister + TP-timeplan (tp.educloud.no/ntnu) inn i én studieplan. "
-            "Gratis øvingsbank for SØK1001, BØA1100, TIØ4120, TDT4100 og TMA4100 med AI-veileder."
+            "Synk NTNU-emner, frister og TP-timeplan (tp.educloud.no/ntnu) i 1 klikk. "
+            "Gratis oppgaver for SØK1001, BØA1100, TIØ4120, TDT4100 og TMA4100."
         ),
         "lead_en": (
             "Sync your NTNU Canvas courses and TP timetable into an adaptive circadian study plan, pair your local "
@@ -150,10 +150,10 @@ UNIVERSITIES: list[dict[str, Any]] = [
         "timetable_url": "https://tp.uio.no/",
         "exam_platform": "Inspera Assessment",
         "program_focus": "Samfunnsøkonomi (ECON), Informatikk (IN1000), Matematikk (MAT1100)",
-        "title": "UiO Canvas & TP Timeplan Sync · Eksamensøving Oslo · Study-OS",
+        "title": "UiO Canvas & TP Sync — Gratis eksamensøving | Study-OS",
         "desc": (
-            "Synk UiO Canvas (uio.instructure.com / canvas.uio.no) og tp.uio.no timeplan i 1 klikk. "
-            "Gratis øvingsbank for ECON1210, IN1000 og MAT1100 med AI-veileder og rask PDF-leser."
+            "Synk UiO Canvas (canvas.uio.no) og tp.uio.no timeplan i 1 klikk. "
+            "Gratis eksamensøving for ECON1210, IN1000 og MAT1100 med AI-veileder og PDF-leser."
         ),
         "lead_en": (
             "Built in Oslo for Blindern and Oslo students: 1-click UiO Canvas & tp.uio.no timetable sync, "
@@ -203,10 +203,10 @@ UNIVERSITIES: list[dict[str, Any]] = [
         "timetable_url": "https://cloud.timeedit.net/",
         "exam_platform": "WISEflow",
         "program_focus": "Økonomi og administrasjon (BED, SAM, MET, SOL, FIE)",
-        "title": "NHH Canvas, TimeEdit & WISEflow Øving · Gratis Studieplattform · Study-OS",
+        "title": "NHH Canvas & TimeEdit Sync — Eksamensøving | Study-OS",
         "desc": (
-            "Synk NHH Canvas (nhh.instructure.com) og TimeEdit i 1 klikk. Øv på BED1/BED2, SAM1/SAM2, "
-            "MET1 og SOL1 med WISEflow-simulator, karaktersnittkalkulator og AI-veileder."
+            "Synk NHH Canvas og TimeEdit i 1 klikk. Øv på BED1/BED2, SAM1/SAM2, "
+            "MET1 og SOL1 med WISEflow-simulator, karakterkalkulator og AI-veileder."
         ),
         "lead_en": (
             "1-click NHH Canvas & TimeEdit sync paired with timed WISEflow exam simulations, accounting & economics "
@@ -253,10 +253,10 @@ UNIVERSITIES: list[dict[str, Any]] = [
         "timetable_url": "https://tp.educloud.no/uib/",
         "exam_platform": "Inspera Assessment",
         "program_focus": "Samfunnsøkonomi (ECON), Informatikk (INF100), Matematikk (MAT111), Org (AORG)",
-        "title": "Mitt UiB (mitt.uib.no) & TP Timeplan Sync · Study-OS for UiB-studenter",
+        "title": "Mitt UiB & TP Sync — Gratis eksamensøving | Study-OS",
         "desc": (
-            "Synk Mitt UiB (mitt.uib.no) emner, moduler og frister + TP-timeplan i 1 klikk. "
-            "Gratis studieplattform med øvingsoppgaver for ECON110, INF100, MAT111 og rask PDF-leser."
+            "Synk Mitt UiB (mitt.uib.no) emner, frister og TP-timeplan i 1 klikk. "
+            "Gratis øvingsoppgaver for ECON110, INF100 og MAT111 med rask PDF-leser."
         ),
         "lead_en": (
             "Full native support for Mitt UiB (mitt.uib.no) and UiB's TP timetable: pull courses, modules, and "
@@ -302,10 +302,10 @@ UNIVERSITIES: list[dict[str, Any]] = [
         "timetable_url": "https://tp.educloud.no/oslomet/",
         "exam_platform": "Inspera Assessment & WISEflow",
         "program_focus": "Økonomi og administrasjon (ADØK / ØA), Anvendt datateknologi (DATA1100)",
-        "title": "OsloMet Canvas & Timeplan Sync · ØkAd & Data Øvingsoppgaver · Study-OS",
+        "title": "OsloMet Canvas & Timeplan — Eksamensøving | Study-OS",
         "desc": (
-            "Synk OsloMet Canvas (oslomet.instructure.com) og timeplan i 1 klikk. Gratis øvingsoppgaver for "
-            "ADØK1100, ØA1100 og DATA1100 med AI-veileder, formelnotater og lokal PDF-leser."
+            "Synk OsloMet Canvas og timeplan i 1 klikk. Gratis øvingsoppgaver for "
+            "ADØK1100, ØA1100 og DATA1100 med AI-veileder, formelark og lokal PDF-leser."
         ),
         "lead_en": (
             "1-click OsloMet Canvas & timetable sync for Pilestredet and Kjeller students — automatically matching "
@@ -351,10 +351,10 @@ UNIVERSITIES: list[dict[str, Any]] = [
         "timetable_url": "https://studyos.no/?view=schedule",
         "exam_platform": "Canvas Quizzes, WISEflow, Inspera & Written Exams",
         "program_focus": "Economics, Accounting & Finance, Calculus, Python, Organizational Behavior & Custom PDFs",
-        "title": "Free Canvas LMS Study Tool & 1-Click Deadline Sync Extension · Study-OS",
+        "title": "Free Canvas LMS Sync & Exam Prep Workspace | Study-OS",
         "desc": (
-            "Sync any Instructure Canvas (*.instructure.com) courses, modules & assignment deadlines into a free "
-            "study workspace with circadian scheduling, instant inline PDF reader, FSRS spaced repetition & AI tutor."
+            "Sync any Instructure Canvas (*.instructure.com) courses, modules & deadlines into a free "
+            "study workspace with inline PDFs, FSRS & AI tutor."
         ),
         "lead_en": (
             "Works with any university running Instructure Canvas (*.instructure.com): pull active courses, syllabus "
@@ -768,10 +768,10 @@ def generate_growth_seo_pages(
     (uni_dir / "index.html").write_text(uni_index_html, encoding="utf-8")
 
     # 2. Central Multi-University Hub (`/universities.html`)
-    hub_title = "Supported Universities · Canvas, TimeEdit & TP Sync · Study-OS"
+    hub_title = "Supported Universities — Canvas & TP Sync | Study-OS"
     hub_desc = (
-        f"Free Canvas LMS & TimeEdit/TP sync for BI Oslo, UiA, NTNU, UiO, NHH, UiB, OsloMet, UiS, UiT, USN & any "
-        f"*.instructure.com school — {total_qs:,} questions & AI tutor."
+        f"Free Canvas LMS & TimeEdit/TP sync for BI, NTNU, UiO, NHH, UiA, UiB, OsloMet, UiS, UiT & any "
+        f"*.instructure.com university — {total_qs:,} questions free."
     )
     hub_cards = [
         f"""      <article class="panel seo-card">
@@ -951,7 +951,7 @@ def generate_growth_seo_pages(
     sitemap_entries.append((f"{base}/universities.html", "0.9", "weekly"))
 
     # 3. Free Zero-Auth Micro-Tool Link Magnet: Norwegian University GPA / Karaktersnitt Calculator (`/gpa-calculator.html`)
-    gpa_title = "Karaktersnitt & GPA Kalkulator (BI & Universitet) · Study-OS"
+    gpa_title = "Karaktersnitt & GPA-kalkulator (BI & Uni) | Study-OS"
     gpa_desc = (
         "Gratis GPA kalkulator for BI & norske universiteter (NHH, NTNU, UiO, UiA). "
         "Regn ut snitt med studiepoeng (A=5 til E=1) og målsnitt for masteropptak."

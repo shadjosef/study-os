@@ -1023,10 +1023,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         )
 
         page_url = f"{base}/courses/{cid}.html"
-        page_title = f"{code_pair} {short_title} — BI Oslo Exam Prep | Study-OS"
+        page_title = f"{code_pair} {short_title} — BI Exam | Study-OS"
         meta_desc = (
             f"Free {code_pair} ({short_title}) BI Oslo exam prep: {q_count} questions ({off_c} official BI tasks), "
-            f"{len(topic_names)} topics, WISEflow mocks, formula notes & AI tutor."
+            f"{len(topic_names)} topics, WISEflow mocks, notes & AI tutor."
         )
         course_faqs = [
             (
@@ -1348,7 +1348,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     (courses_dir / "index.html").write_text(courses_index_html, encoding="utf-8")
 
     # 2. Dedicated Oslo / Norway bilingual landing page (`/bi-oslo.html`)
-    oslo_title = "BI Oslo Exam Prep, WISEflow Mock Exams & Canvas Sync · Study-OS"
+    oslo_title = "BI Oslo Exam Prep, WISEflow & Canvas Sync | Study-OS"
     oslo_desc = (
         f"Free BI Oslo study hub: {total_qs:,} practice questions (EXC/SØK 3420, EXC/BØK 3430, EXC/ORG 3460, EBA 3400, EBA 1181), "
         f"WISEflow mocks, notes & Canvas sync."
@@ -1617,10 +1617,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     (out_dir / "bi-oslo.html").write_text(oslo_html, encoding="utf-8")
 
     # 3. Pure Norwegian Bokmål landing page (`/norsk.html`, lang="nb") — reciprocal hreflang with `/`
-    nb_title = "Study-OS Norge · Gratis eksamensøving, Canvas-synk & WISEflow"
+    nb_title = "Study-OS Norge — Eksamensøving, Canvas & WISEflow"
     nb_desc = (
-        f"Gratis studieplattform for BI Oslo, UiA, NTNU, UiO, NHH, UiB & OsloMet: {total_qs:,} øvingsoppgaver, "
-        f"WISEflow-simulator, karaktersnittkalkulator & 1-klikks Canvas-synk."
+        f"Gratis studieplattform for BI, NTNU, UiO, NHH, UiA, UiB & OsloMet: {total_qs:,} øvingsoppgaver, "
+        f"WISEflow-simulator, Emnebase-statistikk og Canvas-synk."
     )
     nb_faqs = [
         (
@@ -1811,7 +1811,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     sitemap_urls.append((f"{base}/norsk.html", "0.9", "weekly"))
 
     # 4. WISEflow FLOWmulti & BYOD Simulator landing page (`/wiseflow-practice.html`)
-    wf_title = "BI WISEflow Øving & FLOWmulti Exam Simulator · Study-OS"
+    wf_title = "BI WISEflow Øving & FLOWmulti Simulator | Study-OS"
     wf_desc = (
         f"Gratis BI WISEflow øving & 3-timers FLOWmulti-simulator (BI Oslo & NHH): {total_flowmulti} flerfeltsoppgaver, "
         f"desimalpunktum (.), ±2 % margin & direkte retting."
@@ -2137,10 +2137,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     sitemap_urls.append((f"{base}/wiseflow-practice.html", "0.85", "monthly"))
 
     # 5. Multi-School Canvas, TimeEdit/TP & Ed Discussion Sync landing page (`/bi-canvas-timeedit-sync.html`)
-    sync_title = "Canvas LMS, TimeEdit & TP 1-Click Sync Extension · Study-OS"
+    sync_title = "Canvas, TimeEdit & TP 1-Click Sync | Study-OS"
     sync_desc = (
         f"Sync Canvas LMS courses & deadlines (BI, UiA, NTNU, UiO, NHH, UiB & *.instructure.com), "
-        f"TimeEdit / TP timetables & Ed Discussion in 1 click (v{ext_version}) — zero passwords."
+        f"TimeEdit / TP timetables & Ed Discussion in 1 click — free."
     )
     sync_faqs = [
         (
@@ -2387,10 +2387,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     sitemap_urls.append((f"{base}/bi-canvas-timeedit-sync.html", "0.85", "monthly"))
 
     # 6. Static Course Notes & Reference Sheets Directory (`/notes.html`)
-    notes_title = "BI Oslo Course Notes, Formula Sheets & Reference Hub · Study-OS"
+    notes_title = "BI Oslo Course Notes & Formula Sheets | Study-OS"
     notes_desc = (
-        f"Browse {len(references)} BI Oslo KaTeX formula sheets & course notes for EXC/SØK 3420, EXC/BØK 3430, "
-        f"EXC/ORG 3460, EBA 3400 Python & EBA 1181/1180 Math — 100% free."
+        f"Browse {len(references)} free BI Oslo KaTeX formula sheets & course notes for EXC 3420, EXC 3430, "
+        f"EXC 3460, EBA 3400 Python & EBA 1181 Mathematics on Study-OS."
     )
     ref_cards_parts: list[str] = []
     ref_itemlist_elements: list[dict[str, Any]] = []
@@ -2630,10 +2630,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     )
 
     # 8. Auto-generated XML Sitemap (`sitemap.xml`) with xhtml:link reciprocal hreflang pairs
-    sitemap_urls.extend([
-        (f"{base}/privacy.html", "0.3", "yearly"),
-        (f"{base}/terms.html", "0.3", "yearly"),
-    ])
+    # Note: privacy.html and terms.html carry `noindex, follow` so legal boilerplate never hijacks brand SERPs.
     hreflang_pair = {f"{base}/", f"{base}/norsk.html"}
     hreflang_xml = (
         f'    <xhtml:link rel="alternate" hreflang="en" href="{escape(base)}/"/>\n'

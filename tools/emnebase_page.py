@@ -237,12 +237,14 @@ def generate_emnebase_page(
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Emnebase &amp; Karakterstatistikk Norge (BI, NTNU, UiO, UiA, NHH) · Study-OS</title>
-  <meta name="description" content="Søk i {total_courses} emner fra BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT. Se offisiell karakterfordeling (A–F), strykprosent (HK-dir DBH), finn gratis eller billigste pensumbok og øv gratis til eksamen.">
+  <title>Emnebase — Karakterstatistikk &amp; Stryk % | Study-OS</title>
+  <meta name="description" content="Søk i {total_courses} emner fra BI, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT. Se offisiell karakterfordeling (A–F), strykprosent (HK-dir DBH) og pensumbøker.">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
   <link rel="canonical" href="{escape(page_url, quote=True)}">
   <link rel="alternate" type="text/markdown" href="{escape(md_url, quote=True)}">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Emnebase &amp; Karakterstatistikk Norge · Study-OS">
+  <meta property="og:site_name" content="Study-OS">
+  <meta property="og:title" content="Emnebase — Karakterstatistikk &amp; Stryk % | Study-OS">
   <meta property="og:description" content="Offisiell karakterstatistikk (HK-dir DBH), strykprosent, lovlig pensumsøk (Oria, NB.no, Bookis, Finn.no) og gratis eksamensøving for {total_unis} norske universiteter.">
   <meta property="og:url" content="{escape(page_url, quote=True)}">
   <meta property="og:image" content="{escape(base, quote=True)}/og-image.png?v=2">
