@@ -12323,6 +12323,99 @@ window.StudyApp = (() => {
     if (window.StudyCommunity?.enabled) {
       const treeScroll = document.getElementById('ref-file-tree-scroll');
       if (treeScroll) {
+        const renderPrivateSheetsFolder = () => {
+          const PRIV_KEY = 'study-os-private-sheets-v1';
+          const loadPriv = () => {
+            try {
+              const arr = JSON.parse(localStorage.getItem(PRIV_KEY) || '[]');
+              return Array.isArray(arr) ? arr.filter((x) => x && x.id && x.markdown) : [];
+            } catch { return []; }
+          };
+          const privSheets = loadPriv();
+          if (!privSheets.length) return;
+          const privBox = document.createElement('details');
+          privBox.className = 'obs-folder ref-private-folder';
+          privBox.open = true;
+          privBox.innerHTML = `
+            <summary class="obs-folder-head">
+              <span class="obs-outline-chev" aria-hidden="true"></span>
+              <span>My Private Sheets (${privSheets.length})</span>
+            </summary>
+            <div class="obs-folder-items" id="ref-private-sheets-list">
+              ${privSheets.map((s) => `
+                <button type="button" class="obs-file-item ${initialFile === `priv:${s.id}` ? 'is-active' : ''}" data-priv-sheet-id="${esc(s.id)}" title="${esc(`${s.code || 'Notes'} · ${s.title}`)}">
+                  <svg class="obs-file-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                  </svg>
+                  <span class="obs-file-name">
+                    <span class="obs-file-code" style="--note-dot:var(--good)">${esc(s.code || 'PDF')}</span>
+                    <span class="obs-file-title">${esc(s.title)}</span>
+                  </span>
+                </button>
+              `).join('')}
+            </div>
+          `;
+          treeScroll.appendChild(privBox);
+          const openPriv = (item) => {
+            selectedRefFile = `priv:${item.id}`;
+            const bodyEl = document.getElementById('ref-pane-body');
+            const titleEl = document.getElementById('ref-pane-title');
+            const docSel = document.getElementById('ref-pane-doc-sel');
+            if (!bodyEl) return;
+            if (docSel) docSel.hidden = true;
+            if (titleEl) {
+              titleEl.innerHTML = `
+                <span class="ref-breadcrumb-code" style="--note-dot:var(--good)">${esc(item.code || 'Private')}</span>
+                <span class="ref-breadcrumb-sep" aria-hidden="true">/</span>
+                <strong class="ref-breadcrumb-name">${esc(item.title)}</strong>
+                <span class="badge good" style="margin-left:6px;font-size:11px">Private · Local</span>
+                <button type="button" class="ghost-btn" id="ref-priv-delete-btn" style="margin-left:auto;padding:3px 9px;font-size:11.5px">Delete</button>
+              `;
+              titleEl.querySelector('#ref-priv-delete-btn')?.addEventListener('click', () => {
+                const next = loadPriv().filter((x) => x.id !== item.id);
+                try { localStorage.setItem(PRIV_KEY, JSON.stringify(next)); } catch {}
+                toast('Removed private reference sheet.');
+                navigate('references');
+              });
+            }
+            root.querySelectorAll('.obs-file-item').forEach((el) => {
+              el.classList.toggle('is-active', el.dataset.privSheetId === item.id);
+            });
+            const toc = [];
+            for (const line of String(item.markdown || '').split('\n')) {
+              const m = line.match(/^(#{2,3})\s+(.+)$/);
+              if (m) toc.push({ level: m[1].length, title: m[2].trim() });
+            }
+            currentToc = toc;
+            activeOutlineHeading = toc[0]?.title || '';
+            paintOutline();
+            activeReaderCtrl = window.StudyUI.renderNoteProgressive(bodyEl, item.markdown, {
+              scrollRoot: null,
+              onActiveHeading: (hTitle) => {
+                if (hTitle && hTitle !== activeOutlineHeading) {
+                  activeOutlineHeading = hTitle;
+                  highlightActiveOutline(hTitle);
+                }
+              },
+            });
+          };
+          privBox.querySelectorAll('[data-priv-sheet-id]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const found = loadPriv().find((x) => x.id === btn.dataset.privSheetId);
+              if (found) {
+                window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                openPriv(found);
+              }
+            });
+          });
+          if (initialFile && initialFile.startsWith('priv:')) {
+            const wantId = initialFile.slice(5);
+            const found = privSheets.find((x) => x.id === wantId);
+            if (found) openPriv(found);
+          }
+        };
+        renderPrivateSheetsFolder();
+
         const commBox = document.createElement('details');
         commBox.className = 'obs-folder ref-community-folder';
         commBox.open = true;
@@ -14017,10 +14110,23 @@ window.StudyApp = (() => {
               </select>
             </label>
           </div>
-          <label class="field-label" style="margin-top:8px">Public learning objectives or own topic summary <small class="muted">(optional)</small>
-            <textarea id="ref-gen-notes" rows="2" maxlength="2500" placeholder="Optional: paste public course learning outcomes or your own topic list…"></textarea>
+          <div class="row-between" style="margin:8px 0 4px;gap:8px;flex-wrap:wrap">
+            <label class="field-label" for="ref-gen-notes" style="margin:0">Syllabus, lecture slides, or curriculum book PDF <small class="muted">(optional — parsed locally in browser)</small></label>
+            <label class="ghost-btn" style="padding:4px 10px;font-size:12px;cursor:pointer">
+              Drop / Choose PDF
+              <input type="file" id="ref-gen-pdf-input" accept=".pdf" hidden>
+            </label>
+          </div>
+          <textarea id="ref-gen-notes" rows="3" maxlength="12500" placeholder="Optional: paste learning objectives or drop a curriculum book / slides PDF above…"></textarea>
+          <small class="muted" id="ref-gen-pdf-status" style="display:block;margin-top:4px;color:var(--accent)"></small>
+          <label class="contrib-optin-row" style="margin-top:8px">
+            <input type="checkbox" id="ref-gen-private">
+            <span>
+              <strong>Keep Private (My Curriculum Book / PDF)</strong>
+              <small class="muted">Synthesizes an original private Reference Sheet saved only to your device (Åndsverkloven § 26). Uncheck to publish a shared Community Sheet from public course topics.</small>
+            </span>
           </label>
-          <label class="contrib-optin-row" style="margin-top:10px">
+          <label class="contrib-optin-row" id="ref-gen-attest-row" style="margin-top:8px">
             <input type="checkbox" id="ref-gen-attest" checked>
             <span>
               <strong>Original &amp; copyright-safe contribution</strong>
@@ -14041,6 +14147,43 @@ window.StudyApp = (() => {
       const ok = await window.StudyCommunity.requireProfile({ forcePrompt: true });
       if (ok) openReferenceSheetDialog(prefill);
     });
+    const privBoxEl = dlg.querySelector('#ref-gen-private');
+    const attestRowEl = dlg.querySelector('#ref-gen-attest-row');
+    const syncPrivateUi = () => {
+      const isPriv = Boolean(privBoxEl?.checked);
+      if (attestRowEl) attestRowEl.hidden = isPriv;
+      const submitBtn = dlg.querySelector('#ref-gen-submit');
+      if (submitBtn && !submitBtn.disabled) {
+        submitBtn.textContent = isPriv ? 'Generate Private Reference Sheet' : 'Generate Reference Sheet';
+      }
+    };
+    privBoxEl?.addEventListener('change', syncPrivateUi);
+    dlg.querySelector('#ref-gen-pdf-input')?.addEventListener('change', async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const pdfStatusEl = dlg.querySelector('#ref-gen-pdf-status');
+      const notesEl = dlg.querySelector('#ref-gen-notes');
+      if (pdfStatusEl) pdfStatusEl.textContent = `Extracting text locally from ${file.name}…`;
+      try {
+        if (!window.StudyPdf?.extractFileText) throw new Error('PDF reader is still loading — try again.');
+        const res = await window.StudyPdf.extractFileText(file, 12000, 30);
+        if (!res?.text) throw new Error('No selectable text found in this PDF.');
+        if (notesEl) notesEl.value = res.text.slice(0, 12000);
+        if (privBoxEl) {
+          privBoxEl.checked = true;
+          syncPrivateUi();
+        }
+        const titleEl = dlg.querySelector('#ref-gen-course-title');
+        if (titleEl && !titleEl.value.trim()) {
+          titleEl.value = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').slice(0, 100);
+        }
+        if (pdfStatusEl) pdfStatusEl.textContent = `Extracted ${res.text.length.toLocaleString()} chars (${res.pagesRead}/${res.totalPages} pages) locally — Private mode enabled.`;
+      } catch (err) {
+        if (pdfStatusEl) pdfStatusEl.textContent = err?.message || 'Could not read PDF.';
+      } finally {
+        ev.target.value = '';
+      }
+    });
     dlg.querySelector('#ref-gen-submit')?.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;
       const statusEl = dlg.querySelector('#ref-gen-status');
@@ -14050,19 +14193,22 @@ window.StudyApp = (() => {
       const topics = (dlg.querySelector('#ref-gen-topics')?.value || '').split(',').map((s) => s.trim()).filter(Boolean);
       const syllabusNotes = (dlg.querySelector('#ref-gen-notes')?.value || '').trim();
       const language = dlg.querySelector('#ref-gen-lang')?.value === 'nb' ? 'nb' : 'en';
+      const privateOnly = Boolean(dlg.querySelector('#ref-gen-private')?.checked);
       const attestedOriginal = Boolean(dlg.querySelector('#ref-gen-attest')?.checked);
 
       if (!code || !title) {
         statusEl.textContent = 'Enter both a course code and title.';
         return;
       }
-      if (!attestedOriginal) {
+      if (!privateOnly && !attestedOriginal) {
         statusEl.textContent = 'Check the confirmation box first.';
         return;
       }
       btn.disabled = true;
       btn.textContent = 'Generating (~20–35s)…';
-      statusEl.textContent = 'Checking for existing sheet & building with Gemini 4 Hydrogen…';
+      statusEl.textContent = privateOnly
+        ? 'Building your private Reference Sheet with Gemini 4 Hydrogen (never stored publicly)…'
+        : 'Checking for existing sheet & building with Gemini 4 Hydrogen…';
       try {
         const res = await window.StudyCommunity.generateReferenceSheet({
           courseKey: prefill.courseKey || '',
@@ -14072,12 +14218,33 @@ window.StudyApp = (() => {
           topics,
           syllabusNotes,
           language,
-          attestedOriginal: true,
+          privateOnly,
+          attestedOriginal: privateOnly ? false : true,
         });
         if (res?.status === 'generating') {
           statusEl.textContent = res.message || 'Already being generated — check Notes in ~30 seconds!';
           btn.disabled = false;
-          btn.textContent = 'Generate Reference Sheet';
+          syncPrivateUi();
+          return;
+        }
+        if (res?.privateOnly && res?.sheet?.markdown) {
+          const PRIV_KEY = 'study-os-private-sheets-v1';
+          let existingPriv = [];
+          try { existingPriv = JSON.parse(localStorage.getItem(PRIV_KEY) || '[]'); } catch { existingPriv = []; }
+          const nextItem = {
+            id: res.sheet.id || `priv-${Date.now()}`,
+            courseKey: res.sheet.courseKey || code,
+            code: res.sheet.code || code,
+            school: res.sheet.school || school,
+            title: res.sheet.title || title,
+            markdown: res.sheet.markdown,
+            updatedAt: Date.now(),
+          };
+          const mergedPriv = [nextItem, ...(Array.isArray(existingPriv) ? existingPriv.filter((x) => x && x.id !== nextItem.id) : [])].slice(0, 25);
+          try { localStorage.setItem(PRIV_KEY, JSON.stringify(mergedPriv)); } catch {}
+          dlg.close();
+          toast(`Created private ${code} Reference Sheet!`);
+          navigate('references', { refDoc: `priv:${nextItem.id}` });
           return;
         }
         const key = res?.sheet?.courseKey;
@@ -14094,7 +14261,7 @@ window.StudyApp = (() => {
       } catch (err) {
         statusEl.textContent = err?.message || 'Could not generate reference sheet right now.';
         btn.disabled = false;
-        btn.textContent = 'Generate Reference Sheet';
+        syncPrivateUi();
       }
     });
 

@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — Study-OS Sync
 
-> Last Updated: 2026-12-01 (v1.7.7 · Live on Chrome Web Store: `fmicoggjnplakkankhdjfdebbclohmih`)
+> Last Updated: 2026-12-03 (v1.8.0 · Live on Chrome Web Store: `fmicoggjnplakkankhdjfdebbclohmih`)
 
 ## Store Listing
 
@@ -8,7 +8,7 @@
 Study-OS Sync
 
 **Short Description** [REQUIRED]
-One-click & auto-sync for Canvas LMS, BI Portal, TimeEdit/TP timetables, Ed Discussion & opt-in local focus stats.
+One-click & auto-sync for Canvas LMS, Studentweb, BI Portal, WISEflow/Inspera, TimeEdit/TP timetables & Ed.
 
 **Detailed Description** [REQUIRED]
 <!-- NOTE: Never include a comma-separated list of university names/acronyms in the CWS Description — Chrome Web Store flags acronym lists as Keyword Spam (Yellow Argon). -->
@@ -148,7 +148,8 @@ Study-OS
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 1.7.7 | 2026-12-01 | Regenerated all 5 toolbar/store icons (`16`, `24`, `32`, `48`, `128`) as crisp 32-bit RGBA rounded squircles; expanded universal Canvas & telemetry coverage to all 21 Norwegian universities (including `stavanger.instructure.com` -> UiS, Nord, INN, HiØ, VID, MF, AHO, NIH, KHiO, and Frankfurt S3 PDF uploads); added legal official past-exam & syllabus link discovery in Canvas sync; polished popup with Liquid Glass styling and SVG/CSS indicators. | Ready to Submit |
+| 1.7.7 | 2026-12-01 | Regenerated all 5 toolbar/store icons (`16`, `24`, `32`, `48`, `128`) as crisp 32-bit RGBA rounded squircles; expanded universal Canvas & telemetry coverage to all 21 Norwegian universities (including `stavanger.instructure.com` -> UiS, Nord, INN, HiØ, VID, MF, AHO, NIH, KHiO, and Frankfurt S3 PDF uploads); added legal official past-exam & syllabus link discovery in Canvas sync; polished popup with Liquid Glass styling and SVG/CSS indicators. | Published |
+| 1.8.0 | 2026-12-03 | Added universal Norwegian Studentweb (`fsweb.no/studentweb`, `studentweb.uio.no`) and WISEflow / Inspera (`europe.wiseflow.net`, `*.inspera.no`) portal sync via `optional_host_permissions` (zero new mandatory install permissions); dynamic popup tile switches cleanly between `BI Portal` and `Studentweb` by school. | Ready to Submit |
 | 1.7.1 | 2026-11-24 | Fixed CWS-blocking `manifest.json` description >132 chars (177 → 124 chars); fixed `focusTelemetryEnabled` missing from `status` storage fetch so the toggle persists in popup; added MV3 `chrome.storage.session` sync locks + alarm-backed stale badge clearing; converted all `onMessage` handlers to `async/await` with `try/catch`; guarded popup checkbox rejections; added `CHROMEWEBSTORE.md` & clean ZIP packaging script (`package-extension.sh`). | Superseded |
 | 1.7.0 | 2026-11-23 | Added opt-in on-device Browser Focus Categories (`alarms` + optional `tabs` permission) bridged to Study-OS dashboard. | Superseded |
 | 1.6.0 | 2026-11-21 | Multi-university Norwegian Canvas support, TP timetables, front-page topic fallback, and local Canvas PDF bridge. | Submitted / In Review |

@@ -467,7 +467,7 @@ export default {
             ? 96_000
             : (path === '/schedule/timeedit-push' || path === '/ai/tutor')
               ? maxIcsBytes
-              : (path === '/sync' || path === '/courses/sync' || path === '/materials/chunk' || path === '/feedback' || path === '/pad/push' || path === '/contributions/submit' || path === '/admin/reference-sheets' || path === '/admin/contributions') ? maxSyncBytes : maxInputBytes;
+              : (path === '/sync' || path === '/courses/sync' || path === '/materials/chunk' || path === '/feedback' || path === '/pad/push' || path === '/reference-sheets/generate' || path === '/contributions/submit' || path === '/admin/reference-sheets' || path === '/admin/contributions') ? maxSyncBytes : maxInputBytes;
       try { data = await readJson(request, limit); }
       catch (err) {
         if (err instanceof PayloadTooLargeError) return reply({ error: 'Request too large.' }, 413);

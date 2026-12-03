@@ -1,10 +1,61 @@
 const DEFAULT_CANVAS_ORIGIN = 'https://canvas.bi.no';
-const PORTAL_ORIGINS = new Set(['https://portal.bi.no']);
+const PORTAL_ORIGINS = new Set([
+  'https://portal.bi.no',
+  'https://fsweb.no',
+  'https://studentweb.uio.no',
+  'https://europe.wiseflow.net',
+  'https://inspera.oslomet.no',
+]);
+const OPTIONAL_PORTAL_PATTERNS = [
+  'https://fsweb.no/*',
+  'https://studentweb.uio.no/*',
+  'https://europe.wiseflow.net/*',
+  'https://*.inspera.no/*',
+  'https://inspera.oslomet.no/*',
+];
 const TIMETABLE_ORIGINS = new Set([
   'https://cloud.timeedit.net',
   'https://tp.educloud.no',
   'https://tp.uio.no',
 ]);
+
+function isStudentwebOrigin(originStr) {
+  try {
+    const h = new URL(originStr).hostname.toLowerCase();
+    return h === 'fsweb.no' || h === 'studentweb.uio.no';
+  } catch { return false; }
+}
+
+function isExamPortalOrigin(originStr) {
+  try {
+    const h = new URL(originStr).hostname.toLowerCase();
+    return h === 'europe.wiseflow.net' || h === 'inspera.oslomet.no' || /^[a-z0-9-]+\.inspera\.no$/i.test(h);
+  } catch { return false; }
+}
+
+function isPortalOrigin(originStr) {
+  if (typeof originStr !== 'string' || !originStr) return false;
+  try {
+    const u = new URL(originStr);
+    if (u.protocol !== 'https:') return false;
+    return PORTAL_ORIGINS.has(u.origin) || isStudentwebOrigin(u.origin) || isExamPortalOrigin(u.origin);
+  } catch { return false; }
+}
+
+function portalUrlForSchool(school) {
+  if (school === 'BI Oslo') return 'https://portal.bi.no/';
+  if (school === 'UiO') return 'https://studentweb.uio.no/studentweb/';
+  return 'https://fsweb.no/studentweb/';
+}
+
+function portalTitleForOrigin(originStr, school) {
+  if (isStudentwebOrigin(originStr)) return 'Studentweb';
+  if (isExamPortalOrigin(originStr)) {
+    return /wiseflow/i.test(originStr) ? 'WISEflow' : 'Inspera';
+  }
+  if (originStr === 'https://portal.bi.no' || school === 'BI Oslo') return 'BI Portal';
+  return 'Studentweb';
+}
 const ED_ORIGINS = new Set(['https://edstem.org', 'https://eu.edstem.org', 'https://us.edstem.org', 'https://au.edstem.org']);
 const CLOUD_API = 'https://shadjosef-study-os.shadjosef-study-os.workers.dev';
 const DESKTOP = 'http://127.0.0.1:8765';
@@ -115,6 +166,11 @@ function schoolLabelForOrigin(originStr) {
 const TARGET_URL_PATTERNS = [
   'https://canvas.bi.no/*',
   'https://portal.bi.no/*',
+  'https://fsweb.no/*',
+  'https://studentweb.uio.no/*',
+  'https://europe.wiseflow.net/*',
+  'https://*.inspera.no/*',
+  'https://inspera.oslomet.no/*',
   'https://*.instructure.com/*',
   'https://canvas.uia.no/*',
   'https://mitt.uib.no/*',
@@ -1368,12 +1424,231 @@ function collectBiPortal() {
   };
 }
 
+// Universal Norwegian Studentweb DOM reader (Sikt/FS: fsweb.no/studentweb & studentweb.uio.no).
+// Runs strictly inside the user's already signed-in tab; reads active courses, exam dates/rooms,
+// exam platform badges (WISEflow/Inspera), and optional private grades without copying Feide/ID-porten tokens.
+function collectStudentweb() {
+  const host = location.hostname.toLowerCase();
+  if (host !== 'fsweb.no' && host !== 'studentweb.uio.no') {
+    return { error: 'Open your signed-in Studentweb (fsweb.no/studentweb) tab first.' };
+  }
+  const capturedAt = new Date().toISOString();
+  const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const bodyText = norm(document.body?.innerText || '');
+  if (/velg\s+institusjon|choose\s+institution|logg\s+inn\s+med\s+feide|sign\s+in\s+with\s+feide/i.test(bodyText)
+    && !/(?:aktive\s+emner|resultater|vurderinger|studieplan|active\s+courses|results|assessments)/i.test(bodyText)) {
+    return { error: 'Sign in to Studentweb (Feide/ID-porten) and open Aktive emner or Resultater, then click Sync.' };
+  }
+
+  // Detect Norwegian university from Studentweb header/title/host
+  const headerTxt = norm((document.title || '') + ' ' + (document.querySelector('header, .inst-name, .institution, #header, h1')?.innerText || '') + ' ' + bodyText.slice(0, 600));
+  const SCHOOL_RULES = [
+    [/\bUiO\b|Universitetet i Oslo/i, 'UiO'],
+    [/\bNTNU\b|teknisk-naturvitenskapelige/i, 'NTNU'],
+    [/\bUiB\b|Universitetet i Bergen/i, 'UiB'],
+    [/\bUiA\b|Universitetet i Agder/i, 'UiA'],
+    [/\bNHH\b|Norges Handelshøyskole|Norwegian School of Economics/i, 'NHH'],
+    [/OsloMet|storbyuniversitetet/i, 'OsloMet'],
+    [/\bUiT\b|Arktiske Universitet|Arctic University/i, 'UiT'],
+    [/\bNMBU\b|miljø- og biovitenskap/i, 'NMBU'],
+    [/\bUiS\b|Universitetet i Stavanger/i, 'UiS'],
+    [/\bUSN\b|Sørøst-Norge|South-Eastern Norway/i, 'USN'],
+    [/\bHVL\b|Høgskulen på Vestlandet|Western Norway University/i, 'HVL'],
+    [/Kristiania/i, 'Kristiania'],
+    [/Nord universitet|Nord University/i, 'Nord'],
+    [/Innlandet|Inland Norway|\bINN\b/i, 'INN'],
+    [/Østfold|\bHiØ\b/i, 'HiØ'],
+    [/\bMF\b|vitenskapelig høyskole/i, 'MF'],
+    [/\bVID\b/i, 'VID'],
+    [/\bAHO\b|Arkitektur- og designhøgskolen/i, 'AHO'],
+    [/\bNIH\b|Idrettshøgskole/i, 'NIH'],
+    [/\bKHiO\b|Kunsthøgskolen/i, 'KHiO'],
+  ];
+  let school = host === 'studentweb.uio.no' ? 'UiO' : '';
+  for (const [re, label] of SCHOOL_RULES) {
+    if (re.test(headerTxt)) { school = label; break; }
+  }
+
+  const CODE_RE = /\b([A-ZÆØÅ]{2,6})\s*[-]?\s*(\d{3,5}[A-Z]?)\b/;
+  const DATE_RE = /\b(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{1,2}\.\s*(?:jan|feb|mar|apr|mai|jun|jul|aug|sep|okt|nov|des|may|oct|dec)[a-z]*\s*\d{2,4}?)\b/i;
+  const GRADE_RE = /\b([A-F]|Bestått|Ikke bestått|Passed|Failed|Godkjent)\b/;
+
+  const coursesMap = new Map();
+  const deadlines = [];
+  const seenDead = new Set();
+
+  const rows = [...document.querySelectorAll('table tr, .ui-datatable tr, .panel, [class*="emne"], [class*="course"], [class*="vurdering"], [class*="resultat"], li')];
+  for (const row of rows) {
+    const txt = norm(row.innerText || '');
+    if (txt.length < 6 || txt.length > 520) continue;
+    const m = txt.match(CODE_RE);
+    if (!m) continue;
+    const code = (m[1] + m[2]).toUpperCase();
+    if (/^(?:FS|ID|NO|KL|ST|SP|ECTS)\d+$/.test(code)) continue;
+
+    // Extract clean title from cells or sibling text
+    const cells = [...row.querySelectorAll('td, th, span, a, strong, h2, h3, h4')].map((el) => norm(el.textContent)).filter(Boolean);
+    const titleCell = cells.find((c) => c.length >= 4 && c.length <= 120 && !CODE_RE.test(c) && !/^(?:[A-F]|\d{1,2}[.,]\d|\d{1,2}\.\d{1,2}\.\d{2,4}|Bestått|Passed|WISEflow|Inspera|Vår|Høst|Spring|Autumn)$/i.test(c));
+    const fallbackTitle = norm(txt.replace(m[0], '').split(/\b(?:\d{1,2}\.\d{1,2}\.\d{2,4}|WISEflow|Inspera|Studiepoeng|ECTS|Karakter|Grade)\b/i)[0]).slice(0, 120);
+    const name = titleCell || fallbackTitle || code;
+    const examPlatform = /\bwiseflow\b/i.test(txt) ? 'WISEflow' : /\binspera\b/i.test(txt) ? 'Inspera' : '';
+    const isResultRow = /(?:karakter|grade|resultat|bestått|passed|studiepoeng|ects)/i.test(txt) || /resultat/i.test(location.pathname);
+    const gradeMatch = isResultRow ? cells.find((c) => /^(?:[A-F]|Bestått|Ikke bestått|Passed|Failed)$/i.test(c)) || (txt.match(/(?:karakter|grade)\s*[: ]+\s*([A-F]|Bestått|Passed)/i)?.[1] || '') : '';
+
+    const prev = coursesMap.get(code);
+    coursesMap.set(code, {
+      code,
+      name: (prev?.name && prev.name.length > name.length && prev.name !== code) ? prev.name : name,
+      portalExamUrl: location.href.slice(0, 420),
+      ...(examPlatform || prev?.examPlatform ? { examPlatform: examPlatform || prev?.examPlatform } : {}),
+      ...(gradeMatch || prev?.grade ? { grade: gradeMatch || prev?.grade } : {}),
+    });
+
+    // Extract upcoming exam date/time/room as a private deadline
+    const dm = txt.match(DATE_RE);
+    if (dm && /(?:eksamen|vurdering|prøve|exam|assessment|skoleeksamen|hjemmeeksamen|mappe|muntlig|wiseflow|inspera)/i.test(txt)) {
+      const dateText = dm[1];
+      const key = `${code}|${dateText}`;
+      if (!seenDead.has(key)) {
+        seenDead.add(key);
+        const platTag = examPlatform ? ` (${examPlatform})` : '';
+        deadlines.push({
+          title: `${code} Eksamen${platTag} · ${name}`.slice(0, 140),
+          dateText: dateText.slice(0, 60),
+          url: location.href.slice(0, 420),
+        });
+      }
+    }
+    if (coursesMap.size >= 40) break;
+  }
+
+  const courses = [...coursesMap.values()];
+  if (!courses.length && !deadlines.length) {
+    return { error: 'Open Studentweb -> Aktive emner (or Resultater / Vurderinger) while signed in, then click Sync.' };
+  }
+  return {
+    capturedAt,
+    pagePath: location.pathname,
+    school: school || 'Studentweb',
+    portalOrigin: location.origin,
+    portalLabel: 'Studentweb',
+    courses,
+    deadlines: deadlines.slice(0, 20),
+    events: [],
+    pastExamLinks: [],
+  };
+}
+
+// Universal WISEflow (europe.wiseflow.net) & Inspera (*.inspera.no) DOM reader.
+// Captures upcoming/completed exam titles, course codes, exam platform/format clues (FLOWlock/FLOWmulti/Inspera),
+// and authenticated review links to the student's own completed exam archive (zero PDF downloads).
+function collectExamPortal() {
+  const host = location.hostname.toLowerCase();
+  const isWiseflow = host === 'europe.wiseflow.net';
+  const isInspera = host === 'inspera.oslomet.no' || /^[a-z0-9-]+\.inspera\.no$/i.test(host);
+  if (!isWiseflow && !isInspera) {
+    return { error: 'Open your signed-in WISEflow (europe.wiseflow.net) or Inspera (*.inspera.no) tab first.' };
+  }
+  const capturedAt = new Date().toISOString();
+  const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const platformName = isWiseflow ? 'WISEflow' : 'Inspera';
+  const CODE_RE = /\b([A-ZÆØÅ]{2,6})\s*[-]?\s*(\d{3,5}[A-Z]?)\b/;
+  const DATE_RE = /\b(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{1,2}\s+(?:jan|feb|mar|apr|mai|jun|jul|aug|sep|okt|nov|des|may|oct|dec)[a-z]*\s+\d{4})\b/i;
+
+  // Infer school from Inspera subdomain when possible (e.g. uio.inspera.no -> UiO)
+  const SUB_SCHOOL = {
+    uio: 'UiO', ntnu: 'NTNU', uib: 'UiB', uia: 'UiA', nhh: 'NHH', oslomet: 'OsloMet',
+    uit: 'UiT', nmbu: 'NMBU', uis: 'UiS', usn: 'USN', hvl: 'HVL', nord: 'Nord',
+    inn: 'INN', hiof: 'HiØ', bi: 'BI Oslo', kristiania: 'Kristiania',
+  };
+  let school = '';
+  if (isInspera) {
+    const sub = host === 'inspera.oslomet.no' ? 'oslomet' : host.split('.')[0];
+    if (Object.hasOwn(SUB_SCHOOL, sub)) school = SUB_SCHOOL[sub];
+  }
+
+  const coursesMap = new Map();
+  const deadlines = [];
+  const pastExamLinks = [];
+  const seenDead = new Set();
+  const seenLink = new Set();
+
+  const cards = [...document.querySelectorAll('article, tr, [class*="flow"], [class*="test"], [class*="exam"], [class*="card"], [role="row"], li')];
+  for (const el of cards) {
+    const txt = norm(el.innerText || '');
+    if (txt.length < 8 || txt.length > 480) continue;
+    const m = txt.match(CODE_RE);
+    if (!m) continue;
+    const code = (m[1] + m[2]).toUpperCase();
+    const lines = String(el.innerText || '').split('\n').map(norm).filter(Boolean);
+    const titleLine = lines.find((l) => l.length >= 4 && !/^(?:FLOW\w+|open|closed|archived|completed|submitted|aktiv|fullført|levert)$/i.test(l)) || code;
+    const flowType = (txt.match(/\b(FLOWlock|FLOWmulti|FLOWassign|FLOWoral|FLOWflo)\b/i)?.[1] || '');
+    const isArchive = /(?:archive|arkiv|tidligere|completed|levert|sensur|graded|feedback|begrunnelse)/i.test(txt + ' ' + location.pathname);
+    const linkEl = el.tagName === 'A' ? el : el.querySelector('a[href]');
+    const href = (linkEl?.href && linkEl.href.startsWith(location.origin)) ? linkEl.href.slice(0, 420) : location.href.slice(0, 420);
+
+    if (!coursesMap.has(code)) {
+      coursesMap.set(code, {
+        code,
+        name: titleLine.slice(0, 140),
+        examPlatform: platformName,
+        portalExamUrl: href,
+      });
+    }
+    const dm = txt.match(DATE_RE);
+    if (dm && !isArchive) {
+      const k = `${code}|${dm[1]}`;
+      if (!seenDead.has(k)) {
+        seenDead.add(k);
+        deadlines.push({
+          title: `${code} (${platformName}${flowType ? ` · ${flowType}` : ''}) · ${titleLine}`.slice(0, 140),
+          dateText: dm[1].slice(0, 60),
+          url: href,
+        });
+      }
+    }
+    if (isArchive && href !== `${location.origin}/`) {
+      const lkKey = `${code}|${href}`;
+      if (!seenLink.has(lkKey)) {
+        seenLink.add(lkKey);
+        const yearM = txt.match(/\b(20[12]\d)\b/);
+        pastExamLinks.push({
+          courseCode: code,
+          courseName: titleLine.slice(0, 120),
+          year: yearM ? yearM[1] : '',
+          semester: '',
+          kind: 'exam',
+          label: `${platformName}: ${titleLine}`.slice(0, 140),
+          url: href,
+        });
+      }
+    }
+    if (coursesMap.size >= 40) break;
+  }
+
+  const courses = [...coursesMap.values()];
+  if (!courses.length && !deadlines.length && !pastExamLinks.length) {
+    return { error: `Open your signed-in ${platformName} dashboard or Archive/Tidligere prøver tab, then click Sync.` };
+  }
+  return {
+    capturedAt,
+    pagePath: location.pathname,
+    school,
+    portalOrigin: location.origin,
+    portalLabel: platformName,
+    courses,
+    deadlines: deadlines.slice(0, 20),
+    events: [],
+    pastExamLinks: pastExamLinks.slice(0, 40),
+  };
+}
+
 function detectSite(urlStr) {
   if (!urlStr) return 'other';
   try {
     const u = new URL(urlStr);
     if (isCanvasOrigin(u.origin)) return 'canvas';
-    if (PORTAL_ORIGINS.has(u.origin)) return 'portal';
+    if (isPortalOrigin(u.origin)) return 'portal';
     if (TIMETABLE_ORIGINS.has(u.origin)) return 'timeedit';
     if (ED_ORIGINS.has(u.origin)) return 'ed';
   } catch {}
@@ -1451,24 +1726,36 @@ async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken
 
   if (site === 'portal') {
     if (!cloudToken) {
-      throw new Error('Link your studyos.no profile (6-char code) to sync BI Portal.');
+      throw new Error('Link your studyos.no profile (6-char code) to sync your student/exam portal.');
     }
-    const [{ result } = {}] = await chrome.scripting.executeScript({ target: { tabId }, func: collectBiPortal });
-    if (!result || result.error) throw new Error(result?.error || 'Could not read BI Portal tab.');
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    const tabOrigin = tab?.url ? new URL(tab.url).origin : 'https://portal.bi.no';
+    const collector = isStudentwebOrigin(tabOrigin)
+      ? collectStudentweb
+      : isExamPortalOrigin(tabOrigin)
+      ? collectExamPortal
+      : collectBiPortal;
+    const storedSchool = (await chrome.storage.local.get('lastCanvasSchool').catch(() => ({}))).lastCanvasSchool || '';
+    const [{ result } = {}] = await chrome.scripting.executeScript({ target: { tabId }, func: collector });
+    if (!result || result.error) throw new Error(result?.error || `Could not read ${portalTitleForOrigin(tabOrigin, storedSchool)} tab.`);
+    const resolvedSchool = result.school || storedSchool || (tabOrigin === 'https://portal.bi.no' ? 'BI Oslo' : '');
+    const portalLabel = result.portalLabel || portalTitleForOrigin(tabOrigin, resolvedSchool);
     const pushed = await cloudRequest('/courses/sync', {
-      source: 'portal',
+      source: isStudentwebOrigin(tabOrigin) ? 'studentweb' : isExamPortalOrigin(tabOrigin) ? 'exam_portal' : 'portal',
       sharePublic,
-      school: result.school || 'BI Oslo',
-      portalOrigin: result.portalOrigin || 'https://portal.bi.no',
+      school: resolvedSchool || 'BI Oslo',
+      portalOrigin: result.portalOrigin || tabOrigin,
       capturedAt: result.capturedAt,
       courses: result.courses || [],
       deadlines: result.deadlines || [],
       events: result.events || [],
       pastExamLinks: result.pastExamLinks || [],
     }, cloudToken);
+    await chrome.storage.local.set({ lastPortalOrigin: tabOrigin, lastPortalLabel: portalLabel }).catch(() => {});
     return {
       site: 'portal',
-      school: result.school || 'BI Oslo',
+      portalLabel,
+      school: resolvedSchool || 'BI Oslo',
       courses: pushed.syncedCourses ?? (result.courses?.length || 0),
       deadlines: pushed.deadlineCount ?? (result.deadlines?.length || 0),
       events: pushed.eventCount ?? (result.events?.length || 0),
@@ -1798,6 +2085,8 @@ async function handle(message) {
       'lastSiteSyncAt',
       'lastCanvasOrigin',
       'lastCanvasSchool',
+      'lastPortalOrigin',
+      'lastPortalLabel',
       'lastTimeEditUrl',
       'focusTelemetryEnabled',
     ]);
@@ -1811,6 +2100,11 @@ async function handle(message) {
     const canvasSchool = isCanvasOrigin(activeCanvasOrigin)
       ? schoolLabelForOrigin(activeCanvasOrigin)
       : (stored.lastCanvasSchool || '');
+    const activePortalOrigin = openTabs.portal?.url ? new URL(openTabs.portal.url).origin : '';
+    const portalLabel = activePortalOrigin
+      ? portalTitleForOrigin(activePortalOrigin, canvasSchool)
+      : (canvasSchool === 'BI Oslo' ? 'BI Portal' : (stored.lastPortalLabel || 'Studentweb'));
+    const portalUrl = openTabs.portal?.url || portalUrlForSchool(canvasSchool);
     const defaultTimetableUrl = Object.hasOwn(TIMETABLE_URL_BY_SCHOOL, canvasSchool)
       ? TIMETABLE_URL_BY_SCHOOL[canvasSchool]
       : 'https://cloud.timeedit.net/';
@@ -1823,6 +2117,8 @@ async function handle(message) {
       lastSiteSyncAt: stored.lastSiteSyncAt || {},
       canvasOrigin,
       canvasSchool,
+      portalLabel,
+      portalUrl,
       timeeditUrl: openTabs.timeedit?.url || stored.lastTimeEditUrl || defaultTimetableUrl,
       focusTelemetryEnabled: Boolean(stored.focusTelemetryEnabled),
       openSites: {

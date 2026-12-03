@@ -287,6 +287,7 @@ def cmd_queue(args: argparse.Namespace) -> int:
         }
         needs_update = bool(topic_diff["needsSyllabusUpdate"])
         needs_work = sheet_status != "verified" or q_count == 0 or needs_update
+        bp = c.get("examBlueprint") if isinstance(c.get("examBlueprint"), dict) else None
         queue_rows.append({
             "courseKey": ck or norm_code,
             "school": c.get("school") or "",
@@ -296,13 +297,15 @@ def cmd_queue(args: argparse.Namespace) -> int:
             "topics": len(course_topics),
             "sheetStatus": sheet_status,
             "approvedQs": q_count,
+            "hasBlueprint": bool(bp),
+            "blueprintSamples": int((bp or {}).get("sampleCount") or 0),
             "needsUpdate": needs_update,
             "addedTopics": topic_diff["addedTopics"],
             "syllabusDeltaPct": topic_diff["deltaPct"],
             "needsWork": needs_work,
         })
 
-    queue_rows.sort(key=lambda r: (not r["needsWork"], r["sheetStatus"] == "verified" and not r["needsUpdate"], -r["students"], r["code"]))
+    queue_rows.sort(key=lambda r: (not r["needsWork"], not r["hasBlueprint"], r["sheetStatus"] == "verified" and not r["needsUpdate"], -r["students"], r["code"]))
 
     pending_contribs = []
     if args.token:
@@ -383,8 +386,34 @@ def cmd_context(args: argparse.Namespace) -> int:
             covered_topics = re.findall(r"^##\s+(.+)$", str(sheet.get("markdown") or ""), flags=re.MULTILINE)
         syllabus_diff = compute_topic_delta(matched_course.get("topics") or [], covered_topics)
 
+    # Enrich with local emnebase.json official deep links, past-exam archive URL & DBH exam stats
+    emnebase_match = None
+    try:
+        eb_path = Path(__file__).resolve().parents[1] / "app" / "public" / "emnebase.json"
+        if eb_path.is_file():
+            eb_data = json.loads(eb_path.read_text(encoding="utf-8"))
+            target_codes = {want_code}
+            if matched_course and matched_course.get("code"):
+                target_codes.add(re.sub(r"[^A-Z0-9ÆØÅ]", "", str(matched_course["code"]).upper()))
+            target_school = str((matched_course or {}).get("school") or "").strip().lower()
+            for item in (eb_data.get("courses") or []):
+                ic = re.sub(r"[^A-Z0-9ÆØÅ]", "", str(item.get("code") or "").upper())
+                if ic not in target_codes:
+                    continue
+                if target_school and str(item.get("school") or "").strip().lower() == target_school:
+                    emnebase_match = item
+                    break
+                if emnebase_match is None:
+                    emnebase_match = item
+    except Exception:
+        emnebase_match = None
+
     print(json.dumps({
         "course": matched_course,
+        "examBlueprint": (matched_course or {}).get("examBlueprint"),
+        "examFormat": (matched_course or {}).get("examFormat") or (emnebase_match or {}).get("examFormat"),
+        "examLinks": (matched_course or {}).get("examLinks") or [],
+        "emnebase": emnebase_match,
         "existingSheet": sheet,
         "syllabusDiff": syllabus_diff,
         "approvedSets": approved,

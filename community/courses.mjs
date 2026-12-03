@@ -860,12 +860,29 @@ export function cleanBiPortalUrl(rawUrl, fallback = 'https://portal.bi.no/') {
   return fallback;
 }
 
+const UNIVERSAL_PORTAL_HOST_RE = /^(?:(?:[a-z0-9-]+\.)?(?:bi|uio|ntnu|uib|uia|nhh|oslomet|uit|uis|nmbu|usn|hvl|kristiania|nord|inn|hiof|mf|vid|aho|nih|khio|fsweb|inspera)\.no|(?:[a-z0-9-]+\.)?wiseflow\.net|(?:[a-z0-9-]+\.)?instructure\.com)$/i;
+
+export function cleanPortalUrl(rawUrl, fallback = 'https://portal.bi.no/') {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return fallback;
+  try {
+    const u = new URL(rawUrl.trim());
+    if (u.protocol !== 'https:' || u.username || u.password) return fallback;
+    const host = u.hostname.toLowerCase();
+    if (UNIVERSAL_PORTAL_HOST_RE.test(host)) {
+      return u.toString().slice(0, 420);
+    }
+  } catch {}
+  return fallback;
+}
+
 export function cleanPortalSnapshot(raw, prevSnapshot = null) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   if (!Number.isFinite(Date.parse(raw.syncedAt))) return null;
   const syncedAt = new Date(raw.syncedAt).toISOString();
   const school = cleanText(raw.school || 'BI Oslo', 40) || 'BI Oslo';
-  const portalOrigin = cleanBiPortalUrl(raw.portalOrigin || 'https://portal.bi.no/', 'https://portal.bi.no/');
+  const portalOrigin = cleanPortalUrl(raw.portalOrigin || 'https://portal.bi.no/', 'https://portal.bi.no/');
+  const isBi = school === 'BI Oslo' || /bi\.no/i.test(portalOrigin);
+  const defaultExamPortalUrl = isBi ? 'https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/' : portalOrigin;
 
   const courses = [];
   const seenCourse = new Set();
@@ -879,17 +896,21 @@ export function cleanPortalSnapshot(raw, prevSnapshot = null) {
     seenCourse.add(key);
     const canvasId = numericId.test(String(item.canvasId || '')) ? String(item.canvasId) : '';
     const canvasUrl = canvasId
-      ? `https://canvas.bi.no/courses/${canvasId}`
-      : (typeof item.canvasUrl === 'string' && item.canvasUrl.startsWith('https://canvas.bi.no/')
-          ? cleanBiPortalUrl(item.canvasUrl, '')
-          : '');
+      ? (isBi ? `https://canvas.bi.no/courses/${canvasId}` : cleanPortalUrl(item.canvasUrl, ''))
+      : (typeof item.canvasUrl === 'string' ? cleanPortalUrl(item.canvasUrl, '') : '');
     const examFormat = cleanExamFormat(item.examFormat);
+    const examPlatform = /^(?:wiseflow|inspera)$/i.test(String(item.examPlatform || '').trim())
+      ? (String(item.examPlatform).toLowerCase() === 'inspera' ? 'Inspera' : 'WISEflow')
+      : '';
+    const grade = cleanText(item.grade || '', 24);
     courses.push({
       code,
       name: cleanDisplayCourseTitle(rawName || code, code),
       canvasId,
       canvasUrl,
-      portalExamUrl: 'https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/',
+      portalExamUrl: cleanPortalUrl(item.portalExamUrl, defaultExamPortalUrl),
+      ...(examPlatform ? { examPlatform } : {}),
+      ...(grade ? { grade } : {}),
       ...(examFormat ? { examFormat } : {}),
     });
     if (courses.length >= 40) break;
@@ -908,7 +929,7 @@ export function cleanPortalSnapshot(raw, prevSnapshot = null) {
     deadlines.push({
       title,
       dateText,
-      url: cleanBiPortalUrl(d.url, 'https://portal.bi.no/'),
+      url: cleanPortalUrl(d.url, portalOrigin),
     });
     if (deadlines.length >= 20) break;
   }
@@ -928,7 +949,7 @@ export function cleanPortalSnapshot(raw, prevSnapshot = null) {
       title,
       dateText,
       location,
-      url: cleanBiPortalUrl(ev.url, 'https://portal.bi.no/'),
+      url: cleanPortalUrl(ev.url, portalOrigin),
     });
     if (events.length >= 25) break;
   }
@@ -937,7 +958,7 @@ export function cleanPortalSnapshot(raw, prevSnapshot = null) {
   const seenLink = new Set();
   for (const lk of (Array.isArray(raw.pastExamLinks) ? raw.pastExamLinks : []).slice(0, 100)) {
     if (!lk || typeof lk !== 'object') continue;
-    const url = cleanBiPortalUrl(lk.url, '');
+    const url = cleanPortalUrl(lk.url, '');
     if (!url || url === 'https://portal.bi.no/') continue;
     const label = cleanText(lk.label || lk.title, 140);
     if (!label) continue;
@@ -957,7 +978,7 @@ export function cleanPortalSnapshot(raw, prevSnapshot = null) {
     if (pastExamLinks.length >= 80) break;
   }
 
-  // Merge non-empty sections from previous snapshot so Home sync & Past-Exams sync complement each other
+  // Merge non-empty sections from previous snapshot so Home sync, Studentweb & Exam Portal sync complement each other
   // without wiping canvasId/canvasUrl or previously discovered courses.
   const prev = prevSnapshot && typeof prevSnapshot === 'object' ? prevSnapshot : null;
   const mergedCourseMap = new Map();
@@ -978,7 +999,9 @@ export function cleanPortalSnapshot(raw, prevSnapshot = null) {
         name: (nc.name && nc.name !== nc.code) ? nc.name : (ex.name || nc.name),
         canvasId: nc.canvasId || ex.canvasId || '',
         canvasUrl: nc.canvasUrl || ex.canvasUrl || '',
-        portalExamUrl: nc.portalExamUrl || ex.portalExamUrl || 'https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/',
+        portalExamUrl: nc.portalExamUrl || ex.portalExamUrl || defaultExamPortalUrl,
+        ...(nc.examPlatform || ex.examPlatform ? { examPlatform: nc.examPlatform || ex.examPlatform } : {}),
+        ...(nc.grade || ex.grade ? { grade: nc.grade || ex.grade } : {}),
         ...(mergedFmt ? { examFormat: mergedFmt } : {}),
       });
     } else {
@@ -1830,15 +1853,17 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
   // Default: public course catalog sharing ON, personal deadlines/events/links private.
   if (path === '/courses/sync' && request.method === 'POST' && me) {
     await ensureCommunityCourseColumns(db);
-    const source = data.source === 'ed' ? 'ed' : data.source === 'portal' ? 'portal' : 'canvas';
+    const source = data.source === 'ed'
+      ? 'ed'
+      : (data.source === 'portal' || data.source === 'studentweb' || data.source === 'exam_portal')
+      ? 'portal'
+      : 'canvas';
     const sharePublic = data.sharePublic !== false; // default TRUE!
     if (!Array.isArray(data.courses) || data.courses.length > 80) {
       return reply({ error: 'Send up to 80 courses per sync.' }, 400);
     }
     const canvasOrigin = source === 'canvas'
       ? cleanCanvasOrigin(data.canvasOrigin)
-      : source === 'portal'
-      ? DEFAULT_CANVAS_ORIGIN
       : DEFAULT_CANVAS_ORIGIN;
     const edSchool = source === 'ed'
       ? (normalizeSchoolName(data.school || me.school || '')
@@ -1847,12 +1872,19 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
     const edSlug = source === 'ed'
       ? (edSchool ? schoolSlugForName(edSchool) : (me.canvas_origin ? schoolSlugForOrigin(me.canvas_origin) : ''))
       : '';
+    const portalDefaultSchool = /bi\.no/i.test(String(data.portalOrigin || ''))
+      ? 'BI Oslo'
+      : (me.school || (me.canvas_origin ? schoolForOrigin(me.canvas_origin) : '') || 'BI Oslo');
     const school = source === 'canvas'
       ? schoolForOrigin(canvasOrigin)
       : source === 'portal'
-      ? (normalizeSchoolName(data.school || 'BI Oslo') || 'BI Oslo')
+      ? (normalizeSchoolName(data.school || portalDefaultSchool) || portalDefaultSchool)
       : edSchool;
-    const slug = source === 'canvas' ? schoolSlugForOrigin(canvasOrigin) : source === 'portal' ? 'BI' : (edSlug || 'ED');
+    const slug = source === 'canvas'
+      ? schoolSlugForOrigin(canvasOrigin)
+      : source === 'portal'
+      ? (schoolSlugForName(school) || 'BI')
+      : (edSlug || 'ED');
     const syncedAtIso = Number.isFinite(Date.parse(data.capturedAt))
       ? new Date(data.capturedAt).toISOString()
       : new Date(now).toISOString();
@@ -1886,9 +1918,9 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
       personal = { ...pRes, threadCount: 0 };
       if (!me.school && school) {
         await db.prepare(`
-          UPDATE profiles SET school = ?, canvas_origin = CASE WHEN canvas_origin = '' THEN ? ELSE canvas_origin END
+          UPDATE profiles SET school = ?, canvas_origin = CASE WHEN canvas_origin = '' AND ? != '' THEN ? ELSE canvas_origin END
           WHERE id = ? AND school = ''
-        `).bind(school, DEFAULT_CANVAS_ORIGIN, me.id).run().catch(() => {});
+        `).bind(school, school === 'BI Oslo' ? DEFAULT_CANVAS_ORIGIN : '', school === 'BI Oslo' ? DEFAULT_CANVAS_ORIGIN : '', me.id).run().catch(() => {});
       }
     } else if (source === 'ed') {
       const edRes = await mergePersonalEdBackup(db, me.id, data.courses, Array.isArray(data.threads) ? data.threads : [], syncedAtIso, now);

@@ -43,6 +43,7 @@ ALLOWED_HOSTS = frozenset({
     "i.ntnu.no",
     "innsida.ntnu.no",
     "www.uib.no",
+    "www4.uib.no",
     "uib.no",
     "student.oslomet.no",
     "www.oslomet.no",
@@ -52,7 +53,84 @@ ALLOWED_HOSTS = frozenset({
     "www.uit.no",
     "www.bi.no",
     "portal.bi.no",
+    "www.uis.no",
+    "uis.no",
+    "www.hvl.no",
+    "hvl.no",
+    "www.nmbu.no",
+    "nmbu.no",
+    "www.usn.no",
+    "usn.no",
+    "www.nord.no",
+    "nord.no",
+    "www.inn.no",
+    "inn.no",
+    "www.hiof.no",
+    "hiof.no",
 })
+
+NTNU_FACULTY_ARCHIVES: list[tuple[re.Pattern[str], str, str]] = [
+    (
+        re.compile(r"^(?:SØK|SOK)\d", re.I),
+        "https://www.ntnu.no/econ/eksamensoppgaver",
+        "NTNU Samfunnsøkonomi · Eksamensoppgaver",
+    ),
+    (
+        re.compile(r"^(?:SOS|POL|IDRSA|EURO)\d", re.I),
+        "https://www.ntnu.no/iss/tidligere-eksamensoppgaver",
+        "NTNU ISS · Tidligere eksamensoppgaver",
+    ),
+    (
+        re.compile(r"^(?:TMA|TDT|IT|TTT|TTK|TTM|IDATT|IMAA|IMAT|INFT|PROG|ELE|IE|MA\d|ST\d|STAT)", re.I),
+        "https://i.ntnu.no/wiki/-/wiki/Norsk/Tidligere+eksamensoppgaver+-+Fakultet+for+informasjonsteknologi+og+elektroteknikk+%3COPEN_PARENTHESIS%3EIE%3CCLOSE_PARENTHESIS%3E",
+        "NTNU IE · Tidligere eksamensoppgaver",
+    ),
+    (
+        re.compile(r"^(?:BØA|BOA|TIØ|TIO|BED|FIN|ØKO|OKO|MET|LED|MARK|AF\d|AØA)", re.I),
+        "https://i.ntnu.no/wiki/-/wiki/Norsk/Tidligere+eksamensoppgaver+-+Fakultet+for+%C3%B8konomi+%3COPEN_PARENTHESIS%3E%C3%98K%3CCLOSE_PARENTHESIS%3E",
+        "NTNU ØK · Tidligere eksamensoppgaver",
+    ),
+    (
+        re.compile(r"^(?:TKT|TEP|TPK|TMM|TMR|TBA|TVM|TPG|TGB|BYGG|MASK|ING)", re.I),
+        "https://i.ntnu.no/wiki/-/wiki/Norsk/Tidligere+eksamensoppgaver+-+Fakultet+for+ingeni%C3%B8rvitenskap+%3COPEN_PARENTHESIS%3EIV%3CCLOSE_PARENTHESIS%3E",
+        "NTNU IV · Tidligere eksamensoppgaver",
+    ),
+    (
+        re.compile(r"^(?:FY|TFY|KJ|TKJ|BI\d|TBT|TMT|MOL|MBI)", re.I),
+        "https://i.ntnu.no/wiki/-/wiki/Norsk/Tidligere+eksamensoppgaver+-+Fakultet+for+naturvitenskap+%3COPEN_PARENTHESIS%3ENV%3CCLOSE_PARENTHESIS%3E",
+        "NTNU NV · Tidligere eksamensoppgaver",
+    ),
+    (
+        re.compile(r"^(?:EXPH|FI\d|FIL|HIST|ENG|NORD|TYSK|FRAN|SPA|MUSV|KUL|ARK)", re.I),
+        "https://i.ntnu.no/wiki/-/wiki/Norsk/Tidligere+eksamensoppgaver+-+Det+humanistiske+fakultet+%3COPEN_PARENTHESIS%3EHF%3CCLOSE_PARENTHESIS%3E",
+        "NTNU HF · Tidligere eksamensoppgaver",
+    ),
+    (
+        re.compile(r"^(?:MED|SYK|HLS|MH\d|NEVR|KLH|FARM)", re.I),
+        "https://i.ntnu.no/wiki/-/wiki/Norsk/Eksamensoppgaver+-+MH",
+        "NTNU MH · Eksamensoppgaver",
+    ),
+    (
+        re.compile(r"^(?:PSY|PED|GEOG|SANT|LÆR|MGLU|PPU|SAMF)", re.I),
+        "https://i.ntnu.no/wiki/-/wiki/Norsk/Tidligere+eksamensoppgaver-+Fakultet+for+samfunns-+og+utdanningsvitenskap+%3COPEN_PARENTHESIS%3ESU%3CCLOSE_PARENTHESIS%3E",
+        "NTNU SU · Tidligere eksamensoppgaver",
+    ),
+    (
+        re.compile(r"^(?:AAR|TPD|BK\d|DES)", re.I),
+        "https://i.ntnu.no/wiki/-/wiki/Norsk/Tidligere+eksamensoppgaver+-+Fakultet+for+arkitektur+og+design+%3COPEN_PARENTHESIS%3EAD%3CCLOSE_PARENTHESIS%3E",
+        "NTNU AD · Tidligere eksamensoppgaver",
+    ),
+]
+
+
+def ntnu_faculty_archive_for(code: str) -> tuple[str, str]:
+    for pat, url, label in NTNU_FACULTY_ARCHIVES:
+        if pat.search(code or ""):
+            return url, label
+    return (
+        "https://i.ntnu.no/wiki/-/wiki/Norsk/Gamle+eksamensoppgaver",
+        "NTNU · Gamle eksamensoppgaver (Innsida)",
+    )
 
 EXAM_LINK_RE = re.compile(
     r'href=["\']([^"\']+)["\'][^>]*>(.*?)</a>',
@@ -318,6 +396,20 @@ def resolve_course(
                 if arch_u:
                     result["examArchiveUrl"] = arch_u
                     result["examArchiveLabel"] = arch_l or "UiO · Tidligere eksamensoppgaver"
+                else:
+                    # Direct probe of UiO's standard past-exam subpages
+                    base_u = fin2 if fin2.endswith("/") else f"{fin2}/"
+                    for sub in (
+                        "oppgaver/",
+                        "tidligere-eksamensoppgaver/",
+                        "tidligere-eksamensoppgaver-og-sensorveiledninger/",
+                    ):
+                        cand_arch = f"{base_u}{sub}"
+                        st_a, fin_a, a_html = fetch_html(cand_arch, max_bytes=40_000, timeout=5)
+                        if st_a == 200 and a_html and re.search(r"eksamen|oppgav|sensor|pdf", a_html, re.I):
+                            result["examArchiveUrl"] = fin_a
+                            result["examArchiveLabel"] = "UiO · Tidligere eksamensoppgaver"
+                            break
                 if not course.get("examFormat"):
                     fmt = parse_generic_exam_format(strip_tags(p_html), fin2, "UiO Emnebeskrivelse")
                     if fmt:
@@ -334,8 +426,9 @@ def resolve_course(
                 result["examArchiveUrl"] = arch_u
                 result["examArchiveLabel"] = arch_l
             else:
-                result["examArchiveUrl"] = "https://i.ntnu.no/wiki/-/wiki/Norsk/Gamle+eksamensoppgaver"
-                result["examArchiveLabel"] = "NTNU · Gamle eksamensoppgaver (Innsida)"
+                fac_u, fac_l = ntnu_faculty_archive_for(code)
+                result["examArchiveUrl"] = fac_u
+                result["examArchiveLabel"] = fac_l
             if not course.get("examFormat"):
                 fmt = parse_generic_exam_format(strip_tags(html), fin, "NTNU Emnebeskrivelse")
                 if fmt:
@@ -351,6 +444,9 @@ def resolve_course(
             if arch_u:
                 result["examArchiveUrl"] = arch_u
                 result["examArchiveLabel"] = arch_l
+            elif re.match(r"^JUS\d", code_u):
+                result["examArchiveUrl"] = "https://www4.uib.no/det-juridiske-fakultet/for-studenter-ved-det-juridiske-fakultet/eksamensoppgaver-og-sensorveiledninger-fra-det-juridiske-fakultet"
+                result["examArchiveLabel"] = "UiB Juss · Eksamensoppgaver og sensorveiledninger"
             if not course.get("examFormat"):
                 fmt = parse_generic_exam_format(strip_tags(html), fin, "UiB Emnebeskrivelse")
                 if fmt:
@@ -426,6 +522,87 @@ def resolve_course(
     if inst == "8241":  # BI Oslo
         result["examArchiveUrl"] = "https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/"
         result["examArchiveLabel"] = "BI Portal · Tidligere eksamensoppgaver"
+        return result
+
+    if inst == "1160":  # UiS (Universitetet i Stavanger)
+        for slug in dict.fromkeys([code_u, f"{code_u}_1", code_c, f"{code_c}_1"]):
+            cand = f"https://www.uis.no/nb/course/{urllib.parse.quote(slug)}"
+            st, fin, html = fetch_html(cand, max_bytes=160_000, timeout=7)
+            if st == 200 and html and code_c in norm_code(html[:50000]):
+                result["courseUrl"] = fin
+                arch_u, arch_l = extract_exam_archive_link(html, fin)
+                if arch_u:
+                    result["examArchiveUrl"] = arch_u
+                    result["examArchiveLabel"] = arch_l
+                if not course.get("examFormat"):
+                    fmt = parse_generic_exam_format(strip_tags(html), fin, "UiS Emnebeskrivelse")
+                    if fmt:
+                        result["examFormat"] = fmt
+                break
+        return result
+
+    if inst == "1176":  # HVL (Høgskulen på Vestlandet)
+        cand = f"https://www.hvl.no/studier/studieprogram/emne/{urllib.parse.quote(code.lower())}"
+        st, fin, html = fetch_html(cand, max_bytes=160_000, timeout=7)
+        if st == 200 and html and code_c in norm_code(html[:50000]):
+            result["courseUrl"] = fin
+            arch_u, arch_l = extract_exam_archive_link(html, fin)
+            if arch_u:
+                result["examArchiveUrl"] = arch_u
+                result["examArchiveLabel"] = arch_l
+            if not course.get("examFormat"):
+                fmt = parse_generic_exam_format(strip_tags(html), fin, "HVL Emneplan")
+                if fmt:
+                    result["examFormat"] = fmt
+        return result
+
+    if inst == "1173":  # NMBU
+        for cand in (
+            f"https://www.nmbu.no/emne/{urllib.parse.quote(code_u)}",
+            f"https://www.nmbu.no/en/course/{urllib.parse.quote(code_u)}",
+        ):
+            st, fin, html = fetch_html(cand, max_bytes=160_000, timeout=7)
+            if st == 200 and html and code_c in norm_code(html[:50000]):
+                result["courseUrl"] = fin
+                arch_u, arch_l = extract_exam_archive_link(html, fin)
+                if arch_u:
+                    result["examArchiveUrl"] = arch_u
+                    result["examArchiveLabel"] = arch_l
+                if not course.get("examFormat"):
+                    fmt = parse_generic_exam_format(strip_tags(html), fin, "NMBU Emnebeskrivelse")
+                    if fmt:
+                        result["examFormat"] = fmt
+                break
+        return result
+
+    if inst == "1174":  # USN
+        cand = f"https://www.usn.no/studier/emner/{urllib.parse.quote(code.lower())}"
+        st, fin, html = fetch_html(cand, max_bytes=160_000, timeout=7)
+        if st == 200 and html and code_c in norm_code(html[:50000]):
+            result["courseUrl"] = fin
+            arch_u, arch_l = extract_exam_archive_link(html, fin)
+            if arch_u:
+                result["examArchiveUrl"] = arch_u
+                result["examArchiveLabel"] = arch_l
+            if not course.get("examFormat"):
+                fmt = parse_generic_exam_format(strip_tags(html), fin, "USN Emneplan")
+                if fmt:
+                    result["examFormat"] = fmt
+        return result
+
+    if inst == "1172":  # Nord universitet
+        cand = f"https://www.nord.no/studier/emner/{urllib.parse.quote(code.lower())}"
+        st, fin, html = fetch_html(cand, max_bytes=160_000, timeout=7)
+        if st == 200 and html and code_c in norm_code(html[:50000]):
+            result["courseUrl"] = fin
+            arch_u, arch_l = extract_exam_archive_link(html, fin)
+            if arch_u:
+                result["examArchiveUrl"] = arch_u
+                result["examArchiveLabel"] = arch_l
+            if not course.get("examFormat"):
+                fmt = parse_generic_exam_format(strip_tags(html), fin, "Nord Emneplan")
+                if fmt:
+                    result["examFormat"] = fmt
         return result
 
     return result

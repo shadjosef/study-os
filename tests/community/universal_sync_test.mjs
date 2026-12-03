@@ -958,16 +958,23 @@ test('POST /courses/sync returns matchedCommunityAssets for Student B immediatel
 // ---------------------------------------------------------------------------
 // 4. Extension Manifest, RGBA Icons, Popup Polish & CHROMEWEBSTORE.md Sync
 // ---------------------------------------------------------------------------
-test('manifest.json v1.7.7, all 5 RGBA icons (16/24/32/48/128), popup zero-emoji/SVG polish, and CHROMEWEBSTORE.md', async () => {
+test('manifest.json v1.8.0, optional Studentweb/WISEflow/Inspera hosts, all 5 RGBA icons (16/24/32/48/128), popup zero-emoji/SVG polish, and CHROMEWEBSTORE.md', async () => {
   const manifest = JSON.parse(await fs.readFile(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
   const cwsDoc = await fs.readFile(path.join(EXT_DIR, 'CHROMEWEBSTORE.md'), 'utf8');
   const popupHtml = await fs.readFile(path.join(EXT_DIR, 'popup.html'), 'utf8');
   const popupJs = await fs.readFile(path.join(EXT_DIR, 'popup.js'), 'utf8');
+  const bgJs = await fs.readFile(path.join(EXT_DIR, 'background.js'), 'utf8');
 
-  assert.equal(manifest.version, '1.7.7');
+  assert.equal(manifest.version, '1.8.0');
   assert.ok(manifest.description.length > 0 && manifest.description.length <= 132, `Description too long (${manifest.description.length})`);
   assert.ok(cwsDoc.includes(manifest.description), 'CHROMEWEBSTORE.md Short Description must match manifest.json verbatim');
-  assert.ok(cwsDoc.includes('v1.7.7'));
+  assert.ok(cwsDoc.includes('v1.8.0'));
+  assert.ok(manifest.optional_host_permissions.includes('https://fsweb.no/*'));
+  assert.ok(manifest.optional_host_permissions.includes('https://studentweb.uio.no/*'));
+  assert.ok(manifest.optional_host_permissions.includes('https://europe.wiseflow.net/*'));
+  assert.ok(manifest.optional_host_permissions.includes('https://*.inspera.no/*'));
+  assert.ok(bgJs.includes('function collectStudentweb()'));
+  assert.ok(bgJs.includes('function collectExamPortal()'));
   assert.ok(cwsDoc.includes('https://portal.bi.no/*'));
   assert.ok(cwsDoc.includes('https://instructure-uploads-fra.s3.eu-central-1.amazonaws.com/*'));
 
@@ -1019,4 +1026,28 @@ test('manifest.json v1.7.7, all 5 RGBA icons (16/24/32/48/128), popup zero-emoji
   assert.ok(popupHtml.includes('.live-dot'), 'popup.html must style .live-dot');
   assert.ok(popupJs.includes('live-dot'), 'popup.js must render .live-dot');
   assert.ok(popupJs.includes('http://www.w3.org/2000/svg'), 'popup.js must render inline SVG icons');
+});
+
+test('Universal Norwegian portal sync: Studentweb, WISEflow & Inspera URLs pass while untrusted origins are rejected', async () => {
+  const { cleanPortalUrl, cleanPortalSnapshot } = await import('../../community/courses.mjs');
+  assert.equal(cleanPortalUrl('https://fsweb.no/studentweb/studieplan.jsf'), 'https://fsweb.no/studentweb/studieplan.jsf');
+  assert.equal(cleanPortalUrl('https://studentweb.uio.no/studentweb/resultater.jsf'), 'https://studentweb.uio.no/studentweb/resultater.jsf');
+  assert.equal(cleanPortalUrl('https://europe.wiseflow.net/participant/archive'), 'https://europe.wiseflow.net/participant/archive');
+  assert.equal(cleanPortalUrl('https://uio.inspera.no/player/?assessmentRunId=123'), 'https://uio.inspera.no/player/?assessmentRunId=123');
+  assert.equal(cleanPortalUrl('https://evil.example/fsweb.no', ''), '');
+  assert.equal(cleanPortalUrl('javascript:alert(1)', ''), '');
+
+  const snap = cleanPortalSnapshot({
+    syncedAt: '2026-12-03T15:30:00.000Z',
+    school: 'UiA',
+    portalOrigin: 'https://fsweb.no/studentweb/',
+    courses: [{ code: 'BE-111', name: 'Innføring i finansregnskap', examPlatform: 'WISEflow', grade: 'A' }],
+    deadlines: [{ title: 'BE111 Eksamen (WISEflow)', dateText: '12.12.2026', url: 'https://fsweb.no/studentweb/vurdering.jsf' }],
+    pastExamLinks: [{ courseCode: 'BE-111', label: 'WISEflow Archive', url: 'https://europe.wiseflow.net/participant/flow/42' }],
+  });
+  assert.equal(snap.school, 'UiA');
+  assert.equal(snap.portalOrigin, 'https://fsweb.no/studentweb/');
+  assert.equal(snap.courses[0].examPlatform, 'WISEflow');
+  assert.equal(snap.courses[0].grade, 'A');
+  assert.equal(snap.pastExamLinks[0].url, 'https://europe.wiseflow.net/participant/flow/42');
 });

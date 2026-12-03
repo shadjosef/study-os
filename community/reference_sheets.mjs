@@ -290,7 +290,7 @@ export function buildSyntheticQuestionsSystemPrompt({ code, title, language = 'e
   ].join('\n');
 }
 
-async function generateReferenceSheetMarkdown(env, { code, school, title, topics, syllabusNotes, language }) {
+async function generateReferenceSheetMarkdown(env, { code, school, title, topics, syllabusNotes, language, examBlueprint = null, examFormat = null, privateOnly = false }) {
   const apiKey = typeof env.GEMINI_API_KEY === 'string' ? env.GEMINI_API_KEY.trim() : '';
   if (apiKey.length <= 10) {
     throw new Error('AI reference sheet generator is not configured on this server yet.');
@@ -300,10 +300,26 @@ async function generateReferenceSheetMarkdown(env, { code, school, title, topics
   const topicBlock = topics.length
     ? `Course syllabus/module topics:\n${topics.map((t, i) => `${i + 1}. ${t}`).join('\n')}`
     : 'No explicit module list provided — infer the standard Nordic/European university curriculum topics for this course code and title.';
-  const notesBlock = syllabusNotes
-    ? `\nAdditional student-provided topic outline / learning objectives:\n${syllabusNotes.slice(0, 2200)}`
+  const bpLines = [];
+  if (examFormat?.shortLabel) bpLines.push(`Official exam format: ${examFormat.shortLabel}`);
+  if (examBlueprint && typeof examBlueprint === 'object') {
+    if (Number(examBlueprint.durationMin) > 0) bpLines.push(`Duration: ${Math.round(Number(examBlueprint.durationMin))} min`);
+    if (Number.isFinite(Number(examBlueprint.mcqPct)) && Number.isFinite(Number(examBlueprint.writtenPct))) {
+      bpLines.push(`Question mix: ${Math.round(Number(examBlueprint.mcqPct))}% MCQ / ${Math.round(Number(examBlueprint.writtenPct))}% written`);
+    }
+    const weighted = Array.isArray(examBlueprint.topics) ? examBlueprint.topics.filter((t) => t && t.name).slice(0, 10) : [];
+    if (weighted.length) {
+      bpLines.push(`Real past-exam topic weights: ${weighted.map((t) => `${t.name} (${Math.round(Number(t.weightPct) || 0)}%)`).join(', ')}`);
+    }
+  }
+  const bpBlock = bpLines.length
+    ? `\nEXAM WEIGHTING & FORMAT (calibrate section depth & worked examples to these real exam weights):\n${bpLines.join('\n')}`
     : '';
-  const userPrompt = `Course: ${code} — ${title}${school ? ` (${school})` : ''}\n${topicBlock}${notesBlock}\n\nProduce a thorough, exam-ready Study-OS reference sheet now.`;
+  const notesLimit = privateOnly ? 12000 : 2200;
+  const notesBlock = syllabusNotes
+    ? `\n${privateOnly ? 'Private student-uploaded curriculum/book excerpt (synthesize into original study notes & formulas, never copy verbatim paragraphs):' : 'Additional student-provided topic outline / learning objectives:'}\n${syllabusNotes.slice(0, notesLimit)}`
+    : '';
+  const userPrompt = `Course: ${code} — ${title}${school ? ` (${school})` : ''}\n${topicBlock}${bpBlock}${notesBlock}\n\nProduce a thorough, exam-ready Study-OS reference sheet now.`;
 
   const result = await callGemini(apiKey, sys, '', [], userPrompt, {
     modelId: 'gemini-4-hydrogen',
@@ -319,7 +335,7 @@ async function generateReferenceSheetMarkdown(env, { code, school, title, topics
   if (md.length < 300) {
     throw new Error('Generated reference sheet was too short. Please try again.');
   }
-  if (hasThirdPartyWatermark(md)) {
+  if (!privateOnly && hasThirdPartyWatermark(md)) {
     throw new Error('Generated output contained a third-party watermark. Retry with clean course topics.');
   }
   return { markdown: md.slice(0, 65_000), modelLabel: result.modelLabel || 'Gemini 4 Hydrogen' };
@@ -417,9 +433,10 @@ export async function handlePublicReferenceSheets({ path, request, db, reply }) 
 }
 
 export async function handleAuthedReferenceSheets({ path, request, db, env, me, isAdmin, now, data, digest, reply }) {
-  // 1. Deduplicated On-Demand Reference Sheet Generation
+  // 1. Deduplicated On-Demand Reference Sheet Generation (+ Private Mode for Student Curriculum Books / PDFs)
   if (path === '/reference-sheets/generate' && request.method === 'POST') {
-    if (data?.attestedOriginal !== true) {
+    const privateOnly = data?.privateOnly === true;
+    if (!privateOnly && data?.attestedOriginal !== true) {
       return reply({ error: 'Please confirm the checkbox that you are only submitting public course topics or your own notes (no copyrighted third-party PDFs).' }, 400);
     }
     const rawCode = String(data.code || '').trim();
@@ -432,20 +449,77 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
     if (!code || !courseKey || title.length < 3 || isNonCourseShell(code, title)) {
       return reply({ error: 'Please provide a real course code and title (degree program shells are not supported).' }, 400);
     }
-    if (hasThirdPartyWatermark(title)) {
+    if (!privateOnly && hasThirdPartyWatermark(title)) {
       return reply({ error: 'Use only the official course code and title (no third-party site names or watermarks).' }, 400);
     }
-    const rawSyllabusNotes = String(data.syllabusNotes || '').trim().slice(0, 2600);
-    const notesHaveWatermark = hasThirdPartyWatermark(rawSyllabusNotes);
+    const rawSyllabusNotes = String(data.syllabusNotes || '').trim().slice(0, privateOnly ? 12_500 : 2600);
+    const notesHaveWatermark = !privateOnly && hasThirdPartyWatermark(rawSyllabusNotes);
     // Transformative safeguard: if pasted syllabus notes contain third-party watermarks,
     // discard ALL verbatim text and extract ONLY short non-copyrightable factual topic headings.
     const extractedFromNotes = notesHaveWatermark ? extractSafeTopicOutline(rawSyllabusNotes) : [];
     const syllabusNotes = notesHaveWatermark ? '' : rawSyllabusNotes;
-    const sourceAttestation = notesHaveWatermark ? 'extracted_topics_only' : 'syllabus_outline';
+    const sourceAttestation = privateOnly ? 'private_study_pdf' : (notesHaveWatermark ? 'extracted_topics_only' : 'syllabus_outline');
     const language = data.language === 'nb' || data.language === 'no' ? 'nb' : 'en';
     const topics = cleanTopicsList([...(Array.isArray(data.topics) ? data.topics : []), ...extractedFromNotes]);
     if (notesHaveWatermark && !topics.length) {
       return reply({ error: 'Could not extract course topics from that text. Share a short list of course topics or syllabus headings instead.' }, 400);
+    }
+
+    // Pull synced topics, exam_blueprint_json & exam_format_json from community_courses when available
+    let finalTopics = topics;
+    let examBlueprint = null;
+    let examFormat = null;
+    const cc = await db.prepare(
+      'SELECT topics_json, exam_blueprint_json, exam_format_json FROM community_courses WHERE course_key = ?'
+    ).bind(courseKey).first().catch(() => null);
+    if (cc) {
+      if (!finalTopics.length && cc.topics_json) {
+        try { finalTopics = cleanTopicsList(JSON.parse(cc.topics_json)); } catch {}
+      }
+      if (cc.exam_blueprint_json) {
+        try { examBlueprint = JSON.parse(cc.exam_blueprint_json); } catch {}
+      }
+      if (cc.exam_format_json) {
+        try { examFormat = JSON.parse(cc.exam_format_json); } catch {}
+      }
+    }
+
+    // Private study mode (Åndsverkloven § 26): generates a private Reference Sheet from the student's
+    // own dropped curriculum book / lecture PDF without writing any copyrighted text to public D1.
+    if (privateOnly) {
+      try {
+        const generated = await generateReferenceSheetMarkdown(env, {
+          code,
+          school,
+          title,
+          topics: finalTopics,
+          syllabusNotes,
+          language,
+          examBlueprint,
+          examFormat,
+          privateOnly: true,
+        });
+        return reply({
+          ok: true,
+          privateOnly: true,
+          deduplicated: false,
+          sheet: {
+            id: `priv-${courseKey.toLowerCase()}-${now}`,
+            courseKey,
+            school,
+            code,
+            title,
+            language,
+            topics: finalTopics,
+            markdown: generated.markdown,
+            modelLabel: generated.modelLabel,
+            status: 'private',
+            updatedAt: Date.now(),
+          },
+        });
+      } catch (err) {
+        return reply({ error: err?.message || 'Could not generate private reference sheet right now. Please try again.' }, 502);
+      }
     }
 
     // Check existing sheet first — STRICT ZERO-DUPLICATE GUARANTEE!
@@ -486,15 +560,6 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
       }
     }
 
-    // Enrich topics from community_courses catalog if none passed
-    let finalTopics = topics;
-    if (!finalTopics.length) {
-      const cc = await db.prepare('SELECT topics_json FROM community_courses WHERE course_key = ?').bind(courseKey).first().catch(() => null);
-      if (cc?.topics_json) {
-        try { finalTopics = cleanTopicsList(JSON.parse(cc.topics_json)); } catch {}
-      }
-    }
-
     // Claim generation lock atomically
     await db.prepare(`
       INSERT INTO community_reference_sheets
@@ -521,6 +586,9 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
         topics: finalTopics,
         syllabusNotes,
         language,
+        examBlueprint,
+        examFormat,
+        privateOnly: false,
       });
       const doneAt = Date.now();
       await db.prepare(`

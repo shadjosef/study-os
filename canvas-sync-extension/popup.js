@@ -105,7 +105,12 @@ function updateTabChips(openSites = {}, lastSiteSyncAt = {}, meta = {}) {
     }
   }
   if (CHIP_MAP.portal) {
-    const showPortal = schoolLabel === 'BI Oslo' || Boolean(openSites.portal) || Number(lastSiteSyncAt?.portal || 0) > 0;
+    const portalLabel = meta.portalLabel || (schoolLabel === 'BI Oslo' ? 'BI Portal' : 'Studentweb');
+    const portalUrl = meta.portalUrl || (schoolLabel === 'BI Oslo' ? 'https://portal.bi.no/' : 'https://fsweb.no/studentweb/');
+    const showPortal = Boolean(schoolLabel) || Boolean(openSites.portal) || Number(lastSiteSyncAt?.portal || 0) > 0;
+    const titleEl = CHIP_MAP.portal.querySelector('.tab-chip-title');
+    if (titleEl) titleEl.textContent = portalLabel;
+    if (/^https:\/\//i.test(portalUrl)) CHIP_MAP.portal.href = portalUrl;
     CHIP_MAP.portal.hidden = !showPortal;
     document.getElementById('tabs-grid')?.classList.toggle('four-up', showPortal);
   }
@@ -147,7 +152,7 @@ function showPair(message = 'Connect Study-OS Sync to your account.') {
 function formatResultLine(item) {
   const s = item.summary || {};
   if (!item.ok) {
-    const name = item.site === 'canvas' ? 'Canvas' : item.site === 'portal' ? 'BI Portal' : item.site === 'timeedit' ? 'Timetable' : 'Ed';
+    const name = item.site === 'canvas' ? 'Canvas' : item.site === 'portal' ? (s.portalLabel || 'Portal') : item.site === 'timeedit' ? 'Timetable' : 'Ed';
     return { cls: 'err', text: `${name}: ${item.error}` };
   }
   if (item.site === 'portal') {
@@ -156,7 +161,7 @@ function formatResultLine(item) {
     if (s.events) bits.push(`${s.events} event${s.events === 1 ? '' : 's'}`);
     if (s.deadlines) bits.push(`${s.deadlines} deadline${s.deadlines === 1 ? '' : 's'}`);
     if (s.examLinks) bits.push(`${s.examLinks} exam link${s.examLinks === 1 ? '' : 's'}`);
-    return { cls: 'ok', text: `BI Portal: ${bits.join(', ') || 'synced'}` };
+    return { cls: 'ok', text: `${s.portalLabel || 'BI Portal'}: ${bits.join(', ') || 'synced'}` };
   }
   if (item.site === 'timeedit') {
     return { cls: 'ok', text: `Timetable: ${s.eventCount || 0} classes synced to Schedule` };
@@ -180,6 +185,8 @@ async function refreshState(autoSync = false) {
   updateTabChips(info.openSites || {}, info.lastSiteSyncAt || {}, {
     canvasSchool: info.canvasSchool || '',
     canvasOrigin: info.canvasOrigin || '',
+    portalLabel: info.portalLabel || '',
+    portalUrl: info.portalUrl || '',
     timeeditUrl: info.timeeditUrl || '',
   });
   autoSyncCheckbox.checked = info.autoSyncEnabled !== false;
@@ -301,7 +308,28 @@ telemetryCheckbox?.addEventListener('change', async () => {
   } catch {}
 });
 
-syncBtn.addEventListener('click', runSync);
+const OPTIONAL_PORTAL_ORIGINS = [
+  'https://fsweb.no/*',
+  'https://studentweb.uio.no/*',
+  'https://europe.wiseflow.net/*',
+  'https://*.inspera.no/*',
+  'https://inspera.oslomet.no/*',
+];
+
+CHIP_MAP.portal?.addEventListener('click', () => {
+  const href = CHIP_MAP.portal?.href || '';
+  if (/fsweb\.no|studentweb\.uio\.no|wiseflow\.net|inspera/i.test(href)) {
+    chrome.permissions?.request?.({ origins: OPTIONAL_PORTAL_ORIGINS }).catch(() => {});
+  }
+});
+
+syncBtn.addEventListener('click', async () => {
+  const portalHref = CHIP_MAP.portal?.href || '';
+  if (!CHIP_MAP.portal?.hidden && /fsweb\.no|studentweb\.uio\.no|wiseflow\.net|inspera/i.test(portalHref)) {
+    await chrome.permissions?.request?.({ origins: OPTIONAL_PORTAL_ORIGINS }).catch(() => false);
+  }
+  await runSync();
+});
 
 disconnectBtn.addEventListener('click', async () => {
   try {

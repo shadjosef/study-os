@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Study-OS Sync",
-  "version": "1.7.7",
-  "description": "One-click & auto-sync for Canvas LMS, BI Portal, TimeEdit/TP timetables, Ed Discussion & opt-in local focus stats.",
+  "version": "1.8.0",
+  "description": "One-click & auto-sync for Canvas LMS, Studentweb, BI Portal, WISEflow/Inspera, TimeEdit/TP timetables & Ed.",
   "icons": {
     "16": "icons/icon-16.png",
     "24": "icons/icon-24.png",
@@ -50,7 +50,12 @@
     "https://shadjosef-study-os.shadjosef-study-os.workers.dev/*"
   ],
   "optional_host_permissions": [
-    "http://127.0.0.1/*"
+    "http://127.0.0.1/*",
+    "https://fsweb.no/*",
+    "https://studentweb.uio.no/*",
+    "https://europe.wiseflow.net/*",
+    "https://*.inspera.no/*",
+    "https://inspera.oslomet.no/*"
   ],
   "action": {
     "default_title": "Sync Canvas, TimeEdit/TP & Ed to Study-OS",
