@@ -421,7 +421,7 @@ export function buildSystemInstruction(
     parts.push(`\nACTIVE STUDY CONTEXT (the student's current problem on screen right now):\n${contextBlock}`);
   }
   if (hasStudentWorkImage) {
-    parts.push('\nNote: At least one attached image is the student\'s OWN handwritten tablet/paper working (Goodnotes/StarNote/photo). Inspect their exact steps line by line, praise what is correct, and pinpoint the first algebraic, accounting, or legal reasoning slip clearly.');
+    parts.push('\nNote: At least one attached image is the student\'s OWN handwritten tablet/paper working (Goodnotes/StarNote/photo). Inspect their exact steps line by line, praise what is correct, and pinpoint the first algebraic, accounting, or legal reasoning slip clearly. At the very end of your reply, wrap a concise plain-text transcription of ONLY what the student visibly wrote (key steps + final answer, max 8 short lines, never inserting your own corrections) inside <draft_fill>...</draft_fill>.');
   }
   if (hasAutoImage) {
     parts.push('\nNote: Image(s) of the visible question prompt / PDF table on the student\'s screen are attached to the latest user message. Read exact numbers, tables, facts, and diagrams directly from those image(s).');

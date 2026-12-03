@@ -463,6 +463,19 @@ def replace_study_schedule(schedule: dict[str, Any]) -> dict[str, Any]:
     return {"ok": result["ok"], "blockCount": result.get("blockCount", checked["total"])}
 
 
+@server.tool(annotations=WRITE)
+def paste_answer_to_studyos(text: str, replace: bool = False) -> dict[str, Any]:
+    """Paste transcribed handwritten working or final answer directly into the active Study-OS scratchpad box.
+
+    Use this after verifying the student's own Pad/paper work (for example via pad_peek) so their steps are recorded
+    inside Study-OS without manual copy-pasting. Blocked during blind timed exams.
+    """
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("Provide non-empty plain text or LaTeX steps to paste.")
+    res = call_api("/api/tutor/draft", {"text": text.strip()[:4000], "replace": bool(replace)})
+    return {"ok": bool(res.get("ok")), "draft": res.get("draft")}
+
+
 @server.tool(annotations=READ)
 def draft_study_set(title: str, cards: list[tuple[str, str]]) -> dict[str, Any]:
     """Make a clickable Study-OS import link for 1–30 original question/answer pairs.

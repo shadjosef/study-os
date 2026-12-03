@@ -26,6 +26,39 @@ window.StudyTutor = (() => {
   let lastSnapshot = '';
   let activity = 0;
   let timer;
+  let lastDraftSeq = 0;
+  let draftPollInFlight = false;
+
+  function applyIncomingDraft(draft) {
+    if (!draft || typeof draft.text !== 'string' || !draft.text.trim()) return false;
+    const seq = Number(draft.seq || 0);
+    if (seq > 0 && seq <= lastDraftSeq) return false;
+    const applied = window.StudyRunner?.applyTranscribedDraft?.(draft.text, {
+      source: 'mcp',
+      replace: Boolean(draft.replace),
+      expectedQuestionId: String(draft.questionId || ''),
+    });
+    if (applied?.ok && seq > 0) {
+      lastDraftSeq = seq;
+      return true;
+    }
+    return false;
+  }
+
+  function pollPendingDraft() {
+    const canPoll = web ? (directWeb && directReachable) : localSharing;
+    const runnerEl = document.getElementById('view-runner');
+    if (!canPoll || draftPollInFlight || document.hidden || (runnerEl && runnerEl.hidden)) return;
+    draftPollInFlight = true;
+    const url = `${web ? localOrigin : ''}/api/tutor/draft?after=${encodeURIComponent(String(lastDraftSeq))}`;
+    fetch(url)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.draft) applyIncomingDraft(data.draft);
+      })
+      .catch(() => {})
+      .finally(() => { draftPollInFlight = false; });
+  }
 
   function send(state, beacon = false, { force = false } = {}) {
     const message = { kind: 'study-os:tutor-context', tab, activity, state };
@@ -212,11 +245,19 @@ window.StudyTutor = (() => {
   document.getElementById('view-runner').addEventListener('input', changed);
   window.addEventListener('pagehide', () => send({ mode: 'waiting' }, true, { force: true }));
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') publish(true, { force: true });
+    if (document.visibilityState === 'visible') {
+      publish(true, { force: true });
+      pollPendingDraft();
+    }
   });
-  window.addEventListener('focus', () => publish(true, { force: true }));
+  window.addEventListener('focus', () => {
+    publish(true, { force: true });
+    pollPendingDraft();
+  });
   // Renew the local lease while studying, even when the AI window has keyboard focus.
   setInterval(() => publish(true), 15_000);
+  // Sub-3s pickup for MCP-pasted Pad handwriting when local bridge is active.
+  setInterval(() => pollPendingDraft(), 2500);
   if (localSharing || directWeb) {
     setTimeout(() => {
       window.StudyUI?.updateSettingsIndicators?.();

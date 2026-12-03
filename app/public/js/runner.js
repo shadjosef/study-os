@@ -3522,7 +3522,7 @@ window.StudyRunner = (() => {
         </div>`;
       }).join('');
       const aiCheckBtn = imgs.length && !isBlindUnfinished
-        ? `<button type="button" class="mini-tool-btn draft-img-ai-btn" id="btn-ask-adamlite-work" title="Send your handwritten working to Adamlite (Gemini 4 Hydrogen) for step-by-step feedback">Ask Adamlite to check →</button>`
+        ? `<button type="button" class="mini-tool-btn draft-img-ai-btn" id="btn-ask-adamlite-work" title="Send your handwritten working to Adamlite (Gemini 4 Hydrogen) for step-by-step feedback &amp; auto-fill scratchpad">Ask Adamlite to check →</button><button type="button" class="mini-tool-btn" id="btn-copy-work-chatgpt" title="Copy this exact problem prompt for your ChatGPT / Claude side chat">Copy for ChatGPT</button>`
         : '';
       return `<div class="draft-images-strip" id="draft-images-strip" ${imgs.length ? '' : 'hidden'}>${thumbsHtml}${aiCheckBtn}</div>`;
     };
@@ -3580,7 +3580,7 @@ window.StudyRunner = (() => {
                   <span class="badge live"><span class="live-dot" aria-hidden="true"></span><span>Live · ${esc(ipadSess.code.slice(0, 3))}-${esc(ipadSess.code.slice(3))}</span></span>
                 </div>
                 <p class="muted" style="margin:4px 0 8px;font-size:12.5px;line-height:1.45">
-                  Scan once with your iPad, Android tablet, or phone camera. Auto-crops blank margins, lands straight on this task, and <b>Adamlite automatically checks your steps &amp; gives a hint</b>.
+                  Scan <b>once</b> — stays paired for <b>7 days</b> across questions &amp; reloads (keep in iPad Slide Over or Home Screen). Auto-crops margins, lands on this task, and <b>Adamlite checks your steps &amp; fills the scratchpad</b>.
                 </p>
                 <div class="row-actions" style="gap:6px;flex-wrap:wrap">
                   <button type="button" class="mini-tool-btn" id="btn-ipad-copy-url">Copy link</button>
@@ -5693,6 +5693,24 @@ window.StudyRunner = (() => {
         'Check my handwritten working'
       );
     });
+    document.getElementById('btn-copy-work-chatgpt')?.addEventListener('click', async () => {
+      const courseLbl = [activeRun?.courseMeta?.code, activeRun?.courseMeta?.title].filter(Boolean).join(' · ');
+      const promptTxt = [
+        `I am working on ${courseLbl ? `${courseLbl} — ` : ''}${q.title || q.id}.`,
+        '',
+        'Problem:',
+        String(q.promptMarkdown || '').trim().slice(0, 2400),
+        '',
+        st.draft ? `My current notes:\n${String(st.draft).trim().slice(0, 1200)}\n` : '',
+        'Check my handwritten tablet/paper working step by step. Give ONE focused next-step hint if there is a slip (do not spoil the full solution unless I ask).',
+      ].filter(Boolean).join('\n');
+      try {
+        await navigator.clipboard.writeText(promptTxt);
+        toast('Copied active Study-OS problem for ChatGPT / Claude — paste alongside your Pad snap!');
+      } catch {
+        toast('Could not access clipboard.');
+      }
+    });
     document.querySelectorAll('[data-dimg-del]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.dimgDel;
@@ -7370,6 +7388,50 @@ window.StudyRunner = (() => {
     return true;
   }
 
+  function applyTranscribedDraft(rawText, { source = 'pad', replace = false, expectedQuestionId = '' } = {}) {
+    if (!activeRun) return { ok: false, reason: 'no_active_run' };
+    if (activeRun.mode === 'blind' && source === 'mcp') return { ok: false, reason: 'blind_exam' };
+    const view = document.getElementById('view-runner');
+    if (!view || view.hidden) return { ok: false, reason: 'runner_hidden' };
+    const q = currentQuestion();
+    if (!q) return { ok: false, reason: 'no_question' };
+    if (expectedQuestionId && String(q.id || '') !== String(expectedQuestionId)) {
+      return { ok: false, reason: 'question_mismatch' };
+    }
+    const clean = String(rawText || '').trim().slice(0, 4000);
+    if (!clean) return { ok: false, reason: 'empty' };
+    const st = itemState(q.id);
+    if (!st) return { ok: false, reason: 'no_state' };
+    const prev = String(st.draft || '').trim();
+    // Replace empty or tiny placeholder scratchpad (e.g. "correctoo"); otherwise append non-destructively unless replace=true
+    const nextDraft = (replace || !prev || prev.length <= 28)
+      ? clean
+      : prev.includes(clean)
+        ? prev
+        : `${prev}\n\n---\n${clean}`.slice(0, 6000);
+    st.draft = nextDraft;
+    const ta = document.getElementById('inp-written-draft');
+    if (ta) {
+      const det = ta.closest('details');
+      if (det && 'open' in det) det.open = true;
+      ta.value = nextDraft;
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    } else {
+      window.StudyApp?.debouncedSaveDraft?.(q.id, {
+        draft: st.draft,
+        draftImages: st.draftImages,
+        activeElapsedSec: itemActiveSec(st),
+        profile: activeRun.profile,
+      });
+      window.StudyTutor?.changed?.();
+    }
+    persistActiveRun();
+    toast(source === 'mcp'
+      ? 'Pasted verified Pad work into scratchpad!'
+      : 'Transcribed Pad handwriting into scratchpad');
+    return { ok: true, questionId: q.id, chars: nextDraft.length };
+  }
+
   return {
     getRun,
     getShareSpec: currentRunShareSpec,
@@ -7381,6 +7443,7 @@ window.StudyRunner = (() => {
     isInExam: () => Boolean(activeRun && activeRun.mode === 'exam' && !document.getElementById('view-runner')?.hidden),
     isIdeCodingFocusExempt,
     markCurrentQuestionAiAssisted,
+    applyTranscribedDraft,
     openExerciseInRun,
     getActiveRunContext,
     getCurrentDraftImagesAsync,

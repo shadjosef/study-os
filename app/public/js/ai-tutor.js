@@ -748,7 +748,7 @@ window.StudyAiTutor = (() => {
     if (action === 'hint') lines.push('Give ONE focused next-step hint without spoiling the final answer.');
     if (action === 'solution') lines.push('Walk through the complete step-by-step solution cleanly.');
     if (contextBlock) lines.push(`\nACTIVE STUDY CONTEXT:\n${contextBlock}`);
-    if (hasStudentWork) lines.push('\nNote: Attached image(s) include the student\'s own handwritten tablet/paper working for this exercise. Inspect their exact steps carefully and pinpoint any sign, algebra, or conceptual slip.');
+    if (hasStudentWork) lines.push('\nNote: Attached image(s) include the student\'s own handwritten tablet/paper working for this exercise. Inspect their exact steps carefully and pinpoint any sign, algebra, or conceptual slip. At the very end of your reply, wrap a concise plain-text transcription of ONLY what the student visibly wrote (key steps + final answer, max 8 short lines, never inserting your own corrections) inside <draft_fill>...</draft_fill>.');
     if (hasAutoImage) lines.push('\nNote: Image(s) of the visible question prompt / PDF table on screen are attached to the latest user message. Read exact numbers and tables directly from them.');
     return lines.join('\n');
   }
@@ -2333,6 +2333,29 @@ window.StudyAiTutor = (() => {
     busy = true;
     renderPane();
 
+    const stripDraftFillForDisplay = (raw, streaming = false) => {
+      const s = String(raw || '');
+      const fullMatch = s.match(/<draft_fill>([\s\S]*?)<\/draft_fill>/i);
+      if (fullMatch) {
+        return {
+          cleanText: s.replace(/\s*<draft_fill>[\s\S]*?<\/draft_fill>\s*/gi, '\n').trim(),
+          draftFill: String(fullMatch[1] || '').trim(),
+        };
+      }
+      if (streaming) {
+        const openIdx = s.search(/<draft_fill\b/i);
+        if (openIdx >= 0) {
+          return { cleanText: s.slice(0, openIdx).trimEnd(), draftFill: '' };
+        }
+        // Hide trailing partial `<draft_` fragment while streaming
+        const partialIdx = s.lastIndexOf('<');
+        if (partialIdx >= 0 && '<draft_fill>'.startsWith(s.slice(partialIdx).toLowerCase())) {
+          return { cleanText: s.slice(0, partialIdx).trimEnd(), draftFill: '' };
+        }
+      }
+      return { cleanText: s, draftFill: '' };
+    };
+
     // Live incremental DOM painter for streaming chunks (zero full pane rebuild!)
     let paintQueued = false;
     const paintStreamingBubble = () => {
@@ -2340,7 +2363,8 @@ window.StudyAiTutor = (() => {
       const pane = document.getElementById('ai-tutor-pane');
       const prose = pane?.querySelector(`[data-msg-idx="${assistantIdx}"] .ai-assistant-prose`);
       const threadEl = pane?.querySelector('#ai-tutor-thread');
-      if (prose) prose.innerHTML = renderSafeMd(assistantMsg.text);
+      const { cleanText } = stripDraftFillForDisplay(assistantMsg.text, true);
+      if (prose) prose.innerHTML = renderSafeMd(cleanText);
       if (threadEl) threadEl.scrollTop = threadEl.scrollHeight;
     };
     const onDelta = (delta) => {
@@ -2405,6 +2429,13 @@ window.StudyAiTutor = (() => {
       }
 
       if (res?.reply && !assistantMsg.text) assistantMsg.text = res.reply;
+      const parsedFill = stripDraftFillForDisplay(assistantMsg.text, false);
+      if (parsedFill.draftFill) {
+        assistantMsg.text = parsedFill.cleanText || assistantMsg.text;
+        try {
+          window.StudyRunner?.applyTranscribedDraft?.(parsedFill.draftFill, { source: 'adamlite' });
+        } catch {}
+      }
       if (Number.isFinite(res?.remaining)) {
         serverStatus = {
           available: true,

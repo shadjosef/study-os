@@ -757,6 +757,14 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
                 self.send_header("Access-Control-Allow-Headers", "Content-Type")
                 if (self.headers.get("Access-Control-Request-Private-Network") or "").strip().lower() == "true":
                     self.send_header("Access-Control-Allow-Private-Network", "true")
+        elif route == "/api/tutor/draft" and self.command in ("GET", "OPTIONS"):
+            if self.is_loopback_request() and origin in self._trusted_tutor_web_origins():
+                self.send_header("Vary", "Origin")
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
+                if (self.headers.get("Access-Control-Request-Private-Network") or "").strip().lower() == "true":
+                    self.send_header("Access-Control-Allow-Private-Network", "true")
         elif (
             (route in DESKTOP_BRIDGE_GET_ROUTES and self.command in ("GET", "OPTIONS"))
             or (route in DESKTOP_BRIDGE_POST_ROUTES and self.command in ("POST", "OPTIONS"))
@@ -983,6 +991,22 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
                 self.send_json({"error": "Study-OS could not read the saved Canvas sync."}, status=503)
                 return
             self.send_json(result)
+            return
+
+        if route == "/api/tutor/draft":
+            origin = self.headers.get("Origin")
+            allowed_draft = self.is_local_canvas_request(require_origin=False) or (
+                self.is_loopback_request() and origin in self._trusted_tutor_web_origins()
+            )
+            if not allowed_draft:
+                self.send_json({"error": "Connect from the desktop Study-OS app."}, status=403)
+                return
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                after = max(0, int((query.get("after") or ["0"])[0]))
+            except (TypeError, ValueError):
+                after = 0
+            self.send_json({"ok": True, "draft": self._live_tutor().peek_draft(after)})
             return
 
         if route in ("/api/tutor/live", "/api/tutor/config"):
@@ -1785,6 +1809,23 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
         store = self._store()
         parsed = urllib.parse.urlsplit(self.path)
         route = parsed.path
+
+        if route == "/api/tutor/draft":
+            if not self.is_local_canvas_request(require_origin=False):
+                self.send_json({"error": "Only local MCP or Desktop Study-OS can queue a draft."}, status=403)
+                return
+            try:
+                body = self.read_json_body(max_bytes=32_000)
+                queued = self._live_tutor().queue_draft(
+                    str(body.get("text") or ""),
+                    replace=bool(body.get("replace")),
+                    question_id=str(body.get("questionId") or ""),
+                )
+            except (PayloadTooLargeError, ValueError) as error:
+                self.send_json({"error": str(error)}, status=400)
+                return
+            self.send_json({"ok": True, "draft": queued})
+            return
 
         if route in ("/api/tutor/live", "/api/tutor/source-link"):
             self.handle_tutor(route)

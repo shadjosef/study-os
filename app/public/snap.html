@@ -332,7 +332,7 @@
         <input type="checkbox" id="chk-autocrop" checked>
       </label>
 
-      <div class="status-line" id="status-line" role="status">Ready — stays paired for 4 hours (even if you switch apps).</div>
+      <div class="status-line" id="status-line" role="status">Ready — stays paired for 7 days (scan once, keep in Slide Over or Home Screen).</div>
 
       <div class="preview-box" id="preview-box" hidden>
         <img id="preview-img" alt="Last sent handwritten work">
@@ -356,7 +356,7 @@
   <script>
     (() => {
       const STORAGE_KEY = 'study-os-snap-client-v2';
-      const PAIR_TTL_MS = 4 * 3600 * 1000;
+      const PAIR_TTL_MS = 7 * 24 * 3600 * 1000;
       const $ = (id) => document.getElementById(id);
 
       function parseHashCreds() {
@@ -429,6 +429,10 @@
       async function refreshInfo() {
         try {
           const info = await postApi('/pad/info', { code: creds.code, pushKey: creds.pushKey });
+          if (info?.expiresAt && Number(info.expiresAt) > Number(creds.expiresAt || 0)) {
+            creds.expiresAt = Number(info.expiresAt);
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(creds)); } catch {}
+          }
           $('conn-pill').classList.remove('is-err');
           $('conn-txt').textContent = `Paired · ${info.code}`;
           $('ex-course').textContent = info.activeCourse ? `Active on laptop · ${info.activeCourse}` : 'Active on your laptop';

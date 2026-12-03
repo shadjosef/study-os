@@ -526,7 +526,16 @@ window.StudyPadSnap = (() => {
   function loadStoredSession() {
     if (session && session.expiresAt > Date.now()) return session;
     try {
-      const raw = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+      let rawStr = localStorage.getItem(SESSION_KEY);
+      if (!rawStr) {
+        // Migrate any legacy sessionStorage pairing seamlessly
+        rawStr = sessionStorage.getItem(SESSION_KEY);
+        if (rawStr) {
+          localStorage.setItem(SESSION_KEY, rawStr);
+          sessionStorage.removeItem(SESSION_KEY);
+        }
+      }
+      const raw = JSON.parse(rawStr || 'null');
       if (raw && raw.code && raw.hostToken && raw.pushKey && Number(raw.expiresAt) > Date.now() + 60_000) {
         session = raw;
         return session;
@@ -539,8 +548,11 @@ window.StudyPadSnap = (() => {
   function saveStoredSession(next) {
     session = next;
     try {
-      if (next) sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
-      else sessionStorage.removeItem(SESSION_KEY);
+      if (next) localStorage.setItem(SESSION_KEY, JSON.stringify(next));
+      else {
+        localStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem(SESSION_KEY);
+      }
     } catch {}
   }
 
@@ -617,6 +629,11 @@ window.StudyPadSnap = (() => {
       hostToken: sess.hostToken,
       activeTitle,
       activeCourse,
+    }).then((res) => {
+      if (res?.expiresAt && Number(res.expiresAt) > Number(sess.expiresAt || 0)) {
+        sess.expiresAt = Number(res.expiresAt);
+        saveStoredSession(sess);
+      }
     }).catch(() => {});
   }
 
@@ -631,6 +648,10 @@ window.StudyPadSnap = (() => {
         hostToken: sess.hostToken,
         after: Number(sess.lastSeq || 0),
       });
+      if (res?.expiresAt && Number(res.expiresAt) > Number(sess.expiresAt || 0)) {
+        sess.expiresAt = Number(res.expiresAt);
+        saveStoredSession(sess);
+      }
       if (res?.snap?.dataUrl && Number(res.snapSeq) > Number(sess.lastSeq || 0)) {
         sess.lastSeq = Number(res.snapSeq);
         saveStoredSession(sess);

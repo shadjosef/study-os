@@ -14,6 +14,8 @@ class LiveTutor:
     def __init__(self, lease_sec: float = TUTOR_LEASE_SEC) -> None:
         self.lease_sec = max(1.0, float(lease_sec))
         self.views: dict[str, tuple[float, float, dict[str, Any]]] = {}
+        self._draft_seq: int = 0
+        self._pending_draft: dict[str, Any] | None = None
         self.lock = threading.Lock()
 
     def recent(self, now: float) -> None:
@@ -58,6 +60,39 @@ class LiveTutor:
             latest = max((item for item in self.views.values() if item[2]["mode"] != "waiting"),
                          key=lambda item: item[1], default=None)
             return latest[2] if latest else {"mode": "waiting"}
+
+    def queue_draft(self, text: str, replace: bool = False, question_id: str = "") -> dict[str, Any]:
+        if not isinstance(text, str):
+            raise ValueError("Draft text must be a string.")
+        clean = text.strip()[:4000]
+        if not clean:
+            raise ValueError("Draft text cannot be empty.")
+        cur = self.current()
+        if cur.get("mode") == "blind":
+            raise ValueError("Cannot paste answers during a blind timed exam.")
+        qid = str(question_id or cur.get("questionId") or "").strip()[:180]
+        with self.lock:
+            self._draft_seq += 1
+            self._pending_draft = {
+                "seq": self._draft_seq,
+                "text": clean,
+                "replace": bool(replace),
+                "questionId": qid,
+                "mono": time.monotonic(),
+            }
+            return {k: v for k, v in self._pending_draft.items() if k != "mono"}
+
+    def peek_draft(self, after_seq: int = 0) -> dict[str, Any] | None:
+        with self.lock:
+            d = self._pending_draft
+            if not d:
+                return None
+            if time.monotonic() - float(d.get("mono") or 0.0) > 120.0:
+                self._pending_draft = None
+                return None
+            if int(d.get("seq") or 0) <= int(after_seq or 0):
+                return None
+            return {k: v for k, v in d.items() if k != "mono"}
 
 
 def with_source_links(bank: dict, links: dict) -> dict:

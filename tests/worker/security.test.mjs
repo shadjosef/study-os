@@ -1309,15 +1309,31 @@ test('Pad Relay: session hash-only secrets, strict capability auth, SVG rejectio
         return { meta: { changes: 1 } };
       }
       if (sql.includes('SET active_title = ?, active_course = ?')) {
-        const [active_title, active_course, code] = bound;
+        const [active_title, active_course, expires_at, code] = bound.length === 4 ? bound : [bound[0], bound[1], null, bound[2]];
         const r = rows.get(code);
-        if (r) { r.active_title = active_title; r.active_course = active_course; }
+        if (r) {
+          r.active_title = active_title;
+          r.active_course = active_course;
+          if (expires_at) r.expires_at = expires_at;
+        }
         return { meta: { changes: r ? 1 : 0 } };
       }
       if (sql.includes('SET snap_seq = ?, snap_data = ?, snap_name = ?, snap_at = ?')) {
-        const [snap_seq, snap_data, snap_name, snap_at, code] = bound;
+        const [snap_seq, snap_data, snap_name, snap_at, expires_at, code] = bound.length === 6 ? bound : [bound[0], bound[1], bound[2], bound[3], null, bound[4]];
         const r = rows.get(code);
-        if (r) { r.snap_seq = snap_seq; r.snap_data = snap_data; r.snap_name = snap_name; r.snap_at = snap_at; }
+        if (r) {
+          r.snap_seq = snap_seq;
+          r.snap_data = snap_data;
+          r.snap_name = snap_name;
+          r.snap_at = snap_at;
+          if (expires_at) r.expires_at = expires_at;
+        }
+        return { meta: { changes: r ? 1 : 0 } };
+      }
+      if (sql.includes('UPDATE pad_sessions SET expires_at = ? WHERE code = ?')) {
+        const [expires_at, code] = bound;
+        const r = rows.get(code);
+        if (r) r.expires_at = expires_at;
         return { meta: { changes: r ? 1 : 0 } };
       }
       if (sql.includes("SET snap_data = ''")) {
@@ -1351,6 +1367,8 @@ test('Pad Relay: session hash-only secrets, strict capability auth, SVG rejectio
   assert.match(sess.code, /^[A-HJ-NP-Z2-9]{6}$/);
   assert.match(sess.hostToken, /^[0-9a-f]{64}$/);
   assert.match(sess.pushKey, /^[0-9a-f]{32}$/);
+  // Persistent 7-day pair-once TTL (at least 6.9 days from now)
+  assert.ok(Number(sess.expiresAt) - Date.now() > 6.9 * 24 * 3600_000, 'pad session should persist for 7 days');
 
   // Stored row must hold SHA-256 hashes only, never plaintext secrets
   const stored = rows.get(sess.code);

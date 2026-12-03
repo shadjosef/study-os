@@ -1,9 +1,9 @@
-// Ephemeral iPad / Goodnotes / Tablet Snap Relay (4-hour TTL, capability-hashed, zero plaintext secrets)
+// Persistent Tablet / iPad / Goodnotes Snap Relay (7-day sliding TTL, capability-hashed, zero plaintext secrets)
 const PAD_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PAD_CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
 const PAD_HEX_KEY_RE = /^[0-9a-f]{32,64}$/;
 const PAD_IMAGE_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]{16,380000}$/;
-const PAD_TTL_MS = 4 * 3600_000;
+const PAD_TTL_MS = 7 * 24 * 3600_000;
 
 function randomHex(byteLen) {
   const bytes = new Uint8Array(byteLen);
@@ -73,7 +73,7 @@ export async function handlePadRelay({ path, request, db, now, data, digest, equ
   `).bind(code, now).first();
   if (!row) return reply({ error: 'Pairing session expired. Generate a new QR code on your laptop.' }, 404);
 
-  // 2. Host updates the active exercise title displayed on the paired iPad
+  // 2. Host updates the active exercise title displayed on the paired tablet (sliding 7-day TTL)
   if (path === '/pad/context') {
     const hostToken = typeof data.hostToken === 'string' ? data.hostToken.trim() : '';
     if (!PAD_HEX_KEY_RE.test(hostToken) || !equalProof(row.host_hash, await digest(hostToken))) {
@@ -81,10 +81,11 @@ export async function handlePadRelay({ path, request, db, now, data, digest, equ
     }
     const activeTitle = cleanText(data.activeTitle, 140);
     const activeCourse = cleanText(data.activeCourse, 48);
+    const nextExpires = now + PAD_TTL_MS;
     await db.prepare(`
-      UPDATE pad_sessions SET active_title = ?, active_course = ? WHERE code = ?
-    `).bind(activeTitle, activeCourse, code).run();
-    return reply({ ok: true });
+      UPDATE pad_sessions SET active_title = ?, active_course = ?, expires_at = ? WHERE code = ?
+    `).bind(activeTitle, activeCourse, nextExpires, code).run();
+    return reply({ ok: true, expiresAt: nextExpires });
   }
 
   // 3. Host polls for the newest snap pushed from iPad / Goodnotes (ephemeral: clears image on delivery)
@@ -121,11 +122,15 @@ export async function handlePadRelay({ path, request, db, now, data, digest, equ
     });
   }
 
-  // 4. Paired iPad checks session status & active laptop question title
+  // 4. Paired tablet checks session status & active laptop question title (sliding 7-day TTL)
   if (path === '/pad/info') {
     const pushKey = typeof data.pushKey === 'string' ? data.pushKey.trim() : '';
     if (!PAD_HEX_KEY_RE.test(pushKey) || !equalProof(row.push_hash, await digest(pushKey))) {
       return reply({ error: 'Invalid pairing link. Re-scan the QR code on your laptop.' }, 403);
+    }
+    const nextExpires = Math.max(Number(row.expires_at || 0), now + PAD_TTL_MS);
+    if (nextExpires - Number(row.expires_at || 0) > 6 * 3600_000) {
+      await db.prepare('UPDATE pad_sessions SET expires_at = ? WHERE code = ?').bind(nextExpires, code).run();
     }
     return reply({
       ok: true,
@@ -133,11 +138,11 @@ export async function handlePadRelay({ path, request, db, now, data, digest, equ
       activeTitle: String(row.active_title || ''),
       activeCourse: String(row.active_course || ''),
       snapSeq: Number(row.snap_seq || 0),
-      expiresAt: Number(row.expires_at),
+      expiresAt: nextExpires,
     });
   }
 
-  // 5. Paired iPad pushes an auto-cropped Goodnotes / Notability / paper image snap
+  // 5. Paired tablet pushes an auto-cropped Goodnotes / StarNote / paper image snap (extends 7-day TTL)
   if (path === '/pad/push') {
     const pushKey = typeof data.pushKey === 'string' ? data.pushKey.trim() : '';
     if (!PAD_HEX_KEY_RE.test(pushKey) || !equalProof(row.push_hash, await digest(pushKey))) {
@@ -149,12 +154,13 @@ export async function handlePadRelay({ path, request, db, now, data, digest, equ
     }
     const name = cleanText(data.name || 'ipad-goodnotes.jpg', 64) || 'ipad-goodnotes.jpg';
     const nextSeq = Number(row.snap_seq || 0) + 1;
+    const nextExpires = now + PAD_TTL_MS;
     await db.prepare(`
       UPDATE pad_sessions
-      SET snap_seq = ?, snap_data = ?, snap_name = ?, snap_at = ?
+      SET snap_seq = ?, snap_data = ?, snap_name = ?, snap_at = ?, expires_at = ?
       WHERE code = ?
-    `).bind(nextSeq, image, name, now, code).run();
-    return reply({ ok: true, snapSeq: nextSeq });
+    `).bind(nextSeq, image, name, now, nextExpires, code).run();
+    return reply({ ok: true, snapSeq: nextSeq, expiresAt: nextExpires });
   }
 
   return reply({ error: 'Unknown pad relay endpoint.' }, 404);

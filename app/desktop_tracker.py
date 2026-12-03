@@ -26,7 +26,7 @@ import re
 import subprocess
 import sys
 import threading
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 from tz import oslo_tz
 
@@ -117,7 +117,7 @@ DEFAULT_SHIELD_COOLDOWN_SEC = 15.0
 _HID_IDLE_RE = re.compile(r'"HIDIdleTime"\s*=\s*(\d+)')
 _CTRL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
 
-ProbeFn = Callable[[], tuple[str | None, float]]
+ProbeFn = Callable[[], tuple[Optional[str], float]]
 HideFn = Callable[[str], bool]
 
 
