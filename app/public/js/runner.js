@@ -2929,6 +2929,80 @@ window.StudyRunner = (() => {
     return detectLawQuestion(courseMeta, q) ? DEFAULT_LAW_RUBRIC_CHECKS : DEFAULT_GENERIC_RUBRIC_CHECKS;
   }
 
+  function formatRubricCheckMarkdown(raw) {
+    let s = String(raw || '').trim();
+    if (!s) return '';
+    // Strip repetitive boilerplate prefixes from imported exam rubrics
+    s = s
+      .replace(/^Verify\s+key\s+point:\s*(?:Grading\s+guide:\s*)?/i, '')
+      .replace(/^Grading\s+guide:\s*/i, '')
+      .trim();
+    // Preserve items that already contain explicit KaTeX or inline code
+    if (/\$|\\\(|\\\[|`/.test(s)) {
+      return s.replace(/\s*=>\s*/g, ' ⇒ ').replace(/\s*->\s*/g, ' → ');
+    }
+    const toTex = (expr) => {
+      let e = expr.trim();
+      e = e
+        .replace(/%/g, '\\%')
+        .replace(/\s*=>\s*/g, ' \\Rightarrow ')
+        .replace(/\s*->\s*/g, ' \\to ')
+        .replace(/\s*<=\s*/g, ' \\le ')
+        .replace(/\s*>=\s*/g, ' \\ge ')
+        .replace(/\s*!=\s*/g, ' \\neq ')
+        .replace(/\+\/-/g, '\\pm ')
+        .replace(/\bsqrt\(([^()]+)\)/gi, '\\sqrt{$1}')
+        .replace(/\b(ln|log|sin|cos|tan|exp)\s*\(/g, '\\$1(')
+        .replace(/(\d|\))\s*\*\s*(\(|[a-zA-Z])/g, '$1 \\cdot $2')
+        .replace(/([a-zA-Z])\s*\*\s*([a-zA-Z])/g, '$1 \\cdot $2')
+        .replace(/\(([^()]+)\)\s*\/\s*\(([^()]+)\)/g, '\\frac{$1}{$2}')
+        .replace(/\b([a-z])(\d)\b/g, '$1_$2');
+      return `$${e}$`;
+    };
+    const looksPureMath = (txt) => {
+      const t = txt.trim();
+      if (!t) return false;
+      const words = (t.match(/\b[a-zA-Z]{4,}\b/g) || []).filter(
+        (w) => !/^(sqrt|sin|cos|tan|log|exp|lim|inf|max|min|mod|abs|det|and|for)$/i.test(w)
+      );
+      return words.length === 0 && /[=^*/<>]|=>|->/.test(t);
+    };
+    let prefix = '';
+    let rest = s;
+    const colonIdx = s.indexOf(':');
+    if (
+      colonIdx > 1
+      && colonIdx <= 46
+      && !/[=^]/.test(s.slice(0, colonIdx))
+      && !s.slice(0, colonIdx).includes('**')
+    ) {
+      const lbl = s.slice(0, colonIdx).trim();
+      const after = s.slice(colonIdx + 1).trim();
+      if (after) {
+        prefix = `**${lbl}:** `;
+        rest = after;
+      }
+    }
+    if (looksPureMath(rest)) {
+      return `${prefix}${toTex(rest)}`;
+    }
+    const atom = "(?:\\([^()]*(?:\\([^()]*\\)[^()]*)*\\)|[A-Za-z0-9_.,'%+-]+(?:\\([^()]{1,18}\\))?(?:\\^[0-9a-zA-Z+-]+)?)";
+    const lhsAtom = "(?:[A-Za-z]{1,3}(?:'|\\d|_[a-zA-Z0-9]+)?(?:\\([^()]{1,12}\\))?|\\d+(?:\\.\\d+)?[a-zA-Z]\\^?\\d*|\\|[a-zA-Z0-9+-]+\\|)";
+    const eqRe = new RegExp(
+      `${lhsAtom}(?:\\s*[+\\-*/^]\\s*${atom})*\\s*(?:=|<=|>=|<|>|!=)\\s*${atom}(?:\\s*(?:[+\\-*/^=]|=>|->|<=|>=|<|>)\\s*${atom})*`,
+      'g'
+    );
+    let formatted = rest.replace(eqRe, (m) => {
+      const trimmed = m
+        .replace(/\s+(?:and|or|at|to|in|for|with|from|the|is|of|by|as|on|if|so|then|where|when|obtain|compute|monthly|terms|rate|gives|using|units|years|months|days|nok|kr)\b[\s\S]*$/i, '')
+        .trim();
+      const tail = m.slice(trimmed.length);
+      return `${toTex(trimmed)}${tail}`;
+    });
+    formatted = formatted.replace(/\s*=>\s*/g, ' ⇒ ').replace(/\s*->\s*/g, ' → ');
+    return `${prefix}${formatted}`;
+  }
+
   function renderLovdataStripHtml(courseMeta, q, { compact = false, includeLookupBtn = false } = {}) {
     const disc = detectQuestionDiscipline(courseMeta, q);
     const combined = `${String(q?.contextMarkdown || '')}\n${String(q?.promptMarkdown || '')}`;
@@ -3926,17 +4000,26 @@ window.StudyRunner = (() => {
       let verificationHtml = '';
       if (isSelfVerified) {
         const checks = rubricChecksForQuestion(activeRun.courseMeta, q);
+        const checkedCount = st.checkedRubrics.filter((i) => i >= 0 && i < checks.length).length;
+        const allChecked = checks.length > 0 && checkedCount === checks.length;
         verificationHtml = `
-          <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
-            <strong>Self-Verify Your Attempt${st.loggedAttempt ? ' (Logged)' : '<span data-study-help> (Press G if 100% right, or tick partial checks)</span>'}:</strong>
+          <div class="rubric-section">
+            <div class="rubric-head">
+              <div class="rubric-head-left">
+                <strong class="rubric-title">Self-Verify Checklist</strong>
+                <span class="rubric-progress-pill ${allChecked ? 'is-complete' : ''}" id="rubric-progress-pill">${checkedCount}/${checks.length} checked</span>
+                ${st.loggedAttempt ? '<span class="rubric-logged-tag">Logged</span>' : ''}
+              </div>
+              <span class="rubric-head-hint" data-study-help>Tap steps you got right, or press G for 100%</span>
+            </div>
             <ul class="rubric-list">
               ${checks
                 .map(
                   (c, idx) => {
                     const isChecked = st.checkedRubrics.includes(idx);
-                    return `<li class="rubric-item" data-rubric-idx="${idx}">
-                    <input type="checkbox" ${isChecked ? 'checked' : ''} style="margin-top:4px">
-                    <span class="markdown-body"><span class="copy-only">${isChecked ? '[Checked] ' : '[Unchecked] '}</span>${renderMarkdownWithMath(c)}</span>
+                    return `<li class="rubric-item${isChecked ? ' is-checked' : ''}" data-rubric-idx="${idx}">
+                    <input type="checkbox" class="rubric-checkbox" ${isChecked ? 'checked' : ''} aria-label="Step ${idx + 1}">
+                    <div class="rubric-text markdown-body"><span class="copy-only">${isChecked ? '[Checked] ' : '[Unchecked] '}</span>${renderMarkdownWithMath(formatRubricCheckMarkdown(c))}</div>
                   </li>`;
                   }
                 )
@@ -6070,10 +6153,18 @@ window.StudyRunner = (() => {
           cb.checked = !cb.checked;
         }
         const checked = li.querySelector('input').checked;
+        li.classList.toggle('is-checked', checked);
         if (checked && !st.checkedRubrics.includes(idx)) st.checkedRubrics.push(idx);
         if (!checked) st.checkedRubrics = st.checkedRubrics.filter((x) => x !== idx);
         const copyTag = li.querySelector('.copy-only');
         if (copyTag) copyTag.textContent = checked ? '[Checked] ' : '[Unchecked] ';
+        const pill = document.getElementById('rubric-progress-pill');
+        if (pill) {
+          const totalRubrics = document.querySelectorAll('[data-rubric-idx]').length;
+          const cnt = st.checkedRubrics.filter((x) => x >= 0 && x < totalRubrics).length;
+          pill.textContent = `${cnt}/${totalRubrics} checked`;
+          pill.classList.toggle('is-complete', totalRubrics > 0 && cnt === totalRubrics);
+        }
         if (activeRun.mode === 'exam' && (activeRun.paperSubmitted || activeRun.examStyle === 'guided')) {
           activeRun.paperScoreSummary = recomputeExamRunGrade({ includeUnverifiedAsZero: Boolean(activeRun.paperSubmitted) });
           renderRunnerNotice(false);
