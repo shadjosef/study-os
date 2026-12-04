@@ -2614,7 +2614,8 @@ window.StudyCommunity = (() => {
         const fbItems = Array.isArray(feedbackRes?.items) ? feedbackRes.items : [];
         const fbSec = document.createElement('section');
         fbSec.className = 'panel course-review';
-        const openFbCount = fbItems.filter((f) => f.status !== 'done').length;
+        const feedbackDone = (f) => f.status === 'done' || f.status === 'resolved';
+        const openFbCount = fbItems.filter((f) => !feedbackDone(f)).length;
         const formatAdminFbPrompt = (f) => {
           const m = f.meta && typeof f.meta === 'object' ? f.meta : {};
           const lines = [
@@ -2636,6 +2637,7 @@ window.StudyCommunity = (() => {
         };
         fbSec.innerHTML = `<h3>Feedback inbox (${openFbCount} open · ${fbItems.length} total)</h3>${fbItems.length
           ? fbItems.map((f, idx) => {
+              const done = feedbackDone(f);
               const m = f.meta && typeof f.meta === 'object' ? f.meta : null;
               const ctxBits = [
                 m?.courseCode || m?.courseId || '',
@@ -2648,10 +2650,10 @@ window.StudyCommunity = (() => {
               return `<div class="row-between" style="gap:8px;padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start">
                 <div style="flex:1;min-width:0">
                   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:3px">
-                    <span class="badge ${f.status === 'done' ? '' : 'gold'}">${esc(f.category || 'idea')}</span>
+                    <span class="badge ${done ? '' : 'gold'}">${esc(f.category || 'idea')}</span>
                     <strong>${esc(f.nickname || 'Student')}</strong>
                     <small class="muted">${esc(new Date(f.createdAt).toLocaleString())}</small>
-                    ${f.status === 'done' ? '<span class="badge good">Done</span>' : ''}
+                    ${done ? '<span class="badge good">Done</span>' : ''}
                   </div>
                   ${ctxLine ? `<div class="admin-fb-meta">${esc(ctxLine)}</div>` : ''}
                   <p style="margin:3px 0 0;font-size:13.5px;white-space:pre-wrap;word-break:break-word">${esc(f.message)}</p>
@@ -2659,7 +2661,7 @@ window.StudyCommunity = (() => {
                 </div>
                 <div class="row-actions" style="flex-shrink:0;flex-wrap:wrap">
                   <button type="button" class="ghost-btn" data-fb-copy="${idx}" title="Copy structured fix prompt">Copy prompt</button>
-                  <button type="button" class="ghost-btn" data-fb-act="${f.status === 'done' ? 'open' : 'done'}" data-fb-id="${esc(f.id)}">${f.status === 'done' ? 'Reopen' : 'Done'}</button>
+                  <button type="button" class="ghost-btn" data-fb-act="${done ? 'open' : 'done'}" data-fb-id="${esc(f.id)}">${done ? 'Reopen' : 'Done'}</button>
                   <button type="button" class="ghost-btn" data-fb-act="delete" data-fb-id="${esc(f.id)}">Delete</button>
                 </div>
               </div>`;

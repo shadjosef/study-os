@@ -489,9 +489,13 @@ window.StudyApp = (() => {
         durationSec: Math.max(0, Math.round(Number(item.durationSec || 0))),
         examStyle: item.examStyle === 'guided' ? 'guided' : 'blind',
         gradingKind: ['auto', 'rubric', 'mixed'].includes(item.gradingKind) ? item.gradingKind : 'mixed',
+        ...(Number.isFinite(item.writingEstimatePct) ? { writingEstimatePct: Math.min(100, Math.max(0, item.writingEstimatePct)) } : {}),
       };
       const prev = byKey.get(sid);
       if (!prev || backupTime(clean.completedAt) >= backupTime(prev.completedAt)) {
+        if (clean.writingEstimatePct == null && prev?.writingEstimatePct != null) {
+          clean.writingEstimatePct = prev.writingEstimatePct;
+        }
         byKey.set(sid, clean);
       }
     }
@@ -689,6 +693,7 @@ window.StudyApp = (() => {
         durationSec,
         examStyle,
         gradingKind,
+        writingEstimatePct: summary.writingEstimatePct,
       };
       const attemptHistory = normalizeAttemptHistoryList([
         nextAttemptRec,
@@ -2236,6 +2241,7 @@ window.StudyApp = (() => {
           } else if (pc.id === 'tutoring' && pc.title && seenCols.get(pc.id).title !== pc.title) {
             seenCols.get(pc.id).title = pc.title;
           }
+          if (pc.scoringNote) seenCols.get(pc.id).scoringNote = pc.scoringNote;
         }
         const existingById = new Map((bank.questions || []).map((q) => [q.id, q]));
         for (const pq of pubBank.questions || []) {
@@ -2244,21 +2250,27 @@ window.StudyApp = (() => {
           if (!cur) {
             (bank.questions ||= []).push(pq);
             existingById.set(pq.id, pq);
-          } else if (pq.provenance?.category !== 'book') {
+          } else {
             const revBump = Number(pq.contentRevision || 0) > Number(cur.contentRevision || 0);
-            const richerPrompt = Boolean(pq.promptMarkdown)
+            const isBook = pq.provenance?.category === 'book';
+            const richerPrompt = !isBook && Boolean(pq.promptMarkdown)
               && pq.promptMarkdown.length > (cur.promptMarkdown || '').length + 120;
-            const addedSlots = Array.isArray(pq.wiseflowFields) && pq.wiseflowFields.length > 0
+            const addedSlots = !isBook && Array.isArray(pq.wiseflowFields) && pq.wiseflowFields.length > 0
               && (!Array.isArray(cur.wiseflowFields) || cur.wiseflowFields.length === 0);
             if (revBump || richerPrompt || addedSlots) {
-              if (pq.promptMarkdown) cur.promptMarkdown = pq.promptMarkdown;
+              if (!isBook && pq.promptMarkdown) cur.promptMarkdown = pq.promptMarkdown;
               if (Array.isArray(pq.wiseflowFields) && pq.wiseflowFields.length) cur.wiseflowFields = pq.wiseflowFields;
-              if (pq.solutionMarkdown && (revBump || pq.solutionMarkdown.length > (cur.solutionMarkdown || '').length)) {
+              if (!isBook && pq.solutionMarkdown && (revBump || pq.solutionMarkdown.length > (cur.solutionMarkdown || '').length)) {
                 cur.solutionMarkdown = pq.solutionMarkdown;
               }
               if (revBump && Array.isArray(pq.hints) && pq.hints.length) cur.hints = pq.hints;
               if (revBump && Array.isArray(pq.rubricChecks) && pq.rubricChecks.length) cur.rubricChecks = pq.rubricChecks;
               if (revBump && pq.pitfall) cur.pitfall = pq.pitfall;
+              if (revBump) {
+                for (const field of ['kind', 'numericCheck', 'points', 'finalAnswers', 'sourceRefs']) {
+                  if (Object.hasOwn(pq, field)) cur[field] = pq[field];
+                }
+              }
               if (pq.contentRevision) cur.contentRevision = pq.contentRevision;
             }
           }
@@ -8636,6 +8648,7 @@ window.StudyApp = (() => {
                 && (bestRefs == null || (a.refQCount || 0) === bestRefs)
                 && idx === hist.findIndex((x) => Math.round(x.pct) === bestPct && (bestHints == null || x.hintsUsed === bestHints) && (bestRefs == null || (x.refQCount || 0) === bestRefs));
               const chips = [];
+              if (Number.isFinite(a.writingEstimatePct)) chips.push(`<span class="exam-hint-chip is-info">With AI estimate · ${Math.round(a.writingEstimatePct)}%</span>`);
               if (rowClean) chips.push(`<span class="exam-hint-chip is-clean">${uiIco('check', { size: 11 })} Clean</span>`);
               if (a.hintsUsed > 0) chips.push(`<span class="exam-hint-chip is-assisted" title="Raw ${Math.round(a.rawPct)}% · -${a.hintPenaltyPts.toFixed(1)} pts">${uiIco('lightbulb', { size: 12 })} ${a.hintsUsed} hint${a.hintsUsed === 1 ? '' : 's'}</span>`);
               if ((a.refQCount || 0) > 0) chips.push(`<span class="exam-hint-chip ${rowOpen ? 'is-info' : 'is-assisted'}" title="Reference consulted on ${a.refQCount} Q${a.refQCount === 1 ? '' : 's'}${a.refSec ? ` (${formatAttemptDuration(a.refSec)})` : ''}${!rowOpen && a.refPenaltyPts ? ` · -${a.refPenaltyPts.toFixed(1)} pts` : ''}">${uiIco('book', { size: 12 })} ${a.refQCount} ref${a.refSec >= 60 ? ` (${Math.round(a.refSec / 60)}m)` : ''}</span>`);
