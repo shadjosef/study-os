@@ -831,7 +831,6 @@ html[data-theme="dark"][data-pdf-dark="1"] .pdf-figure img {
   transition: border-color 0.12s, background 0.12s;
 }
 .mcq-option:hover { background: var(--panel-alt); }
-.mcq-option.selected { border-color: var(--accent); background: var(--accent-soft); }
 .mcq-option.correct { border-color: var(--good); background: var(--good-soft); }
 .mcq-option.wrong { border-color: var(--bad); background: var(--bad-soft); }
 .mcq-key {
@@ -1053,16 +1052,16 @@ html[data-theme="dark"][data-pdf-dark="1"] .pdf-figure img {
 }
 .jump-btn:hover {
   color: var(--ink);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-color: var(--muted);
   background: var(--panel-alt);
 }
 .jump-btn:active { transform: scale(0.96); }
 .jump-btn.current {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
+  border-color: var(--muted);
+  background: var(--panel-alt);
+  color: var(--ink);
   font-weight: 700;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: 0 0 0 1px var(--line);
 }
 .jump-btn.done { background: var(--good-soft); border-color: color-mix(in srgb, var(--good) 40%, var(--line)); color: var(--good); }
 .jump-btn.revisit { background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); color: var(--bad); }
@@ -6539,17 +6538,17 @@ html[data-theme="dark"] .runner-tools-popover {
   transition: transform 0.12s ease, border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
 }
 
-.mcq-option:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-  background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel));
+.mcq-option:where(:not(.selected, .correct, .wrong)):hover {
+  border-color: var(--muted);
+  background: var(--panel-alt);
 }
 
 .mcq-option:active { transform: scale(0.99); }
 
 .mcq-option.selected {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+  border-color: var(--muted);
+  background: var(--panel-alt);
+  box-shadow: 0 0 0 1px var(--line);
 }
 
 .mcq-key {
