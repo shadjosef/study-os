@@ -8571,7 +8571,7 @@
       "kind": "calculation",
       "difficulty": 2,
       "title": "L7.2 · B14/B17/B22 · machine capacity",
-      "promptMarkdown": "Use textbook Activity 7.19: 148 machine hours, three products and demand limits. Choose the highest-contribution plan.",
+      "promptMarkdown": "A factory has 148 machine hours available. Use the selling price, variable cost and demand limit below to find the production plan with the greatest total contribution.\n\n| Product | Price per unit | Variable cost per unit | Hours per unit | Maximum units |\n| --- | ---: | ---: | ---: | ---: |\n| B14 | £25 | £10 | 4 | 25 |\n| B17 | £20 | £8 | 3 | 20 |\n| B22 | £23 | £12 | 4 | 30 |",
       "searchText": "",
       "promptAssets": [],
       "contextMarkdown": "",
@@ -8581,14 +8581,14 @@
       "answerIndex": null,
       "numericCheck": null,
       "rubricChecks": [
-        "Ranked by contribution per scarce machine hour: B17 (£4.00), B14 (£3.75), B22 (£2.00)",
+        "Ranked by contribution per scarce machine hour: B17 (£4.00), B14 (£3.75), B22 (£2.75)",
         "Optimal plan for 148 hrs: 20 B17 (60 hrs) + 22 B14 (88 hrs) + 0 B22 = £570 total contribution"
       ],
       "hints": [
         "Rank contribution per machine hour and stop at each product’s demand limit.",
         "Contributions per machine hour: B17 = $£12/3\\text{h} = £4.00$/h (1st), B14 = $£15/4\\text{h} = £3.75$/h (2nd), B22 = $£12/6\\text{h} = £2.00$/h (3rd)."
       ],
-      "solutionMarkdown": "Same task as [B7-A19](obsidian://open?vault=Obsidian%20Vault&file=EXC3430-Obsidian/EXC3430-support/Tasks/Book%20chapter%207%23B7-A19%20%C2%B7%20Activity%207.19); keep one attempt record there. Make B17 20 units using 60 hours, then B14 22 using 88 hours, no B22. Contribution = 20×12 + 22×15 = **£570**.",
+      "solutionMarkdown": "Contribution per machine hour is **£4.00** for B17, **£3.75** for B14 and **£2.75** for B22. Make 20 units of B17 (60 hours) and 22 units of B14 (88 hours). Total contribution is 20 × £12 + 22 × £15 = **£570**.",
       "solutionAssets": [],
       "pitfall": "Ranking by unit contribution instead of contribution per scarce machine hour.",
       "obsidianLink": {
@@ -8628,6 +8628,19 @@
         "sourceDetail": "Lecture Exercises & Supplements (L2–L10)"
       },
       "sourceRefs": [
+        {
+          "sourceId": "textbook-12e",
+          "kind": "book",
+          "title": "Atrill & McLaney · Accounting and Finance for Non-Specialists (12th ed.)",
+          "filename": "textbook-12e.pdf",
+          "page": 250,
+          "role": "prompt",
+          "caption": "Activity 7.19 (Prompt) · Textbook PDF p. 250",
+          "canvasCourseId": "",
+          "canvasFileId": "",
+          "canvasUrl": "",
+          "isSolution": false
+        },
         {
           "sourceId": "172793",
           "kind": "canvas",
@@ -8674,7 +8687,7 @@
           "group": "Contribution per Scarce Machine Hour (£/hr)",
           "label": "B22 contribution per machine hour",
           "type": "number",
-          "expected": 2.0,
+          "expected": 2.75,
           "altExpected": [],
           "relTol": 0.02,
           "absTol": 0.02,
@@ -8734,7 +8747,8 @@
           "unit": "£",
           "points": 3
         }
-      ]
+      ],
+      "contentRevision": 2
     },
     {
       "id": "acct-2527:L7.3",
@@ -26796,7 +26810,7 @@
       "answerIndex": null,
       "numericCheck": null,
       "rubricChecks": [
-        "Ranked products by contribution per machine hour: B17 (£4.00/h), B14 (£3.75/h), B22 (£2.00/h)",
+        "Ranked products by contribution per machine hour: B17 (£4.00/h), B14 (£3.75/h), B22 (£2.75/h)",
         "Allocated 148 hours: 20 units of B17 (60 h) + 22 units of B14 (88 h) + 0 units of B22 -> Total contribution £570"
       ],
       "hints": [
@@ -26869,7 +26883,8 @@
           "canvasUrl": "",
           "isSolution": true
         }
-      ]
+      ],
+      "contentRevision": 2
     },
     {
       "id": "acct-2527:B7-A20",

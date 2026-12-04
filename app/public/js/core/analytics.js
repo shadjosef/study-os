@@ -133,6 +133,7 @@
    * @property {number} durationSec
    * @property {'guided' | 'blind'} examStyle
    * @property {'auto' | 'rubric' | 'mixed'} gradingKind
+   * @property {number} [writingEstimatePct]
    */
 
   /**
@@ -886,9 +887,13 @@
         durationSec: Math.max(0, Math.round(Number(item.durationSec || 0))),
         examStyle: item.examStyle === 'guided' ? 'guided' : 'blind',
         gradingKind,
+        ...(Number.isFinite(item.writingEstimatePct) ? { writingEstimatePct: Math.min(100, Math.max(0, item.writingEstimatePct)) } : {}),
       };
       const prev = byKey.get(sid);
       if (!prev || parseTimestampMs(clean.completedAt) >= parseTimestampMs(prev.completedAt)) {
+        if (clean.writingEstimatePct == null && prev?.writingEstimatePct != null) {
+          clean.writingEstimatePct = prev.writingEstimatePct;
+        }
         byKey.set(sid, clean);
       }
     }

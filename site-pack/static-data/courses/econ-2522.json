@@ -251,7 +251,8 @@
         "label": "Past Exam",
         "synthetic": false,
         "llmModel": null
-      }
+      },
+      "scoringNote": "Study-OS practice scoring gives equal weight to the three sections (30 points each)."
     },
     {
       "id": "T1",
@@ -28255,19 +28256,34 @@
       },
       "sourceRefs": [
         {
-          "sourceId": "E26S",
+          "sourceId": "E26S_QP",
           "kind": "canvas",
-          "title": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf)",
-          "filename": "Examiner guide V2026 EXC 3420.pdf",
-          "page": 1,
+          "title": "Spring 2026 Exam (Translated SØK3420)",
+          "filename": "Spring 2026 Exam.pdf",
+          "page": 2,
           "role": "prompt",
-          "caption": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf) · p. 1",
+          "caption": "Spring 2026 Exam (Translated SØK3420) · p. 2",
           "canvasCourseId": "2522",
-          "canvasFileId": "170182",
-          "canvasUrl": "https://canvas.bi.no/courses/2522/files/170182",
+          "canvasFileId": "206609",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206609",
+          "isSolution": false
+        },
+        {
+          "sourceId": "E26S_EG",
+          "kind": "canvas",
+          "title": "Spring 2026 Examiner Guidelines (Translated SØK3420)",
+          "filename": "Spring 2026 Examiner Guidelines.pdf",
+          "page": 2,
+          "role": "solution",
+          "caption": "Spring 2026 Examiner Guidelines (Translated SØK3420) · p. 2",
+          "canvasCourseId": "2522",
+          "canvasFileId": "206610",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206610",
           "isSolution": true
         }
-      ]
+      ],
+      "points": 3,
+      "contentRevision": 2
     },
     {
       "id": "econ-2522:E26S-1-2",
@@ -28339,19 +28355,34 @@
       },
       "sourceRefs": [
         {
-          "sourceId": "E26S",
+          "sourceId": "E26S_QP",
           "kind": "canvas",
-          "title": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf)",
-          "filename": "Examiner guide V2026 EXC 3420.pdf",
-          "page": 1,
+          "title": "Spring 2026 Exam (Translated SØK3420)",
+          "filename": "Spring 2026 Exam.pdf",
+          "page": 2,
           "role": "prompt",
-          "caption": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf) · p. 1",
+          "caption": "Spring 2026 Exam (Translated SØK3420) · p. 2",
           "canvasCourseId": "2522",
-          "canvasFileId": "170182",
-          "canvasUrl": "https://canvas.bi.no/courses/2522/files/170182",
+          "canvasFileId": "206609",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206609",
+          "isSolution": false
+        },
+        {
+          "sourceId": "E26S_EG",
+          "kind": "canvas",
+          "title": "Spring 2026 Examiner Guidelines (Translated SØK3420)",
+          "filename": "Spring 2026 Examiner Guidelines.pdf",
+          "page": 2,
+          "role": "solution",
+          "caption": "Spring 2026 Examiner Guidelines (Translated SØK3420) · p. 2",
+          "canvasCourseId": "2522",
+          "canvasFileId": "206610",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206610",
           "isSolution": true
         }
-      ]
+      ],
+      "points": 3,
+      "contentRevision": 2
     },
     {
       "id": "econ-2522:E26S-1-3",
@@ -28423,19 +28454,34 @@
       },
       "sourceRefs": [
         {
-          "sourceId": "E26S",
+          "sourceId": "E26S_QP",
           "kind": "canvas",
-          "title": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf)",
-          "filename": "Examiner guide V2026 EXC 3420.pdf",
-          "page": 1,
+          "title": "Spring 2026 Exam (Translated SØK3420)",
+          "filename": "Spring 2026 Exam.pdf",
+          "page": 3,
           "role": "prompt",
-          "caption": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf) · p. 1",
+          "caption": "Spring 2026 Exam (Translated SØK3420) · p. 3",
           "canvasCourseId": "2522",
-          "canvasFileId": "170182",
-          "canvasUrl": "https://canvas.bi.no/courses/2522/files/170182",
+          "canvasFileId": "206609",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206609",
+          "isSolution": false
+        },
+        {
+          "sourceId": "E26S_EG",
+          "kind": "canvas",
+          "title": "Spring 2026 Examiner Guidelines (Translated SØK3420)",
+          "filename": "Spring 2026 Examiner Guidelines.pdf",
+          "page": 3,
+          "role": "solution",
+          "caption": "Spring 2026 Examiner Guidelines (Translated SØK3420) · p. 3",
+          "canvasCourseId": "2522",
+          "canvasFileId": "206610",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206610",
           "isSolution": true
         }
-      ]
+      ],
+      "points": 3,
+      "contentRevision": 2
     },
     {
       "id": "econ-2522:E26S-1-4",
@@ -28507,19 +28553,34 @@
       },
       "sourceRefs": [
         {
-          "sourceId": "E26S",
+          "sourceId": "E26S_QP",
           "kind": "canvas",
-          "title": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf)",
-          "filename": "Examiner guide V2026 EXC 3420.pdf",
-          "page": 1,
+          "title": "Spring 2026 Exam (Translated SØK3420)",
+          "filename": "Spring 2026 Exam.pdf",
+          "page": 3,
           "role": "prompt",
-          "caption": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf) · p. 1",
+          "caption": "Spring 2026 Exam (Translated SØK3420) · p. 3",
           "canvasCourseId": "2522",
-          "canvasFileId": "170182",
-          "canvasUrl": "https://canvas.bi.no/courses/2522/files/170182",
+          "canvasFileId": "206609",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206609",
+          "isSolution": false
+        },
+        {
+          "sourceId": "E26S_EG",
+          "kind": "canvas",
+          "title": "Spring 2026 Examiner Guidelines (Translated SØK3420)",
+          "filename": "Spring 2026 Examiner Guidelines.pdf",
+          "page": 3,
+          "role": "solution",
+          "caption": "Spring 2026 Examiner Guidelines (Translated SØK3420) · p. 3",
+          "canvasCourseId": "2522",
+          "canvasFileId": "206610",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206610",
           "isSolution": true
         }
-      ]
+      ],
+      "points": 3,
+      "contentRevision": 2
     },
     {
       "id": "econ-2522:E26S-1-5",
@@ -28591,19 +28652,34 @@
       },
       "sourceRefs": [
         {
-          "sourceId": "E26S",
+          "sourceId": "E26S_QP",
           "kind": "canvas",
-          "title": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf)",
-          "filename": "Examiner guide V2026 EXC 3420.pdf",
-          "page": 1,
+          "title": "Spring 2026 Exam (Translated SØK3420)",
+          "filename": "Spring 2026 Exam.pdf",
+          "page": 3,
           "role": "prompt",
-          "caption": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf) · p. 1",
+          "caption": "Spring 2026 Exam (Translated SØK3420) · p. 3",
           "canvasCourseId": "2522",
-          "canvasFileId": "170182",
-          "canvasUrl": "https://canvas.bi.no/courses/2522/files/170182",
+          "canvasFileId": "206609",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206609",
+          "isSolution": false
+        },
+        {
+          "sourceId": "E26S_EG",
+          "kind": "canvas",
+          "title": "Spring 2026 Examiner Guidelines (Translated SØK3420)",
+          "filename": "Spring 2026 Examiner Guidelines.pdf",
+          "page": 3,
+          "role": "solution",
+          "caption": "Spring 2026 Examiner Guidelines (Translated SØK3420) · p. 3",
+          "canvasCourseId": "2522",
+          "canvasFileId": "206610",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206610",
           "isSolution": true
         }
-      ]
+      ],
+      "points": 3,
+      "contentRevision": 2
     },
     {
       "id": "econ-2522:E26S-1-6",
@@ -28675,19 +28751,34 @@
       },
       "sourceRefs": [
         {
-          "sourceId": "E26S",
+          "sourceId": "E26S_QP",
           "kind": "canvas",
-          "title": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf)",
-          "filename": "Examiner guide V2026 EXC 3420.pdf",
-          "page": 1,
+          "title": "Spring 2026 Exam (Translated SØK3420)",
+          "filename": "Spring 2026 Exam.pdf",
+          "page": 3,
           "role": "prompt",
-          "caption": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf) · p. 1",
+          "caption": "Spring 2026 Exam (Translated SØK3420) · p. 3",
           "canvasCourseId": "2522",
-          "canvasFileId": "170182",
-          "canvasUrl": "https://canvas.bi.no/courses/2522/files/170182",
+          "canvasFileId": "206609",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206609",
+          "isSolution": false
+        },
+        {
+          "sourceId": "E26S_EG",
+          "kind": "canvas",
+          "title": "Spring 2026 Examiner Guidelines (Translated SØK3420)",
+          "filename": "Spring 2026 Examiner Guidelines.pdf",
+          "page": 3,
+          "role": "solution",
+          "caption": "Spring 2026 Examiner Guidelines (Translated SØK3420) · p. 3",
+          "canvasCourseId": "2522",
+          "canvasFileId": "206610",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206610",
           "isSolution": true
         }
-      ]
+      ],
+      "points": 3,
+      "contentRevision": 2
     },
     {
       "id": "econ-2522:E26S-1-7",
@@ -28759,19 +28850,34 @@
       },
       "sourceRefs": [
         {
-          "sourceId": "E26S",
+          "sourceId": "E26S_QP",
           "kind": "canvas",
-          "title": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf)",
-          "filename": "Examiner guide V2026 EXC 3420.pdf",
-          "page": 1,
+          "title": "Spring 2026 Exam (Translated SØK3420)",
+          "filename": "Spring 2026 Exam.pdf",
+          "page": 4,
           "role": "prompt",
-          "caption": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf) · p. 1",
+          "caption": "Spring 2026 Exam (Translated SØK3420) · p. 4",
           "canvasCourseId": "2522",
-          "canvasFileId": "170182",
-          "canvasUrl": "https://canvas.bi.no/courses/2522/files/170182",
+          "canvasFileId": "206609",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206609",
+          "isSolution": false
+        },
+        {
+          "sourceId": "E26S_EG",
+          "kind": "canvas",
+          "title": "Spring 2026 Examiner Guidelines (Translated SØK3420)",
+          "filename": "Spring 2026 Examiner Guidelines.pdf",
+          "page": 4,
+          "role": "solution",
+          "caption": "Spring 2026 Examiner Guidelines (Translated SØK3420) · p. 4",
+          "canvasCourseId": "2522",
+          "canvasFileId": "206610",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206610",
           "isSolution": true
         }
-      ]
+      ],
+      "points": 3,
+      "contentRevision": 2
     },
     {
       "id": "econ-2522:E26S-1-8",
@@ -28843,19 +28949,34 @@
       },
       "sourceRefs": [
         {
-          "sourceId": "E26S",
+          "sourceId": "E26S_QP",
           "kind": "canvas",
-          "title": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf)",
-          "filename": "Examiner guide V2026 EXC 3420.pdf",
-          "page": 1,
+          "title": "Spring 2026 Exam (Translated SØK3420)",
+          "filename": "Spring 2026 Exam.pdf",
+          "page": 4,
           "role": "prompt",
-          "caption": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf) · p. 1",
+          "caption": "Spring 2026 Exam (Translated SØK3420) · p. 4",
           "canvasCourseId": "2522",
-          "canvasFileId": "170182",
-          "canvasUrl": "https://canvas.bi.no/courses/2522/files/170182",
+          "canvasFileId": "206609",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206609",
+          "isSolution": false
+        },
+        {
+          "sourceId": "E26S_EG",
+          "kind": "canvas",
+          "title": "Spring 2026 Examiner Guidelines (Translated SØK3420)",
+          "filename": "Spring 2026 Examiner Guidelines.pdf",
+          "page": 4,
+          "role": "solution",
+          "caption": "Spring 2026 Examiner Guidelines (Translated SØK3420) · p. 4",
+          "canvasCourseId": "2522",
+          "canvasFileId": "206610",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206610",
           "isSolution": true
         }
-      ]
+      ],
+      "points": 3,
+      "contentRevision": 2
     },
     {
       "id": "econ-2522:E26S-1-9",
@@ -28927,19 +29048,34 @@
       },
       "sourceRefs": [
         {
-          "sourceId": "E26S",
+          "sourceId": "E26S_QP",
           "kind": "canvas",
-          "title": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf)",
-          "filename": "Examiner guide V2026 EXC 3420.pdf",
-          "page": 1,
+          "title": "Spring 2026 Exam (Translated SØK3420)",
+          "filename": "Spring 2026 Exam.pdf",
+          "page": 4,
           "role": "prompt",
-          "caption": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf) · p. 1",
+          "caption": "Spring 2026 Exam (Translated SØK3420) · p. 4",
           "canvasCourseId": "2522",
-          "canvasFileId": "170182",
-          "canvasUrl": "https://canvas.bi.no/courses/2522/files/170182",
+          "canvasFileId": "206609",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206609",
+          "isSolution": false
+        },
+        {
+          "sourceId": "E26S_EG",
+          "kind": "canvas",
+          "title": "Spring 2026 Examiner Guidelines (Translated SØK3420)",
+          "filename": "Spring 2026 Examiner Guidelines.pdf",
+          "page": 4,
+          "role": "solution",
+          "caption": "Spring 2026 Examiner Guidelines (Translated SØK3420) · p. 4",
+          "canvasCourseId": "2522",
+          "canvasFileId": "206610",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206610",
           "isSolution": true
         }
-      ]
+      ],
+      "points": 3,
+      "contentRevision": 2
     },
     {
       "id": "econ-2522:E26S-1-10",
@@ -29011,19 +29147,34 @@
       },
       "sourceRefs": [
         {
-          "sourceId": "E26S",
+          "sourceId": "E26S_QP",
           "kind": "canvas",
-          "title": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf)",
-          "filename": "Examiner guide V2026 EXC 3420.pdf",
-          "page": 1,
+          "title": "Spring 2026 Exam (Translated SØK3420)",
+          "filename": "Spring 2026 Exam.pdf",
+          "page": 4,
           "role": "prompt",
-          "caption": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf) · p. 1",
+          "caption": "Spring 2026 Exam (Translated SØK3420) · p. 4",
           "canvasCourseId": "2522",
-          "canvasFileId": "170182",
-          "canvasUrl": "https://canvas.bi.no/courses/2522/files/170182",
+          "canvasFileId": "206609",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206609",
+          "isSolution": false
+        },
+        {
+          "sourceId": "E26S_EG",
+          "kind": "canvas",
+          "title": "Spring 2026 Examiner Guidelines (Translated SØK3420)",
+          "filename": "Spring 2026 Examiner Guidelines.pdf",
+          "page": 4,
+          "role": "solution",
+          "caption": "Spring 2026 Examiner Guidelines (Translated SØK3420) · p. 4",
+          "canvasCourseId": "2522",
+          "canvasFileId": "206610",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206610",
           "isSolution": true
         }
-      ]
+      ],
+      "points": 3,
+      "contentRevision": 2
     },
     {
       "id": "econ-2522:E26S-2-1",
@@ -29094,19 +29245,34 @@
       },
       "sourceRefs": [
         {
-          "sourceId": "E26S",
+          "sourceId": "E26S_QP",
           "kind": "canvas",
-          "title": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf)",
-          "filename": "Examiner guide V2026 EXC 3420.pdf",
-          "page": 1,
+          "title": "Spring 2026 Exam (Translated SØK3420)",
+          "filename": "Spring 2026 Exam.pdf",
+          "page": 5,
           "role": "prompt",
-          "caption": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf) · p. 1",
+          "caption": "Spring 2026 Exam (Translated SØK3420) · p. 5",
           "canvasCourseId": "2522",
-          "canvasFileId": "170182",
-          "canvasUrl": "https://canvas.bi.no/courses/2522/files/170182",
+          "canvasFileId": "206609",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206609",
+          "isSolution": false
+        },
+        {
+          "sourceId": "E26S_EG",
+          "kind": "canvas",
+          "title": "Spring 2026 Examiner Guidelines (Translated SØK3420)",
+          "filename": "Spring 2026 Examiner Guidelines.pdf",
+          "page": 5,
+          "role": "solution",
+          "caption": "Spring 2026 Examiner Guidelines (Translated SØK3420) · p. 5",
+          "canvasCourseId": "2522",
+          "canvasFileId": "206610",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206610",
           "isSolution": true
         }
-      ]
+      ],
+      "points": 10,
+      "contentRevision": 2
     },
     {
       "id": "econ-2522:E26S-2-2",
@@ -29115,7 +29281,7 @@
       "topicId": "4",
       "collectionId": "E26S",
       "origin": "original_exam",
-      "kind": "calculation",
+      "kind": "written",
       "difficulty": 2,
       "title": "Spring 2026 · Part 2 · Q2 — Jonas's Employment Rent (95,000 → 65,000 NOK)",
       "promptMarkdown": "Jonas earns **NOK 180/hour** and works **40 hours/week**. The disutility of effort is **NOK 30/hour**, unemployment benefit is **NOK 70/hour**, and the psychological cost of unemployment is **NOK 15/hour**. The planning horizon is **100 weeks**, and the expected duration of unemployment is **25 weeks** before finding an equivalent job.\n\n1. Calculate the economic value of the job (**employment rent**) for Jonas and explain your calculation.\n2. Assume the Storting increases unemployment benefit from **NOK 70 to NOK 100/hour**. What happens to Jonas's employment rent, and what is the consequence for the firm's wage level according to the labour discipline model?\n\n*(Maximum 200 words)*",
@@ -29125,11 +29291,6 @@
       "svgDiagram": "",
       "options": [],
       "answerIndex": null,
-      "numericCheck": {
-        "expected": 95000,
-        "tolerance": 0.02,
-        "unit": "NOK (initial employment rent)"
-      },
       "rubricChecks": [
         "Compute net hourly value in work ($180 - 30 = 150$) minus net hourly value unemployed ($70 - 15 = 55$) = **NOK 95/hour**",
         "Multiply over expected unemployment spell ONLY ($25 \\times 40 = 1,000$ hours, ignoring the 100-week distractor!) -> **NOK 95,000**",
@@ -29182,19 +29343,35 @@
       },
       "sourceRefs": [
         {
-          "sourceId": "E26S",
+          "sourceId": "E26S_QP",
           "kind": "canvas",
-          "title": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf)",
-          "filename": "Examiner guide V2026 EXC 3420.pdf",
-          "page": 1,
+          "title": "Spring 2026 Exam (Translated SØK3420)",
+          "filename": "Spring 2026 Exam.pdf",
+          "page": 5,
           "role": "prompt",
-          "caption": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf) · p. 1",
+          "caption": "Spring 2026 Exam (Translated SØK3420) · p. 5",
           "canvasCourseId": "2522",
-          "canvasFileId": "170182",
-          "canvasUrl": "https://canvas.bi.no/courses/2522/files/170182",
+          "canvasFileId": "206609",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206609",
+          "isSolution": false
+        },
+        {
+          "sourceId": "E26S_EG",
+          "kind": "canvas",
+          "title": "Spring 2026 Examiner Guidelines (Translated SØK3420)",
+          "filename": "Spring 2026 Examiner Guidelines.pdf",
+          "page": 5,
+          "role": "solution",
+          "caption": "Spring 2026 Examiner Guidelines (Translated SØK3420) · p. 5",
+          "canvasCourseId": "2522",
+          "canvasFileId": "206610",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206610",
           "isSolution": true
         }
-      ]
+      ],
+      "points": 10,
+      "contentRevision": 2,
+      "numericCheck": null
     },
     {
       "id": "econ-2522:E26S-2-3",
@@ -29265,19 +29442,34 @@
       },
       "sourceRefs": [
         {
-          "sourceId": "E26S",
+          "sourceId": "E26S_QP",
           "kind": "canvas",
-          "title": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf)",
-          "filename": "Examiner guide V2026 EXC 3420.pdf",
-          "page": 1,
+          "title": "Spring 2026 Exam (Translated SØK3420)",
+          "filename": "Spring 2026 Exam.pdf",
+          "page": 5,
           "role": "prompt",
-          "caption": "Spring 2026 · answer guide only (170182--Examiner guide V2026 EXC 3420.pdf) · p. 1",
+          "caption": "Spring 2026 Exam (Translated SØK3420) · p. 5",
           "canvasCourseId": "2522",
-          "canvasFileId": "170182",
-          "canvasUrl": "https://canvas.bi.no/courses/2522/files/170182",
+          "canvasFileId": "206609",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206609",
+          "isSolution": false
+        },
+        {
+          "sourceId": "E26S_EG",
+          "kind": "canvas",
+          "title": "Spring 2026 Examiner Guidelines (Translated SØK3420)",
+          "filename": "Spring 2026 Examiner Guidelines.pdf",
+          "page": 6,
+          "role": "solution",
+          "caption": "Spring 2026 Examiner Guidelines (Translated SØK3420) · p. 6",
+          "canvasCourseId": "2522",
+          "canvasFileId": "206610",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206610",
           "isSolution": true
         }
-      ]
+      ],
+      "points": 10,
+      "contentRevision": 2
     },
     {
       "id": "econ-2522:E26S-3-1",
@@ -29288,7 +29480,7 @@
       "origin": "original_exam",
       "kind": "written",
       "difficulty": 3,
-      "points": 10,
+      "points": 30,
       "title": "Spring 2026 · Part 3 — US Aluminium Can Market & 25% Tariff Incidence (a–e)",
       "contextMarkdown": "Assume the US market for aluminium beverage cans is characterised by **perfect competition**: many small producers take the market price as given, with **increasing marginal costs** (upward-sloping supply). In April 2025, a **25% tariff** is imposed on imported raw aluminium from Canada. Because aluminium is one of several inputs, **marginal costs increase by 15%** at every output level. Before the tariff, the equilibrium market price was **USD 80 per thousand cans**.",
       "contextAssets": [],
@@ -29297,11 +29489,6 @@
       "svgDiagram": "",
       "options": [],
       "answerIndex": null,
-      "numericCheck": {
-        "expected": 92,
-        "tolerance": 0.02,
-        "unit": "USD/thousand cans (post-tariff MC at Q0)"
-      },
       "rubricChecks": [
         "a) Define price-taker (individual firm too small to affect $P$) & perfect competition assumptions (many sellers, homogeneous product, free entry)",
         "b) Profit maximisation sets $MC = P \\implies$ pre-tariff $MC = \\text{USD } 80$ per thousand cans",
@@ -29373,6 +29560,19 @@
           "kind": "canvas",
           "title": "Spring 2026 Examiner Guidelines (Translated SØK3420)",
           "filename": "Spring 2026 Examiner Guidelines.pdf",
+          "page": 7,
+          "role": "solution",
+          "caption": "Spring 2026 Examiner Guidelines (Translated SØK3420) · p. 7",
+          "canvasCourseId": "2522",
+          "canvasFileId": "206610",
+          "canvasUrl": "https://canvas.bi.no/courses/2522/files/206610",
+          "isSolution": true
+        },
+        {
+          "sourceId": "E26S_EG",
+          "kind": "canvas",
+          "title": "Spring 2026 Examiner Guidelines (Translated SØK3420)",
+          "filename": "Spring 2026 Examiner Guidelines.pdf",
           "page": 8,
           "role": "solution",
           "caption": "Examiner Guidelines · Part 3 (c–d) (PDF p. 8)",
@@ -29394,7 +29594,9 @@
           "canvasUrl": "https://canvas.bi.no/courses/2522/files/206610",
           "isSolution": true
         }
-      ]
+      ],
+      "contentRevision": 2,
+      "numericCheck": null
     },
     {
       "id": "econ-2522:L16-1",

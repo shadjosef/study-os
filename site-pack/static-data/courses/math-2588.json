@@ -7436,7 +7436,7 @@
         "Hint 1: In (i), look where the red curve $f$ is at or below the green curve $g$. In (ii), $f(x) \\cdot g(x) \\ge 0$ holds wherever $f$ and $g$ are **both $\\ge 0$** or **both $\\le 0$** relative to the $x$-axis (Ch. 7).",
         "Hint 2: Unlike $\\frac{f(x)}{g(x)} \\le 0$, here we have a **product** $f(x) \\cdot g(x) \\ge 0$, so check $x = 2$ where $f(2) = g(2) = 0$!"
       ],
-      "solutionMarkdown": "**i)** $f(x) \\le g(x)$ where the graph of $f$ is on or below $g$: **$x \\le 2$** (or $1.2 \\le x \\le 2$ on the plotted interval) **or $4.4 \\le x \\le 7.4$**.\n\n**ii)** $f(x) \\cdot g(x) \\ge 0$ holds when both functions have the same sign or at least one is zero:\n- At $x = 2$: $f(2) \\cdot g(2) = 0 \\cdot 0 = 0 \\ge 0$ (**$x = 2$ is also a solution**, noted alongside the interval check!).\n- On $[4, 5]$: $f(x) \\le 0$ and $g(x) \\le 0 \\implies f(x)g(x) \\ge 0$.\n- On $[7, 8]$: $f(x) \\ge 0$ and $g(x) \\ge 0 \\implies f(x)g(x) \\ge 0$.\n\nThus $x \\in [4, 5]$, $x \\in [7, 8]$ (and the isolated root $x = 2$).",
+      "solutionMarkdown": "**i)** On the plotted interval, $f(x)\\le g(x)$ for $x\\in[1.2,2]\\cup[4.4,7.4]$ (endpoints read from the graph).\n\n**ii)** $f(x) \\cdot g(x) \\ge 0$ holds when both functions have the same sign or at least one is zero:\n- At $x = 2$: $f(2) \\cdot g(2) = 0 \\cdot 0 = 0 \\ge 0$ (**$x = 2$ is also a solution**, noted alongside the interval check!).\n- On $[4, 5]$: $f(x) \\le 0$ and $g(x) \\le 0 \\implies f(x)g(x) \\ge 0$.\n- On $[7, 8]$: $f(x) \\ge 0$ and $g(x) \\ge 0 \\implies f(x)g(x) \\ge 0$.\n\nThus $x \\in [4, 5]$, $x \\in [7, 8]$ (and the isolated root $x = 2$).",
       "solutionAssets": [],
       "pitfall": "Confusing where $f$ and $g$ intersect each other (part i) with where they cross the $x$-axis $y = 0$ (part ii).",
       "obsidianLink": {
@@ -7505,7 +7505,18 @@
           "canvasUrl": "https://canvas.bi.no/courses/2588/files/118232",
           "isSolution": true
         }
-      ]
+      ],
+      "finalAnswers": [
+        {
+          "label": "i)",
+          "md": "On the plotted interval, $x\\in[1.2,2]\\cup[4.4,7.4]$."
+        },
+        {
+          "label": "ii)",
+          "md": "$x\\in\\{2\\}\\cup[4,5]\\cup[7,8]$. Both functions are zero at $x=2$."
+        }
+      ],
+      "contentRevision": 2
     },
     {
       "id": "math-2588:e24v-5",
@@ -8608,7 +8619,18 @@
           "canvasUrl": "https://canvas.bi.no/courses/2588/files/118234",
           "isSolution": true
         }
-      ]
+      ],
+      "finalAnswers": [
+        {
+          "label": "i)",
+          "md": "Vertical: $x=7$. Horizontal: $y=-4$."
+        },
+        {
+          "label": "ii)",
+          "md": "Centre $(7,-4)$. The branches lie below-left and above-right of the centre."
+        }
+      ],
+      "contentRevision": 2
     },
     {
       "id": "math-2588:e23h-4",
