@@ -1995,7 +1995,7 @@ window.StudyRunner = (() => {
 
   function isSolutionSource(source) {
     return Boolean(source?.isSolution || source?.role === 'solution'
-      || /\b(?:solutions?|(?:examiner|answer|solution|grading|evaluation)\s+guide(?:line)?s?)\b|eba11805l\.pdf/i
+      || /(?:\bsolutions?\b|\b(?:examiner|answer|solution|grading|evaluation)[\s_-]+guide(?:line)?s?(?=[^a-z]|$)|eba11805l\.pdf)/i
         .test(`${source?.title || ''} ${source?.filename || source?.pathStr || ''}`));
   }
 
@@ -3565,8 +3565,9 @@ window.StudyRunner = (() => {
       const rawPromptStr = String(q.promptMarkdown || '').trim();
       const isStandaloneMcq = q.kind === 'mcq' && q.options?.length >= 2 && rawPromptStr && !promptAssets.length
         && !/\b(figure|diagram|graph|table|chart|image|shown (?:above|below))\b/i.test([rawPromptStr, ...q.options].join(' '));
-      const hasFullTranscribedPrompt = (rawPromptStr.length >= 140 || isStandaloneMcq)
-        && !/\b(sheet above|pages? above|shown above|figure\s*\d|in the figure|in the graph|graph below|diagram below|table above|chart above)\b/i.test(rawPromptStr);
+      const hasCompleteMcqDiagram = Boolean(q.kind === 'mcq' && svgHtml);
+      const hasFullTranscribedPrompt = hasCompleteMcqDiagram || ((rawPromptStr.length >= 140 || isStandaloneMcq)
+        && !/\b(sheet above|pages? above|shown above|figure\s*\d|in the figure|in the graph|graph below|diagram below|table above|chart above)\b/i.test(rawPromptStr));
       const rawScanHtml = `${promptAssetsHtml}${inlineLocalPrompt.html}`;
       const scanPageCount = (promptAssets?.length || 0) + (filteredPromptPdfs?.length || 0);
       const collapsedScanHtml = rawScanHtml
@@ -3582,7 +3583,7 @@ window.StudyRunner = (() => {
           ${hasFullTranscribedPrompt
             ? `${svgHtml}${promptMdHtml}${collapsedScanHtml}`
             : `${rawScanHtml}${svgHtml}${promptMdHtml}`}
-          ${isStandaloneMcq && taskGateHtml
+          ${(isStandaloneMcq || hasCompleteMcqDiagram) && taskGateHtml
             ? `<details class="orig-sheet-details"><summary>Question source</summary>${taskGateHtml}</details>`
             : taskGateHtml}
         </div>

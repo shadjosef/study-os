@@ -2267,9 +2267,10 @@ window.StudyApp = (() => {
               if (revBump && Array.isArray(pq.rubricChecks) && pq.rubricChecks.length) cur.rubricChecks = pq.rubricChecks;
               if (revBump && pq.pitfall) cur.pitfall = pq.pitfall;
               if (revBump) {
-                for (const field of ['kind', 'numericCheck', 'points', 'finalAnswers', 'sourceRefs']) {
+                for (const field of ['kind', 'numericCheck', 'points', 'finalAnswers', 'sourceRefs', 'svgDiagram']) {
                   if (Object.hasOwn(pq, field)) cur[field] = pq[field];
                 }
+                if (pq.svgDiagram) cur.promptAssets = pq.promptAssets || [];
               }
               if (pq.contentRevision) cur.contentRevision = pq.contentRevision;
             }
