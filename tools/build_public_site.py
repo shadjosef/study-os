@@ -2682,6 +2682,84 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     return [loc for loc, _, _ in sitemap_urls]
 
 
+def add_thomas_translated_papers(static_dir: Path, bootstrap: dict[str, Any]) -> None:
+    """Add Canvas-linked translated exam cards without distributing the source PDFs or text."""
+    manifest = ROOT_DIR / "site-pack" / "thomas-translated-papers.json"
+    course_file = static_dir / "courses" / "econ-2522.json"
+    if not manifest.is_file() or not course_file.is_file():
+        return
+
+    papers = json.loads(manifest.read_text(encoding="utf-8"))
+    bank = json.loads(course_file.read_text(encoding="utf-8"))
+    course_id = bank["courseId"]
+    collections = {paper["id"] for paper in papers}
+    bank["collections"] = [col for col in bank["collections"] if col["id"] not in collections]
+    bank["questions"] = [q for q in bank["questions"] if q["collectionId"] not in collections]
+    bank["sources"] = {
+        key: source for key, source in bank.get("sources", {}).items() if not key.startswith("thomas-")
+    }
+
+    for paper in papers:
+        collection_id = paper["id"]
+        title = paper["title"]
+        bank["collections"].append({
+            "id": collection_id, "title": title, "kind": "exam", "durationMinutes": 180,
+            "translatedPractice": True,
+        })
+        sources = {}
+        for (file_id, filename), role in zip(paper["sources"], ("prompt", "solution")):
+            source_id = f"thomas-{file_id}"
+            sources[role] = {
+                "sourceId": source_id, "kind": "canvas", "title": filename,
+                "filename": filename, "canvasCourseId": "2522", "canvasFileId": str(file_id),
+                "canvasUrl": f"https://canvas.bi.no/courses/2522/files/{file_id}",
+                "isSolution": role == "solution", "role": role,
+            }
+            bank["sources"][source_id] = {"id": source_id, **sources[role]}
+
+        for part, number, topic, answer, prompt_pages, solution_pages, tier in paper["questions"]:
+            local_id = f"{collection_id}-{part}-{number}"
+            label = f"Question {number}" if part != 3 else f"({number.lower()})"
+            question_title = f"{title} · Part {part} · {label}"
+            links = [
+                {**sources[role], "page": page, "caption": f'{sources[role]["filename"]} · p. {page}'}
+                for role, numbers in (("prompt", prompt_pages), ("solution", solution_pages))
+                for page in numbers
+            ]
+            exam_url = sources["prompt"]["canvasUrl"]
+            guide_url = sources["solution"]["canvasUrl"]
+            prompt = (
+                f"Open the original paper and answer **Part {part}, {label}**. "
+                "For multiple choice, select the letter used in this PDF.\n\n"
+                f"[Open paper in BI Canvas]({exam_url}?wrap=1)"
+            )
+            solution = f"[Open the examiner guidelines in BI Canvas]({guide_url}?wrap=1)"
+            if answer is not None:
+                solution = f"**Examiner's marked answer: {'ABCD'[answer]}**\n\n" + solution
+            if local_id == "E-THOMAS-222372-1-1":
+                solution += (
+                    "\n\nThomas flagged this question as open to two interpretations. "
+                    "[Read the Canvas announcement](https://canvas.bi.no/courses/2522/discussion_topics/12748)."
+                )
+            bank["questions"].append({
+                "id": f"{course_id}:{local_id}", "localId": local_id, "courseId": course_id,
+                "collectionId": collection_id, "topicId": topic, "origin": "original_exam",
+                "kind": "mcq" if part == 1 else "written", "difficulty": 2, "dlpfcBase": tier,
+                "title": question_title, "promptMarkdown": prompt, "contextMarkdown": "",
+                "solutionMarkdown": solution, "options": list("ABCD") if part == 1 else [],
+                "answerIndex": answer, "sourceRefs": links, "hints": [], "rubricChecks": [],
+                "promptAssets": [], "contextAssets": [], "solutionAssets": [], "available": True,
+                "provenance": {"category": "past_exam", "label": "Translated BI past exam", "synthetic": False},
+            })
+
+    course_file.write_text(json.dumps(bank, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    entry = build_catalog_entry(bank)
+    for original in bootstrap["catalog"]:
+        if original["courseId"] == course_id:
+            original.update(entry)
+            break
+
+
 def finalize_site(
     out_dir: Path,
     bootstrap: dict[str, Any],
@@ -2690,6 +2768,7 @@ def finalize_site(
 ) -> dict[str, Any]:
     static_dir = out_dir / "static-data"
     add_bundled_practice(static_dir, bootstrap)
+    add_thomas_translated_papers(static_dir, bootstrap)
     for ref in bootstrap["references"]:
         for entry in [ref, *ref.get("companions", [])]:
             path = static_dir / "references" / f"{ref_slug(entry['file'])}.json"
