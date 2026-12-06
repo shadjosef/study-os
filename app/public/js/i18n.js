@@ -1389,15 +1389,15 @@ window.StudyI18n = (() => {
 
     const hdrBtn = document.getElementById('hdr-lang-btn');
     if (hdrBtn) {
-      hdrBtn.innerHTML = `<span class="${effectiveLang === 'nb' ? 'is-on' : ''}">NO</span><span class="lang-sep" aria-hidden="true">/</span><span class="${effectiveLang === 'en' ? 'is-on' : ''}">EN</span>`;
-      hdrBtn.setAttribute('aria-label', effectiveLang === 'nb' ? 'Bytt språk til engelsk (EN)' : 'Switch language to Norwegian (NO)');
+      hdrBtn.innerHTML = `<span class="${effectiveLang === 'nb' ? 'is-on' : ''}">NO</span><span class="lang-sep" aria-hidden="true"> / </span><span class="${effectiveLang === 'en' ? 'is-on' : ''}">EN</span>`;
+      hdrBtn.setAttribute('aria-label', effectiveLang === 'nb' ? 'NO / EN — Bytt språk til engelsk' : 'NO / EN — Switch language to Norwegian');
       hdrBtn.title = effectiveLang === 'nb' ? 'Språk: Norsk (klikk for engelsk)' : 'Language: English (click for Norwegian)';
     }
 
     document.querySelectorAll('[data-i18n-toggle]').forEach((btn) => {
       if (btn.id === 'hdr-lang-btn') return;
-      btn.innerHTML = `<span class="${effectiveLang === 'nb' ? 'is-on' : ''}">NO</span><span class="lang-sep" aria-hidden="true">/</span><span class="${effectiveLang === 'en' ? 'is-on' : ''}">EN</span>`;
-      btn.setAttribute('aria-label', effectiveLang === 'nb' ? 'Bytt språk til engelsk (EN)' : 'Switch language to Norwegian (NO)');
+      btn.innerHTML = `<span class="${effectiveLang === 'nb' ? 'is-on' : ''}">NO</span><span class="lang-sep" aria-hidden="true"> / </span><span class="${effectiveLang === 'en' ? 'is-on' : ''}">EN</span>`;
+      btn.setAttribute('aria-label', effectiveLang === 'nb' ? 'NO / EN — Bytt språk til engelsk' : 'NO / EN — Switch language to Norwegian');
       btn.title = effectiveLang === 'nb' ? 'Språk: Norsk (klikk for engelsk)' : 'Language: English (click for Norwegian)';
     });
 

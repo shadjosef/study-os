@@ -24464,3 +24464,18 @@ html[data-theme="dark"] .runner-context-card {
   font-size: 12px;
   color: var(--muted);
 }
+
+/* Core Web Vitals CLS prevention (verified via Chrome DevTools CLSCulprits + Lighthouse Agentic Browsing) */
+html.has-resume-banner #resume-banner[hidden] {
+  display: block;
+  visibility: hidden;
+  min-height: 79px;
+  margin-bottom: 16px;
+}
+#home-metrics-strip:empty {
+  min-height: 123px;
+}
+#up-next-hero {
+  min-height: 220px;
+}
+

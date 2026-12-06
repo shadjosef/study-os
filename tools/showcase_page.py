@@ -27,7 +27,7 @@ SHOWCASE_FAQS: list[tuple[str, str]] = [
     ),
     (
         "Does Study-OS work at my university, even if I am not at BI or in Norway?",
-        "Yes. While Study-OS was built for BI, BBA, and Economics students with 1,185+ ready-to-drill curated problems, the 1-click Study-OS Sync Chrome Extension works on any Instructure Canvas university (*.instructure.com) worldwide — pulling your own courses, deadlines, timetables, and letting you drop private local PDFs up to 260 MB per file.",
+        "Yes. While Study-OS was built for BI, BBA, and Economics students with 1,400+ ready-to-drill curated problems, the 1-click Study-OS Sync Chrome Extension works on any Instructure Canvas university (*.instructure.com) worldwide — pulling your own courses, deadlines, timetables, and letting you drop private local PDFs up to 260 MB per file.",
     ),
     (
         "What does 'Beat the AI' mean and how does Adamlite (Hydrogen 4) work?",

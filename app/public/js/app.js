@@ -6596,6 +6596,7 @@ window.StudyApp = (() => {
     const paused = window.StudyRunner.getRun();
     const resumeEl = document.getElementById('resume-banner');
     if (paused) {
+      document.documentElement.classList.add('has-resume-banner');
       resumeEl.hidden = false;
       resumeEl.innerHTML = renderResumeBannerHtml(paused, 'btn-resume-paused', 'btn-discard-paused');
       document.getElementById('btn-resume-paused').onclick = () => window.StudyRunner.resumePausedRun();
@@ -6603,6 +6604,7 @@ window.StudyApp = (() => {
         if (window.StudyRunner.discardPausedRun?.()) renderHome();
       };
     } else {
+      document.documentElement.classList.remove('has-resume-banner');
       resumeEl.hidden = true;
     }
 
