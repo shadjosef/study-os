@@ -544,16 +544,30 @@ def build_catalog_entry(bank: dict[str, Any]) -> dict[str, Any]:
     qs = [q for q in (bank.get("questions") or []) if q.get("available", True)]
     obs = bank.get("obsidian") or {}
     main_ref = obs.get("mainReference") or ""
-    synthetic_count = sum(
-        1 for q in qs
-        if (q.get("provenance") or {}).get("synthetic")
-        or q.get("origin") in {"synthetic_drill", "mock_exam"}
-    )
-    book_count = sum(
-        1 for q in qs
-        if (q.get("provenance") or {}).get("category") == "book" or q.get("origin") == "textbook"
-    )
-    official_count = len(qs) - synthetic_count - book_count
+    synthetic_count = 0
+    book_count = 0
+    official_count = 0
+    low_dlpfc = 0
+    med_dlpfc = 0
+    high_dlpfc = 0
+    for q in qs:
+        prov = q.get("provenance") or {}
+        is_syn = bool(prov.get("synthetic")) or q.get("origin") in {"synthetic_drill", "mock_exam"}
+        is_book = prov.get("category") == "book" or q.get("origin") == "textbook"
+        if is_syn:
+            synthetic_count += 1
+        elif is_book:
+            book_count += 1
+        else:
+            official_count += 1
+        t = int(q.get("dlpfcBase") or classify_intrinsic_dlpfc(q)[0])
+        t_clamped = min(3, max(1, t))
+        if t_clamped == 1:
+            low_dlpfc += 1
+        elif t_clamped == 2:
+            med_dlpfc += 1
+        else:
+            high_dlpfc += 1
     by_coll: dict[str, list[dict[str, Any]]] = {}
     for q in qs:
         cid_q = str(q.get("collectionId") or "")
@@ -587,15 +601,16 @@ def build_catalog_entry(bank: dict[str, Any]) -> dict[str, Any]:
         "questionCount": len(qs),
         "officialCount": official_count,
         "bookCount": book_count,
+        "textbookCount": book_count,
         "aiSyntheticCount": synthetic_count,
         "nonFlagshipSyntheticCount": non_flagship_synthetic_count,
         "syntheticModels": synthetic_models,
         "mcqCount": sum(1 for q in qs if q.get("kind") == "mcq"),
         "writtenOrCalcCount": sum(1 for q in qs if q.get("kind") != "mcq"),
         "hardCount": sum(1 for q in qs if int(q.get("difficulty") or 2) >= 3),
-        "highDlpfcCount": sum(1 for q in qs if (q.get("dlpfcBase") or classify_intrinsic_dlpfc(q)[0]) == 3),
-        "medDlpfcCount": sum(1 for q in qs if (q.get("dlpfcBase") or classify_intrinsic_dlpfc(q)[0]) == 2),
-        "lowDlpfcCount": sum(1 for q in qs if (q.get("dlpfcBase") or classify_intrinsic_dlpfc(q)[0]) == 1),
+        "highDlpfcCount": high_dlpfc,
+        "medDlpfcCount": med_dlpfc,
+        "lowDlpfcCount": low_dlpfc,
         "flowmultiCount": sum(1 for q in qs if q.get("wiseflowFields")),
         "topicCount": len(bank.get("topics") or []),
         "topics": bank.get("topics") or [],
@@ -604,6 +619,35 @@ def build_catalog_entry(bank: dict[str, Any]) -> dict[str, Any]:
         "obsidianMainReference": main_ref,
         "obsidianUri": "",
     }
+
+
+def sync_bootstrap_catalog_from_courses(static_dir: Path, bootstrap: dict[str, Any]) -> None:
+    """Recompute every catalog course summary and collection list directly from merged
+    `static-data/courses/<courseId>.json` banks so `bootstrap.json`, generated course pages,
+    and `#view-exams` never drift out of sync with live course JSONs.
+    """
+    courses_dir = static_dir / "courses"
+    if not courses_dir.is_dir():
+        return
+    qcount_by_cid: dict[str, int] = {}
+    for entry in bootstrap.get("catalog") or []:
+        cid = str(entry.get("courseId") or "").strip()
+        if not cid:
+            continue
+        bank_path = courses_dir / f"{cid}.json"
+        if not bank_path.is_file():
+            continue
+        try:
+            bank_obj = json.loads(bank_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        fresh = build_catalog_entry(bank_obj)
+        entry.update(fresh)
+        qcount_by_cid[cid] = int(fresh.get("questionCount") or 0)
+    for ref in bootstrap.get("references") or []:
+        rcid = str(ref.get("courseId") or "").strip()
+        if rcid and rcid in qcount_by_cid:
+            ref["questionCount"] = qcount_by_cid[rcid]
 
 
 def add_bundled_practice(static_dir: Path, bootstrap: dict[str, Any]) -> None:
@@ -2737,11 +2781,18 @@ def add_thomas_translated_papers(static_dir: Path, bootstrap: dict[str, Any]) ->
             ]
             exam_url = sources["prompt"]["canvasUrl"]
             guide_url = sources["solution"]["canvasUrl"]
-            prompt = (
-                f"Open the original paper and answer **Part {part}, {label}**. "
-                "For multiple choice, select the letter used in this PDF.\n\n"
-                f"[Open paper in BI Canvas]({exam_url}?wrap=1)"
-            )
+            prompt_q = f"Question {number}" if part != 3 else f"Question ({number.lower()})"
+            if part == 1:
+                prompt = (
+                    f"Open the original paper and answer **Part {part}, {prompt_q}**. "
+                    "Select the matching option letter (A–D).\n\n"
+                    f"[Open paper in BI Canvas]({exam_url}?wrap=1)"
+                )
+            else:
+                prompt = (
+                    f"Open the original paper and answer **Part {part}, {prompt_q}** in writing below.\n\n"
+                    f"[Open paper in BI Canvas]({exam_url}?wrap=1)"
+                )
             solution = f"[Open the examiner guidelines in BI Canvas]({guide_url}?wrap=1)"
             if answer is not None:
                 solution = f"**Examiner's marked answer: {'ABCD'[answer]}**\n\n" + solution
@@ -2786,6 +2837,7 @@ def finalize_site(
     static_dir = out_dir / "static-data"
     add_bundled_practice(static_dir, bootstrap)
     add_thomas_translated_papers(static_dir, bootstrap)
+    sync_bootstrap_catalog_from_courses(static_dir, bootstrap)
     for ref in bootstrap["references"]:
         for entry in [ref, *ref.get("companions", [])]:
             path = static_dir / "references" / f"{ref_slug(entry['file'])}.json"
@@ -3086,29 +3138,9 @@ def build_site(
     if not has_local_courses and not v_root.is_dir() and (pack_static / "bootstrap.json").is_file():
         shutil.copytree(pack_static, static_dir, dirs_exist_ok=True)
         boot_saved = json.loads((static_dir / "bootstrap.json").read_text(encoding="utf-8"))
-        # Enrich hydrated catalog collections & course pools with full underlying-task model provenance
-        for entry in boot_saved.get("catalog") or []:
-            cid = str(entry.get("courseId") or "")
-            bank_path = static_dir / "courses" / f"{cid}.json"
-            if not cid or not bank_path.is_file():
-                continue
-            try:
-                bank_obj = json.loads(bank_path.read_text(encoding="utf-8"))
-            except Exception:
-                continue
-            qs = [q for q in (bank_obj.get("questions") or []) if q.get("available", True)]
-            by_coll: dict[str, list[dict[str, Any]]] = {}
-            for q in qs:
-                qid_col = str(q.get("collectionId") or "")
-                if qid_col:
-                    by_coll.setdefault(qid_col, []).append(q)
-            colls_by_id = {str(c.get("id")): c for c in (entry.get("collections") or []) if c.get("id")}
-            for col in entry.get("collections") or []:
-                c_qs = by_coll.get(str(col.get("id") or ""), [])
-                col["provenance"] = summarize_collection_provenance(col, c_qs, colls_by_id)
-            syn_models, non_flagship = summarize_course_synthetic_models(qs, colls_by_id)
-            entry["syntheticModels"] = syn_models
-            entry["nonFlagshipSyntheticCount"] = non_flagship
+        # Always recompute per-course summaries, DLPFC counts, provenance, and collections
+        # (incl. priorityRank, duplicateOf, examMinutes, verified) from live course JSONs.
+        sync_bootstrap_catalog_from_courses(static_dir, boot_saved)
         return finalize_site(out_dir, boot_saved, member_archive, pdfcraft_archive)
 
     raw_catalog, courses_by_id = STORE.discover_courses()

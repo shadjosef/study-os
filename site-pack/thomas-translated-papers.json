@@ -126,7 +126,7 @@
       [
         1,
         "6",
-        "1",
+        "5",
         1,
         [
           4
@@ -136,14 +136,14 @@
         ],
         2,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "price-taker",
+            "market equilibrium",
+            "total surplus"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "In competitive equilibrium, price clears the market (P = MC = WTP) so total surplus CS + PS is maximized; trace how excess demand or excess supply arises away from equilibrium."
           ]
         }
       ],
@@ -271,7 +271,7 @@
       [
         2,
         "2",
-        "6",
+        "3",
         null,
         [
           7
@@ -282,14 +282,14 @@
         ],
         2,
         {
-          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
           "t": [
-            "unemployment rate",
-            "labour force",
-            "real wage"
+            "income effect",
+            "substitution effect",
+            "working hours"
           ],
           "hi": [
-            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+            "Decompose the long-run real wage rise into the substitution effect (free time gets costlier -> work more) vs the income effect (higher purchasing power -> want more free time), and explain which effect dominated over the century."
           ],
           "w": 142
         }
@@ -553,21 +553,21 @@
         ],
         1,
         {
-          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "h": "3.2 The Feasible Frontier and Optimal Choice ($MRS = MRT$)",
           "t": [
-            "income effect",
-            "substitution effect",
-            "working hours"
+            "feasible frontier",
+            "budget constraint",
+            "MRS = MRT"
           ],
           "hi": [
-            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+            "Distinguish MRS (subjective willingness to trade along an indifference curve) from MRT (market trade-off / wage slope of the feasible frontier); optimum is tangency MRS = MRT."
           ]
         }
       ],
       [
         1,
         "5",
-        "1",
+        "4",
         1,
         [
           3
@@ -577,22 +577,21 @@
         ],
         1,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "4.1 Firms vs. Markets, Incomplete Contracts, and Principal–Agent Problems",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "incomplete contracts",
+            "principal-agent",
+            "asymmetric information"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "Check the exact definition of an incomplete contract: when effort is hidden or unverifiable (asymmetric information), an agreement CANNOT specify and enforce every action and outcome."
           ]
         }
       ],
       [
         1,
         "6",
-        "1",
+        "4",
         1,
         [
           3
@@ -602,15 +601,14 @@
         ],
         1,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "4.2 Employment Rent and the Cost of Job Loss",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "employment rent",
+            "reservation wage",
+            "cost of job loss"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "Recall that the reservation wage is the worker’s next-best alternative (opportunity cost of taking the job), and check how higher unemployment benefits shrink rather than enlarge employment rent."
           ]
         }
       ],
@@ -665,7 +663,7 @@
       [
         1,
         "9",
-        "1",
+        "8",
         2,
         [
           4
@@ -675,15 +673,14 @@
         ],
         1,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "8.3 Consumption Smoothing, Present Bias, and Investment Volatility",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "consumption smoothing",
+            "co-insurance",
+            "investment volatility"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "Think about household consumption smoothing under temporary shocks: saving buffers, informal family co-insurance, and public social insurance all create value by reducing consumption volatility even when average income is unchanged."
           ]
         }
       ],
@@ -714,7 +711,7 @@
       [
         2,
         "1",
-        "1",
+        "3",
         null,
         [
           5
@@ -724,15 +721,14 @@
         ],
         2,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "3.2 The Feasible Frontier and Optimal Choice ($MRS = MRT$)",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "feasible frontier",
+            "budget constraint",
+            "MRS = MRT"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "Contrast MRS (subjective willingness to trade along an indifference curve, based on preferences) with MRT (objective ability/cost to trade along the feasible frontier or budget constraint, given by the wage/technology)."
           ],
           "w": 79
         }
@@ -765,7 +761,7 @@
       [
         2,
         "3",
-        "1",
+        "5",
         null,
         [
           5
@@ -775,14 +771,14 @@
         ],
         2,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "5.3 Comparative Statics: Curve Shifts, Steepness, and Tariffs",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "curve shifts",
+            "price elasticity",
+            "tax/tariff incidence"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "When demand shifts seasonally between winter and summer, price stability depends on the slope (elasticity) of the supply curve: a flat supply curve absorbs demand swings mostly through quantity rather than price."
           ],
           "w": 88
         }
@@ -841,7 +837,7 @@
       [
         3,
         "C",
-        "1",
+        "6",
         null,
         [
           6
@@ -851,14 +847,14 @@
         ],
         2,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "6.3 Comparative Statics: Shifts in the WS and PS Curves",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "WS-PS shifts",
+            "markup",
+            "labour productivity"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "In the WS–PS model, equilibrium unemployment rises when WS shifts UP (higher benefits, higher effort disutility, weaker monitoring, uncoordinated union wage push) OR when PS shifts DOWN (weaker competition / higher markup σ, or lower productivity λ if reservation payoff stays fixed relative to λ)."
           ],
           "w": 155
         }
@@ -876,14 +872,14 @@
         ],
         2,
         {
-          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "h": "6.3 Comparative Statics: Shifts in the WS and PS Curves",
           "t": [
-            "unemployment rate",
-            "labour force",
-            "real wage"
+            "WS-PS shifts",
+            "markup",
+            "labour productivity"
           ],
           "hi": [
-            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+            "Evaluate the claim using WS–PS shifts: moving along a fixed WS curve links higher real wages to higher employment (lower unemployment), whereas shifting PS up (higher productivity λ or stronger competition / lower markup σ) delivers BOTH a higher real wage AND lower unemployment!"
           ],
           "w": 105
         }
@@ -1162,14 +1158,14 @@
         ],
         1,
         {
-          "h": "9.1 Inflation, Deflation, Disinflation, and the CPI",
+          "h": "9.2 Economic Consequences of Inflation and Deflation",
           "t": [
-            "CPI",
-            "disinflation vs deflation",
-            "price level"
+            "inflation costs",
+            "real interest rate",
+            "deflation trap"
           ],
           "hi": [
-            "Distinguish disinflation (positive but falling inflation rate) from deflation (negative inflation / falling price level), and remember CPI tracks a fixed consumer basket including imports."
+            "Recall the costs of high/unstable inflation (distorted relative price signals, redistribution from lenders to borrowers, menu/uncertainty costs) vs deflation (postponed spending, heavier real debt)."
           ]
         }
       ],
@@ -1286,14 +1282,14 @@
         ],
         2,
         {
-          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "h": "3.2 The Feasible Frontier and Optimal Choice ($MRS = MRT$)",
           "t": [
-            "income effect",
-            "substitution effect",
-            "working hours"
+            "feasible frontier",
+            "budget constraint",
+            "MRS = MRT"
           ],
           "hi": [
-            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+            "Distinguish MRS (subjective willingness to trade along an indifference curve) from MRT (market trade-off / wage slope of the feasible frontier); optimum is tangency MRS = MRT."
           ],
           "w": 71
         }
@@ -1353,7 +1349,7 @@
       [
         3,
         "E",
-        "1",
+        "3",
         null,
         [
           9,
@@ -1365,14 +1361,14 @@
         ],
         2,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "income effect",
+            "substitution effect",
+            "working hours"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "Beyond income and substitution effects of a wage change, consider how shifting social norms, consumption preferences (\"work-and-spend\" culture), and institutional standards shift indifference curves (changing MRS at every bundle)."
           ],
           "w": 220
         }
@@ -1495,7 +1491,7 @@
       [
         1,
         "5",
-        "1",
+        "3",
         1,
         [
           4
@@ -1505,15 +1501,14 @@
         ],
         1,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "3.1 Preferences, Indifference Curves, and the Marginal Rate of Substitution ($MRS$)",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "indifference curve",
+            "MRS",
+            "preferences"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "MRS is the absolute slope of the indifference curve: the amount of one good (e.g., consumption) a person is willing to give up to obtain one additional unit of the other good (e.g., free time) while keeping utility constant."
           ]
         }
       ],
@@ -1530,21 +1525,21 @@
         ],
         1,
         {
-          "h": "8.1 Measuring GDP: Value Added and Expenditure Components",
+          "h": "8.2 Business Cycles, Growth Contributions, and Two Recession Definitions",
           "t": [
-            "GDP identity",
-            "value added",
-            "expenditure components"
+            "business cycles",
+            "recession",
+            "growth contributions"
           ],
           "hi": [
-            "Use Y = C + I + G + (X − M): exclude intermediate goods (count value added only) and remember government transfers (pensions/benefits) are NOT part of G."
+            "Compare the two recession definitions (output below normal/potential vs two consecutive quarters of negative real GDP growth) and remember growth contribution = GDP share × % growth."
           ]
         }
       ],
       [
         1,
         "7",
-        "1",
+        "8",
         1,
         [
           5
@@ -1554,14 +1549,14 @@
         ],
         1,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "8.3 Consumption Smoothing, Present Bias, and Investment Volatility",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "consumption smoothing",
+            "co-insurance",
+            "investment volatility"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "Contrast household consumption smoothing (buffers, borrowing, public/informal co-insurance) against volatile firm investment driven by shifting profit expectations, coordination, and indivisible capacity timing."
           ]
         }
       ],
@@ -1592,7 +1587,7 @@
       [
         1,
         "9",
-        "1",
+        "6",
         1,
         [
           5
@@ -1602,15 +1597,14 @@
         ],
         1,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "unemployment rate",
+            "employment rate",
+            "labour force"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Employment rate = Employed / Working-age population; Participation rate = Labour force / Working-age population."
           ]
         }
       ],
@@ -1778,14 +1772,14 @@
         ],
         2,
         {
-          "h": "5.1 Demand (Willingness to Pay) and Supply (Marginal Cost)",
+          "h": "5.3 Comparative Statics: Curve Shifts, Steepness, and Tariffs",
           "t": [
-            "willingness to pay",
-            "marginal cost",
-            "supply and demand"
+            "curve shifts",
+            "price elasticity",
+            "tax/tariff incidence"
           ],
           "hi": [
-            "Remember the demand curve ranks buyers by willingness to pay (WTP) and the competitive supply curve ranks units by marginal cost (MC)."
+            "Distinguish a shift OF a curve from movement ALONG a curve, check how curve steepness governs price vs quantity volatility under seasonal demand/cost shocks, and remember higher revenue does not guarantee higher profit when costs also rise."
           ],
           "w": 133
         }
@@ -1793,7 +1787,7 @@
       [
         3,
         "D",
-        "1",
+        "5",
         null,
         [
           7
@@ -1804,15 +1798,14 @@
         ],
         2,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "5.3 Comparative Statics: Curve Shifts, Steepness, and Tariffs",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "curve shifts",
+            "price elasticity",
+            "tax/tariff incidence"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "Distinguish total revenue (P × Q) from economic profit (revenue minus total cost): if a higher equilibrium price was driven by a negative supply shock (rising marginal/input costs) and lower quantity, higher price does not automatically mean higher profit."
           ],
           "w": 150
         }
@@ -1820,7 +1813,7 @@
       [
         3,
         "E",
-        "1",
+        "5",
         null,
         [
           7,
@@ -1832,14 +1825,14 @@
         ],
         2,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "5.3 Comparative Statics: Curve Shifts, Steepness, and Tariffs",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "curve shifts",
+            "price elasticity",
+            "tax/tariff incidence"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "Trace how seasonal shifts in demand move equilibrium along the supply curve: when short-run supply is very steep (inelastic capacity), seasonal demand swings cause sharp price spikes; when supply is flat (elastic), quantity adjusts with little price movement."
           ],
           "w": 220
         }
@@ -1985,7 +1978,7 @@
       [
         1,
         "6",
-        "1",
+        "8",
         1,
         [
           3
@@ -1995,14 +1988,14 @@
         ],
         1,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "8.3 Consumption Smoothing, Present Bias, and Investment Volatility",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "consumption smoothing",
+            "co-insurance",
+            "investment volatility"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "Contrast household consumption smoothing (buffers, borrowing, public/informal co-insurance) against volatile firm investment driven by shifting profit expectations, coordination, and indivisible capacity timing."
           ]
         }
       ],
@@ -2116,14 +2109,14 @@
         ],
         2,
         {
-          "h": "5.1 Demand (Willingness to Pay) and Supply (Marginal Cost)",
+          "h": "5.3 Comparative Statics: Curve Shifts, Steepness, and Tariffs",
           "t": [
-            "willingness to pay",
-            "marginal cost",
-            "supply and demand"
+            "curve shifts",
+            "price elasticity",
+            "tax/tariff incidence"
           ],
           "hi": [
-            "Remember the demand curve ranks buyers by willingness to pay (WTP) and the competitive supply curve ranks units by marginal cost (MC)."
+            "Distinguish a shift OF a curve from movement ALONG a curve, check how curve steepness governs price vs quantity volatility under seasonal demand/cost shocks, and remember higher revenue does not guarantee higher profit when costs also rise."
           ],
           "w": 121
         }
@@ -2167,14 +2160,14 @@
         ],
         2,
         {
-          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "h": "6.2 The Macroeconomic WS–PS Model",
           "t": [
-            "unemployment rate",
-            "labour force",
-            "real wage"
+            "WS-PS model",
+            "price-setting curve",
+            "wage-setting curve"
           ],
           "hi": [
-            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+            "Anchor on equilibrium where upward-sloping WS (higher employment requires a higher real wage to sustain effort) intersects horizontal PS w = λ(1 − σ); note unemployment still exists at equilibrium."
           ],
           "w": 132
         }
@@ -2260,7 +2253,7 @@
       [
         3,
         "D",
-        "1",
+        "7",
         null,
         [
           7,
@@ -2272,15 +2265,14 @@
         ],
         2,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "7.1 Lorenz Curves, the Gini Coefficient, and WS–PS Mapping",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "Lorenz curve",
+            "Gini coefficient",
+            "income distribution"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "On a Lorenz curve, the horizontal axis shows cumulative % of the population ordered from poorest to richest, and the vertical axis shows the cumulative % of total income earned by that bottom share of the population."
           ],
           "w": 56
         }
@@ -2288,7 +2280,7 @@
       [
         3,
         "E",
-        "1",
+        "3",
         null,
         [
           7,
@@ -2300,15 +2292,14 @@
         ],
         2,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "3.2 The Feasible Frontier and Optimal Choice ($MRS = MRT$)",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "feasible frontier",
+            "budget constraint",
+            "MRS = MRT"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "Start from the constrained choice tangency (MRS = MRT = w) where a worker picks hours freely, then analyze what happens when institutional norms or fixed full-time contracts constrain hours away from individual tangency."
           ],
           "w": 185
         }
@@ -2488,21 +2479,21 @@
         ],
         1,
         {
-          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "h": "6.2 The Macroeconomic WS–PS Model",
           "t": [
-            "unemployment rate",
-            "labour force",
-            "real wage"
+            "WS-PS model",
+            "price-setting curve",
+            "wage-setting curve"
           ],
           "hi": [
-            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+            "Anchor on equilibrium where upward-sloping WS (higher employment requires a higher real wage to sustain effort) intersects horizontal PS w = λ(1 − σ); note unemployment still exists at equilibrium."
           ]
         }
       ],
       [
         1,
         "9",
-        "1",
+        "8",
         1,
         [
           5
@@ -2512,21 +2503,21 @@
         ],
         1,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "8.3 Consumption Smoothing, Present Bias, and Investment Volatility",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "consumption smoothing",
+            "co-insurance",
+            "investment volatility"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "Contrast household consumption smoothing (buffers, borrowing, public/informal co-insurance) against volatile firm investment driven by shifting profit expectations, coordination, and indivisible capacity timing."
           ]
         }
       ],
       [
         1,
         "10",
-        "2",
+        "1",
         3,
         [
           5
@@ -2536,14 +2527,14 @@
         ],
         1,
         {
-          "h": "2.1 Opportunity Cost, Reservation Options, and Economic Rent",
+          "h": "1.2 Production Functions and Diminishing Average Product",
           "t": [
-            "opportunity cost",
-            "economic rent",
-            "reservation option"
+            "production function",
+            "marginal product",
+            "diminishing average product"
           ],
           "hi": [
-            "Remember: Economic rent = net benefit of the chosen option minus the reservation option (next-best alternative); opportunity cost is the value foregone."
+            "Marginal product (MPL = ΔY/ΔL) measures the extra output gained from adding one additional unit of input (holding other inputs fixed) — geometrically, the slope of the tangent to the production function."
           ]
         }
       ],
@@ -2600,7 +2591,7 @@
       [
         3,
         "A",
-        "1",
+        "3",
         null,
         [
           7
@@ -2610,15 +2601,14 @@
         ],
         2,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "income effect",
+            "substitution effect",
+            "working hours"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "Compare cross-country working-hours trajectories over time: note the broad long-run decline in annual hours as real wages rose, alongside persistent level differences across countries (e.g., US vs continental Europe)."
           ],
           "w": 115
         }
@@ -2626,7 +2616,7 @@
       [
         3,
         "B",
-        "6",
+        "3",
         null,
         [
           7
@@ -2637,14 +2627,14 @@
         ],
         2,
         {
-          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
           "t": [
-            "unemployment rate",
-            "labour force",
-            "real wage"
+            "income effect",
+            "substitution effect",
+            "working hours"
           ],
           "hi": [
-            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+            "Apply the income vs substitution effect decomposition to strong long-run real wage growth: falling working hours imply that the income effect (demanding more free time) outweighed the substitution effect (higher opportunity cost of free time)."
           ],
           "w": 83
         }
@@ -2677,7 +2667,7 @@
       [
         3,
         "D",
-        "1",
+        "3",
         null,
         [
           7
@@ -2688,15 +2678,14 @@
         ],
         2,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "income effect",
+            "substitution effect",
+            "working hours"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "Explain how changing preferences (flatter or steeper indifference curves / shifting MRS between consumption and leisure) can reinforce or offset the income and substitution effects of wage growth across eras and countries."
           ],
           "w": 220
         }
@@ -2794,7 +2783,7 @@
       [
         1,
         "4",
-        "2",
+        "1",
         1,
         [
           3
@@ -2804,14 +2793,14 @@
         ],
         1,
         {
-          "h": "2.1 Opportunity Cost, Reservation Options, and Economic Rent",
+          "h": "1.2 Production Functions and Diminishing Average Product",
           "t": [
-            "opportunity cost",
-            "economic rent",
-            "reservation option"
+            "production function",
+            "marginal product",
+            "diminishing average product"
           ],
           "hi": [
-            "Remember: Economic rent = net benefit of the chosen option minus the reservation option (next-best alternative); opportunity cost is the value foregone."
+            "Marginal product (MPL = ΔY/ΔL) measures the extra output gained from adding one additional unit of input (holding other inputs fixed) — geometrically, the slope of the tangent to the production function."
           ]
         }
       ],
@@ -2866,7 +2855,7 @@
       [
         1,
         "7",
-        "1",
+        "5",
         1,
         [
           4
@@ -2876,14 +2865,14 @@
         ],
         1,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "price-taker",
+            "market equilibrium",
+            "total surplus"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "In perfect competition, small price-taking firms equate P = MC; market clearing maximizes total surplus (CS + PS), and a vertical supply curve means quantity supplied cannot respond to price changes."
           ]
         }
       ],
@@ -2924,14 +2913,14 @@
         ],
         1,
         {
-          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "h": "6.2 The Macroeconomic WS–PS Model",
           "t": [
-            "unemployment rate",
-            "labour force",
-            "real wage"
+            "WS-PS model",
+            "price-setting curve",
+            "wage-setting curve"
           ],
           "hi": [
-            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+            "Anchor on equilibrium where upward-sloping WS (higher employment requires a higher real wage to sustain effort) intersects horizontal PS w = λ(1 − σ); note unemployment still exists at equilibrium."
           ]
         }
       ],
@@ -3049,14 +3038,14 @@
         ],
         2,
         {
-          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "h": "3.2 The Feasible Frontier and Optimal Choice ($MRS = MRT$)",
           "t": [
-            "income effect",
-            "substitution effect",
-            "working hours"
+            "feasible frontier",
+            "budget constraint",
+            "MRS = MRT"
           ],
           "hi": [
-            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+            "Distinguish MRS (subjective willingness to trade along an indifference curve) from MRT (market trade-off / wage slope of the feasible frontier); optimum is tangency MRS = MRT."
           ],
           "w": 25
         }
@@ -3075,14 +3064,14 @@
         ],
         2,
         {
-          "h": "3.1 Preferences, Indifference Curves, and the Marginal Rate of Substitution ($MRS$)",
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
           "t": [
-            "indifference curve",
-            "MRS",
-            "preferences"
+            "income effect",
+            "substitution effect",
+            "working hours"
           ],
           "hi": [
-            "Recall that MRS is the absolute slope of the indifference curve — how much consumption/grade you are willing to give up for one extra unit of free time."
+            "An unconditional non-labour cash transfer shifts the budget constraint vertically upward in parallel without changing its slope (MRT = w unchanged): there is ONLY a pure income effect (increasing free time / reducing hours worked), with zero substitution effect."
           ],
           "w": 220
         }
@@ -3180,7 +3169,7 @@
       [
         1,
         "4",
-        "1",
+        "5",
         3,
         [
           3
@@ -3190,14 +3179,14 @@
         ],
         1,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "price-taker",
+            "market equilibrium",
+            "total surplus"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "In perfect competition, small price-taking firms equate P = MC; market clearing maximizes total surplus (CS + PS), and a vertical supply curve means quantity supplied cannot respond to price changes."
           ]
         }
       ],
@@ -3214,21 +3203,21 @@
         ],
         1,
         {
-          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "h": "3.1 Preferences, Indifference Curves, and the Marginal Rate of Substitution ($MRS$)",
           "t": [
-            "income effect",
-            "substitution effect",
-            "working hours"
+            "indifference curve",
+            "MRS",
+            "preferences"
           ],
           "hi": [
-            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+            "Recall that an indifference curve maps equally preferred bundles, and MRS is its absolute slope — how much consumption you will trade for one extra hour of free time."
           ]
         }
       ],
       [
         1,
         "7",
-        "1",
+        "8",
         2,
         [
           4
@@ -3238,14 +3227,14 @@
         ],
         1,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "8.3 Consumption Smoothing, Present Bias, and Investment Volatility",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "consumption smoothing",
+            "co-insurance",
+            "investment volatility"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "Contrast household consumption smoothing (buffers, borrowing, public/informal co-insurance) against volatile firm investment driven by shifting profit expectations, coordination, and indivisible capacity timing."
           ]
         }
       ],
@@ -3262,14 +3251,14 @@
         ],
         1,
         {
-          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "h": "6.2 The Macroeconomic WS–PS Model",
           "t": [
-            "unemployment rate",
-            "labour force",
-            "real wage"
+            "WS-PS model",
+            "price-setting curve",
+            "wage-setting curve"
           ],
           "hi": [
-            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+            "Anchor on equilibrium where upward-sloping WS (higher employment requires a higher real wage to sustain effort) intersects horizontal PS w = λ(1 − σ); note unemployment still exists at equilibrium."
           ]
         }
       ],
@@ -3385,14 +3374,14 @@
         ],
         2,
         {
-          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
+          "h": "5.3 Comparative Statics: Curve Shifts, Steepness, and Tariffs",
           "t": [
-            "market equilibrium",
-            "total surplus",
-            "deadweight loss"
+            "curve shifts",
+            "price elasticity",
+            "tax/tariff incidence"
           ],
           "hi": [
-            "In competitive equilibrium (P = MC = WTP), total surplus (CS + PS) is maximized; holding price above or below equilibrium blocks mutually beneficial trades (deadweight loss)."
+            "Distinguish a shift OF a curve from movement ALONG a curve, check how curve steepness governs price vs quantity volatility under seasonal demand/cost shocks, and remember higher revenue does not guarantee higher profit when costs also rise."
           ],
           "w": 184
         }
@@ -3411,14 +3400,14 @@
         ],
         2,
         {
-          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "h": "6.2 The Macroeconomic WS–PS Model",
           "t": [
-            "unemployment rate",
-            "labour force",
-            "real wage"
+            "WS-PS model",
+            "price-setting curve",
+            "wage-setting curve"
           ],
           "hi": [
-            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+            "Anchor on equilibrium where upward-sloping WS (higher employment requires a higher real wage to sustain effort) intersects horizontal PS w = λ(1 − σ); note unemployment still exists at equilibrium."
           ],
           "w": 220
         }
@@ -3451,7 +3440,7 @@
       [
         3,
         "C",
-        "1",
+        "6",
         null,
         [
           8
@@ -3461,15 +3450,14 @@
         ],
         2,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "6.3 Comparative Statics: Shifts in the WS and PS Curves",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "WS-PS shifts",
+            "markup",
+            "labour productivity"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "Compare two economies identical except for unemployment benefits: higher benefits raise the reservation option and cut employment rent at any wage, shifting WS upward -> higher equilibrium unemployment N* ↓, while PS pins down the same equilibrium real wage w*."
           ],
           "w": 56
         }
@@ -3580,14 +3568,14 @@
         ],
         1,
         {
-          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "h": "3.2 The Feasible Frontier and Optimal Choice ($MRS = MRT$)",
           "t": [
-            "income effect",
-            "substitution effect",
-            "working hours"
+            "feasible frontier",
+            "budget constraint",
+            "MRS = MRT"
           ],
           "hi": [
-            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+            "Distinguish MRS (subjective willingness to trade along an indifference curve) from MRT (market trade-off / wage slope of the feasible frontier); optimum is tangency MRS = MRT."
           ]
         }
       ],
@@ -3618,7 +3606,7 @@
       [
         1,
         "5",
-        "1",
+        "8",
         1,
         [
           3
@@ -3628,15 +3616,14 @@
         ],
         1,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "8.3 Consumption Smoothing, Present Bias, and Investment Volatility",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "consumption smoothing",
+            "co-insurance",
+            "investment volatility"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "Contrast household consumption smoothing (buffers, borrowing, public/informal co-insurance) against volatile firm investment driven by shifting profit expectations, coordination, and indivisible capacity timing."
           ]
         }
       ],
@@ -3763,7 +3750,7 @@
       [
         2,
         "1",
-        "6",
+        "4",
         null,
         [
           5
@@ -3773,14 +3760,14 @@
         ],
         2,
         {
-          "h": "6.2 The Macroeconomic WS–PS Model",
+          "h": "4.3 The Labour Discipline Model and No-Shirking Wage",
           "t": [
-            "WS-PS model",
-            "price-setting curve",
-            "wage-setting curve"
+            "labour discipline model",
+            "no-shirking wage",
+            "involuntary unemployment"
           ],
           "hi": [
-            "Anchor on PS: w = λ(1 − μ) (horizontal real wage firms are willing to pay) and WS (upward-sloping real wage needed to elicit effort at each employment level)."
+            "In the labour discipline model, firms pay above the reservation wage so job loss is costly; higher unemployment lengthens job search, raising employment rent and letting firms set a lower wage."
           ],
           "w": 120
         }
@@ -3839,7 +3826,7 @@
       [
         3,
         "A",
-        "1",
+        "5",
         null,
         [
           6
@@ -3849,14 +3836,14 @@
         ],
         2,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "price-taker",
+            "market equilibrium",
+            "total surplus"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "In perfect competition, small price-taking firms equate P = MC; market clearing maximizes total surplus (CS + PS), and a vertical supply curve means quantity supplied cannot respond to price changes."
           ],
           "w": 51
         }
@@ -3874,14 +3861,14 @@
         ],
         2,
         {
-          "h": "5.3 Comparative Statics: Curve Shifts, Steepness, and Tariffs",
+          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
           "t": [
-            "curve shifts",
-            "price elasticity",
-            "tax/tariff incidence"
+            "price-taker",
+            "market equilibrium",
+            "total surplus"
           ],
           "hi": [
-            "Distinguish a shift OF a curve (external shock/cost/income) from movement ALONG a curve; remember the steeper (less elastic) side absorbs more of a tax/tariff."
+            "In perfect competition, small price-taking firms equate P = MC; market clearing maximizes total surplus (CS + PS), and a vertical supply curve means quantity supplied cannot respond to price changes."
           ],
           "w": 25
         }
@@ -3910,7 +3897,7 @@
           "hi": [
             "Distinguish a shift OF a curve (external shock/cost/income) from movement ALONG a curve; remember the steeper (less elastic) side absorbs more of a tax/tariff."
           ],
-          "w": 41
+          "w": 95
         }
       ],
       [
@@ -4085,7 +4072,7 @@
       [
         1,
         "5",
-        "1",
+        "3",
         2,
         [
           4
@@ -4095,15 +4082,14 @@
         ],
         1,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "3.1 Preferences, Indifference Curves, and the Marginal Rate of Substitution ($MRS$)",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "indifference curve",
+            "MRS",
+            "preferences"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "Recall that an indifference curve maps equally preferred bundles, and MRS is its absolute slope — how much consumption you will trade for one extra hour of free time."
           ]
         }
       ],
@@ -4158,7 +4144,7 @@
       [
         1,
         "8",
-        "1",
+        "5",
         2,
         [
           5
@@ -4168,22 +4154,21 @@
         ],
         1,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "5.3 Comparative Statics: Curve Shifts, Steepness, and Tariffs",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "curve shifts",
+            "price elasticity",
+            "tax/tariff incidence"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "Distinguish a shift OF a curve from movement ALONG a curve, check how curve steepness governs price vs quantity volatility under seasonal demand/cost shocks, and remember higher revenue does not guarantee higher profit when costs also rise."
           ]
         }
       ],
       [
         1,
         "9",
-        "1",
+        "9",
         1,
         [
           6
@@ -4193,22 +4178,21 @@
         ],
         1,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "9.1 Inflation, Deflation, Disinflation, and the CPI",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "CPI",
+            "inflation",
+            "deflation"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "Check core macro definitions: CPI tracks a fixed consumer basket, deflation means a falling general price level (raising real purchasing power at fixed nominal wages), and business cycles are short-run fluctuations around trend."
           ]
         }
       ],
       [
         1,
         "10",
-        "1",
+        "8",
         2,
         [
           6
@@ -4218,14 +4202,14 @@
         ],
         1,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "8.3 Consumption Smoothing, Present Bias, and Investment Volatility",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "consumption smoothing",
+            "co-insurance",
+            "investment volatility"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "Contrast household consumption smoothing (buffers, borrowing, public/informal co-insurance) against volatile firm investment driven by shifting profit expectations, coordination, and indivisible capacity timing."
           ]
         }
       ],
@@ -4293,14 +4277,14 @@
         ],
         2,
         {
-          "h": "5.1 Demand (Willingness to Pay) and Supply (Marginal Cost)",
+          "h": "5.3 Comparative Statics: Curve Shifts, Steepness, and Tariffs",
           "t": [
-            "willingness to pay",
-            "marginal cost",
-            "supply and demand"
+            "curve shifts",
+            "price elasticity",
+            "tax/tariff incidence"
           ],
           "hi": [
-            "Remember the demand curve ranks buyers by willingness to pay (WTP) and the competitive supply curve ranks units by marginal cost (MC)."
+            "Distinguish a shift OF a curve from movement ALONG a curve, check how curve steepness governs price vs quantity volatility under seasonal demand/cost shocks, and remember higher revenue does not guarantee higher profit when costs also rise."
           ],
           "w": 96
         }
@@ -4343,14 +4327,14 @@
         ],
         2,
         {
-          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "h": "6.2 The Macroeconomic WS–PS Model",
           "t": [
-            "unemployment rate",
-            "labour force",
-            "real wage"
+            "WS-PS model",
+            "price-setting curve",
+            "wage-setting curve"
           ],
           "hi": [
-            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+            "Anchor on equilibrium where upward-sloping WS (higher employment requires a higher real wage to sustain effort) intersects horizontal PS w = λ(1 − σ); note unemployment still exists at equilibrium."
           ],
           "w": 75
         }
@@ -4384,7 +4368,7 @@
       [
         3,
         "D",
-        "6",
+        "7",
         null,
         [
           8
@@ -4394,14 +4378,14 @@
         ],
         2,
         {
-          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "h": "7.2 Trade Unions and the Norwegian *Frontfagsmodellen*",
           "t": [
-            "unemployment rate",
-            "labour force",
-            "real wage"
+            "trade unions",
+            "Frontfagsmodellen",
+            "coordinated bargaining"
           ],
           "hi": [
-            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+            "Remember the WS–PS separation rule: coordinated bargaining (e.g., Frontfagsmodellen) shifts the WS curve DOWN, raising equilibrium employment N*, while the equilibrium real wage w* is pinned down by the horizontal PS curve w = λ(1 − σ) and remains unchanged unless productivity or competition changes."
           ],
           "w": 55
         }
@@ -4599,7 +4583,7 @@
       [
         1,
         "7",
-        "1",
+        "5",
         2,
         [
           5
@@ -4609,14 +4593,14 @@
         ],
         1,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "price-taker",
+            "market equilibrium",
+            "total surplus"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "In perfect competition, small price-taking firms equate P = MC; market clearing maximizes total surplus (CS + PS), and a vertical supply curve means quantity supplied cannot respond to price changes."
           ]
         }
       ],
@@ -4647,7 +4631,7 @@
       [
         1,
         "9",
-        "1",
+        "6",
         1,
         [
           6
@@ -4657,22 +4641,21 @@
         ],
         1,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "unemployment rate",
+            "employment rate",
+            "labour force"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Employment rate = Employed / Working-age population; Participation rate = Labour force / Working-age population."
           ]
         }
       ],
       [
         1,
         "10",
-        "1",
+        "9",
         1,
         [
           7
@@ -4682,14 +4665,14 @@
         ],
         2,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "9.3 Conflicting Claims, the Wage–Price Spiral, and the Phillips Curve",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "conflicting claims",
+            "bargaining gap",
+            "wage-price spiral"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "At a boom point above the WS–PS equilibrium (N > N*), w^WS > w^PS: high real wages squeeze firms’ target profit margin σ, leading firms to raise prices and triggering inflation (conflicting claims)."
           ]
         }
       ],
@@ -4721,7 +4704,7 @@
       [
         2,
         "2",
-        "1",
+        "4",
         null,
         [
           8
@@ -4731,14 +4714,14 @@
         ],
         2,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "4.1 Firms vs. Markets, Incomplete Contracts, and Principal–Agent Problems",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "incomplete contracts",
+            "principal-agent",
+            "asymmetric information"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "Analyze the principal–agent problem created by separating owners (principals) and managers/workers (agents): diverging goals plus asymmetric information mean owners cannot costlessly observe effort or decisions, risking underperformance unless incentives or monitoring align interests."
           ],
           "w": 112
         }
@@ -4808,14 +4791,14 @@
         ],
         2,
         {
-          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "h": "6.2 The Macroeconomic WS–PS Model",
           "t": [
-            "unemployment rate",
-            "labour force",
-            "real wage"
+            "WS-PS model",
+            "price-setting curve",
+            "wage-setting curve"
           ],
           "hi": [
-            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+            "Anchor on equilibrium where upward-sloping WS (higher employment requires a higher real wage to sustain effort) intersects horizontal PS w = λ(1 − σ); note unemployment still exists at equilibrium."
           ],
           "w": 164
         }
@@ -4858,14 +4841,14 @@
         ],
         2,
         {
-          "h": "6.2 The Macroeconomic WS–PS Model",
+          "h": "6.3 Comparative Statics: Shifts in the WS and PS Curves",
           "t": [
-            "WS-PS model",
-            "price-setting curve",
-            "wage-setting curve"
+            "WS-PS shifts",
+            "markup",
+            "labour productivity"
           ],
           "hi": [
-            "Anchor on PS: w = λ(1 − μ) (horizontal real wage firms are willing to pay) and WS (upward-sloping real wage needed to elicit effort at each employment level)."
+            "Check WHICH curve shifts: labour productivity (λ) or competition/markup (σ) shifts PS (changing both w* and N*), whereas unemployment benefits, effort disutility, or monitoring shift WS (changing N* only)."
           ],
           "w": 59
         }
@@ -4873,7 +4856,7 @@
       [
         3,
         "E",
-        "1",
+        "6",
         null,
         [
           9
@@ -4884,14 +4867,14 @@
         ],
         2,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "6.3 Comparative Statics: Shifts in the WS and PS Curves",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "WS-PS shifts",
+            "markup",
+            "labour productivity"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "Distinguish movement along a curve (caused by a change in a variable on the axes) from a shift of the curve (caused by an exogenous parameter not on the axes — e.g., benefits/monitoring for WS, productivity/markup for PS)."
           ],
           "w": 220
         }
@@ -4942,7 +4925,7 @@
       [
         1,
         "2",
-        "1",
+        "5",
         1,
         [
           3
@@ -4952,14 +4935,14 @@
         ],
         1,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "price-taker",
+            "market equilibrium",
+            "total surplus"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "In perfect competition, small price-taking firms equate P = MC; market clearing maximizes total surplus (CS + PS), and a vertical supply curve means quantity supplied cannot respond to price changes."
           ]
         }
       ],
@@ -4976,14 +4959,14 @@
         ],
         1,
         {
-          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "h": "3.1 Preferences, Indifference Curves, and the Marginal Rate of Substitution ($MRS$)",
           "t": [
-            "income effect",
-            "substitution effect",
-            "working hours"
+            "indifference curve",
+            "MRS",
+            "preferences"
           ],
           "hi": [
-            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+            "Recall that an indifference curve maps equally preferred bundles, and MRS is its absolute slope — how much consumption you will trade for one extra hour of free time."
           ]
         }
       ],
@@ -5014,7 +4997,7 @@
       [
         1,
         "5",
-        "1",
+        "8",
         0,
         [
           3
@@ -5024,22 +5007,21 @@
         ],
         1,
         {
-          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "h": "8.3 Consumption Smoothing, Present Bias, and Investment Volatility",
           "t": [
-            "GDP per capita",
-            "PPP",
-            "inequality",
-            "growth rate"
+            "consumption smoothing",
+            "co-insurance",
+            "investment volatility"
           ],
           "hi": [
-            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+            "Contrast household consumption smoothing (buffers, borrowing, public/informal co-insurance) against volatile firm investment driven by shifting profit expectations, coordination, and indivisible capacity timing."
           ]
         }
       ],
       [
         1,
         "6",
-        "8",
+        "3",
         1,
         [
           4
@@ -5049,14 +5031,14 @@
         ],
         1,
         {
-          "h": "8.1 Measuring GDP: Value Added and Expenditure Components",
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
           "t": [
-            "GDP identity",
-            "value added",
-            "expenditure components"
+            "income effect",
+            "substitution effect",
+            "working hours"
           ],
           "hi": [
-            "Use Y = C + I + G + (X − M): exclude intermediate goods (count value added only) and remember government transfers (pensions/benefits) are NOT part of G."
+            "Decompose a wage change into the substitution effect (higher wage makes free time costlier -> work more) and income effect (higher purchasing power -> want more free time); also weigh preference/culture shifts."
           ]
         }
       ],
@@ -5087,7 +5069,7 @@
       [
         1,
         "8",
-        "1",
+        "6",
         3,
         [
           4
@@ -5097,14 +5079,14 @@
         ],
         1,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "6.2 The Macroeconomic WS–PS Model",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "WS-PS model",
+            "price-setting curve",
+            "wage-setting curve"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "Anchor on equilibrium where upward-sloping WS (higher employment requires a higher real wage to sustain effort) intersects horizontal PS w = λ(1 − σ); note unemployment still exists at equilibrium."
           ]
         }
       ],
@@ -5270,14 +5252,14 @@
         ],
         2,
         {
-          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "h": "6.2 The Macroeconomic WS–PS Model",
           "t": [
-            "unemployment rate",
-            "labour force",
-            "real wage"
+            "WS-PS model",
+            "price-setting curve",
+            "wage-setting curve"
           ],
           "hi": [
-            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+            "Anchor on equilibrium where upward-sloping WS (higher employment requires a higher real wage to sustain effort) intersects horizontal PS w = λ(1 − σ); note unemployment still exists at equilibrium."
           ],
           "w": 59
         }
@@ -5285,7 +5267,7 @@
       [
         3,
         "C",
-        "1",
+        "6",
         null,
         [
           7
@@ -5295,14 +5277,14 @@
         ],
         2,
         {
-          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "h": "6.2 The Macroeconomic WS–PS Model",
           "t": [
-            "capitalism",
-            "institutions",
-            "specialization"
+            "WS-PS model",
+            "price-setting curve",
+            "wage-setting curve"
           ],
           "hi": [
-            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+            "Locate supply-side equilibrium at the intersection of the WS and PS curves; verify that horizontal distance from equilibrium employment to the vertical labour-force line represents involuntary unemployment even in equilibrium."
           ],
           "w": 76
         }
@@ -5347,14 +5329,14 @@
         ],
         2,
         {
-          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "h": "6.3 Comparative Statics: Shifts in the WS and PS Curves",
           "t": [
-            "unemployment rate",
-            "labour force",
-            "real wage"
+            "WS-PS shifts",
+            "markup",
+            "labour productivity"
           ],
           "hi": [
-            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+            "In the WS–PS model, equilibrium real wage w* = λ(1 − σ) only increases when the PS curve shifts UP — namely through higher labour productivity (λ ↑) or stronger product-market competition reducing firms’ profit markup (σ ↓)."
           ],
           "w": 220
         }

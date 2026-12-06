@@ -63,6 +63,7 @@ function examPortalUrlForSchool(school) {
     NTNU: 'https://ntnu.inspera.no/',
     UiB: 'https://uib.inspera.no/',
     NHH: 'https://nhh.inspera.no/',
+    OsloMet: 'https://inspera.oslomet.no/',
     UiS: 'https://uis.inspera.no/',
     UiT: 'https://uit.inspera.no/',
     NMBU: 'https://nmbu.inspera.no/',

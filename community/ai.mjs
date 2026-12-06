@@ -418,7 +418,7 @@ export function buildSystemInstruction(
 
   const parts = [...formatting, disciplineBlock, modeRule];
   if (contextBlock) {
-    parts.push(`\nACTIVE STUDY CONTEXT (the student's current problem on screen right now):\n${contextBlock}`);
+    parts.push(`\nACTIVE STUDY CONTEXT: (the student's current problem on screen right now)\n${contextBlock}`);
   }
   if (hasStudentWorkImage) {
     parts.push('\nNote: At least one attached image is the student\'s OWN handwritten tablet/paper working (Goodnotes/StarNote/photo). Inspect their exact steps line by line, praise what is correct, and pinpoint the first algebraic, accounting, or legal reasoning slip clearly. At the very end of your reply, wrap a concise plain-text transcription of ONLY what the student visibly wrote (key steps + final answer, max 8 short lines, never inserting your own corrections) inside <draft_fill>...</draft_fill>.');
@@ -668,10 +668,19 @@ async function openGeminiStream(apiKey, systemInstruction, contextBlock, history
   throw new Error(lastError);
 }
 
-async function callCloudflareAi(aiBinding, systemInstruction, contextBlock, history, userPrompt, opts = {}) {
-  const messages = [{ role: 'system', content: systemInstruction }];
-  if (contextBlock) {
-    messages.push({ role: 'system', content: `STUDY CONTEXT:\n${contextBlock}` });
+export async function callCloudflareAi(aiBinding, systemInstruction, contextBlock, history, userPrompt, opts = {}) {
+  const sysText = String(systemInstruction || '');
+  const trimmedCtx = typeof contextBlock === 'string' ? contextBlock.trim() : '';
+  const messages = [{ role: 'system', content: sysText }];
+  const alreadyHasContext = Boolean(
+    trimmedCtx && (
+      sysText.includes(trimmedCtx)
+      || sysText.includes('ACTIVE STUDY CONTEXT:')
+      || sysText.includes('ACTIVE STUDY CONTEXT (')
+    )
+  );
+  if (trimmedCtx && !alreadyHasContext) {
+    messages.push({ role: 'system', content: `STUDY CONTEXT:\n${trimmedCtx}` });
   }
   for (const turn of history) {
     messages.push({

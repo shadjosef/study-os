@@ -885,6 +885,15 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     return [...out];
   }
 
+  function normalizeHeadingForMatch(raw) {
+    return String(raw || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^#+\s*/, '')
+      .replace(/`/g, '')
+      .replace(/\s+/g, ' ');
+  }
+
   function findRelevantReferenceHeadings(question, courseMeta, toc = [], bank = null) {
     const empty = {
       primaryHeading: '',
@@ -921,13 +930,19 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     // 1. Resolve Primary heading (prefer specific H3 over whole H2 when prompt matches an H3 inside that chapter)
     let primary = null;
     if (qHeading) {
-      const qNorm = qHeading.toLowerCase();
-      primary = toc.find((h) => h.title.toLowerCase() === qNorm)
-        || toc.find((h) => h.title.toLowerCase().includes(qNorm) || (h.title.length >= 8 && qNorm.includes(h.title.toLowerCase())));
+      const qNorm = normalizeHeadingForMatch(qHeading);
+      primary = toc.find((h) => normalizeHeadingForMatch(h.title) === qNorm)
+        || toc.find((h) => {
+          const hNorm = normalizeHeadingForMatch(h.title);
+          return hNorm.includes(qNorm) || (hNorm.length >= 8 && qNorm.includes(hNorm));
+        });
     }
     if (!primary && topicObj?.obsidianHeading) {
-      const tNorm = String(topicObj.obsidianHeading).toLowerCase();
-      primary = toc.find((h) => h.title.toLowerCase() === tNorm || h.title.toLowerCase().includes(tNorm));
+      const tNorm = normalizeHeadingForMatch(topicObj.obsidianHeading);
+      primary = toc.find((h) => {
+        const hNorm = normalizeHeadingForMatch(h.title);
+        return hNorm === tNorm || hNorm.includes(tNorm);
+      });
     }
     if (!primary && topicNum) {
       const topicRe = new RegExp(`(^|\\b)(topic|ch\\.?|chapter|lesson|module|section)\\s*0?${topicNum}\\b|^${topicNum}\\.\\s`, 'i');
@@ -1119,8 +1134,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     if (!items.length) return '<p class="muted" style="font-size:12px;padding:6px">No headings in this note.</p>';
 
     const q = String(filter || '').trim().toLowerCase();
-    const activeNorm = String(activeHeading || '').trim().toLowerCase();
-    const primaryNorm = String(primaryHeading || '').trim().toLowerCase();
+    const activeNorm = normalizeHeadingForMatch(activeHeading);
+    const primaryNorm = normalizeHeadingForMatch(primaryHeading);
 
     // Build H2 -> H3 -> H4 nested tree
     const chapters = [];
@@ -1157,14 +1172,14 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
 
     const nodeHasHighlight = (node) => {
       const t = node.title;
-      const tLow = t.toLowerCase();
+      const tLow = normalizeHeadingForMatch(t);
       if (tLow === activeNorm || tLow === primaryNorm || relatedHeadings.has(t)) return true;
       return (node.children || []).some(nodeHasHighlight);
     };
 
     const renderNode = (node, depth) => {
       if (!matchesFilter(node)) return '';
-      const tLow = node.title.toLowerCase();
+      const tLow = normalizeHeadingForMatch(node.title);
       const isActive = Boolean(activeNorm && tLow === activeNorm);
       const isPrimary = Boolean(primaryNorm && tLow === primaryNorm);
       const isRelated = !isPrimary && relatedHeadings.has(node.title);
@@ -1383,6 +1398,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
   function renderNoteProgressive(containerEl, markdown, {
     scrollRoot = null,
     initialHeading = '',
+    restoreScrollTop = 0,
     onLinkJump = null,
     onActiveHeading = null,
   } = {}) {
@@ -1440,19 +1456,19 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     };
 
     const findChunkIndexForHeading = (headingStr) => {
-      const qNorm = String(headingStr || '').trim().toLowerCase();
+      const qNorm = normalizeHeadingForMatch(headingStr);
       if (!qNorm) return -1;
-      const qClean = cleanOutlineTitle(qNorm).toLowerCase();
+      const qClean = normalizeHeadingForMatch(cleanOutlineTitle(qNorm));
       // 1. Check chapter H2 titles first
       let idx = chunks.findIndex((c) => {
-        const t = c.title.toLowerCase();
-        const tc = cleanOutlineTitle(t).toLowerCase();
+        const t = normalizeHeadingForMatch(c.title);
+        const tc = normalizeHeadingForMatch(cleanOutlineTitle(t));
         return t === qNorm || tc === qClean || t.includes(qNorm) || (qClean.length >= 6 && tc.includes(qClean));
       });
       if (idx >= 0) return idx;
       // 2. Check subheadings inside each chunk's raw markdown
       idx = chunks.findIndex((c) => {
-        const low = c.markdown.toLowerCase();
+        const low = c.markdown.toLowerCase().replace(/`/g, '');
         return low.includes(qNorm) || (qClean.length >= 6 && low.includes(qClean));
       });
       return idx;
@@ -1476,14 +1492,14 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         for (let i = 0; i < chunks.length; i++) hydrateIdx(i);
       }
       const qSlug = headingSlug(qStr);
-      const qNorm = qStr.toLowerCase();
-      const qClean = cleanOutlineTitle(qNorm).toLowerCase();
+      const qNorm = normalizeHeadingForMatch(qStr);
+      const qClean = normalizeHeadingForMatch(cleanOutlineTitle(qNorm));
       const scope = cIdx >= 0 ? sections[cIdx] : containerEl;
       let target = scope.querySelector(`#ref-h-${CSS.escape(qSlug)}`);
       if (!target) {
         const hs = [...scope.querySelectorAll('h1, h2, h3, h4')];
         target = hs.find((h) => {
-          const t = (h.dataset.headingTitle || h.textContent || '').trim().toLowerCase();
+          const t = normalizeHeadingForMatch(h.dataset.headingTitle || h.textContent || '');
           return t === qNorm || t === qClean || t.includes(qNorm) || (qClean.length >= 6 && t.includes(qClean));
         }) || scope;
       }
@@ -1504,15 +1520,32 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       }
     };
 
+    const savedScrollTarget = Number(restoreScrollTop) > 0 ? Number(restoreScrollTop) : 0;
+    const applySavedScroll = () => {
+      if (aborted || !scrollRoot || !savedScrollTarget) return;
+      scrollRoot.scrollTop = savedScrollTarget;
+      requestAnimationFrame(() => {
+        if (!aborted && scrollRoot.isConnected) scrollRoot.scrollTop = savedScrollTarget;
+      });
+    };
+
     if (!isLarge) {
       for (let i = 0; i < chunks.length; i++) hydrateIdx(i);
       if (initialHeading) jumpToHeading(initialHeading, false);
+      else if (savedScrollTarget > 0) applySavedScroll();
     } else {
-      // Frame 0: render intro + chapter 1 (and target chapter if deep-linked)
+      // Frame 0: render intro + chapter 1 (and hydrate up to savedScrollTarget if restoring scroll!)
       hydrateIdx(0);
       if (chunks.length > 1) hydrateIdx(1);
       if (initialHeading) {
         jumpToHeading(initialHeading, false);
+      } else if (savedScrollTarget > 0 && scrollRoot) {
+        const neededH = savedScrollTarget + (scrollRoot.clientHeight || 800) + 420;
+        for (let i = 2; i < chunks.length; i++) {
+          if (scrollRoot.scrollHeight >= neededH) break;
+          hydrateIdx(i);
+        }
+        applySavedScroll();
       }
 
       // Lazy hydrate approaching chapters via IntersectionObserver
@@ -1664,8 +1697,12 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     if (jumpStrip) {
       if (hasNeeded && drawerMode === 'needed' && !drawerTocOpen) {
         const shownHeadings = drawerShowBg ? [...rel.coreHeadings, ...rel.backgroundHeadings] : rel.coreHeadings;
+        const primaryNorm = normalizeHeadingForMatch(rel.primaryHeading);
         const chipsHtml = shownHeadings
-          .map((h, idx) => `<button type="button" class="ref-jump-chip${rel.backgroundSet.has(h) ? ' is-bg' : ''}" data-drawer-jump-idx="${idx}" title="${esc(cleanOutlineTitle(h))}">${esc(shortSectionChipLabel(h))}</button>`)
+          .map((h, idx) => {
+            const isPrimary = Boolean(primaryNorm && normalizeHeadingForMatch(h) === primaryNorm);
+            return `<button type="button" class="ref-jump-chip${isPrimary ? ' is-primary' : ''}${rel.backgroundSet.has(h) ? ' is-bg' : ''}" data-drawer-jump-idx="${idx}" title="${esc(cleanOutlineTitle(h))}">${esc(shortSectionChipLabel(h))}</button>`;
+          })
           .join('');
         const bgToggle = rel.backgroundHeadings.length
           ? `<button type="button" class="ref-jump-chip is-bg-toggle${drawerShowBg ? ' active' : ''}" data-drawer-toggle-bg title="Toggle assumed background sections">${drawerShowBg ? 'Hide assumed' : `+${rel.backgroundHeadings.length} assumed`}</button>`
@@ -1680,6 +1717,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         });
         jumpStrip.querySelector('[data-drawer-toggle-bg]')?.addEventListener('click', () => {
           drawerShowBg = !drawerShowBg;
+          lastDrawerScrollState = null;
           loadDrawerSection(currentNoteFile, '', { forceNeeded: true });
         });
       } else if (!drawerTocOpen && drawerSelectedHeading && hasNeeded) {
@@ -1711,6 +1749,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         ev.stopPropagation();
         const heading = btn.dataset.outlineHeading || '';
         drawerMode = 'section';
+        lastDrawerScrollState = null;
         setDrawerTocOpen(false);
         loadDrawerSection(currentNoteFile, heading, { forceSection: true });
       });
@@ -1789,6 +1828,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     if (neededBtn) {
       neededBtn.onclick = () => {
         drawerMode = 'needed';
+        lastDrawerScrollState = null;
         setDrawerTocOpen(false);
         loadDrawerSection(currentNoteFile, '', { forceNeeded: true });
       };
@@ -1840,12 +1880,17 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       await loadDrawerSection(
         currentNoteFile,
         canRestoreScroll && drawerMode === 'section' ? (lastDrawerScrollState.selectedHeading || '') : targetHeading,
-        { restoreScrollTop: restoreTop, forceSection: canRestoreScroll && drawerMode === 'section' }
+        {
+          restoreScrollTop: restoreTop,
+          hasSavedScroll: canRestoreScroll && Boolean(lastDrawerScrollState?.hasSavedScroll),
+          forceSection: canRestoreScroll && drawerMode === 'section',
+        }
       );
     }
 
     noteSel.onchange = () => {
       currentNoteFile = noteSel.value;
+      lastDrawerScrollState = null;
       setDrawerTocOpen(false);
       loadDrawerSection(currentNoteFile, '', { forceNeeded: Boolean(drawerContext.question) });
     };
@@ -1863,18 +1908,33 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     );
   }
 
-  function renderContinuousNeededSectionsHtml(sections = [], { backgroundHeadings = [], showBg = false, isDrawer = false } = {}) {
+  function scrollContainerToPrimaryRef(scrollEl) {
+    if (!scrollEl) return false;
+    const primaryEl = scrollEl.querySelector('[data-ref-primary="1"]');
+    if (!primaryEl) return false;
+    const delta = primaryEl.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top;
+    const nextTop = Math.max(0, Math.round(scrollEl.scrollTop + delta - 6));
+    scrollEl.scrollTop = nextTop;
+    return true;
+  }
+
+  function renderContinuousNeededSectionsHtml(sections = [], { backgroundHeadings = [], showBg = false, isDrawer = false, primaryHeading = '' } = {}) {
     const attrExpand = isDrawer ? 'data-drawer-expand-heading' : 'data-inline-expand-heading';
     const attrShowBg = isDrawer ? 'data-drawer-show-bg' : 'data-inline-show-bg';
     const attrBrowse = isDrawer ? 'data-drawer-open-toc' : 'data-inline-open-toc';
+    const primaryNorm = normalizeHeadingForMatch(primaryHeading);
     const blocks = sections.map((sec, idx) => {
       const chBtn = sec.chapterHeading && sec.chapterHeading !== sec.heading
         ? `<button type="button" class="ref-stream-expand-btn" ${attrExpand}="${esc(sec.chapterHeading)}" title="Expand full chapter: ${esc(cleanOutlineTitle(sec.chapterHeading))}">Expand Ch. ↗</button>`
         : '';
       const isBg = sec.isBackground;
-      return `<section class="ref-stream-section${isBg ? ' is-bg-section' : ''}" data-ref-stream-idx="${idx}">
+      const isPrimary = Boolean(!isBg && primaryNorm && (
+        normalizeHeadingForMatch(sec.heading || '') === primaryNorm
+        || normalizeHeadingForMatch(sec.title || '') === primaryNorm
+      ));
+      return `<section class="ref-stream-section${isBg ? ' is-bg-section' : ''}${isPrimary ? ' is-primary-section' : ''}" data-ref-stream-idx="${idx}"${isPrimary ? ' data-ref-primary="1"' : ''}>
         <div class="ref-stream-divider">
-          <span class="ref-stream-badge${isBg ? ' is-bg' : ''}">${isBg ? 'Assumed' : 'Needed'}</span>
+          <span class="ref-stream-badge${isBg ? ' is-bg' : ''}${isPrimary ? ' is-primary' : ''}">${isBg ? 'Assumed' : isPrimary ? 'Primary' : 'Needed'}</span>
           <span class="ref-stream-label">${esc(cleanOutlineTitle(sec.title || sec.heading))}</span>
           ${chBtn}
         </div>
@@ -1936,22 +1996,29 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
             backgroundHeadings: rel.backgroundHeadings,
             showBg: drawerShowBg,
             isDrawer: true,
+            primaryHeading: rel.primaryHeading,
           });
           bodyEl.querySelectorAll('[data-drawer-expand-heading]').forEach((btn) => {
             btn.onclick = () => {
               drawerMode = 'section';
+              lastDrawerScrollState = null;
               loadDrawerSection(currentNoteFile, btn.dataset.drawerExpandHeading, { forceSection: true });
             };
           });
           bodyEl.querySelector('[data-drawer-show-bg]')?.addEventListener('click', () => {
             drawerShowBg = true;
+            lastDrawerScrollState = null;
             loadDrawerSection(currentNoteFile, '', { forceNeeded: true });
           });
           bodyEl.querySelector('[data-drawer-open-toc]')?.addEventListener('click', () => setDrawerTocOpen(true));
-          const targetScroll = Number(opts.restoreScrollTop) > 0 ? Number(opts.restoreScrollTop) : 0;
-          bodyEl.scrollTop = targetScroll;
-          if (targetScroll > 0) {
-            requestAnimationFrame(() => { bodyEl.scrollTop = targetScroll; });
+          if (opts.hasSavedScroll) {
+            const targetScroll = Math.max(0, Number(opts.restoreScrollTop) || 0);
+            bodyEl.scrollTop = targetScroll;
+            requestAnimationFrame(() => { if (bodyEl.isConnected) bodyEl.scrollTop = targetScroll; });
+          } else {
+            bodyEl.scrollTop = 0;
+            scrollContainerToPrimaryRef(bodyEl);
+            requestAnimationFrame(() => { if (bodyEl.isConnected) scrollContainerToPrimaryRef(bodyEl); });
           }
           return;
         }
@@ -1961,10 +2028,13 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       drawerSelectedHeading = data.selectedHeading || heading || '';
       renderDrawerOutline();
 
+      const targetScroll = opts.hasSavedScroll ? Math.max(0, Number(opts.restoreScrollTop) || 0) : 0;
       renderNoteProgressive(bodyEl, data.markdown || '', {
         scrollRoot: bodyEl,
         initialHeading: '',
+        restoreScrollTop: targetScroll,
         onLinkJump: (jumpFile, jumpHeading) => {
+          lastDrawerScrollState = null;
           const sameNote = !jumpFile || jumpFile.toLowerCase().includes(currentNoteFile.replace(/\.md$/i, '').toLowerCase());
           if (sameNote && jumpHeading) {
             loadDrawerSection(currentNoteFile, jumpHeading, { forceSection: true });
@@ -1974,10 +2044,9 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
           }
         },
       });
-      const targetScroll = Number(opts.restoreScrollTop) > 0 ? Number(opts.restoreScrollTop) : 0;
       bodyEl.scrollTop = targetScroll;
       if (targetScroll > 0) {
-        requestAnimationFrame(() => { bodyEl.scrollTop = targetScroll; });
+        requestAnimationFrame(() => { if (bodyEl.isConnected) bodyEl.scrollTop = targetScroll; });
       }
     } catch (err) {
       bodyEl.innerHTML = `<p class="muted">Reference section unavailable: use "Open in Obsidian" above if running locally.</p>`;
@@ -1996,6 +2065,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         selectedHeading: drawerSelectedHeading,
         showBg: drawerShowBg,
         scrollTop: bodyEl.scrollTop || 0,
+        hasSavedScroll: true,
         rendered: bodyEl.children.length > 0 && !bodyEl.textContent?.includes('Loading course note'),
       };
     }
@@ -2132,6 +2202,12 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     }
     applyLightboxTransform(true);
     box.hidden = false;
+    if (typeof box.showPopover === 'function') {
+      try {
+        if (box.matches(':popover-open')) box.hidePopover();
+        box.showPopover();
+      } catch { /* fallback to fixed z-index positioning if popover unsupported */ }
+    }
     window.StudyWebTelemetry?.track?.('feature_use', opts?.isPdf ? 'lightbox_pdf' : 'lightbox_img');
     if (opts?.upgradePromise && typeof opts.upgradePromise.then === 'function') {
       opts.upgradePromise.then((hiResSrc) => {
@@ -2144,7 +2220,14 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
 
   function closeLightbox() {
     const box = document.getElementById('img-lightbox');
-    if (box) box.hidden = true;
+    if (box) {
+      if (typeof box.hidePopover === 'function') {
+        try {
+          if (box.matches(':popover-open')) box.hidePopover();
+        } catch { /* ignore */ }
+      }
+      box.hidden = true;
+    }
     lightboxState.zoom = 1;
     lightboxState.tx = 0;
     lightboxState.ty = 0;
@@ -4118,6 +4201,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
   }
 
   function closeSettings() {
+    window.StudyApp?.cancelShortcutCapture?.();
     const dialog = document.getElementById('settings-dialog');
     if (dialog?.open) dialog.close();
   }
@@ -4189,6 +4273,14 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     const lbStage = document.getElementById('img-lightbox-stage');
     const lbImg = document.getElementById('img-lightbox-target');
     document.getElementById('img-lightbox-close')?.addEventListener('click', closeLightbox);
+    // Capture-phase Escape ensures Top-Layer lightbox closes first without dismissing an underlying <dialog> or popover
+    window.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && lbBox && !lbBox.hidden) {
+        closeLightbox();
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      }
+    }, true);
     document.getElementById('img-lightbox-zoom-reset')?.addEventListener('click', (ev) => {
       ev.stopPropagation();
       setLightboxZoom(1);
@@ -4311,6 +4403,9 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     });
     document.getElementById('settings-close-btn')?.addEventListener('click', closeSettings);
     const settingsDialog = document.getElementById('settings-dialog');
+    settingsDialog?.addEventListener('close', () => {
+      window.StudyApp?.cancelShortcutCapture?.();
+    });
     // Universal click-outside backdrop dismissal for all non-lockout <dialog> modals
     // Verifies BOTH pointerdown and click occurred outside the dialog box so text-selection drags never dismiss.
     let backdropDownDialog = null;
@@ -5014,6 +5109,18 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         if (isReferenceDrawerOpen()) {
           closeReferenceDrawer();
           e.preventDefault();
+          return;
+        }
+        if (
+          document.body.classList.contains('in-runner')
+          && document.body.classList.contains('runner-split-ref')
+          && !document.querySelector('dialog[open]')
+          && !document.querySelector('[popover]:popover-open:not(#toast)')
+          && !document.getElementById('draft-media-menu')?.open
+          && document.getElementById('checkin-modal')?.hidden !== false
+        ) {
+          window.StudyRunner?.closeDockedReference?.();
+          e.preventDefault();
         }
         return;
       }
@@ -5141,6 +5248,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     syncReferenceDrawerForQuestion,
     openLightbox,
     closeLightbox,
+    scrollContainerToPrimaryRef,
+    normalizeHeadingForMatch,
     bindGlobalChrome,
     workClock,
     devMode,

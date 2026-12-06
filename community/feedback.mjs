@@ -3,8 +3,8 @@
 const ALLOWED_CATEGORIES = new Set(['idea', 'bug', 'course', 'prompt', 'other']);
 const ID_RE = /^[0-9a-f-]{36}$/;
 const SCREENSHOT_RE = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]{16,420000}$/;
-const MAX_FEEDBACK_SHOTS = 4;
-const MAX_FEEDBACK_SHOTS_TOTAL_CHARS = 860_000;
+export const MAX_FEEDBACK_SHOTS = 4;
+export const MAX_FEEDBACK_SHOTS_TOTAL_CHARS = 860_000;
 
 function parseStoredScreenshots(raw) {
   const txt = String(raw || '').trim();
@@ -107,9 +107,13 @@ export async function handleFeedback({ request, path, db, me, isAdmin, now, data
     const pageContext = cleanText(data?.page, 160);
     const rawShots = [];
     if (Array.isArray(data?.screenshots)) {
-      for (const s of data.screenshots.slice(0, MAX_FEEDBACK_SHOTS)) {
-        if (typeof s === 'string' && s.trim()) rawShots.push(s.trim());
+      const cleanedShots = data.screenshots
+        .filter((s) => typeof s === 'string' && s.trim())
+        .map((s) => s.trim());
+      if (cleanedShots.length > MAX_FEEDBACK_SHOTS) {
+        return reply({ error: `Attach up to ${MAX_FEEDBACK_SHOTS} screenshots per report.` }, 400);
       }
+      rawShots.push(...cleanedShots);
     }
     if (!rawShots.length && typeof data?.screenshot === 'string' && data.screenshot.trim()) {
       rawShots.push(data.screenshot.trim());
@@ -121,7 +125,7 @@ export async function handleFeedback({ request, path, db, me, isAdmin, now, data
         return reply({ error: 'Each screenshot must be a PNG, JPEG, or WebP image under 300 KB.' }, 400);
       }
       if (totalShotChars + s.length > MAX_FEEDBACK_SHOTS_TOTAL_CHARS) {
-        return reply({ error: 'Combined screenshots are too large (max ~650 KB total across up to 4 images).' }, 400);
+        return reply({ error: 'Combined screenshots exceed the ~650 KB total cap across up to 4 images.' }, 400);
       }
       totalShotChars += s.length;
       validShots.push(s);

@@ -2305,6 +2305,15 @@ window.StudyApp = (() => {
       .replace(/^-|-$/g, '');
   }
 
+  function normalizeRefHeading(raw) {
+    return String(raw || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^#+\s*/, '')
+      .replace(/`/g, '')
+      .replace(/\s+/g, ' ');
+  }
+
   async function fetchReferenceSection(relFile, heading = '') {
     if (!isStaticWeb) {
       return apiGet(`/api/obsidian/section?file=${encodeURIComponent(relFile)}&heading=${encodeURIComponent(heading || '')}`);
@@ -2324,10 +2333,10 @@ window.StudyApp = (() => {
       return { available: true, markdown: doc.markdown, toc: doc.toc || [], selectedHeading: '', obsidianUri: '' };
     }
     const lines = doc.markdown.split('\n');
-    const qNorm = heading.trim().toLowerCase().replace(/^#+\s*/, '');
+    const qNorm = normalizeRefHeading(heading);
     const toc = doc.toc || [];
-    const match = toc.find((h) => h.title.toLowerCase() === qNorm) || toc.find((h) => {
-      const hNorm = h.title.toLowerCase();
+    const match = toc.find((h) => normalizeRefHeading(h.title) === qNorm) || toc.find((h) => {
+      const hNorm = normalizeRefHeading(h.title);
       return hNorm.includes(qNorm) || (hNorm.length >= 10 && qNorm.includes(hNorm));
     });
     if (!match) {
@@ -2416,9 +2425,9 @@ window.StudyApp = (() => {
     const matchedEntries = [];
     const seenLines = new Set();
     for (const rawH of cleanList) {
-      const qNorm = rawH.toLowerCase().replace(/^#+\s*/, '');
-      const match = toc.find((h) => h.title.toLowerCase() === qNorm) || toc.find((h) => {
-        const hNorm = h.title.toLowerCase();
+      const qNorm = normalizeRefHeading(rawH);
+      const match = toc.find((h) => normalizeRefHeading(h.title) === qNorm) || toc.find((h) => {
+        const hNorm = normalizeRefHeading(h.title);
         return hNorm.includes(qNorm) || (hNorm.length >= 10 && qNorm.includes(hNorm));
       });
       if (!match || seenLines.has(match.line)) continue;
@@ -2819,14 +2828,23 @@ window.StudyApp = (() => {
             toast('Shortcut disabled.');
             return;
           }
+          const RESERVED_SHORTCUT_KEYS = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'm']);
           const k = String(keyEv.key || '').trim().toLowerCase();
           if (k.length === 1 && /^[a-z0-9]$/.test(k)) {
+            if (RESERVED_SHORTCUT_KEYS.has(k)) {
+              toast(
+                k === 'm'
+                  ? 'M is reserved for Sound Masker — press another key (or Esc to cancel).'
+                  : `${k.toUpperCase()} is reserved for MCQ answer choices (1–9, A–E) — press another key (or Esc to cancel).`
+              );
+              return;
+            }
             cancelShortcutCapture();
             window.StudyRunner?.setShortcutKey?.(actionId, k);
             renderSettingsShortcuts();
             toast(`Bound to ${k.toUpperCase()}`);
           } else {
-            toast('Press a single letter (A–Z) or number (0–9), Backspace to clear, or Esc to cancel.');
+            toast('Press a single letter (F–Z, except M) or 0, Backspace to clear, or Esc to cancel.');
           }
         };
         activeShortcutCapture = { actionId, onKey };
@@ -9075,7 +9093,9 @@ window.StudyApp = (() => {
     const isPartialPast = !isSynthetic && !isOfficialSample && cid === 'econ-2522' && !col.translatedPractice && qCount > 0 && qCount < 12;
     const isParallelCopy = Boolean(col.duplicateOf);
     const isFreshTranslated = Boolean(col.translatedPractice) && !isParallelCopy;
-    const customPriority = Number(col.priorityRank || 0);
+    const cachedCol = (bankCache[cid]?.collections || []).find((x) => x && x.id === id);
+    const customPriority = Number(col.priorityRank || cachedCol?.priorityRank || 0);
+    const priorityRank = Number.isFinite(customPriority) && customPriority > 0 ? customPriority : null;
 
     if (!isSynthetic && !isOfficialSample) {
       let badgeText = isPartialPast ? 'Partial Past Exam' : 'Full Past Exam';
@@ -9108,7 +9128,8 @@ window.StudyApp = (() => {
         qIds,
         isPast: true,
         isFullPast: !isPartialPast && !isParallelCopy,
-        sortScore: (customPriority > 0 ? (300000 - customPriority * 1000) : (baseScore + examSortYearScore(col))),
+        priorityRank,
+        sortScore: (priorityRank ? (300000 - priorityRank * 1000) : (baseScore + examSortYearScore(col))),
       };
     }
 
@@ -9125,17 +9146,19 @@ window.StudyApp = (() => {
         qIds,
         isPast: false,
         isFullPast: false,
-        sortScore: customPriority > 0 ? (150000 - customPriority * 1000) : (50000 + qCount),
+        priorityRank,
+        sortScore: priorityRank ? (300000 - priorityRank * 1000) : (50000 + qCount),
       };
     }
 
     const modelShort = colProv?.llmModel
       ? colProv.llmModel.replace(/\s*\(legacy[^)]*\)/i, '').replace(/Antigravity format/i, 'Antigravity')
       : '';
+    const isBlueprintMock = id === 'wiseflow-mock-nov19-blueprint';
     return {
       group: 'mock',
       tier: 'ai_mock',
-      badgeText: id === 'wiseflow-mock-nov19-blueprint' ? 'Official Blueprint Mock' : (durMin >= 150 ? 'AI Full Mock' : 'AI Rehearsal Mock'),
+      badgeText: isBlueprintMock ? 'Official Blueprint Mock' : (durMin >= 150 ? 'AI Full Mock' : 'AI Rehearsal Mock'),
       badgeClass: 'exam-type-ai',
       tooltip: `Synthetically constructed mock paper${modelShort ? ` (${modelShort})` : ''} matching official BI exam format.`,
       provSummary: colProv || null,
@@ -9144,7 +9167,10 @@ window.StudyApp = (() => {
       qIds,
       isPast: false,
       isFullPast: false,
-      sortScore: customPriority > 0 ? (100000 - customPriority * 1000) : (10000 + durMin * 10 + qCount),
+      priorityRank,
+      sortScore: priorityRank
+        ? (300000 - priorityRank * 1000)
+        : ((isBlueprintMock ? 25000 : 10000) + durMin * 10 + qCount),
     };
   }
 
@@ -9585,8 +9611,16 @@ window.StudyApp = (() => {
           `;
         }
 
-        const cPastPapers = papers.filter((p) => p.meta.group === 'past').sort((a, b) => b.meta.sortScore - a.meta.sortScore);
-        const cMockPapers = papers.filter((p) => p.meta.group !== 'past').sort((a, b) => b.meta.sortScore - a.meta.sortScore);
+        const compareExamPapers = (a, b) => {
+          const ra = Number(a.meta.priorityRank || a.col?.priorityRank || 0);
+          const rb = Number(b.meta.priorityRank || b.col?.priorityRank || 0);
+          if (ra > 0 && rb > 0 && ra !== rb) return ra - rb;
+          if (ra > 0 && !(rb > 0)) return -1;
+          if (rb > 0 && !(ra > 0)) return 1;
+          return b.meta.sortScore - a.meta.sortScore;
+        };
+        const cPastPapers = papers.filter((p) => p.meta.group === 'past').sort(compareExamPapers);
+        const cMockPapers = papers.filter((p) => p.meta.group !== 'past').sort(compareExamPapers);
         const visPast = cPastPapers.filter(matchesFilter);
         const visMocks = cMockPapers.filter(matchesFilter);
 
@@ -19248,6 +19282,7 @@ window.StudyApp = (() => {
     refreshBootstrap,
     refreshArchiveViews,
     syncSettingsRows,
+    cancelShortcutCapture,
     syncCloudProgress,
     queueCloudSync,
     getUserSchoolConfig,

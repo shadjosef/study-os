@@ -2616,8 +2616,15 @@ window.StudyCommunity = (() => {
         fbSec.className = 'panel course-review';
         const feedbackDone = (f) => f.status === 'done' || f.status === 'resolved';
         const openFbCount = fbItems.filter((f) => !feedbackDone(f)).length;
+        const getFbShots = (f) => {
+          const raw = Array.isArray(f?.screenshots) && f.screenshots.length
+            ? f.screenshots
+            : (f?.screenshotData ? [f.screenshotData] : []);
+          return raw.filter((s) => typeof s === 'string' && s.startsWith('data:image/'));
+        };
         const formatAdminFbPrompt = (f) => {
           const m = f.meta && typeof f.meta === 'object' ? f.meta : {};
+          const shots = getFbShots(f);
           const lines = [
             `Student bug/fix report (${f.category || 'bug'}) from ${f.nickname || 'Student'}:`,
             `"${f.message}"`,
@@ -2630,7 +2637,7 @@ window.StudyCommunity = (() => {
             m.mode ? `Mode: ${m.mode}` : '',
             m.viewport ? `Viewport: ${m.viewport}` : '',
             f.pageContext && !m.questionId ? `Page: ${f.pageContext}` : '',
-            f.screenshotData ? 'Screenshot attached in Admin Feedback Inbox.' : '',
+            shots.length ? `${shots.length} screenshot${shots.length === 1 ? '' : 's'} attached in Admin Feedback Inbox.` : '',
           ].filter(Boolean);
           if (ctx.length) lines.push('', ...ctx);
           return lines.join('\n');
@@ -2646,7 +2653,10 @@ window.StudyCommunity = (() => {
                 m?.viewport || '',
               ].filter(Boolean);
               const ctxLine = ctxBits.length ? ctxBits.join(' · ') : (f.pageContext || '');
-              const hasShot = typeof f.screenshotData === 'string' && f.screenshotData.startsWith('data:image/');
+              const shots = getFbShots(f);
+              const shotsHtml = shots.length
+                ? `<div class="admin-fb-shots-row">${shots.map((src, sIdx) => `<button type="button" class="admin-fb-shot-btn" data-fb-shot="${idx}" data-fb-shot-i="${sIdx}" title="Click to view full screenshot${shots.length > 1 ? ` (${sIdx + 1}/${shots.length})` : ''}"><img class="admin-fb-shot" src="${src}" alt="Attached screenshot ${sIdx + 1}"></button>`).join('')}</div>`
+                : '';
               return `<div class="row-between" style="gap:8px;padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start">
                 <div style="flex:1;min-width:0">
                   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:3px">
@@ -2657,7 +2667,7 @@ window.StudyCommunity = (() => {
                   </div>
                   ${ctxLine ? `<div class="admin-fb-meta">${esc(ctxLine)}</div>` : ''}
                   <p style="margin:3px 0 0;font-size:13.5px;white-space:pre-wrap;word-break:break-word">${esc(f.message)}</p>
-                  ${hasShot ? `<button type="button" class="admin-fb-shot-btn" data-fb-shot="${idx}" title="Click to view full screenshot"><img class="admin-fb-shot" src="${f.screenshotData}" alt="Attached screenshot"></button>` : ''}
+                  ${shotsHtml}
                 </div>
                 <div class="row-actions" style="flex-shrink:0;flex-wrap:wrap">
                   <button type="button" class="ghost-btn" data-fb-copy="${idx}" title="Copy structured fix prompt">Copy prompt</button>
@@ -2683,15 +2693,15 @@ window.StudyCommunity = (() => {
         fbSec.querySelectorAll('[data-fb-shot]').forEach((btn) => {
           btn.onclick = () => {
             const item = fbItems[Number(btn.dataset.fbShot)];
-            if (!item?.screenshotData) return;
-            const lb = document.getElementById('img-lightbox');
-            const lbImg = document.getElementById('img-lightbox-target');
-            if (lb && lbImg) {
-              lbImg.src = item.screenshotData;
-              lbImg.alt = `${item.nickname || 'Student'}: ${item.message || 'Attached screenshot'}`;
-              lb.hidden = false;
+            const shots = getFbShots(item);
+            const sIdx = Math.max(0, Number(btn.dataset.fbShotI || 0));
+            const shotSrc = shots[sIdx] || shots[0];
+            if (!shotSrc) return;
+            const caption = `${item.nickname || 'Student'}${shots.length > 1 ? ` (${sIdx + 1}/${shots.length})` : ''}: ${item.message || 'Attached screenshot'}`;
+            if (window.StudyUI?.openLightbox) {
+              window.StudyUI.openLightbox(shotSrc, caption);
             } else {
-              window.open(item.screenshotData, '_blank', 'noopener');
+              window.open(shotSrc, '_blank', 'noopener');
             }
           };
         });
@@ -3316,12 +3326,17 @@ window.StudyCommunity = (() => {
     const cleanShots = Array.isArray(screenshots)
       ? screenshots.filter((s) => typeof s === 'string' && s.trim()).slice(0, 4)
       : (screenshot ? [screenshot] : []);
+    const MAX_COMBINED_SHOT_CHARS = 760_000;
+    const totalShotChars = cleanShots.reduce((sum, s) => sum + s.length, 0);
+    if (totalShotChars > MAX_COMBINED_SHOT_CHARS) {
+      throw new Error('Attached screenshots exceed the combined size limit — remove one or use smaller crops.');
+    }
     return request('/feedback', {
       category,
       message: String(message || '').trim(),
       page: String(page || '').trim(),
       ...(meta && typeof meta === 'object' ? { meta } : {}),
-      ...(cleanShots.length > 1 ? { screenshots: cleanShots, screenshot: cleanShots[0] } : cleanShots.length === 1 ? { screenshot: cleanShots[0] } : {}),
+      ...(cleanShots.length > 1 ? { screenshots: cleanShots } : cleanShots.length === 1 ? { screenshot: cleanShots[0] } : {}),
     });
   }
 

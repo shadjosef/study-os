@@ -1295,6 +1295,33 @@ window.StudyRunner = (() => {
     return k ? String(k).toUpperCase() : 'Off';
   }
 
+  function shortcutParen(k) {
+    return k ? ` (${String(k).toUpperCase()})` : '';
+  }
+
+  function shortcutHelpSpan(k) {
+    return k ? `<span data-study-help> (${esc(String(k).toUpperCase())})</span>` : '';
+  }
+
+  function saveInlineRefScroll(qObj, stObj) {
+    if (!activeRun || !qObj || !stObj?.inlineRefData?.available) return;
+    const refEl = document.querySelector('.runner-pane-ref-scroll');
+    if (!refEl || refEl.hidden) return;
+    const renderedSig = refEl.dataset.refRenderedSig || '';
+    if (!renderedSig || renderedSig !== (stObj.inlineRefCacheSig || '')) return;
+    activeRun.refScrollByQid = activeRun.refScrollByQid || {};
+    activeRun.refScrollByQid[qObj.id] = {
+      top: refEl.scrollTop || 0,
+      sig: renderedSig,
+    };
+  }
+
+  function resetInlineRefScroll(qid) {
+    if (activeRun?.refScrollByQid && qid) {
+      delete activeRun.refScrollByQid[qid];
+    }
+  }
+
   function computeSoftWordTarget(q) {
     if (!q || q.kind === 'mcq') return null;
     let baseWords = Number(q.solutionWordCount || 0);
@@ -2352,7 +2379,8 @@ window.StudyRunner = (() => {
     if (Array.isArray(q.sourceRefs)) {
       for (const ref of q.sourceRefs) {
         if (!ref) continue;
-        const isSolution = isSolutionSource(ref);
+        const isPromptOrContextRole = ref.role === 'prompt' || ref.role === 'context';
+        const isSolution = ref.role === 'solution' || (!isPromptOrContextRole && isSolutionSource(ref));
         if ((isBlindUnfinished || !includeSolutionPdfs) && isSolution) continue;
         const page = Math.max(1, Number(ref.page) || 1);
         const local = window.StudyLocalSources?.match(q.courseId, ref);
@@ -2523,14 +2551,15 @@ window.StudyRunner = (() => {
     const seen = new Set();
     for (const ref of refs) {
       if (!ref) continue;
-      const isSolution = isSolutionSource(ref);
+      const isPromptOrContextRole = ref.role === 'prompt' || ref.role === 'context';
+      const isSolution = ref.role === 'solution' || (!isPromptOrContextRole && isSolutionSource(ref));
       if (isSolution && (isBlindUnfinished || !includeSolutionPdfs)) continue;
       if (unlockedIds.has(`${ref.sourceId}:${ref.page || 1}`)) continue;
       if (window.StudyLocalSources?.match(q.courseId, ref)) continue;
       const dedupeKey = `${ref.sourceId}:${ref.page || 1}:${ref.role || ''}`;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
-      out.push(isSolution ? { ...ref, role: 'solution', isSolution: true } : ref);
+      out.push(isSolution ? { ...ref, role: 'solution', isSolution: true } : { ...ref, isSolution: false });
     }
     return out;
   }
@@ -2613,7 +2642,7 @@ window.StudyRunner = (() => {
           : isSynced && !hasCanvasFileId
           ? 'This exam PDF is not stored under a direct Canvas file ID — drop your copy here, open Canvas Files, or unlock with an access code.'
           : isSynced
-          ? 'Open directly on BI Canvas, drop your downloaded PDF here, or reload Study-OS Sync v1.7.2 in Chrome for auto-inline loading.'
+          ? 'Open directly on BI Canvas, drop your downloaded PDF here, or reload Study-OS Sync v1.8.0 in Chrome for auto-inline loading.'
           : 'Course PDFs &amp; slides stay copyright-safe. Unlock with your class access code, sync Canvas, or drop your own PDF copy.';
         return `<div class="source-gate-card source-gate-compact source-gate-canvas" data-local-dropzone data-course-id="${esc(q.courseId)}" data-source-id="${esc(c.sourceId)}" data-source-kind="canvas" data-source-title="${esc(c.title)}" data-source-page="${esc(c.page || 1)}">
           <div class="source-gate-copy">
@@ -2770,10 +2799,15 @@ window.StudyRunner = (() => {
     const activeNeededCount = rel.coreHeadings.length + (st.inlineRefShowBg ? rel.backgroundHeadings.length : 0);
 
     // Compact quick-jump chips in Needed mode (or active section breadcrumb when expanded past Needed)
+    const normHeading = window.StudyUI.normalizeHeadingForMatch || ((x) => String(x || '').trim().toLowerCase().replace(/^#+\s*/, '').replace(/`/g, '').replace(/\s+/g, ' '));
+    const primaryNorm = normHeading(rel.primaryHeading || '');
     let jumpStripHtml = '';
     if (!tocOpen && inNeededMode && Array.isArray(refData?.sections) && refData.sections.length) {
       const chips = refData.sections
-        .map((sec, idx) => `<button type="button" class="ref-jump-chip${sec.isBackground ? ' is-bg' : ''}" data-inline-stream-jump="${idx}" title="${esc(cleanTitle(sec.title || sec.heading))}">${esc(shortChip(sec.title || sec.heading))}</button>`)
+        .map((sec, idx) => {
+          const isPrimary = Boolean(!sec.isBackground && primaryNorm && (normHeading(sec.heading || '') === primaryNorm || normHeading(sec.title || '') === primaryNorm));
+          return `<button type="button" class="ref-jump-chip${isPrimary ? ' is-primary' : ''}${sec.isBackground ? ' is-bg' : ''}" data-inline-stream-jump="${idx}" title="${esc(cleanTitle(sec.title || sec.heading))}">${esc(shortChip(sec.title || sec.heading))}</button>`;
+        })
         .join('');
       const bgPill = rel.backgroundHeadings.length
         ? `<button type="button" class="ref-jump-chip is-bg-toggle${st.inlineRefShowBg ? ' active' : ''}" id="btn-inline-ref-toggle-bg" title="Toggle assumed background sections">${st.inlineRefShowBg ? 'Hide assumed' : `+${rel.backgroundHeadings.length} assumed`}</button>`
@@ -2827,11 +2861,13 @@ window.StudyRunner = (() => {
         backgroundHeadings: rel.backgroundHeadings,
         showBg: Boolean(st.inlineRefShowBg),
         isDrawer: false,
+        primaryHeading: rel.primaryHeading || '',
       });
     } else {
       bodyInner = renderMarkdownWithMath(refData.markdown || '');
     }
 
+    const scInlineRef = getShortcutConfig();
     return `
       <div class="reader-tabbar runner-ref-header">
         <div class="runner-ref-title-wrap">
@@ -2848,12 +2884,12 @@ window.StudyRunner = (() => {
         </div>
         <div class="reader-tools" style="gap:4px">
           ${refData?.obsidianUri ? `<a class="mini-tool-btn" href="${esc(refData.obsidianUri)}" style="text-decoration:none" title="Open in Obsidian">↗</a>` : ''}
-          <button type="button" class="mini-tool-btn" data-toggle-ref-pane aria-label="Close Reference" title="Close Reference (O)">×</button>
+          <button type="button" class="mini-tool-btn" data-toggle-ref-pane aria-label="Close Reference" title="Close Reference${esc(shortcutParen(scInlineRef.reference))}">×</button>
         </div>
       </div>
       ${jumpStripHtml}
       ${tocOverlayHtml}
-      <div class="runner-pane-ref-scroll"${tocOpen ? ' hidden' : ''}>
+      <div class="runner-pane-ref-scroll"${tocOpen ? ' hidden' : ''}${refData?.available ? ` data-ref-rendered-sig="${esc(st.inlineRefCacheSig || '')}"` : ''}>
         <div class="markdown-body obs-prose">${bodyInner}</div>
       </div>
     `;
@@ -3255,43 +3291,394 @@ window.StudyRunner = (() => {
       .replace(/^Verify\s+key\s+point:\s*(?:Grading\s+guide:\s*)?/i, '')
       .replace(/^Grading\s+guide:\s*/i, '')
       .trim();
-    // Preserve items that already contain explicit KaTeX or inline code
+    // Preserve items that already contain explicit KaTeX or inline code (only prettify prose arrows outside math/code)
     if (/\$|\\\(|\\\[|`/.test(s)) {
-      return s.replace(/\s*=>\s*/g, ' ⇒ ').replace(/\s*->\s*/g, ' → ');
+      return s.replace(/(\$\$[\s\S]*?\$\$|\$[^$\n]+\$|`[^`]+`)|(\s*=>\s*|\s*->\s*)/g, (m, keep, arrow) => {
+        if (keep) return keep;
+        return arrow.includes('=>') ? ' ⇒ ' : ' → ';
+      });
     }
+
+    const MATH_WORDS = new Set([
+      'sqrt', 'sin', 'cos', 'tan', 'log', 'ln', 'exp', 'lim', 'inf', 'infinity',
+      'max', 'min', 'mod', 'abs', 'det',
+      'epsilon', 'alpha', 'beta', 'gamma', 'delta', 'theta', 'lambda', 'sigma', 'mu', 'rho', 'omega', 'pi',
+      'PV', 'FV', 'NPV', 'IRR', 'ARR', 'ROCE', 'ROE', 'ROA', 'EBIT', 'EBITDA', 'WACC', 'EPS',
+      'NI', 'RI', 'FC', 'VC', 'TC', 'MC', 'MR', 'AC', 'AR', 'AP', 'TR', 'ATC', 'AVC', 'AFC',
+      'MPL', 'MPK', 'MRTS', 'MRS', 'MRT', 'MPC', 'MPS', 'GDP', 'CPI', 'WS', 'PS', 'NS',
+      'AD', 'AS', 'IS', 'LM', 'PC', 'CR', 'QR', 'CM', 'BEP', 'MOS',
+    ]);
+    const FN_PREFIX_WORDS = new Set(['sqrt', 'sin', 'cos', 'tan', 'log', 'ln', 'exp', 'lim']);
+    const SHORT_STOP = new Set([
+      'a', 'an', 'as', 'at', 'be', 'by', 'do', 'go', 'he', 'if', 'in', 'is', 'it', 'me', 'my',
+      'no', 'of', 'oh', 'ok', 'on', 'or', 'so', 'to', 'up', 'us', 'we', 'vs', 'kr', 'yr', 'kg',
+      'hr', 'pt', 'ii', 'iv', 'vi', 'ix',
+    ]);
+
+    const stripOuterParens = (txt) => {
+      let t = txt.trim();
+      while (t.startsWith('(') && t.endsWith(')')) {
+        let depth = 0;
+        let wrapsWhole = true;
+        for (let i = 0; i < t.length; i++) {
+          if (t[i] === '(') depth++;
+          else if (t[i] === ')') {
+            depth--;
+            if (depth === 0 && i < t.length - 1) {
+              wrapsWhole = false;
+              break;
+            }
+          }
+        }
+        if (!wrapsWhole || depth !== 0) break;
+        t = t.slice(1, -1).trim();
+      }
+      return t;
+    };
+
+    const convertFractions = (input) => {
+      let str = input;
+      for (let pass = 0; pass < 8; pass++) {
+        let slashIdx = -1;
+        let braceDepth = 0;
+        for (let i = 0; i < str.length; i++) {
+          const ch = str[i];
+          if (ch === '{') braceDepth++;
+          else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
+          else if (ch === '/' && braceDepth === 0) {
+            slashIdx = i;
+            break;
+          }
+        }
+        if (slashIdx < 0) break;
+
+        let numEnd = slashIdx;
+        while (numEnd > 0 && str[numEnd - 1] === ' ') numEnd--;
+        let i = numEnd - 1;
+        let pDepth = 0;
+        let bDepth = 0;
+        while (i >= 0) {
+          const ch = str[i];
+          if (ch === ')') pDepth++;
+          else if (ch === '(') {
+            if (pDepth === 0) break;
+            pDepth--;
+          } else if (ch === '}') bDepth++;
+          else if (ch === '{') {
+            if (bDepth === 0) break;
+            bDepth--;
+          } else if (pDepth === 0 && bDepth === 0) {
+            if ('+=<>,;'.includes(ch) || ch === '-') break;
+            if (ch === ' ') {
+              const leftSub = str.slice(0, i).trimEnd();
+              if (/(?:\\(?:le|ge|neq|approx|Rightarrow|to|pm|in)|[=<>+-])$/.test(leftSub)) break;
+            }
+          }
+          i--;
+        }
+        let numStart = i + 1;
+        while (numStart < numEnd && str[numStart] === ' ') numStart++;
+        const rawNum = str.slice(numStart, numEnd).trim();
+        if (!rawNum) break;
+
+        let denStart = slashIdx + 1;
+        while (denStart < str.length && str[denStart] === ' ') denStart++;
+        let j = denStart;
+        if (str[j] === '-') j++;
+        let dp = 0;
+        let db = 0;
+        let seenAtom = false;
+        while (j < str.length) {
+          const ch = str[j];
+          if (ch === '(') {
+            dp++;
+            seenAtom = true;
+          } else if (ch === ')') {
+            if (dp === 0) break;
+            dp--;
+          } else if (ch === '{') {
+            db++;
+            seenAtom = true;
+          } else if (ch === '}') {
+            if (db === 0) break;
+            db--;
+          } else if (dp === 0 && db === 0) {
+            if ('+=<>,;/'.includes(ch)) break;
+            if (ch === '-' && seenAtom) break;
+            if (ch === ' ') {
+              const beforeSp = str.slice(denStart, j);
+              if (/\\(?:ln|log|sin|cos|tan|exp)$/.test(beforeSp)) {
+                j++;
+                continue;
+              }
+              break;
+            }
+            if (ch === '\\') {
+              if (/^\\(?:le|ge|neq|approx|Rightarrow|to|pm|cdot|times|in)\b/.test(str.slice(j))) break;
+            }
+            seenAtom = true;
+          }
+          j++;
+        }
+        const rawDen = str.slice(denStart, j).trim();
+        if (!rawDen) break;
+
+        let finalNumStart = numStart;
+        let cleanNum = stripOuterParens(rawNum);
+        if (rawDen.startsWith('-') && numStart > 0 && str[numStart - 1] === '-') {
+          const beforeMinus = str.slice(0, numStart - 1).trimEnd();
+          if (!beforeMinus || /[=<>(\\]$/.test(beforeMinus) || /(?:\\(?:le|ge|neq|approx|Rightarrow|to))$/.test(beforeMinus)) {
+            finalNumStart = numStart - 1;
+            cleanNum = `-${cleanNum}`;
+          }
+        }
+        const cleanDen = stripOuterParens(rawDen);
+        str = `${str.slice(0, finalNumStart)}\\frac{${cleanNum}}{${cleanDen}}${str.slice(j)}`;
+      }
+      return str;
+    };
+
     const toTex = (expr) => {
       let e = expr.trim();
       e = e
+        .replace(/−/g, '-')
         .replace(/%/g, '\\%')
         .replace(/\s*=>\s*/g, ' \\Rightarrow ')
         .replace(/\s*->\s*/g, ' \\to ')
         .replace(/\s*<=\s*/g, ' \\le ')
         .replace(/\s*>=\s*/g, ' \\ge ')
-        .replace(/\s*!=\s*/g, ' \\neq ')
-        .replace(/\+\/-/g, '\\pm ')
+        .replace(/\s*≤\s*/g, ' \\le ')
+        .replace(/\s*≥\s*/g, ' \\ge ')
+        .replace(/\s*(?:!=|≠)\s*/g, ' \\neq ')
+        .replace(/\s*≈\s*/g, ' \\approx ')
+        .replace(/\s*×\s*/g, ' \\times ')
+        .replace(/\+\/-|±/g, '\\pm ')
+        .replace(/∞|\binfinity\b/gi, '\\infty')
+        .replace(/\bepsilon\b/g, '\\varepsilon')
+        .replace(/\b(alpha|beta|gamma|delta|theta|lambda|sigma|mu|rho|omega|pi)\b/g, '\\$1')
         .replace(/\bsqrt\(([^()]+)\)/gi, '\\sqrt{$1}')
-        .replace(/\b(ln|log|sin|cos|tan|exp)\s*\(/g, '\\$1(')
-        .replace(/(\d|\))\s*\*\s*(\(|[a-zA-Z])/g, '$1 \\cdot $2')
-        .replace(/([a-zA-Z])\s*\*\s*([a-zA-Z])/g, '$1 \\cdot $2')
-        .replace(/\(([^()]+)\)\s*\/\s*\(([^()]+)\)/g, '\\frac{$1}{$2}')
-        .replace(/\b([a-z])(\d)\b/g, '$1_$2');
-      return `$${e}$`;
+        .replace(/\bsqrt\(([^()]+)\)/gi, '\\sqrt{$1}')
+        .replace(/(?<!\\)\b(ln|log|sin|cos|tan|exp|lim)\s*\(/g, '\\$1(')
+        .replace(/(?<!\\)\b(ln|log|sin|cos|tan|exp)\s+([a-zA-Z0-9\\(])/g, '\\$1 $2')
+        .replace(/\^\(([^()]+)\)/g, '^{$1}')
+        .replace(/\^(?!\{)(-[0-9a-zA-Z.]+|[0-9]+(?:\.[0-9]+)?|[a-zA-Z]{2,})/g, (m, exp) => (exp.length > 1 ? `^{${exp}}` : `^${exp}`))
+        .replace(/_(?!\{)([a-zA-Z0-9]{2,})/g, '_{$1}')
+        .replace(/(?<![\\^_.A-Za-z0-9])([a-zA-Z])(\d)(?![0-9A-Za-z])/g, '$1_$2')
+        .replace(/([0-9)\]'}a-zA-Z])\s*\*\s*([(\\[a-zA-Z0-9])/g, '$1 \\cdot $2')
+        .replace(/([0-9)\]'}a-zA-Z])\s*\*\s*([(\\[a-zA-Z0-9])/g, '$1 \\cdot $2');
+      e = convertFractions(e);
+      return `$${e.replace(/\s{2,}/g, ' ').trim()}$`;
     };
-    const looksPureMath = (txt) => {
-      const t = txt.trim();
-      if (!t) return false;
-      const words = (t.match(/\b[a-zA-Z]{4,}\b/g) || []).filter(
-        (w) => !/^(sqrt|sin|cos|tan|log|exp|lim|inf|max|min|mod|abs|det|and|for)$/i.test(w)
-      );
-      return words.length === 0 && /[=^*/<>]|=>|->/.test(t);
+
+    // Linear-time O(N) token scanner: zero catastrophic backtracking, strict word boundaries
+    const tokenize = (text) => {
+      const tokens = [];
+      const n = text.length;
+      let i = 0;
+
+      const readBalanced = (pos, openCh, closeCh) => {
+        if (text[pos] !== openCh) return pos;
+        let d = 0;
+        let k = pos;
+        while (k < n) {
+          if (text[k] === openCh) d++;
+          else if (text[k] === closeCh) {
+            d--;
+            if (d === 0) return k + 1;
+          }
+          k++;
+        }
+        return pos;
+      };
+
+      const readSubExpPrime = (pos) => {
+        let k = pos;
+        let hasMathMark = false;
+        while (k < n) {
+          if (text[k] === '_') {
+            if (text[k + 1] === '{') {
+              const end = readBalanced(k + 1, '{', '}');
+              if (end > k + 1) { k = end; hasMathMark = true; continue; }
+            } else {
+              const m = text.slice(k + 1).match(/^[A-Za-z0-9]+/);
+              if (m) { k += 1 + m[0].length; hasMathMark = true; continue; }
+            }
+            break;
+          }
+          if (text[k] === '^') {
+            if (text[k + 1] === '{') {
+              const end = readBalanced(k + 1, '{', '}');
+              if (end > k + 1) { k = end; hasMathMark = true; continue; }
+            } else if (text[k + 1] === '(') {
+              const end = readBalanced(k + 1, '(', ')');
+              if (end > k + 1) { k = end; hasMathMark = true; continue; }
+            } else {
+              const m = text.slice(k + 1).match(/^-?[A-Za-z0-9.]+/);
+              if (m) { k += 1 + m[0].length; hasMathMark = true; continue; }
+            }
+            break;
+          }
+          if (text[k] === "'") {
+            let pEnd = k;
+            while (pEnd < n && text[pEnd] === "'") pEnd++;
+            if (pEnd < n && /[A-Za-z]/.test(text[pEnd])) break;
+            k = pEnd;
+            hasMathMark = true;
+            continue;
+          }
+          break;
+        }
+        return { end: k, hasMathMark };
+      };
+
+      while (i < n) {
+        const ch = text[i];
+        if (/\s/.test(ch)) {
+          let j = i + 1;
+          while (j < n && /\s/.test(text[j])) j++;
+          tokens.push({ type: 'ws', text: text.slice(i, j), start: i, end: j });
+          i = j;
+          continue;
+        }
+        if (ch === '*' && text[i + 1] === '*') {
+          tokens.push({ type: 'bold', text: '**', start: i, end: i + 2 });
+          i += 2;
+          continue;
+        }
+        if (text.startsWith('+/-', i)) {
+          tokens.push({ type: 'op', text: '+/-', start: i, end: i + 3 });
+          i += 3;
+          continue;
+        }
+        const two = text.slice(i, i + 2);
+        if (two === '<=' || two === '>=' || two === '!=' || two === '=>' || two === '->') {
+          tokens.push({ type: 'rel', text: two, start: i, end: i + 2 });
+          i += 2;
+          continue;
+        }
+        if ('=<>≈≠≤≥'.includes(ch)) {
+          tokens.push({ type: 'rel', text: ch, start: i, end: i + 1 });
+          i += 1;
+          continue;
+        }
+        if ('+-−*/×±'.includes(ch)) {
+          tokens.push({ type: 'op', text: ch, start: i, end: i + 1 });
+          i += 1;
+          continue;
+        }
+        if ('()[]|,;:'.includes(ch)) {
+          if (ch === ')') {
+            const suf = readSubExpPrime(i + 1);
+            if (suf.hasMathMark) {
+              tokens.push({ type: 'rparen_mod', text: text.slice(i, suf.end), start: i, end: suf.end, hasMathMark: true });
+              i = suf.end;
+              continue;
+            }
+          }
+          tokens.push({ type: 'delim', text: ch, start: i, end: i + 1 });
+          i += 1;
+          continue;
+        }
+        if (ch === '∞') {
+          tokens.push({ type: 'atom', text: ch, start: i, end: i + 1, isMath: true, strongMath: true });
+          i += 1;
+          continue;
+        }
+        if (ch >= '0' && ch <= '9') {
+          const mNum = text.slice(i).match(/^\d+(?:,\d{3})*(?:\.\d+)?/);
+          let j = i + mNum[0].length;
+          let hasVar = false;
+          let hasMathMark = false;
+          if (text[j] === '%') {
+            j++;
+            tokens.push({ type: 'num', text: text.slice(i, j), start: i, end: j, isMath: true, hasPercent: true });
+            i = j;
+            continue;
+          }
+          const suf0 = readSubExpPrime(j);
+          if (suf0.hasMathMark) {
+            j = suf0.end;
+            hasMathMark = true;
+          } else if (j < n && /[A-Za-z]/.test(text[j])) {
+            const mLet = text.slice(j).match(/^[A-Za-z]+/);
+            const letters = mLet[0];
+            const afterLet = j + letters.length;
+            const sufLet = readSubExpPrime(afterLet);
+            const isAlgebraVar = (
+              sufLet.hasMathMark ||
+              (letters.length === 1 && !/^[kmh]$/i.test(letters)) ||
+              (letters.length === 1 && /^[mh]$/i.test(letters) && text[afterLet] === '(') ||
+              (letters.length === 2 && /^[a-z]{2}$/.test(letters) && !SHORT_STOP.has(letters) && !/^(?:kr|yr|kg|hr|pt|px|ms|am|pm|st|nd|rd|th)$/.test(letters))
+            );
+            if (isAlgebraVar) {
+              j = sufLet.end;
+              hasVar = true;
+              hasMathMark = sufLet.hasMathMark || hasVar;
+            }
+          }
+          tokens.push({
+            type: 'num',
+            text: text.slice(i, j),
+            start: i,
+            end: j,
+            isMath: true,
+            strongMath: hasMathMark || hasVar,
+          });
+          i = j;
+          continue;
+        }
+        if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z')) {
+          const mWord = text.slice(i).match(/^[A-Za-z]+/);
+          const word = mWord[0];
+          let j = i + word.length;
+          let hasDigitSub = false;
+          if (word.length === 1 && j < n && text[j] >= '0' && text[j] <= '9' && !(text[j + 1] >= '0' && text[j + 1] <= '9') && !/[A-Za-z]/.test(text[j + 1] || '')) {
+            if (!(text[j + 1] === '.' && text[j + 2] >= '0' && text[j + 2] <= '9')) {
+              j += 1;
+              hasDigitSub = true;
+            }
+          }
+          const suf = readSubExpPrime(j);
+          j = suf.end;
+          const fullTok = text.slice(i, j);
+          if (!suf.hasMathMark && text[j] === "'" && /^[A-Za-z]+/.test(text.slice(j + 1))) {
+            const mRest = text.slice(j + 1).match(/^[A-Za-z]+/);
+            j = j + 1 + mRest[0].length;
+            tokens.push({ type: 'word', text: text.slice(i, j), start: i, end: j, isMath: false, strongMath: false });
+            i = j;
+            continue;
+          }
+          const isSingleLetter = word.length === 1;
+          const isKnownMathWord = MATH_WORDS.has(word);
+          const isAlgPair = word.length === 2 && /^[a-z]{2}$/.test(word) && !SHORT_STOP.has(word);
+          const isMath = isSingleLetter || isKnownMathWord || isAlgPair || (word.length <= 2 && suf.hasMathMark);
+          const strongMath = suf.hasMathMark || hasDigitSub || /^(?:sqrt|ln|log|sin|cos|tan|exp|lim|epsilon|infinity)$/.test(word);
+          tokens.push({
+            type: 'word',
+            text: fullTok,
+            base: word,
+            start: i,
+            end: j,
+            isMath,
+            strongMath,
+            isAmbiguousWord: word === 'a' || word === 'I',
+          });
+          i = j;
+          continue;
+        }
+        tokens.push({ type: 'other', text: ch, start: i, end: i + 1, isMath: false });
+        i += 1;
+      }
+      return tokens;
     };
+
     let prefix = '';
     let rest = s;
     const colonIdx = s.indexOf(':');
     if (
       colonIdx > 1
       && colonIdx <= 46
-      && !/[=^]/.test(s.slice(0, colonIdx))
+      && !/[=^<>≈≠]/.test(s.slice(0, colonIdx))
       && !s.slice(0, colonIdx).includes('**')
     ) {
       const lbl = s.slice(0, colonIdx).trim();
@@ -3301,24 +3688,242 @@ window.StudyRunner = (() => {
         rest = after;
       }
     }
-    if (looksPureMath(rest)) {
-      return `${prefix}${toTex(rest)}`;
+
+    const tokens = tokenize(rest);
+
+    const nextNonWsIdx = (k) => {
+      for (let p = k + 1; p < tokens.length; p++) if (tokens[p].type !== 'ws') return p;
+      return -1;
+    };
+    const nextNonWsAt = (k) => {
+      const ni = nextNonWsIdx(k);
+      return ni >= 0 ? tokens[ni] : null;
+    };
+
+    const parenContainsProse = (openIdx) => {
+      let depth = 1;
+      let m = openIdx + 1;
+      while (m < tokens.length && depth > 0) {
+        const t = tokens[m];
+        if (t.text === '(') depth++;
+        else if (t.text === ')' || t.type === 'rparen_mod') depth--;
+        else if (t.type === 'other' || t.type === 'bold') return true;
+        else if (t.type === 'word' && !t.isMath) return true;
+        m++;
+      }
+      return depth !== 0;
+    };
+
+    const canContinueMathToken = (t, prevNonWs, nextNonWs) => {
+      if (!t) return false;
+      if (t.type === 'ws') return true;
+      if (t.type === 'num' || t.type === 'atom' || t.type === 'rel' || t.type === 'op' || t.type === 'rparen_mod') return true;
+      if (t.type === 'delim') return t.text === '(' || t.text === ')' || t.text === '|';
+      if (t.type === 'word') {
+        if (!t.isMath) return false;
+        if (t.isAmbiguousWord && !t.strongMath) {
+          const adjLeft = prevNonWs && (prevNonWs.type === 'rel' || prevNonWs.type === 'op' || prevNonWs.text === '(' || prevNonWs.text === ',');
+          const adjRight = nextNonWs && (nextNonWs.type === 'rel' || nextNonWs.type === 'op' || nextNonWs.text === '(' || nextNonWs.text === ')' || nextNonWs.text === ',');
+          return Boolean(adjLeft || adjRight);
+        }
+        if (prevNonWs && prevNonWs.type === 'word' && !prevNonWs.strongMath) {
+          if (FN_PREFIX_WORDS.has(prevNonWs.base || '')) return true;
+          return false;
+        }
+        return true;
+      }
+      return false;
+    };
+
+    const emitProseToken = (tk) => {
+      if (tk.type === 'rel' && tk.text === '=>') return '⇒';
+      if (tk.type === 'rel' && tk.text === '->') return '→';
+      return tk.text;
+    };
+
+    const outParts = [];
+    let idx = 0;
+
+    while (idx < tokens.length) {
+      const tk = tokens[idx];
+      const canStart = (
+        tk.type === 'num' ||
+        tk.type === 'atom' ||
+        (tk.type === 'word' && tk.isMath && (!tk.isAmbiguousWord || (() => {
+          const nx = nextNonWsAt(idx);
+          return Boolean(nx && (nx.type === 'rel' || nx.type === 'op' || (nx.text === '(' && tokens[idx + 1]?.text === '(')));
+        })())) ||
+        tk.text === '(' ||
+        tk.text === '|' ||
+        ((tk.text === '-' || tk.text === '+' || tk.text === '−') && (() => {
+          const nx = tokens[idx + 1];
+          return nx && (nx.type === 'num' || nx.type === 'atom' || (nx.type === 'word' && nx.isMath) || nx.text === '(');
+        })())
+      );
+      const prevImmediate = idx > 0 ? tokens[idx - 1] : null;
+      if (!canStart || (prevImmediate && /[£€$]/.test(prevImmediate.text))) {
+        outParts.push(emitProseToken(tk));
+        idx++;
+        continue;
+      }
+
+      let pDepth = 0;
+      let lastGoodEnd = -1;
+      let pipeOpen = false;
+      let k = idx;
+
+      while (k < tokens.length) {
+        const cur = tokens[k];
+        let prevN = null;
+        for (let p = k - 1; p >= idx; p--) {
+          if (tokens[p].type !== 'ws') { prevN = tokens[p]; break; }
+        }
+        const nextIdx = nextNonWsIdx(k);
+        const nextN = nextIdx >= 0 ? tokens[nextIdx] : null;
+
+        if (cur.type === 'other' || cur.type === 'bold') break;
+        if (cur.type === 'delim') {
+          if (cur.text === '(') {
+            if (parenContainsProse(k)) break;
+            if (prevN && tokens[k - 1]?.type === 'ws' && (prevN.type === 'num' || prevN.type === 'word' || prevN.text === ')' || prevN.type === 'rparen_mod')) {
+              break;
+            }
+            pDepth++;
+            k++;
+            continue;
+          }
+          if (cur.text === ')') {
+            if (pDepth === 0) break;
+            pDepth--;
+            k++;
+            if (pDepth === 0 && !pipeOpen) lastGoodEnd = k;
+            continue;
+          }
+          if (cur.text === '|') {
+            pipeOpen = !pipeOpen;
+            k++;
+            if (pDepth === 0 && !pipeOpen) lastGoodEnd = k;
+            continue;
+          }
+          if (cur.text === ',' && pDepth > 0) {
+            k++;
+            continue;
+          }
+          break;
+        }
+
+        if (cur.type === 'rparen_mod') {
+          if (pDepth === 0) break;
+          pDepth--;
+          k++;
+          if (pDepth === 0 && !pipeOpen) lastGoodEnd = k;
+          continue;
+        }
+
+        if (cur.type === 'ws') {
+          const nextTk = tokens[k + 1];
+          if (!nextTk) break;
+          if (prevN && (prevN.type === 'num' || prevN.type === 'word' || prevN.text === ')' || prevN.type === 'rparen_mod' || prevN.type === 'atom')) {
+            const allowImplicitFnMul = (
+              (prevN.type === 'num' || prevN.text === ')' || prevN.type === 'rparen_mod')
+              && nextTk.type === 'word' && FN_PREFIX_WORDS.has(nextTk.base || '')
+            );
+            const allowFnArg = prevN.type === 'word' && FN_PREFIX_WORDS.has(prevN.base || '') && nextTk.type === 'word' && nextTk.isMath;
+            if (!allowImplicitFnMul && !allowFnArg) {
+              if (nextTk.type === 'num' || nextTk.type === 'word' || nextTk.text === '(' || nextTk.type === 'atom') {
+                break;
+              }
+            }
+          }
+          k++;
+          continue;
+        }
+
+        if (cur.type === 'rel') {
+          if (!nextN || !canContinueMathToken(nextN, cur, nextNonWsAt(nextIdx))) break;
+          if (nextN.text === '(' && parenContainsProse(nextIdx)) break;
+          if (nextN.type === 'op' && (nextN.text === '-' || nextN.text === '+' || nextN.text === '−')) {
+            const afterUnary = nextNonWsAt(nextIdx);
+            if (!afterUnary || (afterUnary.type === 'word' && !afterUnary.isMath) || afterUnary.type === 'other') break;
+          }
+          k++;
+          continue;
+        }
+
+        if (cur.type === 'op') {
+          if (!nextN || nextN.type === 'other' || nextN.type === 'bold') break;
+          if (nextN.type === 'word' && !nextN.isMath) break;
+          if (nextN.text === '(' && parenContainsProse(nextIdx)) break;
+          k++;
+          continue;
+        }
+
+        if (!canContinueMathToken(cur, prevN, nextN)) break;
+        k++;
+        if (pDepth === 0 && !pipeOpen) lastGoodEnd = k;
+      }
+
+      if (lastGoodEnd > idx) {
+        let realEnd = lastGoodEnd;
+        while (realEnd > idx && (tokens[realEnd - 1].type === 'ws' || tokens[realEnd - 1].type === 'op' || tokens[realEnd - 1].type === 'rel')) {
+          realEnd--;
+        }
+        const sliceTokens = tokens.slice(idx, realEnd);
+        const trimmedExpr = sliceTokens.map((t) => t.text).join('').trim();
+
+        const hasRel = sliceTokens.some((t) => t.type === 'rel');
+        const hasStrong = sliceTokens.some((t) => t.strongMath || t.hasMathMark);
+        const hasSlash = sliceTokens.some((t) => t.type === 'op' && t.text === '/');
+        const hasStar = sliceTokens.some((t) => t.type === 'op' && t.text === '*');
+        const hasMathOp = sliceTokens.some((t) => t.type === 'op' && (t.text === '+' || t.text === '-' || t.text === '−' || t.text === '×' || t.text === '±' || t.text === '+/-'));
+        const nonWsCount = sliceTokens.filter((t) => t.type !== 'ws').length;
+        const isSimpleNum = /^[+\-−]?\d+(?:,\d{3})*(?:\.\d+)?%?$/.test(trimmedExpr);
+        const isSimpleDateOrRatio = /^\d+\s*[-/]\s*\d+$/.test(trimmedExpr);
+        const isBareWord = /^[A-Za-z]+$/.test(trimmedExpr);
+        const isParenOnlySingle = /^\([A-Za-z0-9]{1,3}\)$/.test(trimmedExpr);
+        const isSimpleFnCall = /^(?:[fFgGhHDKACPQ]|epsilon|ln|log|sqrt|sin|cos|tan|exp)\([^()]+\)$/.test(trimmedExpr);
+        const isPureParenArith = /^\([\d,.\s+\-−×]+\)$/.test(trimmedExpr);
+        const hasLetterOrStrong = /[A-Za-z∞]/.test(trimmedExpr) || hasStrong;
+        const isHyphenAcronym = /^[A-Z]{1,4}\s*[-−]\s*[A-Z]{1,4}$/.test(trimmedExpr);
+
+        const shouldRenderAsMath = Boolean(
+          trimmedExpr &&
+          !isSimpleNum &&
+          !isBareWord &&
+          !isParenOnlySingle &&
+          !isPureParenArith &&
+          !isSimpleDateOrRatio &&
+          !isHyphenAcronym &&
+          (
+            hasRel ||
+            hasStrong ||
+            isSimpleFnCall ||
+            (hasSlash && (hasLetterOrStrong || nonWsCount >= 4)) ||
+            (hasStar && hasLetterOrStrong) ||
+            (hasMathOp && hasLetterOrStrong && nonWsCount >= 3)
+          )
+        );
+
+        if (shouldRenderAsMath) {
+          let leadParen = '';
+          let trailParen = '';
+          let inner = trimmedExpr;
+          if (hasRel && inner.startsWith('(') && inner.endsWith(')') && stripOuterParens(inner) !== inner) {
+            leadParen = '(';
+            trailParen = ')';
+            inner = inner.slice(1, -1).trim();
+          }
+          outParts.push(`${leadParen}${toTex(inner)}${trailParen}`);
+          idx = realEnd;
+          continue;
+        }
+      }
+
+      outParts.push(emitProseToken(tk));
+      idx++;
     }
-    const atom = "(?:\\([^()]*(?:\\([^()]*\\)[^()]*)*\\)|[A-Za-z0-9_.,'%+-]+(?:\\([^()]{1,18}\\))?(?:\\^[0-9a-zA-Z+-]+)?)";
-    const lhsAtom = "(?:[A-Za-z]{1,3}(?:'|\\d|_[a-zA-Z0-9]+)?(?:\\([^()]{1,12}\\))?|\\d+(?:\\.\\d+)?[a-zA-Z]\\^?\\d*|\\|[a-zA-Z0-9+-]+\\|)";
-    const eqRe = new RegExp(
-      `${lhsAtom}(?:\\s*[+\\-*/^]\\s*${atom})*\\s*(?:=|<=|>=|<|>|!=)\\s*${atom}(?:\\s*(?:[+\\-*/^=]|=>|->|<=|>=|<|>)\\s*${atom})*`,
-      'g'
-    );
-    let formatted = rest.replace(eqRe, (m) => {
-      const trimmed = m
-        .replace(/\s+(?:and|or|at|to|in|for|with|from|the|is|of|by|as|on|if|so|then|where|when|obtain|compute|monthly|terms|rate|gives|using|units|years|months|days|nok|kr)\b[\s\S]*$/i, '')
-        .trim();
-      const tail = m.slice(trimmed.length);
-      return `${toTex(trimmed)}${tail}`;
-    });
-    formatted = formatted.replace(/\s*=>\s*/g, ' ⇒ ').replace(/\s*->\s*/g, ' → ');
-    return `${prefix}${formatted}`;
+
+    return `${prefix}${outParts.join('')}`;
   }
 
   function renderLovdataStripHtml(courseMeta, q, { compact = false, includeLookupBtn = false } = {}) {
@@ -3706,21 +4311,23 @@ window.StudyRunner = (() => {
     const canOpenReference = Boolean(q.obsidianLink?.file ||
       activeRun.courseMeta.obsidian?.mainReference || activeRun.courseMeta.obsidian?.workedExamples ||
       activeRun.courseMeta.obsidian?.practiceNote);
+    const sc = getShortcutConfig();
     const isTriPane = isSplit && canOpenReference && hasTriPaneRoom() && Boolean(uiPrefs.dockRefPane);
     const refButton = document.getElementById('run-ref-btn');
     refButton.hidden = !canOpenReference;
-    refButton.setAttribute('aria-expanded', String(isTriPane));
+    refButton.setAttribute('aria-expanded', String(isTriPane || Boolean(window.StudyUI?.isReferenceDrawerOpen?.())));
     if (activeRun.mode === 'exam') {
       const ob = isOpenBookExamCourse(activeRun.courseMeta);
       refButton.title = ob
-        ? 'Course Reference (O) · Tracked on exam attempt (open-book exam, 0% penalty)'
-        : 'Course Reference (O) · Tracked on exam grade (-10% credit on this Q) & Metrics recall gaps';
+        ? `Course Reference${shortcutParen(sc.reference)} · Tracked on exam attempt (open-book exam, 0% penalty)`
+        : `Course Reference${shortcutParen(sc.reference)} · Tracked on exam grade (-10% credit on this Q) & Metrics recall gaps`;
     } else {
-      refButton.title = 'Course Reference (O)';
+      refButton.title = `Course Reference${shortcutParen(sc.reference)}`;
     }
     const alButton = document.getElementById('run-al-btn');
     if (alButton) {
       alButton.hidden = isBlindUnfinished;
+      alButton.title = `Adamlite${shortcutParen(sc.tutor)}`;
       alButton.setAttribute('aria-expanded', String(Boolean(window.StudyAiTutor?.isOpen?.())));
     }
 
@@ -3729,20 +4336,34 @@ window.StudyRunner = (() => {
     document.body.classList.toggle('runner-split-ref', isTriPane);
     document.body.classList.toggle('runner-foveal-compact', !isSplit);
 
-    // Preserve left-pane, right-pane, and reference-pane scroll positions (including across O minimize/reopen!)
+    // Preserve left-pane, right-pane, and reference-pane scroll positions (including across O minimize/reopen & Split/Focus!)
     const sameQuestion = activeRun.lastRenderedQid === q.id;
     const prevLeftEl = document.querySelector('.runner-pane-left-scroll');
     const prevLeftScroll = sameQuestion && prevLeftEl ? prevLeftEl.scrollTop : 0;
     const prevRightEl = document.querySelector('.runner-pane-right');
     const prevRightScroll = sameQuestion && prevRightEl ? prevRightEl.scrollTop : 0;
     const prevRefEl = document.querySelector('.runner-pane-ref-scroll');
-    if (prevRefEl && activeRun.lastRenderedQid) {
-      activeRun.refScrollByQid = activeRun.refScrollByQid || {};
-      activeRun.refScrollByQid[activeRun.lastRenderedQid] = prevRefEl.scrollTop;
+    if (prevRefEl && !prevRefEl.hidden && activeRun.lastRenderedQid) {
+      const prevSt = activeRun.items?.[activeRun.lastRenderedQid];
+      const renderedSig = prevRefEl.dataset.refRenderedSig || '';
+      if (prevSt?.inlineRefData?.available && renderedSig && renderedSig === (prevSt.inlineRefCacheSig || '')) {
+        activeRun.refScrollByQid = activeRun.refScrollByQid || {};
+        activeRun.refScrollByQid[activeRun.lastRenderedQid] = {
+          top: prevRefEl.scrollTop,
+          sig: renderedSig,
+        };
+      }
     }
-    const prevRefScroll = sameQuestion && prevRefEl
-      ? prevRefEl.scrollTop
-      : Number(activeRun.refScrollByQid?.[q.id] || 0);
+    const rawSavedRef = activeRun.refScrollByQid?.[q.id];
+    const curRefSig = st.inlineRefCacheSig || '';
+    const hasMatchingSavedRefScroll = Boolean(
+      st.inlineRefData?.available
+      && rawSavedRef !== undefined
+      && (typeof rawSavedRef === 'number' || (rawSavedRef && rawSavedRef.sig === curRefSig))
+    );
+    const prevRefScroll = hasMatchingSavedRefScroll
+      ? Number(typeof rawSavedRef === 'number' ? rawSavedRef : rawSavedRef.top || 0)
+      : 0;
     activeRun.lastRenderedQid = q.id;
 
     // Top sticky header controls
@@ -3760,8 +4381,8 @@ window.StudyRunner = (() => {
       layoutBtn.textContent = isSplit ? 'Split' : 'Focus';
       layoutBtn.classList.toggle('active', isSplit);
       layoutBtn.title = isSplit
-        ? 'Switch to Focus view (V)'
-        : 'Switch to Split view (V)';
+        ? `Switch to Focus view${shortcutParen(sc.split)}`
+        : `Switch to Split view${shortcutParen(sc.split)}`;
     }
     renderAutoPauseHeaderUi();
 
@@ -3858,7 +4479,7 @@ window.StudyRunner = (() => {
              <span class="exam-paper-pts">(${Number(q.points)} points in total)</span>
            </div>`
         : `<h2 style="margin-top:0">${renderInlineMath(q.title)}</h2>`;
-      const inlineGateRefs = lockedSourceRefs.filter((r) => !r.isSolution);
+      const inlineGateRefs = lockedSourceRefs.filter((r) => r.role === 'prompt' || r.role === 'context' || !r.isSolution);
       const taskGateHtml = inlineGateRefs.length ? renderSourceContextGate(q, inlineGateRefs, true) : '';
       const renderedAssetPageKeys = new Set([
         ...(contextAssetsHtml ? (q.contextAssets || []).filter((a) => a && a.sourceId).map((a) => `${a.sourceId}:${a.page || 1}`) : []),
@@ -3866,7 +4487,8 @@ window.StudyRunner = (() => {
       ]);
       const promptPdfs = sourcePdfs.filter((source) => {
         if (source.sourceId && renderedAssetPageKeys.has(`${source.sourceId}:${source.page || 1}`)) return false;
-        return croppedArchivePdfs.includes(source) || (!promptAssetsHtml && !contextAssetsHtml && source.isPdf && !source.isSolution);
+        const isPromptOrContext = source.role === 'prompt' || source.role === 'context';
+        return croppedArchivePdfs.includes(source) || (!promptAssetsHtml && !contextAssetsHtml && source.isPdf && (isPromptOrContext || !source.isSolution));
       });
       // The H10 handout only lists the assigned exercises, which are already shown below.
       const hasTextbookPages = q.id === 'acct-2527:H10' && promptPdfs.some(source => source.sourceId === 'textbook-12e');
@@ -4167,6 +4789,7 @@ window.StudyRunner = (() => {
           })
           .join('') +
         `</div>` +
+        ipadPairPanelHtml +
         ((st.draftImages?.length || ipadSess) ? renderDraftThumbsHtml(st) : '');
     } else if (hasWf) {
       const autoSaveLabel = document.documentElement.dataset.studyMode === 'web'
@@ -4216,7 +4839,7 @@ window.StudyRunner = (() => {
               ${ideSynced ? `Re-open in ${esc(ideLabel)}` : `Open in ${esc(ideLabel)}${pipSupported ? ' + Top Bar' : ''}`}
             </button>
             ${pipSupported ? `<button type="button" class="ghost-btn" id="btn-coding-float-bar" title="Pin a draggable AI-Par timer bar at the top of your screen">Top AI-Par Bar</button>` : ''}
-            <button type="button" class="ghost-btn" id="btn-coding-open-ref" title="Open EBA 3400 Programming Reference & 7-Package Cheat Sheet (O)">${icon('book', { size: 14 })}<span>Reference Book</span></button>
+            <button type="button" class="ghost-btn" id="btn-coding-open-ref" title="Open EBA 3400 Programming Reference &amp; 7-Package Cheat Sheet${esc(shortcutParen(sc.reference))}">${icon('book', { size: 14 })}<span>Reference Book</span></button>
             <button type="button" class="ghost-btn" id="btn-coding-download-ipynb" title="Download an exam-format Jupyter notebook (.ipynb) with Markdown prompt cells and Python code cells">Download .ipynb</button>
           </div>
 
@@ -4401,7 +5024,10 @@ window.StudyRunner = (() => {
     // Solution, Self-Verification Rubric & Optional 1-Tap Difficulty Adaptation
     const hasMoreQuestions = activeRun.index + 1 < activeRun.questionIds.length;
     const nextShortLbl = hasMoreQuestions ? 'Next →' : 'Finish';
-    const nextFullLbl = `${hasMoreQuestions ? 'Next Question →' : 'Finish Run'}<span data-study-help> (N)</span>`;
+    const nextFullLbl = `${hasMoreQuestions ? 'Next Question →' : 'Finish Run'}${shortcutHelpSpan(sc.next)}`;
+    const gotItTip = sc.gotIt ? ` (Shortcut: ${sc.gotIt.toUpperCase()})` : '';
+    const revisitTip = sc.revisit ? ` (Shortcut: ${sc.revisit.toUpperCase()})` : '';
+    const nextEnterTip = sc.next ? ` (Shortcut: ${sc.next.toUpperCase()} / Enter)` : ' (Shortcut: Enter)';
     let solutionHtml = '';
     if (st.revealed && !isBlindUnfinished) {
       const solAssets = renderAssets(q.solutionAssets, q.courseId, sourcesMap);
@@ -4413,11 +5039,11 @@ window.StudyRunner = (() => {
       const topQuickActionsHtml = isSelfVerified
         ? `
           <div class="row-actions" style="gap:6px">
-            <button type="button" class="primary-btn btn-got-it-next" style="padding:6px 12px;font-size:12.5px" title="Confirm 100% right, log verified score &amp; jump straight to next question (Shortcut: G)">
-              ✓ Got It &amp; ${nextShortLbl}<span data-study-help> (G)</span>
+            <button type="button" class="primary-btn btn-got-it-next" style="padding:6px 12px;font-size:12.5px" title="Confirm 100% right, log verified score &amp; jump straight to next question${esc(gotItTip)}">
+              ✓ Got It &amp; ${nextShortLbl}${shortcutHelpSpan(sc.gotIt)}
             </button>
-            <button type="button" class="ghost-btn btn-missed-next" style="padding:6px 10px;font-size:12.5px" title="Mark Revisit (0%) &amp; jump to next question (Shortcut: X)">
-              Revisit &amp; ${nextShortLbl}<span data-study-help> (X)</span>
+            <button type="button" class="ghost-btn btn-missed-next" style="padding:6px 10px;font-size:12.5px" title="Mark Revisit (0%) &amp; jump to next question${esc(revisitTip)}">
+              Revisit &amp; ${nextShortLbl}${shortcutHelpSpan(sc.revisit)}
             </button>
           </div>
         `
@@ -4434,6 +5060,7 @@ window.StudyRunner = (() => {
         const checks = rubricChecksForQuestion(activeRun.courseMeta, q);
         const checkedCount = st.checkedRubrics.filter((i) => i >= 0 && i < checks.length).length;
         const allChecked = checks.length > 0 && checkedCount === checks.length;
+        const gotItHintCopy = sc.gotIt ? `, or press ${esc(sc.gotIt.toUpperCase())} for 100%` : '';
         verificationHtml = `
           <div class="rubric-section">
             <div class="rubric-head">
@@ -4442,7 +5069,7 @@ window.StudyRunner = (() => {
                 <span class="rubric-progress-pill ${allChecked ? 'is-complete' : ''}" id="rubric-progress-pill">${checkedCount}/${checks.length} checked</span>
                 ${st.loggedAttempt ? '<span class="rubric-logged-tag">Logged</span>' : ''}
               </div>
-              <span class="rubric-head-hint" data-study-help>Tap steps you got right, or press G for 100%</span>
+              <span class="rubric-head-hint" data-study-help>Tap steps you got right${gotItHintCopy}</span>
             </div>
             <ul class="rubric-list">
               ${checks
@@ -4451,6 +5078,7 @@ window.StudyRunner = (() => {
                     const isChecked = st.checkedRubrics.includes(idx);
                     return `<li class="rubric-item${isChecked ? ' is-checked' : ''}" data-rubric-idx="${idx}">
                     <input type="checkbox" class="rubric-checkbox" ${isChecked ? 'checked' : ''} aria-label="Step ${idx + 1}">
+                    <span class="rubric-step-num" aria-hidden="true">${idx + 1}</span>
                     <div class="rubric-text markdown-body"><span class="copy-only">${isChecked ? '[Checked] ' : '[Unchecked] '}</span>${renderMarkdownWithMath(formatRubricCheckMarkdown(c))}</div>
                   </li>`;
                   }
@@ -4458,14 +5086,14 @@ window.StudyRunner = (() => {
                 .join('')}
             </ul>
             <div class="row-actions" style="gap:8px;flex-wrap:wrap">
-              <button type="button" class="primary-btn btn-got-it-next" title="Check all 100%, log verified score &amp; jump to next question (Shortcut: G)">
-                ✓ Got It Right (100%) &amp; ${nextShortLbl}<span data-study-help> (G)</span>
+              <button type="button" class="primary-btn btn-got-it-next" title="Check all 100%, log verified score &amp; jump to next question${esc(gotItTip)}">
+                ✓ Got It Right (100%) &amp; ${nextShortLbl}${shortcutHelpSpan(sc.gotIt)}
               </button>
-              <button type="button" class="ghost-btn" id="btn-verify-and-next" title="Log currently ticked rubric checks &amp; jump to next question (Shortcut: N / Enter)">
-                Log Checked &amp; ${nextShortLbl}<span data-study-help> (N)</span>
+              <button type="button" class="ghost-btn" id="btn-verify-and-next" title="Log currently ticked rubric checks &amp; jump to next question${esc(nextEnterTip)}">
+                Log Checked &amp; ${nextShortLbl}${shortcutHelpSpan(sc.next)}
               </button>
-              <button type="button" class="ghost-btn btn-missed-next" title="Mark Revisit (0%) &amp; jump to next question (Shortcut: X)">
-                Revisit &amp; ${nextShortLbl}<span data-study-help> (X)</span>
+              <button type="button" class="ghost-btn btn-missed-next" title="Mark Revisit (0%) &amp; jump to next question${esc(revisitTip)}">
+                Revisit &amp; ${nextShortLbl}${shortcutHelpSpan(sc.revisit)}
               </button>
               <button type="button" class="ghost-btn" id="btn-submit-rubric" style="font-size:12.5px">
                 ${st.loggedAttempt ? 'Update Score Only' : 'Log Score Only'}
@@ -4533,10 +5161,10 @@ window.StudyRunner = (() => {
         `;
       }
 
-      const solLockedRefs = lockedSourceRefs.filter((r) => r.role === 'solution' || r.isSolution);
+      const solLockedRefs = lockedSourceRefs.filter((r) => r.role === 'solution' || (!r.role && r.isSolution));
       const solGateHtml = solLockedRefs.length ? renderSourceContextGate(q, solLockedRefs, true) : '';
       const localSolPdfs = !solAssets
-        ? sourcePdfs.filter((p) => p.isPdf && p.isSolution).slice(0, 3)
+        ? sourcePdfs.filter((p) => p.isPdf && (p.role === 'solution' || (!p.role && p.isSolution))).slice(0, 3)
         : [];
       const inlineLocalSol = renderInlineLocalPdfFigures(localSolPdfs);
       if (inlineLocalSol.mountItems.length) inlineLocalMountItems.push(...inlineLocalSol.mountItems);
@@ -4652,13 +5280,13 @@ window.StudyRunner = (() => {
           <span class="runner-topic-label">${esc(questionTopic?.title || 'Topic ' + q.topicId)}</span>
         </div>
         <div class="runner-meta-actions" role="group" aria-label="Question actions">
-          ${canOpenReference ? '<button type="button" class="st-btn runner-pill-tool runner-mobile-notes-btn" data-gate-open-ref title="Course Notes &amp; Formulas (O)">Notes</button>' : ''}
+          ${canOpenReference ? `<button type="button" class="st-btn runner-pill-tool runner-mobile-notes-btn" data-gate-open-ref title="Course Notes &amp; Formulas${esc(shortcutParen(sc.reference))}">Notes</button>` : ''}
           ${
             isBlindUnfinished
-              ? `<button type="button" class="st-btn runner-pill-tool ${st.flagged ? 'active-revisit' : ''}" id="btn-flag-exam" title="Flag question for review (F)">
+              ? `<button type="button" class="st-btn runner-pill-tool ${st.flagged ? 'active-revisit' : ''}" id="btn-flag-exam" title="Flag question for review${esc(shortcutParen(sc.flag))}">
                    ${st.flagged ? 'Flagged' : 'Flag'}
                  </button>`
-              : `<button type="button" class="st-btn runner-pill-tool ${status === 'revisit' ? 'active-revisit' : ''}" data-set-status="revisit" title="Flag for Revisit (F)">${status === 'revisit' ? 'Flagged' : 'Flag'}</button>`
+              : `<button type="button" class="st-btn runner-pill-tool ${status === 'revisit' ? 'active-revisit' : ''}" data-set-status="revisit" title="Flag for Revisit${esc(shortcutParen(sc.flag))}">${status === 'revisit' ? 'Flagged' : 'Flag'}</button>`
           }
           <div class="quick-fix-wrap">
             <button type="button" class="st-btn runner-pill-tool quick-fix-trigger${(st.quickFixDraft || (st.quickFixShots?.length > 0)) ? ' has-draft' : ''}" id="btn-quick-fix" popovertarget="quick-fix-popover" title="Report an issue with this exercise or page" aria-label="Report issue" aria-expanded="${st.quickFixOpen ? 'true' : 'false'}" aria-controls="quick-fix-popover">
@@ -4694,10 +5322,11 @@ window.StudyRunner = (() => {
 
     // Primary Action Button
     const canHint = st.hintsUsed < hintsArr.length && !st.revealed;
+    const solKeyTip = sc.solution ? `Shortcut: ${sc.solution.toUpperCase()} or Cmd/Ctrl+Enter` : 'Shortcut: Cmd/Ctrl+Enter';
     let primaryActionBtn = '';
     if (isBlindUnfinished) {
       primaryActionBtn = hasMoreQuestions
-        ? `<button type="button" class="primary-btn" id="btn-next-q">Save &amp; Next →<span data-study-help> (N)</span></button>`
+        ? `<button type="button" class="primary-btn" id="btn-next-q">Save &amp; Next →${shortcutHelpSpan(sc.next)}</button>`
         : `<button type="button" class="primary-btn" id="btn-submit-paper-bottom">Submit Paper</button>`;
     } else if (q.kind === 'mcq') {
       primaryActionBtn = !st.revealed
@@ -4711,13 +5340,13 @@ window.StudyRunner = (() => {
         : `<button type="button" class="primary-btn" id="btn-next-q">${nextFullLbl}</button>`;
     } else {
       primaryActionBtn = !st.revealed
-        ? `<button type="button" class="primary-btn" id="btn-reveal-sol" title="Shortcut: S or Cmd/Ctrl+Enter">Reveal Solution</button>`
-        : `<button type="button" class="primary-btn btn-got-it-next" title="Confirm 100% right &amp; jump to next question (Shortcut: G)">✓ Got It &amp; ${nextShortLbl}</button>`;
+        ? `<button type="button" class="primary-btn" id="btn-reveal-sol" title="${esc(solKeyTip)}">Reveal Solution</button>`
+        : `<button type="button" class="primary-btn btn-got-it-next" title="Confirm 100% right &amp; jump to next question${esc(gotItTip)}">✓ Got It &amp; ${nextShortLbl}</button>`;
     }
 
     const secondaryNextBtn =
       !isBlindUnfinished && st.revealed && q.kind !== 'mcq' && !hasWf
-        ? `<button type="button" class="ghost-btn" id="btn-next-q" title="Advance to next question (Shortcut: N or Enter)">${nextShortLbl}</button>`
+        ? `<button type="button" class="ghost-btn" id="btn-next-q" title="Advance to next question${esc(nextEnterTip)}">${nextShortLbl}</button>`
         : '';
 
     const isCodingTray = q.kind === 'coding';
@@ -4733,9 +5362,13 @@ window.StudyRunner = (() => {
         }</section>`
       : `<section id="runner-answer-tray" class="ans-check-tray" hidden></section>`;
 
-    const sc = getShortcutConfig();
     const kbdSpan = (key, label) => (key ? `<span><kbd>${esc(key.toUpperCase())}</kbd> ${label}</span>` : '');
     const canAiHintFallback = !canHint && hintsArr.length === 0 && !st.revealed && !isBlindUnfinished && Boolean(window.StudyAiTutor);
+    const mcqOptCount = q.kind === 'mcq' && Array.isArray(q.options) ? q.options.length : 0;
+    const mcqMaxLetter = mcqOptCount >= 6 && sc.flag === 'f' ? 'E' : ('ABCDEF'[Math.min(5, Math.max(0, mcqOptCount - 1))] || 'D');
+    const mcqPadTriggerHtml = (q.kind === 'mcq' && !isPhoneTouch && window.StudyPadSnap && !isBlindUnfinished)
+      ? `<button type="button" class="mini-tool-btn ipad-pair-btn${ipadSess ? ' is-live' : ''}" id="btn-ipad-pair" title="Pair any iPad (Goodnotes / Notability), Android tablet (StarNote / Notein), or phone via QR for Live Pad &amp; MCQ sync">${ipadBtnLabel}</button>`
+      : '';
     const fovealActionBarHtml = `
       <div class="foveal-action-bar">
         <div class="row-actions" style="gap:7px">
@@ -4755,6 +5388,7 @@ window.StudyRunner = (() => {
           }
         </div>
         <div class="row-actions" style="gap:6px">
+          ${mcqPadTriggerHtml}
           <button type="button" class="ghost-btn" id="btn-prev-q" ${activeRun.index === 0 ? 'disabled' : ''}>← Prev</button>
           ${
             !isSplit && sourcePdfs.length
@@ -4780,7 +5414,7 @@ window.StudyRunner = (() => {
     `
         : `
       <div class="kbd-hint-bar" data-study-help>
-        ${q.kind === 'mcq' ? (instantMcq ? '<span><kbd>1–6</kbd>/<kbd>A–F</kbd> Answer</span>' : '<span><kbd>1–6</kbd>/<kbd>A–F</kbd> Select</span>') : '<span><kbd>⌘/Ctrl+↵</kbd> Reveal</span>'}
+        ${q.kind === 'mcq' ? (instantMcq ? `<span><kbd>1–${Math.max(2, mcqOptCount)}</kbd>/<kbd>A–${mcqMaxLetter}</kbd> Answer</span>` : `<span><kbd>1–${Math.max(2, mcqOptCount)}</kbd>/<kbd>A–${mcqMaxLetter}</kbd> Select</span>`) : '<span><kbd>⌘/Ctrl+↵</kbd> Reveal</span>'}
         ${kbdSpan(sc.solution, 'Solution')}
         <span><kbd>Enter</kbd>${sc.next ? `/<kbd>${esc(sc.next.toUpperCase())}</kbd>` : ''} Next</span>
         ${(hintsArr.length || canAiHintFallback) ? kbdSpan(sc.hint, 'Hint') : ''}
@@ -4897,14 +5531,30 @@ window.StudyRunner = (() => {
     }
     const newRefEl = document.querySelector('.runner-pane-ref-scroll');
     if (newRefEl) {
-      if (prevRefScroll > 0) {
-        newRefEl.scrollTop = prevRefScroll;
-        requestAnimationFrame(() => { if (newRefEl.isConnected) newRefEl.scrollTop = prevRefScroll; });
+      if (st.inlineRefData?.available) {
+        if (hasMatchingSavedRefScroll) {
+          newRefEl.scrollTop = prevRefScroll;
+          requestAnimationFrame(() => { if (newRefEl.isConnected) newRefEl.scrollTop = prevRefScroll; });
+        } else if (st.inlineRefData.mode === 'needed' && window.StudyUI?.scrollContainerToPrimaryRef) {
+          newRefEl.scrollTop = 0;
+          window.StudyUI.scrollContainerToPrimaryRef(newRefEl);
+          requestAnimationFrame(() => {
+            if (newRefEl.isConnected) {
+              window.StudyUI.scrollContainerToPrimaryRef(newRefEl);
+              saveInlineRefScroll(q, st);
+            }
+          });
+        } else {
+          newRefEl.scrollTop = 0;
+        }
       }
       newRefEl.addEventListener('scroll', () => {
-        if (!activeRun) return;
+        if (!activeRun || !st.inlineRefData?.available) return;
         activeRun.refScrollByQid = activeRun.refScrollByQid || {};
-        activeRun.refScrollByQid[q.id] = newRefEl.scrollTop;
+        activeRun.refScrollByQid[q.id] = {
+          top: newRefEl.scrollTop,
+          sig: st.inlineRefCacheSig || '',
+        };
       }, { passive: true });
     }
     if (isTriPane && !st.inlineRefData && !st.inlineRefLoading) {
@@ -4951,15 +5601,22 @@ window.StudyRunner = (() => {
     if (q.extraReference) {
       promptSourceKeys.add(resolveSourceEntry({ canvasPath: q.extraReference.path }, q.extraReference.page)?.key);
     }
+    const promptSourcesForCopy = sourcePdfs.filter((source) => source.isPdf && (
+      promptSourceKeys.has(source.key) || source.role === 'prompt' || source.role === 'context' || (source.role && !source.isSolution)
+    ));
+    const promptCopyKeySet = new Set(promptSourcesForCopy.map((s) => s.key));
+    const allSourcesWithSol = !isBlindUnfinished ? getQuestionSourcePdfs(q, sourcesMap, false, true) : [];
+    const solutionSourcesForCopy = allSourcesWithSol.filter((source) => source.isPdf && (
+      source.role === 'solution' || source.isSolution
+    ) && !promptCopyKeySet.has(source.key));
     window.StudyQuestionCopy.bind(card, {
       question: q, state: st, course: activeRun.courseMeta.title, courseCode: activeRun.courseMeta.code || '',
       courseMeta: activeRun.courseMeta, topic: questionTopic?.title,
       courseId: activeRun.courseMeta.courseId, blind: isBlindUnfinished,
       noteFile: q.obsidianLink?.file || activeRun.courseMeta.obsidian?.mainReference,
       revealed: st.revealed && !isBlindUnfinished,
-      sources: sourcePdfs.filter((source) => source.isPdf && (
-        promptSourceKeys.has(source.key) || (source.role && !source.isSolution)
-      )),
+      sources: promptSourcesForCopy,
+      solutionSources: solutionSourcesForCopy,
     });
     card.querySelector('#btn-open-tutor')?.addEventListener('click', window.StudyTutor.open);
     if (inlinePdf) {
@@ -5142,7 +5799,8 @@ window.StudyRunner = (() => {
 
     card.querySelectorAll('[data-gate-open-ref]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        openReferenceDrawer(activeRun.courseMeta, q.obsidianLink?.file || '', q.obsidianLink?.heading || '', { question: q, bank: activeRun.bank });
+        openReferenceDrawer(activeRun.courseMeta, q.obsidianLink?.file || '', '', { question: q, bank: activeRun.bank });
+        markQuestionRefOpened(q, st, true);
       });
     });
 
@@ -5200,6 +5858,7 @@ window.StudyRunner = (() => {
           st.inlineRefTocOpen = false;
           st.inlineRefData = null;
           st.inlineRefCacheSig = '';
+          resetInlineRefScroll(q.id);
           await ensureInlineRefLoaded(q, st, st.inlineRefFile, btn.dataset.outlineHeading || '', { mode: 'section' });
           renderRunner();
         });
@@ -5212,6 +5871,7 @@ window.StudyRunner = (() => {
       st.inlineRefMode = 'needed';
       st.inlineRefData = null;
       st.inlineRefCacheSig = '';
+      resetInlineRefScroll(q.id);
       await ensureInlineRefLoaded(q, st, st.inlineRefFile, null, { mode: 'needed' });
       renderRunner();
     });
@@ -5257,6 +5917,7 @@ window.StudyRunner = (() => {
       btn.addEventListener('click', async () => {
         st.inlineRefData = null;
         st.inlineRefCacheSig = '';
+        resetInlineRefScroll(q.id);
         await ensureInlineRefLoaded(q, st, btn.dataset.inlineRefNote || '', null, { mode: 'needed' });
         renderRunner();
       });
@@ -5271,6 +5932,7 @@ window.StudyRunner = (() => {
       st.inlineRefShowBg = !st.inlineRefShowBg;
       st.inlineRefData = null;
       st.inlineRefCacheSig = '';
+      resetInlineRefScroll(q.id);
       await ensureInlineRefLoaded(q, st, st.inlineRefFile, null, { mode: 'needed' });
       renderRunner();
     });
@@ -5279,6 +5941,7 @@ window.StudyRunner = (() => {
         st.inlineRefTocOpen = false;
         st.inlineRefData = null;
         st.inlineRefCacheSig = '';
+        resetInlineRefScroll(q.id);
         await ensureInlineRefLoaded(q, st, st.inlineRefFile, btn.dataset.inlineExpandHeading || '', { mode: 'section' });
         renderRunner();
       });
@@ -5287,6 +5950,7 @@ window.StudyRunner = (() => {
       st.inlineRefShowBg = true;
       st.inlineRefData = null;
       st.inlineRefCacheSig = '';
+      resetInlineRefScroll(q.id);
       await ensureInlineRefLoaded(q, st, st.inlineRefFile, null, { mode: 'needed' });
       renderRunner();
     });
@@ -5300,6 +5964,7 @@ window.StudyRunner = (() => {
       const nextFile = jf ? (jf.endsWith('.md') ? jf : `${jf}.md`) : st.inlineRefFile;
       st.inlineRefData = null;
       st.inlineRefCacheSig = '';
+      resetInlineRefScroll(q.id);
       await ensureInlineRefLoaded(q, st, nextFile, jh, { mode: 'section' });
       renderRunner();
     });
@@ -5973,6 +6638,46 @@ window.StudyRunner = (() => {
       renderRunner();
     });
 
+    // Pad & Attach dropdown: prevent horizontal clipping in split/narrow panes & auto-close after action click
+    const draftMediaMenu = document.getElementById('draft-media-menu');
+    if (draftMediaMenu) {
+      const dropdown = draftMediaMenu.querySelector('.draft-media-dropdown');
+      const alignDraftDropdown = () => {
+        if (!dropdown || !draftMediaMenu.open) return;
+        dropdown.classList.remove('align-right');
+        dropdown.style.left = '';
+        dropdown.style.right = '';
+        const host = draftMediaMenu.closest('.runner-pane-right, #runner-question-card');
+        const hostRect = host ? host.getBoundingClientRect() : { left: 8, right: window.innerWidth - 8 };
+        const minLeft = Math.max(8, hostRect.left + 8);
+        const maxRight = Math.min(window.innerWidth - 8, hostRect.right - 8);
+        const ddRect = dropdown.getBoundingClientRect();
+        if (ddRect.right > maxRight) {
+          dropdown.classList.add('align-right');
+          const flippedRect = dropdown.getBoundingClientRect();
+          if (flippedRect.left < minLeft) {
+            dropdown.classList.remove('align-right');
+            const menuRect = draftMediaMenu.getBoundingClientRect();
+            const clampedLeft = Math.max(minLeft - menuRect.left, Math.min(0, maxRight - menuRect.left - ddRect.width));
+            dropdown.style.left = `${Math.round(clampedLeft)}px`;
+            dropdown.style.right = 'auto';
+          }
+        } else if (ddRect.left < minLeft) {
+          const menuRect = draftMediaMenu.getBoundingClientRect();
+          dropdown.style.left = `${Math.round(minLeft - menuRect.left)}px`;
+          dropdown.style.right = 'auto';
+        }
+      };
+      draftMediaMenu.addEventListener('toggle', () => {
+        if (draftMediaMenu.open) requestAnimationFrame(alignDraftDropdown);
+      });
+      dropdown?.addEventListener('click', (ev) => {
+        if (ev.target?.closest?.('button, label')) {
+          setTimeout(() => { if (draftMediaMenu.isConnected) draftMediaMenu.open = false; }, 0);
+        }
+      });
+    }
+
     // Browser-native Live Window / iPad Peek (Goodnotes / Notability / QuickTime USB-C / AirPlay)
     document.getElementById('btn-live-peek-start')?.addEventListener('click', async () => {
       if (!window.StudyPadSnap?.startLivePeek) return;
@@ -6542,7 +7247,8 @@ window.StudyRunner = (() => {
       ) {
         st.earlyPeekConfirmed = true;
         if (ev.currentTarget) ev.currentTarget.textContent = 'Confirm Reveal';
-        toast('Attempt a blank-slate setup first for 2x error-driven plasticity — press S again to reveal anyway.');
+        const solSc = getShortcutConfig().solution;
+        toast(`Attempt a blank-slate setup first for 2x error-driven plasticity — ${solSc ? `press ${solSc.toUpperCase()} again` : 'click again'} to reveal anyway.`);
         return;
       }
       closePauseRecord(st, 1.5);
@@ -6620,6 +7326,11 @@ window.StudyRunner = (() => {
     // Rubric checkboxes & Submit
     document.querySelectorAll('[data-rubric-idx]').forEach((li) => {
       li.addEventListener('click', (ev) => {
+        if (ev.target.tagName !== 'INPUT') {
+          if (ev.target?.closest?.('a, button')) return;
+          const selText = window.getSelection?.()?.toString?.() || '';
+          if (selText.trim().length > 0) return;
+        }
         const idx = Number(li.dataset.rubricIdx);
         if (ev.target.tagName !== 'INPUT') {
           const cb = li.querySelector('input');
@@ -6721,6 +7432,7 @@ window.StudyRunner = (() => {
       if (!trigger || !pop || !ta || !shotBtn || !fileInp || !sendBtn || !shotsList) return;
 
       const MAX_QF_SHOTS = 4;
+      const MAX_QF_TOTAL_CHARS = 760_000;
       if (!Array.isArray(st.quickFixShots)) {
         st.quickFixShots = st.quickFixShot ? [st.quickFixShot] : [];
         delete st.quickFixShot;
@@ -6751,8 +7463,8 @@ window.StudyRunner = (() => {
         shotsList.querySelectorAll('[data-qf-preview-idx]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const shot = shots[Number(btn.dataset.qfPreviewIdx)];
-            if (shot?.dataUrl && window.StudyUI?.openImageLightbox) {
-              window.StudyUI.openImageLightbox(shot.dataUrl, shot.label || 'Attached screenshot');
+            if (shot?.dataUrl && window.StudyUI?.openLightbox) {
+              window.StudyUI.openLightbox(shot.dataUrl, shot.label || 'Attached screenshot');
             }
           });
         });
@@ -6770,7 +7482,7 @@ window.StudyRunner = (() => {
         syncTriggerDraftDot();
       };
 
-      const compressImageFile = (file) => new Promise((resolve, reject) => {
+      const compressImageFile = (file, maxChars = 240_000) => new Promise((resolve, reject) => {
         if (!file || !String(file.type || '').startsWith('image/')) {
           reject(new Error('Choose an image file.'));
           return;
@@ -6781,28 +7493,44 @@ window.StudyRunner = (() => {
           const img = new Image();
           img.onerror = () => reject(new Error('Invalid image file.'));
           img.onload = () => {
-            const maxDim = 1150;
-            const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-            const w = Math.max(1, Math.round((img.width || 1) * scale));
-            const h = Math.max(1, Math.round((img.height || 1) * scale));
-            const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) { reject(new Error('Canvas unavailable.')); return; }
-            ctx.drawImage(img, 0, 0, w, h);
-            let out = canvas.toDataURL('image/webp', 0.72);
-            if (!out.startsWith('data:image/webp') || out.length > 260_000) {
-              out = canvas.toDataURL('image/jpeg', 0.74);
+            const targetCap = Math.max(48_000, Math.min(240_000, maxChars));
+            const attempts = [
+              { maxDim: 1150, mime: 'image/webp', q: 0.72 },
+              { maxDim: 1150, mime: 'image/jpeg', q: 0.72 },
+              { maxDim: 920, mime: 'image/webp', q: 0.62 },
+              { maxDim: 920, mime: 'image/jpeg', q: 0.58 },
+              { maxDim: 720, mime: 'image/jpeg', q: 0.48 },
+            ];
+            let bestOut = '';
+            let bestW = 1;
+            let bestH = 1;
+            for (const step of attempts) {
+              const scale = Math.min(1, step.maxDim / Math.max(img.width || 1, img.height || 1));
+              const w = Math.max(1, Math.round((img.width || 1) * scale));
+              const h = Math.max(1, Math.round((img.height || 1) * scale));
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) { reject(new Error('Canvas unavailable.')); return; }
+              ctx.drawImage(img, 0, 0, w, h);
+              const out = canvas.toDataURL(step.mime, step.q);
+              if (step.mime === 'image/webp' && !out.startsWith('data:image/webp')) continue;
+              if (!bestOut || out.length < bestOut.length) {
+                bestOut = out;
+                bestW = w;
+                bestH = h;
+              }
+              if (out.length <= targetCap) {
+                resolve({ dataUrl: out, label: `${file.name || 'screenshot'} (${w}×${h})` });
+                return;
+              }
             }
-            if (out.length > 260_000) {
-              out = canvas.toDataURL('image/jpeg', 0.54);
-            }
-            if (out.length > 340_000) {
-              reject(new Error('Screenshot is too large — try cropping a smaller area.'));
+            if (bestOut && bestOut.length <= maxChars) {
+              resolve({ dataUrl: bestOut, label: `${file.name || 'screenshot'} (${bestW}×${bestH})` });
               return;
             }
-            resolve({ dataUrl: out, label: `${file.name || 'screenshot'} (${w}×${h})` });
+            reject(new Error('Total screenshot size limit reached — remove a screenshot or use a smaller crop.'));
           };
           img.src = String(reader.result || '');
         };
@@ -6818,21 +7546,43 @@ window.StudyRunner = (() => {
       const attachFile = async (file) => {
         if (st.quickFixShots.length >= MAX_QF_SHOTS) {
           toast(`Up to ${MAX_QF_SHOTS} screenshots can be attached per report.`);
-          return;
+          return false;
         }
+        const usedChars = st.quickFixShots.reduce((sum, s) => sum + String(s?.dataUrl || '').length, 0);
+        const remainingBudget = MAX_QF_TOTAL_CHARS - usedChars;
+        if (remainingBudget < 32_000) {
+          toast('Total screenshot size limit reached — remove one screenshot to attach another.');
+          return false;
+        }
+        const slotsLeft = Math.max(1, MAX_QF_SHOTS - st.quickFixShots.length);
+        const perShotBudget = Math.min(remainingBudget, Math.max(165_000, Math.floor(remainingBudget / Math.min(2, slotsLeft))));
         try {
-          const res = await compressImageFile(file);
+          const res = await compressImageFile(file, Math.min(remainingBudget, perShotBudget));
           st.quickFixShots.push({ dataUrl: res.dataUrl, label: res.label });
           renderShotsList();
           if (pop.matches?.(':popover-open')) {
             positionPopoverFallback(pop, trigger);
           }
+          return true;
         } catch (err) {
           toast(err?.message || 'Could not attach screenshot.');
+          return false;
+        }
+      };
+
+      const attachFiles = async (files) => {
+        const list = Array.from(files || []);
+        for (const f of list) {
+          if (st.quickFixShots.length >= MAX_QF_SHOTS) {
+            toast(`Up to ${MAX_QF_SHOTS} screenshots can be attached per report.`);
+            break;
+          }
+          await attachFile(f);
         }
       };
 
       activeRun._attachQuickFixFile = attachFile;
+      activeRun._attachQuickFixFiles = attachFiles;
       renderShotsList();
 
       const closePop = () => {
@@ -7164,7 +7914,8 @@ window.StudyRunner = (() => {
     const action = st.pauseActive ? 'Resume question timer' : 'Pause question timer';
     const buttonLabel = finished ? 'Your final time' : devPaused ? 'Timer paused for Dev Mode' : action;
     const hintLabel = hintTime ? ` · Includes ${clockSec(hintTime)} for hints` : '';
-    const buttonTitle = (finished || devPaused ? buttonLabel : `${buttonLabel} (P)`) + hintLabel;
+    const pauseSc = getShortcutConfig().pause;
+    const buttonTitle = (finished || devPaused ? buttonLabel : `${buttonLabel}${shortcutParen(pauseSc)}`) + hintLabel;
     button.disabled = finished || devPaused;
     if (button.getAttribute('aria-label') !== buttonLabel) button.setAttribute('aria-label', buttonLabel);
     if (button.title !== buttonTitle) button.title = buttonTitle;
@@ -7712,6 +8463,7 @@ window.StudyRunner = (() => {
     const q = currentQuestion();
     if (!q) return;
     const st = itemState(q.id);
+    saveInlineRefScroll(q, st);
     const curSplit = document.body.classList.contains('runner-split-wide');
     const nextSplit = !curSplit;
     if (!nextSplit && st.readerTab === 'pdf' && dockReferenceLayout.matches) {
@@ -7725,6 +8477,16 @@ window.StudyRunner = (() => {
     renderRunner();
   }
 
+  function closeDockedReference() {
+    if (!activeRun || !document.body.classList.contains('in-runner')) return false;
+    if (!document.body.classList.contains('runner-split-ref')) return false;
+    const q = currentQuestion();
+    if (q) saveInlineRefScroll(q, itemState(q.id));
+    saveRunnerUiPrefs({ dockRefPane: false });
+    renderRunner();
+    return true;
+  }
+
   function toggleRunnerReference() {
     if (!document.body.classList.contains('in-runner')) {
       window.StudyApp?.toggleSiteReferenceSidebar?.();
@@ -7733,24 +8495,20 @@ window.StudyRunner = (() => {
     const q = currentQuestion();
     const refButton = document.getElementById('run-ref-btn');
     if (!q || refButton.hidden) return;
-    const docked = refButton.getAttribute('aria-expanded') === 'true';
-    if (!dockReferenceLayout.matches) {
+    const docked = document.body.classList.contains('runner-split-ref');
+    if (!hasTriPaneRoom()) {
       if (window.StudyUI.isReferenceDrawerOpen?.()) {
         window.StudyUI.closeReferenceDrawer();
         return;
       }
-      openReferenceDrawer(activeRun.courseMeta, q.obsidianLink?.file || '', q.obsidianLink?.heading || '', { question: q, bank: activeRun.bank });
+      openReferenceDrawer(activeRun.courseMeta, q.obsidianLink?.file || '', '', { question: q, bank: activeRun.bank });
       refButton.setAttribute('aria-expanded', 'true');
       markQuestionRefOpened(q, itemState(q.id), true);
       return;
     }
     const opening = !docked;
     if (!opening && activeRun && q) {
-      const refScrollEl = document.querySelector('.runner-pane-ref-scroll');
-      if (refScrollEl) {
-        activeRun.refScrollByQid = activeRun.refScrollByQid || {};
-        activeRun.refScrollByQid[q.id] = refScrollEl.scrollTop;
-      }
+      saveInlineRefScroll(q, itemState(q.id));
     }
     saveRunnerUiPrefs({ dockRefPane: opening });
     if (opening) {
@@ -7823,6 +8581,10 @@ window.StudyRunner = (() => {
       const item = ev.target?.closest?.('.runner-menu-item');
       if (item) {
         item.closest('[popover]')?.hidePopover?.();
+      }
+      const mediaMenu = document.getElementById('draft-media-menu');
+      if (mediaMenu?.open && !mediaMenu.contains(ev.target)) {
+        mediaMenu.open = false;
       }
     });
 
@@ -7928,14 +8690,35 @@ window.StudyRunner = (() => {
         return;
       }
 
+      if (e.key === 'Escape') {
+        const mediaMenu = document.getElementById('draft-media-menu');
+        if (mediaMenu?.open) {
+          mediaMenu.open = false;
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+      }
+
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = e.target?.tagName;
-      if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
+      if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT' || e.target?.isContentEditable) return;
 
       const key = e.key.toLowerCase();
       const sc = getShortcutConfig();
+      const curQ = currentQuestion();
+      const curSt = curQ ? itemState(curQ.id) : null;
+      const currentOptionCount = curQ?.kind === 'mcq' && Array.isArray(curQ.options) ? curQ.options.length : 0;
       const letterIdx = 'abcdef'.indexOf(key);
-      const mcqDisplayIdx = letterIdx >= 0 ? letterIdx : /^[1-9]$/.test(key) ? Number(key) - 1 : -1;
+      const numIdx = /^[1-9]$/.test(key) ? Number(key) - 1 : -1;
+      let mcqDisplayIdx = -1;
+      if (currentOptionCount > 0 && !curSt?.revealed) {
+        if (numIdx >= 0 && numIdx < currentOptionCount) {
+          mcqDisplayIdx = numIdx;
+        } else if (letterIdx >= 0 && letterIdx < currentOptionCount && !(key === 'f' && sc.flag === 'f')) {
+          mcqDisplayIdx = letterIdx;
+        }
+      }
       const mcqOpt = mcqDisplayIdx >= 0
         ? (document.querySelector(`[data-mcq-display-idx="${mcqDisplayIdx}"]`) || document.querySelector(`[data-mcq-idx="${mcqDisplayIdx}"]`))
         : null;
@@ -8021,10 +8804,14 @@ window.StudyRunner = (() => {
         .filter((it) => it.kind === 'file' && /^image\//i.test(it.type))
         .map((it) => it.getAsFile())
         .filter(Boolean);
-      if (quickFixOpen && imgFiles.length && activeRun._attachQuickFixFile) {
+      if (quickFixOpen && imgFiles.length && (activeRun._attachQuickFixFiles || activeRun._attachQuickFixFile)) {
         if (target?.id === 'quick-fix-text') return; // handled directly on quick-fix textarea
         ev.preventDefault();
-        activeRun._attachQuickFixFile(imgFiles[0]);
+        if (activeRun._attachQuickFixFiles) {
+          activeRun._attachQuickFixFiles(imgFiles);
+        } else {
+          activeRun._attachQuickFixFile(imgFiles[0]);
+        }
         return;
       }
       if (!activeRun._attachImageBlobs) return;
@@ -8289,6 +9076,7 @@ window.StudyRunner = (() => {
     setShortcutKey,
     resetShortcuts,
     formatShortcutKey,
+    closeDockedReference,
     toggleFullscreen,
     refreshCurrent: () => { if (activeRun) renderRunner(); },
   };

@@ -25,7 +25,7 @@ window.StudyQuestionCopy = (() => {
     return String(options?.[Number(value)] ?? value);
   }
 
-  function compose({ question, course, topic, state, revealed, includeHiddenSolution = false, sources, transcript, lean = false }) {
+  function compose({ question, course, topic, state, revealed, includeHiddenSolution = false, sources = [], transcript = [], solutionSources = [], solutionTranscript = [], lean = false }) {
     const showAnswerKey = Boolean(revealed || includeHiddenSolution);
     const promptTxt = question.promptMarkdown?.trim() || '';
     const blocks = [
@@ -40,7 +40,8 @@ window.StudyQuestionCopy = (() => {
     if (includePdfTranscript) {
       for (const [index, source] of sources.entries()) {
         if (transcript[index]) {
-          blocks.push(`### ${source.label}\n${lean ? transcript[index].slice(0, 2200) : transcript[index]}`);
+          const maxLen = showAnswerKey && solutionSources.length ? 1800 : 2200;
+          blocks.push(`### ${source.label}\n${lean ? transcript[index].slice(0, maxLen) : transcript[index]}`);
         } else if (!lean) {
           blocks.push(`Source: ${source.label} (no readable text could be extracted).`);
         }
@@ -104,6 +105,22 @@ window.StudyQuestionCopy = (() => {
         : '## Official solution (hidden in UI — use to grade or guide without spoiling unless asked)';
       blocks.push(heading, question.solutionMarkdown.trim());
     }
+    if (showAnswerKey && Array.isArray(solutionSources) && solutionSources.length) {
+      const solMd = question.solutionMarkdown?.trim() || '';
+      const needsSolPdf = !lean
+        || solMd.length < 260
+        || /examiner guidelines|open the original|see solution pdf|attached pdf|canvas/i.test(solMd);
+      if (needsSolPdf) {
+        for (const [index, solSource] of solutionSources.entries()) {
+          if (solutionTranscript?.[index]) {
+            const heading = revealed
+              ? `### Official solution PDF (${solSource.label})`
+              : `### Official solution PDF (hidden in UI — use to grade or guide without spoiling unless asked: ${solSource.label})`;
+            blocks.push(`${heading}\n${lean ? solutionTranscript[index].slice(0, 2200) : solutionTranscript[index]}`);
+          }
+        }
+      }
+    }
 
     return blocks.filter(Boolean).join('\n\n');
   }
@@ -139,8 +156,33 @@ window.StudyQuestionCopy = (() => {
     }
   }
 
+  function ensureSolutionReading(context) {
+    if (!context) return null;
+    if (context.solutionTranscript) return Promise.resolve(context.solutionTranscript);
+    const solSources = Array.isArray(context.model?.solutionSources) ? context.model.solutionSources : [];
+    if (!solSources.length) {
+      context.solutionTranscript = [];
+      return Promise.resolve([]);
+    }
+    if (!context.solutionReading) {
+      context.solutionReading = Promise.all(
+        solSources.map((source) => window.StudyPdf.textForPage(source).catch(() => ''))
+      ).then((transcript) => {
+        context.solutionTranscript = transcript;
+        return transcript;
+      });
+    }
+    return context.solutionReading;
+  }
+
   function bind(card, model) {
-    const context = { card, model, transcript: model.sources.length ? null : [] };
+    const context = {
+      card,
+      model,
+      transcript: model.sources.length ? null : [],
+      solutionTranscript: (model.solutionSources?.length) ? null : [],
+      solutionReading: null,
+    };
     context.reading = Promise.all(
       model.sources.map((source) => window.StudyPdf.textForPage(source).catch(() => ''))
     ).then((transcript) => {
@@ -200,10 +242,11 @@ window.StudyQuestionCopy = (() => {
 
   function tutorPayload({ includeSolution = false } = {}) {
     if (!current?.card.isConnected || document.getElementById('view-runner').hidden) return { mode: 'waiting' };
-    const { model, transcript } = current;
+    const { model, transcript, solutionTranscript } = current;
     if (model.blind) return { mode: 'blind' };
     const state = snapshotStateFromCard(current.card, model.state);
     const meta = resolveTutorMeta(model);
+    const allowSolution = Boolean(includeSolution || model.revealed);
     return {
       mode: 'practice', courseId: model.courseId, questionId: model.question.id,
       course: model.course, courseCode: meta.courseCode, topic: model.topic || '', title: model.question.title,
@@ -214,20 +257,23 @@ window.StudyQuestionCopy = (() => {
       context: compose({
         ...model,
         state,
-        revealed: Boolean(includeSolution || model.revealed),
+        revealed: Boolean(model.revealed),
+        includeHiddenSolution: Boolean(includeSolution && !model.revealed),
         transcript: transcript || [],
+        solutionTranscript: allowSolution ? (solutionTranscript || []) : [],
         lean: true,
       }).slice(0, 6_000),
     };
   }
 
-  function hasAnswerKey(question) {
+  function hasAnswerKey(question, model = null) {
     if (!question) return false;
     return Boolean(
       question.solutionMarkdown?.trim()
       || (question.kind === 'mcq' && question.answerIndex != null)
       || (Array.isArray(question.wiseflowFields) && question.wiseflowFields.length)
       || question.numericCheck
+      || (Array.isArray(model?.solutionSources) && model.solutionSources.length > 0)
     );
   }
 
@@ -252,14 +298,19 @@ window.StudyQuestionCopy = (() => {
     const model = context.model;
     // Preserve live answer values at the moment the learner asks to copy.
     const state = snapshotStateFromCard(context.card, model.state);
-    const includeHiddenSolution = Boolean(!model.blind && !model.revealed && isCopyHiddenSolutionEnabled() && hasAnswerKey(model.question));
+    const includeHiddenSolution = Boolean(!model.blind && !model.revealed && isCopyHiddenSolutionEnabled() && hasAnswerKey(model.question, model));
+    const wantsSolutionPdf = Boolean((model.revealed || includeHiddenSolution) && !model.blind && model.solutionSources?.length);
     const opts = { ...model, state, includeHiddenSolution };
     const hasPromptText = (model.question?.promptMarkdown?.trim().length || 0) >= 80;
-    const text = context.transcript
-      ? compose({ ...opts, transcript: context.transcript })
-      : (preferSync && hasPromptText)
+    const readySync = Boolean(context.transcript && (!wantsSolutionPdf || context.solutionTranscript));
+    const text = readySync
+      ? compose({ ...opts, transcript: context.transcript, solutionTranscript: wantsSolutionPdf ? (context.solutionTranscript || []) : [] })
+      : (preferSync && hasPromptText && !wantsSolutionPdf)
         ? compose({ ...opts, transcript: [] })
-        : context.reading.then((transcript) => compose({ ...opts, transcript }));
+        : Promise.all([
+            context.transcript ? Promise.resolve(context.transcript) : context.reading.catch(() => []),
+            wantsSolutionPdf ? ensureSolutionReading(context).catch(() => []) : Promise.resolve([]),
+          ]).then(([transcript, solutionTranscript]) => compose({ ...opts, transcript, solutionTranscript }));
     return { text, withHiddenSolution: includeHiddenSolution };
   }
 
@@ -428,10 +479,18 @@ window.StudyQuestionCopy = (() => {
 
   async function tutorPayloadAsync({ includeSolution = false } = {}) {
     if (!current?.card.isConnected || document.getElementById('view-runner').hidden) return { mode: 'waiting' };
+    const pending = [];
     if (!current.transcript && current.reading) {
+      pending.push(current.reading.catch(() => []));
+    }
+    if ((includeSolution || current.model?.revealed) && !current.model?.blind && current.model?.solutionSources?.length && !current.solutionTranscript) {
+      const solPromise = ensureSolutionReading(current);
+      if (solPromise) pending.push(solPromise.catch(() => []));
+    }
+    if (pending.length) {
       await Promise.race([
-        current.reading.catch(() => []),
-        new Promise((resolve) => setTimeout(resolve, 550)),
+        Promise.all(pending),
+        new Promise((resolve) => setTimeout(resolve, 2500)),
       ]);
     }
     return tutorPayload({ includeSolution });

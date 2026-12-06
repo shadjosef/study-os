@@ -196,6 +196,12 @@ def rewrite_obsidian_markdown(
     return out
 
 
+def normalize_heading_match(raw: str) -> str:
+    """Normalize a Markdown heading or query for matching (strips `#`, inline backticks, and collapses whitespace)."""
+    cleaned = str(raw or "").strip().lstrip("#").strip().replace("`", "")
+    return re.sub(r"\s+", " ", cleaned.lower()).strip()
+
+
 def extract_reference_section(
     study_os_root: Path,
     rel_file: str,
@@ -220,8 +226,8 @@ def extract_reference_section(
     slice_md = ""
 
     if heading_query:
-        q_norm = re.sub(r"\s+", " ", heading_query.strip().lower().lstrip("#").strip())
-        norm_titles = [re.sub(r"\s+", " ", h["title"].lower()) for h in headings]
+        q_norm = normalize_heading_match(heading_query)
+        norm_titles = [normalize_heading_match(h["title"]) for h in headings]
         match_idx = None
         # Pass 1: Exact normalized title match
         for idx, t_norm in enumerate(norm_titles):

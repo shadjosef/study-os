@@ -255,7 +255,9 @@ window.StudyAiTutor = (() => {
     tpl.content.querySelectorAll(
       'script, iframe, object, embed, style, link, meta, form, input, button, textarea, noscript, noembed, noframes, template, base, title, xmp, annotation-xml'
     ).forEach((n) => n.remove());
-    tpl.content.querySelectorAll('svg').forEach((svg) => { if (!svg.closest('.katex')) svg.remove(); });
+    tpl.content.querySelectorAll('svg').forEach((svg) => {
+      if (!svg.closest('.katex') && !svg.classList.contains('mf-svg')) svg.remove();
+    });
     const hasUnsafeUrlScheme = (raw) => {
       const cleaned = String(raw || '').replace(/[\u0000-\u0020\u007F]+/g, '').toLowerCase();
       return /^(?:javascript|vbscript|data):/.test(cleaned);
@@ -587,8 +589,9 @@ window.StudyAiTutor = (() => {
       } else if (/\.pdf$/i.test(name) || file.type === 'application/pdf') {
         try {
           let extracted = '';
-          if (window.StudyPdf?.extractTextFromFile) {
-            extracted = await window.StudyPdf.extractTextFromFile(file);
+          if (window.StudyPdf?.extractFileText) {
+            const pdfRes = await window.StudyPdf.extractFileText(file, 6000, 12);
+            extracted = typeof pdfRes === 'string' ? pdfRes : String(pdfRes?.text || '').trim();
           }
           if (!extracted) {
             const txt = await file.text().catch(() => '');
@@ -2278,7 +2281,7 @@ window.StudyAiTutor = (() => {
   // ---------------------------------------------------------------------------
   async function sendTurn(action, userMessage, displayBubble, turnOpts = {}) {
     if (busy) return;
-    const includeSolution = action === 'solution';
+    const includeSolution = action === 'solution' || action === 'check';
     const snap = currentExerciseSnapshot(includeSolution);
     if (snap.mode === 'blind') {
       toast('Adamlite is disabled during blind exams.');

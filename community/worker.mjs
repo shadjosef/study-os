@@ -36,6 +36,7 @@ const avatarPresets = new Set(['owl', 'fox', 'cat', 'penguin', 'rocket', 'book',
 const nicknameCooldownMs = 30 * 86_400_000;
 const maxInputBytes = 65_536;
 const maxSyncBytes = 950_000;
+const maxFeedbackBytes = 1_150_000;
 const maxIcsBytes = 2_100_000;
 const chromeExtOriginPattern = /^chrome-extension:\/\/[a-p]{32}$/;
 const chromeExtIdPattern = /^[a-p]{32}$/;
@@ -467,7 +468,9 @@ export default {
             ? 96_000
             : (path === '/schedule/timeedit-push' || path === '/ai/tutor')
               ? maxIcsBytes
-              : (path === '/sync' || path === '/courses/sync' || path === '/materials/chunk' || path === '/feedback' || path === '/pad/push' || path === '/reference-sheets/generate' || path === '/contributions/submit' || path === '/admin/reference-sheets' || path === '/admin/contributions') ? maxSyncBytes : maxInputBytes;
+              : path === '/feedback'
+                ? maxFeedbackBytes
+                : (path === '/sync' || path === '/courses/sync' || path === '/materials/chunk' || path === '/pad/push' || path === '/reference-sheets/generate' || path === '/contributions/submit' || path === '/admin/reference-sheets' || path === '/admin/contributions') ? maxSyncBytes : maxInputBytes;
       try { data = await readJson(request, limit); }
       catch (err) {
         if (err instanceof PayloadTooLargeError) return reply({ error: 'Request too large.' }, 413);

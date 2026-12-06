@@ -176,6 +176,10 @@
       white-space: nowrap;
     }
     .pill.is-err { background: rgba(220, 38, 38, 0.12); color: var(--bad); }
+    .pill.is-warn { background: rgba(217, 119, 6, 0.14); color: #b45309; }
+    @media (prefers-color-scheme: dark) {
+      .pill.is-warn { background: rgba(251, 191, 36, 0.16); color: #fbbf24; }
+    }
     .dot {
       width: 7px;
       height: 7px;
@@ -390,12 +394,24 @@
       touch-action: manipulation;
       transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.1s ease, box-shadow 0.14s ease;
     }
-    .mcq-card:active { transform: scale(0.985); }
+    .mcq-card:active:not(:disabled) { transform: scale(0.985); }
+    .mcq-card:disabled { cursor: default; }
     .mcq-card.is-selected {
       border-color: var(--accent);
       background: var(--accent-soft);
       box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
     }
+    .mcq-card.is-correct {
+      border-color: var(--good);
+      background: color-mix(in srgb, var(--good) 12%, transparent);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--good) 35%, transparent);
+    }
+    .mcq-card.is-wrong {
+      border-color: var(--bad);
+      background: color-mix(in srgb, var(--bad) 11%, transparent);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad) 32%, transparent);
+    }
+    .mcq-card.is-dimmed { opacity: 0.56; }
     .mcq-letter {
       width: 28px;
       height: 28px;
@@ -413,9 +429,19 @@
       background: var(--accent);
       color: #ffffff;
     }
+    .mcq-card.is-correct .mcq-letter {
+      background: var(--good);
+      color: #ffffff;
+    }
+    .mcq-card.is-wrong .mcq-letter {
+      background: var(--bad);
+      color: #ffffff;
+    }
     @media (prefers-color-scheme: dark) {
       .mcq-card { background: rgba(255, 255, 255, 0.055); }
       .mcq-card.is-selected .mcq-letter { color: #052019; }
+      .mcq-card.is-correct .mcq-letter { color: #052019; }
+      .mcq-card.is-wrong .mcq-letter { color: #2b0707; }
     }
     .mcq-text {
       flex: 1;
@@ -425,13 +451,17 @@
       font-weight: 520;
       word-break: break-word;
     }
-    .mcq-check {
+    .mcq-check, .mcq-cross {
       flex-shrink: 0;
       color: var(--accent);
       opacity: 0;
       transition: opacity 0.12s ease;
     }
     .mcq-card.is-selected .mcq-check { opacity: 1; }
+    .mcq-card.is-correct .mcq-check { opacity: 1; color: var(--good); }
+    .mcq-card.is-wrong .mcq-cross { opacity: 1; color: var(--bad); }
+    .mcq-sync-good { color: var(--good); }
+    .mcq-sync-bad { color: var(--bad); }
 
     /* Ink Canvas Workspace */
     .ink-section {
@@ -822,7 +852,7 @@
       <!-- Direct MCQ Options (shown when active laptop question is MCQ) -->
       <section class="mcq-panel" id="mcq-panel" hidden aria-label="Multiple choice options">
         <div class="mcq-head">
-          <span>Multiple Choice · Tap to answer on laptop</span>
+          <span id="mcq-head-title">Multiple Choice · Tap to answer on laptop</span>
           <span id="mcq-sync-label"></span>
         </div>
         <div class="mcq-grid" id="mcq-grid"></div>
@@ -973,6 +1003,7 @@
 
       const CHECK_SVG = '<svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
       const MCQ_CHECK_SVG = '<svg class="ui-ico mcq-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+      const MCQ_CROSS_SVG = '<svg class="ui-ico mcq-cross" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 
       function parseHashCreds() {
         const rawHash = (location.hash || '').replace(/^#/, '');
@@ -1052,7 +1083,11 @@
           body: JSON.stringify(body),
         });
         const json = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`);
+        if (!res.ok) {
+          const err = new Error(json?.error || `HTTP ${res.status}`);
+          err.status = res.status;
+          throw err;
+        }
         if (json?.expiresAt) persistCredsExpiry(json.expiresAt);
         return json;
       }
@@ -1103,13 +1138,31 @@
         return -1;
       }
 
+      function cleanQuestionSnippet(raw) {
+        let s = String(raw || '');
+        if (!s.trim()) return '';
+        // Strip BI Canvas / PDF viewer boilerplate links (including truncated trailing copies)
+        s = s.replace(/\[(?:Open (?:the )?(?:original )?(?:paper|exam|examiner guidelines?|solution|PDF)[^\]]*)\]\([^)]*\)/gi, '');
+        s = s.replace(/\[(?:Open (?:the )?(?:original )?(?:paper|exam|examiner guidelines?|solution|PDF)[^\]]*)\]\([^)]*$/gi, '');
+        // Strip markdown images and unwrap remaining markdown links [label](url) -> label
+        s = s.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1');
+        s = s.replace(/\[([^\]]+)\]\((?:https?:\/\/|\/|\.\.?\/|mailto:)[^)]*\)/gi, '$1');
+        s = s.replace(/\[([^\]]+)\]\([^)\s]+\)/g, '$1');
+        s = s.replace(/\[([^\]]+)\]\(https?:\/\/[^)]*$/gi, '$1');
+        return s
+          .replace(/\r\n?/g, '\n')
+          .replace(/[ \t]{2,}/g, ' ')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim();
+      }
+
       function renderActiveBanner() {
         const courseText = String(activeState?.course || lastActiveCourse || '').trim();
         const titleText = String(activeState?.title || lastActiveTitle || '').trim();
         const total = Number(activeState?.total || 0);
         const index = Number(activeState?.index || 0);
         const kind = String(activeState?.kind || '').trim();
-        const snippet = String(activeState?.promptSnippet || '').trim();
+        const snippet = cleanQuestionSnippet(activeState?.promptSnippet || '');
 
         $('ex-course').textContent = courseText || 'Paired';
         $('ex-title').textContent = titleText || 'Open any Math, Accounting, or MCQ exercise on your laptop';
@@ -1155,6 +1208,8 @@
       function renderMcqPanel() {
         const panel = $('mcq-panel');
         const grid = $('mcq-grid');
+        const headTitle = $('mcq-head-title');
+        const syncLbl = $('mcq-sync-label');
         const options = Array.isArray(activeState?.options) ? activeState.options : [];
         const isMcq = activeState?.kind === 'mcq' && options.length > 0;
         if (!isMcq) {
@@ -1164,9 +1219,44 @@
         }
 
         panel.hidden = false;
-        let selectedIdx = normalizeSelectedIndex(activeState?.selectedChoice, options.length);
-        if (pendingMcq && pendingMcq.questionKey === currentQuestionKey && Date.now() < pendingMcq.until) {
+        const isRevealed = Boolean(activeState?.revealed);
+        const rawSelected = (activeState?.selectedChoice !== undefined && activeState?.selectedChoice !== null && activeState?.selectedChoice !== '')
+          ? activeState.selectedChoice
+          : activeState?.selectedIndex;
+        let selectedIdx = normalizeSelectedIndex(rawSelected, options.length);
+        const correctIdx = normalizeSelectedIndex(activeState?.correctIndex, options.length);
+
+        if (isRevealed) {
+          pendingMcq = null;
+        } else if (pendingMcq && pendingMcq.questionKey === currentQuestionKey && Date.now() < pendingMcq.until) {
           selectedIdx = pendingMcq.displayIndex;
+        }
+
+        if (isRevealed) {
+          headTitle.textContent = 'Multiple Choice · Answer revealed';
+          syncLbl.className = '';
+          if (correctIdx >= 0 && selectedIdx >= 0) {
+            if (selectedIdx === correctIdx) {
+              syncLbl.textContent = 'Correct';
+              syncLbl.className = 'mcq-sync-good';
+            } else {
+              syncLbl.textContent = `Answer: ${LETTERS[correctIdx] || String(correctIdx + 1)}`;
+              syncLbl.className = 'mcq-sync-bad';
+            }
+          } else if (correctIdx >= 0) {
+            syncLbl.textContent = `Answer: ${LETTERS[correctIdx] || String(correctIdx + 1)}`;
+            syncLbl.className = 'mcq-sync-good';
+          } else {
+            syncLbl.textContent = 'Locked';
+          }
+        } else {
+          headTitle.textContent = 'Multiple Choice · Tap to answer on laptop';
+          if (syncLbl.className) {
+            syncLbl.className = '';
+            if (syncLbl.textContent === 'Correct' || syncLbl.textContent === 'Locked' || syncLbl.textContent.startsWith('Answer:')) {
+              syncLbl.textContent = '';
+            }
+          }
         }
 
         const compactTwoCol = options.length >= 2 && options.length <= 4 && options.every((opt) => {
@@ -1180,12 +1270,24 @@
           const letter = (typeof opt === 'object' && opt?.label) ? String(opt.label) : (LETTERS[idx] || String(idx + 1));
           const text = typeof opt === 'string' ? opt : String(opt?.text ?? opt?.value ?? '');
           const isSelected = idx === selectedIdx;
+          const isCorrect = isRevealed && correctIdx >= 0 && idx === correctIdx;
+          const isWrong = isRevealed && correctIdx >= 0 && isSelected && idx !== correctIdx;
+          const isDimmed = isRevealed && correctIdx >= 0 && !isCorrect && !isWrong;
 
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'mcq-card' + (isSelected ? ' is-selected' : '');
+          let cls = 'mcq-card';
+          if (isCorrect) cls += ' is-correct';
+          else if (isWrong) cls += ' is-wrong';
+          else if (isSelected) cls += ' is-selected';
+          if (isDimmed) cls += ' is-dimmed';
+          btn.className = cls;
           btn.dataset.displayIdx = String(idx);
           btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+          if (isRevealed) {
+            btn.disabled = true;
+            btn.setAttribute('aria-disabled', 'true');
+          }
 
           const badge = document.createElement('span');
           badge.className = 'mcq-letter';
@@ -1197,8 +1299,10 @@
 
           btn.appendChild(badge);
           btn.appendChild(textSpan);
-          btn.insertAdjacentHTML('beforeend', MCQ_CHECK_SVG);
-          btn.addEventListener('click', () => handleSelectMcq(idx, letter));
+          btn.insertAdjacentHTML('beforeend', isWrong ? MCQ_CROSS_SVG : MCQ_CHECK_SVG);
+          if (!isRevealed) {
+            btn.addEventListener('click', () => handleSelectMcq(idx, letter));
+          }
           grid.appendChild(btn);
         });
       }
@@ -1234,8 +1338,10 @@
       }
 
       function handleSelectMcq(displayIndex, letter) {
+        if (activeState?.revealed) return;
         pendingMcq = { questionKey: currentQuestionKey, displayIndex, until: Date.now() + 2600 };
         if (activeState) activeState.selectedChoice = displayIndex;
+        $('mcq-sync-label').className = '';
         $('mcq-sync-label').textContent = `Synced ${letter}`;
         renderMcqPanel();
         sendPadAction({
@@ -1291,8 +1397,8 @@
       let highlighterColor = '#facc15';
       let baseSize = 3.6;
       let canvasDpr = 1;
-      let canvasCssW = 600;
-      let canvasCssH = 420;
+      let canvasCssW = 0;
+      let canvasCssH = 0;
 
       // Stroke history for current question
       let strokes = [];
@@ -1393,6 +1499,32 @@
           : 'Stylus-Only mode off — pen, finger, and mouse all draw.');
       });
 
+      function scaleStrokeList(list, sx, sy) {
+        const seen = new Set();
+        for (const s of list) {
+          if (!s || !Array.isArray(s.pts) || seen.has(s)) continue;
+          seen.add(s);
+          for (const pt of s.pts) {
+            pt[0] = round2(pt[0] * sx);
+            pt[1] = round2(pt[1] * sy);
+          }
+        }
+      }
+
+      function scaleAllStrokes(sx, sy) {
+        const all = [...strokes];
+        if (activeStroke) all.push(activeStroke);
+        for (const cmd of undoStack) {
+          if (cmd?.stroke) all.push(cmd.stroke);
+          if (Array.isArray(cmd?.prevStrokes)) all.push(...cmd.prevStrokes);
+        }
+        for (const cmd of redoStack) {
+          if (cmd?.stroke) all.push(cmd.stroke);
+          if (Array.isArray(cmd?.prevStrokes)) all.push(...cmd.prevStrokes);
+        }
+        scaleStrokeList(all, sx, sy);
+      }
+
       function resizeInkCanvases() {
         const rect = stageEl.getBoundingClientRect();
         if (rect.width < 20 || rect.height < 20) return;
@@ -1400,14 +1532,30 @@
         const nextW = Math.round(rect.width * nextDpr);
         const nextH = Math.round(rect.height * nextDpr);
         if (inkCanvas.width === nextW && inkCanvas.height === nextH && canvasDpr === nextDpr) return;
+        const oldW = canvasCssW;
+        const oldH = canvasCssH;
+        const newW = rect.width;
+        const newH = rect.height;
+        if (oldW > 0 && oldH > 0 && (Math.abs(newW - oldW) >= 1 || Math.abs(newH - oldH) >= 1)) {
+          scaleAllStrokes(newW / oldW, newH / oldH);
+          if (strokes.length > 0) scheduleInkSave();
+        }
         canvasDpr = nextDpr;
-        canvasCssW = rect.width;
-        canvasCssH = rect.height;
+        canvasCssW = newW;
+        canvasCssH = newH;
         inkCanvas.width = nextW;
         inkCanvas.height = nextH;
         liveCanvas.width = nextW;
         liveCanvas.height = nextH;
         redrawAllStrokes();
+        if (activeStroke) {
+          if (activeStroke.tool === 'highlighter') {
+            clearLiveLayer();
+            drawStrokeFull(liveCtx, activeStroke);
+          } else {
+            drawStrokeFull(inkCtx, activeStroke);
+          }
+        }
       }
 
       function configureStrokeCtx(ctx, stroke) {
@@ -1666,8 +1814,18 @@
         scheduleInkSave();
       }
 
+      function cancelActiveStroke(ev) {
+        if (!activeStroke || (ev && ev.pointerId !== activePointerId)) return;
+        activeStroke = null;
+        activePointerId = null;
+        activePointerType = '';
+        lastPointerClient = null;
+        clearLiveLayer();
+        redrawAllStrokes();
+      }
+
       inkCanvas.addEventListener('pointerup', finishActiveStroke);
-      inkCanvas.addEventListener('pointercancel', finishActiveStroke);
+      inkCanvas.addEventListener('pointercancel', cancelActiveStroke);
 
       // Undo / Redo / Clear
       function doUndo() {
@@ -1744,7 +1902,11 @@
             const oldest = idx.shift();
             if (oldest) sessionStorage.removeItem(INK_STORE_PREFIX + oldest);
           }
-          const serialized = JSON.stringify(strokeList);
+          const serialized = JSON.stringify({
+            w: canvasCssW > 0 ? round1(canvasCssW) : 0,
+            h: canvasCssH > 0 ? round1(canvasCssH) : 0,
+            strokes: strokeList,
+          });
           try {
             sessionStorage.setItem(storageKey, serialized);
           } catch {
@@ -1764,11 +1926,24 @@
 
       function loadInkForKey(key) {
         try {
-          const raw = JSON.parse(sessionStorage.getItem(INK_STORE_PREFIX + key) || '[]');
-          if (!Array.isArray(raw)) return [];
-          return raw.filter((s) => s && Array.isArray(s.pts) && s.pts.length > 0);
+          const raw = JSON.parse(sessionStorage.getItem(INK_STORE_PREFIX + key) || 'null');
+          if (Array.isArray(raw)) {
+            return {
+              w: 0,
+              h: 0,
+              strokes: raw.filter((s) => s && Array.isArray(s.pts) && s.pts.length > 0),
+            };
+          }
+          if (raw && typeof raw === 'object' && Array.isArray(raw.strokes)) {
+            return {
+              w: Number(raw.w) > 0 ? Number(raw.w) : 0,
+              h: Number(raw.h) > 0 ? Number(raw.h) : 0,
+              strokes: raw.strokes.filter((s) => s && Array.isArray(s.pts) && s.pts.length > 0),
+            };
+          }
+          return { w: 0, h: 0, strokes: [] };
         } catch {
-          return [];
+          return { w: 0, h: 0, strokes: [] };
         }
       }
 
@@ -1792,7 +1967,12 @@
         if (nextKey === currentQuestionKey) return;
         flushCurrentInkToStorage();
         currentQuestionKey = nextKey;
-        strokes = loadInkForKey(nextKey);
+        const loaded = loadInkForKey(nextKey);
+        strokes = loaded.strokes;
+        if (loaded.w > 0 && loaded.h > 0 && canvasCssW > 0 && canvasCssH > 0
+          && (Math.abs(canvasCssW - loaded.w) >= 1 || Math.abs(canvasCssH - loaded.h) >= 1)) {
+          scaleStrokeList(strokes, canvasCssW / loaded.w, canvasCssH / loaded.h);
+        }
         undoStack = strokes.map((s) => ({ op: 'stroke', stroke: s }));
         redoStack = [];
         activeStroke = null;
@@ -2011,13 +2191,26 @@
       // Live Polling (/pad/info every 2.5s + immediate on focus/visibility)
       // -----------------------------------------------------------------------
       let infoInFlight = false;
+      let pollTimer = null;
+      let pairingExpired = false;
+      let wasDisconnected = false;
+
+      function isPermanentPairingError(err) {
+        const status = Number(err?.status || 0);
+        return status === 404 || status === 403 || status === 410;
+      }
+
       async function refreshInfo() {
-        if (infoInFlight) return;
+        if (infoInFlight || pairingExpired) return;
         infoInFlight = true;
         try {
           const info = await postApi('/pad/info', { code: creds.code, pushKey: creds.pushKey });
-          $('conn-pill').classList.remove('is-err');
+          $('conn-pill').classList.remove('is-err', 'is-warn');
           $('conn-txt').textContent = `Paired · ${info.code}`;
+          if (wasDisconnected) {
+            wasDisconnected = false;
+            setStatus('Reconnected to laptop.', 'ok', true);
+          }
 
           lastActiveTitle = String(info.activeTitle || '');
           lastActiveCourse = String(info.activeCourse || '');
@@ -2027,15 +2220,30 @@
           if (nextKey !== currentQuestionKey) {
             pendingMcq = null;
             snippetExpanded = false;
+            $('mcq-sync-label').className = '';
             $('mcq-sync-label').textContent = '';
             switchCanvasQuestion(nextKey);
           }
           renderActiveBanner();
           updateHistoryButtons();
         } catch (err) {
-          $('conn-pill').classList.add('is-err');
-          $('conn-txt').textContent = 'Expired';
-          setStatus(err?.message || 'Pairing expired — scan a fresh QR code on your laptop.', 'err');
+          if (isPermanentPairingError(err)) {
+            pairingExpired = true;
+            if (pollTimer !== null) {
+              clearInterval(pollTimer);
+              pollTimer = null;
+            }
+            $('conn-pill').classList.remove('is-warn');
+            $('conn-pill').classList.add('is-err');
+            $('conn-txt').textContent = 'Expired';
+            setStatus('Pairing expired — scan a fresh QR code', 'err');
+          } else {
+            wasDisconnected = true;
+            $('conn-pill').classList.remove('is-err');
+            $('conn-pill').classList.add('is-warn');
+            $('conn-txt').textContent = 'Reconnecting…';
+            setStatus('Connection lost — reconnecting…', 'err');
+          }
         } finally {
           infoInFlight = false;
         }
@@ -2049,19 +2257,27 @@
       window.addEventListener('resize', () => {
         if (mode === 'ink') resizeInkCanvases();
       });
-      window.addEventListener('focus', () => refreshInfo());
+      window.addEventListener('focus', () => { if (!pairingExpired) refreshInfo(); });
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) refreshInfo();
-        else flushCurrentInkToStorage();
+        if (!document.hidden) {
+          if (!pairingExpired) refreshInfo();
+        } else {
+          flushCurrentInkToStorage();
+        }
       });
       window.addEventListener('pagehide', () => flushCurrentInkToStorage());
 
       // Initialize default canvas strokes and begin live sync
-      strokes = loadInkForKey(currentQuestionKey);
+      const initialInk = loadInkForKey(currentQuestionKey);
+      strokes = initialInk.strokes;
+      if (initialInk.w > 0 && initialInk.h > 0) {
+        canvasCssW = initialInk.w;
+        canvasCssH = initialInk.h;
+      }
       undoStack = strokes.map((s) => ({ op: 'stroke', stroke: s }));
       resizeInkCanvases();
       refreshInfo();
-      setInterval(() => { if (!document.hidden) refreshInfo(); }, 2500);
+      pollTimer = setInterval(() => { if (!document.hidden && !pairingExpired) refreshInfo(); }, 2500);
     })();
   </script>
 </body>

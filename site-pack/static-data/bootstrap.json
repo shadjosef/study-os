@@ -30,16 +30,16 @@
           }
         ]
       },
-      "questionCount": 329,
-      "officialCount": 149,
+      "questionCount": 537,
+      "officialCount": 357,
       "bookCount": 0,
       "aiSyntheticCount": 180,
-      "mcqCount": 178,
-      "writtenOrCalcCount": 151,
+      "mcqCount": 295,
+      "writtenOrCalcCount": 242,
       "hardCount": 37,
       "highDlpfcCount": 94,
-      "medDlpfcCount": 87,
-      "lowDlpfcCount": 148,
+      "medDlpfcCount": 186,
+      "lowDlpfcCount": 257,
       "flowmultiCount": 0,
       "topicCount": 9,
       "topics": [
@@ -199,69 +199,220 @@
       "collections": [
         {
           "id": "E23F",
-          "title": "Autumn 2023",
+          "title": "Autumn 2023 · Official Exam Extract (EXC 3420)",
           "kind": "exam",
           "provenance": {
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 8,
+            "syntheticTasks": 0,
+            "officialTasks": 8,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "priorityRank": 14,
+          "questionIds": [
+            "econ-2522:E23F-1-1",
+            "econ-2522:E23F-1-2",
+            "econ-2522:E23F-1-3",
+            "econ-2522:E23F-1-4",
+            "econ-2522:E23F-1-6",
+            "econ-2522:E23F-1-7",
+            "econ-2522:E23F-2-1",
+            "econ-2522:E23F-2-2"
+          ],
+          "questionCount": 8,
+          "parMinutes": 14
         },
         {
           "id": "E24S",
-          "title": "Spring 2024",
+          "title": "Spring 2024 · Official Exam Extract (EXC 3420)",
           "kind": "exam",
           "provenance": {
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 8,
+            "syntheticTasks": 0,
+            "officialTasks": 8,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "priorityRank": 13,
+          "questionIds": [
+            "econ-2522:E24S-1-1",
+            "econ-2522:E24S-1-2",
+            "econ-2522:E24S-1-3",
+            "econ-2522:E24S-1-4",
+            "econ-2522:E24S-1-9",
+            "econ-2522:E24S-1-10",
+            "econ-2522:E24S-2-1",
+            "econ-2522:E24S-2-2"
+          ],
+          "questionCount": 8,
+          "parMinutes": 13
         },
         {
           "id": "E24F",
-          "title": "Autumn 2024",
+          "title": "Autumn 2024 · Official Exam (EXC 3420)",
           "kind": "exam",
           "provenance": {
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 18,
+            "syntheticTasks": 0,
+            "officialTasks": 18,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "priorityRank": 5,
+          "questionIds": [
+            "econ-2522:E24F-1-1",
+            "econ-2522:E24F-1-2",
+            "econ-2522:E24F-1-3",
+            "econ-2522:E24F-1-4",
+            "econ-2522:E24F-1-5",
+            "econ-2522:E24F-1-6",
+            "econ-2522:E24F-1-7",
+            "econ-2522:E24F-1-8",
+            "econ-2522:E24F-1-9",
+            "econ-2522:E24F-1-10",
+            "econ-2522:E24F-2-1",
+            "econ-2522:E24F-2-2",
+            "econ-2522:E24F-2-3",
+            "econ-2522:E24F-3-1",
+            "econ-2522:E24F-3-2",
+            "econ-2522:E24F-3-3",
+            "econ-2522:E24F-3-4",
+            "econ-2522:E24F-3-5"
+          ],
+          "questionCount": 18,
+          "parMinutes": 60
         },
         {
           "id": "E25S",
-          "title": "Spring 2025",
+          "title": "Spring 2025 · Official Exam (EXC 3420)",
           "kind": "exam",
           "provenance": {
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 18,
+            "syntheticTasks": 0,
+            "officialTasks": 18,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "priorityRank": 4,
+          "questionIds": [
+            "econ-2522:E25S-1-1",
+            "econ-2522:E25S-1-2",
+            "econ-2522:E25S-1-3",
+            "econ-2522:E25S-1-4",
+            "econ-2522:E25S-1-5",
+            "econ-2522:E25S-1-6",
+            "econ-2522:E25S-1-7",
+            "econ-2522:E25S-1-8",
+            "econ-2522:E25S-1-9",
+            "econ-2522:E25S-1-10",
+            "econ-2522:E25S-2-1",
+            "econ-2522:E25S-2-2",
+            "econ-2522:E25S-2-3",
+            "econ-2522:E25S-3-1",
+            "econ-2522:E25S-3-2",
+            "econ-2522:E25S-3-3",
+            "econ-2522:E25S-3-4",
+            "econ-2522:E25S-3-5"
+          ],
+          "questionCount": 18,
+          "parMinutes": 56
         },
         {
           "id": "E25F",
-          "title": "Autumn 2025",
+          "title": "Autumn 2025 · Official Exam (EXC 3420)",
           "kind": "exam",
           "provenance": {
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 18,
+            "syntheticTasks": 0,
+            "officialTasks": 18,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "priorityRank": 3,
+          "questionIds": [
+            "econ-2522:E25F-1-1",
+            "econ-2522:E25F-1-2",
+            "econ-2522:E25F-1-3",
+            "econ-2522:E25F-1-4",
+            "econ-2522:E25F-1-5",
+            "econ-2522:E25F-1-6",
+            "econ-2522:E25F-1-7",
+            "econ-2522:E25F-1-8",
+            "econ-2522:E25F-1-9",
+            "econ-2522:E25F-1-10",
+            "econ-2522:E25F-2-1",
+            "econ-2522:E25F-2-2",
+            "econ-2522:E25F-2-3",
+            "econ-2522:E25F-3-1",
+            "econ-2522:E25F-3-2",
+            "econ-2522:E25F-3-3",
+            "econ-2522:E25F-3-4",
+            "econ-2522:E25F-3-5"
+          ],
+          "questionCount": 18,
+          "parMinutes": 58
         },
         {
           "id": "E26S",
-          "title": "Spring 2026 Official Exam (Full 3-Part Paper)",
+          "title": "Spring 2026 · Official Exam (EXC 3420)",
           "kind": "exam",
           "provenance": {
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 14,
+            "syntheticTasks": 0,
+            "officialTasks": 14,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "scoringNote": "Study-OS practice scoring gives equal weight to the three sections (30 points each).",
+          "priorityRank": 2,
+          "questionIds": [
+            "econ-2522:E26S-1-1",
+            "econ-2522:E26S-1-2",
+            "econ-2522:E26S-1-3",
+            "econ-2522:E26S-1-4",
+            "econ-2522:E26S-1-5",
+            "econ-2522:E26S-1-6",
+            "econ-2522:E26S-1-7",
+            "econ-2522:E26S-1-8",
+            "econ-2522:E26S-1-9",
+            "econ-2522:E26S-1-10",
+            "econ-2522:E26S-2-1",
+            "econ-2522:E26S-2-2",
+            "econ-2522:E26S-2-3",
+            "econ-2522:E26S-3-1"
+          ],
+          "questionCount": 14,
+          "parMinutes": 54
         },
         {
           "id": "T1",
@@ -271,8 +422,21 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 3,
+            "syntheticTasks": 0,
+            "officialTasks": 3,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "econ-2522:T1-1",
+            "econ-2522:T1-2",
+            "econ-2522:T1-3"
+          ],
+          "questionCount": 3,
+          "parMinutes": 53
         },
         {
           "id": "T2",
@@ -282,8 +446,22 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 4,
+            "syntheticTasks": 0,
+            "officialTasks": 4,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "econ-2522:T2-1",
+            "econ-2522:T2-2",
+            "econ-2522:T2-3",
+            "econ-2522:T2-4"
+          ],
+          "questionCount": 4,
+          "parMinutes": 64
         },
         {
           "id": "T3A",
@@ -293,8 +471,23 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 5,
+            "syntheticTasks": 0,
+            "officialTasks": 5,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "econ-2522:T3A-1",
+            "econ-2522:T3A-2",
+            "econ-2522:T3A-3",
+            "econ-2522:T3A-4",
+            "econ-2522:T3A-5"
+          ],
+          "questionCount": 5,
+          "parMinutes": 95
         },
         {
           "id": "T3B",
@@ -304,8 +497,23 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 5,
+            "syntheticTasks": 0,
+            "officialTasks": 5,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "econ-2522:T3B-1",
+            "econ-2522:T3B-2",
+            "econ-2522:T3B-3",
+            "econ-2522:T3B-4",
+            "econ-2522:T3B-5"
+          ],
+          "questionCount": 5,
+          "parMinutes": 107
         },
         {
           "id": "T4",
@@ -315,8 +523,22 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 4,
+            "syntheticTasks": 0,
+            "officialTasks": 4,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "econ-2522:T4-1",
+            "econ-2522:T4-2",
+            "econ-2522:T4-3",
+            "econ-2522:T4-4"
+          ],
+          "questionCount": 4,
+          "parMinutes": 55
         },
         {
           "id": "T5A",
@@ -326,8 +548,21 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 3,
+            "syntheticTasks": 0,
+            "officialTasks": 3,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "econ-2522:T5A-1",
+            "econ-2522:T5A-2",
+            "econ-2522:T5A-3"
+          ],
+          "questionCount": 3,
+          "parMinutes": 53
         },
         {
           "id": "T5B",
@@ -337,8 +572,19 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 1,
+            "syntheticTasks": 0,
+            "officialTasks": 1,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "econ-2522:T5B-1"
+          ],
+          "questionCount": 1,
+          "parMinutes": 25
         },
         {
           "id": "T6",
@@ -348,8 +594,22 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 4,
+            "syntheticTasks": 0,
+            "officialTasks": 4,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "econ-2522:T6-1",
+            "econ-2522:T6-2",
+            "econ-2522:T6-3",
+            "econ-2522:T6-4"
+          ],
+          "questionCount": 4,
+          "parMinutes": 51
         },
         {
           "id": "T7",
@@ -359,8 +619,20 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 2,
+            "syntheticTasks": 0,
+            "officialTasks": 2,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "econ-2522:T7-1",
+            "econ-2522:T7-2"
+          ],
+          "questionCount": 2,
+          "parMinutes": 45
         },
         {
           "id": "T8",
@@ -370,8 +642,21 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 3,
+            "syntheticTasks": 0,
+            "officialTasks": 3,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "econ-2522:T8-1",
+            "econ-2522:T8-2",
+            "econ-2522:T8-3"
+          ],
+          "questionCount": 3,
+          "parMinutes": 53
         },
         {
           "id": "T9",
@@ -381,8 +666,22 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 4,
+            "syntheticTasks": 0,
+            "officialTasks": 4,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "econ-2522:T9-1",
+            "econ-2522:T9-2",
+            "econ-2522:T9-3",
+            "econ-2522:T9-4"
+          ],
+          "questionCount": 4,
+          "parMinutes": 63
         },
         {
           "id": "L7",
@@ -392,8 +691,34 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 16,
+            "syntheticTasks": 0,
+            "officialTasks": 16,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "econ-2522:L7-1",
+            "econ-2522:L7-2",
+            "econ-2522:L7-3",
+            "econ-2522:L7-4",
+            "econ-2522:L7-5",
+            "econ-2522:L7-6",
+            "econ-2522:L7-7",
+            "econ-2522:L7-8",
+            "econ-2522:L7-9",
+            "econ-2522:L7-10",
+            "econ-2522:L7-11",
+            "econ-2522:L7-12",
+            "econ-2522:L7-13",
+            "econ-2522:L7-14",
+            "econ-2522:L7-15",
+            "econ-2522:L7-16"
+          ],
+          "questionCount": 16,
+          "parMinutes": 132
         },
         {
           "id": "L11",
@@ -403,8 +728,24 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 6,
+            "syntheticTasks": 0,
+            "officialTasks": 6,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "econ-2522:L11-1",
+            "econ-2522:L11-2",
+            "econ-2522:L11-3",
+            "econ-2522:L11-4",
+            "econ-2522:L11-5",
+            "econ-2522:L11-6"
+          ],
+          "questionCount": 6,
+          "parMinutes": 112
         },
         {
           "id": "L16",
@@ -414,8 +755,22 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 4,
+            "syntheticTasks": 0,
+            "officialTasks": 4,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "econ-2522:L16-1",
+            "econ-2522:L16-2",
+            "econ-2522:L16-3",
+            "econ-2522:L16-4"
+          ],
+          "questionCount": 4,
+          "parMinutes": 26
         },
         {
           "id": "L4",
@@ -425,8 +780,19 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 1,
+            "syntheticTasks": 0,
+            "officialTasks": 1,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "econ-2522:L4-1"
+          ],
+          "questionCount": 1,
+          "parMinutes": 50
         },
         {
           "id": "SYN-MCQ",
@@ -436,8 +802,145 @@
             "category": "ai_synthetic",
             "label": "AI Synthetic",
             "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)"
-          }
+            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "totalTasks": 120,
+            "syntheticTasks": 120,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "LLM-generated (legacy — model unlogged)",
+                "count": 120,
+                "tier": "unlogged"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 120,
+            "modelTier": "unlogged"
+          },
+          "questionIds": [
+            "econ-2522:M001",
+            "econ-2522:M002",
+            "econ-2522:M003",
+            "econ-2522:M004",
+            "econ-2522:M005",
+            "econ-2522:M006",
+            "econ-2522:M007",
+            "econ-2522:M008",
+            "econ-2522:M009",
+            "econ-2522:M010",
+            "econ-2522:M011",
+            "econ-2522:M012",
+            "econ-2522:M013",
+            "econ-2522:M014",
+            "econ-2522:M015",
+            "econ-2522:M016",
+            "econ-2522:M017",
+            "econ-2522:M018",
+            "econ-2522:M019",
+            "econ-2522:M020",
+            "econ-2522:M021",
+            "econ-2522:M022",
+            "econ-2522:M023",
+            "econ-2522:M024",
+            "econ-2522:M025",
+            "econ-2522:M026",
+            "econ-2522:M027",
+            "econ-2522:M028",
+            "econ-2522:M029",
+            "econ-2522:M030",
+            "econ-2522:M031",
+            "econ-2522:M032",
+            "econ-2522:M033",
+            "econ-2522:M034",
+            "econ-2522:M035",
+            "econ-2522:M036",
+            "econ-2522:M037",
+            "econ-2522:M038",
+            "econ-2522:M039",
+            "econ-2522:M040",
+            "econ-2522:M041",
+            "econ-2522:M042",
+            "econ-2522:M043",
+            "econ-2522:M044",
+            "econ-2522:M045",
+            "econ-2522:M046",
+            "econ-2522:M047",
+            "econ-2522:M048",
+            "econ-2522:M049",
+            "econ-2522:M050",
+            "econ-2522:M051",
+            "econ-2522:M052",
+            "econ-2522:M053",
+            "econ-2522:M054",
+            "econ-2522:M055",
+            "econ-2522:M056",
+            "econ-2522:M057",
+            "econ-2522:M058",
+            "econ-2522:M059",
+            "econ-2522:M060",
+            "econ-2522:M061",
+            "econ-2522:M062",
+            "econ-2522:M063",
+            "econ-2522:M064",
+            "econ-2522:M065",
+            "econ-2522:M066",
+            "econ-2522:M067",
+            "econ-2522:M068",
+            "econ-2522:M069",
+            "econ-2522:M070",
+            "econ-2522:M071",
+            "econ-2522:M072",
+            "econ-2522:M073",
+            "econ-2522:M074",
+            "econ-2522:M075",
+            "econ-2522:M076",
+            "econ-2522:M077",
+            "econ-2522:M078",
+            "econ-2522:M079",
+            "econ-2522:M080",
+            "econ-2522:M081",
+            "econ-2522:M082",
+            "econ-2522:M083",
+            "econ-2522:M084",
+            "econ-2522:M085",
+            "econ-2522:M086",
+            "econ-2522:M087",
+            "econ-2522:M088",
+            "econ-2522:M089",
+            "econ-2522:M090",
+            "econ-2522:M091",
+            "econ-2522:M092",
+            "econ-2522:M093",
+            "econ-2522:M094",
+            "econ-2522:M095",
+            "econ-2522:M096",
+            "econ-2522:M097",
+            "econ-2522:M098",
+            "econ-2522:M099",
+            "econ-2522:M100",
+            "econ-2522:M101",
+            "econ-2522:M102",
+            "econ-2522:M103",
+            "econ-2522:M104",
+            "econ-2522:M105",
+            "econ-2522:M106",
+            "econ-2522:M107",
+            "econ-2522:M108",
+            "econ-2522:M109",
+            "econ-2522:M110",
+            "econ-2522:M111",
+            "econ-2522:M112",
+            "econ-2522:M113",
+            "econ-2522:M114",
+            "econ-2522:M115",
+            "econ-2522:M116",
+            "econ-2522:M117",
+            "econ-2522:M118",
+            "econ-2522:M119",
+            "econ-2522:M120"
+          ],
+          "questionCount": 120,
+          "parMinutes": 144
         },
         {
           "id": "SYN-SHORT",
@@ -447,8 +950,61 @@
             "category": "ai_synthetic",
             "label": "AI Synthetic",
             "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)"
-          }
+            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "totalTasks": 36,
+            "syntheticTasks": 36,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "LLM-generated (legacy — model unlogged)",
+                "count": 36,
+                "tier": "unlogged"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 36,
+            "modelTier": "unlogged"
+          },
+          "questionIds": [
+            "econ-2522:S001",
+            "econ-2522:S002",
+            "econ-2522:S003",
+            "econ-2522:S004",
+            "econ-2522:S005",
+            "econ-2522:S006",
+            "econ-2522:S007",
+            "econ-2522:S008",
+            "econ-2522:S009",
+            "econ-2522:S010",
+            "econ-2522:S011",
+            "econ-2522:S012",
+            "econ-2522:S013",
+            "econ-2522:S014",
+            "econ-2522:S015",
+            "econ-2522:S016",
+            "econ-2522:S017",
+            "econ-2522:S018",
+            "econ-2522:S019",
+            "econ-2522:S020",
+            "econ-2522:S021",
+            "econ-2522:S022",
+            "econ-2522:S023",
+            "econ-2522:S024",
+            "econ-2522:S025",
+            "econ-2522:S026",
+            "econ-2522:S027",
+            "econ-2522:S028",
+            "econ-2522:S029",
+            "econ-2522:S030",
+            "econ-2522:S031",
+            "econ-2522:S032",
+            "econ-2522:S033",
+            "econ-2522:S034",
+            "econ-2522:S035",
+            "econ-2522:S036"
+          ],
+          "questionCount": 36,
+          "parMinutes": 216
         },
         {
           "id": "SYN-CASE",
@@ -458,8 +1014,37 @@
             "category": "ai_synthetic",
             "label": "AI Synthetic",
             "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)"
-          }
+            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "totalTasks": 12,
+            "syntheticTasks": 12,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "LLM-generated (legacy — model unlogged)",
+                "count": 12,
+                "tier": "unlogged"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 12,
+            "modelTier": "unlogged"
+          },
+          "questionIds": [
+            "econ-2522:C001",
+            "econ-2522:C002",
+            "econ-2522:C003",
+            "econ-2522:C004",
+            "econ-2522:C005",
+            "econ-2522:C006",
+            "econ-2522:C007",
+            "econ-2522:C008",
+            "econ-2522:C009",
+            "econ-2522:C010",
+            "econ-2522:C011",
+            "econ-2522:C012"
+          ],
+          "questionCount": 12,
+          "parMinutes": 216
         },
         {
           "id": "OBSID-BANK",
@@ -469,8 +1054,537 @@
             "category": "ai_synthetic",
             "label": "AI Synthetic",
             "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)"
-          }
+            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "totalTasks": 12,
+            "syntheticTasks": 12,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "LLM-generated (legacy — model unlogged)",
+                "count": 12,
+                "tier": "unlogged"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 12,
+            "modelTier": "unlogged"
+          },
+          "questionIds": [
+            "econ-2522:OBSID-01",
+            "econ-2522:OBSID-02",
+            "econ-2522:OBSID-03",
+            "econ-2522:OBSID-04",
+            "econ-2522:OBSID-05",
+            "econ-2522:OBSID-06",
+            "econ-2522:OBSID-07",
+            "econ-2522:OBSID-08",
+            "econ-2522:OBSID-09",
+            "econ-2522:OBSID-10",
+            "econ-2522:OBSID-11",
+            "econ-2522:OBSID-12"
+          ],
+          "questionCount": 12,
+          "parMinutes": 67
+        },
+        {
+          "id": "E-THOMAS-222372",
+          "title": "Autumn 2026 (SØK 9420 · Fresh Paper)",
+          "kind": "exam",
+          "durationMinutes": 180,
+          "translatedPractice": true,
+          "priorityRank": 1,
+          "questionIds": [
+            "econ-2522:E-THOMAS-222372-1-1",
+            "econ-2522:E-THOMAS-222372-1-2",
+            "econ-2522:E-THOMAS-222372-1-3",
+            "econ-2522:E-THOMAS-222372-1-4",
+            "econ-2522:E-THOMAS-222372-1-5",
+            "econ-2522:E-THOMAS-222372-1-6",
+            "econ-2522:E-THOMAS-222372-1-7",
+            "econ-2522:E-THOMAS-222372-1-8",
+            "econ-2522:E-THOMAS-222372-1-9",
+            "econ-2522:E-THOMAS-222372-1-10",
+            "econ-2522:E-THOMAS-222372-2-1",
+            "econ-2522:E-THOMAS-222372-2-2",
+            "econ-2522:E-THOMAS-222372-2-3",
+            "econ-2522:E-THOMAS-222372-3-A",
+            "econ-2522:E-THOMAS-222372-3-B",
+            "econ-2522:E-THOMAS-222372-3-C",
+            "econ-2522:E-THOMAS-222372-3-D",
+            "econ-2522:E-THOMAS-222372-3-E"
+          ],
+          "questionCount": 18,
+          "provenance": {
+            "category": "past_exam",
+            "label": "Past Exam",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 18,
+            "syntheticTasks": 0,
+            "officialTasks": 18,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "parMinutes": 68
+        },
+        {
+          "id": "E-THOMAS-206601",
+          "title": "Autumn 2025 · Group 2 (SØK 3420 · Fresh)",
+          "kind": "exam",
+          "durationMinutes": 180,
+          "translatedPractice": true,
+          "priorityRank": 6,
+          "questionIds": [
+            "econ-2522:E-THOMAS-206601-1-1",
+            "econ-2522:E-THOMAS-206601-1-2",
+            "econ-2522:E-THOMAS-206601-1-3",
+            "econ-2522:E-THOMAS-206601-1-4",
+            "econ-2522:E-THOMAS-206601-1-5",
+            "econ-2522:E-THOMAS-206601-1-6",
+            "econ-2522:E-THOMAS-206601-1-7",
+            "econ-2522:E-THOMAS-206601-1-8",
+            "econ-2522:E-THOMAS-206601-1-9",
+            "econ-2522:E-THOMAS-206601-1-10",
+            "econ-2522:E-THOMAS-206601-2-1",
+            "econ-2522:E-THOMAS-206601-2-2",
+            "econ-2522:E-THOMAS-206601-2-3",
+            "econ-2522:E-THOMAS-206601-3-A",
+            "econ-2522:E-THOMAS-206601-3-B",
+            "econ-2522:E-THOMAS-206601-3-C",
+            "econ-2522:E-THOMAS-206601-3-D",
+            "econ-2522:E-THOMAS-206601-3-E"
+          ],
+          "questionCount": 18,
+          "provenance": {
+            "category": "past_exam",
+            "label": "Past Exam",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 18,
+            "syntheticTasks": 0,
+            "officialTasks": 18,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "parMinutes": 68
+        },
+        {
+          "id": "E-THOMAS-206603",
+          "title": "Autumn 2025 (SØK 9420 · Fresh)",
+          "kind": "exam",
+          "durationMinutes": 180,
+          "translatedPractice": true,
+          "priorityRank": 7,
+          "questionIds": [
+            "econ-2522:E-THOMAS-206603-1-1",
+            "econ-2522:E-THOMAS-206603-1-2",
+            "econ-2522:E-THOMAS-206603-1-3",
+            "econ-2522:E-THOMAS-206603-1-4",
+            "econ-2522:E-THOMAS-206603-1-5",
+            "econ-2522:E-THOMAS-206603-1-6",
+            "econ-2522:E-THOMAS-206603-1-7",
+            "econ-2522:E-THOMAS-206603-1-8",
+            "econ-2522:E-THOMAS-206603-1-9",
+            "econ-2522:E-THOMAS-206603-1-10",
+            "econ-2522:E-THOMAS-206603-2-1",
+            "econ-2522:E-THOMAS-206603-2-2",
+            "econ-2522:E-THOMAS-206603-2-3",
+            "econ-2522:E-THOMAS-206603-3-A",
+            "econ-2522:E-THOMAS-206603-3-B",
+            "econ-2522:E-THOMAS-206603-3-C",
+            "econ-2522:E-THOMAS-206603-3-D",
+            "econ-2522:E-THOMAS-206603-3-E"
+          ],
+          "questionCount": 18,
+          "provenance": {
+            "category": "past_exam",
+            "label": "Past Exam",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 18,
+            "syntheticTasks": 0,
+            "officialTasks": 18,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "parMinutes": 68
+        },
+        {
+          "id": "E-THOMAS-206595",
+          "title": "Autumn 2024 · Group 2 (SØK 3420 · Fresh)",
+          "kind": "exam",
+          "durationMinutes": 180,
+          "translatedPractice": true,
+          "priorityRank": 8,
+          "questionIds": [
+            "econ-2522:E-THOMAS-206595-1-1",
+            "econ-2522:E-THOMAS-206595-1-2",
+            "econ-2522:E-THOMAS-206595-1-3",
+            "econ-2522:E-THOMAS-206595-1-4",
+            "econ-2522:E-THOMAS-206595-1-5",
+            "econ-2522:E-THOMAS-206595-1-6",
+            "econ-2522:E-THOMAS-206595-1-7",
+            "econ-2522:E-THOMAS-206595-1-8",
+            "econ-2522:E-THOMAS-206595-1-9",
+            "econ-2522:E-THOMAS-206595-1-10",
+            "econ-2522:E-THOMAS-206595-2-1",
+            "econ-2522:E-THOMAS-206595-2-2",
+            "econ-2522:E-THOMAS-206595-2-3",
+            "econ-2522:E-THOMAS-206595-3-A",
+            "econ-2522:E-THOMAS-206595-3-B",
+            "econ-2522:E-THOMAS-206595-3-C",
+            "econ-2522:E-THOMAS-206595-3-D",
+            "econ-2522:E-THOMAS-206595-3-E"
+          ],
+          "questionCount": 18,
+          "provenance": {
+            "category": "past_exam",
+            "label": "Past Exam",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 18,
+            "syntheticTasks": 0,
+            "officialTasks": 18,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "parMinutes": 68
+        },
+        {
+          "id": "E-THOMAS-206597",
+          "title": "Autumn 2024 (SØK 9420 · Fresh)",
+          "kind": "exam",
+          "durationMinutes": 180,
+          "translatedPractice": true,
+          "priorityRank": 9,
+          "questionIds": [
+            "econ-2522:E-THOMAS-206597-1-1",
+            "econ-2522:E-THOMAS-206597-1-2",
+            "econ-2522:E-THOMAS-206597-1-3",
+            "econ-2522:E-THOMAS-206597-1-4",
+            "econ-2522:E-THOMAS-206597-1-5",
+            "econ-2522:E-THOMAS-206597-1-6",
+            "econ-2522:E-THOMAS-206597-1-7",
+            "econ-2522:E-THOMAS-206597-1-8",
+            "econ-2522:E-THOMAS-206597-1-9",
+            "econ-2522:E-THOMAS-206597-1-10",
+            "econ-2522:E-THOMAS-206597-2-1",
+            "econ-2522:E-THOMAS-206597-2-2",
+            "econ-2522:E-THOMAS-206597-2-3",
+            "econ-2522:E-THOMAS-206597-3-A",
+            "econ-2522:E-THOMAS-206597-3-B",
+            "econ-2522:E-THOMAS-206597-3-C",
+            "econ-2522:E-THOMAS-206597-3-D",
+            "econ-2522:E-THOMAS-206597-3-E"
+          ],
+          "questionCount": 18,
+          "provenance": {
+            "category": "past_exam",
+            "label": "Past Exam",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 18,
+            "syntheticTasks": 0,
+            "officialTasks": 18,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "parMinutes": 68
+        },
+        {
+          "id": "E-THOMAS-206605",
+          "title": "Spring 2024 (SØK 3420 · Full 15 Qs)",
+          "kind": "exam",
+          "durationMinutes": 180,
+          "translatedPractice": true,
+          "priorityRank": 10,
+          "questionIds": [
+            "econ-2522:E-THOMAS-206605-1-1",
+            "econ-2522:E-THOMAS-206605-1-2",
+            "econ-2522:E-THOMAS-206605-1-3",
+            "econ-2522:E-THOMAS-206605-1-4",
+            "econ-2522:E-THOMAS-206605-1-5",
+            "econ-2522:E-THOMAS-206605-1-6",
+            "econ-2522:E-THOMAS-206605-1-8",
+            "econ-2522:E-THOMAS-206605-1-9",
+            "econ-2522:E-THOMAS-206605-1-10",
+            "econ-2522:E-THOMAS-206605-2-1",
+            "econ-2522:E-THOMAS-206605-2-2",
+            "econ-2522:E-THOMAS-206605-3-A",
+            "econ-2522:E-THOMAS-206605-3-B",
+            "econ-2522:E-THOMAS-206605-3-C",
+            "econ-2522:E-THOMAS-206605-3-D"
+          ],
+          "questionCount": 15,
+          "provenance": {
+            "category": "past_exam",
+            "label": "Past Exam",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 15,
+            "syntheticTasks": 0,
+            "officialTasks": 15,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "parMinutes": 54
+        },
+        {
+          "id": "E-THOMAS-206589",
+          "title": "Autumn 2023 · Group 1 (SØK 3420 · Full 15 Qs)",
+          "kind": "exam",
+          "durationMinutes": 180,
+          "translatedPractice": true,
+          "priorityRank": 11,
+          "questionIds": [
+            "econ-2522:E-THOMAS-206589-1-1",
+            "econ-2522:E-THOMAS-206589-1-2",
+            "econ-2522:E-THOMAS-206589-1-3",
+            "econ-2522:E-THOMAS-206589-1-4",
+            "econ-2522:E-THOMAS-206589-1-5",
+            "econ-2522:E-THOMAS-206589-1-6",
+            "econ-2522:E-THOMAS-206589-1-7",
+            "econ-2522:E-THOMAS-206589-1-8",
+            "econ-2522:E-THOMAS-206589-1-10",
+            "econ-2522:E-THOMAS-206589-2-1",
+            "econ-2522:E-THOMAS-206589-2-2",
+            "econ-2522:E-THOMAS-206589-3-A",
+            "econ-2522:E-THOMAS-206589-3-B",
+            "econ-2522:E-THOMAS-206589-3-C",
+            "econ-2522:E-THOMAS-206589-3-D"
+          ],
+          "questionCount": 15,
+          "provenance": {
+            "category": "past_exam",
+            "label": "Past Exam",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 15,
+            "syntheticTasks": 0,
+            "officialTasks": 15,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "parMinutes": 54
+        },
+        {
+          "id": "E-THOMAS-206591",
+          "title": "Autumn 2023 · Group 2 (SØK 3420 · Fresh)",
+          "kind": "exam",
+          "durationMinutes": 180,
+          "translatedPractice": true,
+          "priorityRank": 12,
+          "questionIds": [
+            "econ-2522:E-THOMAS-206591-1-1",
+            "econ-2522:E-THOMAS-206591-1-2",
+            "econ-2522:E-THOMAS-206591-1-3",
+            "econ-2522:E-THOMAS-206591-1-4",
+            "econ-2522:E-THOMAS-206591-1-6",
+            "econ-2522:E-THOMAS-206591-1-7",
+            "econ-2522:E-THOMAS-206591-1-8",
+            "econ-2522:E-THOMAS-206591-1-9",
+            "econ-2522:E-THOMAS-206591-1-10",
+            "econ-2522:E-THOMAS-206591-2-1",
+            "econ-2522:E-THOMAS-206591-2-2",
+            "econ-2522:E-THOMAS-206591-2-3",
+            "econ-2522:E-THOMAS-206591-3-A",
+            "econ-2522:E-THOMAS-206591-3-B",
+            "econ-2522:E-THOMAS-206591-3-C",
+            "econ-2522:E-THOMAS-206591-3-D"
+          ],
+          "questionCount": 16,
+          "provenance": {
+            "category": "past_exam",
+            "label": "Past Exam",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 16,
+            "syntheticTasks": 0,
+            "officialTasks": 16,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "parMinutes": 60
+        },
+        {
+          "id": "E-THOMAS-206609",
+          "title": "Spring 2026 (SØK 3420 · Parallel Copy)",
+          "kind": "exam",
+          "durationMinutes": 180,
+          "translatedPractice": true,
+          "priorityRank": 15,
+          "duplicateOf": "Spring 2026 Official Exam (EXC 3420)",
+          "questionIds": [
+            "econ-2522:E-THOMAS-206609-1-1",
+            "econ-2522:E-THOMAS-206609-1-2",
+            "econ-2522:E-THOMAS-206609-1-3",
+            "econ-2522:E-THOMAS-206609-1-4",
+            "econ-2522:E-THOMAS-206609-1-5",
+            "econ-2522:E-THOMAS-206609-1-6",
+            "econ-2522:E-THOMAS-206609-1-7",
+            "econ-2522:E-THOMAS-206609-1-8",
+            "econ-2522:E-THOMAS-206609-1-9",
+            "econ-2522:E-THOMAS-206609-1-10",
+            "econ-2522:E-THOMAS-206609-2-1",
+            "econ-2522:E-THOMAS-206609-2-2",
+            "econ-2522:E-THOMAS-206609-2-3",
+            "econ-2522:E-THOMAS-206609-3-A",
+            "econ-2522:E-THOMAS-206609-3-B",
+            "econ-2522:E-THOMAS-206609-3-C",
+            "econ-2522:E-THOMAS-206609-3-D",
+            "econ-2522:E-THOMAS-206609-3-E"
+          ],
+          "questionCount": 18,
+          "provenance": {
+            "category": "past_exam",
+            "label": "Past Exam",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 18,
+            "syntheticTasks": 0,
+            "officialTasks": 18,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "parMinutes": 68
+        },
+        {
+          "id": "E-THOMAS-206599",
+          "title": "Autumn 2025 · Group 1 (SØK 3420 · Parallel Copy)",
+          "kind": "exam",
+          "durationMinutes": 180,
+          "translatedPractice": true,
+          "priorityRank": 16,
+          "duplicateOf": "Autumn 2025 Official Exam (EXC 3420)",
+          "questionIds": [
+            "econ-2522:E-THOMAS-206599-1-1",
+            "econ-2522:E-THOMAS-206599-1-2",
+            "econ-2522:E-THOMAS-206599-1-3",
+            "econ-2522:E-THOMAS-206599-1-4",
+            "econ-2522:E-THOMAS-206599-1-5",
+            "econ-2522:E-THOMAS-206599-1-6",
+            "econ-2522:E-THOMAS-206599-1-7",
+            "econ-2522:E-THOMAS-206599-1-8",
+            "econ-2522:E-THOMAS-206599-1-9",
+            "econ-2522:E-THOMAS-206599-1-10",
+            "econ-2522:E-THOMAS-206599-2-1",
+            "econ-2522:E-THOMAS-206599-2-2",
+            "econ-2522:E-THOMAS-206599-2-3",
+            "econ-2522:E-THOMAS-206599-3-A",
+            "econ-2522:E-THOMAS-206599-3-B",
+            "econ-2522:E-THOMAS-206599-3-C",
+            "econ-2522:E-THOMAS-206599-3-D",
+            "econ-2522:E-THOMAS-206599-3-E"
+          ],
+          "questionCount": 18,
+          "provenance": {
+            "category": "past_exam",
+            "label": "Past Exam",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 18,
+            "syntheticTasks": 0,
+            "officialTasks": 18,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "parMinutes": 68
+        },
+        {
+          "id": "E-THOMAS-206607",
+          "title": "Spring 2025 (SØK 3420 · Parallel Copy)",
+          "kind": "exam",
+          "durationMinutes": 180,
+          "translatedPractice": true,
+          "priorityRank": 17,
+          "duplicateOf": "Spring 2025 Official Exam (EXC 3420)",
+          "questionIds": [
+            "econ-2522:E-THOMAS-206607-1-1",
+            "econ-2522:E-THOMAS-206607-1-2",
+            "econ-2522:E-THOMAS-206607-1-3",
+            "econ-2522:E-THOMAS-206607-1-4",
+            "econ-2522:E-THOMAS-206607-1-5",
+            "econ-2522:E-THOMAS-206607-1-6",
+            "econ-2522:E-THOMAS-206607-1-7",
+            "econ-2522:E-THOMAS-206607-1-8",
+            "econ-2522:E-THOMAS-206607-1-9",
+            "econ-2522:E-THOMAS-206607-1-10",
+            "econ-2522:E-THOMAS-206607-2-1",
+            "econ-2522:E-THOMAS-206607-2-2",
+            "econ-2522:E-THOMAS-206607-2-3",
+            "econ-2522:E-THOMAS-206607-3-A",
+            "econ-2522:E-THOMAS-206607-3-B",
+            "econ-2522:E-THOMAS-206607-3-C",
+            "econ-2522:E-THOMAS-206607-3-D",
+            "econ-2522:E-THOMAS-206607-3-E"
+          ],
+          "questionCount": 18,
+          "provenance": {
+            "category": "past_exam",
+            "label": "Past Exam",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 18,
+            "syntheticTasks": 0,
+            "officialTasks": 18,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "parMinutes": 68
+        },
+        {
+          "id": "E-THOMAS-206593",
+          "title": "Autumn 2024 · Group 1 (SØK 3420 · Parallel Copy)",
+          "kind": "exam",
+          "durationMinutes": 180,
+          "translatedPractice": true,
+          "priorityRank": 18,
+          "duplicateOf": "Autumn 2024 Official Exam (EXC 3420)",
+          "questionIds": [
+            "econ-2522:E-THOMAS-206593-1-1",
+            "econ-2522:E-THOMAS-206593-1-2",
+            "econ-2522:E-THOMAS-206593-1-3",
+            "econ-2522:E-THOMAS-206593-1-4",
+            "econ-2522:E-THOMAS-206593-1-5",
+            "econ-2522:E-THOMAS-206593-1-6",
+            "econ-2522:E-THOMAS-206593-1-7",
+            "econ-2522:E-THOMAS-206593-1-8",
+            "econ-2522:E-THOMAS-206593-1-9",
+            "econ-2522:E-THOMAS-206593-1-10",
+            "econ-2522:E-THOMAS-206593-2-1",
+            "econ-2522:E-THOMAS-206593-2-2",
+            "econ-2522:E-THOMAS-206593-2-3",
+            "econ-2522:E-THOMAS-206593-3-A",
+            "econ-2522:E-THOMAS-206593-3-B",
+            "econ-2522:E-THOMAS-206593-3-C",
+            "econ-2522:E-THOMAS-206593-3-D",
+            "econ-2522:E-THOMAS-206593-3-E"
+          ],
+          "questionCount": 18,
+          "provenance": {
+            "category": "past_exam",
+            "label": "Past Exam",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 18,
+            "syntheticTasks": 0,
+            "officialTasks": 18,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "parMinutes": 68
         }
       ],
       "obsidian": {
@@ -817,7 +1931,16 @@
           "econ-2522:E26S-3-1",
           "econ-2522:L16-4"
         ]
-      }
+      },
+      "textbookCount": 0,
+      "nonFlagshipSyntheticCount": 180,
+      "syntheticModels": [
+        {
+          "model": "LLM-generated (legacy — model unlogged)",
+          "count": 180,
+          "tier": "unlogged"
+        }
+      ]
     },
     {
       "courseId": "acct-2527",
@@ -1013,8 +2136,32 @@
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 14,
+            "syntheticTasks": 0,
+            "officialTasks": 14,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "acct-2527:E23F-M1",
+            "acct-2527:E23F-M2",
+            "acct-2527:E23F-M3",
+            "acct-2527:E23F-M4",
+            "acct-2527:E23F-E1",
+            "acct-2527:E23F-M5",
+            "acct-2527:E23F-M7",
+            "acct-2527:E23F-E2",
+            "acct-2527:E23F-M6",
+            "acct-2527:E23F-E3",
+            "acct-2527:E23F-M8",
+            "acct-2527:E23F-M9",
+            "acct-2527:E23F-M10",
+            "acct-2527:E23F-E4"
+          ],
+          "questionCount": 14,
+          "parMinutes": 85
         },
         {
           "id": "home",
@@ -1024,8 +2171,26 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 8,
+            "syntheticTasks": 0,
+            "officialTasks": 8,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "acct-2527:H1",
+            "acct-2527:H2",
+            "acct-2527:H3",
+            "acct-2527:H-DEB",
+            "acct-2527:H5",
+            "acct-2527:H7",
+            "acct-2527:H8",
+            "acct-2527:H10"
+          ],
+          "questionCount": 8,
+          "parMinutes": 133
         },
         {
           "id": "tutoring",
@@ -1035,8 +2200,33 @@
             "category": "tutoring",
             "label": "Tutoring Session",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 15,
+            "syntheticTasks": 0,
+            "officialTasks": 15,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "acct-2527:T1.1",
+            "acct-2527:T1.2",
+            "acct-2527:T2.1",
+            "acct-2527:T2.2",
+            "acct-2527:T3.1",
+            "acct-2527:T3.2",
+            "acct-2527:T4.1",
+            "acct-2527:T4.2",
+            "acct-2527:T5.1",
+            "acct-2527:T5.2",
+            "acct-2527:T5.3",
+            "acct-2527:T6.1",
+            "acct-2527:T6.2",
+            "acct-2527:T7.1",
+            "acct-2527:T7.2"
+          ],
+          "questionCount": 15,
+          "parMinutes": 168
         },
         {
           "id": "diagnostics",
@@ -1046,8 +2236,30 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 12,
+            "syntheticTasks": 0,
+            "officialTasks": 12,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "acct-2527:D1",
+            "acct-2527:D12",
+            "acct-2527:D2",
+            "acct-2527:D4",
+            "acct-2527:D3",
+            "acct-2527:D9",
+            "acct-2527:D5",
+            "acct-2527:D6",
+            "acct-2527:D7",
+            "acct-2527:D8",
+            "acct-2527:D10",
+            "acct-2527:D11"
+          ],
+          "questionCount": 12,
+          "parMinutes": 98
         },
         {
           "id": "lecture",
@@ -1057,8 +2269,32 @@
             "category": "lecture",
             "label": "Lecture Set",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 14,
+            "syntheticTasks": 0,
+            "officialTasks": 14,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "acct-2527:L2.1",
+            "acct-2527:L2.2",
+            "acct-2527:L2.3",
+            "acct-2527:L3.1",
+            "acct-2527:L5.1",
+            "acct-2527:L7.1",
+            "acct-2527:L7.2",
+            "acct-2527:L7.3",
+            "acct-2527:L7.4",
+            "acct-2527:L8.1",
+            "acct-2527:L8.2",
+            "acct-2527:L8.3",
+            "acct-2527:L10.1",
+            "acct-2527:L10.2"
+          ],
+          "questionCount": 14,
+          "parMinutes": 127
         },
         {
           "id": "reading",
@@ -1068,8 +2304,65 @@
             "category": "reading",
             "label": "Reading Task",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 47,
+            "syntheticTasks": 0,
+            "officialTasks": 47,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "acct-2527:R1.1",
+            "acct-2527:R1.2",
+            "acct-2527:R1.3",
+            "acct-2527:R1.4",
+            "acct-2527:R1.5",
+            "acct-2527:R2.1",
+            "acct-2527:R2.2",
+            "acct-2527:R2.3",
+            "acct-2527:R2.4",
+            "acct-2527:R2.5",
+            "acct-2527:R2.6",
+            "acct-2527:R2.7",
+            "acct-2527:R2.8",
+            "acct-2527:R2.9",
+            "acct-2527:R2.10",
+            "acct-2527:R3.1",
+            "acct-2527:R3.2",
+            "acct-2527:R3.3",
+            "acct-2527:R3.4",
+            "acct-2527:R3.5",
+            "acct-2527:R3.6",
+            "acct-2527:R3.7",
+            "acct-2527:R5.1",
+            "acct-2527:R5.2",
+            "acct-2527:R5.3",
+            "acct-2527:R5.4",
+            "acct-2527:R5.5",
+            "acct-2527:R7.1",
+            "acct-2527:R7.2",
+            "acct-2527:R7.3",
+            "acct-2527:R7.4",
+            "acct-2527:R7.5",
+            "acct-2527:R7.6",
+            "acct-2527:R7.7",
+            "acct-2527:R7.8",
+            "acct-2527:R7.9",
+            "acct-2527:R7.10",
+            "acct-2527:R8.1",
+            "acct-2527:R8.2",
+            "acct-2527:R8.3",
+            "acct-2527:R8.4",
+            "acct-2527:R8.5",
+            "acct-2527:R8.6",
+            "acct-2527:R10.1",
+            "acct-2527:R10.2",
+            "acct-2527:R10.3",
+            "acct-2527:R10.4"
+          ],
+          "questionCount": 47,
+          "parMinutes": 118
         },
         {
           "id": "book-ch1",
@@ -1079,8 +2372,34 @@
             "category": "book",
             "label": "Book Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 16,
+            "syntheticTasks": 0,
+            "officialTasks": 16,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "acct-2527:B1-R1",
+            "acct-2527:B1-R2",
+            "acct-2527:B1-R3",
+            "acct-2527:B1-R4",
+            "acct-2527:B1-A1",
+            "acct-2527:B1-A2",
+            "acct-2527:B1-A3",
+            "acct-2527:B1-A4",
+            "acct-2527:B1-A5",
+            "acct-2527:B1-A6",
+            "acct-2527:B1-A7",
+            "acct-2527:B1-A8",
+            "acct-2527:B1-A9",
+            "acct-2527:B1-A10",
+            "acct-2527:B1-A11",
+            "acct-2527:B1-A12"
+          ],
+          "questionCount": 16,
+          "parMinutes": 40
         },
         {
           "id": "book-ch2",
@@ -1090,8 +2409,49 @@
             "category": "book",
             "label": "Book Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 31,
+            "syntheticTasks": 0,
+            "officialTasks": 31,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "acct-2527:B2-R1",
+            "acct-2527:B2-R2",
+            "acct-2527:B2-R3",
+            "acct-2527:B2-R4",
+            "acct-2527:B2-E1",
+            "acct-2527:B2-E2",
+            "acct-2527:B2-E3",
+            "acct-2527:B2-E4",
+            "acct-2527:B2-E5",
+            "acct-2527:B2-S1",
+            "acct-2527:B2-A1",
+            "acct-2527:B2-A2",
+            "acct-2527:B2-A3",
+            "acct-2527:B2-A4",
+            "acct-2527:B2-A5",
+            "acct-2527:B2-A6",
+            "acct-2527:B2-A7",
+            "acct-2527:B2-A8",
+            "acct-2527:B2-A9",
+            "acct-2527:B2-A10",
+            "acct-2527:B2-A11",
+            "acct-2527:B2-A12",
+            "acct-2527:B2-A13",
+            "acct-2527:B2-A14",
+            "acct-2527:B2-A15",
+            "acct-2527:B2-A16",
+            "acct-2527:B2-A17",
+            "acct-2527:B2-A18",
+            "acct-2527:B2-A19",
+            "acct-2527:B2-A20",
+            "acct-2527:B2-A21"
+          ],
+          "questionCount": 31,
+          "parMinutes": 138
         },
         {
           "id": "book-ch3",
@@ -1101,8 +2461,46 @@
             "category": "book",
             "label": "Book Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 28,
+            "syntheticTasks": 0,
+            "officialTasks": 28,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "acct-2527:B3-R1",
+            "acct-2527:B3-R2",
+            "acct-2527:B3-R3",
+            "acct-2527:B3-R4",
+            "acct-2527:B3-E1",
+            "acct-2527:B3-E2",
+            "acct-2527:B3-E3",
+            "acct-2527:B3-E4",
+            "acct-2527:B3-E5",
+            "acct-2527:B3-S1",
+            "acct-2527:B3-A1",
+            "acct-2527:B3-A2",
+            "acct-2527:B3-A3",
+            "acct-2527:B3-A4",
+            "acct-2527:B3-A5",
+            "acct-2527:B3-A6",
+            "acct-2527:B3-A7",
+            "acct-2527:B3-A8",
+            "acct-2527:B3-A9",
+            "acct-2527:B3-A10",
+            "acct-2527:B3-A11",
+            "acct-2527:B3-A12",
+            "acct-2527:B3-A13",
+            "acct-2527:B3-A14",
+            "acct-2527:B3-A15",
+            "acct-2527:B3-A16",
+            "acct-2527:B3-A17",
+            "acct-2527:B3-A18"
+          ],
+          "questionCount": 28,
+          "parMinutes": 148
         },
         {
           "id": "book-ch5",
@@ -1112,8 +2510,37 @@
             "category": "book",
             "label": "Book Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 19,
+            "syntheticTasks": 0,
+            "officialTasks": 19,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "acct-2527:B5-R1",
+            "acct-2527:B5-R2",
+            "acct-2527:B5-R3",
+            "acct-2527:B5-R4",
+            "acct-2527:B5-E1",
+            "acct-2527:B5-E2",
+            "acct-2527:B5-E3",
+            "acct-2527:B5-E4",
+            "acct-2527:B5-E5",
+            "acct-2527:B5-S1",
+            "acct-2527:B5-A1",
+            "acct-2527:B5-A2",
+            "acct-2527:B5-A3",
+            "acct-2527:B5-A4",
+            "acct-2527:B5-A5",
+            "acct-2527:B5-A6",
+            "acct-2527:B5-A7",
+            "acct-2527:B5-A8",
+            "acct-2527:B5-A9"
+          ],
+          "questionCount": 19,
+          "parMinutes": 124
         },
         {
           "id": "book-ch7",
@@ -1123,8 +2550,53 @@
             "category": "book",
             "label": "Book Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 35,
+            "syntheticTasks": 0,
+            "officialTasks": 35,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "acct-2527:B7-R1",
+            "acct-2527:B7-R2",
+            "acct-2527:B7-R3",
+            "acct-2527:B7-R4",
+            "acct-2527:B7-E1",
+            "acct-2527:B7-E2",
+            "acct-2527:B7-E3",
+            "acct-2527:B7-E4",
+            "acct-2527:B7-E5",
+            "acct-2527:B7-S1",
+            "acct-2527:B7-A1",
+            "acct-2527:B7-A2",
+            "acct-2527:B7-A3",
+            "acct-2527:B7-A4",
+            "acct-2527:B7-A5",
+            "acct-2527:B7-A6",
+            "acct-2527:B7-A7",
+            "acct-2527:B7-A8",
+            "acct-2527:B7-A9",
+            "acct-2527:B7-A10",
+            "acct-2527:B7-A11",
+            "acct-2527:B7-A12",
+            "acct-2527:B7-A13",
+            "acct-2527:B7-A14",
+            "acct-2527:B7-A15",
+            "acct-2527:B7-A16",
+            "acct-2527:B7-A17",
+            "acct-2527:B7-A18",
+            "acct-2527:B7-A19",
+            "acct-2527:B7-A20",
+            "acct-2527:B7-A21",
+            "acct-2527:B7-A22",
+            "acct-2527:B7-A23",
+            "acct-2527:B7-A24",
+            "acct-2527:B7-A25"
+          ],
+          "questionCount": 35,
+          "parMinutes": 161
         },
         {
           "id": "book-ch8",
@@ -1134,8 +2606,44 @@
             "category": "book",
             "label": "Book Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 26,
+            "syntheticTasks": 0,
+            "officialTasks": 26,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "acct-2527:B8-R1",
+            "acct-2527:B8-R2",
+            "acct-2527:B8-R3",
+            "acct-2527:B8-R4",
+            "acct-2527:B8-E1",
+            "acct-2527:B8-E2",
+            "acct-2527:B8-E3",
+            "acct-2527:B8-E4",
+            "acct-2527:B8-E5",
+            "acct-2527:B8-S1",
+            "acct-2527:B8-A1",
+            "acct-2527:B8-A2",
+            "acct-2527:B8-A3",
+            "acct-2527:B8-A4",
+            "acct-2527:B8-A5",
+            "acct-2527:B8-A6",
+            "acct-2527:B8-A7",
+            "acct-2527:B8-A8",
+            "acct-2527:B8-A9",
+            "acct-2527:B8-A10",
+            "acct-2527:B8-A11",
+            "acct-2527:B8-A12",
+            "acct-2527:B8-A13",
+            "acct-2527:B8-A14",
+            "acct-2527:B8-A15",
+            "acct-2527:B8-A16"
+          ],
+          "questionCount": 26,
+          "parMinutes": 114
         },
         {
           "id": "book-ch10",
@@ -1145,8 +2653,47 @@
             "category": "book",
             "label": "Book Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 29,
+            "syntheticTasks": 0,
+            "officialTasks": 29,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "acct-2527:B10-R1",
+            "acct-2527:B10-R2",
+            "acct-2527:B10-R3",
+            "acct-2527:B10-R4",
+            "acct-2527:B10-E1",
+            "acct-2527:B10-E2",
+            "acct-2527:B10-E3",
+            "acct-2527:B10-E4",
+            "acct-2527:B10-E5",
+            "acct-2527:B10-S1",
+            "acct-2527:B10-A1",
+            "acct-2527:B10-A2",
+            "acct-2527:B10-A3",
+            "acct-2527:B10-A4",
+            "acct-2527:B10-A5",
+            "acct-2527:B10-A6",
+            "acct-2527:B10-A7",
+            "acct-2527:B10-A8",
+            "acct-2527:B10-A9",
+            "acct-2527:B10-A10",
+            "acct-2527:B10-A11",
+            "acct-2527:B10-A12",
+            "acct-2527:B10-A13",
+            "acct-2527:B10-A14",
+            "acct-2527:B10-A15",
+            "acct-2527:B10-A16",
+            "acct-2527:B10-A17",
+            "acct-2527:B10-A18",
+            "acct-2527:B10-A19"
+          ],
+          "questionCount": 29,
+          "parMinutes": 146
         },
         {
           "id": "WF-MOCK-A",
@@ -1156,8 +2703,39 @@
             "category": "ai_mock",
             "label": "AI Mock Exam",
             "synthetic": true,
-            "llmModel": "AI Builder + Gemini (Antigravity format)"
-          }
+            "llmModel": "AI Builder + Gemini (Antigravity format)",
+            "totalTasks": 14,
+            "syntheticTasks": 14,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "AI Builder + Gemini (Antigravity format)",
+                "count": 14,
+                "tier": "standard"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 14,
+            "modelTier": "standard"
+          },
+          "questionIds": [
+            "acct-2527:WFA-M1",
+            "acct-2527:WFA-M2",
+            "acct-2527:WFA-M3",
+            "acct-2527:WFA-M4",
+            "acct-2527:WFA-M5",
+            "acct-2527:WFA-M6",
+            "acct-2527:WFA-M7",
+            "acct-2527:WFA-M8",
+            "acct-2527:WFA-M9",
+            "acct-2527:WFA-M10",
+            "acct-2527:WFA-E1",
+            "acct-2527:WFA-E2",
+            "acct-2527:WFA-E3",
+            "acct-2527:WFA-E4"
+          ],
+          "questionCount": 14,
+          "parMinutes": 170
         },
         {
           "id": "WF-MOCK-B",
@@ -1167,8 +2745,39 @@
             "category": "ai_mock",
             "label": "AI Mock Exam",
             "synthetic": true,
-            "llmModel": "AI Builder + Gemini (Antigravity format)"
-          }
+            "llmModel": "AI Builder + Gemini (Antigravity format)",
+            "totalTasks": 14,
+            "syntheticTasks": 14,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "AI Builder + Gemini (Antigravity format)",
+                "count": 14,
+                "tier": "standard"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 14,
+            "modelTier": "standard"
+          },
+          "questionIds": [
+            "acct-2527:WFB-M1",
+            "acct-2527:WFB-M2",
+            "acct-2527:WFB-M3",
+            "acct-2527:WFB-M4",
+            "acct-2527:WFB-M5",
+            "acct-2527:WFB-M6",
+            "acct-2527:WFB-M7",
+            "acct-2527:WFB-M8",
+            "acct-2527:WFB-M9",
+            "acct-2527:WFB-M10",
+            "acct-2527:WFB-E1",
+            "acct-2527:WFB-E2",
+            "acct-2527:WFB-E3",
+            "acct-2527:WFB-E4"
+          ],
+          "questionCount": 14,
+          "parMinutes": 170
         },
         {
           "id": "WF-MOCK-C",
@@ -1178,8 +2787,39 @@
             "category": "ai_mock",
             "label": "AI Mock Exam",
             "synthetic": true,
-            "llmModel": "AI Builder + Gemini (Antigravity format)"
-          }
+            "llmModel": "AI Builder + Gemini (Antigravity format)",
+            "totalTasks": 14,
+            "syntheticTasks": 14,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "AI Builder + Gemini (Antigravity format)",
+                "count": 14,
+                "tier": "standard"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 14,
+            "modelTier": "standard"
+          },
+          "questionIds": [
+            "acct-2527:WFC-M1",
+            "acct-2527:WFC-M2",
+            "acct-2527:WFC-M3",
+            "acct-2527:WFC-M4",
+            "acct-2527:WFC-M5",
+            "acct-2527:WFC-M6",
+            "acct-2527:WFC-M7",
+            "acct-2527:WFC-M8",
+            "acct-2527:WFC-M9",
+            "acct-2527:WFC-M10",
+            "acct-2527:WFC-E1",
+            "acct-2527:WFC-E2",
+            "acct-2527:WFC-E3",
+            "acct-2527:WFC-E4"
+          ],
+          "questionCount": 14,
+          "parMinutes": 170
         },
         {
           "id": "WF-MOCK-D",
@@ -1191,8 +2831,39 @@
             "category": "ai_mock",
             "label": "AI Mock Exam",
             "synthetic": true,
-            "llmModel": "Gemini (Antigravity)"
-          }
+            "llmModel": "Gemini (Antigravity)",
+            "totalTasks": 14,
+            "syntheticTasks": 14,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini (Antigravity)",
+                "count": 14,
+                "tier": "standard"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 14,
+            "modelTier": "standard"
+          },
+          "questionIds": [
+            "acct-2527:WFD-M1",
+            "acct-2527:WFD-M2",
+            "acct-2527:WFD-M3",
+            "acct-2527:WFD-M4",
+            "acct-2527:WFD-M5",
+            "acct-2527:WFD-M6",
+            "acct-2527:WFD-M7",
+            "acct-2527:WFD-M8",
+            "acct-2527:WFD-M9",
+            "acct-2527:WFD-M10",
+            "acct-2527:WFD-E1",
+            "acct-2527:WFD-E2",
+            "acct-2527:WFD-E3",
+            "acct-2527:WFD-E4"
+          ],
+          "questionCount": 14,
+          "parMinutes": 44
         }
       ],
       "obsidian": {
@@ -1560,7 +3231,21 @@
           "acct-2527:WFD-E4",
           "acct-2527:T7.1"
         ]
-      }
+      },
+      "textbookCount": 184,
+      "nonFlagshipSyntheticCount": 56,
+      "syntheticModels": [
+        {
+          "model": "AI Builder + Gemini (Antigravity format)",
+          "count": 42,
+          "tier": "standard"
+        },
+        {
+          "model": "Gemini (Antigravity)",
+          "count": 14,
+          "tier": "standard"
+        }
+      ]
     },
     {
       "courseId": "ob-2537",
@@ -1590,16 +3275,16 @@
           }
         ]
       },
-      "questionCount": 145,
+      "questionCount": 157,
       "officialCount": 45,
       "bookCount": 0,
-      "aiSyntheticCount": 75,
+      "aiSyntheticCount": 112,
       "mcqCount": 145,
       "writtenOrCalcCount": 12,
-      "hardCount": 26,
-      "highDlpfcCount": 26,
-      "medDlpfcCount": 68,
-      "lowDlpfcCount": 26,
+      "hardCount": 29,
+      "highDlpfcCount": 29,
+      "medDlpfcCount": 94,
+      "lowDlpfcCount": 34,
       "flowmultiCount": 0,
       "topicCount": 14,
       "topics": [
@@ -1852,7 +3537,7 @@
       "collections": [
         {
           "id": "wiseflow-mock-nov19-blueprint",
-          "title": "WISEflow Nov 19 Blueprint Mock (25 MCQs · 90m)",
+          "title": "Official Nov 19 Blueprint Mock (25 MCQs · 90m)",
           "kind": "mock_exam",
           "durationMinutes": 90,
           "questionIds": [
@@ -1888,19 +3573,64 @@
             "category": "ai_mock",
             "label": "AI Blueprint Mock",
             "synthetic": true,
-            "llmModel": "Calibrated from BI EXC 34601 Nov 19 WISEflow Mock"
-          }
+            "llmModel": "Calibrated from BI EXC 34601 Nov 19 WISEflow Mock",
+            "totalTasks": 25,
+            "syntheticTasks": 25,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Calibrated from BI EXC 34601 Nov 19 WISEflow Mock",
+                "count": 25,
+                "tier": "unlogged"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 25,
+            "modelTier": "unlogged"
+          },
+          "priorityRank": 2
         },
         {
           "id": "sample-exam",
-          "title": "Official Sample Exam (S1–S20)",
+          "title": "Official BI Sample Exam (S1–S20)",
           "kind": "exam",
           "provenance": {
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 20,
+            "syntheticTasks": 0,
+            "officialTasks": 20,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "priorityRank": 1,
+          "questionCount": 20,
+          "questionIds": [
+            "ob-2537:S1",
+            "ob-2537:S2",
+            "ob-2537:S3",
+            "ob-2537:S4",
+            "ob-2537:S5",
+            "ob-2537:S6",
+            "ob-2537:S7",
+            "ob-2537:S8",
+            "ob-2537:S9",
+            "ob-2537:S10",
+            "ob-2537:S11",
+            "ob-2537:S12",
+            "ob-2537:S13",
+            "ob-2537:S14",
+            "ob-2537:S15",
+            "ob-2537:S16",
+            "ob-2537:S17",
+            "ob-2537:S18",
+            "ob-2537:S19",
+            "ob-2537:S20"
+          ],
+          "parMinutes": 32
         },
         {
           "id": "diagnostics",
@@ -1910,19 +3640,60 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 12,
+            "syntheticTasks": 0,
+            "officialTasks": 12,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "ob-2537:D1",
+            "ob-2537:D2",
+            "ob-2537:D3",
+            "ob-2537:D4",
+            "ob-2537:D5",
+            "ob-2537:D6",
+            "ob-2537:D7",
+            "ob-2537:D8",
+            "ob-2537:D9",
+            "ob-2537:D10",
+            "ob-2537:D11",
+            "ob-2537:D12"
+          ],
+          "questionCount": 12,
+          "parMinutes": 48
         },
         {
           "id": "lesson-8",
-          "title": "Lesson 8 Communication & Change MCQs (L8.1–L8.9)",
+          "title": "Mid-Semester Official Review MCQs (L8 Slides 99–107)",
           "kind": "lecture",
           "provenance": {
             "category": "lecture",
             "label": "Lecture Set",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 9,
+            "syntheticTasks": 0,
+            "officialTasks": 9,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "ob-2537:L8.1",
+            "ob-2537:L8.2",
+            "ob-2537:L8.3",
+            "ob-2537:L8.4",
+            "ob-2537:L8.5",
+            "ob-2537:L8.6",
+            "ob-2537:L8.7",
+            "ob-2537:L8.8",
+            "ob-2537:L8.9"
+          ],
+          "questionCount": 9,
+          "parMinutes": 14
         },
         {
           "id": "tech-structure",
@@ -1932,31 +3703,197 @@
             "category": "lecture",
             "label": "Lecture Set",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 4,
+            "syntheticTasks": 0,
+            "officialTasks": 4,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "ob-2537:T1",
+            "ob-2537:T2",
+            "ob-2537:T3",
+            "ob-2537:T4"
+          ],
+          "questionCount": 4,
+          "parMinutes": 7
         },
         {
           "id": "nov19-mock-25",
-          "title": "Nov 19 Official-Format Mock Exam (25 MCQs · 90m Timed Rehearsal)",
+          "title": "Timed Blueprint Rehearsal Mock (25 MCQs · 90m)",
           "kind": "mock_exam",
           "durationMinutes": 90,
           "provenance": {
             "category": "ai_mock",
             "label": "AI Mock Exam",
             "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)"
-          }
+            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "totalTasks": 25,
+            "syntheticTasks": 25,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "LLM-generated (legacy — model unlogged)",
+                "count": 25,
+                "tier": "unlogged"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 25,
+            "modelTier": "unlogged"
+          },
+          "priorityRank": 3,
+          "questionIds": [
+            "ob-2537:N19-1",
+            "ob-2537:N19-2",
+            "ob-2537:N19-3",
+            "ob-2537:N19-4",
+            "ob-2537:N19-5",
+            "ob-2537:N19-6",
+            "ob-2537:N19-7",
+            "ob-2537:N19-8",
+            "ob-2537:N19-9",
+            "ob-2537:N19-10",
+            "ob-2537:N19-11",
+            "ob-2537:N19-12",
+            "ob-2537:N19-13",
+            "ob-2537:N19-14",
+            "ob-2537:N19-15",
+            "ob-2537:N19-16",
+            "ob-2537:N19-17",
+            "ob-2537:N19-18",
+            "ob-2537:N19-19",
+            "ob-2537:N19-20",
+            "ob-2537:N19-21",
+            "ob-2537:N19-22",
+            "ob-2537:N19-23",
+            "ob-2537:N19-24",
+            "ob-2537:N19-25"
+          ],
+          "questionCount": 25,
+          "parMinutes": 55
         },
         {
           "id": "wiseflow-mock-1",
-          "title": "Full-Length 50-Question WISEflow Mock Exam (M1–M50)",
+          "title": "Full 50-Question WISEflow Endurance Mock (M1–M50)",
           "kind": "mock",
           "provenance": {
             "category": "ai_mock",
             "label": "AI Mock Exam",
             "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)"
-          }
+            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "totalTasks": 50,
+            "syntheticTasks": 50,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "LLM-generated (legacy — model unlogged)",
+                "count": 50,
+                "tier": "unlogged"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 50,
+            "modelTier": "unlogged"
+          },
+          "priorityRank": 4,
+          "questionCount": 50,
+          "questionIds": [
+            "ob-2537:M1",
+            "ob-2537:M2",
+            "ob-2537:M3",
+            "ob-2537:M4",
+            "ob-2537:M5",
+            "ob-2537:M6",
+            "ob-2537:M7",
+            "ob-2537:M8",
+            "ob-2537:M9",
+            "ob-2537:M10",
+            "ob-2537:M11",
+            "ob-2537:M12",
+            "ob-2537:M13",
+            "ob-2537:M14",
+            "ob-2537:M15",
+            "ob-2537:M16",
+            "ob-2537:M17",
+            "ob-2537:M18",
+            "ob-2537:M19",
+            "ob-2537:M20",
+            "ob-2537:M21",
+            "ob-2537:M22",
+            "ob-2537:M23",
+            "ob-2537:M24",
+            "ob-2537:M25",
+            "ob-2537:M26",
+            "ob-2537:M27",
+            "ob-2537:M28",
+            "ob-2537:M29",
+            "ob-2537:M30",
+            "ob-2537:M31",
+            "ob-2537:M32",
+            "ob-2537:M33",
+            "ob-2537:M34",
+            "ob-2537:M35",
+            "ob-2537:M36",
+            "ob-2537:M37",
+            "ob-2537:M38",
+            "ob-2537:M39",
+            "ob-2537:M40",
+            "ob-2537:M41",
+            "ob-2537:M42",
+            "ob-2537:M43",
+            "ob-2537:M44",
+            "ob-2537:M45",
+            "ob-2537:M46",
+            "ob-2537:M47",
+            "ob-2537:M48",
+            "ob-2537:M49",
+            "ob-2537:M50"
+          ],
+          "parMinutes": 89
+        },
+        {
+          "id": "bi-2026-slide-drills",
+          "title": "BI 2026 Slide & Exam Gap Drills (SD1–SD12)",
+          "kind": "drill",
+          "priorityRank": 5,
+          "questionIds": [
+            "ob-2537:SD1",
+            "ob-2537:SD2",
+            "ob-2537:SD3",
+            "ob-2537:SD4",
+            "ob-2537:SD5",
+            "ob-2537:SD6",
+            "ob-2537:SD7",
+            "ob-2537:SD8",
+            "ob-2537:SD9",
+            "ob-2537:SD10",
+            "ob-2537:SD11",
+            "ob-2537:SD12"
+          ],
+          "questionCount": 12,
+          "provenance": {
+            "category": "ai_synthetic",
+            "label": "BI 2026 Slide Drills",
+            "synthetic": true,
+            "llmModel": "Grounded in BI EXC 3460 Autumn 2026 Lecture Slides",
+            "totalTasks": 12,
+            "syntheticTasks": 12,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Grounded in BI EXC 3460 Autumn 2026 Lecture Slides",
+                "count": 12,
+                "tier": "standard"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 12,
+            "modelTier": "standard"
+          },
+          "parMinutes": 22
         }
       ],
       "obsidian": {
@@ -2094,7 +4031,26 @@
           "ob-2537:M43",
           "ob-2537:M50"
         ]
-      }
+      },
+      "textbookCount": 0,
+      "nonFlagshipSyntheticCount": 112,
+      "syntheticModels": [
+        {
+          "model": "LLM-generated (legacy — model unlogged)",
+          "count": 75,
+          "tier": "unlogged"
+        },
+        {
+          "model": "Calibrated from BI EXC 34601 Nov 19 WISEflow Mock",
+          "count": 25,
+          "tier": "unlogged"
+        },
+        {
+          "model": "Grounded in BI EXC 3460 Autumn 2026 Lecture Slides",
+          "count": 12,
+          "tier": "standard"
+        }
+      ]
     },
     {
       "courseId": "prog-3021",
@@ -2262,8 +4218,22 @@
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 4,
+            "syntheticTasks": 0,
+            "officialTasks": 4,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "prog-3021:E25H2-1",
+            "prog-3021:E25H2-2",
+            "prog-3021:E25H2-3",
+            "prog-3021:E25H2-4"
+          ],
+          "questionCount": 4,
+          "parMinutes": 155
         },
         {
           "id": "exam-2024h-2",
@@ -2274,8 +4244,22 @@
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 4,
+            "syntheticTasks": 0,
+            "officialTasks": 4,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "prog-3021:E24H2-1",
+            "prog-3021:E24H2-2",
+            "prog-3021:E24H2-3",
+            "prog-3021:E24H2-4"
+          ],
+          "questionCount": 4,
+          "parMinutes": 155
         },
         {
           "id": "pandas-viz-exam2",
@@ -2285,8 +4269,26 @@
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 8,
+            "syntheticTasks": 0,
+            "officialTasks": 8,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "prog-3021:PV-1",
+            "prog-3021:PV-2",
+            "prog-3021:PV-3",
+            "prog-3021:PV-4",
+            "prog-3021:PV-5",
+            "prog-3021:PV-6",
+            "prog-3021:PV-7",
+            "prog-3021:PV-8"
+          ],
+          "questionCount": 8,
+          "parMinutes": 132
         },
         {
           "id": "official-mock-2",
@@ -2296,8 +4298,20 @@
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 2,
+            "syntheticTasks": 0,
+            "officialTasks": 2,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "prog-3021:M2.1",
+            "prog-3021:M2.2"
+          ],
+          "questionCount": 2,
+          "parMinutes": 43
         },
         {
           "id": "debugging-practice",
@@ -2307,8 +4321,23 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 5,
+            "syntheticTasks": 0,
+            "officialTasks": 5,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "prog-3021:DBG-1",
+            "prog-3021:DBG-2",
+            "prog-3021:DBG-3",
+            "prog-3021:DBG-4",
+            "prog-3021:DBG-5"
+          ],
+          "questionCount": 5,
+          "parMinutes": 32
         },
         {
           "id": "official-mock",
@@ -2319,8 +4348,20 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 2,
+            "syntheticTasks": 0,
+            "officialTasks": 2,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "prog-3021:OM-1",
+            "prog-3021:OM-2"
+          ],
+          "questionCount": 2,
+          "parMinutes": 24
         },
         {
           "id": "mock-exam-a",
@@ -2331,8 +4372,32 @@
             "category": "ai_mock",
             "label": "AI Mock Exam",
             "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)"
-          }
+            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "totalTasks": 7,
+            "syntheticTasks": 7,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "LLM-generated (legacy — model unlogged)",
+                "count": 7,
+                "tier": "unlogged"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 7,
+            "modelTier": "unlogged"
+          },
+          "questionIds": [
+            "prog-3021:MA-1",
+            "prog-3021:MA-2",
+            "prog-3021:MA-3",
+            "prog-3021:MA-4",
+            "prog-3021:MA-5",
+            "prog-3021:MA-6",
+            "prog-3021:MA-7"
+          ],
+          "questionCount": 7,
+          "parMinutes": 66
         },
         {
           "id": "mock-exam-b",
@@ -2343,8 +4408,31 @@
             "category": "ai_mock",
             "label": "AI Mock Exam",
             "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)"
-          }
+            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "totalTasks": 6,
+            "syntheticTasks": 6,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "LLM-generated (legacy — model unlogged)",
+                "count": 6,
+                "tier": "unlogged"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 6,
+            "modelTier": "unlogged"
+          },
+          "questionIds": [
+            "prog-3021:MB-1",
+            "prog-3021:MB-2",
+            "prog-3021:MB-3",
+            "prog-3021:MB-4",
+            "prog-3021:MB-5",
+            "prog-3021:MB-6"
+          ],
+          "questionCount": 6,
+          "parMinutes": 67
         },
         {
           "id": "foundation-01",
@@ -2354,8 +4442,31 @@
             "category": "ai_synthetic",
             "label": "AI Synthetic",
             "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)"
-          }
+            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "totalTasks": 6,
+            "syntheticTasks": 6,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "LLM-generated (legacy — model unlogged)",
+                "count": 6,
+                "tier": "unlogged"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 6,
+            "modelTier": "unlogged"
+          },
+          "questionIds": [
+            "prog-3021:F1.1",
+            "prog-3021:F1.2",
+            "prog-3021:F1.3",
+            "prog-3021:F1.4",
+            "prog-3021:F1.5",
+            "prog-3021:F1.6"
+          ],
+          "questionCount": 6,
+          "parMinutes": 56
         },
         {
           "id": "foundation-02",
@@ -2365,8 +4476,30 @@
             "category": "ai_synthetic",
             "label": "AI Synthetic",
             "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)"
-          }
+            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "totalTasks": 5,
+            "syntheticTasks": 5,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "LLM-generated (legacy — model unlogged)",
+                "count": 5,
+                "tier": "unlogged"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 5,
+            "modelTier": "unlogged"
+          },
+          "questionIds": [
+            "prog-3021:F2.1",
+            "prog-3021:F2.2",
+            "prog-3021:F2.3",
+            "prog-3021:F2.4",
+            "prog-3021:F2.5"
+          ],
+          "questionCount": 5,
+          "parMinutes": 50
         },
         {
           "id": "foundation-03",
@@ -2376,8 +4509,30 @@
             "category": "ai_synthetic",
             "label": "AI Synthetic",
             "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)"
-          }
+            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "totalTasks": 5,
+            "syntheticTasks": 5,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "LLM-generated (legacy — model unlogged)",
+                "count": 5,
+                "tier": "unlogged"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 5,
+            "modelTier": "unlogged"
+          },
+          "questionIds": [
+            "prog-3021:F3.1",
+            "prog-3021:F3.2",
+            "prog-3021:F3.3",
+            "prog-3021:F3.4",
+            "prog-3021:F3.5"
+          ],
+          "questionCount": 5,
+          "parMinutes": 54
         },
         {
           "id": "concept-mcq",
@@ -2387,8 +4542,33 @@
             "category": "ai_synthetic",
             "label": "AI Synthetic",
             "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)"
-          }
+            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "totalTasks": 8,
+            "syntheticTasks": 8,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "LLM-generated (legacy — model unlogged)",
+                "count": 8,
+                "tier": "unlogged"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 8,
+            "modelTier": "unlogged"
+          },
+          "questionIds": [
+            "prog-3021:MCQ-1",
+            "prog-3021:MCQ-2",
+            "prog-3021:MCQ-3",
+            "prog-3021:MCQ-4",
+            "prog-3021:MCQ-5",
+            "prog-3021:MCQ-6",
+            "prog-3021:MCQ-7",
+            "prog-3021:MCQ-8"
+          ],
+          "questionCount": 8,
+          "parMinutes": 12
         }
       ],
       "obsidian": {
@@ -2468,7 +4648,16 @@
           "prog-3021:M2.1",
           "prog-3021:M2.2"
         ]
-      }
+      },
+      "textbookCount": 0,
+      "nonFlagshipSyntheticCount": 37,
+      "syntheticModels": [
+        {
+          "model": "LLM-generated (legacy — model unlogged)",
+          "count": 37,
+          "tier": "unlogged"
+        }
+      ]
     },
     {
       "courseId": "math-2588",
@@ -2785,8 +4974,30 @@
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 12,
+            "syntheticTasks": 0,
+            "officialTasks": 12,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:e25h-1",
+            "math-2588:e25h-2",
+            "math-2588:e25h-3",
+            "math-2588:e25h-4",
+            "math-2588:e25h-5",
+            "math-2588:e25h-6",
+            "math-2588:e25h-7",
+            "math-2588:e25h-8",
+            "math-2588:e25h-9",
+            "math-2588:e25h-10",
+            "math-2588:e25h-11",
+            "math-2588:e25h-12"
+          ],
+          "questionCount": 12,
+          "parMinutes": 148
         },
         {
           "id": "exam-2024h",
@@ -2796,8 +5007,30 @@
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 12,
+            "syntheticTasks": 0,
+            "officialTasks": 12,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:e24h-1",
+            "math-2588:e24h-2",
+            "math-2588:e24h-3",
+            "math-2588:e24h-4",
+            "math-2588:e24h-5",
+            "math-2588:e24h-6",
+            "math-2588:e24h-7",
+            "math-2588:e24h-8",
+            "math-2588:e24h-9",
+            "math-2588:e24h-10",
+            "math-2588:e24h-11",
+            "math-2588:e24h-12"
+          ],
+          "questionCount": 12,
+          "parMinutes": 148
         },
         {
           "id": "exam-2024v",
@@ -2807,8 +5040,30 @@
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 12,
+            "syntheticTasks": 0,
+            "officialTasks": 12,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:e24v-1",
+            "math-2588:e24v-2",
+            "math-2588:e24v-3",
+            "math-2588:e24v-4",
+            "math-2588:e24v-5",
+            "math-2588:e24v-6",
+            "math-2588:e24v-7",
+            "math-2588:e24v-8",
+            "math-2588:e24v-9",
+            "math-2588:e24v-10",
+            "math-2588:e24v-11",
+            "math-2588:e24v-12"
+          ],
+          "questionCount": 12,
+          "parMinutes": 141
         },
         {
           "id": "exam-2023h",
@@ -2818,8 +5073,30 @@
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 12,
+            "syntheticTasks": 0,
+            "officialTasks": 12,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:e23h-1",
+            "math-2588:e23h-2",
+            "math-2588:e23h-3",
+            "math-2588:e23h-4",
+            "math-2588:e23h-5",
+            "math-2588:e23h-6",
+            "math-2588:e23h-7",
+            "math-2588:e23h-8",
+            "math-2588:e23h-9",
+            "math-2588:e23h-10",
+            "math-2588:e23h-11",
+            "math-2588:e23h-12"
+          ],
+          "questionCount": 12,
+          "parMinutes": 148
         },
         {
           "id": "exam-2023v",
@@ -2829,8 +5106,30 @@
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 12,
+            "syntheticTasks": 0,
+            "officialTasks": 12,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:e23v-1",
+            "math-2588:e23v-2",
+            "math-2588:e23v-3",
+            "math-2588:e23v-4",
+            "math-2588:e23v-5",
+            "math-2588:e23v-6",
+            "math-2588:e23v-7",
+            "math-2588:e23v-8",
+            "math-2588:e23v-9",
+            "math-2588:e23v-10",
+            "math-2588:e23v-11",
+            "math-2588:e23v-12"
+          ],
+          "questionCount": 12,
+          "parMinutes": 139
         },
         {
           "id": "exam-2022h",
@@ -2840,8 +5139,30 @@
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 12,
+            "syntheticTasks": 0,
+            "officialTasks": 12,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:e22h-1",
+            "math-2588:e22h-2",
+            "math-2588:e22h-3",
+            "math-2588:e22h-4",
+            "math-2588:e22h-5",
+            "math-2588:e22h-6",
+            "math-2588:e22h-7",
+            "math-2588:e22h-8",
+            "math-2588:e22h-9",
+            "math-2588:e22h-10",
+            "math-2588:e22h-11",
+            "math-2588:e22h-12"
+          ],
+          "questionCount": 12,
+          "parMinutes": 142
         },
         {
           "id": "multchoice-2025",
@@ -2851,8 +5172,25 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 7,
+            "syntheticTasks": 0,
+            "officialTasks": 7,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:mc25-a17-1",
+            "math-2588:mc25-a17-2",
+            "math-2588:mc25-a17-3",
+            "math-2588:mc25-a17-4",
+            "math-2588:mc25-s18-1",
+            "math-2588:mc25-s18-2",
+            "math-2588:mc25-s18-4"
+          ],
+          "questionCount": 7,
+          "parMinutes": 30
         },
         {
           "id": "paper-2022a",
@@ -2862,8 +5200,28 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 10,
+            "syntheticTasks": 0,
+            "officialTasks": 10,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:p22a-1",
+            "math-2588:p22a-2",
+            "math-2588:p22a-3",
+            "math-2588:p22a-4",
+            "math-2588:p22a-5",
+            "math-2588:p22a-6",
+            "math-2588:p22a-7",
+            "math-2588:p22a-8",
+            "math-2588:p22a-9",
+            "math-2588:p22a-10"
+          ],
+          "questionCount": 10,
+          "parMinutes": 139
         },
         {
           "id": "paper-2022v",
@@ -2873,8 +5231,29 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 11,
+            "syntheticTasks": 0,
+            "officialTasks": 11,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:p22v-1",
+            "math-2588:p22v-2",
+            "math-2588:p22v-3",
+            "math-2588:p22v-4",
+            "math-2588:p22v-5",
+            "math-2588:p22v-6",
+            "math-2588:p22v-7",
+            "math-2588:p22v-8",
+            "math-2588:p22v-9",
+            "math-2588:p22v-10",
+            "math-2588:p22v-11"
+          ],
+          "questionCount": 11,
+          "parMinutes": 125
         },
         {
           "id": "paper-2021h",
@@ -2884,8 +5263,29 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 11,
+            "syntheticTasks": 0,
+            "officialTasks": 11,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:p21h-1",
+            "math-2588:p21h-2",
+            "math-2588:p21h-3",
+            "math-2588:p21h-4",
+            "math-2588:p21h-5",
+            "math-2588:p21h-6",
+            "math-2588:p21h-7",
+            "math-2588:p21h-8",
+            "math-2588:p21h-9",
+            "math-2588:p21h-10",
+            "math-2588:p21h-11"
+          ],
+          "questionCount": 11,
+          "parMinutes": 153
         },
         {
           "id": "paper-2021s",
@@ -2895,8 +5295,29 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 11,
+            "syntheticTasks": 0,
+            "officialTasks": 11,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:p21s-1",
+            "math-2588:p21s-2",
+            "math-2588:p21s-3",
+            "math-2588:p21s-4",
+            "math-2588:p21s-5",
+            "math-2588:p21s-6",
+            "math-2588:p21s-7",
+            "math-2588:p21s-8",
+            "math-2588:p21s-9",
+            "math-2588:p21s-10",
+            "math-2588:p21s-11"
+          ],
+          "questionCount": 11,
+          "parMinutes": 136
         },
         {
           "id": "mc-2019s",
@@ -2906,8 +5327,33 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 15,
+            "syntheticTasks": 0,
+            "officialTasks": 15,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:mc19s-1",
+            "math-2588:mc19s-2",
+            "math-2588:mc19s-3",
+            "math-2588:mc19s-4",
+            "math-2588:mc19s-5",
+            "math-2588:mc19s-6",
+            "math-2588:mc19s-7",
+            "math-2588:mc19s-8",
+            "math-2588:mc19s-9",
+            "math-2588:mc19s-10",
+            "math-2588:mc19s-11",
+            "math-2588:mc19s-12",
+            "math-2588:mc19s-13",
+            "math-2588:mc19s-14",
+            "math-2588:mc19s-15"
+          ],
+          "questionCount": 15,
+          "parMinutes": 44
         },
         {
           "id": "mc-2018a",
@@ -2917,8 +5363,33 @@
             "category": "exercise",
             "label": "BI Exercise",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 15,
+            "syntheticTasks": 0,
+            "officialTasks": 15,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:mc18a-1",
+            "math-2588:mc18a-2",
+            "math-2588:mc18a-3",
+            "math-2588:mc18a-4",
+            "math-2588:mc18a-5",
+            "math-2588:mc18a-6",
+            "math-2588:mc18a-7",
+            "math-2588:mc18a-8",
+            "math-2588:mc18a-9",
+            "math-2588:mc18a-10",
+            "math-2588:mc18a-11",
+            "math-2588:mc18a-12",
+            "math-2588:mc18a-13",
+            "math-2588:mc18a-14",
+            "math-2588:mc18a-15"
+          ],
+          "questionCount": 15,
+          "parMinutes": 38
         },
         {
           "id": "tut-01",
@@ -2928,8 +5399,26 @@
             "category": "tutoring",
             "label": "Tutoring Session",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 8,
+            "syntheticTasks": 0,
+            "officialTasks": 8,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:tut1-1",
+            "math-2588:tut1-2",
+            "math-2588:tut1-3",
+            "math-2588:tut1-4",
+            "math-2588:tut1-5",
+            "math-2588:tut1-6",
+            "math-2588:tut1-7",
+            "math-2588:tut1-8"
+          ],
+          "questionCount": 8,
+          "parMinutes": 48
         },
         {
           "id": "tut-03",
@@ -2939,8 +5428,27 @@
             "category": "tutoring",
             "label": "Tutoring Session",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 9,
+            "syntheticTasks": 0,
+            "officialTasks": 9,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:tut3-1",
+            "math-2588:tut3-2",
+            "math-2588:tut3-3",
+            "math-2588:tut3-4",
+            "math-2588:tut3-5",
+            "math-2588:tut3-6",
+            "math-2588:tut3-7",
+            "math-2588:tut3-8",
+            "math-2588:tut3-9"
+          ],
+          "questionCount": 9,
+          "parMinutes": 53
         },
         {
           "id": "tut-05",
@@ -2950,8 +5458,26 @@
             "category": "tutoring",
             "label": "Tutoring Session",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 8,
+            "syntheticTasks": 0,
+            "officialTasks": 8,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:tut5-1",
+            "math-2588:tut5-2",
+            "math-2588:tut5-3",
+            "math-2588:tut5-4",
+            "math-2588:tut5-5",
+            "math-2588:tut5-6",
+            "math-2588:tut5-7",
+            "math-2588:tut5-8"
+          ],
+          "questionCount": 8,
+          "parMinutes": 55
         },
         {
           "id": "tut-07",
@@ -2961,8 +5487,28 @@
             "category": "tutoring",
             "label": "Tutoring Session",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 10,
+            "syntheticTasks": 0,
+            "officialTasks": 10,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:tut7-1",
+            "math-2588:tut7-2",
+            "math-2588:tut7-3",
+            "math-2588:tut7-4",
+            "math-2588:tut7-5",
+            "math-2588:tut7-6",
+            "math-2588:tut7-7",
+            "math-2588:tut7-8",
+            "math-2588:tut7-9",
+            "math-2588:tut7-10"
+          ],
+          "questionCount": 10,
+          "parMinutes": 68
         },
         {
           "id": "tut-09",
@@ -2972,8 +5518,26 @@
             "category": "tutoring",
             "label": "Tutoring Session",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 8,
+            "syntheticTasks": 0,
+            "officialTasks": 8,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:tut9-1",
+            "math-2588:tut9-2",
+            "math-2588:tut9-3",
+            "math-2588:tut9-4",
+            "math-2588:tut9-5",
+            "math-2588:tut9-6",
+            "math-2588:tut9-7",
+            "math-2588:tut9-8"
+          ],
+          "questionCount": 8,
+          "parMinutes": 63
         },
         {
           "id": "tut-10",
@@ -2983,8 +5547,27 @@
             "category": "tutoring",
             "label": "Tutoring Session",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 9,
+            "syntheticTasks": 0,
+            "officialTasks": 9,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:tut10-1",
+            "math-2588:tut10-2",
+            "math-2588:tut10-3",
+            "math-2588:tut10-4",
+            "math-2588:tut10-5",
+            "math-2588:tut10-6",
+            "math-2588:tut10-7",
+            "math-2588:tut10-8",
+            "math-2588:tut10-9"
+          ],
+          "questionCount": 9,
+          "parMinutes": 49
         },
         {
           "id": "tut-12",
@@ -2994,8 +5577,26 @@
             "category": "tutoring",
             "label": "Tutoring Session",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 8,
+            "syntheticTasks": 0,
+            "officialTasks": 8,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:tut12-1",
+            "math-2588:tut12-2",
+            "math-2588:tut12-3",
+            "math-2588:tut12-4",
+            "math-2588:tut12-5",
+            "math-2588:tut12-6",
+            "math-2588:tut12-7",
+            "math-2588:tut12-8"
+          ],
+          "questionCount": 8,
+          "parMinutes": 47
         },
         {
           "id": "tut-14",
@@ -3005,8 +5606,28 @@
             "category": "tutoring",
             "label": "Tutoring Session",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 10,
+            "syntheticTasks": 0,
+            "officialTasks": 10,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:tut14-1",
+            "math-2588:tut14-2",
+            "math-2588:tut14-3",
+            "math-2588:tut14-4",
+            "math-2588:tut14-5",
+            "math-2588:tut14-6",
+            "math-2588:tut14-7",
+            "math-2588:tut14-8",
+            "math-2588:tut14-9",
+            "math-2588:tut14-10"
+          ],
+          "questionCount": 10,
+          "parMinutes": 67
         },
         {
           "id": "tut-16",
@@ -3016,8 +5637,26 @@
             "category": "tutoring",
             "label": "Tutoring Session",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 8,
+            "syntheticTasks": 0,
+            "officialTasks": 8,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:tut16-1",
+            "math-2588:tut16-2",
+            "math-2588:tut16-3",
+            "math-2588:tut16-4",
+            "math-2588:tut16-5",
+            "math-2588:tut16-6",
+            "math-2588:tut16-7",
+            "math-2588:tut16-8"
+          ],
+          "questionCount": 8,
+          "parMinutes": 52
         },
         {
           "id": "tut-18",
@@ -3027,8 +5666,27 @@
             "category": "tutoring",
             "label": "Tutoring Session",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 9,
+            "syntheticTasks": 0,
+            "officialTasks": 9,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:tut18-1",
+            "math-2588:tut18-2",
+            "math-2588:tut18-3",
+            "math-2588:tut18-4",
+            "math-2588:tut18-5",
+            "math-2588:tut18-6",
+            "math-2588:tut18-7",
+            "math-2588:tut18-8",
+            "math-2588:tut18-9"
+          ],
+          "questionCount": 9,
+          "parMinutes": 50
         },
         {
           "id": "tut-20",
@@ -3038,8 +5696,28 @@
             "category": "tutoring",
             "label": "Tutoring Session",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 10,
+            "syntheticTasks": 0,
+            "officialTasks": 10,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:tut20-1",
+            "math-2588:tut20-2",
+            "math-2588:tut20-3",
+            "math-2588:tut20-4",
+            "math-2588:tut20-5",
+            "math-2588:tut20-6",
+            "math-2588:tut20-7",
+            "math-2588:tut20-8",
+            "math-2588:tut20-9",
+            "math-2588:tut20-10"
+          ],
+          "questionCount": 10,
+          "parMinutes": 64
         },
         {
           "id": "tut-22",
@@ -3049,8 +5727,27 @@
             "category": "tutoring",
             "label": "Tutoring Session",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 9,
+            "syntheticTasks": 0,
+            "officialTasks": 9,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:tut22-1",
+            "math-2588:tut22-2",
+            "math-2588:tut22-3",
+            "math-2588:tut22-4",
+            "math-2588:tut22-5",
+            "math-2588:tut22-6",
+            "math-2588:tut22-7",
+            "math-2588:tut22-8",
+            "math-2588:tut22-9"
+          ],
+          "questionCount": 9,
+          "parMinutes": 48
         },
         {
           "id": "tut-24",
@@ -3060,8 +5757,29 @@
             "category": "tutoring",
             "label": "Tutoring Session",
             "synthetic": false,
-            "llmModel": null
-          }
+            "llmModel": null,
+            "totalTasks": 11,
+            "syntheticTasks": 0,
+            "officialTasks": 11,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "math-2588:tut24-1",
+            "math-2588:tut24-2",
+            "math-2588:tut24-3",
+            "math-2588:tut24-4",
+            "math-2588:tut24-5",
+            "math-2588:tut24-6",
+            "math-2588:tut24-7",
+            "math-2588:tut24-8",
+            "math-2588:tut24-9",
+            "math-2588:tut24-10",
+            "math-2588:tut24-11"
+          ],
+          "questionCount": 11,
+          "parMinutes": 52
         },
         {
           "id": "mock-exam-math-autumn-2026",
@@ -3073,8 +5791,37 @@
             "category": "ai_mock",
             "label": "AI Mock Exam",
             "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)"
-          }
+            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "totalTasks": 12,
+            "syntheticTasks": 12,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "LLM-generated (legacy — model unlogged)",
+                "count": 12,
+                "tier": "unlogged"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 12,
+            "modelTier": "unlogged"
+          },
+          "questionIds": [
+            "math-2588:MATH26-MOCK-01",
+            "math-2588:MATH26-MOCK-02",
+            "math-2588:MATH26-MOCK-03",
+            "math-2588:MATH26-MOCK-04",
+            "math-2588:MATH26-MOCK-05",
+            "math-2588:MATH26-MOCK-06",
+            "math-2588:MATH26-MOCK-07",
+            "math-2588:MATH26-MOCK-08",
+            "math-2588:MATH26-MOCK-09",
+            "math-2588:MATH26-MOCK-10",
+            "math-2588:MATH26-MOCK-11",
+            "math-2588:MATH26-MOCK-12"
+          ],
+          "questionCount": 12,
+          "parMinutes": 180
         },
         {
           "id": "math-topic-practice",
@@ -3084,8 +5831,43 @@
             "category": "ai_synthetic",
             "label": "AI Synthetic",
             "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)"
-          }
+            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "totalTasks": 18,
+            "syntheticTasks": 18,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "LLM-generated (legacy — model unlogged)",
+                "count": 18,
+                "tier": "unlogged"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 18,
+            "modelTier": "unlogged"
+          },
+          "questionIds": [
+            "math-2588:PUBLIC-MATH-01",
+            "math-2588:PUBLIC-MATH-02",
+            "math-2588:PUBLIC-MATH-03",
+            "math-2588:PUBLIC-MATH-04",
+            "math-2588:PUBLIC-MATH-05",
+            "math-2588:PUBLIC-MATH-06",
+            "math-2588:PUBLIC-MATH-07",
+            "math-2588:PUBLIC-MATH-08",
+            "math-2588:PUBLIC-MATH-09",
+            "math-2588:PUBLIC-MATH-10",
+            "math-2588:PUBLIC-MATH-11",
+            "math-2588:PUBLIC-MATH-12",
+            "math-2588:PUBLIC-MATH-13",
+            "math-2588:PUBLIC-MATH-14",
+            "math-2588:PUBLIC-MATH-15",
+            "math-2588:PUBLIC-MATH-16",
+            "math-2588:PUBLIC-MATH-17",
+            "math-2588:PUBLIC-MATH-18"
+          ],
+          "questionCount": 18,
+          "parMinutes": 72
         }
       ],
       "obsidian": {
@@ -3402,7 +6184,16 @@
           "math-2588:MATH26-MOCK-11",
           "math-2588:MATH26-MOCK-12"
         ]
-      }
+      },
+      "textbookCount": 0,
+      "nonFlagshipSyntheticCount": 30,
+      "syntheticModels": [
+        {
+          "model": "LLM-generated (legacy — model unlogged)",
+          "count": 30,
+          "tier": "unlogged"
+        }
+      ]
     }
   ],
   "references": [
@@ -3443,7 +6234,7 @@
           "file": "EXC3420-Obsidian/EXC3420-support/Practice.md"
         }
       ],
-      "questionCount": 329,
+      "questionCount": 537,
       "updatedAt": "2026-11-16"
     },
     {
@@ -3568,7 +6359,7 @@
           "file": "EXC3460-Obsidian/EXC3460-support/Practice.md"
         }
       ],
-      "questionCount": 120,
+      "questionCount": 157,
       "updatedAt": "2026-11-16"
     },
     {
