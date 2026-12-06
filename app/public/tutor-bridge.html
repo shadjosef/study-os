@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-i18n-source="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,6 +25,26 @@
         if (mql.addEventListener) mql.addEventListener('change', syncTheme);
         else if (mql.addListener) mql.addListener(syncTheme);
       }
+      function syncLangPills(lang) {
+        var cur = lang || (window.StudyI18n && window.StudyI18n.getLang ? window.StudyI18n.getLang() : (document.documentElement.lang || 'en'));
+        var norm = /^nb|^nn|^no/i.test(cur) ? 'nb' : 'en';
+        document.querySelectorAll('.seo-lang-pill [data-set-lang]').forEach(function (b) {
+          var on = b.getAttribute('data-set-lang') === norm;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+      document.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('.seo-lang-pill [data-set-lang]') : null;
+        if (!btn) return;
+        var next = btn.getAttribute('data-set-lang');
+        if (window.StudyI18n && typeof window.StudyI18n.setLang === 'function') {
+          if (window.StudyI18n.getLang() !== next || window.StudyI18n.getMode() !== next) window.StudyI18n.setLang(next);
+          syncLangPills(next);
+        }
+      });
+      window.addEventListener('studyos:langchange', function (ev) { syncLangPills(ev && ev.detail && ev.detail.lang); });
+      document.addEventListener('DOMContentLoaded', function () { syncLangPills(); });
     })();
   </script>
   <title>Study-OS tutor connection</title>
@@ -35,20 +55,33 @@
   <link rel="icon" type="image/png" href="/pwa/favicon-192-v3.png" sizes="192x192">
   <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="./styles.css">
+  <style>
+    .util-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+    .seo-lang-pill{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:999px;border:1px solid var(--line,rgba(17,22,21,.12));background:var(--panel,#fff)}
+    .seo-lang-pill button{appearance:none;border:0;background:transparent;color:var(--muted,#4e5c59);font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;cursor:pointer;line-height:1.2}
+    .seo-lang-pill button.is-active{background:var(--accent,#0f6e57);color:#fff}
+    html[data-theme="dark"] .seo-lang-pill{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12)}
+    html[data-theme="dark"] .seo-lang-pill button.is-active{color:#091512}
+  </style>
+  <script src="./js/i18n.js" defer></script>
 </head>
 <body>
   <main class="container">
+    <nav class="util-nav" aria-label="Navigation">
+      <a href="./" class="ghost-btn" data-i18n-en="← Study-OS" data-i18n-nb="← Study-OS">← Study-OS</a>
+      <div class="seo-lang-pill" data-no-i18n role="group" aria-label="Language"><button type="button" data-set-lang="en" class="is-active" aria-pressed="true">EN</button><button type="button" data-set-lang="nb" aria-pressed="false">NO</button></div>
+    </nav>
     <section class="panel">
-      <h1>Connect your tutor</h1>
-      <p>Allow this Study-OS browser tab to share its current practice exercise and your working with your local Al client. Keep this window open while studying.</p>
-      <button id="bridge-connect" class="primary-btn" disabled>Share current exercise</button>
-      <p id="bridge-status" role="status">Checking the desktop app…</p>
+      <h1 data-i18n-en="Connect your tutor" data-i18n-nb="Koble til AI-veilederen">Connect your tutor</h1>
+      <p data-i18n-en="Allow this Study-OS browser tab to share its current practice exercise and your working with your local AI client. Keep this window open while studying." data-i18n-nb="Gi denne Study-OS-fanen tilgang til å dele gjeldende oppgave og utregningen din med din lokale AI-klient. Hold vinduet åpent mens du øver.">Allow this Study-OS browser tab to share its current practice exercise and your working with your local AI client. Keep this window open while studying.</p>
+      <button id="bridge-connect" class="primary-btn" disabled data-i18n-en="Share current exercise" data-i18n-nb="Del gjeldende oppgave">Share current exercise</button>
+      <p id="bridge-status" role="status" data-i18n-en="Checking the desktop app…" data-i18n-nb="Sjekker skrivebordsappen…">Checking the desktop app…</p>
       <details>
-        <summary>Set up your Al client</summary>
-        <p>Install uv and add the copied settings in your client. Restart or reconnect the MCP server after saving.</p>
+        <summary data-i18n-en="Set up your AI client" data-i18n-nb="Sett opp AI-klienten din">Set up your AI client</summary>
+        <p data-i18n-en="Install uv and add the copied settings in your client. Restart or reconnect the MCP server after saving." data-i18n-nb="Installer uv og lim inn de kopierte innstillingene i klienten din. Start på nytt eller koble til MCP-serveren igjen etter lagring.">Install uv and add the copied settings in your client. Restart or reconnect the MCP server after saving.</p>
         <div class="row-actions">
-          <button id="bridge-codex" class="ghost-btn" disabled>Copy Codex settings</button>
-          <button id="bridge-json" class="ghost-btn" disabled>Copy MCP JSON</button>
+          <button id="bridge-codex" class="ghost-btn" disabled data-i18n-en="Copy Codex settings" data-i18n-nb="Kopier Codex-innstillinger">Copy Codex settings</button>
+          <button id="bridge-json" class="ghost-btn" disabled data-i18n-en="Copy MCP JSON" data-i18n-nb="Kopier MCP-JSON">Copy MCP JSON</button>
         </div>
         <textarea id="bridge-copy" aria-label="MCP settings to copy" readonly hidden></textarea>
       </details>

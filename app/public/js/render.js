@@ -4,6 +4,9 @@
 window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
   const esc = (s) =>
     String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const isNbLang = () => window.StudyI18n?.getLang?.() === 'nb';
+  const tr = (en, nb) => (window.StudyI18n?.t ? window.StudyI18n.t(en, nb) : (isNbLang() ? nb : en));
+  const uiLocale = () => (isNbLang() ? 'nb-NO' : 'en-GB');
 
   const UI_ICONS = Object.freeze({
     eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
@@ -1233,7 +1236,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
   function toast(msg, ms = 2800) {
     const el = document.getElementById('toast');
     if (!el) return;
-    el.textContent = msg;
+    const raw = String(msg ?? '');
+    el.textContent = (window.StudyI18n?.t && isNbLang()) ? window.StudyI18n.t(raw) : raw;
     el.hidden = false;
     if (typeof el.showPopover === 'function') {
       try {
@@ -1305,10 +1309,15 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
 
     const themeSub = document.getElementById('settings-theme-sub');
     if (themeSub) {
+      themeSub.setAttribute('data-no-i18n', '');
       if (mode === 'system') {
-        themeSub.textContent = `Following system (${effective === 'dark' ? 'Dark' : 'Light'})`;
+        themeSub.textContent = effective === 'dark'
+          ? tr('Following system (Dark)', 'Følger systemet (Mørk)')
+          : tr('Following system (Light)', 'Følger systemet (Lys)');
       } else {
-        themeSub.textContent = mode === 'dark' ? 'Always dark appearance' : 'Always light appearance';
+        themeSub.textContent = mode === 'dark'
+          ? tr('Always dark appearance', 'Alltid mørkt utseende')
+          : tr('Always light appearance', 'Alltid lyst utseende');
       }
     }
 
@@ -1318,9 +1327,10 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     if (pdfRow) pdfRow.classList.toggle('ios-row-muted', effective !== 'dark');
     const pdfSub = document.getElementById('settings-pdf-dark-sub');
     if (pdfSub) {
+      pdfSub.setAttribute('data-no-i18n', '');
       pdfSub.textContent = effective === 'dark'
-        ? 'Turns white exam excerpts dark'
-        : 'Applies automatically when Dark appearance is active';
+        ? tr('Turns white exam excerpts dark', 'Gjør hvite eksamensutdrag mørke')
+        : tr('Applies automatically when Dark appearance is active', 'Aktiveres automatisk i mørk modus');
     }
 
     const hideStudyHelp = prefs.hideStudyHelp === true;
@@ -2457,7 +2467,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       if (next && !this.isAllowed()) return;
       if (window.StudyRunner?.isSaving?.()) {
         this.syncUi();
-        toast('Wait for the current answer or session to finish saving.');
+        toast(tr('Wait for the current answer or session to finish saving.', 'Vent til gjeldende svar eller økt er ferdig lagret.'));
         return;
       }
       if (next) {
@@ -2479,8 +2489,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       window.StudyApp?.onDevModeChange?.(next);
       toast(
         next
-          ? 'Dev Mode ON · Study timers and tracking paused.'
-          : 'Dev Mode OFF · Real progress & timers restored.'
+          ? tr('Dev Mode ON · Study timers and tracking paused.', 'Utviklermodus PÅ · Studietidtakere og sporing er pauset.')
+          : tr('Dev Mode OFF · Real progress & timers restored.', 'Utviklermodus AV · Ekte fremgang og tidtakere gjenopprettet.')
       );
     },
     toggle() {
@@ -3318,10 +3328,16 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         ? 'live-clock-pill non-interactive flow-pill-warn'
         : 'live-clock-pill non-interactive' +
           (elSec >= 65 * 60 ? ' flow-pill-warn' : elSec >= 45 * 60 ? ' flow-pill-prime' : '');
-      const txt = isPaused ? `Paused ${clockSec(elSec)}` : `${clockSec(elSec)} / 75m`;
+      const txt = isPaused ? tr(`Paused ${clockSec(elSec)}`, `Pauset ${clockSec(elSec)}`) : `${clockSec(elSec)} / 75m`;
       const tip = isPaused
-        ? `Session paused (${workState.wavePauseReason || 'focus away'}) — resumes on focus · Screen today: ${scr.screenLabel} · Off-screen: ${scr.offScreenLabel}`
-        : `75m working interval (15m break at 75:00) · Screen today: ${scr.screenLabel} · Off-screen: ${scr.offScreenLabel}`;
+        ? tr(
+            `Session paused (${workState.wavePauseReason || 'focus away'}) — resumes on focus · Screen today: ${scr.screenLabel} · Off-screen: ${scr.offScreenLabel}`,
+            `Økt pauset (${workState.wavePauseReason || 'uten fokus'}) — gjenopptas ved fokus · Skjermtid i dag: ${scr.screenLabel} · Av skjerm: ${scr.offScreenLabel}`
+          )
+        : tr(
+            `75m working interval (15m break at 75:00) · Screen today: ${scr.screenLabel} · Off-screen: ${scr.offScreenLabel}`,
+            `75m arbeidsøkt (15m pause ved 75:00) · Skjermtid i dag: ${scr.screenLabel} · Av skjerm: ${scr.offScreenLabel}`
+          );
       if (gPill) {
         gPill.className = cls;
         gPill.textContent = txt;
@@ -3333,17 +3349,20 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         rPill.title = tip;
       }
       if (gBtn) {
-        gBtn.textContent = `Break (${bMin}m)`;
-        gBtn.title = `Take scaled 1:5 off-screen break (${bMin}m)`;
+        gBtn.textContent = tr(`Break (${bMin}m)`, `Pause (${bMin}m)`);
+        gBtn.title = tr(`Take scaled 1:5 off-screen break (${bMin}m)`, `Ta skalert 1:5-pause borte fra skjermen (${bMin}m)`);
       }
       if (rBtn) {
-        rBtn.textContent = `Break (${bMin}m)`;
-        rBtn.title = `Take scaled 1:5 off-screen break (${bMin}m)`;
+        rBtn.textContent = tr(`Break (${bMin}m)`, `Pause (${bMin}m)`);
+        rBtn.title = tr(`Take scaled 1:5 off-screen break (${bMin}m)`, `Ta skalert 1:5-pause borte fra skjermen (${bMin}m)`);
       }
     } else if (workState.mode === 'break') {
       const remSec = Math.max(0, Math.ceil(((workState.breakEndsAtMs || now) - now) / 1000));
-      const txt = remSec > 0 ? `Break ${clockSec(remSec)}` : 'Break ended';
-      const tip = `Off-screen recovery break · Screen today: ${scr.screenLabel} · Off-screen: ${scr.offScreenLabel}`;
+      const txt = remSec > 0 ? tr(`Break ${clockSec(remSec)}`, `Pause ${clockSec(remSec)}`) : tr('Break ended', 'Pause ferdig');
+      const tip = tr(
+        `Off-screen recovery break · Screen today: ${scr.screenLabel} · Off-screen: ${scr.offScreenLabel}`,
+        `Hvilepause borte fra skjermen · Skjermtid i dag: ${scr.screenLabel} · Av skjerm: ${scr.offScreenLabel}`
+      );
       if (gPill) {
         gPill.className = 'live-clock-pill non-interactive flow-pill-warn';
         gPill.textContent = txt;
@@ -3356,14 +3375,17 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       }
       for (const button of [gBtn, rBtn]) {
         if (!button) continue;
-        button.textContent = remSec > 0 ? 'In Break' : 'Break ended';
-        button.title = 'Open break controls';
+        button.textContent = remSec > 0 ? tr('In Break', 'I pause') : tr('Break ended', 'Pause ferdig');
+        button.title = tr('Open break controls', 'Åpne pausekontroller');
       }
       if (cdEl) cdEl.textContent = remSec ? clockSec(remSec) : '00:00';
     } else {
       const cls = 'live-clock-pill non-interactive idle-work-pill';
       const txt = '0:00 / 75m';
-      const tip = `Accumulated screen time today: ${scr.screenLabel} · Off-screen (breaks/away): ${scr.offScreenLabel}. Auto-starts 75m interval when you begin any run.`;
+      const tip = tr(
+        `Accumulated screen time today: ${scr.screenLabel} · Off-screen (breaks/away): ${scr.offScreenLabel}. Auto-starts 75m interval when you begin any run.`,
+        `Skjermtid i dag: ${scr.screenLabel} · Av skjerm (pauser/borte): ${scr.offScreenLabel}. Starter 75m-økt automatisk når du begynner å øve.`
+      );
       if (gPill) {
         gPill.className = cls;
         gPill.textContent = txt;
@@ -3375,11 +3397,11 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         rPill.title = tip;
       }
       if (gBtn) {
-        gBtn.textContent = 'Start 75m';
+        gBtn.textContent = tr('Start 75m', 'Start 75m');
         gBtn.title = tip;
       }
       if (rBtn) {
-        rBtn.textContent = 'Start 75m';
+        rBtn.textContent = tr('Start 75m', 'Start 75m');
         rBtn.title = tip;
       }
     }
@@ -3405,24 +3427,28 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     if (add5Btn) add5Btn.hidden = evening;
     document.getElementById('break-end-session-btn').hidden = !endSession;
     document.getElementById('break-resume-btn').textContent = isWorking
-      ? (inExamBreak ? 'Resume exam' : 'Continue studying')
-      : (inExamBreak ? 'Resume exam' : 'Start next 75 min');
+      ? (inExamBreak ? tr('Resume exam', 'Fortsett eksamen') : tr('Continue studying', 'Fortsett å studere'))
+      : (inExamBreak ? tr('Resume exam', 'Fortsett eksamen') : tr('Start next 75 min', 'Start neste 75 min'));
     community.hidden = !canUseBreakTools || !window.StudyCommunity?.enabled || Boolean(window.StudyRooms?.running());
-    community.textContent = document.getElementById('view-community').hidden ? 'Community' : 'Back to Community';
+    community.textContent = document.getElementById('view-community').hidden ? tr('Community', 'Fellesskap') : tr('Back to Community', 'Tilbake til Fellesskap');
     cdEl.hidden = evening;
-    document.getElementById('break-modal-title').textContent = evening ? 'Evening break tools'
-      : breakEnded ? (inExamBreak ? 'Exam break ended' : 'Break ended')
-      : (inExamBreak ? 'Exam break' : 'Study break');
+    document.getElementById('break-modal-title').textContent = evening ? tr('Evening break tools', 'Kveldspause-verktøy')
+      : breakEnded ? (inExamBreak ? tr('Exam break ended', 'Eksamenspause ferdig') : tr('Break ended', 'Pause ferdig'))
+      : (inExamBreak ? tr('Exam break', 'Eksamenspause') : tr('Study break', 'Studiepause'));
     const workedMin = Math.round((workState.lastWaveSec || 0) / 60);
-    document.getElementById('break-ratio-note').textContent = evening ? 'Available 18:00–22:30 Oslo time.'
+    document.getElementById('break-ratio-note').textContent = evening ? tr('Available 18:00–22:30 Oslo time.', 'Tilgjengelig 18:00–22:30 norsk tid.')
       : breakEnded
         ? (inExamBreak
-            ? 'Exam countdown is paused. Add more time or resume your exam.'
-            : 'Add a minute to reopen break tools, or start your next session.')
+            ? tr('Exam countdown is paused. Add more time or resume your exam.', 'Eksamensnedtellingen er pauset. Legg til mer tid eller fortsett eksamen.')
+            : tr('Add a minute to reopen break tools, or start your next session.', 'Legg til et minutt for å åpne pauseverktøy igjen, eller start neste økt.'))
       : inExamBreak
-        ? `Exam countdown & question timer are paused.${workedMin ? ` After ${workedMin} ${workedMin === 1 ? 'minute' : 'minutes'} of study.` : ''}`
-      : workedMin ? `After ${workedMin} ${workedMin === 1 ? 'minute' : 'minutes'} of study.`
-      : 'Take a moment before your next session.';
+        ? tr(
+            `Exam countdown & question timer are paused.${workedMin ? ` After ${workedMin} ${workedMin === 1 ? 'minute' : 'minutes'} of study.` : ''}`,
+            `Eksamensnedtelling og oppgavetidtaker er pauset.${workedMin ? ` Etter ${workedMin} ${workedMin === 1 ? 'minutt' : 'minutter'} med øving.` : ''}`
+          )
+      : workedMin
+        ? tr(`After ${workedMin} ${workedMin === 1 ? 'minute' : 'minutes'} of study.`, `Etter ${workedMin} ${workedMin === 1 ? 'minutt' : 'minutter'} med øving.`)
+      : tr('Take a moment before your next session.', 'Ta et lite pusterom før neste økt.');
     document.querySelector('main').inert = breakEnded;
     document.getElementById('global-header').inert = breakEnded;
     document.getElementById('runner-header').inert = breakEnded;
@@ -3920,13 +3946,14 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
 
       const statusEl = document.getElementById('sound-status-lbl');
       if (statusEl) {
+        statusEl.setAttribute('data-no-i18n', '');
         statusEl.textContent = !isPlaying
-          ? `Off · ${presetMeta.name}`
+          ? tr(`Off · ${presetMeta.name}`, `Av · ${presetMeta.name}`)
           : suspendedForBreak
-          ? `Auto-muted for 1:5 break · ${presetMeta.name}`
+          ? tr(`Auto-muted for 1:5 break · ${presetMeta.name}`, `Dempet i 1:5-pause · ${presetMeta.name}`)
           : waitingForGesture
-          ? `Resuming on first tap · ${presetMeta.name} · ${prefs.volume}%`
-          : `Playing · ${presetMeta.name} · ${prefs.volume}%`;
+          ? tr(`Resuming on first tap · ${presetMeta.name} · ${prefs.volume}%`, `Starter ved første trykk · ${presetMeta.name} · ${prefs.volume}%`)
+          : tr(`Playing · ${presetMeta.name} · ${prefs.volume}%`, `Spiller · ${presetMeta.name} · ${prefs.volume}%`);
       }
       const presetValEl = document.getElementById('settings-sound-preset-val');
       if (presetValEl) presetValEl.textContent = presetMeta.name;
@@ -4154,7 +4181,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     });
     const tutorVal = document.getElementById('settings-tutor-value');
     if (tutorVal) {
-      tutorVal.textContent = tutorOn ? 'Live' : 'Off';
+      tutorVal.setAttribute('data-no-i18n', '');
+      tutorVal.textContent = tutorOn ? tr('Live', 'Aktiv') : tr('Off', 'Av');
       tutorVal.classList.toggle('ios-val-live', tutorOn);
     }
     const layoutVal = document.getElementById('settings-layout-value');
@@ -4163,9 +4191,10 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     }
     const layoutSub = document.getElementById('settings-layout-sub');
     if (layoutSub) {
+      layoutSub.setAttribute('data-no-i18n', '');
       layoutSub.textContent = workClock.canUseBreakTools()
-        ? 'Customize visible metrics & difficulty labels'
-        : 'Opens during breaks or 18:00–22:30 Oslo';
+        ? tr('Customize visible metrics & difficulty labels', 'Tilpass synlige nøkkeltall og vanskelighetsgrader')
+        : tr('Opens during breaks or 18:00–22:30 Oslo', 'Åpner i pauser eller 18:00–22:30 Oslo');
     }
   }
 
@@ -4214,8 +4243,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         setTheme(next);
         toast(
           next === 'system'
-            ? `Appearance: System (${getSystemTheme() === 'dark' ? 'Dark' : 'Light'})`
-            : `Appearance: ${next === 'dark' ? 'Dark' : 'Light'}`
+            ? (getSystemTheme() === 'dark' ? tr('Appearance: System (Dark)', 'Utseende: System (Mørk)') : tr('Appearance: System (Light)', 'Utseende: System (Lys)'))
+            : (next === 'dark' ? tr('Appearance: Dark', 'Utseende: Mørk') : tr('Appearance: Light', 'Utseende: Lys'))
         );
       });
     });
@@ -4453,7 +4482,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     });
     document.getElementById('settings-layout-btn')?.addEventListener('click', () => {
       if (!workClock.canUseBreakTools()) {
-        toast('Layout presets open during breaks or 18:00–22:30 Oslo.');
+        toast(tr('Layout presets open during breaks or 18:00–22:30 Oslo.', 'Oppsettvalg åpner i pauser eller 18:00–22:30 Oslo.'));
         return;
       }
       closeSettings();
@@ -4471,7 +4500,9 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     document.getElementById('settings-copy-hidden-sol')?.addEventListener('change', (ev) => {
       const on = Boolean(ev.target.checked);
       window.StudyQuestionCopy?.setCopyHiddenSolutionEnabled?.(on);
-      toast(on ? 'Hidden solution included on page copy (Practice Mode).' : 'Hidden solution excluded on page copy.');
+      toast(on
+        ? tr('Hidden solution included on page copy (Practice Mode).', 'Skjult løsning inkluderes ved sidekopiering (øvingsmodus).')
+        : tr('Hidden solution excluded on page copy.', 'Skjult løsning utelates ved sidekopiering.'));
     });
     document.querySelectorAll('#settings-autopause-seg [data-autopause-val]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -4513,7 +4544,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     // Universal 75m Session + 1:5 Break controls
     const onWorkActionClick = (ev) => {
       if (devModeActive) {
-        toast('Dev Mode ON — real work & break timers are frozen.');
+        toast(tr('Dev Mode ON — real work & break timers are frozen.', 'Utviklermodus PÅ — ekte arbeids- og pausetidtakere er frosset.'));
         return;
       }
       if (workState.devPausedAtMs) {
@@ -4529,7 +4560,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         showBreakModalUi();
       } else {
         workClock.ensureWorking();
-        toast('75m working interval started (1:5 recovery break at cap).');
+        toast(tr('75m working interval started (1:5 recovery break at cap).', '75m arbeidsøkt startet (1:5-pause ved full økt).'));
       }
     };
     document.getElementById('global-work-action-btn')?.addEventListener('click', onWorkActionClick);
@@ -4574,7 +4605,18 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     });
     document.getElementById('break-end-session-btn')?.addEventListener('click', () => {
       workClock.endSession();
-      toast('Working session ended.');
+      toast(tr('Working session ended.', 'Arbeidsøkt avsluttet.'));
+    });
+
+    window.addEventListener('studyos:langchange', () => {
+      applyTheme();
+      soundMasker.renderUi();
+      updateSettingsIndicators();
+      renderWorkClockDom();
+      const sDlg = document.getElementById('settings-dialog');
+      if (sDlg?.open) {
+        filterSettingsRows(document.getElementById('settings-search')?.value || '');
+      }
     });
 
     // Sync across tabs & persist screen time on blur/hide
@@ -5129,7 +5171,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
       if (e.key.toLowerCase() === 'm') {
         const on = soundMasker.toggle();
-        toast(on ? `Sound: ${soundMasker.getSummaryLabel()}` : 'Sound off');
+        toast(on ? `${tr('Sound', 'Lyd')}: ${soundMasker.getSummaryLabel()}` : tr('Sound off', 'Lyd av'));
         e.preventDefault();
       } else if (e.key === ',' && !document.querySelector('dialog[open]')) {
         openSettings();
@@ -5141,23 +5183,28 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
   function formatSyncAge(rawTs, nowMs = Date.now()) {
     const ms = typeof rawTs === 'number' ? rawTs : Date.parse(String(rawTs || ''));
     if (!Number.isFinite(ms) || ms <= 0) return null;
+    const isNb = (typeof window !== 'undefined' && window.StudyI18n?.getLang?.() === 'nb');
+    const loc = isNb ? 'nb-NO' : 'en-GB';
+    const pick = (en, nb) => (isNb ? nb : en);
     const diffMs = Math.max(0, Number(nowMs) - ms);
     const diffMin = Math.floor(diffMs / 60_000);
     let short = '';
     if (diffMin < 2) {
-      short = 'just now';
+      short = pick('just now', 'akkurat nå');
     } else if (diffMin < 60) {
-      short = `${diffMin}m ago`;
+      short = pick(`${diffMin}m ago`, `for ${diffMin}m siden`);
     } else if (diffMin < 24 * 60) {
-      short = `${Math.floor(diffMin / 60)}h ago`;
+      short = pick(`${Math.floor(diffMin / 60)}h ago`, `for ${Math.floor(diffMin / 60)}t siden`);
     } else {
       const days = Math.floor(diffMin / (24 * 60));
       const hrs = Math.floor((diffMin % (24 * 60)) / 60);
-      short = hrs > 0 && days < 60 ? `${days}d ${hrs}h ago` : `${days}d ago`;
+      short = hrs > 0 && days < 60
+        ? pick(`${days}d ${hrs}h ago`, `for ${days}d ${hrs}t siden`)
+        : pick(`${days}d ago`, `for ${days}d siden`);
     }
     let full = '';
     try {
-      full = `Last synced ${new Intl.DateTimeFormat('en-GB', {
+      full = `${pick('Last synced', 'Sist synket')} ${new Intl.DateTimeFormat(loc, {
         timeZone: 'Europe/Oslo',
         day: 'numeric',
         month: 'short',
@@ -5167,7 +5214,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         hour12: false,
       }).format(new Date(ms))} Oslo`;
     } catch {
-      full = `Last synced ${short}`;
+      full = `${pick('Last synced', 'Sist synket')} ${short}`;
     }
     return { short, full, ms };
   }

@@ -2,6 +2,18 @@
 
 window.StudySets = (() => {
   const { esc, toast, workClock } = window.StudyUI;
+  const isNbLang = () => window.StudyI18n?.getLang?.() === 'nb';
+  const tr = (en, nb) => (window.StudyI18n?.t ? window.StudyI18n.t(en, nb) : (isNbLang() ? nb : en));
+  const formatExamSemester = (raw) => {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    return s
+      .replace(/\bH[ØøOo]ST\s*\/\s*V[ÅåAa]R\b/gi, () => tr('Autumn/Spring', 'Høst/Vår'))
+      .replace(/\bH[ØøOo]ST\b/gi, () => tr('Autumn', 'Høst'))
+      .replace(/\bV[ÅåAa]R\b/gi, () => tr('Spring', 'Vår'))
+      .replace(/\bAUTUMN\b/gi, () => tr('Autumn', 'Høst'))
+      .replace(/\bSPRING\b/gi, () => tr('Spring', 'Vår'));
+  };
   const storageKey = 'study-os-custom-sets';
   const mcpPrompt = 'Use the Study-OS MCP tool draft_study_set to make 12 original question-and-answer cards for [topic] from my notes. Return the clickable Study-OS import link.';
   let draft = null;
@@ -671,8 +683,10 @@ window.StudySets = (() => {
                     <input type="file" id="exam-pdf-file" accept=".pdf" hidden>
                   </label>
                   <label class="exam-pdf-dropzone ${state.examSolFileName ? 'has-file' : ''} ${!state.examParsed ? 'is-muted' : ''}">
-                    <span class="exam-pdf-drop-title">${state.examSolFileName ? esc(state.examSolFileName) : '2. Solution / Sensorveiledning (optional)'}</span>
-                    <small class="muted">${state.examSolMatched > 0 ? `Paired solutions to ${state.examSolMatched}/${state.examParsed?.questions?.length || 0} Qs` : 'Auto-pairs fasit & MCQ answer keys by question number'}</small>
+                    <span class="exam-pdf-drop-title" data-no-i18n>${state.examSolFileName ? esc(state.examSolFileName) : esc(tr('2. Solution / Marking Guide (optional)', '2. Fasit / Sensorveiledning (valgfritt)'))}</span>
+                    <small class="muted" data-no-i18n>${state.examSolMatched > 0
+                      ? esc(tr(`Paired solutions to ${state.examSolMatched}/${state.examParsed?.questions?.length || 0} Qs`, `Koblet fasit til ${state.examSolMatched}/${state.examParsed?.questions?.length || 0} oppgaver`))
+                      : esc(tr('Auto-pairs solutions & MCQ answer keys by question number', 'Kobler fasit og flervalgssvar automatisk etter oppgavenummer'))}</small>
                     <input type="file" id="exam-sol-file" accept=".pdf" ${!state.examParsed ? 'disabled' : ''} hidden>
                   </label>
                 </div>
@@ -683,7 +697,7 @@ window.StudySets = (() => {
                     <input type="text" id="exam-pdf-code" maxlength="32" value="${esc(state.courseCode)}" placeholder="e.g. BED-100, MAT1100, TDT4109">
                   </label>
                   <label class="field-label">Paper title
-                    <input type="text" id="exam-pdf-title" maxlength="100" value="${esc(state.examPaperTitle)}" placeholder="e.g. BED-100 · Høst 2024 Past Exam">
+                    <input type="text" id="exam-pdf-title" maxlength="100" value="${esc(state.examPaperTitle)}" placeholder="${esc(tr('e.g. BED-100 · Autumn 2024 Past Exam', 'f.eks. BED-100 · Høst 2024 eksamen'))}">
                   </label>
                 </div>
                 <div class="ai-set-grid-3" style="margin-top:8px">
@@ -706,7 +720,7 @@ window.StudySets = (() => {
                     <div class="row-between" style="gap:8px;flex-wrap:wrap;margin-bottom:6px">
                       <strong style="font-size:13px">Parsed Exam Structure (${state.examParsed.questions.length} questions)</strong>
                       <div class="row-actions" style="gap:5px;flex-wrap:wrap">
-                        ${state.examParsed.meta?.semester ? `<span class="badge">${esc(state.examParsed.meta.semester)}</span>` : ''}
+                        ${state.examParsed.meta?.semester ? `<span class="badge" data-no-i18n>${esc(formatExamSemester(state.examParsed.meta.semester))}</span>` : ''}
                         ${bpPreview ? `<span class="badge good">${bpPreview.mcqPct}% MCQ · ${bpPreview.writtenPct}% Written</span>` : ''}
                       </div>
                     </div>
@@ -1302,6 +1316,13 @@ window.StudySets = (() => {
     };
 
     paint();
+    const onLangChange = () => {
+      if (dlg.open) paint();
+    };
+    window.addEventListener('studyos:langchange', onLangChange);
+    dlg.addEventListener('close', () => {
+      window.removeEventListener('studyos:langchange', onLangChange);
+    }, { once: true });
     if (!dlg.open) {
       dlg.showModal();
       dlg.focus({ preventScroll: true });

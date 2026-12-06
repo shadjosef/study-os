@@ -177,35 +177,102 @@ window.StudyPdf = (() => {
     return range && 0 <= range[0] && range[0] < range[1] && range[1] <= 1 ? range : null;
   }
 
-  const HEADING_RE = /\b(problem|exercise|question|oppgave|task)\s+(\d+)\b/i;
+  const HEADING_RE = /\b(problem|exercise|question|oppgave|task|spørsmål)\s+(\d+)\b/i;
+  const SHORT_Q_RE = /\bQ\s*(\d+)\b/i;
+  const LINE_HEADING_RE = /^(problem|exercise|question|oppgave|task|spørsmål)\s+(\d+)\b/i;
+  const SECTION_BREAK_RE = /^(part|del)\s+(\d+)\b/i;
+  const TARGET_PART_RE = /\b(?:part|del)\s+(\d+)\b/i;
+
+  function normalizeHeadingKind(rawKind) {
+    const k = String(rawKind || '').toLowerCase();
+    if (k === 'q' || k === 'question' || k === 'oppgave' || k === 'spørsmål') return 'question';
+    return k;
+  }
+
+  function extractHeadingTarget(source) {
+    if (!source) return null;
+    const candidates = [source.questionTitle, source.label];
+    let part = null;
+    for (const raw of candidates) {
+      const pm = TARGET_PART_RE.exec(String(raw || ''));
+      if (pm) { part = Number(pm[1]); break; }
+    }
+    for (const raw of candidates) {
+      const text = String(raw || '');
+      if (!text) continue;
+      const m = HEADING_RE.exec(text);
+      if (m) return { kind: normalizeHeadingKind(m[1]), number: Number(m[2]), part };
+      const qm = SHORT_Q_RE.exec(text);
+      if (qm) return { kind: 'question', number: Number(qm[1]), part };
+    }
+    return null;
+  }
 
   function mayHaveHeadingCrop(source) {
     if (!source?.questionId) return false;
-    return Boolean(HEADING_RE.exec(source.questionTitle || '') || HEADING_RE.exec(source.label || ''));
+    return Boolean(extractHeadingTarget(source));
   }
 
   function detectHeadingRange(source, page, content) {
-    const target = HEADING_RE.exec(source.questionTitle || '') || HEADING_RE.exec(source.label || '');
+    const target = extractHeadingTarget(source);
     if (!target || !content?.items?.length) return null;
     const viewport = page.getViewport({ scale: 1 });
-    const lines = new Map();
+    const items = [];
     for (const item of content.items) {
-      if (!item.str?.trim()) continue;
+      const text = typeof item?.str === 'string' ? item.str.trim() : '';
+      if (!text || !Array.isArray(item.transform)) continue;
       const [x, y] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
-      const row = Math.round(y);
-      if (!lines.has(row)) lines.set(row, []);
-      lines.get(row).push({ x, text: item.str.trim(), height: item.height || 10 });
+      const height = Math.max(6, Math.abs(Number(item.height) || Number(item.transform[3]) || 10));
+      items.push({ x, y, text, height });
     }
-    const headings = Array.from(lines, ([y, parts]) => {
-      const line = parts.sort((a, b) => a.x - b.x).map((part) => part.text).join(' ');
-      const match = HEADING_RE.exec(line);
-      if (match?.index !== 0 || match[1].toLowerCase() !== target[1].toLowerCase()) return null;
-      return { number: Number(match[2]), y: y - parts[0].height };
-    }).filter(Boolean).sort((a, b) => a.y - b.y);
-    const matches = headings.filter((section) => section.number === Number(target[2]));
+    if (!items.length) return null;
+
+    items.sort((a, b) => a.y - b.y || a.x - b.x);
+    const rows = [];
+    for (const item of items) {
+      const lastRow = rows[rows.length - 1];
+      if (lastRow && Math.abs(item.y - lastRow.anchorY) <= 3) {
+        lastRow.parts.push(item);
+      } else {
+        rows.push({ anchorY: item.y, parts: [item] });
+      }
+    }
+
+    const targetHeadings = [];
+    const stopMarkers = [];
+    let currentPart = null;
+    for (const row of rows) {
+      const parts = row.parts.sort((a, b) => a.x - b.x);
+      const line = parts.map((part) => part.text).join(' ');
+      const lineTopY = Math.min(...parts.map((part) => part.y - part.height));
+      const hm = LINE_HEADING_RE.exec(line);
+      if (hm) {
+        const kind = normalizeHeadingKind(hm[1]);
+        const number = Number(hm[2]);
+        stopMarkers.push({ y: lineTopY, kind, number });
+        if (kind === target.kind) {
+          targetHeadings.push({ number, y: lineTopY, part: currentPart });
+        }
+        continue;
+      }
+      const sm = SECTION_BREAK_RE.exec(line);
+      if (sm) {
+        currentPart = Number(sm[2]);
+        stopMarkers.push({ y: lineTopY, kind: 'section', number: currentPart });
+      }
+    }
+
+    targetHeadings.sort((a, b) => a.y - b.y);
+    stopMarkers.sort((a, b) => a.y - b.y);
+
+    let matches = targetHeadings.filter((section) => section.number === target.number);
+    if (matches.length > 1 && target.part != null) {
+      const partMatches = matches.filter((section) => section.part === target.part);
+      if (partMatches.length === 1) matches = partMatches;
+    }
     if (matches.length !== 1) return null;
     const start = matches[0].y;
-    const next = headings.find((section) => section.y > start);
+    const next = stopMarkers.find((marker) => marker.y > start + 1);
     const top = Math.max(0, (start - 4) / viewport.height);
     const bottom = next ? Math.min(1, (next.y - 3) / viewport.height) : 1;
     return top < bottom ? [top, bottom] : null;
@@ -1454,6 +1521,8 @@ window.StudyPdf = (() => {
     extractFilePages,
     hasSavedExcerpt: source => Boolean(savedRange(source, source.page)),
     textForPage,
+    extractHeadingTarget,
+    detectHeadingRange,
     clearText: () => pageText.clear(),
     getPreferredZoom: readPreferredZoom,
   };

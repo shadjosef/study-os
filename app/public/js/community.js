@@ -8,6 +8,14 @@ window.StudyCommunity = (() => {
   const oauthFlowKey = 'study-os-oauth-flow-v1';
   const { esc, toast, clockSec, workClock } = window.StudyUI;
   const uiIco = (name, opts) => (window.StudyUI && typeof window.StudyUI.icon === 'function' ? window.StudyUI.icon(name, opts) : '');
+  const isNbLang = () => window.StudyI18n?.getLang?.() === 'nb';
+  const tr = (en, nb) => (window.StudyI18n?.t ? window.StudyI18n.t(en, nb) : (isNbLang() ? nb : en));
+  const uiLocale = () => (isNbLang() ? 'nb-NO' : 'en-GB');
+  let activeAuthLangRefresh = null;
+  let activeMemberProfileRefresh = null;
+  let activeFeedbackRefresh = null;
+  let lastCommunityViewState = null;
+  let lastLangRefreshSeq = '';
   let pendingOAuthJoin = null;
   function setPendingAccessCode(code) {
     const clean = String(code || '').trim().slice(0, 120);
@@ -241,13 +249,75 @@ window.StudyCommunity = (() => {
     'Samfunnsøkonomi (Economics)',
     'Økonomi og administrasjon (ØkAd)',
   ];
+  const MAJOR_LABELS = Object.freeze({
+    'BBA (Business Administration)': { en: 'BBA (Business Administration)', nb: 'BBA (Bedriftsøkonomi)', aliases: ['bedriftsøkonomi', 'business administration'] },
+    'Business Analytics': { en: 'Business Analytics', nb: 'Business Analytics', aliases: ['forretningsanalyse'] },
+    'Data Science for Business': { en: 'Data Science for Business', nb: 'Data Science for Business', aliases: ['datavitenskap'] },
+    'Datateknologi / Informatikk': { en: 'Computer Science / Informatics', nb: 'Datateknologi / Informatikk', aliases: ['computer science', 'informatics', 'datateknologi', 'informatikk'] },
+    'Digital Business': { en: 'Digital Business', nb: 'Digital Business', aliases: ['digital forretningsutvikling'] },
+    'Eiendomsmegling': { en: 'Real Estate', nb: 'Eiendomsmegling', aliases: ['real estate', 'eiendomsmegling'] },
+    'Finans': { en: 'Finance', nb: 'Finans', aliases: ['finance', 'finans'] },
+    'Indøk (Industriell økonomi)': { en: 'Industrial Economics (Indøk)', nb: 'Indøk (Industriell økonomi)', aliases: ['industrial economics', 'indøk', 'industriell økonomi'] },
+    'International Business': { en: 'International Business', nb: 'Internasjonal business', aliases: ['international business', 'internasjonal'] },
+    'IT og informasjonssystemer': { en: 'IT & Information Systems', nb: 'IT og informasjonssystemer', aliases: ['it', 'information systems', 'informasjonssystemer'] },
+    'Jus / Forretningsjus': { en: 'Law / Business Law', nb: 'Jus / Forretningsjus', aliases: ['law', 'business law', 'jus', 'forretningsjus'] },
+    'Markedsføring / Marketing': { en: 'Marketing', nb: 'Markedsføring', aliases: ['marketing', 'markedsføring'] },
+    'Matematikk & Statistikk': { en: 'Mathematics & Statistics', nb: 'Matematikk og statistikk', aliases: ['mathematics', 'statistics', 'matematikk', 'statistikk'] },
+    'MSc Business / Siviløkonom': { en: 'MSc Business (Siviløkonom)', nb: 'Siviløkonom (MSc Business)', aliases: ['msc business', 'siviløkonom', 'sivøk'] },
+    'MSc Finance / Quantitative Finance': { en: 'MSc Finance / Quantitative Finance', nb: 'MSc Finans / Kvantitativ finans', aliases: ['quantitative finance', 'kvantitativ finans'] },
+    'Regnskap og revisjon': { en: 'Accounting & Auditing', nb: 'Regnskap og revisjon', aliases: ['accounting', 'auditing', 'regnskap', 'revisjon'] },
+    'Samfunnsøkonomi (Economics)': { en: 'Economics', nb: 'Samfunnsøkonomi', aliases: ['economics', 'samfunnsøkonomi'] },
+    'Økonomi og administrasjon (ØkAd)': { en: 'Economics & Administration (ØkAd)', nb: 'Økonomi og administrasjon (ØkAd)', aliases: ['economics', 'administration', 'økonomi', 'økad'] },
+  });
   const PREFER_NOT_TO_SAY = 'Prefer not to say';
+  const PREFER_NOT_TO_SAY_NB = 'Ønsker ikke å oppgi';
+  const isPreferNotToSay = (val) => {
+    const low = String(val || '').trim().toLowerCase();
+    return low === PREFER_NOT_TO_SAY.toLowerCase() || low === PREFER_NOT_TO_SAY_NB.toLowerCase();
+  };
+  const preferNotToSayLabel = () => tr(PREFER_NOT_TO_SAY, PREFER_NOT_TO_SAY_NB);
+  function formatMajorDisplay(raw) {
+    const clean = String(raw || '').trim();
+    if (!clean) return '';
+    if (isPreferNotToSay(clean)) return preferNotToSayLabel();
+    const foundKey = MAJOR_CATALOG.find((m) => m.toLowerCase() === clean.toLowerCase());
+    if (foundKey && MAJOR_LABELS[foundKey]) {
+      return tr(MAJOR_LABELS[foundKey].en, MAJOR_LABELS[foundKey].nb);
+    }
+    return clean;
+  }
+  function canonicalizeMajorInput(raw) {
+    const clean = String(raw || '').trim();
+    if (!clean) return '';
+    if (isPreferNotToSay(clean)) return PREFER_NOT_TO_SAY;
+    const low = clean.toLowerCase();
+    const exact = MAJOR_CATALOG.find((m) => m.toLowerCase() === low);
+    if (exact) return exact;
+    for (const canonical of MAJOR_CATALOG) {
+      const lbl = MAJOR_LABELS[canonical];
+      if (!lbl) continue;
+      if (lbl.en.toLowerCase() === low || lbl.nb.toLowerCase() === low) {
+        return canonical;
+      }
+    }
+    return clean.slice(0, 64);
+  }
+  function majorCatalogItems() {
+    return MAJOR_CATALOG.map((canonical) => {
+      const meta = MAJOR_LABELS[canonical];
+      return {
+        value: canonical,
+        label: meta ? tr(meta.en, meta.nb) : canonical,
+        aliases: [canonical, ...(meta?.aliases || []), ...(meta ? [meta.en, meta.nb] : [])],
+      };
+    });
+  }
   const LOCAL_SCHOOL_KEY = 'study-os-selected-school-v1';
   const LOCAL_MAJOR_KEY = 'study-os-selected-major-v1';
 
   const isPublicBadgeVal = (val) => {
     const s = String(val || '').trim();
-    return Boolean(s && s.toLowerCase() !== PREFER_NOT_TO_SAY.toLowerCase());
+    return Boolean(s && !isPreferNotToSay(s));
   };
 
   function bindTypeaheadSelect(sel) {
@@ -430,9 +500,9 @@ window.StudyCommunity = (() => {
     const listId = `${id}-list`;
     const cleanVal = String(value || '').trim();
     return `
-      <div class="combo-field" data-combo="${esc(kind)}">
+      <div class="combo-field" data-combo="${esc(kind)}" data-no-i18n>
         <label class="field-label" for="${id}">
-          <span class="field-label-row"><span>${esc(label)}</span>${optional ? '<span class="field-opt">Optional</span>' : ''}</span>
+          <span class="field-label-row"><span data-combo-label>${esc(label)}</span>${optional ? `<span class="field-opt" data-combo-opt>${esc(tr('Optional', 'Valgfritt'))}</span>` : ''}</span>
         </label>
         <div class="combo-control">
           <input id="${id}" name="${esc(inputName)}" type="text" maxlength="${maxLength}"
@@ -440,7 +510,7 @@ window.StudyCommunity = (() => {
             autocomplete="off" spellcheck="false" role="combobox"
             aria-autocomplete="list" aria-expanded="false" aria-controls="${listId}"
             data-combo-input>
-          <button type="button" class="combo-clear" data-combo-clear aria-label="Clear ${esc(label)}" ${cleanVal ? '' : 'hidden'}>&times;</button>
+          <button type="button" class="combo-clear" data-combo-clear aria-label="${esc(tr(`Clear ${label}`, `Tøm ${label}`))}" ${cleanVal ? '' : 'hidden'}>&times;</button>
           <span class="combo-chevron" aria-hidden="true">
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg>
           </span>
@@ -452,7 +522,8 @@ window.StudyCommunity = (() => {
   function schoolFieldHtml(selectedSchool = '', selectedOrigin = '') {
     const cleanSchool = String(selectedSchool || '').trim();
     const cleanOrigin = normalizeCanvasUrl(selectedOrigin);
-    const isPrivate = cleanSchool.toLowerCase() === PREFER_NOT_TO_SAY.toLowerCase();
+    const isPrivate = isPreferNotToSay(cleanSchool);
+    const displaySchool = isPrivate ? preferNotToSayLabel() : cleanSchool;
     const preset = isPrivate ? null : SCHOOL_CATALOG.find((s) => s.name.toLowerCase() === cleanSchool.toLowerCase());
     const isCustom = Boolean(!isPrivate && !preset && (cleanSchool || cleanOrigin));
     return `
@@ -460,15 +531,15 @@ window.StudyCommunity = (() => {
         ${renderComboField({
           kind: 'school',
           inputName: 'schoolInput',
-          label: 'University',
+          label: tr('University', 'Universitet'),
           optional: true,
-          value: cleanSchool,
-          placeholder: 'Search or enter your university',
+          value: displaySchool,
+          placeholder: tr('Search or enter your university', 'Søk eller skriv inn universitet'),
           maxLength: 48,
         })}
         <div class="school-canvas-extra" data-school-custom ${isCustom ? '' : 'hidden'}>
           <label class="field-label">
-            <span class="field-label-row"><span>Canvas URL</span><span class="field-opt">Optional</span></span>
+            <span class="field-label-row"><span>Canvas URL</span><span class="field-opt">${esc(tr('Optional', 'Valgfritt'))}</span></span>
             <input name="customCanvasOrigin" type="text" maxlength="120" value="${esc(isCustom ? cleanOrigin : '')}" placeholder="https://yourschool.instructure.com" autocomplete="off" autocapitalize="off" spellcheck="false" ${isCustom ? '' : 'disabled'}>
           </label>
         </div>
@@ -482,10 +553,10 @@ window.StudyCommunity = (() => {
         ${renderComboField({
           kind: 'major',
           inputName: 'majorInput',
-          label: 'Major',
+          label: tr('Major', 'Studieretning'),
           optional: true,
-          value: cleanMajor,
-          placeholder: 'Search or enter your major',
+          value: formatMajorDisplay(cleanMajor),
+          placeholder: tr('Search or enter your major', 'Søk eller skriv inn studieretning'),
           maxLength: 64,
         })}
       </div>`;
@@ -493,7 +564,7 @@ window.StudyCommunity = (() => {
 
   const openComboClosers = new Map();
 
-  function bindComboField(comboEl, catalogItems, onValueChange) {
+  function bindComboField(comboEl, catalogItemsOrFn, onValueChange) {
     if (!comboEl || comboEl.dataset.comboBound === '1') return;
     comboEl.dataset.comboBound = '1';
     const input = comboEl.querySelector('[data-combo-input]');
@@ -501,11 +572,18 @@ window.StudyCommunity = (() => {
     const clearBtn = comboEl.querySelector('[data-combo-clear]');
     if (!input || !menu) return;
 
-    const normalizedItems = catalogItems.map((entry) =>
-      typeof entry === 'string'
-        ? { label: entry, aliases: [] }
-        : { label: entry.name || entry.label || '', aliases: Array.isArray(entry.aliases) ? entry.aliases : [] }
-    );
+    const getNormalizedItems = () => {
+      const items = typeof catalogItemsOrFn === 'function' ? catalogItemsOrFn() : catalogItemsOrFn;
+      return (Array.isArray(items) ? items : []).map((entry) =>
+        typeof entry === 'string'
+          ? { value: entry, label: entry, aliases: [] }
+          : {
+              value: entry.value || entry.name || entry.label || '',
+              label: entry.label || entry.name || entry.value || '',
+              aliases: Array.isArray(entry.aliases) ? entry.aliases : [],
+            }
+      );
+    };
 
     let open = false;
     let activeIdx = -1;
@@ -517,10 +595,12 @@ window.StudyCommunity = (() => {
     };
 
     const getMatches = (query) => {
+      const normalizedItems = getNormalizedItems();
+      const privateLabel = preferNotToSayLabel();
       const q = String(query || '').trim().toLowerCase();
       if (!q || showAllOnOpen) {
-        const list = normalizedItems.map((it) => ({ value: it.label, label: it.label, kind: 'preset' }));
-        list.push({ value: PREFER_NOT_TO_SAY, label: PREFER_NOT_TO_SAY, kind: 'private' });
+        const list = normalizedItems.map((it) => ({ value: it.label, canonical: it.value, label: it.label, kind: 'preset' }));
+        list.push({ value: privateLabel, canonical: PREFER_NOT_TO_SAY, label: privateLabel, kind: 'private' });
         return list;
       }
       const prefix = [];
@@ -528,17 +608,19 @@ window.StudyCommunity = (() => {
       for (const it of normalizedItems) {
         const low = it.label.toLowerCase();
         const aliasMatch = it.aliases.some((a) => a.toLowerCase().includes(q));
-        if (low.startsWith(q)) prefix.push({ value: it.label, label: it.label, kind: 'preset' });
-        else if (low.includes(q) || aliasMatch) substr.push({ value: it.label, label: it.label, kind: 'preset' });
+        if (low.startsWith(q)) prefix.push({ value: it.label, canonical: it.value, label: it.label, kind: 'preset' });
+        else if (low.includes(q) || aliasMatch) substr.push({ value: it.label, canonical: it.value, label: it.label, kind: 'preset' });
       }
       const list = [...prefix, ...substr];
-      const exactMatch = normalizedItems.some((it) => it.label.toLowerCase() === q) || PREFER_NOT_TO_SAY.toLowerCase() === q;
+      const exactMatch = normalizedItems.some((it) => it.label.toLowerCase() === q || it.value.toLowerCase() === q)
+        || PREFER_NOT_TO_SAY.toLowerCase() === q
+        || PREFER_NOT_TO_SAY_NB.toLowerCase() === q;
       if (!exactMatch) {
         const trimmed = String(query || '').trim();
-        list.push({ value: trimmed, label: `Use "${trimmed}"`, kind: 'custom' });
+        list.push({ value: trimmed, canonical: trimmed, label: tr(`Use "${trimmed}"`, `Bruk «${trimmed}»`), kind: 'custom' });
       }
-      if (PREFER_NOT_TO_SAY.toLowerCase().includes(q)) {
-        list.push({ value: PREFER_NOT_TO_SAY, label: PREFER_NOT_TO_SAY, kind: 'private' });
+      if (PREFER_NOT_TO_SAY.toLowerCase().includes(q) || PREFER_NOT_TO_SAY_NB.toLowerCase().includes(q)) {
+        list.push({ value: privateLabel, canonical: PREFER_NOT_TO_SAY, label: privateLabel, kind: 'private' });
       }
       return list;
     };
@@ -548,7 +630,7 @@ window.StudyCommunity = (() => {
       currentOptions = getMatches(input.value);
       if (activeIdx >= currentOptions.length) activeIdx = currentOptions.length - 1;
       menu.innerHTML = currentOptions.map((opt, idx) => {
-        const isSel = opt.kind !== 'custom' && opt.value.toLowerCase() === valNorm && valNorm !== '';
+        const isSel = opt.kind !== 'custom' && (opt.value.toLowerCase() === valNorm || (opt.canonical && opt.canonical.toLowerCase() === valNorm)) && valNorm !== '';
         const cls = [
           'combo-option',
           idx === activeIdx ? 'is-active' : '',
@@ -688,7 +770,7 @@ window.StudyCommunity = (() => {
       const syncCustom = (val) => {
         if (!customBox) return;
         const clean = String(val || '').trim();
-        const isPrivate = clean.toLowerCase() === PREFER_NOT_TO_SAY.toLowerCase();
+        const isPrivate = isPreferNotToSay(clean);
         const isPreset = SCHOOL_CATALOG.some((s) => s.name.toLowerCase() === clean.toLowerCase());
         const showCustom = Boolean(clean && !isPrivate && !isPreset);
         customBox.hidden = !showCustom;
@@ -699,15 +781,48 @@ window.StudyCommunity = (() => {
     root.querySelectorAll('[data-major-picker]').forEach((wrap) => {
       const combo = wrap.querySelector('[data-combo="major"]');
       if (!combo) return;
-      bindComboField(combo, MAJOR_CATALOG);
+      bindComboField(combo, majorCatalogItems);
     });
     root.querySelectorAll('select[name="secondaryLanguage"]').forEach(bindTypeaheadSelect);
+  }
+
+  function refreshSchoolPickersLanguage(root) {
+    if (!root) return;
+    root.querySelectorAll('[data-combo="school"]').forEach((combo) => {
+      const lbl = combo.querySelector('[data-combo-label]');
+      const opt = combo.querySelector('[data-combo-opt]');
+      const inp = combo.querySelector('[data-combo-input]');
+      const clr = combo.querySelector('[data-combo-clear]');
+      const uniLbl = tr('University', 'Universitet');
+      if (lbl) lbl.textContent = uniLbl;
+      if (opt) opt.textContent = tr('Optional', 'Valgfritt');
+      if (inp) {
+        inp.placeholder = tr('Search or enter your university', 'Søk eller skriv inn universitet');
+        if (isPreferNotToSay(inp.value)) inp.value = preferNotToSayLabel();
+      }
+      if (clr) clr.setAttribute('aria-label', tr(`Clear ${uniLbl}`, `Tøm ${uniLbl}`));
+    });
+    root.querySelectorAll('[data-combo="major"]').forEach((combo) => {
+      const lbl = combo.querySelector('[data-combo-label]');
+      const opt = combo.querySelector('[data-combo-opt]');
+      const inp = combo.querySelector('[data-combo-input]');
+      const clr = combo.querySelector('[data-combo-clear]');
+      const majLbl = tr('Major', 'Studieretning');
+      if (lbl) lbl.textContent = majLbl;
+      if (opt) opt.textContent = tr('Optional', 'Valgfritt');
+      if (inp) {
+        inp.placeholder = tr('Search or enter your major', 'Søk eller skriv inn studieretning');
+        const cur = inp.value.trim();
+        if (cur) inp.value = formatMajorDisplay(canonicalizeMajorInput(cur));
+      }
+      if (clr) clr.setAttribute('aria-label', tr(`Clear ${majLbl}`, `Tøm ${majLbl}`));
+    });
   }
 
   function extractSchoolFields(formData) {
     const raw = String(formData.get('schoolInput') ?? formData.get('schoolPreset') ?? '').trim();
     if (!raw) return { school: '', canvasOrigin: '' };
-    if (raw === '__private__' || raw.toLowerCase() === PREFER_NOT_TO_SAY.toLowerCase()) {
+    if (raw === '__private__' || isPreferNotToSay(raw)) {
       return { school: PREFER_NOT_TO_SAY, canvasOrigin: '' };
     }
     if (raw === '__custom__') {
@@ -724,10 +839,9 @@ window.StudyCommunity = (() => {
   function extractMajorField(formData) {
     const raw = String(formData.get('majorInput') ?? formData.get('majorPreset') ?? '').trim();
     if (!raw) return '';
-    if (raw === '__private__' || raw.toLowerCase() === PREFER_NOT_TO_SAY.toLowerCase()) return PREFER_NOT_TO_SAY;
-    if (raw === '__custom__') return String(formData.get('customMajor') || '').trim().slice(0, 64);
-    const found = MAJOR_CATALOG.find((m) => m.toLowerCase() === raw.toLowerCase());
-    return (found || raw).slice(0, 64);
+    if (raw === '__private__' || isPreferNotToSay(raw)) return PREFER_NOT_TO_SAY;
+    if (raw === '__custom__') return canonicalizeMajorInput(formData.get('customMajor') || '');
+    return canonicalizeMajorInput(raw);
   }
 
   const SECONDARY_LANGUAGES = [
@@ -1331,7 +1445,7 @@ window.StudyCommunity = (() => {
           </div>
 
           <div class="auth-lang-row" data-no-i18n style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;font-size:12px;color:var(--muted)">
-            <span>Language:</span>
+            <span id="auth-lang-lbl">${esc(tr('Language:', 'Språk:'))}</span>
             <button type="button" class="auth-link-btn" data-auth-lang="auto">Auto</button>
             <span class="auth-link-dot" aria-hidden="true">·</span>
             <button type="button" class="auth-link-btn" data-auth-lang="en">English</button>
@@ -1468,7 +1582,7 @@ window.StudyCommunity = (() => {
           dot.classList.toggle('is-active', Number(dot.dataset.dot) <= sub);
         });
         const lbl = root.querySelector('#auth-join-step-label');
-        if (lbl) lbl.textContent = `${sub} of 2`;
+        if (lbl) lbl.textContent = tr(`${sub} of 2`, `${sub} av 2`);
         window.requestAnimationFrame(() => {
           if (sub === 1) root.querySelector('#community-join input[name="nickname"]')?.focus();
           else root.querySelector('#community-join [data-combo="school"] input')?.focus();
@@ -1492,14 +1606,23 @@ window.StudyCommunity = (() => {
 
     const syncAuthLangBtns = () => {
       const curMode = window.StudyI18n?.getMode?.() || 'auto';
+      const langLbl = root.querySelector('#auth-lang-lbl');
+      if (langLbl) langLbl.textContent = tr('Language:', 'Språk:');
       root.querySelectorAll('[data-auth-lang]').forEach((b) => {
         const active = b.dataset.authLang === curMode;
         b.style.fontWeight = active ? '700' : '500';
         b.style.color = active ? 'var(--accent)' : '';
         b.setAttribute('aria-pressed', String(active));
       });
+      const stepLbl = root.querySelector('#auth-join-step-label');
+      if (stepLbl) stepLbl.textContent = tr(`${joinSubstep} of 2`, `${joinSubstep} av 2`);
+      refreshSchoolPickersLanguage(root);
     };
     syncAuthLangBtns();
+    activeAuthLangRefresh = () => {
+      if (!root.isConnected) return;
+      syncAuthLangBtns();
+    };
     root.querySelectorAll('[data-auth-lang]').forEach((b) => {
       b.addEventListener('click', () => {
         window.StudyI18n?.setLang?.(b.dataset.authLang || 'auto');
@@ -2083,7 +2206,7 @@ window.StudyCommunity = (() => {
 
       try {
         const { passkeys, sessions, googleEnabled, google, microsoftEnabled, microsoft, githubEnabled, github } = await request('/auth/devices');
-        const fmt = (ms) => ms ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'Never';
+        const fmt = (ms) => ms ? new Date(ms).toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' }) : tr('Never', 'Aldri');
         const isDesktopLoopback = (
           window.location?.hostname === '127.0.0.1'
           || window.location?.hostname === 'localhost'
@@ -2362,7 +2485,7 @@ window.StudyCommunity = (() => {
   }
 
   function formatOsloDate(ms) {
-    return new Date(ms).toLocaleDateString('en-GB', {
+    return new Date(ms).toLocaleDateString(uiLocale(), {
       day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Oslo',
     });
   }
@@ -3357,14 +3480,20 @@ window.StudyCommunity = (() => {
       dlg = document.createElement('dialog');
       dlg.id = 'feedback-modal-dialog';
       dlg.className = 'member-dialog playbook-sheet';
+      dlg.setAttribute('data-no-i18n', '');
       dlg.tabIndex = -1;
       dlg.setAttribute('aria-labelledby', 'feedback-modal-title');
       dlg.addEventListener('click', (ev) => {
         if (ev.target === dlg) dlg.close();
       });
+      dlg.addEventListener('close', () => {
+        activeFeedbackRefresh = null;
+      });
       document.body.appendChild(dlg);
     }
     let pastedShot = '';
+    let draftCategory = activeCat;
+    let draftMessage = '';
     const liveCtx = window.StudyQuestionCopy?.tutorContext?.();
     const autoMeta = {
       ...(liveCtx && liveCtx.mode === 'practice' ? {
@@ -3378,57 +3507,7 @@ window.StudyCommunity = (() => {
       viewport: `${window.innerWidth}x${window.innerHeight}`,
       theme: document.documentElement.dataset.theme || '',
     };
-    const ctxChip = autoMeta.questionTitle
-      ? `<span class="badge" style="margin-top:6px;display:inline-flex">Attached context: ${esc(autoMeta.questionTitle.slice(0, 64))}</span>`
-      : '';
-    dlg.innerHTML = `
-      <div class="playbook-head">
-        <div>
-          <span class="eyebrow">${isPromptQueue ? 'Study Isolation · Silent Queue' : 'Study-OS'}</span>
-          <h2 id="feedback-modal-title" style="margin:2px 0 4px">${isPromptQueue ? 'Queue for 18:30 Oslo' : 'Send Feedback'}</h2>
-          <p class="muted" style="margin:0;font-size:13px">${isPromptQueue
-            ? 'Fire-and-forget prompt or bug report — zero output now, handled automatically at 18:30 Oslo. (⌘Enter to send, ⌘V to paste screenshot)'
-            : 'Report a bug, suggest a feature, or request a course.'}</p>
-          ${ctxChip}
-        </div>
-        <button type="button" class="ios-done-btn" id="feedback-modal-done">Done</button>
-      </div>
-      <div class="playbook-body">
-        <form id="feedback-modal-form" class="playbook-card" style="display:flex;flex-direction:column;gap:10px">
-          <label class="field-label" style="margin:0">Category
-            <select name="category">
-              ${adminMode ? `<option value="prompt" ${activeCat === 'prompt' ? 'selected' : ''}>Evening prompt (private · 18:30 Oslo)</option>` : ''}
-              <option value="bug" ${activeCat === 'bug' ? 'selected' : ''}>Bug / issue</option>
-              <option value="idea" ${activeCat === 'idea' ? 'selected' : ''}>Feature idea</option>
-              <option value="course" ${activeCat === 'course' ? 'selected' : ''}>Course / exam request</option>
-              <option value="other" ${activeCat === 'other' ? 'selected' : ''}>Other</option>
-            </select>
-          </label>
-          <label class="field-label" style="margin:0">Message
-            <textarea name="message" rows="4" maxlength="1500" minlength="4" placeholder="${isPromptQueue ? 'Drop a quick bug, tweak, or evening prompt and get right back to studying…' : 'Share what worked, what broke, or what you want next…'}" required></textarea>
-          </label>
-          <div id="feedback-shot-preview" hidden style="align-items:center;gap:10px;font-size:12px">
-            <img id="feedback-shot-img" alt="Attached screenshot" style="height:44px;border-radius:6px;border:1px solid var(--line)">
-            <span class="muted">Screenshot attached</span>
-            <button type="button" class="mini-tool-btn" id="feedback-shot-clear">Remove</button>
-          </div>
-          <div class="row-actions">
-            <button type="submit" class="primary-btn">${isPromptQueue ? 'Queue & close (⌘Enter)' : 'Send feedback'}</button>
-            <span class="muted" id="feedback-modal-status" role="status" style="font-size:12.5px"></span>
-          </div>
-        </form>
-      </div>
-    `;
-    dlg.querySelector('#feedback-modal-done')?.addEventListener('click', () => dlg.close());
-    const form = dlg.querySelector('#feedback-modal-form');
-    const status = dlg.querySelector('#feedback-modal-status');
-    const msgBox = form?.querySelector('textarea[name="message"]');
-    const shotWrap = dlg.querySelector('#feedback-shot-preview');
-    const shotImg = dlg.querySelector('#feedback-shot-img');
-    dlg.querySelector('#feedback-shot-clear')?.addEventListener('click', () => {
-      pastedShot = '';
-      if (shotWrap) { shotWrap.hidden = true; shotWrap.style.display = 'none'; }
-    });
+
     const compressPastedImage = (blob) => new Promise((resolve) => {
       const url = URL.createObjectURL(blob);
       const img = new Image();
@@ -3449,54 +3528,117 @@ window.StudyCommunity = (() => {
       img.onerror = () => { URL.revokeObjectURL(url); resolve(''); };
       img.src = url;
     });
-    form?.addEventListener('paste', async (ev) => {
-      const items = Array.from(ev.clipboardData?.items || []);
-      const imgItem = items.find((it) => it.type && it.type.startsWith('image/'));
-      if (!imgItem) return;
-      const blob = imgItem.getAsFile();
-      if (!blob) return;
-      ev.preventDefault();
-      const compressed = await compressPastedImage(blob);
-      if (compressed && shotWrap && shotImg) {
-        pastedShot = compressed;
-        shotImg.src = compressed;
-        shotWrap.hidden = false;
-        shotWrap.style.display = 'flex';
-      } else {
-        toast('Screenshot was too large — crop a smaller area and paste again.');
-      }
-    });
-    msgBox?.addEventListener('keydown', (ev) => {
-      if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
+
+    const paintFeedback = () => {
+      const ctxChip = autoMeta.questionTitle
+        ? `<span class="badge" style="margin-top:6px;display:inline-flex">${esc(tr('Attached context:', 'Vedlagt kontekst:'))} ${esc(autoMeta.questionTitle.slice(0, 64))}</span>`
+        : '';
+      dlg.innerHTML = `
+        <div class="playbook-head">
+          <div>
+            <span class="eyebrow">${esc(isPromptQueue ? tr('Study Isolation · Silent Queue', 'Studiefokus · Stille kø') : 'Study-OS')}</span>
+            <h2 id="feedback-modal-title" style="margin:2px 0 4px">${esc(isPromptQueue ? tr('Queue for 18:30 Oslo', 'Legg i kø til 18:30 Oslo') : tr('Send Feedback', 'Send tilbakemelding'))}</h2>
+            <p class="muted" style="margin:0;font-size:13px">${esc(isPromptQueue
+              ? tr('Fire-and-forget prompt or bug report — zero output now, handled automatically at 18:30 Oslo. (⌘Enter to send, ⌘V to paste screenshot)', 'Send inn en rask melding eller feilrapport — håndteres automatisk kl. 18:30 Oslo. (⌘Enter for å sende, ⌘V for skjermbilde)')
+              : tr('Report a bug, suggest a feature, or request a course.', 'Rapporter en feil, foreslå en funksjon eller etterspør et emne.'))}</p>
+            ${ctxChip}
+          </div>
+          <button type="button" class="ios-done-btn" id="feedback-modal-done">${esc(tr('Done', 'Ferdig'))}</button>
+        </div>
+        <div class="playbook-body">
+          <form id="feedback-modal-form" class="playbook-card" style="display:flex;flex-direction:column;gap:10px">
+            <label class="field-label" style="margin:0">${esc(tr('Category', 'Kategori'))}
+              <select name="category">
+                ${adminMode ? `<option value="prompt" ${draftCategory === 'prompt' ? 'selected' : ''}>${esc(tr('Evening prompt (private · 18:30 Oslo)', 'Kveldsprompt (privat · 18:30 Oslo)'))}</option>` : ''}
+                <option value="bug" ${draftCategory === 'bug' ? 'selected' : ''}>${esc(tr('Bug / issue', 'Feil / problem'))}</option>
+                <option value="idea" ${draftCategory === 'idea' ? 'selected' : ''}>${esc(tr('Feature idea', 'Funksjonsforslag'))}</option>
+                <option value="course" ${draftCategory === 'course' ? 'selected' : ''}>${esc(tr('Course / exam request', 'Ønske om emne / eksamen'))}</option>
+                <option value="other" ${draftCategory === 'other' ? 'selected' : ''}>${esc(tr('Other', 'Annet'))}</option>
+              </select>
+            </label>
+            <label class="field-label" style="margin:0">${esc(tr('Message', 'Melding'))}
+              <textarea name="message" rows="4" maxlength="1500" minlength="4" placeholder="${esc(isPromptQueue ? tr('Drop a quick bug, tweak, or evening prompt and get right back to studying…', 'Skriv en rask feil, justering eller kveldsprompt og fortsett å studere…') : tr('Share what worked, what broke, or what you want next…', 'Del hva som fungerte, hva som feilet, eller hva du ønsker videre…'))}" required>${esc(draftMessage)}</textarea>
+            </label>
+            <div id="feedback-shot-preview" ${pastedShot ? 'style="display:flex;align-items:center;gap:10px;font-size:12px"' : 'hidden style="align-items:center;gap:10px;font-size:12px"'}>
+              <img id="feedback-shot-img" src="${pastedShot ? esc(pastedShot) : ''}" alt="${esc(tr('Attached screenshot', 'Vedlagt skjermbilde'))}" style="height:44px;border-radius:6px;border:1px solid var(--line)">
+              <span class="muted">${esc(tr('Screenshot attached', 'Skjermbilde lagt ved'))}</span>
+              <button type="button" class="mini-tool-btn" id="feedback-shot-clear">${esc(tr('Remove', 'Fjern'))}</button>
+            </div>
+            <div class="row-actions">
+              <button type="submit" class="primary-btn">${esc(isPromptQueue ? tr('Queue & close (⌘Enter)', 'Legg i kø og lukk (⌘Enter)') : tr('Send feedback', 'Send tilbakemelding'))}</button>
+              <span class="muted" id="feedback-modal-status" role="status" style="font-size:12.5px"></span>
+            </div>
+          </form>
+        </div>
+      `;
+      dlg.querySelector('#feedback-modal-done')?.addEventListener('click', () => dlg.close());
+      const form = dlg.querySelector('#feedback-modal-form');
+      const status = dlg.querySelector('#feedback-modal-status');
+      const catSel = form?.querySelector('select[name="category"]');
+      const msgBox = form?.querySelector('textarea[name="message"]');
+      const shotWrap = dlg.querySelector('#feedback-shot-preview');
+      const shotImg = dlg.querySelector('#feedback-shot-img');
+      catSel?.addEventListener('change', () => { draftCategory = catSel.value; });
+      msgBox?.addEventListener('input', () => { draftMessage = msgBox.value; });
+      dlg.querySelector('#feedback-shot-clear')?.addEventListener('click', () => {
+        pastedShot = '';
+        if (shotWrap) { shotWrap.hidden = true; shotWrap.style.display = 'none'; }
+      });
+      form?.addEventListener('paste', async (ev) => {
+        const items = Array.from(ev.clipboardData?.items || []);
+        const imgItem = items.find((it) => it.type && it.type.startsWith('image/'));
+        if (!imgItem) return;
+        const blob = imgItem.getAsFile();
+        if (!blob) return;
         ev.preventDefault();
-        form?.requestSubmit();
-      }
-    });
-    form?.addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      const fd = new FormData(form);
-      const chosenCat = String(fd.get('category') || activeCat);
-      const btn = form.querySelector('button[type="submit"]');
-      if (btn) btn.disabled = true;
-      if (status) status.textContent = chosenCat === 'prompt' ? 'Queueing…' : 'Sending…';
-      try {
-        await request('/feedback', {
-          category: chosenCat,
-          message: String(fd.get('message') || '').trim(),
-          page: String(page || 'settings'),
-          meta: autoMeta,
-          ...(pastedShot ? { screenshot: pastedShot } : {}),
-        });
-        toast(chosenCat === 'prompt' ? 'Queued for 18:30 Oslo — back to studying.' : 'Feedback sent — thank you!');
-        dlg.close();
-      } catch (err) {
-        if (status) status.textContent = err?.message || 'Could not send feedback.';
-        if (btn) btn.disabled = false;
-      }
-    });
+        const compressed = await compressPastedImage(blob);
+        if (compressed && shotWrap && shotImg) {
+          pastedShot = compressed;
+          shotImg.src = compressed;
+          shotWrap.hidden = false;
+          shotWrap.style.display = 'flex';
+        } else {
+          toast(tr('Screenshot was too large — crop a smaller area and paste again.', 'Skjermbildet var for stort — beskjær et mindre område og lim inn på nytt.'));
+        }
+      });
+      msgBox?.addEventListener('keydown', (ev) => {
+        if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
+          ev.preventDefault();
+          form?.requestSubmit();
+        }
+      });
+      form?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const fd = new FormData(form);
+        const chosenCat = String(fd.get('category') || activeCat);
+        const btn = form.querySelector('button[type="submit"]');
+        if (btn) btn.disabled = true;
+        if (status) status.textContent = chosenCat === 'prompt' ? tr('Queueing…', 'Legger i kø…') : tr('Sending…', 'Sender…');
+        try {
+          await request('/feedback', {
+            category: chosenCat,
+            message: String(fd.get('message') || '').trim(),
+            page: String(page || 'settings'),
+            meta: autoMeta,
+            ...(pastedShot ? { screenshot: pastedShot } : {}),
+          });
+          toast(chosenCat === 'prompt' ? tr('Queued for 18:30 Oslo — back to studying.', 'Lagt i kø til 18:30 Oslo — tilbake til studiene.') : tr('Feedback sent — thank you!', 'Tilbakemelding sendt — tusen takk!'));
+          dlg.close();
+        } catch (err) {
+          if (status) status.textContent = err?.message || tr('Could not send feedback.', 'Kunne ikke sende tilbakemelding.');
+          if (btn) btn.disabled = false;
+        }
+      });
+      return msgBox;
+    };
+
+    const initialMsgBox = paintFeedback();
+    activeFeedbackRefresh = () => {
+      if (dlg.open) paintFeedback();
+    };
     if (!dlg.open) {
       dlg.showModal();
-      setTimeout(() => msgBox?.focus(), 0);
+      setTimeout(() => initialMsgBox?.focus(), 0);
     }
   }
 
@@ -3742,7 +3884,7 @@ window.StudyCommunity = (() => {
                 ${isOnline ? `<span class="lb-online-dot ${row.mode === 'break' ? 'is-break' : ''}" title="${row.mode === 'break' ? 'On break' : 'Studying now'}"></span>` : ''}
               </div>
               <div class="lb-podium-name">
-                <strong>${esc(row.nickname)}</strong>${row.id === meId ? ' <span class="badge good">You</span>' : ''}${isPublicBadgeVal(row.school) ? ` <span class="leaderboard-school-pill">${esc(row.school)}</span>` : ''}${isPublicBadgeVal(row.major) ? ` <span class="leaderboard-major-pill">${esc(row.major)}</span>` : ''}
+                <strong>${esc(row.nickname)}</strong>${row.id === meId ? ` <span class="badge good">${esc(tr('You', 'Deg'))}</span>` : ''}${isPublicBadgeVal(row.school) ? ` <span class="leaderboard-school-pill">${esc(row.school)}</span>` : ''}${isPublicBadgeVal(row.major) ? ` <span class="leaderboard-major-pill" data-no-i18n>${esc(formatMajorDisplay(row.major))}</span>` : ''}
               </div>
               <div class="lb-podium-primary">${primaryMetric}</div>
               <div class="lb-podium-sub">
@@ -3829,7 +3971,7 @@ window.StudyCommunity = (() => {
                   ? `<button type="button" class="lb-member-name-btn" data-open-member-nick="${esc(row.nickname)}"${row.id ? ` data-open-member-id="${esc(row.id)}"` : ''}>${esc(row.nickname)}</button>`
                   : `<strong>${esc(row.nickname)}</strong>`}
                 ${isPublicBadgeVal(row.school) ? `<span class="leaderboard-school-pill">${esc(row.school)}</span>` : ''}
-                ${isPublicBadgeVal(row.major) ? `<span class="leaderboard-major-pill">${esc(row.major)}</span>` : ''}
+                ${isPublicBadgeVal(row.major) ? `<span class="leaderboard-major-pill" data-no-i18n>${esc(formatMajorDisplay(row.major))}</span>` : ''}
                 ${row.id === meId && meId ? '<span class="badge good">You</span>' : (!isDemo && !isPublicGuest && row.id ? `<button type="button" class="lb-duel-btn" data-challenge-member-id="${esc(row.id)}" data-challenge-member-name="${esc(row.nickname)}" title="Send break-aware 1v1 duel request to ${esc(row.nickname)}">${uiIco('swords', { size: 12 })} Duel</button>` : '')}
               </div>
               ${row.bio ? `<small class="community-bio-sub">${esc(row.bio)}</small>` : ''}
@@ -3935,6 +4077,9 @@ window.StudyCommunity = (() => {
       dlg.addEventListener('click', (e) => {
         if (e.target === dlg) dlg.close();
       });
+      dlg.addEventListener('close', () => {
+        activeMemberProfileRefresh = null;
+      });
     }
     return dlg;
   }
@@ -3945,13 +4090,16 @@ window.StudyCommunity = (() => {
     const signedIn = Boolean(token) && !isPublicGuest;
 
     const renderBody = (m, nowTs, loading = false, errMsg = '') => {
+      activeMemberProfileRefresh = () => {
+        if (dlg.open) renderBody(m, nowTs, loading, errMsg);
+      };
       if (!m && loading) {
-        dlg.innerHTML = `<div class="mp-head"><h2 id="member-profile-title" style="margin:0">Loading profile…</h2><button type="button" class="mini-tool-btn mp-close-btn" aria-label="Close">×</button></div><p class="muted">Fetching live stats &amp; duel record…</p>`;
+        dlg.innerHTML = `<div class="mp-head"><h2 id="member-profile-title" style="margin:0">${esc(tr('Loading profile…', 'Laster profil…'))}</h2><button type="button" class="mini-tool-btn mp-close-btn" aria-label="${esc(tr('Close', 'Lukk'))}">×</button></div><p class="muted">${esc(tr('Fetching live stats & duel record…', 'Henter statistikk og duellhistorikk…'))}</p>`;
         dlg.querySelector('.mp-close-btn')?.addEventListener('click', () => dlg.close());
         return;
       }
       if (!m) {
-        dlg.innerHTML = `<div class="mp-head"><h2 id="member-profile-title" style="margin:0">Profile unavailable</h2><button type="button" class="mini-tool-btn mp-close-btn" aria-label="Close">×</button></div><p class="muted">${esc(errMsg || 'Could not load this member.')}</p>`;
+        dlg.innerHTML = `<div class="mp-head"><h2 id="member-profile-title" style="margin:0">${esc(tr('Profile unavailable', 'Profil utilgjengelig'))}</h2><button type="button" class="mini-tool-btn mp-close-btn" aria-label="${esc(tr('Close', 'Lukk'))}">×</button></div><p class="muted">${esc(errMsg || tr('Could not load this member.', 'Kunne ikke laste dette medlemmet.'))}</p>`;
         dlg.querySelector('.mp-close-btn')?.addEventListener('click', () => dlg.close());
         return;
       }
@@ -4086,7 +4234,7 @@ window.StudyCommunity = (() => {
               </div>
               <div class="mp-pills-row">
                 ${isPublicBadgeVal(m.school) ? `<span class="leaderboard-school-pill">${esc(m.school)}</span>` : ''}
-                ${isPublicBadgeVal(m.major) ? `<span class="leaderboard-major-pill">${esc(m.major)}</span>` : ''}
+                ${isPublicBadgeVal(m.major) ? `<span class="leaderboard-major-pill" data-no-i18n>${esc(formatMajorDisplay(m.major))}</span>` : ''}
                 ${presencePillHtml(m, nowTs)}
               </div>
             </div>
@@ -4319,6 +4467,7 @@ window.StudyCommunity = (() => {
   }
 
   async function renderPublicCommunity(root, offset = 0, { forceRefresh = false } = {}) {
+    lastCommunityViewState = { kind: 'public', offset };
     const data = await fetchPublicLeaderboard(0, { force: forceRefresh });
     if (token || !root.isConnected) return;
     const isLive = Boolean(data.live);
@@ -4461,6 +4610,7 @@ window.StudyCommunity = (() => {
   }
 
   function renderLocked(root, me = null) {
+    lastCommunityViewState = { kind: 'locked', me };
     const roomRunning = window.StudyRooms?.running();
     root.innerHTML = `
       <section class="panel" id="community-locked" aria-labelledby="community-locked-title">
@@ -4484,7 +4634,7 @@ window.StudyCommunity = (() => {
         <div class="community-identity">
           ${avatarHtml(me.nickname, me.avatar, 48)}
           <div>
-            <strong>Signed in as ${esc(me.nickname)}</strong>${isPublicBadgeVal(me.school) ? ` <span class="leaderboard-school-pill">${esc(me.school)}</span>` : ''}${isPublicBadgeVal(me.major) ? ` <span class="leaderboard-major-pill">${esc(me.major)}</span>` : ''}${me.isAdmin ? ' <span class="badge admin-badge">Admin</span>' : ''}
+            <strong>${esc(tr('Signed in as', 'Logget inn som'))} ${esc(me.nickname)}</strong>${isPublicBadgeVal(me.school) ? ` <span class="leaderboard-school-pill">${esc(me.school)}</span>` : ''}${isPublicBadgeVal(me.major) ? ` <span class="leaderboard-major-pill" data-no-i18n>${esc(formatMajorDisplay(me.major))}</span>` : ''}${me.isAdmin ? ' <span class="badge admin-badge">Admin</span>' : ''}
             ${me.bio ? `<p class="community-bio-sub">${esc(me.bio)}</p>` : ''}
           </div>
         </div>
@@ -5140,6 +5290,7 @@ window.StudyCommunity = (() => {
   }
 
   function renderDashboard(root, dashboardData, offset) {
+    lastCommunityViewState = { kind: 'dashboard', data: dashboardData, offset };
     const { me, ranks, hasMoreRanks, messages, blocked, now } = dashboardData;
     let loadedRows = [...(ranks || [])];
     let nextOffset = loadedRows.length;
@@ -5163,7 +5314,7 @@ window.StudyCommunity = (() => {
             ${avatarHtml(me.nickname, me.avatar, 48)}
             <div>
               <h1 style="margin-bottom:2px">Study community</h1>
-              <p class="muted" style="margin:0">Signed in as <strong id="community-signed-in">${esc(me.nickname)}</strong>${isPublicBadgeVal(me.school) ? ` <span class="leaderboard-school-pill">${esc(me.school)}</span>` : ''}${isPublicBadgeVal(me.major) ? ` <span class="leaderboard-major-pill">${esc(me.major)}</span>` : ''}${me.isAdmin ? ' <span class="badge admin-badge">Admin</span>' : ''}</p>
+              <p class="muted" style="margin:0">${esc(tr('Signed in as', 'Logget inn som'))} <strong id="community-signed-in">${esc(me.nickname)}</strong>${isPublicBadgeVal(me.school) ? ` <span class="leaderboard-school-pill">${esc(me.school)}</span>` : ''}${isPublicBadgeVal(me.major) ? ` <span class="leaderboard-major-pill" data-no-i18n>${esc(formatMajorDisplay(me.major))}</span>` : ''}${me.isAdmin ? ' <span class="badge admin-badge">Admin</span>' : ''}</p>
               ${me.bio ? `<p class="community-bio-sub">${esc(me.bio)}</p>` : ''}
             </div>
           </div>
@@ -5404,12 +5555,12 @@ window.StudyCommunity = (() => {
       await updateProfileSchool(school, canvasOrigin, major);
       if (status) {
         const summary = [
-          school ? (school === PREFER_NOT_TO_SAY ? 'School hidden' : school) : '',
-          major ? (major === PREFER_NOT_TO_SAY ? 'Major hidden' : major) : '',
+          school ? (isPreferNotToSay(school) ? tr('School hidden', 'Universitet skjult') : school) : '',
+          major ? (isPreferNotToSay(major) ? tr('Major hidden', 'Studieretning skjult') : formatMajorDisplay(major)) : '',
         ].filter(Boolean).join(' · ');
-        status.textContent = summary ? `Saved · ${summary}` : 'Cleared';
+        status.textContent = summary ? `${tr('Saved', 'Lagret')} · ${summary}` : tr('Cleared', 'Tømt');
       }
-      if (!quiet) toast('School & major updated');
+      if (!quiet) toast(tr('School & major updated', 'Universitet og studieretning oppdatert'));
     };
     form.addEventListener('submit', (ev) => {
       ev.preventDefault();
@@ -5420,12 +5571,57 @@ window.StudyCommunity = (() => {
       inp.addEventListener('change', () => {
         const isCustomSchool = inp.name === 'schoolInput'
           && inp.value.trim()
-          && inp.value.trim().toLowerCase() !== PREFER_NOT_TO_SAY.toLowerCase()
+          && !isPreferNotToSay(inp.value.trim())
           && !SCHOOL_CATALOG.some((s) => s.name.toLowerCase() === inp.value.trim().toLowerCase());
         if (!isCustomSchool) persistForm(true);
       });
     });
   }
+
+  function refreshForLangChange() {
+    const seqKey = `${window.StudyI18n?.getLang?.() || 'en'}:${window.StudyI18n?.getMode?.() || 'auto'}:${Date.now() >> 4}`;
+    if (lastLangRefreshSeq === seqKey) return;
+    lastLangRefreshSeq = seqKey;
+
+    if (typeof activeAuthLangRefresh === 'function') {
+      try { activeAuthLangRefresh(); } catch {}
+    }
+    if (typeof activeMemberProfileRefresh === 'function') {
+      try { activeMemberProfileRefresh(); } catch {}
+    }
+    if (typeof activeFeedbackRefresh === 'function') {
+      try { activeFeedbackRefresh(); } catch {}
+    }
+
+    const settingsDlg = document.getElementById('settings-dialog');
+    const smMount = document.getElementById('settings-school-major-box');
+    if (smMount && (settingsDlg?.open || smMount.childElementCount > 0)) {
+      renderSettingsSchoolMajor();
+    }
+
+    const viewEl = document.getElementById('view-community');
+    const root = document.getElementById('community-root');
+    if (viewEl && !viewEl.hidden && root) {
+      const profileEditorWasOpen = Boolean(root.querySelector('#community-profile-editor')?.open);
+      if (lastCommunityViewState?.kind === 'dashboard' && lastCommunityViewState.data) {
+        renderDashboard(root, lastCommunityViewState.data, lastCommunityViewState.offset || 0);
+        const pe = root.querySelector('#community-profile-editor');
+        if (pe && profileEditorWasOpen) pe.open = true;
+      } else if (lastCommunityViewState?.kind === 'locked') {
+        renderLocked(root, lastCommunityViewState.me || currentProfile);
+        const pe = root.querySelector('#community-profile-editor');
+        if (pe && profileEditorWasOpen) pe.open = true;
+      } else if (lastCommunityViewState?.kind === 'public') {
+        renderPublicCommunity(root, lastCommunityViewState.offset || 0, { forceRefresh: false }).catch(() => {});
+      } else if (api) {
+        render(0).catch(() => {});
+      }
+    }
+  }
+
+  window.addEventListener('studyos:langchange', () => {
+    refreshForLangChange();
+  });
 
   async function generateAiSet(payload) {
     if (!api || !token) throw new Error('Sign in to build study sets with built-in Gemini 4 Hydrogen, or use the "External LLM" tab.');
@@ -5507,6 +5703,8 @@ window.StudyCommunity = (() => {
     enabled: Boolean(api),
     SCHOOL_CATALOG,
     MAJOR_CATALOG,
+    formatMajorDisplay,
+    refreshForLangChange,
     schoolConfigFor,
     readLocalSchool,
     saveLocalSchool,

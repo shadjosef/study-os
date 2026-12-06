@@ -782,6 +782,7 @@ export async function fetchLovdataSection(lawKey, section, opts = {}) {
       ok: false,
       degraded: false,
       error: 'Invalid law or section.',
+      errorNb: 'Ugyldig lov eller paragraf.',
       source: LOVDATA_SOURCE,
     };
   }
@@ -819,7 +820,8 @@ export async function fetchLovdataSection(lawKey, section, opts = {}) {
     citation: `${law.key}. § ${normSec}`,
     officialUrl,
     source: LOVDATA_SOURCE,
-    error: 'Lovdata er midlertidig utilgjengelig — åpne paragrafen direkte på lovdata.no.',
+    error: 'Lovdata is temporarily unavailable — open the section directly on lovdata.no.',
+    errorNb: 'Lovdata er midlertidig utilgjengelig — åpne paragrafen direkte på lovdata.no.',
   });
 
   // 2. Fetch live Lovdata HTML: section URL handles both single-page laws and multi-chapter laws
@@ -864,7 +866,8 @@ export async function fetchLovdataSection(lawKey, section, opts = {}) {
       citation: `${law.key}. § ${normSec}`,
       officialUrl,
       source: LOVDATA_SOURCE,
-      error: `Fant ikke § ${normSec} i ${law.shortTitle}.`,
+      error: `Could not find § ${normSec} in ${law.shortTitle}.`,
+      errorNb: `Fant ikke § ${normSec} i ${law.shortTitle}.`,
     };
   }
 
@@ -968,7 +971,10 @@ export async function handlePublicLovdata(request, env, ctx, reply, opts = {}) {
 
     if (!lawKey || !section) {
       return reply(
-        { error: 'Oppgi gyldig lov og paragraf (f.eks. ?law=emgl&sec=6-7 eller ?q=emgl.+§+6-7).' },
+        {
+          error: 'Provide a valid statute and section (e.g. ?law=emgl&sec=6-7 or ?q=emgl.+§+6-7).',
+          errorNb: 'Oppgi gyldig lov og paragraf (f.eks. ?law=emgl&sec=6-7 eller ?q=emgl.+§+6-7).',
+        },
         400
       );
     }

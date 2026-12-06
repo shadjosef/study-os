@@ -825,6 +825,28 @@ SEO_THEME_SCRIPT = """  <script>
         if (mql.addEventListener) mql.addEventListener('change', syncTheme);
         else if (mql.addListener) mql.addListener(syncTheme);
       }
+      function syncLangPills(lang) {
+        var cur = lang || (window.StudyI18n && window.StudyI18n.getLang ? window.StudyI18n.getLang() : (document.documentElement.lang || 'en'));
+        var norm = /^nb|^nn|^no/i.test(cur) ? 'nb' : 'en';
+        document.querySelectorAll('.seo-lang-pill [data-set-lang]').forEach(function (b) {
+          var on = b.getAttribute('data-set-lang') === norm;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+      document.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('.seo-lang-pill [data-set-lang]') : null;
+        if (!btn) return;
+        var next = btn.getAttribute('data-set-lang');
+        if (window.StudyI18n && typeof window.StudyI18n.setLang === 'function') {
+          if (window.StudyI18n.getLang() !== next || window.StudyI18n.getMode() !== next) {
+            window.StudyI18n.setLang(next);
+          }
+          syncLangPills(next);
+        }
+      });
+      window.addEventListener('studyos:langchange', function (ev) { syncLangPills(ev && ev.detail && ev.detail.lang); });
+      document.addEventListener('DOMContentLoaded', function () { syncLangPills(); });
     })();
   </script>"""
 
@@ -868,6 +890,14 @@ COURSE_NO_BLURBS: dict[str, str] = {
     "ob-2537": "Organisasjonsatferd og ledelse (ORG 3460 / EXC 3460) · Flervalgsoppgaver (MCQ), begrepsoversikt og tidsstyrt WISEflow-eksamenssimulator for BI Oslo.",
     "prog-3021": "Programmering, datauttrekk og visualisering i Python (EBA 3400 / EBA34005 — pandas, numpy, matplotlib, seaborn) · Øving til hjemmeeksamen i Jupyter Notebook ved BI Oslo.",
     "math-2588": "Matematikk for datavitenskap (EBA 1181 / EBA 1180 / EBA11805 / MET 1180) · Tidligere BI-eksamener, regneoppgaver, løsningsforslag og formelnotater for BI Oslo.",
+}
+
+COURSE_EN_BLURBS: dict[str, str] = {
+    "econ-2522": "Economics I (EXC 3420 / SØK 3420 — microeconomics & macroeconomics) · Past BI exams, practice questions, formula sheets, and WISEflow exam prep for BI Oslo.",
+    "acct-2527": "Accounting & Finance (EXC 3430 / BØK 3430) · Drill 180-point WISEflow FLOWmulti worksheets, financial statement analysis, and corporate finance calculations for BI Oslo.",
+    "ob-2537": "Organizational Behavior & Leadership (EXC 3460 / ORG 3460) · Multiple-choice drills, theory summaries, and timed WISEflow exam simulations for BI Oslo.",
+    "prog-3021": "Programming & Data Analysis in Python (EBA 3400 / EBA34005 — pandas, numpy, matplotlib, seaborn) · Practice for BI Oslo Jupyter Notebook home exams.",
+    "math-2588": "Mathematics for Data Science (EBA 1181 / EBA 1180 / EBA11805 / MET 1180) · Past BI exams, worked calculus & linear algebra exercises, and KaTeX formula notes for BI Oslo.",
 }
 
 # Authentic BI Norwegian Business School equivalent & historical exam course codes
@@ -938,7 +968,7 @@ def _apply_static_a11y_landmarks(out_dir: Path) -> None:
             nav_html, main_body, footer_html = m.group(1), m.group(2), m.group(3)
             replacement = (
                 f'<body>\n'
-                f'  <a class="skip-link" href="#main-content">{skip_label}</a>\n'
+                f'  <a class="skip-link" href="#main-content" data-i18n-en="Skip to main content" data-i18n-nb="Hopp til hovedinnhold">{skip_label}</a>\n'
                 f'  <div class="seo-shell">\n'
                 f'    <header>\n'
                 f'      {nav_html}\n'
@@ -956,7 +986,7 @@ def _apply_static_a11y_landmarks(out_dir: Path) -> None:
         if m_nf:
             replacement = (
                 f'<body>\n'
-                f'  <a class="skip-link" href="#main-content">{skip_label}</a>\n'
+                f'  <a class="skip-link" href="#main-content" data-i18n-en="Skip to main content" data-i18n-nb="Hopp til hovedinnhold">{skip_label}</a>\n'
                 f'  <main id="main-content" class="nf-shell" tabindex="-1">'
             )
             updated = raw[:m_nf.start()] + replacement + raw[m_nf.end():]
@@ -965,7 +995,7 @@ def _apply_static_a11y_landmarks(out_dir: Path) -> None:
 
 def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str = "https://studyos.no") -> list[str]:
     """Generate indexable static Oslo, multi-university & per-course HTML pages, GEO Markdown mirrors, and sitemap.xml."""
-    from seo_pages import CHROME_WEB_STORE_URL, COMPARE_FAQS, GPA_FAQS, UNIVERSITIES, generate_growth_seo_pages
+    from seo_pages import CHROME_WEB_STORE_URL, COMPARE_FAQS, GPA_FAQS, UNIVERSITIES, generate_growth_seo_pages, lang_pill_html
     from emnebase_page import generate_emnebase_page, generate_past_exams_page, load_emnebase_data, render_course_dbh_card_html
 
     emnebase_data = load_emnebase_data(ROOT_DIR)
@@ -974,6 +1004,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     catalog = bootstrap.get("catalog") or []
     references = bootstrap.get("references") or []
     total_qs = sum(int(c.get("questionCount") or 0) for c in catalog)
+    total_qs_nb = f"{total_qs:,}".replace(",", " ")
     total_flowmulti = sum(int(c.get("flowmultiCount") or 0) for c in catalog)
     today_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     ext_version = _extension_version()
@@ -984,12 +1015,25 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     seo_css_sub = f"../seo.css?v={seo_css_v}" if seo_css_v else "../seo.css"
     seo_css_abs = f"/seo.css?v={seo_css_v}" if seo_css_v else "/seo.css"
 
-    # Stamp cache-busted seo.css onto static legal & 404 HTML files copied from app/public/
-    for static_name, css_target in (("privacy.html", seo_css_root), ("terms.html", seo_css_root), ("404.html", seo_css_abs)):
+    i18n_js_file = out_dir / "js" / "i18n.js"
+    i18n_js_v = hashlib.sha256(i18n_js_file.read_bytes()).hexdigest()[:8] if i18n_js_file.is_file() else ""
+    i18n_js_root = f"./js/i18n.js?v={i18n_js_v}" if i18n_js_v else "./js/i18n.js"
+    i18n_js_sub = f"../js/i18n.js?v={i18n_js_v}" if i18n_js_v else "../js/i18n.js"
+    i18n_js_abs = f"/js/i18n.js?v={i18n_js_v}" if i18n_js_v else "/js/i18n.js"
+
+    # Stamp cache-busted seo.css and js/i18n.js onto static legal, 404 & utility HTML files copied from app/public/
+    for static_name, css_target, i18n_target in (
+        ("privacy.html", seo_css_root, i18n_js_root),
+        ("terms.html", seo_css_root, i18n_js_root),
+        ("404.html", seo_css_abs, i18n_js_abs),
+        ("canvas-connect.html", seo_css_root, i18n_js_root),
+        ("tutor-bridge.html", seo_css_root, i18n_js_root),
+    ):
         sp = out_dir / static_name
         if sp.is_file():
             raw_s = sp.read_text(encoding="utf-8")
             raw_s = raw_s.replace('href="./seo.css"', f'href="{css_target}"').replace('href="/seo.css"', f'href="{css_target}"')
+            raw_s = raw_s.replace('src="./js/i18n.js"', f'src="{i18n_target}"').replace('src="/js/i18n.js"', f'src="{i18n_target}"')
             sp.write_text(raw_s, encoding="utf-8")
 
     static_refs_dir = out_dir / "static-data" / "references"
@@ -1065,6 +1109,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
             cid,
             f"Øvingsoppgaver, kursnotater og WISEflow eksamensforberedelse for {code_pair} ved Handelshøyskolen BI i Oslo.",
         )
+        en_blurb = COURSE_EN_BLURBS.get(
+            cid,
+            f"Practice questions, formula sheets, and WISEflow exam preparation for {code_pair} ({title}) at BI Norwegian Business School in Oslo.",
+        )
 
         page_url = f"{base}/courses/{cid}.html"
         page_title = f"{code_pair} {short_title} — BI Exam | Study-OS"
@@ -1082,14 +1130,34 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
                 f"{exam_format}. {exam_notes}" if exam_notes else f"{exam_format} ({duration} minutes).",
             ),
             (
+                f"Does Study-OS include past BI exams and practice sets for {code_pair}?",
+                f"Yes. {code_pair} on Study-OS includes {q_count} exercises ({off_c} from past BI exams and course problem sets"
+                + (f", {book_c} textbook-indexed tasks" if book_c else "")
+                + f", and {ai_c} clearly labeled AI mock exams), grouped by syllabus topic and difficulty — 100% free with no account required.",
+            ),
+            (
+                f"Is {code} practice on Study-OS free?",
+                "Yes. Study-OS is a free, independent open-source student project in Oslo with zero ads and works directly in your browser without requiring an account.",
+            ),
+        ]
+        course_faqs_nb = [
+            (
+                f"Hvordan øver jeg til {code_pair} ({title}) på BI Oslo?",
+                f"Åpne {code} i Study-OS for å løse {q_count} øvingsoppgaver fordelt på {len(topic_names)} pensumtemaer, kjøre tidsstyrte {duration}-minutters WISEflow-prøveeksamener, lese KaTeX-formelnotater og spørre Adamlite AI-veilederen underveis.",
+            ),
+            (
+                f"Hva er eksamensformen i {code} på Handelshøyskolen BI?",
+                f"{exam_format}. {exam_notes}" if exam_notes else f"{exam_format} ({duration} minutter).",
+            ),
+            (
                 f"Har Study-OS tidligere eksamener og øvingsoppgaver for {code_pair}?",
                 f"Ja. {code_pair} på Study-OS har {q_count} oppgaver ({off_c} fra tidligere BI-eksamener og oppgavesett"
                 + (f", {book_c} pensumbok-indekserte oppgaver" if book_c else "")
                 + f" og {ai_c} tydelig merkede AI-prøveeksamener), gruppert etter pensumtema og vanskelighetsgrad — helt gratis uten konto.",
             ),
             (
-                f"Is {code} practice on Study-OS free?",
-                "Yes. Study-OS is a free, independent open-source student project in Oslo with zero ads and works directly in your browser without requiring an account.",
+                f"Er øving til {code} på Study-OS gratis?",
+                "Ja. Study-OS er et gratis, uavhengig åpen kildekode-prosjekt i Oslo uten reklame og fungerer direkte i nettleseren uten innlogging.",
             ),
         ]
 
@@ -1149,8 +1217,9 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
             ],
         }
         course_faq_html = "".join(
-            f"        <details><summary>{escape(fq)}</summary><p>{escape(fa)}</p></details>\n"
-            for fq, fa in course_faqs
+            f'        <details><summary data-i18n-en="{escape(fq, quote=True)}" data-i18n-nb="{escape(course_faqs_nb[idx_f][0], quote=True)}">{escape(fq)}</summary>'
+            f'<p data-i18n-en="{escape(fa, quote=True)}" data-i18n-nb="{escape(course_faqs_nb[idx_f][1], quote=True)}">{escape(fa)}</p></details>\n'
+            for idx_f, (fq, fa) in enumerate(course_faqs)
         )
         other_links = "".join(
             f'<a class="ghost-btn" href="./{escape(str(oc["courseId"]), quote=True)}.html">'
@@ -1182,17 +1251,17 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         )
         collections_block = (
             f"""    <section class="panel seo-card" style="margin-bottom:16px">
-      <span class="eyebrow">Past exams &amp; problem sets · {off_c} official · {ai_c} AI mock{f' · {wf_c} FLOWmulti' if wf_c else ''}</span>
-      <h2>Past exam papers &amp; practice sets in {escape(code_pair)}</h2>
-      <p>Every exercise is tagged by origin so you can filter strictly for <strong>Real BI Tasks Only</strong>, <strong>Past Exams</strong>, or extra timed AI rehearsals:</p>
+      <span class="eyebrow" data-i18n-en="Past exams &amp; problem sets · {off_c} official · {ai_c} AI mock{f' · {wf_c} FLOWmulti' if wf_c else ''}" data-i18n-nb="Tidligere eksamener og oppgavesett · {off_c} offisielle · {ai_c} AI-prøver{f' · {wf_c} FLOWmulti' if wf_c else ''}">Past exams &amp; problem sets · {off_c} official · {ai_c} AI mock{f' · {wf_c} FLOWmulti' if wf_c else ''}</span>
+      <h2 data-i18n-en="Past exam papers &amp; practice sets in {escape(code_pair, quote=True)}" data-i18n-nb="Tidligere eksamenssett og øvingsoppgaver i {escape(code_pair, quote=True)}">Past exam papers &amp; practice sets in {escape(code_pair)}</h2>
+      <p data-i18n-en="Every exercise is tagged by origin so you can filter strictly for Real BI Tasks Only, Past Exams, or extra timed AI rehearsals:" data-i18n-nb="Hver oppgave er merket etter kilde slik at du kan filtrere på kun ekte BI-oppgaver, tidligere eksamener eller ekstra tidsstyrte prøveeksamener:">Every exercise is tagged by origin so you can filter strictly for <strong>Real BI Tasks Only</strong>, <strong>Past Exams</strong>, or extra timed AI rehearsals:</p>
       <div class="seo-table-wrap">
         <table class="seo-table">
           <thead>
             <tr>
-              <th>Exam Paper / Exercise Set</th>
-              <th>Source</th>
-              <th>Questions</th>
-              <th>Est. Par</th>
+              <th data-i18n-en="Exam Paper / Exercise Set" data-i18n-nb="Eksamenssett / Oppgavesett">Exam Paper / Exercise Set</th>
+              <th data-i18n-en="Source" data-i18n-nb="Kilde">Source</th>
+              <th data-i18n-en="Questions" data-i18n-nb="Oppgaver">Questions</th>
+              <th data-i18n-en="Est. Par" data-i18n-nb="Est. tid">Est. Par</th>
             </tr>
           </thead>
           <tbody>
@@ -1207,31 +1276,43 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         course_ref_heads = ref_toc_by_course.get(cid) or []
         ref_preview_block = (
             f"""    <section class="panel seo-card" style="margin-bottom:16px">
-      <span class="eyebrow">Formula sheet &amp; semester reference · {len(course_ref_heads)} sections</span>
-      <h2>Course notes included for {escape(code_pair)}</h2>
+      <span class="eyebrow" data-i18n-en="Formula sheet &amp; semester reference · {len(course_ref_heads)} sections" data-i18n-nb="Formelark og pensumnotat · {len(course_ref_heads)} seksjoner">Formula sheet &amp; semester reference · {len(course_ref_heads)} sections</span>
+      <h2 data-i18n-en="Course notes included for {escape(code_pair, quote=True)}" data-i18n-nb="Kursnotater inkludert for {escape(code_pair, quote=True)}">Course notes included for {escape(code_pair)}</h2>
       <ul class="seo-topics">{"".join(f"<li>{escape(h)}</li>" for h in course_ref_heads[:12])}</ul>
       <div class="seo-cta-row" style="margin-top:10px">
-        <a class="ghost-btn" href="../notes.html">Browse all formula sheets</a>
-        <a class="ghost-btn" href="../?view=references" rel="nofollow">Open interactive Notes reader →</a>
+        <a class="ghost-btn" href="../notes.html" data-i18n-en="Browse all formula sheets" data-i18n-nb="Se alle formelark">Browse all formula sheets</a>
+        <a class="ghost-btn" href="../?view=references" rel="nofollow" data-i18n-en="Open interactive Notes reader →" data-i18n-nb="Åpne interaktiv notatleser →">Open interactive Notes reader →</a>
       </div>
     </section>\n"""
             if course_ref_heads else ""
         )
 
         exam_block = f"""    <section class="panel seo-card" style="margin-bottom:16px">
-      <span class="eyebrow">Exam format · Oslo / WISEflow</span>
+      <span class="eyebrow" data-i18n-en="Exam format · Oslo / WISEflow" data-i18n-nb="Eksamensform · Oslo / WISEflow">Exam format · Oslo / WISEflow</span>
       <h2>{escape(exam_format)}</h2>
       <p>{escape(exam_notes or f'Timed {duration}-minute exam simulation available inside Study-OS Exams Hub.')}</p>
-      {f'<p style="margin-top:8px"><strong>Scheduled exam date:</strong> {escape(exam_date)} (Oslo time)</p>' if exam_date else ''}
+      {f'<p style="margin-top:8px"><strong data-i18n-en="Scheduled exam date:" data-i18n-nb="Eksamensdato:">Scheduled exam date:</strong> {escape(exam_date)} (Oslo time)</p>' if exam_date else ''}
     </section>"""
 
         alt_line = (
             f" Also covers Norwegian / historical BI course codes <code>{escape(', '.join(alt_codes))}</code>."
             if alt_codes else ""
         )
+        alt_line_plain_en = f" Also covers Norwegian / historical BI course codes {', '.join(alt_codes)}." if alt_codes else ""
+        alt_line_plain_nb = f" Dekker også norske / historiske BI-emnekoder {', '.join(alt_codes)}." if alt_codes else ""
+        course_acu_en = (
+            f"Free BI Oslo exam prep for {code_pair} ({title}) with {q_count} practice questions "
+            f"({off_c} official past exams & course sets, {ai_c} AI mocks), {len(topic_names)} syllabus topics, "
+            f"timed {duration}-minute WISEflow simulation, KaTeX formula sheets, and Adamlite AI Tutor.{alt_line_plain_en}"
+        )
+        course_acu_nb = (
+            f"Gratis eksamensforberedelse på BI Oslo for {code_pair} ({title}) med {q_count} øvingsoppgaver "
+            f"({off_c} fra tidligere eksamener og oppgavesett, {ai_c} AI-prøver), {len(topic_names)} pensumtemaer, "
+            f"tidsstyrt {duration}-minutters WISEflow-simulator, KaTeX-formelark og Adamlite AI-veileder.{alt_line_plain_nb}"
+        )
 
         course_html = f"""<!doctype html>
-<html lang="en">
+<html lang="en" data-i18n-source="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1261,82 +1342,87 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
   <title>{escape(page_title)}</title>
 {SEO_ICON_LINKS}
   <link rel="stylesheet" href="{escape(seo_css_sub, quote=True)}">
+  <script src="{escape(i18n_js_sub, quote=True)}" defer></script>
   <script type="application/ld+json">{json.dumps(json_ld, ensure_ascii=False)}</script>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <a class="skip-link" href="#main-content" data-i18n-en="Skip to main content" data-i18n-nb="Hopp til hovedinnhold">Skip to main content</a>
   <div class="seo-shell">
     <header>
       <nav class="seo-nav" aria-label="Breadcrumb">
         <div class="seo-cta-row">
-          <a href="../" class="ghost-btn">← Open Study-OS</a>
-          <a href="../bi-oslo.html" class="ghost-btn">BI Oslo Courses</a>
+          <a href="../" class="ghost-btn" data-i18n-en="← Open Study-OS" data-i18n-nb="← Åpne Study-OS">← Open Study-OS</a>
+          <a href="../bi-oslo.html" class="ghost-btn" data-i18n-en="BI Oslo Courses" data-i18n-nb="BI Oslo-emner">BI Oslo Courses</a>
           <a href="../wiseflow-practice.html" class="ghost-btn">WISEflow</a>
         </div>
-        <span class="badge course-badge" style="--course-accent:{escape(color, quote=True)}">{escape(code_pair)} · Oslo, Norway</span>
+        <div class="seo-nav-right">
+          <span class="badge course-badge" style="--course-accent:{escape(color, quote=True)}">{escape(code_pair)} · Oslo, Norway</span>
+          {lang_pill_html("en")}
+        </div>
       </nav>
     </header>
 
     <main id="main-content" tabindex="-1">
       <article class="panel seo-hero">
-        <span class="eyebrow course-eyebrow" style="--course-accent:{escape(color, quote=True)}">{escape(code_pair)} · BI Oslo Exam Preparation</span>
+        <span class="eyebrow course-eyebrow" style="--course-accent:{escape(color, quote=True)}" data-i18n-en="{escape(code_pair, quote=True)} · BI Oslo Exam Preparation" data-i18n-nb="{escape(code_pair, quote=True)} · Eksamensforberedelse på BI Oslo">{escape(code_pair)} · BI Oslo Exam Preparation</span>
         <h1>{escape(code_pair)}: {escape(title)}</h1>
         <div class="seo-acu">
-          <strong>Quick summary:</strong> Free BI Oslo exam prep for <strong>{escape(code_pair)} ({escape(title)})</strong> with <strong>{q_count} practice questions</strong> ({off_c} official past exams &amp; course sets, {ai_c} AI mocks), <strong>{len(topic_names)} syllabus topics</strong>, timed {duration}-minute WISEflow simulation, KaTeX formula sheets, and Adamlite AI Tutor.{alt_line}
+          <strong data-i18n-en="Quick summary:" data-i18n-nb="Kort oppsummert:">Quick summary:</strong>
+          <span data-i18n-en="{escape(course_acu_en, quote=True)}" data-i18n-nb="{escape(course_acu_nb, quote=True)}">Free BI Oslo exam prep for <strong>{escape(code_pair)} ({escape(title)})</strong> with <strong>{q_count} practice questions</strong> ({off_c} official past exams &amp; course sets, {ai_c} AI mocks), <strong>{len(topic_names)} syllabus topics</strong>, timed {duration}-minute WISEflow simulation, KaTeX formula sheets, and Adamlite AI Tutor.{alt_line}</span>
         </div>
-        <p class="seo-lead" lang="nb">{escape(no_blurb)}</p>
+        <p class="seo-lead" data-i18n-en="{escape(en_blurb, quote=True)}" data-i18n-nb="{escape(no_blurb, quote=True)}">{escape(en_blurb)}</p>
         <div class="seo-cta-row">
-          <a class="primary-btn btn-lg" href="../?course={escape(cid, quote=True)}" rel="nofollow">Start practicing {escape(code)} →</a>
-          <a class="ghost-btn btn-lg" href="../?view=exams&amp;course={escape(cid, quote=True)}" rel="nofollow">WISEflow Exam Mode</a>
-          <a class="ghost-btn btn-lg" href="../notes.html">Formula Sheets</a>
+          <a class="primary-btn btn-lg" href="../?course={escape(cid, quote=True)}" rel="nofollow" data-i18n-en="Start practicing {escape(code, quote=True)} →" data-i18n-nb="Start øving i {escape(code, quote=True)} →">Start practicing {escape(code)} →</a>
+          <a class="ghost-btn btn-lg" href="../?view=exams&amp;course={escape(cid, quote=True)}" rel="nofollow" data-i18n-en="WISEflow Exam Mode" data-i18n-nb="WISEflow-eksamensmodus">WISEflow Exam Mode</a>
+          <a class="ghost-btn btn-lg" href="../notes.html" data-i18n-en="Formula Sheets" data-i18n-nb="Formelark">Formula Sheets</a>
         </div>
         <div class="seo-stats">
-          <div class="seo-stat"><strong>{q_count}</strong><small>Practice questions</small></div>
-          <div class="seo-stat"><strong>{off_c}</strong><small>Official BI tasks &amp; exams</small></div>
-          <div class="seo-stat"><strong>{duration} min</strong><small>Timed exam simulation</small></div>
-          <div class="seo-stat"><strong>{high_c} / {med_c} / {low_c}</strong><small>Deep / Applied / Light</small></div>
+          <div class="seo-stat"><strong>{q_count}</strong><small data-i18n-en="Practice questions" data-i18n-nb="Øvingsoppgaver">Practice questions</small></div>
+          <div class="seo-stat"><strong>{off_c}</strong><small data-i18n-en="Official BI tasks &amp; exams" data-i18n-nb="Offisielle BI-oppgaver og eksamener">Official BI tasks &amp; exams</small></div>
+          <div class="seo-stat"><strong>{duration} min</strong><small data-i18n-en="Timed exam simulation" data-i18n-nb="Tidsstyrt eksamenssimulering">Timed exam simulation</small></div>
+          <div class="seo-stat"><strong>{high_c} / {med_c} / {low_c}</strong><small data-i18n-en="Deep / Applied / Light" data-i18n-nb="Dypt / Anvendt / Lett">Deep / Applied / Light</small></div>
         </div>
       </article>
 {exam_block}
 {render_course_dbh_card_html(cid, emnebase_data)}{collections_block}    <section class="panel seo-card" style="margin-bottom:16px">
-        <span class="eyebrow">Syllabus coverage · {len(topic_names)} topics</span>
-        <h2>Topics &amp; key exam concepts in {escape(code_pair)}</h2>
+        <span class="eyebrow" data-i18n-en="Syllabus coverage · {len(topic_names)} topics" data-i18n-nb="Pensumdekning · {len(topic_names)} temaer">Syllabus coverage · {len(topic_names)} topics</span>
+        <h2 data-i18n-en="Topics &amp; key exam concepts in {escape(code_pair, quote=True)}" data-i18n-nb="Temaer og nøkkelbegreper til eksamen i {escape(code_pair, quote=True)}">Topics &amp; key exam concepts in {escape(code_pair)}</h2>
         {topics_html}
       </section>
 {ref_preview_block}
       <section style="margin-bottom:16px">
-        <h2 style="margin:0 0 6px">{escape(code_pair)} Exam Prep FAQ / Ofte stilte spørsmål</h2>
+        <h2 style="margin:0 0 6px" data-i18n-en="{escape(code_pair, quote=True)} Exam Prep FAQ" data-i18n-nb="{escape(code_pair, quote=True)} — Ofte stilte spørsmål">{escape(code_pair)} Exam Prep FAQ</h2>
         <div class="seo-faq">
 {course_faq_html}        </div>
       </section>
 
       <section class="panel seo-card">
-        <span class="eyebrow">More BI Oslo courses &amp; tools</span>
-        <h2>Other BI Oslo courses on Study-OS</h2>
+        <span class="eyebrow" data-i18n-en="More BI Oslo courses &amp; tools" data-i18n-nb="Flere BI Oslo-emner og verktøy">More BI Oslo courses &amp; tools</span>
+        <h2 data-i18n-en="Other BI Oslo courses on Study-OS" data-i18n-nb="Andre BI Oslo-emner på Study-OS">Other BI Oslo courses on Study-OS</h2>
         <div class="seo-cta-row" style="margin-top:8px">
           {other_links}
-          <a class="ghost-btn" href="../gpa-calculator.html">GPA Calculator</a>
-          <a class="ghost-btn" href="../emnebase.html" lang="nb">Emnebase &amp; Stryk %</a>
-          <a class="ghost-btn" href="../universities.html">All Universities</a>
+          <a class="ghost-btn" href="../gpa-calculator.html" data-i18n-en="GPA Calculator" data-i18n-nb="Karaktersnitt">GPA Calculator</a>
+          <a class="ghost-btn" href="../emnebase.html" data-i18n-en="Course Grades &amp; Fail %" data-i18n-nb="Emnebase &amp; Stryk %">Course Grades &amp; Fail %</a>
+          <a class="ghost-btn" href="../universities.html" data-i18n-en="All Universities" data-i18n-nb="Alle universiteter">All Universities</a>
         </div>
       </section>
     </main>
 
     <footer class="seo-foot">
-      <span>Study-OS · Independent student project in Oslo, Norway (not officially affiliated with BI Norwegian Business School).</span>
+      <span data-i18n-en="Study-OS · Independent student project in Oslo, Norway (not officially affiliated with BI Norwegian Business School)." data-i18n-nb="Study-OS · Uavhengig studentprosjekt i Oslo (ikke offisielt tilknyttet Handelshøyskolen BI).">Study-OS · Independent student project in Oslo, Norway (not officially affiliated with BI Norwegian Business School).</span>
       <nav aria-label="Footer links">
         <a href="../">App</a>
         <a href="../bi-oslo.html">BI Oslo</a>
         <a href="../norsk.html" lang="nb">Norsk</a>
-        <a href="../universities.html">Universities</a>
-        <a href="../emnebase.html" lang="nb">Emnebase</a>
+        <a href="../universities.html" data-i18n-en="Universities" data-i18n-nb="Universiteter">Universities</a>
+        <a href="../emnebase.html" data-i18n-en="Course Grades" data-i18n-nb="Emnebase">Course Grades</a>
         <a href="../wiseflow-practice.html">WISEflow</a>
-        <a href="../gpa-calculator.html">GPA Calculator</a>
+        <a href="../gpa-calculator.html" data-i18n-en="GPA Calculator" data-i18n-nb="Karaktersnitt">GPA Calculator</a>
         <a href="../bi-canvas-timeedit-sync.html">Canvas Sync</a>
-        <a href="../notes.html">Notes</a>
-        <a href="../compare.html">Compare</a>
-        <a href="../privacy.html">Privacy</a>
-        <a href="../terms.html">Terms</a>
+        <a href="../notes.html" data-i18n-en="Notes" data-i18n-nb="Notater">Notes</a>
+        <a href="../compare.html" data-i18n-en="Compare" data-i18n-nb="Sammenlign">Compare</a>
+        <a href="../privacy.html" data-i18n-en="Privacy" data-i18n-nb="Personvern">Privacy</a>
+        <a href="../terms.html" data-i18n-en="Terms" data-i18n-nb="Vilkår">Terms</a>
       </nav>
     </footer>
   </div>
@@ -1353,7 +1439,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         for c in catalog if c.get("courseId")
     )
     courses_index_html = f"""<!doctype html>
-<html lang="en">
+<html lang="en" data-i18n-source="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1364,24 +1450,28 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
   <title>BI Oslo Course Guides · Study-OS</title>
 {SEO_ICON_LINKS}
   <link rel="stylesheet" href="{escape(seo_css_sub, quote=True)}">
+  <script src="{escape(i18n_js_sub, quote=True)}" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <a class="skip-link" href="#main-content" data-i18n-en="Skip to main content" data-i18n-nb="Hopp til hovedinnhold">Skip to main content</a>
   <div class="nf-shell">
     <header>
       <nav class="seo-nav" aria-label="Breadcrumb">
-        <a href="../" class="ghost-btn">← Open Study-OS</a>
-        <span class="badge">BI Oslo Courses</span>
+        <a href="../" class="ghost-btn" data-i18n-en="← Open Study-OS" data-i18n-nb="← Åpne Study-OS">← Open Study-OS</a>
+        <div class="seo-nav-right">
+          <span class="badge" data-i18n-en="BI Oslo Courses" data-i18n-nb="BI Oslo-emner">BI Oslo Courses</span>
+          {lang_pill_html("en")}
+        </div>
       </nav>
     </header>
     <main id="main-content" tabindex="-1">
       <article class="panel nf-card">
-        <span class="eyebrow">Study-OS · Course Directory</span>
-        <h1>BI Oslo &amp; Core Course Guides</h1>
-        <p class="muted">Select a course guide below or open the complete BI Oslo exam-prep hub.</p>
+        <span class="eyebrow" data-i18n-en="Study-OS · Course Directory" data-i18n-nb="Study-OS · Emneoversikt">Study-OS · Course Directory</span>
+        <h1 data-i18n-en="BI Oslo &amp; Core Course Guides" data-i18n-nb="BI Oslo- og kjerneemneguider">BI Oslo &amp; Core Course Guides</h1>
+        <p class="muted" data-i18n-en="Select a course guide below or open the complete BI Oslo exam-prep hub." data-i18n-nb="Velg en emneguide under eller åpne hele BI Oslo-oversikten.">Select a course guide below or open the complete BI Oslo exam-prep hub.</p>
         <div class="nf-links">
-          <a class="primary-btn" href="../bi-oslo.html">Open BI Oslo Hub →</a>
-{courses_index_links}        <a class="ghost-btn" href="../universities.html">All Universities</a>
+          <a class="primary-btn" href="../bi-oslo.html" data-i18n-en="Open BI Oslo Hub →" data-i18n-nb="Åpne BI Oslo-guide →">Open BI Oslo Hub →</a>
+{courses_index_links}        <a class="ghost-btn" href="../universities.html" data-i18n-en="All Universities" data-i18n-nb="Alle universiteter">All Universities</a>
         </div>
       </article>
     </main>
@@ -1397,24 +1487,43 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         f"Free BI Oslo study hub: {total_qs:,} practice questions (EXC/SØK 3420, EXC/BØK 3430, EXC/ORG 3460, EBA 3400, EBA 1181), "
         f"WISEflow mocks, notes & Canvas sync."
     )
+    oslo_desc_nb = (
+        "Gratis eksamensforberedelse for BI-studenter i Oslo (Nydalen): øvingsoppgaver for EXC/SØK 3420, "
+        "EXC/BØK 3430, EXC/ORG 3460, EBA 3400 og EBA 1181/1180, kursnotater, WISEflow FLOWmulti-simulator, "
+        "AI-veileder og 1-klikks BI Canvas/TimeEdit-synk."
+    )
     course_cards_html = "".join(
         f"""      <article class="panel seo-card">
         <div>
           <span class="eyebrow course-eyebrow" style="--course-accent:{escape(str(c.get('color') or '#1f6b58'), quote=True)}">{escape(_course_code_pair(str(c['courseId']), str(c.get('code') or '')))} · {int(c.get('questionCount') or 0)} Qs</span>
           <h3>{escape(str(c.get('title') or ''))}</h3>
-          <p>{escape(COURSE_NO_BLURBS.get(str(c.get('courseId') or ''), str((c.get('examInfo') or {}).get('format') or '')))}</p>
+          <p data-i18n-en="{escape(COURSE_EN_BLURBS.get(str(c.get('courseId') or ''), str((c.get('examInfo') or {}).get('format') or '')), quote=True)}" data-i18n-nb="{escape(COURSE_NO_BLURBS.get(str(c.get('courseId') or ''), str((c.get('examInfo') or {}).get('format') or '')), quote=True)}">{escape(COURSE_EN_BLURBS.get(str(c.get('courseId') or ''), str((c.get('examInfo') or {}).get('format') or '')))}</p>
         </div>
         <div class="seo-cta-row">
-          <a class="primary-btn" href="./courses/{escape(str(c['courseId']), quote=True)}.html">Course guide</a>
-          <a class="ghost-btn" href="./?course={escape(str(c['courseId']), quote=True)}" rel="nofollow">Practice →</a>
+          <a class="primary-btn" href="./courses/{escape(str(c['courseId']), quote=True)}.html" data-i18n-en="Course guide" data-i18n-nb="Emneguide">Course guide</a>
+          <a class="ghost-btn" href="./?course={escape(str(c['courseId']), quote=True)}" rel="nofollow" data-i18n-en="Practice →" data-i18n-nb="Øv nå →">Practice →</a>
+        </div>
+      </article>\n"""
+        for c in catalog if c.get("courseId")
+    )
+    nb_course_cards_html = "".join(
+        f"""      <article class="panel seo-card">
+        <div>
+          <span class="eyebrow course-eyebrow" style="--course-accent:{escape(str(c.get('color') or '#1f6b58'), quote=True)}">{escape(_course_code_pair(str(c['courseId']), str(c.get('code') or '')))} · {int(c.get('questionCount') or 0)} oppg.</span>
+          <h3>{escape(str(c.get('title') or ''))}</h3>
+          <p data-i18n-nb="{escape(COURSE_NO_BLURBS.get(str(c.get('courseId') or ''), str((c.get('examInfo') or {}).get('format') or '')), quote=True)}" data-i18n-en="{escape(COURSE_EN_BLURBS.get(str(c.get('courseId') or ''), str((c.get('examInfo') or {}).get('format') or '')), quote=True)}">{escape(COURSE_NO_BLURBS.get(str(c.get('courseId') or ''), str((c.get('examInfo') or {}).get('format') or '')))}</p>
+        </div>
+        <div class="seo-cta-row">
+          <a class="primary-btn" href="./courses/{escape(str(c['courseId']), quote=True)}.html" data-i18n-nb="Emneguide" data-i18n-en="Course guide">Emneguide</a>
+          <a class="ghost-btn" href="./?course={escape(str(c['courseId']), quote=True)}" rel="nofollow" data-i18n-nb="Øv nå →" data-i18n-en="Practice →">Øv nå →</a>
         </div>
       </article>\n"""
         for c in catalog if c.get("courseId")
     )
     faq_items = [
         (
-            "Hva er Study-OS for studenter i Oslo og på Handelshøyskolen BI?",
-            "Study-OS (studyos.no) er en gratis, uavhengig studieplattform laget for studenter i Oslo — spesielt tilpasset BI-emner som EXC 3420 / SØK 3420, EXC 3430 / BØK 3430, EXC 3460 / ORG 3460, EBA 3400 og EBA 1181 / EBA 1180. Du får øvingsoppgaver, kursnotater, WISEflow-eksamensmodus, AI-veileder og 1-klikks synk med BI Canvas, TimeEdit og Ed Discussion.",
+            "What is Study-OS for students in Oslo and at BI Norwegian Business School?",
+            "Study-OS (studyos.no) is a free, independent study workspace built for students in Oslo — tailored to BI courses like EXC 3420 / SØK 3420, EXC 3430 / BØK 3430, EXC 3460 / ORG 3460, EBA 3400, and EBA 1181 / EBA 1180. It includes practice questions, KaTeX formula sheets, WISEflow exam mode, an AI tutor, and 1-click BI Canvas, TimeEdit, and Ed Discussion sync.",
         ),
         (
             "Does Study-OS simulate WISEflow FLOWmulti and BYOD exams?",
@@ -1427,6 +1536,24 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         (
             "Is Study-OS free and GDPR-compliant in Norway?",
             "Yes. Study-OS is completely free, has zero ads or third-party tracking cookies, works offline in your browser without an account, and stores optional synced profiles on Cloudflare EU servers under Norway / EEA GDPR rules.",
+        ),
+    ]
+    faq_items_nb = [
+        (
+            "Hva er Study-OS for studenter i Oslo og på Handelshøyskolen BI?",
+            "Study-OS (studyos.no) er en gratis, uavhengig studieplattform laget for studenter i Oslo — spesielt tilpasset BI-emner som EXC 3420 / SØK 3420, EXC 3430 / BØK 3430, EXC 3460 / ORG 3460, EBA 3400 og EBA 1181 / EBA 1180. Du får øvingsoppgaver, kursnotater, WISEflow-eksamensmodus, AI-veileder og 1-klikks synk med BI Canvas, TimeEdit og Ed Discussion.",
+        ),
+        (
+            "Simulerer Study-OS WISEflow FLOWmulti- og BYOD-eksamener?",
+            "Ja. Eksamenshuben har tidsstyrte 3-timers prøveeksamener bygget etter BI sine WISEflow FLOWmulti- og BYOD-eksamener, komplett med nedtelling i Oslo-tid, vanskelighetsnivåer og feilanalyse.",
+        ),
+        (
+            "Hvordan fungerer 1-klikks synk med BI Canvas, TimeEdit og Ed Discussion?",
+            "Legg til Study-OS Sync og koble den til kontoen din fra Sync Canvas på studyos.no. Ha innloggede faner for BI Canvas, TimeEdit eller Ed åpne og klikk Sync. Utvidelsen henter emner, frister og forelesninger uten å lese passord eller kopiere cookies.",
+        ),
+        (
+            "Er Study-OS gratis og i tråd med GDPR i Norge?",
+            "Ja. Study-OS er helt gratis uten reklame eller sporingscookies, fungerer offline i nettleseren uten konto, og lagrer valgfrie synkede profiler på Cloudflare EU-servere under norsk / EØS GDPR.",
         ),
     ]
     oslo_json_ld = {
@@ -1476,13 +1603,13 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     }
     faq_html = "".join(
         f"""        <details>
-          <summary>{escape(q)}</summary>
-          <p>{escape(a)}</p>
+          <summary data-i18n-en="{escape(q, quote=True)}" data-i18n-nb="{escape(faq_items_nb[idx_f][0], quote=True)}">{escape(q)}</summary>
+          <p data-i18n-en="{escape(a, quote=True)}" data-i18n-nb="{escape(faq_items_nb[idx_f][1], quote=True)}">{escape(a)}</p>
         </details>\n"""
-        for q, a in faq_items
+        for idx_f, (q, a) in enumerate(faq_items)
     )
     oslo_html = f"""<!doctype html>
-<html lang="en">
+<html lang="en" data-i18n-source="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1514,41 +1641,42 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
   <title>{escape(oslo_title)}</title>
 {SEO_ICON_LINKS}
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
+  <script src="{escape(i18n_js_root, quote=True)}" defer></script>
   <script type="application/ld+json">{json.dumps(oslo_json_ld, ensure_ascii=False)}</script>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <a class="skip-link" href="#main-content" data-i18n-en="Skip to main content" data-i18n-nb="Hopp til hovedinnhold">Skip to main content</a>
   <div class="seo-shell">
     <header>
       <nav class="seo-nav" aria-label="Breadcrumb">
         <div class="seo-cta-row">
-          <a href="./" class="ghost-btn">← Open Study-OS App</a>
-          <a href="./universities.html" class="ghost-btn">All Universities</a>
-          <a href="./gpa-calculator.html" class="ghost-btn">GPA Calculator</a>
+          <a href="./" class="ghost-btn" data-i18n-en="← Open Study-OS App" data-i18n-nb="← Åpne Study-OS">← Open Study-OS App</a>
+          <a href="./universities.html" class="ghost-btn" data-i18n-en="All Universities" data-i18n-nb="Alle universiteter">All Universities</a>
+          <a href="./gpa-calculator.html" class="ghost-btn" data-i18n-en="GPA Calculator" data-i18n-nb="Karaktersnitt">GPA Calculator</a>
         </div>
-        <span class="badge">Oslo, Norway · BI Student Hub</span>
+        <div class="seo-nav-right">
+          <span class="badge" data-i18n-en="Oslo, Norway · BI Student Hub" data-i18n-nb="Oslo, Norge · BI-studenthub">Oslo, Norway · BI Student Hub</span>
+          {lang_pill_html("en")}
+        </div>
       </nav>
     </header>
 
     <main id="main-content" tabindex="-1">
       <article class="panel seo-hero">
-        <span class="eyebrow">Oslo · Handelshøyskolen BI · Independent Student Project</span>
-        <h1>BI Oslo Exam Prep, WISEflow Mock Exams &amp; Course Notes</h1>
-        <p class="seo-lead">{escape(oslo_desc)}</p>
-        <p class="seo-lead seo-lead-sub" lang="nb">
-          Gratis eksamensforberedelse for BI-studenter i Oslo (Nydalen): øvingsoppgaver for EXC/SØK 3420, EXC/BØK 3430, EXC/ORG 3460, EBA 3400 og EBA 1181/1180, kursnotater, WISEflow FLOWmulti-simulator, AI-veileder og 1-klikks BI Canvas/TimeEdit-synk.
-        </p>
+        <span class="eyebrow" data-i18n-en="Oslo · Handelshøyskolen BI · Independent Student Project" data-i18n-nb="Oslo · Handelshøyskolen BI · Uavhengig studentprosjekt">Oslo · Handelshøyskolen BI · Independent Student Project</span>
+        <h1 data-i18n-en="BI Oslo Exam Prep, WISEflow Mock Exams &amp; Course Notes" data-i18n-nb="BI Oslo eksamensøving, WISEflow-prøveeksamener og kursnotater">BI Oslo Exam Prep, WISEflow Mock Exams &amp; Course Notes</h1>
+        <p class="seo-lead" data-i18n-en="{escape(oslo_desc, quote=True)}" data-i18n-nb="{escape(oslo_desc_nb, quote=True)}">{escape(oslo_desc)}</p>
         <div class="seo-cta-row">
-          <a class="primary-btn btn-lg" href="./">Launch Study-OS Workspace →</a>
-          <a class="ghost-btn btn-lg" href="./wiseflow-practice.html">WISEflow Exam Simulator</a>
-          <a class="ghost-btn btn-lg" href="./notes.html">Browse Course Notes ({len(references)})</a>
-          <a class="ghost-btn btn-lg" href="./gpa-calculator.html">BI GPA Calculator</a>
+          <a class="primary-btn btn-lg" href="./" data-i18n-en="Launch Study-OS Workspace →" data-i18n-nb="Åpne Study-OS →">Launch Study-OS Workspace →</a>
+          <a class="ghost-btn btn-lg" href="./wiseflow-practice.html" data-i18n-en="WISEflow Exam Simulator" data-i18n-nb="WISEflow-eksamenssimulator">WISEflow Exam Simulator</a>
+          <a class="ghost-btn btn-lg" href="./notes.html" data-i18n-en="Browse Course Notes ({len(references)})" data-i18n-nb="Bla i kursnotater ({len(references)})">Browse Course Notes ({len(references)})</a>
+          <a class="ghost-btn btn-lg" href="./gpa-calculator.html" data-i18n-en="BI GPA Calculator" data-i18n-nb="BI Karakterkalkulator">BI GPA Calculator</a>
         </div>
         <div class="seo-stats">
-          <div class="seo-stat"><strong>{len(catalog)}</strong><small>BI Oslo courses</small></div>
-          <div class="seo-stat"><strong>{total_qs:,}</strong><small>Practice questions</small></div>
-          <div class="seo-stat"><strong>{len(references)}</strong><small>Reference sheets</small></div>
-          <div class="seo-stat"><strong>100% Free</strong><small>No ads or trackers</small></div>
+          <div class="seo-stat"><strong>{len(catalog)}</strong><small data-i18n-en="BI Oslo courses" data-i18n-nb="BI Oslo-emner">BI Oslo courses</small></div>
+          <div class="seo-stat"><strong>{total_qs:,}</strong><small data-i18n-en="Practice questions" data-i18n-nb="Øvingsoppgaver">Practice questions</small></div>
+          <div class="seo-stat"><strong>{len(references)}</strong><small data-i18n-en="Reference sheets" data-i18n-nb="Formelark og notater">Reference sheets</small></div>
+          <div class="seo-stat"><strong data-i18n-en="100% Free" data-i18n-nb="100 % gratis">100% Free</strong><small data-i18n-en="No ads or trackers" data-i18n-nb="Ingen reklame eller sporing">No ads or trackers</small></div>
         </div>
         <figure class="seo-preview-media">
           <img src="./og-image.png?v=2" width="1200" height="630" alt="Study-OS BI Oslo Exam Prep, Course Notes and WISEflow Practice Workspace" loading="eager" fetchpriority="high" decoding="async">
@@ -1557,8 +1685,8 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
 
       <section class="bi-demo-card" style="margin-bottom:18px">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-          <span class="eyebrow" style="margin:0;padding:3px 9px;border-radius:999px;background:var(--accent-soft)">12s Walkthrough</span>
-          <strong style="font-size:14px">See the 3-Pane Study Workspace, Notes &amp; AI Tutor in action</strong>
+          <span class="eyebrow" style="margin:0;padding:3px 9px;border-radius:999px;background:var(--accent-soft)" data-i18n-en="12s Walkthrough" data-i18n-nb="12s gjennomgang">12s Walkthrough</span>
+          <strong style="font-size:14px" data-i18n-en="See the 3-Pane Study Workspace, Notes &amp; AI Tutor in action" data-i18n-nb="Se 3-panels arbeidsflaten, notater og AI-veileder i praksis">See the 3-Pane Study Workspace, Notes &amp; AI Tutor in action</strong>
         </div>
         <div class="ws-demo-viewport" role="region" aria-label="Animated walkthrough of Study-OS 3-Pane Workspace, context-matched notes, and solution review">
           <div class="ws-demo-camera">
@@ -1610,48 +1738,48 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
       </section>
 
       <section>
-        <h2 style="margin:0 0 8px">BI Oslo Courses &amp; Exam Guides (EN / NO Codes)</h2>
+        <h2 style="margin:0 0 8px" data-i18n-en="BI Oslo Courses &amp; Exam Guides (EN / NO Codes)" data-i18n-nb="BI Oslo-emner og eksamensguider (EN / NO-koder)">BI Oslo Courses &amp; Exam Guides (EN / NO Codes)</h2>
         <div class="seo-grid">
 {course_cards_html}        </div>
       </section>
 
       <section class="panel seo-card" style="margin-bottom:18px">
-        <span class="eyebrow">Built for Oslo exam season</span>
-        <h2>Why BI Oslo students use Study-OS</h2>
+        <span class="eyebrow" data-i18n-en="Built for Oslo exam season" data-i18n-nb="Laget for eksamensperioden i Oslo">Built for Oslo exam season</span>
+        <h2 data-i18n-en="Why BI Oslo students use Study-OS" data-i18n-nb="Hvorfor BI Oslo-studenter bruker Study-OS">Why BI Oslo students use Study-OS</h2>
         <ul class="seo-topics">
-          <li><strong>WISEflow FLOWmulti &amp; BYOD timing:</strong> Practice under realistic 180-minute Oslo exam conditions with automatic score and speed tracking.</li>
-          <li><strong>Circadian focus scheduling:</strong> Match Deep Focus synthesis problems to peak morning energy (08:00–15:00 Oslo) and lighter retrieval drills to evenings.</li>
-          <li><strong>1-click BI Canvas, TimeEdit &amp; Ed sync:</strong> Pull courses, deadlines, and lectures straight from your open browser tabs with Study-OS Sync v{escape(ext_version)} — zero cookie copying.</li>
-          <li><strong>Private curriculum PDFs &amp; AI Tutor:</strong> Drop your own lecture slides or textbooks (up to 260 MB locally) and ask Adamlite AI while solving exercises.</li>
+          <li data-i18n-en="WISEflow FLOWmulti &amp; BYOD timing: Practice under realistic 180-minute Oslo exam conditions with automatic score and speed tracking." data-i18n-nb="WISEflow FLOWmulti- og BYOD-tidtaking: Øv under realistiske 180-minutters eksamensforhold med automatisk poeng- og fartsmåling."><strong>WISEflow FLOWmulti &amp; BYOD timing:</strong> Practice under realistic 180-minute Oslo exam conditions with automatic score and speed tracking.</li>
+          <li data-i18n-en="Circadian focus scheduling: Match Deep Focus synthesis problems to peak morning energy (08:00–15:00 Oslo) and lighter retrieval drills to evenings." data-i18n-nb="Døgnrytmebasert studieplan: Legg tunge regne- og caseoppgaver til formiddagen (08:00–15:00 Oslo) og lettere repetisjon på kvelden."><strong>Circadian focus scheduling:</strong> Match Deep Focus synthesis problems to peak morning energy (08:00–15:00 Oslo) and lighter retrieval drills to evenings.</li>
+          <li data-i18n-en="1-click BI Canvas, TimeEdit &amp; Ed sync: Pull courses, deadlines, and lectures straight from your open browser tabs with Study-OS Sync v{escape(ext_version, quote=True)} — zero cookie copying." data-i18n-nb="1-klikks synk med BI Canvas, TimeEdit og Ed: Hent emner, frister og forelesninger rett fra åpne nettleserfaner med Study-OS Sync v{escape(ext_version, quote=True)} — uten kopiering av cookies."><strong>1-click BI Canvas, TimeEdit &amp; Ed sync:</strong> Pull courses, deadlines, and lectures straight from your open browser tabs with Study-OS Sync v{escape(ext_version)} — zero cookie copying.</li>
+          <li data-i18n-en="Private curriculum PDFs &amp; AI Tutor: Drop your own lecture slides or textbooks (up to 260 MB locally) and ask Adamlite AI while solving exercises." data-i18n-nb="Private pensum-PDF-er og AI-veileder: Slipp egne forelesningsslides eller bøker (opptil 260 MB lokalt) og spør Adamlite AI mens du løser oppgaver."><strong>Private curriculum PDFs &amp; AI Tutor:</strong> Drop your own lecture slides or textbooks (up to 260 MB locally) and ask Adamlite AI while solving exercises.</li>
         </ul>
         <div class="seo-cta-row" style="margin-top:10px">
-          <a class="ghost-btn" href="./bi-canvas-timeedit-sync.html">BI Canvas &amp; TimeEdit Sync Guide</a>
-          <a class="ghost-btn" href="./compare.html">Study-OS vs Notion, Anki &amp; Paid Portals</a>
+          <a class="ghost-btn" href="./bi-canvas-timeedit-sync.html" data-i18n-en="BI Canvas &amp; TimeEdit Sync Guide" data-i18n-nb="BI Canvas &amp; TimeEdit-synkguide">BI Canvas &amp; TimeEdit Sync Guide</a>
+          <a class="ghost-btn" href="./compare.html" data-i18n-en="Study-OS vs Notion, Anki &amp; Paid Portals" data-i18n-nb="Study-OS vs Notion, Anki og betalte portaler">Study-OS vs Notion, Anki &amp; Paid Portals</a>
           <a class="ghost-btn" href="./norsk.html" lang="nb">Les på norsk</a>
         </div>
       </section>
 
       <section>
-        <h2 style="margin:0 0 6px">Frequently Asked Questions / Ofte stilte spørsmål</h2>
+        <h2 style="margin:0 0 6px" data-i18n-en="Frequently Asked Questions" data-i18n-nb="Ofte stilte spørsmål">Frequently Asked Questions</h2>
         <div class="seo-faq">
 {faq_html}        </div>
       </section>
     </main>
 
     <footer class="seo-foot">
-      <span>Study-OS · Independent student project in Oslo, Norway (not officially affiliated with BI Norwegian Business School).</span>
+      <span data-i18n-en="Study-OS · Independent student project in Oslo, Norway (not officially affiliated with BI Norwegian Business School)." data-i18n-nb="Study-OS · Uavhengig studentprosjekt i Oslo (ikke offisielt tilknyttet Handelshøyskolen BI).">Study-OS · Independent student project in Oslo, Norway (not officially affiliated with BI Norwegian Business School).</span>
       <nav aria-label="Footer links">
-        <a href="./">Home</a>
-        <a href="./welcome.html">Tour</a>
-        <a href="./universities.html">Universities</a>
+        <a href="./" data-i18n-en="Home" data-i18n-nb="Hjem">Home</a>
+        <a href="./welcome.html" data-i18n-en="Tour" data-i18n-nb="Omvisning">Tour</a>
+        <a href="./universities.html" data-i18n-en="Universities" data-i18n-nb="Universiteter">Universities</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
-        <a href="./gpa-calculator.html">GPA Calculator</a>
+        <a href="./gpa-calculator.html" data-i18n-en="GPA Calculator" data-i18n-nb="Karaktersnitt">GPA Calculator</a>
         <a href="./bi-canvas-timeedit-sync.html">BI Sync</a>
-        <a href="./notes.html">Notes</a>
-        <a href="./compare.html">Compare</a>
-        <a href="./privacy.html">Privacy</a>
-        <a href="./terms.html">Terms</a>
+        <a href="./notes.html" data-i18n-en="Notes" data-i18n-nb="Notater">Notes</a>
+        <a href="./compare.html" data-i18n-en="Compare" data-i18n-nb="Sammenlign">Compare</a>
+        <a href="./privacy.html" data-i18n-en="Privacy" data-i18n-nb="Personvern">Privacy</a>
+        <a href="./terms.html" data-i18n-en="Terms" data-i18n-nb="Vilkår">Terms</a>
       </nav>
     </footer>
   </div>
@@ -1665,6 +1793,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     nb_desc = (
         f"Gratis norsk studieplattform for BI, NTNU, UiO, NHH, UiA, UiB & OsloMet: {total_qs:,} oppgaver, "
         f"karakterstatistikk for 1 600 emner og egne eksamens-PDF-er."
+    )
+    nb_desc_en = (
+        f"Free Norwegian study workspace for BI, NTNU, UiO, NHH, UiA, UiB & OsloMet: {total_qs:,} practice questions, "
+        f"official grade statistics for 1,600 courses, and private past-exam PDF drills."
     )
     nb_faqs = [
         (
@@ -1682,6 +1814,24 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         (
             "Er Study-OS gratis og trygt å bruke?",
             "Ja. Study-OS er et gratis, uavhengig studentprosjekt i Oslo uten reklame eller sporingscookies. Alt kan brukes lokalt i nettleseren uten konto, og valgfri profilsynk lagres innenfor EU/EØS (GDPR).",
+        ),
+    ]
+    nb_faqs_en = [
+        (
+            "Which BI Oslo courses are included in Study-OS?",
+            "The open edition includes practice questions and formula sheets for EXC 3420 / SØK 3420 (Economics I), EXC 3430 / BØK 3430 (Accounting & Finance), EXC 3460 / ORG 3460 (Organizational Behavior & Leadership), EBA 3400 (Python Programming & Data Visualization), and EBA 1181 / EBA 1180 (Mathematics for Data Science). You can also sync any of your own Canvas courses in 1 click.",
+        ),
+        (
+            "How does the WISEflow FLOWmulti simulator work?",
+            "In the Exams tab you can sit timed 3-hour mock exams following BI's dot-decimal (.), negative cash-outflow, and ±2% tolerance rules — with instant review analytics after submission.",
+        ),
+        (
+            "How do I sync Canvas, TimeEdit/TP, and Ed Discussion?",
+            "Connect the Study-OS Sync Chrome extension to your account from Sync Canvas on studyos.no. Keep your signed-in Canvas, TimeEdit / TP, or Ed tabs open and click Sync to refresh courses, deadlines, and lectures.",
+        ),
+        (
+            "Is Study-OS free and safe to use?",
+            "Yes. Study-OS is a free, independent student project in Oslo with zero ads or tracking cookies. Everything works locally in your browser without an account, and optional profile sync is stored in EU/EEA (GDPR).",
         ),
     ]
     nb_json_ld = {
@@ -1717,11 +1867,12 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         ],
     }
     nb_faq_html = "".join(
-        f"        <details><summary>{escape(q)}</summary><p>{escape(a)}</p></details>\n"
-        for q, a in nb_faqs
+        f'        <details><summary data-i18n-nb="{escape(q, quote=True)}" data-i18n-en="{escape(nb_faqs_en[idx_f][0], quote=True)}">{escape(q)}</summary>'
+        f'<p data-i18n-nb="{escape(a, quote=True)}" data-i18n-en="{escape(nb_faqs_en[idx_f][1], quote=True)}">{escape(a)}</p></details>\n'
+        for idx_f, (q, a) in enumerate(nb_faqs)
     )
     nb_html = f"""<!doctype html>
-<html lang="nb">
+<html lang="nb" data-i18n-source="nb">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1755,52 +1906,56 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
   <title>{escape(nb_title)}</title>
 {SEO_ICON_LINKS}
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
+  <script src="{escape(i18n_js_root, quote=True)}" defer></script>
   <script type="application/ld+json">{json.dumps(nb_json_ld, ensure_ascii=False)}</script>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Hopp til hovedinnhold</a>
+  <a class="skip-link" href="#main-content" data-i18n-nb="Hopp til hovedinnhold" data-i18n-en="Skip to main content">Hopp til hovedinnhold</a>
   <div class="seo-shell">
     <header>
       <nav class="seo-nav" aria-label="Hovednavigasjon">
         <div class="seo-cta-row">
-          <a href="./" class="ghost-btn">← Åpne Study-OS</a>
+          <a href="./" class="ghost-btn" data-i18n-nb="← Åpne Study-OS" data-i18n-en="← Open Study-OS">← Åpne Study-OS</a>
           <a href="./bi-oslo.html" class="ghost-btn" lang="en">English BI Guide</a>
-          <a href="./emnebase.html" class="ghost-btn">Emnebase</a>
-          <a href="./gpa-calculator.html" class="ghost-btn">Karaktersnitt</a>
+          <a href="./emnebase.html" class="ghost-btn" data-i18n-nb="Emnebase" data-i18n-en="Course Grades">Emnebase</a>
+          <a href="./gpa-calculator.html" class="ghost-btn" data-i18n-nb="Karaktersnitt" data-i18n-en="GPA Calculator">Karaktersnitt</a>
         </div>
-        <span class="badge">Norge · Gratis uten betalingsmur</span>
+        <div class="seo-nav-right">
+          <span class="badge" data-i18n-nb="Norge · Gratis uten betalingsmur" data-i18n-en="Norway · Free with no paywall">Norge · Gratis uten betalingsmur</span>
+          {lang_pill_html("nb")}
+        </div>
       </nav>
     </header>
 
     <main id="main-content" tabindex="-1">
       <article class="panel seo-hero">
-        <span class="eyebrow">Norge · BI Oslo, UiA, NTNU, UiO, NHH, UiB &amp; OsloMet</span>
-        <h1>Gratis eksamensøving, karakterstatistikk &amp; Canvas-synk i Norge</h1>
-        <p class="seo-lead">{escape(nb_desc)}</p>
+        <span class="eyebrow" data-i18n-nb="Norge · BI Oslo, UiA, NTNU, UiO, NHH, UiB &amp; OsloMet" data-i18n-en="Norway · BI Oslo, UiA, NTNU, UiO, NHH, UiB &amp; OsloMet">Norge · BI Oslo, UiA, NTNU, UiO, NHH, UiB &amp; OsloMet</span>
+        <h1 data-i18n-nb="Gratis eksamensøving, karakterstatistikk &amp; Canvas-synk i Norge" data-i18n-en="Free Exam Prep, Grade Statistics &amp; Canvas Sync in Norway">Gratis eksamensøving, karakterstatistikk &amp; Canvas-synk i Norge</h1>
+        <p class="seo-lead" data-i18n-nb="{escape(nb_desc, quote=True)}" data-i18n-en="{escape(nb_desc_en, quote=True)}">{escape(nb_desc)}</p>
         <div class="seo-cta-row">
-          <a class="primary-btn btn-lg" href="./">Start øving i Study-OS →</a>
-          <a class="ghost-btn btn-lg" href="./tidligere-eksamener.html">Tidligere eksamensoppgaver</a>
-          <a class="ghost-btn btn-lg" href="./emnebase.html">Emnebase (1 600 emner)</a>
-          <a class="ghost-btn btn-lg" href="./gpa-calculator.html">Karaktersnitt Kalkulator</a>
+          <a class="primary-btn btn-lg" href="./" data-i18n-nb="Start øving i Study-OS →" data-i18n-en="Start practicing in Study-OS →">Start øving i Study-OS →</a>
+          <a class="ghost-btn btn-lg" href="./tidligere-eksamener.html" data-i18n-nb="Tidligere eksamensoppgaver" data-i18n-en="Past Exam Papers">Tidligere eksamensoppgaver</a>
+          <a class="ghost-btn btn-lg" href="./emnebase.html" data-i18n-nb="Emnebase (1 600 emner)" data-i18n-en="Course Grades (1,600 Courses)">Emnebase (1 600 emner)</a>
+          <a class="ghost-btn btn-lg" href="./gpa-calculator.html" data-i18n-nb="Karaktersnittkalkulator" data-i18n-en="GPA Calculator">Karaktersnittkalkulator</a>
         </div>
         <div class="seo-stats">
-          <div class="seo-stat"><strong>{len(catalog)}</strong><small>Komplette fagbanker</small></div>
-          <div class="seo-stat"><strong>{total_qs:,}</strong><small>Øvingsoppgaver</small></div>
-          <div class="seo-stat"><strong>{len(references)}</strong><small>Kursnotater &amp; formler</small></div>
-          <div class="seo-stat"><strong>0 kr</strong><small>Ingen reklame</small></div>
+          <div class="seo-stat"><strong>{len(catalog)}</strong><small data-i18n-nb="Komplette fagbanker" data-i18n-en="Full course banks">Komplette fagbanker</small></div>
+          <div class="seo-stat"><strong>{total_qs_nb}</strong><small data-i18n-nb="Øvingsoppgaver" data-i18n-en="Practice questions">Øvingsoppgaver</small></div>
+          <div class="seo-stat"><strong>{len(references)}</strong><small data-i18n-nb="Kursnotater &amp; formler" data-i18n-en="Formula sheets &amp; notes">Kursnotater &amp; formler</small></div>
+          <div class="seo-stat"><strong>0 kr</strong><small data-i18n-nb="Ingen reklame" data-i18n-en="Zero ads">Ingen reklame</small></div>
         </div>
       </article>
 
       <section>
-        <h2 style="margin:0 0 8px">BI-emner og felles norske økonomi- og realfag</h2>
+        <h2 style="margin:0 0 8px" data-i18n-nb="BI-emner og felles norske økonomi- og realfag" data-i18n-en="BI Courses &amp; Core Norwegian Economics, Math &amp; CS">BI-emner og felles norske økonomi- og realfag</h2>
         <div class="seo-grid">
-{course_cards_html}        </div>
+{nb_course_cards_html}        </div>
       </section>
 
       <section class="panel seo-card" style="margin-bottom:18px">
-        <span class="eyebrow">1-klikks Canvas, TimeEdit &amp; TP-synk</span>
-        <h2>Velg ditt universitet eller høyskole i Norge</h2>
-        <p>Study-OS Sync v{escape(ext_version)} kobler seg direkte til din innloggede Canvas- og timeplanfane uten Feide-passord:</p>
+        <span class="eyebrow" data-i18n-nb="1-klikks Canvas, TimeEdit &amp; TP-synk" data-i18n-en="1-Click Canvas, TimeEdit &amp; TP Sync">1-klikks Canvas, TimeEdit &amp; TP-synk</span>
+        <h2 data-i18n-nb="Velg ditt universitet eller høyskole i Norge" data-i18n-en="Choose your university or college in Norway">Velg ditt universitet eller høyskole i Norge</h2>
+        <p data-i18n-nb="Study-OS Sync v{escape(ext_version, quote=True)} kobler seg direkte til din innloggede Canvas- og timeplanfane uten Feide-passord:" data-i18n-en="Study-OS Sync v{escape(ext_version, quote=True)} connects straight to your signed-in Canvas and timetable tabs with zero Feide passwords:">Study-OS Sync v{escape(ext_version)} kobler seg direkte til din innloggede Canvas- og timeplanfane uten Feide-passord:</p>
         <div class="seo-cta-row" style="margin-top:8px">
           <a class="ghost-btn" href="./bi-oslo.html">BI Oslo</a>
           <a class="ghost-btn" href="./uni/uia.html">UiA</a>
@@ -1809,43 +1964,43 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
           <a class="ghost-btn" href="./uni/nhh.html">NHH</a>
           <a class="ghost-btn" href="./uni/uib.html">Mitt UiB</a>
           <a class="ghost-btn" href="./uni/oslomet.html">OsloMet</a>
-          <a class="ghost-btn" href="./universities.html">Alle universiteter →</a>
+          <a class="ghost-btn" href="./universities.html" data-i18n-nb="Alle universiteter →" data-i18n-en="All Universities →">Alle universiteter →</a>
         </div>
       </section>
 
       <section class="panel seo-card" style="margin-bottom:18px">
-        <span class="eyebrow">Smart studieteknikk i eksamensperioden</span>
-        <h2>Alt du trenger til eksamen samlet på ett sted</h2>
+        <span class="eyebrow" data-i18n-nb="Smart studieteknikk i eksamensperioden" data-i18n-en="Smart exam-season study workflow">Smart studieteknikk i eksamensperioden</span>
+        <h2 data-i18n-nb="Alt du trenger til eksamen samlet på ett sted" data-i18n-en="Everything you need for exam prep in one place">Alt du trenger til eksamen samlet på ett sted</h2>
         <ul class="seo-topics">
-          <li><strong>Nedtelling til eksamen i Oslo-tid:</strong> Se nøyaktig hvor mange dager, timer og minutter som gjenstår til hver eksamen.</li>
-          <li><strong>Døgnrytme og fokusnivåer:</strong> Planlegg krevende regne- og caseoppgaver på formiddagen (08:00–15:00) og lettere repetisjon på kvelden.</li>
-          <li><strong>Egne pensum-PDF-er &amp; AI-veileder:</strong> Slipp egne forelesningsnotater (opptil 260 MB lokalt i nettleseren) og få hjelp av Adamlite AI rett ved siden av oppgaven.</li>
-          <li><strong>Fungerende offline som app:</strong> Lagre fagene lokalt i nettleseren og øv videre på T-banen eller lesesalen uten nett.</li>
+          <li data-i18n-nb="Nedtelling til eksamen i Oslo-tid: Se nøyaktig hvor mange dager, timer og minutter som gjenstår til hver eksamen." data-i18n-en="Live Oslo exam countdowns: Track exact days, hours, and minutes remaining until every scheduled exam."><strong>Nedtelling til eksamen i Oslo-tid:</strong> Se nøyaktig hvor mange dager, timer og minutter som gjenstår til hver eksamen.</li>
+          <li data-i18n-nb="Døgnrytme og fokusnivåer: Planlegg krevende regne- og caseoppgaver på formiddagen (08:00–15:00) og lettere repetisjon på kvelden." data-i18n-en="Circadian focus scheduling: Place demanding quantitative and case problems in morning peak hours (08:00–15:00) and light review in the evening."><strong>Døgnrytme og fokusnivåer:</strong> Planlegg krevende regne- og caseoppgaver på formiddagen (08:00–15:00) og lettere repetisjon på kvelden.</li>
+          <li data-i18n-nb="Egne pensum-PDF-er &amp; AI-veileder: Slipp egne forelesningsnotater (opptil 260 MB lokalt i nettleseren) og få hjelp av Adamlite AI rett ved siden av oppgaven." data-i18n-en="Private curriculum PDFs &amp; AI tutor: Drop your own lecture slides (up to 260 MB locally in your browser) and ask Adamlite AI right beside the exercise."><strong>Egne pensum-PDF-er &amp; AI-veileder:</strong> Slipp egne forelesningsnotater (opptil 260 MB lokalt i nettleseren) og få hjelp av Adamlite AI rett ved siden av oppgaven.</li>
+          <li data-i18n-nb="Fungerer offline som app: Lagre fagene lokalt i nettleseren og øv videre på T-banen eller lesesalen uten nett." data-i18n-en="Works offline as an app: Cache your courses locally in the browser and keep practicing on the metro or in the library without internet."><strong>Fungerende offline som app:</strong> Lagre fagene lokalt i nettleseren og øv videre på T-banen eller lesesalen uten nett.</li>
         </ul>
       </section>
 
       <section>
-        <h2 style="margin:0 0 6px">Ofte stilte spørsmål</h2>
+        <h2 style="margin:0 0 6px" data-i18n-nb="Ofte stilte spørsmål" data-i18n-en="Frequently Asked Questions">Ofte stilte spørsmål</h2>
         <div class="seo-faq">
 {nb_faq_html}        </div>
       </section>
     </main>
 
     <footer class="seo-foot">
-      <span>Study-OS · Uavhengig studentprosjekt i Oslo (ikke offisielt tilknyttet Handelshøyskolen BI).</span>
+      <span data-i18n-nb="Study-OS · Uavhengig studentprosjekt i Oslo (ikke offisielt tilknyttet Handelshøyskolen BI)." data-i18n-en="Study-OS · Independent student project in Oslo, Norway (not officially affiliated with BI Norwegian Business School).">Study-OS · Uavhengig studentprosjekt i Oslo (ikke offisielt tilknyttet Handelshøyskolen BI).</span>
       <nav aria-label="Bunnlenker">
-        <a href="./">Åpne app</a>
+        <a href="./" data-i18n-nb="Åpne app" data-i18n-en="Open App">Åpne app</a>
         <a href="./bi-oslo.html" lang="en">BI Oslo</a>
-        <a href="./universities.html">Universiteter</a>
-        <a href="./emnebase.html">Emnebase</a>
-        <a href="./tidligere-eksamener.html">Tidligere eksamener</a>
+        <a href="./universities.html" data-i18n-nb="Universiteter" data-i18n-en="Universities">Universiteter</a>
+        <a href="./emnebase.html" data-i18n-nb="Emnebase" data-i18n-en="Course Grades">Emnebase</a>
+        <a href="./tidligere-eksamener.html" data-i18n-nb="Tidligere eksamener" data-i18n-en="Past Exams">Tidligere eksamener</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
-        <a href="./gpa-calculator.html">Karaktersnitt</a>
+        <a href="./gpa-calculator.html" data-i18n-nb="Karaktersnitt" data-i18n-en="GPA Calculator">Karaktersnitt</a>
         <a href="./bi-canvas-timeedit-sync.html">Canvas Sync</a>
-        <a href="./notes.html">Notater</a>
-        <a href="./compare.html">Sammenlign</a>
-        <a href="./privacy.html">Personvern</a>
-        <a href="./terms.html">Vilkår</a>
+        <a href="./notes.html" data-i18n-nb="Notater" data-i18n-en="Notes">Notater</a>
+        <a href="./compare.html" data-i18n-nb="Sammenlign" data-i18n-en="Compare">Sammenlign</a>
+        <a href="./privacy.html" data-i18n-nb="Personvern" data-i18n-en="Privacy">Personvern</a>
+        <a href="./terms.html" data-i18n-nb="Vilkår" data-i18n-en="Terms">Vilkår</a>
       </nav>
     </footer>
   </div>
@@ -1856,10 +2011,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     sitemap_urls.append((f"{base}/norsk.html", "0.9", "weekly"))
 
     # 4. WISEflow FLOWmulti & BYOD Simulator landing page (`/wiseflow-practice.html`)
-    wf_title = "WISEflow BI & NHH — FLOWmulti-øving & Eksamener | Study-OS"
+    wf_title = "BI WISEflow Practice & FLOWmulti Exam Simulator | Study-OS"
     wf_desc = (
-        f"Skal du ha WISEflow-eksamen på BI eller NHH? Øv gratis på {total_flowmulti} FLOWmulti-oppgaver, "
-        f"3t prøveeksamener, desimalpunktum (.) og egne gamle eksamens-PDF-er."
+        f"Free BI Oslo & NHH WISEflow exam simulator: {total_flowmulti} FLOWmulti tasks, "
+        f"3-hour timed mock exams, dot-decimal (.) rules, and your own exam PDFs."
     )
     wf_faqs = [
         (
@@ -1875,9 +2030,24 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
             "Yes. Any Norwegian university using WISEflow FLOWmulti or BYOD digital exams in accounting, corporate finance, economics, mathematics, or organizational behavior can use Study-OS's timed blind-exam mode for free.",
         ),
     ]
+    wf_faqs_nb = [
+        (
+            "Hvilke formateringsregler er viktigst på en BI WISEflow FLOWmulti-eksamen?",
+            "Bruk alltid punktum (.) som desimaltegn (aldri komma), sett minustegn foran negative kontantstrømmer (-50), følg nøyaktig enhetsangivelse (f.eks. hele kroner eller tusen kroner), og behold uavrundede mellomregninger for å ligge trygt innenfor ±2 % toleranse.",
+        ),
+        (
+            "Hvor mange WISEflow FLOWmulti-oppgaver finnes i Study-OS?",
+            f"Study-OS inneholder {total_flowmulti} interaktive flerfelt-oppgaver i WISEflow FLOWmulti (spesielt for EXC 3430 / BØK 3430) pluss hele 180-minutters tidsstyrte prøveeksamener på tvers av {len(catalog)} emner ({total_qs_nb} oppgaver totalt).",
+        ),
+        (
+            "Fungerer Study-OS for WISEflow-eksamener på NHH, UiA, OsloMet og USN?",
+            "Ja. Alle norske universiteter og høyskoler som bruker WISEflow FLOWmulti eller digitale BYOD-eksamener i regnskap, finans, økonomi, matematikk eller organisasjon kan bruke Study-OS sin blinde eksamensmodus helt gratis.",
+        ),
+    ]
     wf_faq_html = "".join(
-        f"        <details><summary>{escape(q)}</summary><p>{escape(a)}</p></details>\n"
-        for q, a in wf_faqs
+        f'        <details><summary data-i18n-en="{escape(q, quote=True)}" data-i18n-nb="{escape(wf_faqs_nb[idx_f][0], quote=True)}">{escape(q)}</summary>'
+        f'<p data-i18n-en="{escape(a, quote=True)}" data-i18n-nb="{escape(wf_faqs_nb[idx_f][1], quote=True)}">{escape(a)}</p></details>\n'
+        for idx_f, (q, a) in enumerate(wf_faqs)
     )
     wf_course_rows = "".join(
         f"""          <tr>
@@ -1931,8 +2101,26 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
             },
         ],
     }
+    wf_acu_en = (
+        f"Study-OS is a free, independent BI WISEflow & FLOWmulti exam simulator with {total_flowmulti} multi-box FLOWmulti worksheets "
+        f"and {total_qs:,} practice questions across {len(catalog)} BI Oslo courses — enforcing dot-decimal (.) input, "
+        f"leading minus outflows (-), ±2% tolerance, and blind 180-minute pacing (no login required)."
+    )
+    wf_acu_nb = (
+        f"Study-OS er en gratis, uavhengig BI WISEflow- og FLOWmulti-eksamenssimulator med {total_flowmulti} flerfelt-oppgaver "
+        f"og {total_qs_nb} øvingsoppgaver på tvers av {len(catalog)} BI Oslo-emner — med trening i desimalpunktum (.), "
+        f"minustegn for utbetalinger (-), ±2 % toleranse og blind 180-minutters eksamensmodus (ingen innlogging)."
+    )
+    wf_lead_en = (
+        "Practice for BI WISEflow exams with realistic 3-hour mock papers before exam day: master dot-decimal (.) formatting, "
+        "negative cash outflows (-50), ±2% rounding tolerance, and exam pacing at BI Oslo, NHH, UiA, and OsloMet — 100% free with no login."
+    )
+    wf_lead_nb = (
+        "Øv til BI WISEflow-eksamen med realistiske 3-timers prøveeksamener før eksamensdagen: lær reglene for desimalpunktum (.), "
+        "negative kontantstrømmer (-50), avrundingsmargin (±2 %) og tidsstyring på BI Oslo, NHH, UiA og OsloMet — helt gratis uten innlogging."
+    )
     wf_html = f"""<!doctype html>
-<html lang="en">
+<html lang="en" data-i18n-source="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1962,83 +2150,86 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
   <title>{escape(wf_title)}</title>
 {SEO_ICON_LINKS}
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
+  <script src="{escape(i18n_js_root, quote=True)}" defer></script>
   <script type="application/ld+json">{json.dumps(wf_json_ld, ensure_ascii=False)}</script>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <a class="skip-link" href="#main-content" data-i18n-en="Skip to main content" data-i18n-nb="Hopp til hovedinnhold">Skip to main content</a>
   <div class="seo-shell">
     <header>
       <nav class="seo-nav" aria-label="Breadcrumb">
         <div class="seo-cta-row">
-          <a href="./" class="ghost-btn">← Open Study-OS</a>
-          <a href="./bi-oslo.html" class="ghost-btn">BI Oslo Guide</a>
-          <a href="./gpa-calculator.html" class="ghost-btn">GPA Calculator</a>
+          <a href="./" class="ghost-btn" data-i18n-en="← Open Study-OS" data-i18n-nb="← Åpne Study-OS">← Open Study-OS</a>
+          <a href="./bi-oslo.html" class="ghost-btn" data-i18n-en="BI Oslo Guide" data-i18n-nb="BI Oslo-guide">BI Oslo Guide</a>
+          <a href="./gpa-calculator.html" class="ghost-btn" data-i18n-en="GPA Calculator" data-i18n-nb="Karaktersnitt">GPA Calculator</a>
         </div>
-        <span class="badge">WISEflow · FLOWmulti · Oslo</span>
+        <div class="seo-nav-right">
+          <span class="badge">WISEflow · FLOWmulti · Oslo</span>
+          {lang_pill_html("en")}
+        </div>
       </nav>
     </header>
 
     <main id="main-content" tabindex="-1">
       <article class="panel seo-hero">
-      <span class="eyebrow">BI WISEflow Øving · BI Oslo &amp; Norwegian Digital Exams</span>
-      <h1>BI WISEflow Øving &amp; FLOWmulti Exam Simulator</h1>
+      <span class="eyebrow" data-i18n-en="BI WISEflow Practice · BI Oslo &amp; Norwegian Digital Exams" data-i18n-nb="BI WISEflow-øving · BI Oslo og norske digitale eksamener">BI WISEflow Practice · BI Oslo &amp; Norwegian Digital Exams</span>
+      <h1 data-i18n-en="BI WISEflow Practice &amp; FLOWmulti Exam Simulator" data-i18n-nb="BI WISEflow-øving og FLOWmulti-eksamenssimulator">BI WISEflow Practice &amp; FLOWmulti Exam Simulator</h1>
       <div class="seo-acu">
-        <strong>Quick summary:</strong> Study-OS is a free, independent <strong>BI WISEflow &amp; FLOWmulti exam simulator</strong> with <strong>{total_flowmulti} multi-box FLOWmulti worksheets</strong> and <strong>{total_qs:,} practice questions</strong> across {len(catalog)} BI Oslo courses — enforcing dot-decimal (<code>.</code>) input, leading minus outflows (<code>-</code>), <code>±2%</code> tolerance, and blind 180-minute pacing (no login required).
+        <strong data-i18n-en="Quick summary:" data-i18n-nb="Kort oppsummert:">Quick summary:</strong>
+        <span data-i18n-en="{escape(wf_acu_en, quote=True)}" data-i18n-nb="{escape(wf_acu_nb, quote=True)}">Study-OS is a free, independent <strong>BI WISEflow &amp; FLOWmulti exam simulator</strong> with <strong>{total_flowmulti} multi-box FLOWmulti worksheets</strong> and <strong>{total_qs:,} practice questions</strong> across {len(catalog)} BI Oslo courses — enforcing dot-decimal (<code>.</code>) input, leading minus outflows (<code>-</code>), <code>±2%</code> tolerance, and blind 180-minute pacing (no login required).</span>
       </div>
-      <p class="seo-lead" lang="nb">
-        Øv til BI WISEflow-eksamen med realistiske 3-timers prøveeksamener før eksamensdagen: lær reglene for desimalpunktum (.), negative kontantstrømmer (-50), avrundingsmargin (±2 %) og tidsstyring på BI Oslo, NHH, UiA og OsloMet — helt gratis uten innlogging.
-      </p>
+      <p class="seo-lead" data-i18n-en="{escape(wf_lead_en, quote=True)}" data-i18n-nb="{escape(wf_lead_nb, quote=True)}">{escape(wf_lead_en)}</p>
       <div class="seo-cta-row">
-        <a class="primary-btn btn-lg" href="./?view=exams" rel="nofollow">Launch WISEflow Exams Hub →</a>
-        <a class="ghost-btn btn-lg" href="./?import_exam=1" rel="nofollow">Øv på egen eksamens-PDF →</a>
-        <a class="ghost-btn btn-lg" href="./tidligere-eksamener.html">Tidligere eksamener</a>
+        <a class="primary-btn btn-lg" href="./?view=exams" rel="nofollow" data-i18n-en="Launch WISEflow Exams Hub →" data-i18n-nb="Åpne WISEflow-eksamenshub →">Launch WISEflow Exams Hub →</a>
+        <a class="ghost-btn btn-lg" href="./?import_exam=1" rel="nofollow" data-i18n-en="Practice Own Exam PDF →" data-i18n-nb="Øv på egen eksamens-PDF →">Practice Own Exam PDF →</a>
+        <a class="ghost-btn btn-lg" href="./tidligere-eksamener.html" data-i18n-en="Past Exams" data-i18n-nb="Tidligere eksamener">Past Exams</a>
         <a class="ghost-btn btn-lg" href="./courses/acct-2527.html">EXC/BØK 3430 FLOWmulti</a>
       </div>
     </article>
 
     <section class="panel seo-card" style="margin-bottom:16px" id="wf-live-demo">
-      <span class="eyebrow">Interactive Tryout · Zero Login Required</span>
-      <h2>Test BI WISEflow FLOWmulti Formatting Live (EXC / BØK 3430)</h2>
+      <span class="eyebrow" data-i18n-en="Interactive Tryout · Zero Login Required" data-i18n-nb="Interaktiv prøvetest · Ingen innlogging">Interactive Tryout · Zero Login Required</span>
+      <h2 data-i18n-en="Test BI WISEflow FLOWmulti Formatting Live (EXC / BØK 3430)" data-i18n-nb="Test BI WISEflow FLOWmulti-formatering live (EXC / BØK 3430)">Test BI WISEflow FLOWmulti Formatting Live (EXC / BØK 3430)</h2>
       <p>
         <strong>Mini-case:</strong> Nordic Tech AS buys a machine for <strong>NOK 200,000</strong> today (<code>t = 0</code>), generating <strong>NOK 120,000</strong> at <code>t = 1</code> and <strong>NOK 130,000</strong> at <code>t = 2</code> (discount rate <code>r = 10%</code>). Enter all three boxes using official WISEflow numeric rules (dot <code>.</code> decimal, leading <code>-</code> for cash outflows, <code>±2%</code> tolerance):
       </p>
       <div class="wf-demo-grid">
         <div class="wf-demo-field" data-wf-box="cf0">
-          <label for="wf-in-cf0">1. Initial Cash Flow at t = 0 (NOK)</label>
-          <input id="wf-in-cf0" type="text" inputmode="text" placeholder="e.g. -200000" autocomplete="off">
-          <span class="wf-demo-hint" id="wf-msg-cf0">Include sign for cash outflow</span>
+          <label for="wf-in-cf0" data-i18n-en="1. Initial Cash Flow at t = 0 (NOK)" data-i18n-nb="1. Kontantstrøm ved t = 0 (NOK)">1. Initial Cash Flow at t = 0 (NOK)</label>
+          <input id="wf-in-cf0" type="text" inputmode="text" placeholder="e.g. -200000" data-i18n-placeholder-en="e.g. -200000" data-i18n-placeholder-nb="f.eks. -200000" autocomplete="off">
+          <span class="wf-demo-hint" id="wf-msg-cf0" data-i18n-en="Include sign for cash outflow" data-i18n-nb="Ta med fortegn for utbetaling">Include sign for cash outflow</span>
         </div>
         <div class="wf-demo-field" data-wf-box="pv">
-          <label for="wf-in-pv">2. Present Value of Inflows (t = 1 &amp; t = 2)</label>
-          <input id="wf-in-pv" type="text" inputmode="text" placeholder="e.g. 216528.93" autocomplete="off">
-          <span class="wf-demo-hint" id="wf-msg-pv">Use dot (.) decimal, never comma</span>
+          <label for="wf-in-pv" data-i18n-en="2. Present Value of Inflows (t = 1 &amp; t = 2)" data-i18n-nb="2. Nåverdi av innbetalinger (t = 1 og t = 2)">2. Present Value of Inflows (t = 1 &amp; t = 2)</label>
+          <input id="wf-in-pv" type="text" inputmode="text" placeholder="e.g. 216528.93" data-i18n-placeholder-en="e.g. 216528.93" data-i18n-placeholder-nb="f.eks. 216528.93" autocomplete="off">
+          <span class="wf-demo-hint" id="wf-msg-pv" data-i18n-en="Use dot (.) decimal, never comma" data-i18n-nb="Bruk punktum (.) som desimal, aldri komma">Use dot (.) decimal, never comma</span>
         </div>
         <div class="wf-demo-field" data-wf-box="npv">
-          <label for="wf-in-npv">3. Net Present Value — NPV (NOK)</label>
-          <input id="wf-in-npv" type="text" inputmode="text" placeholder="e.g. 16528.93" autocomplete="off">
-          <span class="wf-demo-hint" id="wf-msg-npv">±2% tolerance around exact NPV</span>
+          <label for="wf-in-npv" data-i18n-en="3. Net Present Value — NPV (NOK)" data-i18n-nb="3. Netto nåverdi — NPV (NOK)">3. Net Present Value — NPV (NOK)</label>
+          <input id="wf-in-npv" type="text" inputmode="text" placeholder="e.g. 16528.93" data-i18n-placeholder-en="e.g. 16528.93" data-i18n-placeholder-nb="f.eks. 16528.93" autocomplete="off">
+          <span class="wf-demo-hint" id="wf-msg-npv" data-i18n-en="±2% tolerance around exact NPV" data-i18n-nb="±2 % toleranse rundt eksakt NPV">±2% tolerance around exact NPV</span>
         </div>
       </div>
       <div class="seo-cta-row">
-        <button type="button" class="primary-btn" id="wf-check-btn">Check FLOWmulti Answers</button>
-        <button type="button" class="ghost-btn" id="wf-fill-btn">Show Worked Values</button>
-        <a class="ghost-btn" href="./?view=exams" rel="nofollow">Open All {total_flowmulti} FLOWmulti Worksheets →</a>
+        <button type="button" class="primary-btn" id="wf-check-btn" data-i18n-en="Check FLOWmulti Answers" data-i18n-nb="Sjekk FLOWmulti-svar">Check FLOWmulti Answers</button>
+        <button type="button" class="ghost-btn" id="wf-fill-btn" data-i18n-en="Show Worked Values" data-i18n-nb="Vis fasitverdier">Show Worked Values</button>
+        <a class="ghost-btn" href="./?view=exams" rel="nofollow" data-i18n-en="Open All {total_flowmulti} FLOWmulti Worksheets →" data-i18n-nb="Åpne alle {total_flowmulti} FLOWmulti-oppgaver →">Open All {total_flowmulti} FLOWmulti Worksheets →</a>
       </div>
-      <div class="gpa-result-banner" id="wf-demo-status" aria-live="polite">
+      <div class="gpa-result-banner" id="wf-demo-status" aria-live="polite" data-no-i18n>
         Try typing <code>200000</code> (missing minus) or <code>216528,93</code> (Norwegian comma) to see the exact WISEflow formatting pitfalls Study-OS catches.
       </div>
     </section>
 
     <section class="panel seo-card" style="margin-bottom:16px">
-      <span class="eyebrow">Exam-day checklist · Avoid technical point loss</span>
-      <h2>WISEflow FLOWmulti Formatting Rules</h2>
+      <span class="eyebrow" data-i18n-en="Exam-day checklist · Avoid technical point loss" data-i18n-nb="Sjekkliste til eksamensdagen · Unngå teknisk poengtap">Exam-day checklist · Avoid technical point loss</span>
+      <h2 data-i18n-en="WISEflow FLOWmulti Formatting Rules" data-i18n-nb="WISEflow FLOWmulti-formateringsregler">WISEflow FLOWmulti Formatting Rules</h2>
       <div class="seo-table-wrap">
         <table class="seo-table">
           <thead>
             <tr>
-              <th>Rule</th>
-              <th>Correct Input</th>
-              <th>Common Mistake to Avoid</th>
+              <th data-i18n-en="Rule" data-i18n-nb="Regel">Rule</th>
+              <th data-i18n-en="Correct Input" data-i18n-nb="Riktig format">Correct Input</th>
+              <th data-i18n-en="Common Mistake to Avoid" data-i18n-nb="Vanlig feil å unngå">Common Mistake to Avoid</th>
             </tr>
           </thead>
           <tbody>
@@ -2053,16 +2244,16 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     </section>
 
     <section class="panel seo-card" style="margin-bottom:16px">
-      <span class="eyebrow">Course-by-course simulation</span>
-      <h2>BI Oslo Digital Exam Formats on Study-OS</h2>
+      <span class="eyebrow" data-i18n-en="Course-by-course simulation" data-i18n-nb="Simulering emne for emne">Course-by-course simulation</span>
+      <h2 data-i18n-en="BI Oslo Digital Exam Formats on Study-OS" data-i18n-nb="Digitale BI Oslo-eksamensformer på Study-OS">BI Oslo Digital Exam Formats on Study-OS</h2>
       <div class="seo-table-wrap">
         <table class="seo-table">
           <thead>
             <tr>
-              <th>Course Code</th>
-              <th>Subject</th>
-              <th>Exam Format</th>
-              <th>Bank Size</th>
+              <th data-i18n-en="Course Code" data-i18n-nb="Emnekode">Course Code</th>
+              <th data-i18n-en="Subject" data-i18n-nb="Emne">Subject</th>
+              <th data-i18n-en="Exam Format" data-i18n-nb="Eksamensform">Exam Format</th>
+              <th data-i18n-en="Bank Size" data-i18n-nb="Oppgavebank">Bank Size</th>
             </tr>
           </thead>
           <tbody>
@@ -2072,37 +2263,37 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     </section>
 
     <section class="panel seo-card" style="margin-bottom:16px">
-      <span class="eyebrow">Built for BI WISEflow rules</span>
-      <h2>What Study-OS trains before exam day</h2>
+      <span class="eyebrow" data-i18n-en="Built for BI WISEflow rules" data-i18n-nb="Bygget for BI sine WISEflow-regler">Built for BI WISEflow rules</span>
+      <h2 data-i18n-en="What Study-OS trains before exam day" data-i18n-nb="Hva du trener på i Study-OS før eksamensdagen">What Study-OS trains before exam day</h2>
       <ul class="seo-topics">
-        <li><strong>Multi-box FLOWmulti grading (EXC / BØK 3430):</strong> Trains dot-decimal input (<code>.</code> never comma), leading minus signs for outflows, and ±2% tolerance checks across multi-section accounting and finance exercises.</li>
-        <li><strong>Timed 180-minute exam clock:</strong> Full paper countdown paired with per-question pace telemetry so you never run out of time on Part 3 analytical cases.</li>
-        <li><strong>No-hint blind exam mode:</strong> Hides solutions and hints until you click <em>Submit Paper</em>, then produces a full error breakdown by topic and cognitive tier.</li>
-        <li><strong>Live Oslo exam countdowns:</strong> Track exact days, hours, minutes, and seconds remaining to every upcoming BI Oslo exam date.</li>
+        <li data-i18n-en="Multi-box FLOWmulti grading (EXC / BØK 3430): Trains dot-decimal input (. never comma), leading minus signs for outflows, and ±2% tolerance checks across multi-section accounting and finance exercises." data-i18n-nb="Flerfelt FLOWmulti-retting (EXC / BØK 3430): Trener desimalpunktum (. aldri komma), minustegn for utbetalinger og ±2 % toleransesjekk i regnskap og finans."><strong>Multi-box FLOWmulti grading (EXC / BØK 3430):</strong> Trains dot-decimal input (<code>.</code> never comma), leading minus signs for outflows, and ±2% tolerance checks across multi-section accounting and finance exercises.</li>
+        <li data-i18n-en="Timed 180-minute exam clock: Full paper countdown paired with per-question pace telemetry so you never run out of time on Part 3 analytical cases." data-i18n-nb="Tidsstyrt 180-minutters eksamensklokke: Full nedtelling koblet til fartsindikator per oppgave slik at du ikke går tom for tid på del 3."><strong>Timed 180-minute exam clock:</strong> Full paper countdown paired with per-question pace telemetry so you never run out of time on Part 3 analytical cases.</li>
+        <li data-i18n-en="No-hint blind exam mode: Hides solutions and hints until you click Submit Paper, then produces a full error breakdown by topic and cognitive tier." data-i18n-nb="Blind eksamensmodus uten hint: Skjuler fasit og hint til du leverer besvarelsen, og gir deretter full feilanalyse per tema."><strong>No-hint blind exam mode:</strong> Hides solutions and hints until you click <em>Submit Paper</em>, then produces a full error breakdown by topic and cognitive tier.</li>
+        <li data-i18n-en="Live Oslo exam countdowns: Track exact days, hours, minutes, and seconds remaining to every upcoming BI Oslo exam date." data-i18n-nb="Nedtelling i Oslo-tid: Se nøyaktig dager, timer, minutter og sekunder til hver kommende BI Oslo-eksamen."><strong>Live Oslo exam countdowns:</strong> Track exact days, hours, minutes, and seconds remaining to every upcoming BI Oslo exam date.</li>
       </ul>
     </section>
 
     <section style="margin-bottom:16px">
-      <h2 style="margin:0 0 6px">WISEflow Exam Prep FAQ</h2>
+      <h2 style="margin:0 0 6px" data-i18n-en="WISEflow Exam Prep FAQ" data-i18n-nb="Ofte stilte spørsmål om WISEflow-øving">WISEflow Exam Prep FAQ</h2>
       <div class="seo-faq">
 {wf_faq_html}      </div>
     </section>
     </main>
 
     <footer class="seo-foot">
-      <span>Study-OS · Independent student project in Oslo, Norway.</span>
+      <span data-i18n-en="Study-OS · Independent student project in Oslo, Norway." data-i18n-nb="Study-OS · Uavhengig studentprosjekt i Oslo, Norge.">Study-OS · Independent student project in Oslo, Norway.</span>
       <nav aria-label="Footer links">
         <a href="./">App</a>
         <a href="./bi-oslo.html">BI Oslo</a>
-        <a href="./welcome.html">Tour</a>
-        <a href="./universities.html">Universities</a>
+        <a href="./welcome.html" data-i18n-en="Tour" data-i18n-nb="Omvisning">Tour</a>
+        <a href="./universities.html" data-i18n-en="Universities" data-i18n-nb="Universiteter">Universities</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
-        <a href="./gpa-calculator.html">GPA Calculator</a>
+        <a href="./gpa-calculator.html" data-i18n-en="GPA Calculator" data-i18n-nb="Karaktersnitt">GPA Calculator</a>
         <a href="./bi-canvas-timeedit-sync.html">Canvas Sync</a>
-        <a href="./notes.html">Notes</a>
-        <a href="./compare.html">Compare</a>
-        <a href="./privacy.html">Privacy</a>
-        <a href="./terms.html">Terms</a>
+        <a href="./notes.html" data-i18n-en="Notes" data-i18n-nb="Notater">Notes</a>
+        <a href="./compare.html" data-i18n-en="Compare" data-i18n-nb="Sammenlign">Compare</a>
+        <a href="./privacy.html" data-i18n-en="Privacy" data-i18n-nb="Personvern">Privacy</a>
+        <a href="./terms.html" data-i18n-en="Terms" data-i18n-nb="Vilkår">Terms</a>
       </nav>
     </footer>
   </div>
@@ -2255,12 +2446,31 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
             },
         ],
     }
+    sync_faqs_nb = [
+        (
+            f"Hvilke universiteter fungerer med Study-OS Sync v{ext_version}?",
+            "Study-OS Sync fungerer rett ut av boksen med BI Oslo (canvas.bi.no), UiA (uia.instructure.com & tp.educloud.no/uia), NTNU, UiO (canvas.uio.no & tp.uio.no), NHH, UiB (mitt.uib.no), OsloMet, UiS, UiT, USN, NMBU, HVL, Kristiania og alle universiteter i verden som bruker Instructure Canvas (*.instructure.com).",
+        ),
+        (
+            "Trenger Study-OS Sync skolepassordet mitt eller Feide-innlogging?",
+            "Aldri. Utvidelsen kjører lokalt i din allerede innloggede Canvas-, TimeEdit-, TP- eller Ed-fane med vanlige same-origin kall og sender bare emnekoder, modultitler og private frister til din egen Study-OS-konto.",
+        ),
+        (
+            "Støtter den både TimeEdit og norsk TP (tp.educloud.no)?",
+            "Ja. Study-OS Sync gjenkjenner automatisk både cloud.timeedit.net (BI, NHH m.fl.) og tp.educloud.no / tp.uio.no (UiA, NTNU, UiO, UiB, OsloMet) og legger forelesningene rett inn i studieplanen din.",
+        ),
+    ]
+    sync_desc_nb = (
+        "Synkroniser aktive emner og frister fra Canvas (BI Oslo, UiA, NHH, UiO, NTNU, OsloMet, UiB, UiS, UiT, USN, NMBU, HVL og Kristiania), "
+        "timeplanen din fra TimeEdit / TP og tråder fra Ed Discussion automatisk eller med 1 klikk — helt uten skolepassord."
+    )
     sync_faq_html = "".join(
-        f"        <details><summary>{escape(q)}</summary><p>{escape(a)}</p></details>\n"
-        for q, a in sync_faqs
+        f'        <details><summary data-i18n-en="{escape(q, quote=True)}" data-i18n-nb="{escape(sync_faqs_nb[idx_f][0], quote=True)}">{escape(q)}</summary>'
+        f'<p data-i18n-en="{escape(a, quote=True)}" data-i18n-nb="{escape(sync_faqs_nb[idx_f][1], quote=True)}">{escape(a)}</p></details>\n'
+        for idx_f, (q, a) in enumerate(sync_faqs)
     )
     sync_html = f"""<!doctype html>
-<html lang="en">
+<html lang="en" data-i18n-source="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -2290,42 +2500,43 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
   <title>{escape(sync_title)}</title>
 {SEO_ICON_LINKS}
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
+  <script src="{escape(i18n_js_root, quote=True)}" defer></script>
   <script type="application/ld+json">{json.dumps(sync_json_ld, ensure_ascii=False)}</script>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <a class="skip-link" href="#main-content" data-i18n-en="Skip to main content" data-i18n-nb="Hopp til hovedinnhold">Skip to main content</a>
   <div class="seo-shell">
     <header>
       <nav class="seo-nav" aria-label="Breadcrumb">
         <div class="seo-cta-row">
-          <a href="./" class="ghost-btn">← Open Study-OS</a>
-          <a href="./universities.html" class="ghost-btn">Universities</a>
-          <a href="./bi-oslo.html" class="ghost-btn">BI Oslo Guide</a>
+          <a href="./" class="ghost-btn" data-i18n-en="← Open Study-OS" data-i18n-nb="← Åpne Study-OS">← Open Study-OS</a>
+          <a href="./universities.html" class="ghost-btn" data-i18n-en="Universities" data-i18n-nb="Universiteter">Universities</a>
+          <a href="./bi-oslo.html" class="ghost-btn" data-i18n-en="BI Oslo Guide" data-i18n-nb="BI Oslo-guide">BI Oslo Guide</a>
         </div>
-        <span class="badge">Chrome Extension · v{escape(ext_version)} · Multi-School Auto-Sync + MV3</span>
+        <div class="seo-nav-right">
+          <span class="badge">Chrome Extension · v{escape(ext_version)} · Multi-School Auto-Sync + MV3</span>
+          {lang_pill_html("en")}
+        </div>
       </nav>
     </header>
 
     <main id="main-content" tabindex="-1">
       <article class="panel seo-hero">
         <span class="eyebrow">Canvas LMS (BI · UiA · NHH · UiO · NTNU · UiB) · TimeEdit / TP · Ed</span>
-        <h1>1-Click &amp; Auto Canvas, TimeEdit/TP &amp; Ed Sync</h1>
-        <p class="seo-lead">{escape(sync_desc)}</p>
-        <p class="seo-lead seo-lead-sub" lang="nb">
-          Synkroniser aktive emner og frister fra <strong>Canvas</strong> (BI Oslo, UiA, NHH, UiO, NTNU, OsloMet, UiB, UiS, UiT, USN, NMBU, HVL og Kristiania), timeplanen din fra <strong>TimeEdit / TP</strong> og tråder fra <strong>Ed Discussion</strong> automatisk eller med 1 klikk — helt uten skolepassord.
-        </p>
+        <h1 data-i18n-en="1-Click &amp; Auto Canvas, TimeEdit/TP &amp; Ed Sync" data-i18n-nb="1-klikks og automatisk Canvas-, TimeEdit/TP- og Ed-synk">1-Click &amp; Auto Canvas, TimeEdit/TP &amp; Ed Sync</h1>
+        <p class="seo-lead" data-i18n-en="{escape(sync_desc, quote=True)}" data-i18n-nb="{escape(sync_desc_nb, quote=True)}">{escape(sync_desc)}</p>
         <div class="seo-cta-row">
-          <a class="primary-btn btn-lg" href="./">Open Study-OS → Sync Canvas</a>
-          <a class="ghost-btn btn-lg" href="{CHROME_WEB_STORE_URL}" target="_blank" rel="noopener">Add Chrome extension</a>
-          <a class="ghost-btn btn-lg" href="./?view=schedule" rel="nofollow">Schedule Studio</a>
+          <a class="primary-btn btn-lg" href="./" data-i18n-en="Open Study-OS → Sync Canvas" data-i18n-nb="Åpne Study-OS → Synk Canvas">Open Study-OS → Sync Canvas</a>
+          <a class="ghost-btn btn-lg" href="{CHROME_WEB_STORE_URL}" target="_blank" rel="noopener" data-i18n-en="Add Chrome extension" data-i18n-nb="Legg til Chrome-utvidelse">Add Chrome extension</a>
+          <a class="ghost-btn btn-lg" href="./?view=schedule" rel="nofollow" data-i18n-en="Schedule Studio" data-i18n-nb="Timeplanstudio">Schedule Studio</a>
         </div>
       </article>
 
       <section class="bi-demo-card" style="margin-bottom:16px">
         <div class="row-between" style="margin-bottom:8px;gap:8px">
           <div style="display:flex;align-items:center;gap:7px">
-            <span class="badge live">10s Walkthrough</span>
-            <strong style="font-size:13.5px">Watch how 1-Click &amp; Auto-Sync works</strong>
+            <span class="badge live" data-i18n-en="10s Walkthrough" data-i18n-nb="10s gjennomgang">10s Walkthrough</span>
+            <strong style="font-size:13.5px" data-i18n-en="Watch how 1-Click &amp; Auto-Sync works" data-i18n-nb="Se hvordan 1-klikks og automatisk synk fungerer">Watch how 1-Click &amp; Auto-Sync works</strong>
           </div>
         </div>
         <div class="bi-demo-viewport" role="region" aria-label="Animated walkthrough of 1-click and auto Canvas, TimeEdit and Ed sync">
@@ -2382,46 +2593,46 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
       </section>
 
       <section class="panel seo-card" style="margin-bottom:16px">
-        <span class="eyebrow">How it works in 30 seconds</span>
-        <h2>Zero OAuth, zero passwords, zero cookie copying</h2>
+        <span class="eyebrow" data-i18n-en="How it works in 30 seconds" data-i18n-nb="Slik fungerer det på 30 sekunder">How it works in 30 seconds</span>
+        <h2 data-i18n-en="Zero OAuth, zero passwords, zero cookie copying" data-i18n-nb="Ingen OAuth, ingen passord, ingen kopiering av cookies">Zero OAuth, zero passwords, zero cookie copying</h2>
         <ul class="seo-topics">
-          <li><strong>1. Connect your account.</strong> Sign in at <code>studyos.no</code> and open <strong>Sync Canvas</strong>. Choose <strong>Connect extension</strong> or <strong>Use a pairing code</strong> for older versions.</li>
-          <li><strong>2. Keep your school tabs open:</strong> Leave your signed-in Canvas tab (<code>canvas.bi.no</code>, <code>uia.instructure.com</code>, <code>mitt.uib.no</code>, <code>*.instructure.com</code>), <code>cloud.timeedit.net</code> / <code>tp.educloud.no</code>, or <code>edstem.org</code> open in Chrome, Brave, Edge, or Vivaldi.</li>
-          <li><strong>3. Click Sync once:</strong> Pulls active courses, module outlines, assignment due dates, and TimeEdit/TP class lectures into your private Study-OS schedule and course list.</li>
-          <li><strong>4. Attach your own PDFs:</strong> Drop personal curriculum PDFs, lecture slides, or full textbooks (up to 260 MB locally) for instant inline split-screen PDF viewing with built-in search.</li>
+          <li data-i18n-en="1. Connect your account. Sign in at studyos.no and open Sync Canvas. Choose Connect extension or Use a pairing code for older versions." data-i18n-nb="1. Koble til kontoen din. Logg inn på studyos.no og åpne Synk Canvas. Velg Koble til utvidelse eller bruk paringskode for eldre versjoner."><strong>1. Connect your account.</strong> Sign in at <code>studyos.no</code> and open <strong>Sync Canvas</strong>. Choose <strong>Connect extension</strong> or <strong>Use a pairing code</strong> for older versions.</li>
+          <li data-i18n-en="2. Keep your school tabs open: Leave your signed-in Canvas tab (canvas.bi.no, uia.instructure.com, mitt.uib.no, *.instructure.com), cloud.timeedit.net / tp.educloud.no, or edstem.org open in Chrome, Brave, Edge, or Vivaldi." data-i18n-nb="2. Hold skolefanene åpne: La din innloggede Canvas-fane (canvas.bi.no, uia.instructure.com, mitt.uib.no, *.instructure.com), cloud.timeedit.net / tp.educloud.no eller edstem.org stå åpen i Chrome, Brave, Edge eller Vivaldi."><strong>2. Keep your school tabs open:</strong> Leave your signed-in Canvas tab (<code>canvas.bi.no</code>, <code>uia.instructure.com</code>, <code>mitt.uib.no</code>, <code>*.instructure.com</code>), <code>cloud.timeedit.net</code> / <code>tp.educloud.no</code>, or <code>edstem.org</code> open in Chrome, Brave, Edge, or Vivaldi.</li>
+          <li data-i18n-en="3. Click Sync once: Pulls active courses, module outlines, assignment due dates, and TimeEdit/TP class lectures into your private Study-OS schedule and course list." data-i18n-nb="3. Klikk Sync én gang: Henter aktive emner, moduloversikter, innleveringsfrister og TimeEdit/TP-forelesninger rett inn i din private Study-OS-timeplan."><strong>3. Click Sync once:</strong> Pulls active courses, module outlines, assignment due dates, and TimeEdit/TP class lectures into your private Study-OS schedule and course list.</li>
+          <li data-i18n-en="4. Attach your own PDFs: Drop personal curriculum PDFs, lecture slides, or full textbooks (up to 260 MB locally) for instant inline split-screen PDF viewing with built-in search." data-i18n-nb="4. Legg til egne PDF-er: Slipp egne forelesningsslides eller hele pensumbøker (opptil 260 MB lokalt) for lynrask side-ved-side PDF-lesing med innebygd søk."><strong>4. Attach your own PDFs:</strong> Drop personal curriculum PDFs, lecture slides, or full textbooks (up to 260 MB locally) for instant inline split-screen PDF viewing with built-in search.</li>
         </ul>
         <div class="seo-cta-row" style="margin-top:12px">
-          <a class="ghost-btn" href="./universities.html">All Universities</a>
-          <a class="ghost-btn" href="./uni/uia.html">UiA Guide</a>
-          <a class="ghost-btn" href="./uni/ntnu.html">NTNU Guide</a>
-          <a class="ghost-btn" href="./uni/uio.html">UiO Guide</a>
-          <a class="ghost-btn" href="./uni/nhh.html">NHH Guide</a>
-          <a class="ghost-btn" href="./uni/uib.html">UiB Guide</a>
-          <a class="ghost-btn" href="./uni/oslomet.html">OsloMet Guide</a>
-          <a class="ghost-btn" href="./uni/canvas-lms.html">Any Canvas School</a>
+          <a class="ghost-btn" href="./universities.html" data-i18n-en="All Universities" data-i18n-nb="Alle universiteter">All Universities</a>
+          <a class="ghost-btn" href="./uni/uia.html" data-i18n-en="UiA Guide" data-i18n-nb="UiA-guide">UiA Guide</a>
+          <a class="ghost-btn" href="./uni/ntnu.html" data-i18n-en="NTNU Guide" data-i18n-nb="NTNU-guide">NTNU Guide</a>
+          <a class="ghost-btn" href="./uni/uio.html" data-i18n-en="UiO Guide" data-i18n-nb="UiO-guide">UiO Guide</a>
+          <a class="ghost-btn" href="./uni/nhh.html" data-i18n-en="NHH Guide" data-i18n-nb="NHH-guide">NHH Guide</a>
+          <a class="ghost-btn" href="./uni/uib.html" data-i18n-en="UiB Guide" data-i18n-nb="UiB-guide">UiB Guide</a>
+          <a class="ghost-btn" href="./uni/oslomet.html" data-i18n-en="OsloMet Guide" data-i18n-nb="OsloMet-guide">OsloMet Guide</a>
+          <a class="ghost-btn" href="./uni/canvas-lms.html" data-i18n-en="Any Canvas School" data-i18n-nb="Alle Canvas-skoler">Any Canvas School</a>
         </div>
       </section>
 
       <section style="margin-bottom:16px">
-        <h2 style="margin:0 0 6px">Sync FAQ / Ofte stilte spørsmål</h2>
+        <h2 style="margin:0 0 6px" data-i18n-en="Sync FAQ" data-i18n-nb="Ofte stilte spørsmål om synk">Sync FAQ</h2>
         <div class="seo-faq">
 {sync_faq_html}        </div>
       </section>
     </main>
 
     <footer class="seo-foot">
-      <span>Study-OS · Independent open-source student project in Norway.</span>
+      <span data-i18n-en="Study-OS · Independent open-source student project in Norway." data-i18n-nb="Study-OS · Uavhengig åpen kildekode-prosjekt i Norge.">Study-OS · Independent open-source student project in Norway.</span>
       <nav aria-label="Footer links">
         <a href="./">App</a>
-        <a href="./universities.html">Universities</a>
-        <a href="./gpa-calculator.html">GPA Calculator</a>
-        <a href="./compare.html">Compare</a>
+        <a href="./universities.html" data-i18n-en="Universities" data-i18n-nb="Universiteter">Universities</a>
+        <a href="./gpa-calculator.html" data-i18n-en="GPA Calculator" data-i18n-nb="Karaktersnitt">GPA Calculator</a>
+        <a href="./compare.html" data-i18n-en="Compare" data-i18n-nb="Sammenlign">Compare</a>
         <a href="./bi-oslo.html">BI Oslo</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
-        <a href="./notes.html">Notes</a>
-        <a href="./privacy.html">Privacy</a>
-        <a href="./terms.html">Terms</a>
+        <a href="./notes.html" data-i18n-en="Notes" data-i18n-nb="Notater">Notes</a>
+        <a href="./privacy.html" data-i18n-en="Privacy" data-i18n-nb="Personvern">Privacy</a>
+        <a href="./terms.html" data-i18n-en="Terms" data-i18n-nb="Vilkår">Terms</a>
       </nav>
     </footer>
   </div>
@@ -2475,7 +2686,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         comp_meta = f' · Includes: {", ".join(comp_labels)}' if comp_labels else ""
         note_qs = quote(rfile, safe="")
         course_btn = (
-            f'<a class="ghost-btn" href="./courses/{escape(r_cid, quote=True)}.html">Course guide</a>'
+            f'<a class="ghost-btn" href="./courses/{escape(r_cid, quote=True)}.html" data-i18n-en="Course guide" data-i18n-nb="Emneguide">Course guide</a>'
             if r_cid else ""
         )
         ref_itemlist_elements.append({
@@ -2493,7 +2704,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         </div>
         <div class="seo-cta-row">
           {course_btn}
-          <a class="primary-btn" href="./?view=references&amp;note={note_qs}" rel="nofollow">Open notes →</a>
+          <a class="primary-btn" href="./?view=references&amp;note={note_qs}" rel="nofollow" data-i18n-en="Open notes →" data-i18n-nb="Åpne notater →">Open notes →</a>
         </div>
       </div>
       {toc_html}
@@ -2528,8 +2739,12 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
             },
         ],
     }
+    notes_desc_nb = (
+        f"Utforsk {len(references)} gratis KaTeX-formelark og kursnotater for BI Oslo i EXC 3420, EXC 3430, "
+        f"EXC 3460, EBA 3400 Python og EBA 1181 Matematikk på Study-OS."
+    )
     notes_html = f"""<!doctype html>
-<html lang="en">
+<html lang="en" data-i18n-source="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -2559,49 +2774,53 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
   <title>{escape(notes_title)}</title>
 {SEO_ICON_LINKS}
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
+  <script src="{escape(i18n_js_root, quote=True)}" defer></script>
   <script type="application/ld+json">{json.dumps(notes_json_ld, ensure_ascii=False)}</script>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <a class="skip-link" href="#main-content" data-i18n-en="Skip to main content" data-i18n-nb="Hopp til hovedinnhold">Skip to main content</a>
   <div class="seo-shell">
     <header>
       <nav class="seo-nav" aria-label="Breadcrumb">
         <div class="seo-cta-row">
-          <a href="./" class="ghost-btn">← Open Study-OS</a>
-          <a href="./bi-oslo.html" class="ghost-btn">BI Oslo Guide</a>
+          <a href="./" class="ghost-btn" data-i18n-en="← Open Study-OS" data-i18n-nb="← Åpne Study-OS">← Open Study-OS</a>
+          <a href="./bi-oslo.html" class="ghost-btn" data-i18n-en="BI Oslo Guide" data-i18n-nb="BI Oslo-guide">BI Oslo Guide</a>
           <a href="./wiseflow-practice.html" class="ghost-btn">WISEflow</a>
         </div>
-        <span class="badge">{len(references)} Reference Sheets · KaTeX &amp; Diagrams</span>
+        <div class="seo-nav-right">
+          <span class="badge" data-i18n-en="{len(references)} Reference Sheets · KaTeX &amp; Diagrams" data-i18n-nb="{len(references)} formelark · KaTeX og figurer">{len(references)} Reference Sheets · KaTeX &amp; Diagrams</span>
+          {lang_pill_html("en")}
+        </div>
       </nav>
     </header>
 
     <main id="main-content" tabindex="-1">
       <article class="panel seo-hero">
-        <span class="eyebrow">Multi-Semester Reference Hub · Oslo</span>
-        <h1>BI Oslo Course Notes &amp; Formula Sheets</h1>
-        <p class="seo-lead">{escape(notes_desc)}</p>
+        <span class="eyebrow" data-i18n-en="Multi-Semester Reference Hub · Oslo" data-i18n-nb="Notat- og formelbibliotek · Oslo">Multi-Semester Reference Hub · Oslo</span>
+        <h1 data-i18n-en="BI Oslo Course Notes &amp; Formula Sheets" data-i18n-nb="BI Oslo kursnotater og formelark">BI Oslo Course Notes &amp; Formula Sheets</h1>
+        <p class="seo-lead" data-i18n-en="{escape(notes_desc, quote=True)}" data-i18n-nb="{escape(notes_desc_nb, quote=True)}">{escape(notes_desc)}</p>
         <div class="seo-cta-row">
-          <a class="primary-btn btn-lg" href="./?view=references" rel="nofollow">Open Interactive Notes Reader →</a>
-          <a class="ghost-btn btn-lg" href="./bi-oslo.html">Browse Courses</a>
-          <a class="ghost-btn btn-lg" href="./gpa-calculator.html">GPA Calculator</a>
+          <a class="primary-btn btn-lg" href="./?view=references" rel="nofollow" data-i18n-en="Open Interactive Notes Reader →" data-i18n-nb="Åpne interaktiv notatleser →">Open Interactive Notes Reader →</a>
+          <a class="ghost-btn btn-lg" href="./bi-oslo.html" data-i18n-en="Browse Courses" data-i18n-nb="Bla i emner">Browse Courses</a>
+          <a class="ghost-btn btn-lg" href="./gpa-calculator.html" data-i18n-en="GPA Calculator" data-i18n-nb="Karaktersnitt">GPA Calculator</a>
         </div>
       </article>
 
 {"".join(ref_cards_parts)}    </main>
     <footer class="seo-foot">
-      <span>Study-OS · Independent student project in Oslo, Norway.</span>
+      <span data-i18n-en="Study-OS · Independent student project in Oslo, Norway." data-i18n-nb="Study-OS · Uavhengig studentprosjekt i Oslo, Norge.">Study-OS · Independent student project in Oslo, Norway.</span>
       <nav aria-label="Footer links">
         <a href="./">App</a>
         <a href="./bi-oslo.html">BI Oslo</a>
-        <a href="./welcome.html">Tour</a>
-        <a href="./universities.html">Universities</a>
+        <a href="./welcome.html" data-i18n-en="Tour" data-i18n-nb="Omvisning">Tour</a>
+        <a href="./universities.html" data-i18n-en="Universities" data-i18n-nb="Universiteter">Universities</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
-        <a href="./gpa-calculator.html">GPA Calculator</a>
+        <a href="./gpa-calculator.html" data-i18n-en="GPA Calculator" data-i18n-nb="Karaktersnitt">GPA Calculator</a>
         <a href="./bi-canvas-timeedit-sync.html">Canvas Sync</a>
-        <a href="./compare.html">Compare</a>
-        <a href="./privacy.html">Privacy</a>
-        <a href="./terms.html">Terms</a>
+        <a href="./compare.html" data-i18n-en="Compare" data-i18n-nb="Sammenlign">Compare</a>
+        <a href="./privacy.html" data-i18n-en="Privacy" data-i18n-nb="Personvern">Privacy</a>
+        <a href="./terms.html" data-i18n-en="Terms" data-i18n-nb="Vilkår">Terms</a>
       </nav>
     </footer>
   </div>
@@ -2623,6 +2842,8 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         ext_version=ext_version,
         seo_css_root=seo_css_root,
         seo_css_sub=seo_css_sub,
+        i18n_js_root=i18n_js_root,
+        i18n_js_sub=i18n_js_sub,
         today_iso=today_iso,
     )
     sitemap_urls.extend(growth_entries)

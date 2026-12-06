@@ -36,7 +36,50 @@ EMNEBASE_FAQS: list[tuple[str, str]] = [
     ),
 ]
 
+EMNEBASE_FAQS_EN: list[tuple[str, str]] = [
+    (
+        "Where do the grade statistics and fail rates come from?",
+        "All grade distributions (A–F, pass/fail, average grade, and fail rate) are sourced directly from HK-dir's open national higher education database (DBH, Table 308 and Table 208) under the Norwegian Licence for Open Government Data (NLOD).",
+    ),
+    (
+        "Which universities and colleges are included in Study-OS Emnebase?",
+        "Study-OS Emnebase covers the 1,600 most popular courses across BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet, and UiT (with 5-year trends from 2021–2025), linked directly to free practice questions and Canvas Sync.",
+    ),
+    (
+        "How does anonymous exam grade comparison work?",
+        "When exam results are released, you can submit your grade anonymously to see your exact percentile against official HK-dir DBH statistics and unlock this year's live cohort distribution (months before DBH updates). Submissions are stored only with a keyed one-way hash (HMAC-SHA-256) with no name, email, or IP, and cohort distributions unlock only once at least 5 students have reported (k-anonymity).",
+    ),
+    (
+        "How do I find the cheapest textbook (or a free library edition)?",
+        "Click “Reading List” on any course to check free loans/e-books at your university library via Oria.no, free digital editions at the National Library of Norway (NB.no API), secondhand books on Bookis and Finn.no, and new prices at Norli, ARK, Akademika, and Adlibris.",
+    ),
+    (
+        "Can I practice exam questions for the courses listed here?",
+        "Yes. Courses marked “Study-OS Practice Bank” (such as EXC 3430 / BØK 3430, EXC 3420 / SØK 3420, EBA 1180/1181, EXC 3460, and EBA 3400) open directly into interactive problems and timed WISEflow mock exams. For any other course, you can connect Canvas in one click to build your own study set and formula sheet in seconds.",
+    ),
+]
+
 _GRADE_BAR_COLORS = ("#10b981", "#14b8a6", "#3b82f6", "#f59e0b", "#f97316", "#ef4444")
+
+
+def _bi_attrs(nb: str, en: str) -> str:
+    """Return paired declarative `data-i18n-nb` + `data-i18n-en` attributes for bidirectional `i18n.js`."""
+    return f'data-i18n-nb="{escape(nb, quote=True)}" data-i18n-en="{escape(en, quote=True)}"'
+
+
+def _bi_attr(attr: str, nb: str, en: str) -> str:
+    """Return paired declarative `data-i18n-<attr>-nb` + `data-i18n-<attr>-en` attributes."""
+    return f'data-i18n-{attr}-nb="{escape(nb, quote=True)}" data-i18n-{attr}-en="{escape(en, quote=True)}"'
+
+
+def _lang_pill_nb_html() -> str:
+    """Render the shared hairline `EN | NO` toggle with NO active by default on Norwegian SSR pages."""
+    return (
+        '<div class="seo-lang-pill" data-no-i18n role="group" aria-label="Language">'
+        '<button type="button" data-set-lang="en" aria-pressed="false">EN</button>'
+        '<button type="button" data-set-lang="nb" class="is-active" aria-pressed="true">NO</button>'
+        '</div>'
+    )
 
 
 def _asset_version_hash(path: Path) -> str:
@@ -108,27 +151,38 @@ def render_course_dbh_card_html(course_id: str, emnebase: dict[str, Any] | None)
                 f'<strong style="font-size:11px">{labels[idx]}</strong>'
                 f'</div>'
             )
-        bars_html = f'<div style="display:flex;align-items:flex-end;gap:6px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--ink) 3%,transparent)" aria-label="Offisiell karakterfordeling A til F">{"".join(cols)}</div>'
+        bars_html = (
+            f'<div style="display:flex;align-items:flex-end;gap:6px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--ink) 3%,transparent)" '
+            f'aria-label="Official grade distribution A to F" {_bi_attr("aria-label", "Offisiell karakterfordeling A til F", "Official grade distribution A to F")}>{"".join(cols)}</div>'
+        )
 
     also_note = ""
     if len(matched) > 1:
         alt = matched[1]
-        also_note = f' · Norsk parallell {escape(str(alt["code"]))}: snitt <strong>{escape(str(alt["grade"]))}</strong>, stryk <strong>{float(alt["failPct"]):.1f}%</strong>'
+        alt_code = str(alt["code"])
+        also_note = (
+            f' · <span {_bi_attrs(f"Norsk parallell {alt_code}: snitt", f"Norwegian parallel {alt_code}: avg")}>Norwegian parallel {escape(alt_code)}: avg</span> '
+            f'<strong>{escape(str(alt["grade"]))}</strong>, '
+            f'<span {_bi_attrs("stryk", "fail")}>fail</span> '
+            f'<strong>{float(alt["failPct"]):.1f}%</strong>'
+        )
 
     years = "–".join(str(y) for y in (emnebase.get("years") or ["2023", "2025"])[:: max(1, len(emnebase.get("years") or ["2023", "2025"]) - 1)])
     fail_pct = float(c.get("failPct") or 0)
     fail_style = "color:var(--bad, var(--ink));font-weight:700" if fail_pct >= 15 else "color:inherit;font-weight:700"
+    avg_paren = f' ({float(c["avg"]):.2f} / 5.0)' if c.get("avg") is not None else ''
+    code_str = str(c["code"])
     return f"""    <section class="panel seo-card" style="margin-bottom:16px">
-        <span class="eyebrow">Official Grade Statistics · HK-dir DBH ({escape(years)})</span>
+        <span class="eyebrow" {_bi_attrs(f"Offisiell karakterstatistikk · HK-dir DBH ({years})", f"Official Grade Statistics · HK-dir DBH ({years})")}>Official Grade Statistics · HK-dir DBH ({escape(years)})</span>
         <div class="dbh-inline-card" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;margin-top:4px">
           <div style="flex:1 1 280px">
-            <h2 style="margin:0 0 6px">{escape(str(c["code"]))} Grade Distribution &amp; Fail Rate</h2>
+            <h2 style="margin:0 0 6px" {_bi_attrs(f"{code_str} Karakterfordeling og strykprosent", f"{code_str} Grade Distribution & Fail Rate")}>{escape(code_str)} Grade Distribution &amp; Fail Rate</h2>
             <p class="muted" style="margin:0 0 8px;font-size:14px">
-              Across <strong>{int(c.get("total") or 0):,}</strong> graded candidates ({escape(years)}), average grade is <strong>{escape(str(c.get("grade")))}</strong>{f' ({float(c["avg"]):.2f} / 5.0)' if c.get("avg") is not None else ''} with a <strong style="{fail_style}">{fail_pct:.1f}% fail rate (stryk)</strong>{also_note}.
+              <span {_bi_attrs("Blant", "Across")}>Across</span> <strong>{int(c.get("total") or 0):,}</strong> <span {_bi_attrs(f"vurderte kandidater ({years}) er snittkarakteren", f"graded candidates ({years}), average grade is")}>graded candidates ({escape(years)}), average grade is</span> <strong>{escape(str(c.get("grade")))}</strong>{avg_paren} <span {_bi_attrs("med", "with a")}>with a</span> <strong style="{fail_style}">{fail_pct:.1f}% <span {_bi_attrs("strykprosent", "fail rate")}>fail rate</span></strong>{also_note}.
             </p>
             <div class="seo-cta-row" style="margin:0">
-              <a class="ghost-btn" href="../emnebase.html?q={escape(str(c['code']), quote=True)}&amp;report=1">Log exam grade (anon) &amp; 5-yr trend →</a>
-              <a class="ghost-btn" href="../emnebase.html?q={escape(str(c['code']), quote=True)}">Pensum &amp; Emnebase →</a>
+              <a class="ghost-btn" href="../emnebase.html?q={escape(code_str, quote=True)}&amp;report=1" {_bi_attrs("Logg eksamenskarakter (anonymt) & 5-års trend →", "Log exam grade (anon) & 5-yr trend →")}>Log exam grade (anon) &amp; 5-yr trend →</a>
+              <a class="ghost-btn" href="../emnebase.html?q={escape(code_str, quote=True)}" {_bi_attrs("Pensum & Emnebase →", "Reading List & Course Directory →")}>Reading List &amp; Course Directory →</a>
             </div>
           </div>
           {bars_html}
@@ -152,6 +206,7 @@ def generate_emnebase_page(
     years = (emnebase or {}).get("years") or ["2021", "2022", "2023", "2024", "2025"]
     total_courses = len(courses)
     total_courses_fmt = f"{total_courses:,}".replace(",", "\u00a0")
+    total_courses_en = f"{total_courses:,}"
     total_unis = len(insts) or 8
     year_span_cnt = len(years) or 5
     year_start = str(years[0])
@@ -159,32 +214,41 @@ def generate_emnebase_page(
 
     eb_css_v = _asset_version_hash(out_dir / "emnebase.css")
     eb_css_href = f"./emnebase.css?v={eb_css_v}" if eb_css_v else "./emnebase.css"
+    i18n_js_v = _asset_version_hash(out_dir / "js" / "i18n.js")
+    i18n_js_src = f"./js/i18n.js?v={i18n_js_v}" if i18n_js_v else "./js/i18n.js"
     eb_js_v = _asset_version_hash(out_dir / "js" / "emnebase.js")
     eb_js_src = f"./js/emnebase.js?v={eb_js_v}" if eb_js_v else "./js/emnebase.js"
 
     # Build clean SSR top-12 preview rows inside initial HTML so search engines index real stats immediately
-    ssr_preview = "".join(
-        f'<article class="eb-card">'
-        f'<div class="eb-card-main">'
-        f'<div class="eb-card-badges"><span class="eb-code-pill">{escape(str(c["code"]))}</span><span class="eb-uni-pill">{escape(str(c["school"]))}</span>'
-        + (f'<span class="eb-exam-fmt-pill">{escape(str(c["examFormat"]["shortLabel"]))}</span>' if isinstance(c.get("examFormat"), dict) and c["examFormat"].get("shortLabel") else '')
-        + f'</div>'
-        f'<h2 class="eb-title">{escape(str(c["name"]))}</h2>'
-        f'<p class="eb-sub">{escape(str(c.get("credits") or 7.5))} stp · {escape(str(c.get("scale") or "A-F"))}</p>'
-        f'</div>'
-        f'<div class="eb-stats"><div class="eb-grade-summary">'
-        f'<span class="eb-grade-letter eb-grade-badge {_grade_css_class(str(c.get("grade") or ""))}">{escape(str(c["grade"]))}</span>'
-        f'<span class="eb-fail-pct{" is-high" if float(c.get("failPct") or 0) >= 15 else ""}">Stryk {float(c.get("failPct") or 0):.1f}%</span>'
-        f'<span class="eb-cand-cnt">{int(c.get("total") or 0)} kand.</span>'
-        f'</div></div>'
-        f'<div class="eb-actions"><a class="ghost-btn" href="{escape(_safe_app_url(c["practice"]["appUrl"]) if c.get("practice") else "./?view=course", quote=True)}" rel="nofollow">Åpne i Study-OS →</a></div>'
-        f'</article>\n'
-        for c in courses[:12]
-    )
+    ssr_preview_parts = []
+    for c in courses[:12]:
+        cred_s = str(c.get("credits") or 7.5)
+        scale_s = str(c.get("scale") or "A-F")
+        scale_en = "Pass/Fail" if scale_s == "B/IB" else scale_s
+        fail_s = f"{float(c.get('failPct') or 0):.1f}%"
+        tot_n = int(c.get("total") or 0)
+        ssr_preview_parts.append(
+            f'<article class="eb-card">'
+            f'<div class="eb-card-main">'
+            f'<div class="eb-card-badges"><span class="eb-code-pill">{escape(str(c["code"]))}</span><span class="eb-uni-pill">{escape(str(c["school"]))}</span>'
+            + (f'<span class="eb-exam-fmt-pill">{escape(str(c["examFormat"]["shortLabel"]))}</span>' if isinstance(c.get("examFormat"), dict) and c["examFormat"].get("shortLabel") else '')
+            + f'</div>'
+            f'<h2 class="eb-title">{escape(str(c["name"]))}</h2>'
+            f'<p class="eb-sub" {_bi_attrs(f"{cred_s} stp · {scale_s}", f"{cred_s} ECTS · {scale_en}")}>{escape(cred_s)} stp · {escape(scale_s)}</p>'
+            f'</div>'
+            f'<div class="eb-stats"><div class="eb-grade-summary">'
+            f'<span class="eb-grade-letter eb-grade-badge {_grade_css_class(str(c.get("grade") or ""))}">{escape(str(c["grade"]))}</span>'
+            f'<span class="eb-fail-pct{" is-high" if float(c.get("failPct") or 0) >= 15 else ""}" {_bi_attrs(f"Stryk {fail_s}", f"Fail {fail_s}")}>Stryk {fail_s}</span>'
+            f'<span class="eb-cand-cnt" {_bi_attrs(f"{tot_n} kand.", f"{tot_n} candidates")}>{tot_n} kand.</span>'
+            f'</div></div>'
+            f'<div class="eb-actions"><a class="ghost-btn" href="{escape(_safe_app_url(c["practice"]["appUrl"]) if c.get("practice") else "./?view=course", quote=True)}" rel="nofollow" {_bi_attrs("Åpne i Study-OS →", "Open in Study-OS →")}>Åpne i Study-OS →</a></div>'
+            f'</article>\n'
+        )
+    ssr_preview = "".join(ssr_preview_parts)
 
     faq_html = "".join(
-        f'        <details class="seo-faq-item"><summary>{escape(q)}</summary><p>{escape(a)}</p></details>\n'
-        for q, a in EMNEBASE_FAQS
+        f'        <details class="seo-faq-item"><summary {_bi_attrs(q, q_en)}>{escape(q)}</summary><p {_bi_attrs(a, a_en)}>{escape(a)}</p></details>\n'
+        for (q, a), (q_en, a_en) in zip(EMNEBASE_FAQS, EMNEBASE_FAQS_EN)
     )
 
     json_ld = json.dumps({
@@ -233,7 +297,7 @@ def generate_emnebase_page(
     md_url = f"{base}/emnebase.md"
 
     html = f"""<!doctype html>
-<html lang="nb" data-community-api="https://shadjosef-study-os.shadjosef-study-os.workers.dev">
+<html lang="nb" data-i18n-source="nb" data-community-api="https://shadjosef-study-os.shadjosef-study-os.workers.dev">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -264,109 +328,113 @@ def generate_emnebase_page(
   <script type="application/ld+json">{json_ld}</script>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Hopp til hovedinnhold</a>
+  <a class="skip-link" href="#main-content" {_bi_attrs("Hopp til hovedinnhold", "Skip to main content")}>Hopp til hovedinnhold</a>
   <div class="seo-shell">
     <header>
-      <nav class="seo-nav" aria-label="Hovednavigasjon">
+      <nav class="seo-nav" aria-label="Hovednavigasjon" {_bi_attr("aria-label", "Hovednavigasjon", "Main navigation")}>
         <div class="seo-cta-row">
-          <a class="ghost-btn" href="./">← Åpne Study-OS</a>
-          <a class="ghost-btn" href="./tidligere-eksamener.html">Tidligere eksamener</a>
-          <a class="ghost-btn" href="./norsk.html">Norsk guide</a>
-          <a class="ghost-btn" href="./gpa-calculator.html">Karaktersnitt</a>
-          <a class="ghost-btn" href="./universities.html">Universiteter</a>
+          <a class="ghost-btn" href="./" {_bi_attrs("← Åpne Study-OS", "← Open Study-OS")}>← Åpne Study-OS</a>
+          <a class="ghost-btn" href="./tidligere-eksamener.html" {_bi_attrs("Tidligere eksamener", "Past Exams")}>Tidligere eksamener</a>
+          <a class="ghost-btn" href="./norsk.html" {_bi_attrs("Norsk guide", "Norwegian Guide")}>Norsk guide</a>
+          <a class="ghost-btn" href="./gpa-calculator.html" {_bi_attrs("Karaktersnitt", "GPA Calculator")}>Karaktersnitt</a>
+          <a class="ghost-btn" href="./universities.html" {_bi_attrs("Universiteter", "Universities")}>Universiteter</a>
         </div>
-        <span class="badge">HK-dir DBH · NLOD</span>
+        <div class="seo-nav-right">
+          <span class="badge">HK-dir DBH · NLOD</span>
+          {_lang_pill_nb_html()}
+        </div>
       </nav>
     </header>
 
     <main id="main-content" tabindex="-1">
       <article class="panel seo-hero" style="margin-bottom:16px">
-        <span class="eyebrow">Offisiell HK-dir DBH-data ({escape(year_start)}–{escape(year_end)}) · {total_unis} norske universiteter</span>
-        <h1>Emnebase, karakterstatistikk og pensum</h1>
+        <span class="eyebrow" {_bi_attrs(f"Offisiell HK-dir DBH-data ({year_start}–{year_end}) · {total_unis} norske universiteter", f"Official HK-dir DBH data ({year_start}–{year_end}) · {total_unis} Norwegian universities")}>Offisiell HK-dir DBH-data ({escape(year_start)}–{escape(year_end)}) · {total_unis} norske universiteter</span>
+        <h1 {_bi_attrs("Emnebase, karakterstatistikk og pensum", "Course Directory, Grade Statistics & Reading Lists")}>Emnebase, karakterstatistikk og pensum</h1>
         <p class="seo-lead" style="margin:6px 0 0">
-          Sammenlign offisielle karakterfordelinger (A–F), 5-års utvikling og strykprosent på tvers av <strong>{escape(total_courses_fmt)} emner</strong> fra BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT — sammenlign emner side-om-side, legg inn egen eksamenskarakter 100% anonymt, finn gratis bibliotek/NB.no eller laveste bokpris, og øv gratis til eksamen.
+          <span {_bi_attrs("Sammenlign offisielle karakterfordelinger (A–F), 5-års utvikling og strykprosent på tvers av", "Compare official grade distributions (A–F), 5-year trends, and fail rates across")}>Sammenlign offisielle karakterfordelinger (A–F), 5-års utvikling og strykprosent på tvers av</span> <strong {_bi_attrs(f"{total_courses_fmt} emner", f"{total_courses_en} courses")}>{escape(total_courses_fmt)} emner</strong> <span {_bi_attrs("fra BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT — sammenlign emner side-om-side, legg inn egen eksamenskarakter 100% anonymt, finn gratis bibliotek/NB.no eller laveste bokpris, og øv gratis til eksamen.", "from BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet, and UiT — compare courses side by side, log your own exam grade 100% anonymously, find free library/NB.no editions or the lowest book price, and practice for exams for free.")}>fra BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT — sammenlign emner side-om-side, legg inn egen eksamenskarakter 100% anonymt, finn gratis bibliotek/NB.no eller laveste bokpris, og øv gratis til eksamen.</span>
         </p>
-        <div class="eb-hero-kpis" aria-label="Nøkkeltall for Study-OS Emnebase">
-          <span class="eb-hero-kpi"><strong>{escape(total_courses_fmt)} emner</strong></span>
-          <span class="eb-hero-kpi"><strong>{total_unis} universiteter</strong></span>
-          <span class="eb-hero-kpi"><strong>{year_span_cnt} år ({escape(year_start)}–{escape(year_end)})</strong></span>
-          <span class="eb-hero-kpi is-accent"><strong>Gratis øving &amp; pensumsøk</strong></span>
+        <div class="eb-hero-kpis" aria-label="Nøkkeltall for Study-OS Emnebase" {_bi_attr("aria-label", "Nøkkeltall for Study-OS Emnebase", "Key figures for Study-OS Emnebase")}>
+          <span class="eb-hero-kpi"><strong {_bi_attrs(f"{total_courses_fmt} emner", f"{total_courses_en} courses")}>{escape(total_courses_fmt)} emner</strong></span>
+          <span class="eb-hero-kpi"><strong {_bi_attrs(f"{total_unis} universiteter", f"{total_unis} universities")}>{total_unis} universiteter</strong></span>
+          <span class="eb-hero-kpi"><strong {_bi_attrs(f"{year_span_cnt} år ({year_start}–{year_end})", f"{year_span_cnt} years ({year_start}–{year_end})")}>{year_span_cnt} år ({escape(year_start)}–{escape(year_end)})</strong></span>
+          <span class="eb-hero-kpi is-accent"><strong {_bi_attrs("Gratis øving & pensumsøk", "Free practice & reading list search")}>Gratis øving &amp; pensumsøk</strong></span>
         </div>
       </article>
 
-      <section class="panel seo-card eb-controls" aria-label="Søk og filtrer emner">
+      <section class="panel seo-card eb-controls" aria-label="Søk og filtrer emner" {_bi_attr("aria-label", "Søk og filtrer emner", "Search and filter courses")}>
         <div class="eb-search-row">
           <div class="eb-search-wrap">
             <svg class="eb-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <input type="search" id="eb-search" class="eb-search-input" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="eb-autocomplete" aria-autocomplete="list" aria-label="Søk etter emnekode, emnenavn eller bok" placeholder="Søk emnekode, emnenavn eller bok (trykk / for å søke)…">
-            <button type="button" id="eb-search-clear" class="eb-search-clear" aria-label="Tøm søk" hidden>&times;</button>
-            <div id="eb-autocomplete" class="eb-autocomplete" role="listbox" aria-label="Hurtigforslag" hidden></div>
+            <input type="search" id="eb-search" class="eb-search-input" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="eb-autocomplete" aria-autocomplete="list" aria-label="Søk etter emnekode, emnenavn eller bok" {_bi_attr("aria-label", "Søk etter emnekode, emnenavn eller bok", "Search by course code, course name, or book")} placeholder="Søk emnekode, emnenavn eller bok (trykk / for å søke)…" {_bi_attr("placeholder", "Søk emnekode, emnenavn eller bok (trykk / for å søke)…", "Search course code, course name, or book (press / to search)…")}>
+            <button type="button" id="eb-search-clear" class="eb-search-clear" aria-label="Tøm søk" {_bi_attr("aria-label", "Tøm søk", "Clear search")} hidden>&times;</button>
+            <div id="eb-autocomplete" class="eb-autocomplete" role="listbox" aria-label="Hurtigforslag" {_bi_attr("aria-label", "Hurtigforslag", "Quick suggestions")} hidden></div>
           </div>
-          <select id="eb-format" class="eb-select eb-select-format" aria-label="Filtrer på eksamensform">
-            <option value="all">Alle eksamensformer</option>
-            <option value="home">Hjemmeeksamen</option>
-            <option value="school">Skoleeksamen</option>
-            <option value="portfolio">Mappe / Oppgave</option>
-            <option value="oral">Muntlig</option>
-            <option value="mixed">Delt vurdering</option>
+          <select id="eb-format" class="eb-select eb-select-format" aria-label="Filtrer på eksamensform" {_bi_attr("aria-label", "Filtrer på eksamensform", "Filter by exam format")}>
+            <option value="all" {_bi_attrs("Alle eksamensformer", "All exam formats")}>Alle eksamensformer</option>
+            <option value="home" {_bi_attrs("Hjemmeeksamen", "Home Exam")}>Hjemmeeksamen</option>
+            <option value="school" {_bi_attrs("Skoleeksamen", "School Exam")}>Skoleeksamen</option>
+            <option value="portfolio" {_bi_attrs("Mappe / Oppgave", "Portfolio / Assignment")}>Mappe / Oppgave</option>
+            <option value="oral" {_bi_attrs("Muntlig", "Oral")}>Muntlig</option>
+            <option value="mixed" {_bi_attrs("Delt vurdering", "Split Assessment")}>Delt vurdering</option>
           </select>
-          <select id="eb-scale" class="eb-select eb-select-scale" aria-label="Filtrer på karakterskala">
-            <option value="all">Alle skalaer</option>
+          <select id="eb-scale" class="eb-select eb-select-scale" aria-label="Filtrer på karakterskala" {_bi_attr("aria-label", "Filtrer på karakterskala", "Filter by grading scale")}>
+            <option value="all" {_bi_attrs("Alle skalaer", "All scales")}>Alle skalaer</option>
             <option value="A-F">A–F</option>
-            <option value="B/IB">Bestått / IB</option>
+            <option value="B/IB" {_bi_attrs("Bestått / IB", "Pass / Fail")}>Bestått / IB</option>
           </select>
-          <select id="eb-sort" class="eb-select" aria-label="Sorter emner">
-            <option value="popular">Mest populære</option>
-            <option value="practice_first">Study-OS øving først</option>
-            <option value="fail_desc">Høyest strykprosent</option>
-            <option value="hardest">Lavest snitt</option>
-            <option value="easiest">Høyest snitt</option>
-            <option value="most_rated">Flest studentvurderinger</option>
-            <option value="alpha">Alfabetisk A–Å</option>
+          <select id="eb-sort" class="eb-select" aria-label="Sorter emner" {_bi_attr("aria-label", "Sorter emner", "Sort courses")}>
+            <option value="popular" {_bi_attrs("Mest populære", "Most popular")}>Mest populære</option>
+            <option value="practice_first" {_bi_attrs("Study-OS øving først", "Study-OS practice first")}>Study-OS øving først</option>
+            <option value="fail_desc" {_bi_attrs("Høyest strykprosent", "Highest fail rate")}>Høyest strykprosent</option>
+            <option value="hardest" {_bi_attrs("Lavest snitt", "Lowest avg grade")}>Lavest snitt</option>
+            <option value="easiest" {_bi_attrs("Høyest snitt", "Highest avg grade")}>Høyest snitt</option>
+            <option value="most_rated" {_bi_attrs("Flest studentvurderinger", "Most student ratings")}>Flest studentvurderinger</option>
+            <option value="alpha" {_bi_attrs("Alfabetisk A–Å", "Alphabetical A–Z")}>Alfabetisk A–Å</option>
           </select>
-          <button type="button" id="eb-share-link" class="ghost-btn eb-share-btn" title="Kopier lenke til gjeldende filter og søk">Kopier lenke</button>
+          <button type="button" id="eb-share-link" class="ghost-btn eb-share-btn" title="Kopier lenke til gjeldende filter og søk" {_bi_attr("title", "Kopier lenke til gjeldende filter og søk", "Copy link to current filters and search")} {_bi_attrs("Kopier lenke", "Copy link")}>Kopier lenke</button>
         </div>
-        <div class="eb-pills" id="eb-uni-pills" role="group" aria-label="Filtrer på universitet"></div>
-        <div class="eb-pills eb-major-pills" id="eb-major-pills" role="group" aria-label="Filtrer på fagområde"></div>
+        <div class="eb-pills" id="eb-uni-pills" role="group" aria-label="Filtrer på universitet" {_bi_attr("aria-label", "Filtrer på universitet", "Filter by university")}></div>
+        <div class="eb-pills eb-major-pills" id="eb-major-pills" role="group" aria-label="Filtrer på fagområde" {_bi_attr("aria-label", "Filtrer på fagområde", "Filter by subject area")}></div>
         <div id="eb-summary-strip" class="eb-summary-strip" aria-live="polite"></div>
         <div class="eb-meta-row">
-          <span id="eb-match-count">Laster {total_courses} emner fra offisiell HK-dir DBH-statistikk…</span>
-          <span>Kilde: <a href="https://dbh.hkdir.no/" target="_blank" rel="noopener">HK-dir DBH (NLOD) ↗</a></span>
+          <span id="eb-match-count" {_bi_attrs(f"Laster {total_courses} emner fra offisiell HK-dir DBH-statistikk…", f"Loading {total_courses_en} courses from official HK-dir DBH statistics…")}>Laster {total_courses} emner fra offisiell HK-dir DBH-statistikk…</span>
+          <span><span {_bi_attrs("Kilde:", "Source:")}>Kilde:</span> <a href="https://dbh.hkdir.no/" target="_blank" rel="noopener">HK-dir DBH (NLOD) ↗</a></span>
         </div>
       </section>
 
-      <section id="eb-list" class="eb-list" aria-label="Emneliste">
+      <section id="eb-list" class="eb-list" aria-label="Emneliste" {_bi_attr("aria-label", "Emneliste", "Course list")}>
 {ssr_preview}      </section>
 
       <div style="text-align:center;margin:16px 0 24px">
-        <button type="button" class="ghost-btn" id="eb-load-more" hidden>Vis flere emner</button>
+        <button type="button" class="ghost-btn" id="eb-load-more" {_bi_attrs("Vis flere emner", "Show more courses")} hidden>Vis flere emner</button>
       </div>
 
       <section style="margin-bottom:16px">
-        <h2 style="margin:0 0 8px">Ofte stilte spørsmål om karakterstatistikk og pensum</h2>
+        <h2 style="margin:0 0 8px" {_bi_attrs("Ofte stilte spørsmål om karakterstatistikk og pensum", "Frequently asked questions about grade statistics & reading lists")}>Ofte stilte spørsmål om karakterstatistikk og pensum</h2>
         <div class="seo-faq">
 {faq_html}        </div>
       </section>
 
-      <aside id="eb-compare-bar" class="eb-compare-bar" hidden aria-label="Sammenlign emner"></aside>
+      <aside id="eb-compare-bar" class="eb-compare-bar" hidden aria-label="Sammenlign emner" {_bi_attr("aria-label", "Sammenlign emner", "Compare courses")}></aside>
     </main>
 
     <footer class="seo-foot">
-      <span>Study-OS · Uavhengig studentprosjekt i Norge · Karakterdata fra HK-dir DBH (NLOD).</span>
-      <nav aria-label="Bunnavigasjon">
+      <span {_bi_attrs("Study-OS · Uavhengig studentprosjekt i Norge · Karakterdata fra HK-dir DBH (NLOD).", "Study-OS · Independent student project in Norway · Grade data from HK-dir DBH (NLOD).")}>Study-OS · Uavhengig studentprosjekt i Norge · Karakterdata fra HK-dir DBH (NLOD).</span>
+      <nav aria-label="Bunnavigasjon" {_bi_attr("aria-label", "Bunnavigasjon", "Footer navigation")}>
         <a href="./">App</a>
-        <a href="./tidligere-eksamener.html">Tidligere eksamener</a>
+        <a href="./tidligere-eksamener.html" {_bi_attrs("Tidligere eksamener", "Past Exams")}>Tidligere eksamener</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
         <a href="./bi-oslo.html">BI Oslo</a>
-        <a href="./universities.html">Universiteter</a>
-        <a href="./gpa-calculator.html">Karaktersnitt</a>
+        <a href="./universities.html" {_bi_attrs("Universiteter", "Universities")}>Universiteter</a>
+        <a href="./gpa-calculator.html" {_bi_attrs("Karaktersnitt", "GPA Calculator")}>Karaktersnitt</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
-        <a href="./notes.html">Notater</a>
-        <a href="./privacy.html">Personvern</a>
-        <a href="./terms.html">Vilkår</a>
+        <a href="./notes.html" {_bi_attrs("Notater", "Notes")}>Notater</a>
+        <a href="./privacy.html" {_bi_attrs("Personvern", "Privacy")}>Personvern</a>
+        <a href="./terms.html" {_bi_attrs("Vilkår", "Terms")}>Vilkår</a>
       </nav>
     </footer>
   </div>
+  <script src="{escape(i18n_js_src, quote=True)}" defer></script>
   <script src="{escape(eb_js_src, quote=True)}" defer></script>
 </body>
 </html>
@@ -424,86 +492,129 @@ PAST_EXAMS_FAQS: list[tuple[str, str]] = [
     ),
 ]
 
+PAST_EXAMS_FAQS_EN: list[tuple[str, str]] = [
+    (
+        "Where can I find official past exam papers and examiner guidelines?",
+        "Norwegian universities and business schools publish past exam papers on their course pages and exam archives (including UiO's past exam pages, NTNU's exam wiki, BI's student exam portal, and direct course pages at UiB, UiA, NHH, OsloMet, and UiT). Study-OS gathers verified direct links for 1,600 courses across 8 institutions.",
+    ),
+    (
+        "Can I turn my own exam PDF into a timed mock exam in Study-OS?",
+        "Yes. Download the exam PDF (and examiner guidelines if available) from your university and open it in Study-OS's local PDF importer. All parsing runs 100% privately in your own browser for personal exam practice (Norwegian Copyright Act § 26) — no exam PDF or question text is ever uploaded to our servers.",
+    ),
+    (
+        "What is an anonymous Exam Blueprint, and how does it help fellow students?",
+        "When you practice with a local exam PDF, you can optionally share a completely anonymous Exam Blueprint: only the time limit, MCQ/written split, and topic weighting percentages (never the exam file or question text). Future students in the same course can then generate brand-new original practice questions in one click weighted to what actually appears on the exam.",
+    ),
+    (
+        "How often are the links and grade statistics on this page updated?",
+        "Links to official course pages, exam archives, and exam formats are verified automatically every semester (June and December) against university pages, and grade distributions are sourced from HK-dir DBH (NLOD).",
+    ),
+]
+
 _UNI_ARCHIVE_CATALOG: list[dict[str, str]] = [
     {
         "inst": "8241",
         "slug": "bi",
         "short": "BI Oslo",
         "name": "Handelshøyskolen BI",
+        "name_en": "BI Norwegian Business School",
         "archive_url": "https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/",
         "archive_label": "BI Tidligere eksamensoppgaver ↗",
+        "archive_label_en": "BI Past Exam Papers ↗",
         "guide_url": "./bi-oslo.html",
         "note": "BI publiserer tidligere eksamener og sensorveiledninger i studentportalen (krever BI-innlogging for nedlasting). Study-OS har i tillegg 1 185 ferdige oppgaver og WISEflow-simulator for 5 kjernefag.",
+        "note_en": "BI publishes past exams and examiner guidelines in the student portal (requires BI login to download). Study-OS also includes 1,185 ready-made practice questions and a WISEflow simulator for 5 core courses.",
     },
     {
         "inst": "1150",
         "slug": "ntnu",
         "short": "NTNU",
         "name": "NTNU (Trondheim, Gjøvik & Ålesund)",
+        "name_en": "NTNU (Trondheim, Gjøvik & Ålesund)",
         "archive_url": "https://i.ntnu.no/wiki/-/wiki/Norsk/Gamle+eksamensoppgaver",
         "archive_label": "NTNU Gamle eksamensoppgaver (Wiki) ↗",
+        "archive_label_en": "NTNU Past Exam Papers (Wiki) ↗",
         "guide_url": "./uni/ntnu.html",
         "note": "200/200 NTNU-emner i Emnebase lenker direkte til verifiserte emnesider på ntnu.no og NTNU sin offisielle eksamensoversikt.",
+        "note_en": "200/200 NTNU courses in Emnebase link directly to verified course pages on ntnu.no and NTNU's official exam overview.",
     },
     {
         "inst": "1110",
         "slug": "uio",
         "short": "UiO",
         "name": "Universitetet i Oslo (UiO)",
+        "name_en": "University of Oslo (UiO)",
         "archive_url": "https://www.uio.no/studier/eksamen/",
         "archive_label": "UiO Eksamen & oppgavearkiver ↗",
+        "archive_label_en": "UiO Exams & Paper Archives ↗",
         "guide_url": "./uni/uio.html",
         "note": "UiO har åpne sider med tidligere eksamensoppgaver og sensorveiledninger på mange emner — Study-OS lenker direkte til 96 verifiserte UiO-eksamensarkiver og 196 emnesider.",
+        "note_en": "UiO offers open pages with past exam papers and examiner guidelines for many courses — Study-OS links directly to 96 verified UiO exam archives and 196 course pages.",
     },
     {
         "inst": "1120",
         "slug": "uib",
         "short": "UiB",
         "name": "Universitetet i Bergen (UiB)",
+        "name_en": "University of Bergen (UiB)",
         "archive_url": "https://www.uib.no/studier/emner",
         "archive_label": "UiB Emnesider & eksamensinfo ↗",
+        "archive_label_en": "UiB Course Pages & Exam Info ↗",
         "guide_url": "./uni/uib.html",
         "note": "180 verifiserte direkte UiB-emnesider med eksamensform, vurderingsordning og karakterstatistikk fra HK-dir DBH.",
+        "note_en": "180 verified direct UiB course pages with exam formats, assessment structure, and HK-dir DBH grade statistics.",
     },
     {
         "inst": "1171",
         "slug": "uia",
         "short": "UiA",
         "name": "Universitetet i Agder (UiA)",
+        "name_en": "University of Agder (UiA)",
         "archive_url": "https://www.uia.no/studier/emner/",
         "archive_label": "UiA Emnekatalog (2026) ↗",
+        "archive_label_en": "UiA Course Catalogue (2026) ↗",
         "guide_url": "./uni/uia.html",
         "note": "Verifiserte direkte UiA-emnesider (uia.no/studier/emner/2026/...) med eksamensform, strykprosent og 1-klikks Canvas & TP-synk for ØkAd og realfag.",
+        "note_en": "Verified direct UiA course pages (uia.no/studier/emner/2026/...) with exam format, fail rate, and 1-click Canvas & TP sync for business and STEM.",
     },
     {
         "inst": "1240",
         "slug": "nhh",
         "short": "NHH",
         "name": "Norges Handelshøyskole (NHH)",
+        "name_en": "NHH Norwegian School of Economics",
         "archive_url": "https://www.nhh.no/studier/emner/",
         "archive_label": "NHH Emneoversikt ↗",
+        "archive_label_en": "NHH Course Catalogue ↗",
         "guide_url": "./uni/nhh.html",
         "note": "165 verifiserte direkte NHH-emnesider (nhh.no/emner/...) med oppdatert vurderingsform, strykprosent og WISEflow-øvingsmodus.",
+        "note_en": "165 verified direct NHH course pages (nhh.no/emner/...) with updated assessment format, fail rate, and WISEflow practice mode.",
     },
     {
         "inst": "1175",
         "slug": "oslomet",
         "short": "OsloMet",
         "name": "OsloMet — Storbyuniversitetet",
+        "name_en": "OsloMet — Oslo Metropolitan University",
         "archive_url": "https://student.oslomet.no/studier/-/studieinfo/emne/",
         "archive_label": "OsloMet Emneplaner ↗",
+        "archive_label_en": "OsloMet Course Descriptions ↗",
         "guide_url": "./uni/oslomet.html",
         "note": "200/200 verifiserte direkte OsloMet-emneplaner med vurderingsordning, karakterstatistikk og lokal PDF-eksamensmodus.",
+        "note_en": "200/200 verified direct OsloMet course descriptions with assessment structure, grade statistics, and local PDF exam mode.",
     },
     {
         "inst": "1130",
         "slug": "uit",
         "short": "UiT",
         "name": "UiT Norges arktiske universitet",
+        "name_en": "UiT The Arctic University of Norway",
         "archive_url": "https://uit.no/utdanning/emner",
         "archive_label": "UiT Emnekatalog ↗",
+        "archive_label_en": "UiT Course Catalogue ↗",
         "guide_url": "./emnebase.html?uni=uit",
         "note": "192 verifiserte direkte UiT-emnesider koblet mot offisiell HK-dir DBH-karakterstatistikk og privat PDF-eksamenstimer.",
+        "note_en": "192 verified direct UiT course pages paired with official HK-dir DBH grade statistics and a private PDF exam timer.",
     },
 ]
 
@@ -530,6 +641,9 @@ def generate_past_exams_page(
     verified_course_urls = sum(1 for c in courses if c.get("courseUrl"))
     verified_archives = sum(1 for c in courses if c.get("examArchiveUrl"))
     verified_formats = sum(1 for c in courses if c.get("examFormat"))
+
+    i18n_js_v = _asset_version_hash(out_dir / "js" / "i18n.js")
+    i18n_js_src = f"./js/i18n.js?v={i18n_js_v}" if i18n_js_v else "./js/i18n.js"
 
     page_url = f"{base}/tidligere-eksamener.html"
     md_url = f"{base}/tidligere-eksamener.md"
@@ -568,9 +682,11 @@ def generate_past_exams_page(
             code = str(c.get("code") or "")
             name = str(c.get("name") or "")
             grade = str(c.get("grade") or "—")
+            grade_bi_attr = f' {_bi_attrs("Bestått", "Pass")}' if grade == "Bestått" else (f' {_bi_attrs("B/IB", "Pass/Fail")}' if grade == "B/IB" else '')
             fail = float(c.get("failPct") or 0)
             target_url = str(c.get("examArchiveUrl") or c.get("courseUrl") or u["archive_url"])
             link_lbl = "Eksamensarkiv ↗" if c.get("examArchiveUrl") else "Emneside ↗"
+            link_lbl_en = "Exam Archive ↗" if c.get("examArchiveUrl") else "Course Page ↗"
             fmt_obj = c.get("examFormat") if isinstance(c.get("examFormat"), dict) else None
             fmt_str = str(fmt_obj.get("shortLabel") or "—") if fmt_obj else "—"
             imp_href = (
@@ -581,44 +697,50 @@ def generate_past_exams_page(
                 "              <tr>"
                 f"<td><strong>{escape(code)}</strong></td>"
                 f"<td>{escape(name)}</td>"
-                f"<td><code>{escape(grade)}</code> · {fail:.1f}%</td>"
+                f"<td><code{grade_bi_attr}>{escape(grade)}</code> · {fail:.1f}%</td>"
                 f"<td>{escape(fmt_str)}</td>"
-                f'<td><a href="{escape(target_url, quote=True)}" target="_blank" rel="noopener">{escape(link_lbl)}</a></td>'
-                f'<td><a href="{escape(imp_href, quote=True)}" rel="nofollow">Øv PDF →</a></td>'
+                f'<td><a href="{escape(target_url, quote=True)}" target="_blank" rel="noopener" {_bi_attrs(link_lbl, link_lbl_en)}>{escape(link_lbl)}</a></td>'
+                f'<td><a href="{escape(imp_href, quote=True)}" rel="nofollow" {_bi_attrs("Øv PDF →", "Practice PDF →")}>Øv PDF →</a></td>'
                 "</tr>\n"
             )
             md_rows.append(f"| `{code}` | {name} | {grade} ({fail:.1f}% stryk) | {fmt_str} | [{link_lbl}]({target_url}) |")
 
         stat_bits = [f"{len(inst_courses)} emner"]
+        stat_bits_en = [f"{len(inst_courses)} courses"]
         if arch_cnt:
             stat_bits.append(f"{arch_cnt} eksamensarkiver")
+            stat_bits_en.append(f"{arch_cnt} exam archives")
         if direct_cnt:
             stat_bits.append(f"{direct_cnt} direkte emnesider")
+            stat_bits_en.append(f"{direct_cnt} direct course pages")
         if fmt_cnt:
             stat_bits.append(f"{fmt_cnt} eksamensformer")
+            stat_bits_en.append(f"{fmt_cnt} exam formats")
 
+        eyebrow_nb = f"{u['short']} · {' · '.join(stat_bits)}"
+        eyebrow_en = f"{u['short']} · {' · '.join(stat_bits_en)}"
         uni_sections_html.append(f"""      <section class="panel seo-card" id="{escape(u['slug'])}" style="margin-bottom:16px">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:6px">
           <div>
-            <span class="eyebrow">{escape(u['short'])} · {' · '.join(stat_bits)}</span>
-            <h2 style="margin:2px 0 4px">{escape(u['name'])} — Tidligere eksamener</h2>
+            <span class="eyebrow" {_bi_attrs(eyebrow_nb, eyebrow_en)}>{escape(eyebrow_nb)}</span>
+            <h2 style="margin:2px 0 4px" {_bi_attrs(f"{u['name']} — Tidligere eksamener", f"{u['name_en']} — Past Exams")}>{escape(u['name'])} — Tidligere eksamener</h2>
           </div>
           <div class="seo-cta-row" style="margin:0">
-            <a class="ghost-btn" href="{escape(u['archive_url'], quote=True)}" target="_blank" rel="noopener">{escape(u['archive_label'])}</a>
-            <a class="ghost-btn" href="./emnebase.html?uni={escape(u['slug'], quote=True)}">Alle {escape(u['short'])}-emner →</a>
-            <a class="ghost-btn" href="{escape(u['guide_url'], quote=True)}">{escape(u['short'])}-guide</a>
+            <a class="ghost-btn" href="{escape(u['archive_url'], quote=True)}" target="_blank" rel="noopener" {_bi_attrs(u['archive_label'], u['archive_label_en'])}>{escape(u['archive_label'])}</a>
+            <a class="ghost-btn" href="./emnebase.html?uni={escape(u['slug'], quote=True)}" {_bi_attrs(f"Alle {u['short']}-emner →", f"All {u['short']} courses →")}>Alle {escape(u['short'])}-emner →</a>
+            <a class="ghost-btn" href="{escape(u['guide_url'], quote=True)}" {_bi_attrs(f"{u['short']}-guide", f"{u['short']} Guide")}>{escape(u['short'])}-guide</a>
           </div>
         </div>
-        <p class="muted" style="margin:0 0 10px;font-size:14px">{escape(u['note'])}</p>
+        <p class="muted" style="margin:0 0 10px;font-size:14px" {_bi_attrs(u['note'], u['note_en'])}>{escape(u['note'])}</p>
         <div class="seo-table-wrap">
           <table class="seo-table">
             <thead>
               <tr>
-                <th>Emnekode</th>
-                <th>Emnenavn</th>
-                <th>Snitt · Stryk</th>
-                <th>Eksamensform</th>
-                <th>Offisiell kilde</th>
+                <th {_bi_attrs("Emnekode", "Course Code")}>Emnekode</th>
+                <th {_bi_attrs("Emnenavn", "Course Name")}>Emnenavn</th>
+                <th {_bi_attrs("Snitt · Stryk", "Avg · Fail")}>Snitt · Stryk</th>
+                <th {_bi_attrs("Eksamensform", "Exam Format")}>Eksamensform</th>
+                <th {_bi_attrs("Offisiell kilde", "Official Source")}>Offisiell kilde</th>
                 <th>Timer</th>
               </tr>
             </thead>
@@ -638,8 +760,8 @@ def generate_past_exams_page(
         )
 
     faq_html = "".join(
-        f"        <details><summary>{escape(q)}</summary><p>{escape(a)}</p></details>\n"
-        for q, a in PAST_EXAMS_FAQS
+        f'        <details><summary {_bi_attrs(q, q_en)}>{escape(q)}</summary><p {_bi_attrs(a, a_en)}>{escape(a)}</p></details>\n'
+        for (q, a), (q_en, a_en) in zip(PAST_EXAMS_FAQS, PAST_EXAMS_FAQS_EN)
     )
     json_ld = json.dumps(
         {
@@ -675,7 +797,7 @@ def generate_past_exams_page(
     )
 
     html = f"""<!doctype html>
-<html lang="nb">
+<html lang="nb" data-i18n-source="nb">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -709,66 +831,70 @@ def generate_past_exams_page(
   <script type="application/ld+json">{json_ld}</script>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Hopp til hovedinnhold</a>
+  <a class="skip-link" href="#main-content" {_bi_attrs("Hopp til hovedinnhold", "Skip to main content")}>Hopp til hovedinnhold</a>
   <div class="seo-shell">
     <header>
-      <nav class="seo-nav" aria-label="Hovednavigasjon">
+      <nav class="seo-nav" aria-label="Hovednavigasjon" {_bi_attr("aria-label", "Hovednavigasjon", "Main navigation")}>
         <div class="seo-cta-row">
-          <a class="ghost-btn" href="./">← Åpne Study-OS</a>
-          <a class="ghost-btn" href="./emnebase.html">Emnebase (1 600 emner)</a>
+          <a class="ghost-btn" href="./" {_bi_attrs("← Åpne Study-OS", "← Open Study-OS")}>← Åpne Study-OS</a>
+          <a class="ghost-btn" href="./emnebase.html" {_bi_attrs("Emnebase (1 600 emner)", "Course Directory (1,600 courses)")}>Emnebase (1 600 emner)</a>
           <a class="ghost-btn" href="./wiseflow-practice.html">WISEflow</a>
-          <a class="ghost-btn" href="./gpa-calculator.html">Karaktersnitt</a>
+          <a class="ghost-btn" href="./gpa-calculator.html" {_bi_attrs("Karaktersnitt", "GPA Calculator")}>Karaktersnitt</a>
         </div>
-        <span class="badge">8 universiteter · Privat PDF-timer</span>
+        <div class="seo-nav-right">
+          <span class="badge" {_bi_attrs("8 universiteter · Privat PDF-timer", "8 universities · Private PDF Timer")}>8 universiteter · Privat PDF-timer</span>
+          {_lang_pill_nb_html()}
+        </div>
       </nav>
     </header>
 
     <main id="main-content" tabindex="-1">
       <article class="panel seo-hero" style="margin-bottom:16px">
-        <span class="eyebrow">Offisielle eksamensarkiver &amp; lokal eksamenssimulator · Norge</span>
-        <h1>Tidligere eksamensoppgaver og sensorveiledninger</h1>
+        <span class="eyebrow" {_bi_attrs("Offisielle eksamensarkiver & lokal eksamenssimulator · Norge", "Official exam archives & local exam simulator · Norway")}>Offisielle eksamensarkiver &amp; lokal eksamenssimulator · Norge</span>
+        <h1 {_bi_attrs("Tidligere eksamensoppgaver og sensorveiledninger", "Past Exam Papers & Examiner Guidelines")}>Tidligere eksamensoppgaver og sensorveiledninger</h1>
         <p class="seo-lead">
-          Finn verifiserte direkte lenker til tidligere eksamensoppgaver og emnesider ved BI, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT — og åpne din egen nedlastede eksamens-PDF i en <strong>100 % privat tidsstyrt prøveeksamen</strong> rett i nettleseren (Åndsverkloven § 26).
+          <span {_bi_attrs("Finn verifiserte direkte lenker til tidligere eksamensoppgaver og emnesider ved BI, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT — og åpne din egen nedlastede eksamens-PDF i en", "Find verified direct links to past exam papers and course pages at BI, NTNU, UiO, UiB, UiA, NHH, OsloMet, and UiT — and open your own downloaded exam PDF in a")}>Finn verifiserte direkte lenker til tidligere eksamensoppgaver og emnesider ved BI, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT — og åpne din egen nedlastede eksamens-PDF i en</span> <strong {_bi_attrs("100 % privat tidsstyrt prøveeksamen", "100% private timed mock exam")}>100 % privat tidsstyrt prøveeksamen</strong> <span {_bi_attrs("rett i nettleseren (Åndsverkloven § 26).", "right in your browser (Norwegian Copyright Act § 26).")}>rett i nettleseren (Åndsverkloven § 26).</span>
         </p>
         <div class="seo-cta-row">
-          <a class="primary-btn btn-lg" href="./?import_exam=1" rel="nofollow">Åpne egen eksamens-PDF i timer →</a>
-          <a class="ghost-btn btn-lg" href="./emnebase.html">Søk i alle 1 600 emner (Emnebase)</a>
-          <a class="ghost-btn btn-lg" href="./wiseflow-practice.html">BI WISEflow-simulator</a>
+          <a class="primary-btn btn-lg" href="./?import_exam=1" rel="nofollow" {_bi_attrs("Åpne egen eksamens-PDF i timer →", "Open your own exam PDF in timer →")}>Åpne egen eksamens-PDF i timer →</a>
+          <a class="ghost-btn btn-lg" href="./emnebase.html" {_bi_attrs("Søk i alle 1 600 emner (Emnebase)", "Search all 1,600 courses (Emnebase)")}>Søk i alle 1 600 emner (Emnebase)</a>
+          <a class="ghost-btn btn-lg" href="./wiseflow-practice.html" {_bi_attrs("BI WISEflow-simulator", "BI WISEflow Simulator")}>BI WISEflow-simulator</a>
         </div>
         <div class="seo-stats">
-          <div class="seo-stat"><strong>{verified_course_urls:,}</strong><small>Verifiserte emnesider</small></div>
-          <div class="seo-stat"><strong>{verified_archives:,}</strong><small>Direkte eksamensarkiver</small></div>
-          <div class="seo-stat"><strong>{verified_formats:,}</strong><small>Eksamensformer</small></div>
-          <div class="seo-stat"><strong>100 % lokalt</strong><small>Ingen PDF-opplasting</small></div>
+          <div class="seo-stat"><strong>{verified_course_urls:,}</strong><small {_bi_attrs("Verifiserte emnesider", "Verified course pages")}>Verifiserte emnesider</small></div>
+          <div class="seo-stat"><strong>{verified_archives:,}</strong><small {_bi_attrs("Direkte eksamensarkiver", "Direct exam archives")}>Direkte eksamensarkiver</small></div>
+          <div class="seo-stat"><strong>{verified_formats:,}</strong><small {_bi_attrs("Eksamensformer", "Exam formats")}>Eksamensformer</small></div>
+          <div class="seo-stat"><strong {_bi_attrs("100 % lokalt", "100% local")}>100 % lokalt</strong><small {_bi_attrs("Ingen PDF-opplasting", "No PDF upload")}>Ingen PDF-opplasting</small></div>
         </div>
-        <div class="seo-cta-row" style="margin-top:12px" aria-label="Hopp til universitet">
+        <div class="seo-cta-row" style="margin-top:12px" aria-label="Hopp til universitet" {_bi_attr("aria-label", "Hopp til universitet", "Jump to university")}>
 {jump_pills}        </div>
       </article>
 
 {"".join(uni_sections_html)}
 
       <section style="margin-bottom:16px">
-        <h2 style="margin:0 0 8px">Ofte stilte spørsmål om tidligere eksamensoppgaver</h2>
+        <h2 style="margin:0 0 8px" {_bi_attrs("Ofte stilte spørsmål om tidligere eksamensoppgaver", "Frequently asked questions about past exam papers")}>Ofte stilte spørsmål om tidligere eksamensoppgaver</h2>
         <div class="seo-faq">
 {faq_html}        </div>
       </section>
     </main>
 
     <footer class="seo-foot">
-      <span>Study-OS · Uavhengig studentprosjekt i Norge · Offisielle kilder &amp; privat nettleserøving.</span>
-      <nav aria-label="Bunnavigasjon">
+      <span {_bi_attrs("Study-OS · Uavhengig studentprosjekt i Norge · Offisielle kilder & privat nettleserøving.", "Study-OS · Independent student project in Norway · Official sources & private browser practice.")}>Study-OS · Uavhengig studentprosjekt i Norge · Offisielle kilder &amp; privat nettleserøving.</span>
+      <nav aria-label="Bunnavigasjon" {_bi_attr("aria-label", "Bunnavigasjon", "Footer navigation")}>
         <a href="./">App</a>
-        <a href="./emnebase.html">Emnebase</a>
+        <a href="./emnebase.html" {_bi_attrs("Emnebase", "Course Directory")}>Emnebase</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
-        <a href="./universities.html">Universiteter</a>
+        <a href="./universities.html" {_bi_attrs("Universiteter", "Universities")}>Universiteter</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
-        <a href="./gpa-calculator.html">Karaktersnitt</a>
+        <a href="./gpa-calculator.html" {_bi_attrs("Karaktersnitt", "GPA Calculator")}>Karaktersnitt</a>
         <a href="./bi-oslo.html">BI Oslo</a>
-        <a href="./privacy.html">Personvern</a>
-        <a href="./terms.html">Vilkår</a>
+        <a href="./privacy.html" {_bi_attrs("Personvern", "Privacy")}>Personvern</a>
+        <a href="./terms.html" {_bi_attrs("Vilkår", "Terms")}>Vilkår</a>
       </nav>
     </footer>
   </div>
+  <script src="{escape(i18n_js_src, quote=True)}" defer></script>
 </body>
 </html>
 """

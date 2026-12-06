@@ -8,6 +8,7 @@
 
 window.StudyRunner = (() => {
   const { esc, examLabel, clockSec, minLabel, renderInlineMath, renderMarkdownWithMath, toast, openReferenceDrawer, workClock, devMode, icon } = window.StudyUI;
+  const uiT = (en, nb) => (typeof window.StudyI18n?.t === 'function' ? window.StudyI18n.t(en, nb) : en);
   const {
     parseWiseflowNumber,
     formatWfNum,
@@ -313,29 +314,29 @@ window.StudyRunner = (() => {
     const remaining = st.targetSec - elapsed;
     const paused = st.runningSince === null && !finished;
     let tone = 'running';
-    let msg = `${clockSec(Math.ceil(remaining))} left`;
+    let msg = `${clockSec(Math.ceil(remaining))} ${uiT('left', 'igjen')}`;
     if (st.loggedAttempt?.beatAi) {
       tone = 'beat';
-      msg = 'Target beaten';
+      msg = uiT('Target beaten', 'Målet slått');
     } else if (remaining <= 0) {
       tone = 'overtime';
       const ov = Math.floor(-remaining);
-      msg = ov ? `+${clockSec(ov)} over` : 'Par reached';
+      msg = ov ? `+${clockSec(ov)} ${uiT('over', 'over')}` : uiT('Par reached', 'Måltid nådd');
     } else if (finished) {
       tone = 'review';
-      msg = 'Review';
+      msg = uiT('Review', 'Gjennomgang');
     } else if (remaining <= Math.min(30, st.targetSec * 0.08)) {
       tone = 'urgent';
     } else if (remaining <= Math.min(180, st.targetSec * 0.2)) {
       tone = 'near';
     }
-    if (paused) msg = `Paused · ${msg}`;
+    if (paused) msg = `${uiT('Paused', 'Pause')} · ${msg}`;
 
     const shortTitle = String(q.title || q.id || 'Exercise');
     if (titleEl.textContent !== shortTitle) titleEl.textContent = shortTitle;
-    if (youEl) youEl.textContent = `You ${clockSec(Math.floor(elapsed))}`;
+    if (youEl) youEl.textContent = `${uiT('You', 'Du')} ${clockSec(Math.floor(elapsed))}`;
     if (statusEl) statusEl.textContent = msg;
-    if (parEl) parEl.textContent = `Par ${clockSec(st.targetSec)}`;
+    if (parEl) parEl.textContent = `${uiT('Par', 'Mål')} ${clockSec(st.targetSec)}`;
     if (barEl) barEl.dataset.tone = tone;
     const pct = Math.min(100, Math.max(0, (elapsed / Math.max(1, st.targetSec)) * 100));
     fillEl.style.width = `${pct.toFixed(1)}%`;
@@ -1235,7 +1236,7 @@ window.StudyRunner = (() => {
   });
   const SHORTCUT_META = Object.freeze([
     { id: 'solution', label: 'Reveal solution', group: 'Answering', desc: 'Show the worked solution & rubric' },
-    { id: 'next', label: 'Check / Next question', group: 'Answering', desc: 'Check answer or move to the next question' },
+    { id: 'next', label: 'Check / Next question', group: 'Answering', desc: 'Check answer or jump to the next question' },
     { id: 'hint', label: 'Show hint', group: 'Study tools', desc: 'Reveal the next Socratic hint' },
     { id: 'reference', label: 'Toggle reference notes', group: 'Study tools', desc: 'Open or minimize Course Notes (preserves scroll)' },
     { id: 'tutor', label: 'Toggle Adamlite tutor', group: 'Study tools', desc: 'Open or close the side AI tutor' },
@@ -2060,8 +2061,11 @@ window.StudyRunner = (() => {
       const durSec = closePauseRecord(st, 0.5);
       workClock?.setPaused?.(false);
       resumeCurrentTimer();
+      renderRunnerNotice(isBlindUnfinished);
       tickLiveClocks();
-      toast(durSec >= 1 ? `Resumed (${clockSec(durSec)} pause logged)` : 'Timer resumed');
+      toast(durSec >= 1
+        ? uiT(`Resumed (${clockSec(durSec)} pause logged)`, `Gjenopptatt (${clockSec(durSec)} pause logget)`)
+        : uiT('Timer resumed', 'Klokken gjenopptatt'));
     } else {
       pauseCurrentTimer();
       st.pauseActive = {
@@ -2070,8 +2074,12 @@ window.StudyRunner = (() => {
         startedAtIso: new Date().toISOString(),
       };
       workClock?.setPaused?.(true, 'manual');
+      renderRunnerNotice(isBlindUnfinished);
       tickLiveClocks();
-      toast('Paused — click timer or press P to resume');
+      toast(uiT(
+        'Timer paused · Resume when back from interruption (reading notes & AI discussion count as focus)',
+        'Klokken er satt på pause · Fortsett når du er tilbake (notatlesing og KI-hjelp teller som fokus)'
+      ));
     }
   }
 
@@ -4206,6 +4214,9 @@ window.StudyRunner = (() => {
     const liveAids = activeRun.mode === 'exam' ? countActiveRunAids() : { hintsTotal: 0, hintedQCount: 0, refQCount: 0, refTotalSec: 0 };
     const openBookExam = isOpenBookExamCourse(activeRun.courseMeta);
     const breaksCount = Number(activeRun.examBreakCount || 0);
+    const curQ = currentQuestion();
+    const curSt = curQ ? itemState(curQ.id) : null;
+    const isManualPaused = Boolean(curSt?.pauseActive?.reason === 'manual_pause' && !devMode.isActive());
 
     if (isBlindUnfinished) {
       const { answeredCount, total } = computeRunSummary();
@@ -4268,6 +4279,12 @@ window.StudyRunner = (() => {
         breaksCount > 0 ? `<span class="runner-notice-bit">${icon('coffee', { size: 12 })}<span>${breaksCount} break${breaksCount === 1 ? '' : 's'} taken</span></span>` : '',
       ].filter(Boolean);
       notice.innerHTML = parts.join('');
+    } else if (isManualPaused) {
+      notice.innerHTML = `<span>${esc(uiT(
+        'Timer paused · Resume when back from interruption (reading notes & AI discussion count as focus)',
+        'Klokken er satt på pause · Fortsett når du er tilbake (notatlesing og KI-hjelp teller som fokus)'
+      ))}</span><button type="button" class="mini-tool-btn" id="btn-run-resume-notice">${esc(uiT('Resume', 'Fortsett'))}</button>`;
+      document.getElementById('btn-run-resume-notice')?.addEventListener('click', toggleManualPause);
     } else if (suggestBreak) {
       notice.innerHTML = '<span>Two misses in a row</span><button type="button" class="mini-tool-btn" id="btn-run-break-nudge">Take a break</button>';
       document.getElementById('btn-run-break-nudge').onclick = () => workClock?.triggerBreak?.(false);
@@ -7884,6 +7901,7 @@ window.StudyRunner = (() => {
   function updateRunnerPace(st, activeSec, finished) {
     const pace = document.getElementById('runner-pace');
     const button = document.getElementById('run-live-pill');
+    const youLbl = document.getElementById('run-pace-you-lbl');
     const you = document.getElementById('run-pace-you');
     const status = document.getElementById('run-pace-status');
     const hintTime = st.hintsUsed * st.handicapPerHintSec;
@@ -7893,34 +7911,58 @@ window.StudyRunner = (() => {
     const devPaused = devMode.isActive();
     const paused = st.runningSince === null && !finished;
     let tone = 'running';
-    let message = `${clockSec(Math.ceil(remaining))} left`;
+    let message = `${clockSec(Math.ceil(remaining))} ${uiT('left', 'igjen')}`;
     if (st.loggedAttempt?.beatAi) {
       tone = 'beat';
-      message = 'Target beaten';
+      message = uiT('Target beaten', 'Målet slått');
     } else if (remaining <= 0) {
       tone = 'overtime';
       const overtime = Math.floor(-remaining);
-      message = overtime ? `${clockSec(overtime)} over` : 'Target reached';
+      message = overtime ? `${clockSec(overtime)} ${uiT('over', 'over')}` : uiT('Target reached', 'Måltid nådd');
     } else if (finished) {
       tone = 'review';
-      message = 'Review';
+      message = uiT('Review', 'Gjennomgang');
     } else if (remaining <= Math.min(30, st.targetSec * 0.08)) {
       tone = 'urgent';
     } else if (remaining <= Math.min(120, st.targetSec * 0.2)) {
       tone = 'near';
     }
 
-    if (paused) message = `${devPaused ? 'Dev paused' : 'Paused'} · ${message}`;
-    const action = st.pauseActive ? 'Resume question timer' : 'Pause question timer';
-    const buttonLabel = finished ? 'Your final time' : devPaused ? 'Timer paused for Dev Mode' : action;
-    const hintLabel = hintTime ? ` · Includes ${clockSec(hintTime)} for hints` : '';
+    if (paused) message = `${devPaused ? uiT('Dev paused', 'Utviklerpause') : uiT('Paused', 'Pause')} · ${message}`;
+    const action = st.pauseActive
+      ? uiT('Resume question timer', 'Fortsett oppgaveklokken')
+      : uiT('Pause question timer', 'Sett oppgaveklokken på pause');
+    const pauseTooltip = st.pauseActive
+      ? uiT(
+          'Timer paused · Resume when back from interruption (reading notes & AI discussion count as focus)',
+          'Klokken er satt på pause · Fortsett når du er tilbake (notatlesing og KI-hjelp teller som fokus)'
+        )
+      : uiT(
+          'Pause only for non-study interruptions — keep running while reading notes, asking AI, or discussing with classmates (that counts as focus time)',
+          'Sett bare på pause ved avbrudd utenom studier — la klokken gå mens du leser notater, spør KI eller diskuterer med medstudenter (det teller som fokus)'
+        );
+    const buttonLabel = finished
+      ? uiT('Your final time', 'Din slutttid')
+      : devPaused
+      ? uiT('Timer paused for Dev Mode', 'Klokken er satt på pause i utviklermodus')
+      : action;
+    const hintLabel = hintTime ? ` · ${uiT(`Includes ${clockSec(hintTime)} for hints`, `Inkluderer ${clockSec(hintTime)} for hint`)}` : '';
     const pauseSc = getShortcutConfig().pause;
-    const buttonTitle = (finished || devPaused ? buttonLabel : `${buttonLabel}${shortcutParen(pauseSc)}`) + hintLabel;
+    const buttonTitle = (finished || devPaused ? buttonLabel : `${pauseTooltip}${shortcutParen(pauseSc)}`) + hintLabel;
     button.disabled = finished || devPaused;
     if (button.getAttribute('aria-label') !== buttonLabel) button.setAttribute('aria-label', buttonLabel);
     if (button.title !== buttonTitle) button.title = buttonTitle;
+    const nextYouLbl = uiT('You', 'Du');
+    if (youLbl && youLbl.textContent !== nextYouLbl) youLbl.textContent = nextYouLbl;
     if (you.textContent !== elapsedLabel) you.textContent = elapsedLabel;
     if (status.textContent !== message) status.textContent = message;
+    const statusTip = paused && !devPaused
+      ? uiT(
+          'Timer paused · Resume when back from interruption (reading notes & AI discussion count as focus)',
+          'Klokken er satt på pause · Fortsett når du er tilbake (notatlesing og KI-hjelp teller som fokus)'
+        )
+      : '';
+    if (status.title !== statusTip) status.title = statusTip;
     if (pace.dataset.tone !== tone) pace.dataset.tone = tone;
     pace.toggleAttribute('data-paused', paused);
     const progress = Math.min(1, elapsed / st.targetSec);
@@ -8013,7 +8055,7 @@ window.StudyRunner = (() => {
     if (examCd && activeRun.examBudgetSec && !activeRun.paperSubmitted) {
       const remSec = Math.max(0, activeRun.examBudgetSec - totalExamActiveSec());
       const isPausedExam = workClock?.getState?.().mode === 'break' || st.runningSince === null;
-      const cdText = `${clockSec(remSec)} left`;
+      const cdText = `${clockSec(remSec)} ${uiT('left', 'igjen')}`;
       const cdState = `${isPausedExam ? 'p:' : 'r:'}${cdText}`;
       if (examCd.dataset.cdState !== cdState) {
         examCd.dataset.cdState = cdState;
@@ -8577,6 +8619,13 @@ window.StudyRunner = (() => {
     });
     document.getElementById('run-submit-exam-btn')?.addEventListener('click', () => promptSubmitFullExam());
     document.getElementById('run-live-pill')?.addEventListener('click', toggleManualPause);
+    window.addEventListener('studyos:langchange', () => {
+      if (!activeRun || document.getElementById('view-runner')?.hidden) return;
+      const q = currentQuestion();
+      if (q) saveInlineRefScroll(q, itemState(q.id));
+      renderRunner();
+      tickLiveClocks();
+    });
     document.addEventListener('click', (ev) => {
       const item = ev.target?.closest?.('.runner-menu-item');
       if (item) {
@@ -8745,6 +8794,9 @@ window.StudyRunner = (() => {
         if (nextBtn && !nextBtn.disabled) {
           nextBtn.click();
           e.preventDefault();
+        } else if (activeRun.index + 1 < activeRun.questionIds.length) {
+          enterQuestion(activeRun.index + 1);
+          e.preventDefault();
         }
       } else if (key === 'enter') {
         const btn =
@@ -8758,7 +8810,11 @@ window.StudyRunner = (() => {
           e.preventDefault();
         }
       } else if (sc.hint && key === sc.hint) {
-        (document.getElementById('btn-hint') || document.getElementById('btn-ai-hint'))?.click();
+        const hintBtn = document.getElementById('btn-hint') || document.getElementById('btn-ai-hint');
+        if (hintBtn && !hintBtn.disabled) {
+          hintBtn.click();
+          e.preventDefault();
+        }
       } else if (sc.tutor && key === sc.tutor) {
         const isBlind = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
         if (!isBlind) {
@@ -8766,9 +8822,14 @@ window.StudyRunner = (() => {
           window.StudyAiTutor?.toggle?.();
         }
       } else if (sc.solution && key === sc.solution) {
-        document.getElementById('btn-reveal-sol')?.click();
+        const solBtn = document.getElementById('btn-reveal-sol');
+        if (solBtn && !solBtn.disabled) {
+          solBtn.click();
+          e.preventDefault();
+        }
       } else if (sc.reference && key === sc.reference) {
         toggleRunnerReference();
+        e.preventDefault();
       } else if (sc.explorer && key === sc.explorer) {
         const isBlind = activeRun.mode === 'exam' && activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
         if (!isBlind) {
@@ -8783,14 +8844,23 @@ window.StudyRunner = (() => {
         e.preventDefault();
       } else if (sc.flag && key === sc.flag) {
         const flagBtn = document.getElementById('btn-flag-exam') || document.querySelector('[data-set-status="revisit"]');
-        flagBtn?.click();
+        if (flagBtn && !flagBtn.disabled) {
+          flagBtn.click();
+          e.preventDefault();
+        }
       } else if (sc.split && key === sc.split) {
         toggleSplitWorkspace();
         e.preventDefault();
       } else if (key === 'arrowright') {
-        if (activeRun.index + 1 < activeRun.questionIds.length) enterQuestion(activeRun.index + 1);
+        if (activeRun.index + 1 < activeRun.questionIds.length) {
+          enterQuestion(activeRun.index + 1);
+          e.preventDefault();
+        }
       } else if (key === 'arrowleft') {
-        if (activeRun.index > 0) enterQuestion(activeRun.index - 1);
+        if (activeRun.index > 0) {
+          enterQuestion(activeRun.index - 1);
+          e.preventDefault();
+        }
       }
     });
 

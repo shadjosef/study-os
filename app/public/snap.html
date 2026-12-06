@@ -163,6 +163,42 @@
         color: #f4fbf8;
       }
     }
+    .hdr-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .hdr-lang-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-height: 28px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-edge);
+      background: color-mix(in srgb, var(--panel) 84%, transparent);
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: var(--glass-highlight);
+      transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+    .hdr-lang-btn:active { transform: scale(0.95); }
+    .hdr-lang-btn .is-on { color: var(--ink); }
+    .hdr-lang-btn .lang-sep { opacity: 0.45; margin: 0 1px; }
+    @media (prefers-color-scheme: dark) {
+      .hdr-lang-btn {
+        background: rgba(255, 255, 255, 0.08);
+        border-color: rgba(255, 255, 255, 0.13);
+      }
+      .hdr-lang-btn .is-on { color: #f4fbf8; }
+    }
     .pill {
       display: inline-flex;
       align-items: center;
@@ -796,7 +832,7 @@
   </style>
 </head>
 <body>
-  <div class="wrap">
+  <div class="wrap" data-no-i18n>
     <header>
       <span class="brand">
         <img src="./pwa/icon-48-v2.png" width="22" height="22" alt="">
@@ -806,15 +842,18 @@
       <div class="mode-switch" id="mode-switch" role="tablist" aria-label="Pad mode">
         <button type="button" class="mode-tab is-active" id="tab-ink" role="tab" aria-selected="true">
           <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
-          <span>Ink Canvas</span>
+          <span id="tab-ink-lbl">Ink Canvas</span>
         </button>
         <button type="button" class="mode-tab" id="tab-snap" role="tab" aria-selected="false">
           <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-          <span>Snap / Upload</span>
+          <span id="tab-snap-lbl">Snap / Upload</span>
         </button>
       </div>
 
-      <span class="pill" id="conn-pill"><span class="dot"></span><span id="conn-txt">Connecting…</span></span>
+      <div class="hdr-right">
+        <button type="button" class="hdr-lang-btn" id="hdr-lang-btn" data-no-i18n aria-label="Switch language to Norwegian (NO)" title="Language: English (click for Norwegian)"><span>NO</span><span class="lang-sep" aria-hidden="true">/</span><span class="is-on">EN</span></button>
+        <span class="pill" id="conn-pill"><span class="dot"></span><span id="conn-txt">Connecting…</span></span>
+      </div>
     </header>
 
     <main class="card" id="main-card">
@@ -832,10 +871,10 @@
           <div class="q-nav">
             <button type="button" class="nav-btn" id="btn-prev-q" title="Previous question on laptop" aria-label="Previous question">
               <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-              <span class="nav-lbl">Prev</span>
+              <span class="nav-lbl" id="prev-q-lbl">Prev</span>
             </button>
             <button type="button" class="nav-btn" id="btn-next-q" title="Next question on laptop" aria-label="Next question">
-              <span class="nav-lbl">Next</span>
+              <span class="nav-lbl" id="next-q-lbl">Next</span>
               <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
           </div>
@@ -864,15 +903,15 @@
           <div class="tb-group" aria-label="Tools">
             <button type="button" class="tb-btn is-active" id="tool-pen" title="Pen">
               <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-              <span class="tb-lbl">Pen</span>
+              <span class="tb-lbl" id="pen-lbl">Pen</span>
             </button>
             <button type="button" class="tb-btn" id="tool-hl" title="Highlighter">
               <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
-              <span class="tb-lbl">Highlight</span>
+              <span class="tb-lbl" id="hl-lbl">Highlight</span>
             </button>
             <button type="button" class="tb-btn" id="tool-eraser" title="Eraser">
               <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
-              <span class="tb-lbl">Eraser</span>
+              <span class="tb-lbl" id="eraser-lbl">Eraser</span>
             </button>
           </div>
 
@@ -927,7 +966,7 @@
           <canvas class="ink-live" id="ink-live"></canvas>
           <div class="canvas-hint" id="canvas-hint">
             <svg class="ui-ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-            <span>Write with Apple Pencil, Smart Pen, or finger</span>
+            <span id="canvas-hint-lbl">Write with Apple Pencil, Smart Pen, or finger</span>
           </div>
           <div class="canvas-badge" id="canvas-badge">Auto-saved per question</div>
         </div>
@@ -950,22 +989,22 @@
           <div class="btn-row">
             <label class="ghost-btn">
               <svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
-              <span>Photos / Files</span>
+              <span id="photos-lbl">Photos / Files</span>
               <input type="file" id="inp-photo" accept="image/*" hidden>
             </label>
             <label class="ghost-btn">
               <svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-              <span>Camera</span>
+              <span id="camera-lbl">Camera</span>
               <input type="file" id="inp-camera" accept="image/*" capture="environment" hidden>
             </label>
           </div>
-          <div style="font-size:12.5px;color:var(--muted)">
+          <div id="snap-apps-hint" style="font-size:12.5px;color:var(--muted)">
             Works with <strong>Goodnotes</strong>, <strong>StarNote</strong>, <strong>Notein</strong>, Notability &amp; paper photos
           </div>
         </div>
 
         <label class="toggle-row">
-          <span>Auto-crop blank margins &amp; toolbars</span>
+          <span id="autocrop-lbl">Auto-crop blank margins &amp; toolbars</span>
           <input type="checkbox" id="chk-autocrop" checked>
         </label>
       </section>
@@ -979,8 +1018,8 @@
     </main>
 
     <section class="card unpaired-card" id="unpaired-card" hidden>
-      <h1>Scan the QR code in Study-OS</h1>
-      <p>Open any exercise on your laptop, tap <strong>Tablet / Phone QR</strong>, and scan the QR code with your iPad, Android tablet, or phone camera to link automatically for 30 days.</p>
+      <h1 id="unpaired-title">Scan the QR code in Study-OS</h1>
+      <p id="unpaired-desc">Open any exercise on your laptop, tap <strong>Tablet / Phone QR</strong>, and scan the QR code with your iPad, Android tablet, or phone camera to link automatically for 30 days.</p>
     </section>
 
     <div class="tips" id="tips-box">
@@ -988,6 +1027,7 @@
     </div>
   </div>
 
+  <script src="./js/i18n.js"></script>
   <script src="./js/pad-snap.js"></script>
   <script>
     (() => {
@@ -1004,6 +1044,212 @@
       const CHECK_SVG = '<svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
       const MCQ_CHECK_SVG = '<svg class="ui-ico mcq-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
       const MCQ_CROSS_SVG = '<svg class="ui-ico mcq-cross" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+
+      const isNb = () => window.StudyI18n?.getLang?.() === 'nb';
+      const tr = (en, nb) => (window.StudyI18n?.t ? window.StudyI18n.t(en, nb) : (isNb() ? nb : en));
+
+      let connState = 'connecting'; // 'connecting' | 'unpaired' | 'paired' | 'expired' | 'reconnecting'
+      let pairedCode = '';
+      let lastStatus = {
+        en: 'Bookmark or Add to Home Screen — stays paired for 30 days.',
+        nb: 'Lagre som bokmerke eller legg til på Hjem-skjermen — forblir tilkoblet i 30 dager.',
+        cls: '',
+        withCheck: false,
+      };
+      let lastPreviewMeta = null; // { kind: 'ink' | 'snap', seq, width, height, kb, cropped }
+      let mcqSyncState = null; // null | { type: 'synced', letter }
+      let inkSubmitting = false;
+      let snapSubmitting = false;
+      let onPadLangRefresh = null;
+
+      function renderConnPill() {
+        const pill = $('conn-pill');
+        const txt = $('conn-txt');
+        if (!pill || !txt) return;
+        pill.classList.remove('is-err', 'is-warn');
+        if (connState === 'unpaired') {
+          pill.classList.add('is-err');
+          txt.textContent = tr('Not paired', 'Ikke tilkoblet');
+        } else if (connState === 'expired') {
+          pill.classList.add('is-err');
+          txt.textContent = tr('Expired', 'Utløpt');
+        } else if (connState === 'reconnecting') {
+          pill.classList.add('is-warn');
+          txt.textContent = tr('Reconnecting…', 'Kobler til på nytt…');
+        } else if (connState === 'paired') {
+          txt.textContent = pairedCode ? `${tr('Paired', 'Tilkoblet')} · ${pairedCode}` : tr('Paired', 'Tilkoblet');
+        } else {
+          txt.textContent = tr('Connecting…', 'Kobler til…');
+        }
+      }
+
+      function renderStatusLine() {
+        const el = $('status-line');
+        if (!el) return;
+        const msg = tr(lastStatus.en, lastStatus.nb);
+        el.className = 'status-line' + (lastStatus.cls ? ' ' + lastStatus.cls : '');
+        el.textContent = '';
+        if (lastStatus.withCheck) {
+          el.insertAdjacentHTML('beforeend', CHECK_SVG);
+          const span = document.createElement('span');
+          span.textContent = msg;
+          el.appendChild(span);
+        } else {
+          el.textContent = msg;
+        }
+      }
+
+      function setStatusBilingual(en, nb, cls = '', withCheck = false) {
+        lastStatus = { en, nb: nb || en, cls, withCheck };
+        renderStatusLine();
+      }
+
+      function setStatus(msg, cls = '', withCheck = false) {
+        setStatusBilingual(msg, msg, cls, withCheck);
+      }
+
+      function renderPreviewMeta() {
+        const metaEl = $('preview-meta');
+        const imgEl = $('preview-img');
+        if (imgEl) imgEl.alt = tr('Last sent handwritten work', 'Sist sendte håndskrift');
+        if (!metaEl || !lastPreviewMeta) return;
+        const m = lastPreviewMeta;
+        const prefix = m.kind === 'ink' ? tr('Ink', 'Håndskrift') : tr('Snap', 'Bilde');
+        const cropTxt = m.cropped ? tr(' (auto-cropped)', ' (autobeskåret)') : '';
+        metaEl.textContent = `${prefix} #${m.seq} · ${m.width}×${m.height} · ${m.kb} KB${cropTxt}`;
+      }
+
+      function renderActionButtonLabels() {
+        const inkLbl = $('btn-submit-ink')?.querySelector('.btn-lbl');
+        if (inkLbl) {
+          inkLbl.textContent = inkSubmitting
+            ? tr('Sending ink to laptop…', 'Sender håndskrift til PC…')
+            : tr('Submit Ink to Laptop', 'Send håndskrift til PC');
+        }
+        const snapLbl = $('btn-paste-send')?.querySelector('.btn-lbl');
+        if (snapLbl) {
+          snapLbl.textContent = snapSubmitting
+            ? tr('Cropping & sending…', 'Beskjærer og sender…')
+            : tr('Paste Screenshot & Send', 'Lim inn skjermbilde og send');
+        }
+      }
+
+      function applyStaticLanguage() {
+        const nb = isNb();
+        document.documentElement.lang = nb ? 'nb' : 'en';
+        const hdrBtn = $('hdr-lang-btn');
+        if (hdrBtn) {
+          hdrBtn.innerHTML = `<span class="${nb ? 'is-on' : ''}">NO</span><span class="lang-sep" aria-hidden="true">/</span><span class="${nb ? '' : 'is-on'}">EN</span>`;
+          hdrBtn.setAttribute('aria-label', nb ? 'Bytt språk til engelsk (EN)' : 'Switch language to Norwegian (NO)');
+          hdrBtn.title = nb ? 'Språk: Norsk (klikk for engelsk)' : 'Language: English (click for Norwegian)';
+        }
+
+        const setText = (id, en, nbStr) => { const el = $(id); if (el) el.textContent = tr(en, nbStr); };
+        const setAttr = (id, attr, en, nbStr) => { const el = $(id); if (el) el.setAttribute(attr, tr(en, nbStr)); };
+
+        setAttr('mode-switch', 'aria-label', 'Pad mode', 'Tegnebrett-modus');
+        setText('tab-ink-lbl', 'Ink Canvas', 'Tegneflate');
+        setText('tab-snap-lbl', 'Snap / Upload', 'Bilde / Last opp');
+
+        setAttr('active-ex', 'aria-label', 'Active laptop question', 'Aktiv oppgave på PC');
+        setAttr('btn-prev-q', 'title', 'Previous question on laptop', 'Forrige oppgave på PC');
+        setAttr('btn-prev-q', 'aria-label', 'Previous question', 'Forrige oppgave');
+        setText('prev-q-lbl', 'Prev', 'Forrige');
+        setAttr('btn-next-q', 'title', 'Next question on laptop', 'Neste oppgave på PC');
+        setAttr('btn-next-q', 'aria-label', 'Next question', 'Neste oppgave');
+        setText('next-q-lbl', 'Next', 'Neste');
+
+        setAttr('mcq-panel', 'aria-label', 'Multiple choice options', 'Flervalgsalternativer');
+        setAttr('ink-section', 'aria-label', 'Handwriting ink canvas', 'Tegneflate for håndskrift');
+        setAttr('tool-pen', 'title', 'Pen', 'Penn');
+        setText('pen-lbl', 'Pen', 'Penn');
+        setAttr('tool-hl', 'title', 'Highlighter', 'Merkepenn');
+        setText('hl-lbl', 'Highlight', 'Merkepenn');
+        setAttr('tool-eraser', 'title', 'Eraser', 'Viskelær');
+        setText('eraser-lbl', 'Eraser', 'Viskelær');
+
+        setAttr('color-group', 'aria-label', 'Ink colors', 'Farger');
+        const colorLabels = {
+          '#0f172a': ['Ink Slate', 'Mørk grå'],
+          '#059669': ['Emerald', 'Smaragdgrønn'],
+          '#2563eb': ['Blue', 'Blå'],
+          '#dc2626': ['Red', 'Rød'],
+          '#facc15': ['Amber', 'Gul'],
+        };
+        document.querySelectorAll('#color-group .swatch-btn').forEach((btn) => {
+          const pair = colorLabels[btn.dataset.color];
+          if (pair) {
+            const lbl = tr(pair[0], pair[1]);
+            btn.title = lbl;
+            btn.setAttribute('aria-label', lbl);
+          }
+        });
+
+        setAttr('size-group', 'aria-label', 'Stroke width', 'Strektykkelse');
+        const sizeLabels = {
+          '2.2': ['Fine', 'Tynn', 'Fine stroke', 'Tynn strek'],
+          '3.6': ['Medium', 'Middels', 'Medium stroke', 'Middels strek'],
+          '5.6': ['Bold', 'Tykk', 'Bold stroke', 'Tykk strek'],
+        };
+        document.querySelectorAll('#size-group .size-btn').forEach((btn) => {
+          const entry = sizeLabels[btn.dataset.size];
+          if (entry) {
+            btn.title = tr(entry[0], entry[1]);
+            btn.setAttribute('aria-label', tr(entry[2], entry[3]));
+          }
+        });
+
+        setAttr('btn-undo', 'title', 'Undo', 'Angre');
+        setAttr('btn-undo', 'aria-label', 'Undo', 'Angre');
+        setAttr('btn-redo', 'title', 'Redo', 'Gjør om');
+        setAttr('btn-redo', 'aria-label', 'Redo', 'Gjør om');
+        setAttr('btn-clear', 'title', 'Clear canvas', 'Tøm ark');
+        setAttr('btn-clear', 'aria-label', 'Clear canvas', 'Tøm ark');
+        setAttr('btn-paper', 'title', 'Switch paper style (Dot Grid / Ruled / Blank)', 'Bytt arktype (Prikkrutenett / Linjert / Blankt)');
+        setAttr('btn-palm', 'title', 'Stylus-only palm rejection (ignore finger/palm touches)', 'Kun penn / håndflateavvisning (ignorerer fingre og håndflate)');
+        setText('canvas-hint-lbl', 'Write with Apple Pencil, Smart Pen, or finger', 'Skriv med Apple Pencil, Smart Pen eller finger');
+
+        setAttr('snap-section', 'aria-label', 'Screenshot and photo upload', 'Skjermbilde- og bildeopplasting');
+        setText('photos-lbl', 'Photos / Files', 'Bilder / Filer');
+        setText('camera-lbl', 'Camera', 'Kamera');
+        const appsHint = $('snap-apps-hint');
+        if (appsHint) {
+          appsHint.innerHTML = nb
+            ? 'Fungerer med <strong>Goodnotes</strong>, <strong>StarNote</strong>, <strong>Notein</strong>, Notability og bilder av papirark'
+            : 'Works with <strong>Goodnotes</strong>, <strong>StarNote</strong>, <strong>Notein</strong>, Notability &amp; paper photos';
+        }
+        setText('autocrop-lbl', 'Auto-crop blank margins & toolbars', 'Beskjær tomme marger og verktøylinjer automatisk');
+
+        setText('unpaired-title', 'Scan the QR code in Study-OS', 'Skann QR-koden i Study-OS');
+        const unpairedDesc = $('unpaired-desc');
+        if (unpairedDesc) {
+          unpairedDesc.innerHTML = nb
+            ? 'Åpne en oppgave på PC-en, trykk <strong>Nettbrett / Mobil QR</strong>, og skann QR-koden med iPad, Android-nettbrett eller mobilkamera for å koble til automatisk i 30 dager.'
+            : 'Open any exercise on your laptop, tap <strong>Tablet / Phone QR</strong>, and scan the QR code with your iPad, Android tablet, or phone camera to link automatically for 30 days.';
+        }
+        const tipsBox = $('tips-box');
+        if (tipsBox) {
+          tipsBox.innerHTML = nb
+            ? '<strong>Bokmerkbar Live Pad (30 dagers tilkobling):</strong> Legg til denne siden på Hjem-skjermen på iPad eller Xiaomi Pad for å koble til med én gang når du studerer. Tegninger lagres automatisk per oppgave; bytt til <strong>Bilde / Last opp</strong> når som helst for Goodnotes, StarNote eller kamerabilder.'
+            : '<strong>Bookmarkable Live Pad (30-day pairing):</strong> Add this page to your iPad or Xiaomi Pad Home Screen to reconnect immediately whenever you study. Drawings save automatically per question; switch to <strong>Snap / Upload</strong> anytime for Goodnotes, StarNote, or camera photos.';
+        }
+
+        renderConnPill();
+        renderStatusLine();
+        renderPreviewMeta();
+        renderActionButtonLabels();
+        if (typeof onPadLangRefresh === 'function') onPadLangRefresh();
+      }
+
+      if (!window.StudyI18n) {
+        $('hdr-lang-btn')?.addEventListener('click', () => {
+          const next = document.documentElement.lang === 'nb' ? 'en' : 'nb';
+          try { localStorage.setItem('study-os-ui-lang-v1', next); } catch {}
+          document.documentElement.lang = next;
+          applyStaticLanguage();
+        });
+      }
+      window.addEventListener('studyos:langchange', applyStaticLanguage);
 
       function parseHashCreds() {
         const rawHash = (location.hash || '').replace(/^#/, '');
@@ -1038,8 +1284,8 @@
         $('mode-switch').hidden = true;
         $('tips-box').hidden = true;
         $('unpaired-card').hidden = false;
-        $('conn-pill').classList.add('is-err');
-        $('conn-txt').textContent = 'Not paired';
+        connState = 'unpaired';
+        applyStaticLanguage();
         return;
       }
 
@@ -1059,20 +1305,6 @@
         if (next > Number(creds.expiresAt || 0)) {
           creds.expiresAt = next;
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(creds)); } catch {}
-        }
-      }
-
-      function setStatus(msg, cls = '', withCheck = false) {
-        const el = $('status-line');
-        el.className = 'status-line' + (cls ? ' ' + cls : '');
-        el.textContent = '';
-        if (withCheck) {
-          el.insertAdjacentHTML('beforeend', CHECK_SVG);
-          const span = document.createElement('span');
-          span.textContent = msg;
-          el.appendChild(span);
-        } else {
-          el.textContent = msg;
         }
       }
 
@@ -1156,6 +1388,16 @@
           .trim();
       }
 
+      function formatQuestionKind(kind) {
+        const low = String(kind || '').trim().toLowerCase();
+        if (low === 'mcq') return tr('MCQ', 'Flervalg');
+        if (low === 'numeric') return tr('Numeric', 'Tall');
+        if (low === 'written') return tr('Written', 'Skriftlig');
+        if (low === 'calculation') return tr('Calculation', 'Utregning');
+        if (low === 'derivation') return tr('Derivation', 'Utledning');
+        return low ? low.toUpperCase() : '';
+      }
+
       function renderActiveBanner() {
         const courseText = String(activeState?.course || lastActiveCourse || '').trim();
         const titleText = String(activeState?.title || lastActiveTitle || '').trim();
@@ -1164,13 +1406,13 @@
         const kind = String(activeState?.kind || '').trim();
         const snippet = cleanQuestionSnippet(activeState?.promptSnippet || '');
 
-        $('ex-course').textContent = courseText || 'Paired';
-        $('ex-title').textContent = titleText || 'Open any Math, Accounting, or MCQ exercise on your laptop';
+        $('ex-course').textContent = courseText || tr('Paired', 'Tilkoblet');
+        $('ex-title').textContent = titleText || tr('Open any Math, Accounting, or MCQ exercise on your laptop', 'Åpne en matte-, regnskaps- eller flervalgsoppgave på PC-en');
 
         const counterEl = $('ex-counter');
         if (total > 0) {
           const displayNum = Math.min(Math.max(0, index) + 1, total);
-          counterEl.textContent = `Q ${displayNum} / ${total}`;
+          counterEl.textContent = tr(`Q ${displayNum} / ${total}`, `Oppg. ${displayNum} / ${total}`);
           counterEl.hidden = false;
         } else {
           counterEl.hidden = true;
@@ -1178,7 +1420,7 @@
 
         const kindEl = $('ex-kind');
         if (kind) {
-          kindEl.textContent = kind.toUpperCase();
+          kindEl.textContent = formatQuestionKind(kind);
           kindEl.hidden = false;
         } else {
           kindEl.hidden = true;
@@ -1193,7 +1435,7 @@
         if (snippet) {
           snippetWrap.hidden = false;
           const firstLine = snippet.replace(/\s+/g, ' ').slice(0, 140);
-          $('q-snippet-preview').textContent = snippetExpanded ? 'Hide prompt' : firstLine;
+          $('q-snippet-preview').textContent = snippetExpanded ? tr('Hide prompt', 'Skjul oppgavetekst') : firstLine;
           $('q-snippet-body').textContent = snippet;
           $('q-snippet-body').hidden = !snippetExpanded;
           $('btn-snippet-toggle').setAttribute('aria-expanded', snippetExpanded ? 'true' : 'false');
@@ -1233,30 +1475,28 @@
         }
 
         if (isRevealed) {
-          headTitle.textContent = 'Multiple Choice · Answer revealed';
+          headTitle.textContent = tr('Multiple Choice · Answer revealed', 'Flervalg · Fasit vist');
           syncLbl.className = '';
           if (correctIdx >= 0 && selectedIdx >= 0) {
             if (selectedIdx === correctIdx) {
-              syncLbl.textContent = 'Correct';
+              syncLbl.textContent = tr('Correct', 'Riktig');
               syncLbl.className = 'mcq-sync-good';
             } else {
-              syncLbl.textContent = `Answer: ${LETTERS[correctIdx] || String(correctIdx + 1)}`;
+              syncLbl.textContent = `${tr('Answer:', 'Fasit:')} ${LETTERS[correctIdx] || String(correctIdx + 1)}`;
               syncLbl.className = 'mcq-sync-bad';
             }
           } else if (correctIdx >= 0) {
-            syncLbl.textContent = `Answer: ${LETTERS[correctIdx] || String(correctIdx + 1)}`;
+            syncLbl.textContent = `${tr('Answer:', 'Fasit:')} ${LETTERS[correctIdx] || String(correctIdx + 1)}`;
             syncLbl.className = 'mcq-sync-good';
           } else {
-            syncLbl.textContent = 'Locked';
+            syncLbl.textContent = tr('Locked', 'Låst');
           }
         } else {
-          headTitle.textContent = 'Multiple Choice · Tap to answer on laptop';
-          if (syncLbl.className) {
-            syncLbl.className = '';
-            if (syncLbl.textContent === 'Correct' || syncLbl.textContent === 'Locked' || syncLbl.textContent.startsWith('Answer:')) {
-              syncLbl.textContent = '';
-            }
-          }
+          headTitle.textContent = tr('Multiple Choice · Tap to answer on laptop', 'Flervalg · Trykk for å svare på PC');
+          syncLbl.className = '';
+          syncLbl.textContent = mcqSyncState?.type === 'synced'
+            ? `${tr('Synced', 'Synkronisert')} ${mcqSyncState.letter}`
+            : '';
         }
 
         const compactTwoCol = options.length >= 2 && options.length <= 4 && options.every((opt) => {
@@ -1317,7 +1557,7 @@
         setTimeout(() => { if (!document.hidden) refreshInfo(); }, 1100);
       }
 
-      async function sendPadAction(payload, statusLabel) {
+      async function sendPadAction(payload, statusEn, statusNb) {
         if (actionBusy) return;
         actionBusy = true;
         renderActiveBanner();
@@ -1327,10 +1567,11 @@
             pushKey: creds.pushKey,
             ...payload,
           });
-          if (statusLabel) setStatus(statusLabel, 'ok', true);
+          if (statusEn) setStatusBilingual(statusEn, statusNb || statusEn, 'ok', true);
           scheduleFastRefresh();
         } catch (err) {
-          setStatus(err?.message || 'Could not sync action to laptop.', 'err');
+          if (err?.message) setStatus(err.message, 'err');
+          else setStatusBilingual('Could not sync action to laptop.', 'Kunne ikke synkronisere handlingen til PC-en.', 'err');
         } finally {
           actionBusy = false;
           renderActiveBanner();
@@ -1341,23 +1582,30 @@
         if (activeState?.revealed) return;
         pendingMcq = { questionKey: currentQuestionKey, displayIndex, until: Date.now() + 2600 };
         if (activeState) activeState.selectedChoice = displayIndex;
-        $('mcq-sync-label').className = '';
-        $('mcq-sync-label').textContent = `Synced ${letter}`;
+        mcqSyncState = { type: 'synced', letter };
         renderMcqPanel();
         sendPadAction({
           type: 'select_mcq',
           displayIndex,
           questionId: activeState?.questionId || '',
-        }, `Selected option ${letter} on laptop`);
+        }, `Selected option ${letter} on laptop`, `Valgte alternativ ${letter} på PC`);
       }
 
       $('btn-prev-q').addEventListener('click', () => {
         flushCurrentInkToStorage();
-        sendPadAction({ type: 'prev', questionId: activeState?.questionId || '' }, 'Moving to previous question on laptop…');
+        sendPadAction(
+          { type: 'prev', questionId: activeState?.questionId || '' },
+          'Moving to previous question on laptop…',
+          'Går til forrige oppgave på PC…'
+        );
       });
       $('btn-next-q').addEventListener('click', () => {
         flushCurrentInkToStorage();
-        sendPadAction({ type: 'next', questionId: activeState?.questionId || '' }, 'Moving to next question on laptop…');
+        sendPadAction(
+          { type: 'next', questionId: activeState?.questionId || '' },
+          'Moving to next question on laptop…',
+          'Går til neste oppgave på PC…'
+        );
       });
 
       // -----------------------------------------------------------------------
@@ -1370,9 +1618,9 @@
       const liveCtx = liveCanvas.getContext('2d');
 
       const PAPER_MODES = [
-        { id: 'dot', cls: 'paper-dot', label: 'Dot Grid' },
-        { id: 'ruled', cls: 'paper-ruled', label: 'Ruled' },
-        { id: 'blank', cls: 'paper-blank', label: 'Blank' },
+        { id: 'dot', cls: 'paper-dot', en: 'Dot Grid', nb: 'Prikkrutenett' },
+        { id: 'ruled', cls: 'paper-ruled', en: 'Ruled', nb: 'Linjert' },
+        { id: 'blank', cls: 'paper-blank', en: 'Blank', nb: 'Blankt' },
       ];
 
       function loadPrefs() {
@@ -1419,14 +1667,16 @@
         const cur = PAPER_MODES.find((p) => p.id === prefs.paper) || PAPER_MODES[0];
         stageEl.classList.remove('paper-dot', 'paper-ruled', 'paper-blank');
         stageEl.classList.add(cur.cls);
-        $('paper-lbl').textContent = cur.label;
+        $('paper-lbl').textContent = tr(cur.en, cur.nb);
       }
 
       function applyPalmRejectUi() {
         const btn = $('btn-palm');
         btn.classList.toggle('is-active', prefs.palmReject);
         btn.setAttribute('aria-pressed', prefs.palmReject ? 'true' : 'false');
-        $('palm-lbl').textContent = prefs.palmReject ? 'Stylus Only: On' : 'Stylus Only';
+        $('palm-lbl').textContent = prefs.palmReject
+          ? tr('Stylus Only: On', 'Kun penn: På')
+          : tr('Stylus Only', 'Kun penn');
       }
 
       function applyToolUi() {
@@ -1445,17 +1695,27 @@
         $('btn-redo').disabled = redoStack.length === 0;
         $('btn-clear').disabled = strokes.length === 0;
         $('canvas-hint').classList.toggle('is-hidden', strokes.length > 0 || Boolean(activeStroke));
-        const qLabel = activeState?.total > 0
-          ? `Q${Math.min(Number(activeState.index || 0) + 1, activeState.total)}`
-          : 'Canvas';
+        const qNum = activeState?.total > 0 ? Math.min(Number(activeState.index || 0) + 1, activeState.total) : 0;
+        const qLabel = qNum > 0 ? tr(`Q${qNum}`, `Oppg. ${qNum}`) : tr('Canvas', 'Ark');
         $('canvas-badge').textContent = strokes.length > 0
-          ? `${strokes.length} stroke${strokes.length === 1 ? '' : 's'} · Saved (${qLabel})`
-          : `Auto-saved per question (${qLabel})`;
+          ? tr(
+              `${strokes.length} stroke${strokes.length === 1 ? '' : 's'} · Saved (${qLabel})`,
+              `${strokes.length} ${strokes.length === 1 ? 'strek' : 'streker'} · Lagret (${qLabel})`
+            )
+          : tr(`Auto-saved per question (${qLabel})`, `Autolagres per oppgave (${qLabel})`);
       }
+
+      onPadLangRefresh = () => {
+        applyPaperStyle();
+        applyPalmRejectUi();
+        renderActiveBanner();
+        updateHistoryButtons();
+      };
 
       applyPaperStyle();
       applyPalmRejectUi();
       applyToolUi();
+      applyStaticLanguage();
 
       $('tool-pen').addEventListener('click', () => { activeTool = 'pen'; applyToolUi(); });
       $('tool-hl').addEventListener('click', () => { activeTool = 'highlighter'; applyToolUi(); });
@@ -1494,9 +1754,17 @@
         prefs.palmReject = !prefs.palmReject;
         savePrefs();
         applyPalmRejectUi();
-        setStatus(prefs.palmReject
-          ? 'Stylus-Only Palm Rejection enabled — fingers and palms are ignored.'
-          : 'Stylus-Only mode off — pen, finger, and mouse all draw.');
+        if (prefs.palmReject) {
+          setStatusBilingual(
+            'Stylus-Only Palm Rejection enabled — fingers and palms are ignored.',
+            'Kun penn aktivert — fingre og håndflate ignoreres.'
+          );
+        } else {
+          setStatusBilingual(
+            'Stylus-Only mode off — pen, finger, and mouse all draw.',
+            'Kun penn av — penn, finger og mus kan tegne.'
+          );
+        }
       });
 
       function scaleStrokeList(list, sx, sy) {
@@ -1861,7 +2129,7 @@
         strokes = [];
         redrawAllStrokes();
         scheduleInkSave();
-        setStatus('Canvas cleared — tap Undo to restore.');
+        setStatusBilingual('Canvas cleared — tap Undo to restore.', 'Arket er tømt — trykk Angre for å gjenopprette.');
       }
 
       $('btn-undo').addEventListener('click', doUndo);
@@ -2070,16 +2338,15 @@
         if (busy) return;
         const exported = exportInkToJpeg();
         if (!exported) {
-          setStatus('Write your steps on the ink canvas first.', 'err');
+          setStatusBilingual('Write your steps on the ink canvas first.', 'Skriv stegene dine på arket først.', 'err');
           return;
         }
         busy = true;
+        inkSubmitting = true;
         const btn = $('btn-submit-ink');
-        const lbl = btn.querySelector('.btn-lbl');
-        const prevTxt = lbl.textContent;
         btn.disabled = true;
-        lbl.textContent = 'Sending ink to laptop…';
-        setStatus('Cropping & sending your ink to laptop…');
+        renderActionButtonLabels();
+        setStatusBilingual('Cropping & sending your ink to laptop…', 'Beskjærer og sender håndskriften til PC…');
         try {
           flushCurrentInkToStorage();
           const res = await postApi('/pad/push', {
@@ -2090,15 +2357,23 @@
           });
           const kb = Math.max(1, Math.round(exported.bytes / 1024));
           $('preview-img').src = exported.dataUrl;
-          $('preview-meta').textContent = `Ink #${res.snapSeq} · ${exported.width}×${exported.height} · ${kb} KB (auto-cropped)`;
+          lastPreviewMeta = { kind: 'ink', seq: res.snapSeq, width: exported.width, height: exported.height, kb, cropped: true };
+          renderPreviewMeta();
           $('preview-box').hidden = false;
-          setStatus(`Submitted ink to laptop (${kb} KB) — attached to active exercise!`, 'ok', true);
+          setStatusBilingual(
+            `Submitted ink to laptop (${kb} KB) — attached to active exercise!`,
+            `Sendte håndskrift til PC (${kb} KB) — lagt ved aktiv oppgave!`,
+            'ok',
+            true
+          );
         } catch (err) {
-          setStatus(err?.message || 'Could not submit ink.', 'err');
+          if (err?.message) setStatus(err.message, 'err');
+          else setStatusBilingual('Could not submit ink.', 'Kunne ikke sende håndskrift.', 'err');
         } finally {
           busy = false;
+          inkSubmitting = false;
           btn.disabled = false;
-          lbl.textContent = prevTxt;
+          renderActionButtonLabels();
         }
       });
 
@@ -2108,13 +2383,11 @@
       async function sendBlob(blob, label = 'goodnotes.jpg') {
         if (busy || !blob) return;
         busy = true;
+        snapSubmitting = true;
         const btn = $('btn-paste-send');
-        const lbl = btn.querySelector('.btn-lbl');
-        const prevTxt = lbl ? lbl.textContent : btn.textContent;
         btn.disabled = true;
-        if (lbl) lbl.textContent = 'Cropping & sending…';
-        else btn.textContent = 'Cropping & sending…';
-        setStatus('Auto-cropping & sending to your laptop…');
+        renderActionButtonLabels();
+        setStatusBilingual('Auto-cropping & sending to your laptop…', 'Beskjærer automatisk og sender til PC-en din…');
         try {
           const autoCrop = $('chk-autocrop').checked;
           const processed = await window.StudyPadSnap.processHandwritingImage(blob, { autoCrop, maxEdge: 1200, quality: 0.84 });
@@ -2126,22 +2399,33 @@
           });
           const kb = Math.max(1, Math.round(processed.bytes / 1024));
           $('preview-img').src = processed.dataUrl;
-          $('preview-meta').textContent = `Snap #${res.snapSeq} · ${processed.width}×${processed.height} · ${kb} KB${processed.cropped ? ' (auto-cropped)' : ''}`;
+          lastPreviewMeta = { kind: 'snap', seq: res.snapSeq, width: processed.width, height: processed.height, kb, cropped: Boolean(processed.cropped) };
+          renderPreviewMeta();
           $('preview-box').hidden = false;
-          setStatus(`Sent to laptop (${kb} KB) — attached to active exercise!`, 'ok', true);
+          setStatusBilingual(
+            `Sent to laptop (${kb} KB) — attached to active exercise!`,
+            `Sendt til PC (${kb} KB) — lagt ved aktiv oppgave!`,
+            'ok',
+            true
+          );
         } catch (err) {
-          setStatus(err?.message || 'Could not send image.', 'err');
+          if (err?.message) setStatus(err.message, 'err');
+          else setStatusBilingual('Could not send image.', 'Kunne ikke sende bilde.', 'err');
         } finally {
           busy = false;
+          snapSubmitting = false;
           btn.disabled = false;
-          if (lbl) lbl.textContent = prevTxt;
-          else btn.textContent = prevTxt;
+          renderActionButtonLabels();
         }
       }
 
       $('btn-paste-send').addEventListener('click', async () => {
         if (!navigator.clipboard?.read) {
-          setStatus('Tap "Photos / Files" or press ⌘V / Ctrl+V to paste your screenshot.', 'err');
+          setStatusBilingual(
+            'Tap "Photos / Files" or press ⌘V / Ctrl+V to paste your screenshot.',
+            'Trykk «Bilder / Filer» eller bruk ⌘V / Ctrl+V for å lime inn skjermbildet.',
+            'err'
+          );
           return;
         }
         try {
@@ -2154,9 +2438,17 @@
               return;
             }
           }
-          setStatus('No image in clipboard — in Goodnotes use Lasso → Take Screenshot → Copy, or copy a screenshot in StarNote.', 'err');
+          setStatusBilingual(
+            'No image in clipboard — in Goodnotes use Lasso → Take Screenshot → Copy, or copy a screenshot in StarNote.',
+            'Ingen bilder i utklippstavlen — i Goodnotes bruk Lasso → Ta skjermbilde → Kopier, eller kopier et skjermbilde i StarNote.',
+            'err'
+          );
         } catch {
-          setStatus('Allow Paste when prompted, or tap Photos / Camera below.', 'err');
+          setStatusBilingual(
+            'Allow Paste when prompted, or tap Photos / Camera below.',
+            'Tillat innliming når du blir spurt, eller trykk Bilder / Kamera under.',
+            'err'
+          );
         }
       });
 
@@ -2205,11 +2497,12 @@
         infoInFlight = true;
         try {
           const info = await postApi('/pad/info', { code: creds.code, pushKey: creds.pushKey });
-          $('conn-pill').classList.remove('is-err', 'is-warn');
-          $('conn-txt').textContent = `Paired · ${info.code}`;
+          connState = 'paired';
+          pairedCode = String(info.code || creds.code || '');
+          renderConnPill();
           if (wasDisconnected) {
             wasDisconnected = false;
-            setStatus('Reconnected to laptop.', 'ok', true);
+            setStatusBilingual('Reconnected to laptop.', 'Koblet til PC igjen.', 'ok', true);
           }
 
           lastActiveTitle = String(info.activeTitle || '');
@@ -2219,6 +2512,7 @@
           const nextKey = resolveQuestionKey(activeState, lastActiveTitle);
           if (nextKey !== currentQuestionKey) {
             pendingMcq = null;
+            mcqSyncState = null;
             snippetExpanded = false;
             $('mcq-sync-label').className = '';
             $('mcq-sync-label').textContent = '';
@@ -2233,16 +2527,14 @@
               clearInterval(pollTimer);
               pollTimer = null;
             }
-            $('conn-pill').classList.remove('is-warn');
-            $('conn-pill').classList.add('is-err');
-            $('conn-txt').textContent = 'Expired';
-            setStatus('Pairing expired — scan a fresh QR code', 'err');
+            connState = 'expired';
+            renderConnPill();
+            setStatusBilingual('Pairing expired — scan a fresh QR code', 'Tilkoblingen utløp — skann en ny QR-kode', 'err');
           } else {
             wasDisconnected = true;
-            $('conn-pill').classList.remove('is-err');
-            $('conn-pill').classList.add('is-warn');
-            $('conn-txt').textContent = 'Reconnecting…';
-            setStatus('Connection lost — reconnecting…', 'err');
+            connState = 'reconnecting';
+            renderConnPill();
+            setStatusBilingual('Connection lost — reconnecting…', 'Mistet forbindelsen — kobler til på nytt…', 'err');
           }
         } finally {
           infoInFlight = false;

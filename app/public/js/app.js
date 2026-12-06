@@ -9,6 +9,9 @@
 window.StudyApp = (() => {
   const { esc, examLabel, clockSec, minLabel, toast, openReferenceDrawer, bindGlobalChrome } = window.StudyUI;
   const uiIco = (name, opts) => (window.StudyUI && typeof window.StudyUI.icon === 'function' ? window.StudyUI.icon(name, opts) : '');
+  const isNbLang = () => window.StudyI18n?.getLang?.() === 'nb';
+  const tr = (en, nb) => (window.StudyI18n?.t ? window.StudyI18n.t(en, nb) : (isNbLang() ? nb : en));
+  const uiLocale = () => (isNbLang() ? 'nb-NO' : 'en-GB');
   const {
     HIGH_DLPFC_CAP_MIN,
     SCHED_DEBT_WINDOW_MS,
@@ -1716,7 +1719,7 @@ window.StudyApp = (() => {
 
   function formatRelativeScheduleWhen(block, st) {
     const osloDayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Oslo' });
-    const shortDateFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Oslo', weekday: 'short', day: 'numeric', month: 'short' });
+    const shortDateFmt = new Intl.DateTimeFormat(uiLocale(), { timeZone: 'Europe/Oslo', weekday: 'short', day: 'numeric', month: 'short' });
     const now = new Date();
     const todayKey = osloDayFmt.format(now);
     const tomorrowKey = osloDayFmt.format(new Date(now.getTime() + 86_400_000));
@@ -1724,18 +1727,18 @@ window.StudyApp = (() => {
     const bDate = block.date || (Number.isFinite(st.startMs) ? osloDayFmt.format(new Date(st.startMs)) : '');
     const timeRange = block.startLabel && block.endLabel ? `${block.startLabel}–${block.endLabel}` : (block.startLabel || '');
     const dayWord = bDate === todayKey
-      ? 'Today'
+      ? tr('Today', 'I dag')
       : bDate === tomorrowKey
-      ? 'Tomorrow'
+      ? tr('Tomorrow', 'I morgen')
       : bDate === yesterdayKey
-      ? 'Yesterday'
+      ? tr('Yesterday', 'I går')
       : (Number.isFinite(st.startMs) ? shortDateFmt.format(new Date(st.startMs)) : bDate);
 
     if (st.isDebt) {
-      return `Overdue · ${dayWord}${block.startLabel ? ` ${block.startLabel}` : ''}`;
+      return `${tr('Overdue', 'Forfalt')} · ${dayWord}${block.startLabel ? ` ${block.startLabel}` : ''}`;
     }
     if (st.timingState === 'live_now') {
-      return `LIVE NOW · ${timeRange}`;
+      return `${tr('LIVE NOW', 'PÅGÅR NÅ')} · ${timeRange}`;
     }
     return `${dayWord}${timeRange ? ` · ${timeRange}` : ''}`;
   }
@@ -2774,6 +2777,21 @@ window.StudyApp = (() => {
     activeShortcutCapture = null;
   }
 
+  const SHORTCUT_NB_MAP = Object.freeze({
+    solution: { label: 'Vis løsning', desc: 'Vis løsningsforslag og vurderingskriterier' },
+    next: { label: 'Sjekk / Neste oppgave', desc: 'Sjekk svar eller gå til neste oppgave' },
+    hint: { label: 'Vis hint', desc: 'Vis neste sokratiske hint' },
+    reference: { label: 'Vis/skjul emnenotater', desc: 'Åpne eller lukk emnenotater (bevarer skroll)' },
+    tutor: { label: 'Vis/skjul Adamlite-veileder', desc: 'Åpne eller lukk sidepanelet med KI-veileder' },
+    gotIt: { label: 'Helt riktig (100 %) og neste', desc: 'Bekreft skriftlig svar etter visning' },
+    revisit: { label: 'Flagg for repetisjon og neste', desc: 'Legg skriftlig oppgave i kø for repetisjon' },
+    flag: { label: 'Flagg oppgave', desc: 'Slå av/på flagg for repetisjon eller eksamensgjennomgang' },
+    split: { label: 'Fokus / Delt visning', desc: 'Bytt mellom fokusert og delt arbeidsflate' },
+    explorer: { label: 'Emneutforsker', desc: 'Åpne eller lukk sidepanelet for emner og eksamener' },
+    pause: { label: 'Pause / Fortsett tidtaker', desc: 'Sett aktiv oppgavetidtaker på pause eller fortsett' },
+    break: { label: 'Start studiepause', desc: 'Av som standard for å unngå feiltrykk' },
+  });
+
   function renderSettingsShortcuts() {
     const listEl = document.getElementById('settings-shortcuts-list');
     const resetBtn = document.getElementById('btn-settings-reset-shortcuts');
@@ -2781,22 +2799,34 @@ window.StudyApp = (() => {
     const getCfg = window.StudyRunner?.getShortcutConfig;
     if (!listEl || !Array.isArray(meta) || typeof getCfg !== 'function') return;
 
+    listEl.setAttribute('data-no-i18n', '');
+    if (resetBtn) {
+      resetBtn.setAttribute('data-no-i18n', '');
+      resetBtn.textContent = tr('Reset defaults', 'Tilbakestill');
+    }
+
     const cfg = getCfg();
     const capturingId = activeShortcutCapture?.actionId || '';
 
     listEl.innerHTML = meta.map((item) => {
       const bound = cfg[item.id] || '';
       const isCap = capturingId === item.id;
-      const keyLabel = isCap ? 'Press key…' : (bound ? bound.toUpperCase() : 'Off');
+      const keyLabel = isCap ? tr('Press key…', 'Trykk tast…') : (bound ? bound.toUpperCase() : tr('Off', 'Av'));
+      const nbMeta = SHORTCUT_NB_MAP[item.id];
+      const itemLabel = tr(item.label, nbMeta?.label || item.label);
+      const itemDesc = tr(item.desc, nbMeta?.desc || item.desc);
+      const bindTitle = isCap
+        ? tr('Press any A–Z or 0–9 key (Esc cancels, Backspace clears)', 'Trykk en tast A–Z eller 0–9 (Esc avbryter, Backspace tømmer)')
+        : tr('Click to rebind shortcut', 'Klikk for å endre snarvei');
       return `
         <div class="settings-shortcut-row" data-shortcut-row="${esc(item.id)}">
           <div class="settings-shortcut-copy">
-            <span class="settings-shortcut-label">${esc(item.label)}</span>
-            <small class="settings-shortcut-desc">${esc(item.desc)}</small>
+            <span class="settings-shortcut-label">${esc(itemLabel)}</span>
+            <small class="settings-shortcut-desc">${esc(itemDesc)}</small>
           </div>
           <div class="settings-shortcut-ctrl">
-            <button type="button" class="kbd-bind-btn${isCap ? ' is-capturing' : bound ? '' : ' is-off'}" data-bind-shortcut="${esc(item.id)}" title="${isCap ? 'Press any A–Z or 0–9 key (Esc cancels, Backspace clears)' : 'Click to rebind shortcut'}">${esc(keyLabel)}</button>
-            ${bound ? `<button type="button" class="kbd-clear-btn" data-clear-shortcut="${esc(item.id)}" title="Disable this shortcut" aria-label="Disable ${esc(item.label)} shortcut">&times;</button>` : ''}
+            <button type="button" class="kbd-bind-btn${isCap ? ' is-capturing' : bound ? '' : ' is-off'}" data-bind-shortcut="${esc(item.id)}" title="${esc(bindTitle)}">${esc(keyLabel)}</button>
+            ${bound ? `<button type="button" class="kbd-clear-btn" data-clear-shortcut="${esc(item.id)}" title="${esc(tr('Disable this shortcut', 'Deaktiver denne snarveien'))}" aria-label="${esc(tr(`Disable ${itemLabel} shortcut`, `Deaktiver snarvei for ${itemLabel}`))}">&times;</button>` : ''}
           </div>
         </div>
       `;
@@ -2825,7 +2855,7 @@ window.StudyApp = (() => {
             cancelShortcutCapture();
             window.StudyRunner?.setShortcutKey?.(actionId, '');
             renderSettingsShortcuts();
-            toast('Shortcut disabled.');
+            toast(tr('Shortcut disabled.', 'Snarvei deaktivert.'));
             return;
           }
           const RESERVED_SHORTCUT_KEYS = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'm']);
@@ -2834,17 +2864,20 @@ window.StudyApp = (() => {
             if (RESERVED_SHORTCUT_KEYS.has(k)) {
               toast(
                 k === 'm'
-                  ? 'M is reserved for Sound Masker — press another key (or Esc to cancel).'
-                  : `${k.toUpperCase()} is reserved for MCQ answer choices (1–9, A–E) — press another key (or Esc to cancel).`
+                  ? tr('M is reserved for Sound Masker — press another key (or Esc to cancel).', 'M er reservert for lydmaskering — trykk en annen tast (eller Esc for å avbryte).')
+                  : tr(
+                      `${k.toUpperCase()} is reserved for MCQ answer choices (1–9, A–E) — press another key (or Esc to cancel).`,
+                      `${k.toUpperCase()} er reservert for flervalgsalternativer (1–9, A–E) — trykk en annen tast (eller Esc for å avbryte).`
+                    )
               );
               return;
             }
             cancelShortcutCapture();
             window.StudyRunner?.setShortcutKey?.(actionId, k);
             renderSettingsShortcuts();
-            toast(`Bound to ${k.toUpperCase()}`);
+            toast(tr(`Bound to ${k.toUpperCase()}`, `Knyttet til ${k.toUpperCase()}`));
           } else {
-            toast('Press a single letter (F–Z, except M) or 0, Backspace to clear, or Esc to cancel.');
+            toast(tr('Press a single letter (F–Z, except M) or 0, Backspace to clear, or Esc to cancel.', 'Trykk én bokstav (F–Z, unntatt M) eller 0, Backspace for å tømme, eller Esc for å avbryte.'));
           }
         };
         activeShortcutCapture = { actionId, onKey };
@@ -2859,7 +2892,7 @@ window.StudyApp = (() => {
         cancelShortcutCapture();
         window.StudyRunner?.setShortcutKey?.(btn.dataset.clearShortcut, '');
         renderSettingsShortcuts();
-        toast('Shortcut disabled.');
+        toast(tr('Shortcut disabled.', 'Snarvei deaktivert.'));
       });
     });
 
@@ -2869,7 +2902,7 @@ window.StudyApp = (() => {
         cancelShortcutCapture();
         window.StudyRunner?.resetShortcuts?.();
         renderSettingsShortcuts();
-        toast('Keyboard shortcuts reset to defaults (Break remains Off).');
+        toast(tr('Keyboard shortcuts reset to defaults (Break remains Off).', 'Hurtigtaster tilbakestilt til standard (Pause forblir Av).'));
       });
     }
   }
@@ -2892,7 +2925,7 @@ window.StudyApp = (() => {
     syncTip.hidden = !isStaticWeb || !communityOn || tipDismissed ||
       (!signedIn && !boot.analytics?.totalAttempts) ||
       (signedIn && boot.scheduleConfig?.enabled && Boolean(loadWebState().canvasSnapshot));
-    document.getElementById('mobile-sync-action').textContent = signedIn ? 'Open Schedule' : 'Sign in';
+    document.getElementById('mobile-sync-action').textContent = signedIn ? tr('Open Schedule', 'Åpne timeplan') : tr('Sign in', 'Logg inn');
 
     const profileAvatar = document.getElementById('settings-profile-avatar');
     const runnerAvatar = document.getElementById('run-profile-avatar');
@@ -2918,7 +2951,7 @@ window.StudyApp = (() => {
         profileName.innerHTML = `${esc(prof.nickname)}${prof.isAdmin ? ' <span class="badge admin-badge" style="font-size:10.5px;padding:1px 7px;vertical-align:middle">Admin</span>' : ''}`;
       }
       if (modeBadge) {
-        modeBadge.textContent = isStaticWeb ? 'Profile' : 'Desktop · Cloud';
+        modeBadge.textContent = isStaticWeb ? tr('Profile', 'Profil') : tr('Desktop · Cloud', 'Desktop · Sky');
         modeBadge.classList.toggle('ios-val-live', !isStaticWeb);
       }
     } else {
@@ -2927,7 +2960,7 @@ window.StudyApp = (() => {
         profileAvatar.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>';
       }
       if (profileName) profileName.textContent = isStaticWeb && communityOn ? 'Study-OS · Demo' : 'Study-OS';
-      if (modeBadge) modeBadge.textContent = isStaticWeb ? (communityOn ? 'Sign in' : 'Web') : (communityOn ? 'Desktop · Sign in' : 'Desktop');
+      if (modeBadge) modeBadge.textContent = isStaticWeb ? (communityOn ? tr('Sign in', 'Logg inn') : 'Web') : (communityOn ? tr('Desktop · Sign in', 'Desktop · Logg inn') : 'Desktop');
     }
 
     const syncNudgeToggle = document.getElementById('settings-sync-nudge-toggle');
@@ -3145,18 +3178,7 @@ window.StudyApp = (() => {
     }
     const hasScrollTarget = Boolean(opts.focusCourseId || opts.heading || opts.preserveScroll);
     showRawView(viewName, { resetScroll: !opts.preserveScroll });
-    const activeCourse = (boot?.catalog || []).find((c) => c.courseId === selectedCourseId);
-    const titleMap = {
-      home: 'Study-OS · Free Canvas LMS Sync, Exam Prep & WISEflow Workspace',
-      references: 'Course Notes & Reference Hub · Study-OS',
-      exams: 'WISEflow Mock Exams Hub · Study-OS',
-      course: activeCourse ? `${activeCourse.code} ${activeCourse.title} · Study-OS` : 'Courses · Study-OS',
-      schedule: 'Adaptive Schedule Studio · Study-OS',
-      analytics: 'Study Metrics & UPI · Study-OS',
-      community: 'Study Community · Study-OS',
-      room: 'Study Room · Study-OS',
-    };
-    if (titleMap[viewName]) document.title = titleMap[viewName];
+    updateDocumentTitle(viewName);
     if (viewName === 'home') renderHome();
     else if (viewName === 'references') await renderReferencesHub(opts.refDoc, opts.heading);
     else if (viewName === 'schedule') renderScheduleStudio();
@@ -3173,6 +3195,21 @@ window.StudyApp = (() => {
     } else if (!hasScrollTarget) {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     }
+  }
+
+  function updateDocumentTitle(viewName = currentView) {
+    const activeCourse = (boot?.catalog || []).find((c) => c.courseId === selectedCourseId);
+    const titleMap = {
+      home: tr('Study-OS · Free Canvas LMS Sync, Exam Prep & WISEflow Workspace', 'Study-OS · Gratis Canvas-synk, eksamensøving og WISEflow-plattform'),
+      references: tr('Course Notes & Reference Hub · Study-OS', 'Emnenotater og formelark · Study-OS'),
+      exams: tr('WISEflow Mock Exams Hub · Study-OS', 'WISEflow prøveeksamener · Study-OS'),
+      course: activeCourse ? `${activeCourse.code} ${activeCourse.title} · Study-OS` : tr('Courses · Study-OS', 'Emner · Study-OS'),
+      schedule: tr('Adaptive Schedule Studio · Study-OS', 'Adaptiv studieplan · Study-OS'),
+      analytics: tr('Study Metrics & UPI · Study-OS', 'Studiestatistikk og UPI · Study-OS'),
+      community: tr('Study Community · Study-OS', 'Studiefellesskap · Study-OS'),
+      room: tr('Study Room · Study-OS', 'Studierom · Study-OS'),
+    };
+    if (titleMap[viewName]) document.title = titleMap[viewName];
   }
 
   function daysUntilDateStr(isoDate) {
@@ -3227,7 +3264,7 @@ window.StudyApp = (() => {
     const endMs = startMs + durMs;
     let dateLabel = '';
     try {
-      dateLabel = new Intl.DateTimeFormat('en-GB', {
+      dateLabel = new Intl.DateTimeFormat(uiLocale(), {
         timeZone: 'Europe/Oslo',
         day: 'numeric',
         month: 'short',
@@ -3248,10 +3285,10 @@ window.StudyApp = (() => {
       }).formatToParts(new Date(nowMs));
       const y = Number(parts.find((p) => p.type === 'year')?.value || new Date(nowMs).getFullYear());
       const m = Number(parts.find((p) => p.type === 'month')?.value || (new Date(nowMs).getMonth() + 1));
-      return m >= 8 ? `Spring ${y + 1}` : `Autumn ${y}`;
+      return m >= 8 ? tr(`Spring ${y + 1}`, `Vår ${y + 1}`) : tr(`Autumn ${y}`, `Høst ${y}`);
     } catch {
       const d = new Date(nowMs);
-      return d.getMonth() >= 7 ? `Spring ${d.getFullYear() + 1}` : `Autumn ${d.getFullYear()}`;
+      return d.getMonth() >= 7 ? tr(`Spring ${d.getFullYear() + 1}`, `Vår ${d.getFullYear() + 1}`) : tr(`Autumn ${d.getFullYear()}`, `Høst ${d.getFullYear()}`);
     }
   }
 
@@ -3630,35 +3667,37 @@ window.StudyApp = (() => {
     let dateLabel = examInfo.date;
     try {
       const dt = new Date(Number.isFinite(effectiveTargetMs) ? effectiveTargetMs : `${examInfo.date}T09:00:00+01:00`);
-      dateLabel = new Intl.DateTimeFormat('en-GB', {
+      dateLabel = new Intl.DateTimeFormat(uiLocale(), {
         weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Oslo',
       }).format(dt);
     } catch {}
     const totalHours = Number.isFinite(effectiveTargetMs) ? Math.max(0, Math.floor((effectiveTargetMs - Date.now()) / 3600000)) : null;
     const fmt = resolveExamFormatPill(examInfo, fallbackExamFormat || (isCourseObj ? examInfoOrCourse.examFormat : null));
     const fmtSuffix = fmt?.shortLabel ? ` · ${fmt.shortLabel}` : '';
-    return `Exam: ${dateLabel} · ${startTime} Oslo${totalHours !== null ? ` (${totalHours}h left)` : ''}${fmtSuffix}`;
+    const leftSuffix = totalHours !== null ? ` (${totalHours}${tr('h left', 't igjen')})` : '';
+    return `${tr('Exam', 'Eksamen')}: ${dateLabel} · ${startTime} Oslo${leftSuffix}${fmtSuffix}`;
   }
 
   function formatExamCountdown(targetMs, mode = 'card', nowMs = Date.now(), durationMin = 180) {
     if (!Number.isFinite(targetMs)) return '';
     const diffSec = Math.floor((targetMs - nowMs) / 1000);
     const liveWindowSec = Math.max(3600, Number(durationMin || 180) * 60);
-    if (diffSec <= 0) return diffSec > -liveWindowSec ? 'Live now' : 'Done';
+    if (diffSec <= 0) return diffSec > -liveWindowSec ? tr('Live now', 'Pågår nå') : tr('Done', 'Fullført');
     const d = Math.floor(diffSec / 86400);
     const h = Math.floor((diffSec % 86400) / 3600);
     const m = Math.floor((diffSec % 3600) / 60);
     const s = diffSec % 60;
     const totalH = Math.floor(diffSec / 3600);
     const pad = (n) => String(n).padStart(2, '0');
+    const hUnit = tr('h', 't');
     if (mode === 'exam') {
-      const core = d > 0 ? `${d}d ${pad(h)}h ${pad(m)}m ${pad(s)}s` : `${pad(h)}h ${pad(m)}m ${pad(s)}s`;
-      return `${core} · ${totalH}h left`;
+      const core = d > 0 ? `${d}d ${pad(h)}${hUnit} ${pad(m)}m ${pad(s)}s` : `${pad(h)}${hUnit} ${pad(m)}m ${pad(s)}s`;
+      return `${core} · ${totalH}${hUnit} ${tr('left', 'igjen')}`;
     }
     if (mode === 'hero' || d <= 7) {
-      return d > 0 ? `${d}d ${pad(h)}h ${pad(m)}m ${pad(s)}s` : `${pad(h)}h ${pad(m)}m ${pad(s)}s`;
+      return d > 0 ? `${d}d ${pad(h)}${hUnit} ${pad(m)}m ${pad(s)}s` : `${pad(h)}${hUnit} ${pad(m)}m ${pad(s)}s`;
     }
-    return `${d}d ${pad(h)}h ${pad(m)}m`;
+    return `${d}d ${pad(h)}${hUnit} ${pad(m)}m`;
   }
 
   let examTickerStarted = false;
@@ -4370,32 +4409,32 @@ window.StudyApp = (() => {
   function renderPensumBtnHtml(opts = {}, extraClass = '') {
     const summary = opts.summary || null;
     const count = Number(summary?.count || 0);
-    const label = count > 0 ? `Books (${count})` : 'Pensum';
+    const label = tr(count > 0 ? `Books (${count})` : 'Reading list', count > 0 ? `Pensum (${count})` : 'Pensum');
     const cls = ['ghost-btn', extraClass, 'roadmap-pensum-btn', count > 0 ? 'has-pensum' : '']
       .filter(Boolean)
       .join(' ');
     const tip = count > 0 && summary?.firstTitle
-      ? `Required books & live Norli/ARK NOK prices (${summary.firstTitle})`
-      : 'Check required textbooks, last year diff & live Norli/ARK NOK prices';
-    return `<button type="button" class="${cls}" data-pensum-open="1" data-pensum-inst="${esc(opts.inst || '')}" data-pensum-code="${esc(opts.code || '')}" data-pensum-dbh-code="${esc(opts.dbhCode || '')}" data-pensum-name="${esc(opts.name || '')}" data-pensum-school="${esc(opts.school || '')}" data-pensum-term="${esc(opts.termHint || '')}" title="${esc(tip)}">${esc(label)}</button>`;
+      ? tr(`Required books & live Norli/ARK NOK prices (${summary.firstTitle})`, `Pensumbøker og priser fra Norli/ARK (${summary.firstTitle})`)
+      : tr('Check required textbooks, last year diff & live Norli/ARK NOK prices', 'Sjekk pensumbøker, endringer fra i fjor og priser hos Norli/ARK');
+    return `<button type="button" class="${cls}" data-no-i18n data-pensum-open="1" data-pensum-inst="${esc(opts.inst || '')}" data-pensum-code="${esc(opts.code || '')}" data-pensum-dbh-code="${esc(opts.dbhCode || '')}" data-pensum-name="${esc(opts.name || '')}" data-pensum-school="${esc(opts.school || '')}" data-pensum-term="${esc(opts.termHint || '')}" title="${esc(tip)}">${esc(label)}</button>`;
   }
 
   function renderPensumHintHtml(summary) {
     if (!summary || !(summary.count > 0)) return '';
-    const bookWord = summary.count === 1 ? '1 book' : `${summary.count} books`;
-    let tail = 'Check NOK prices';
+    const bookWord = summary.count === 1 ? tr('1 book', '1 bok') : tr(`${summary.count} books`, `${summary.count} bøker`);
+    let tail = tr('Check NOK prices', 'Sjekk priser');
     let cls = '';
     if (summary.diffStatus === 'unchanged') {
-      tail = 'Same as last year';
+      tail = tr('Same as last year', 'Samme som i fjor');
       cls = ' is-unchanged';
     } else if (summary.diffStatus === 'updated') {
-      tail = 'Updated vs last year';
+      tail = tr('Updated vs last year', 'Oppdatert fra i fjor');
       cls = ' is-updated';
     } else if (summary.books?.[0]?.freeOerUrl) {
-      tail = 'Free Open Access';
+      tail = tr('Free Open Access', 'Gratis Open Access');
       cls = ' is-unchanged';
     }
-    return `<div class="roadmap-pensum-hint${cls}" title="${esc(summary.firstTitle || '')}">${esc(bookWord)} · ${esc(tail)}</div>`;
+    return `<div class="roadmap-pensum-hint${cls}" data-no-i18n title="${esc(summary.firstTitle || '')}">${esc(bookWord)} · ${esc(tail)}</div>`;
   }
 
   function bindPensumModalClicks(container) {
@@ -4534,13 +4573,14 @@ window.StudyApp = (() => {
 
   function renderHeroMajorPillHtml(schoolCfg) {
     const sch = isPublicProfileVal(schoolCfg?.name) ? schoolCfg.name : '';
-    const maj = isPublicProfileVal(schoolCfg?.major) ? schoolCfg.major : '';
-    let label = 'Select school & major';
+    const rawMaj = isPublicProfileVal(schoolCfg?.major) ? schoolCfg.major : '';
+    const maj = rawMaj ? (window.StudyCommunity?.formatMajorDisplay?.(rawMaj) || rawMaj) : '';
+    let label = tr('Select school & major', 'Velg universitet og studieretning');
     if (sch && maj) label = `${sch} · ${maj}`;
-    else if (sch) label = `${sch} · Set major`;
+    else if (sch) label = `${sch} · ${tr('Set major', 'Velg studieretning')}`;
     else if (maj) label = maj;
     const isSet = Boolean(sch && maj);
-    return `<button type="button" class="hero-major-pill${isSet ? ' is-set' : ''}" id="hero-major-pill" title="Choose your university and study program to personalize courses, grades & roadmap">
+    return `<button type="button" class="hero-major-pill${isSet ? ' is-set' : ''}" id="hero-major-pill" data-no-i18n title="${esc(tr('Choose your university and study program to personalize courses, grades & roadmap', 'Velg universitet og studieretning for å tilpasse emner, karakterstatistikk og studieplan'))}">
       <span class="hero-major-pill-dot" aria-hidden="true"></span>
       <span class="hero-major-pill-text">${esc(label)}</span>
       <span class="hero-major-pill-caret" aria-hidden="true">▾</span>
@@ -4611,10 +4651,10 @@ window.StudyApp = (() => {
             <span>Major / Study Program</span>
             <select id="mp-major" name="major">
               <option value="">— Select major —</option>
-              ${majorList.map((m) => `<option value="${esc(m)}" ${curMajor.toLowerCase() === m.toLowerCase() ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+              ${majorList.map((m) => `<option value="${esc(m)}" ${curMajor.toLowerCase() === m.toLowerCase() ? 'selected' : ''}>${esc(comm?.formatMajorDisplay?.(m) || m)}</option>`).join('')}
             </select>
           </label>
-          ${cfg.detectedMajor ? `<p class="muted major-detected-hint">Detected from your Canvas courses: <b>${esc(cfg.detectedMajor)}</b></p>` : ''}
+          ${cfg.detectedMajor ? `<p class="muted major-detected-hint">${esc(tr('Detected from your Canvas courses:', 'Oppdaget fra dine Canvas-emner:'))} <b>${esc(comm?.formatMajorDisplay?.(cfg.detectedMajor) || cfg.detectedMajor)}</b></p>` : ''}
         </div>
         <div class="major-picker-foot">
           <button type="button" class="ghost-btn" id="mp-clear-btn">Reset</button>
@@ -4862,21 +4902,21 @@ window.StudyApp = (() => {
     if (!Number.isFinite(ms)) return '';
     const diffMs = future ? (ms - Date.now()) : (Date.now() - ms);
     const absMin = Math.round(Math.abs(diffMs) / 60_000);
-    const datePart = new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    const datePart = new Date(ms).toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' });
     if (future) {
-      if (diffMs <= 0) return `Unlocked ${datePart}`;
-      if (absMin < 60) return `Unlocks in ${Math.max(1, absMin)}m`;
+      if (diffMs <= 0) return tr(`Unlocked ${datePart}`, `Åpnet ${datePart}`);
+      if (absMin < 60) return tr(`Unlocks in ${Math.max(1, absMin)}m`, `Åpner om ${Math.max(1, absMin)}m`);
       const hrs = Math.floor(absMin / 60);
-      if (hrs < 48) return `Unlocks in ${hrs}h · ${datePart}`;
+      if (hrs < 48) return tr(`Unlocks in ${hrs}h · ${datePart}`, `Åpner om ${hrs}t · ${datePart}`);
       const days = Math.floor(hrs / 24);
-      return `Unlocks in ${days}d · ${datePart}`;
+      return tr(`Unlocks in ${days}d · ${datePart}`, `Åpner om ${days}d · ${datePart}`);
     }
-    if (absMin < 2) return 'Just now';
-    if (absMin < 60) return `${absMin}m ago`;
+    if (absMin < 2) return tr('Just now', 'Akkurat nå');
+    if (absMin < 60) return tr(`${absMin}m ago`, `for ${absMin}m siden`);
     const hrs = Math.floor(absMin / 60);
-    if (hrs < 36) return `${hrs}h ago · ${datePart}`;
+    if (hrs < 36) return tr(`${hrs}h ago · ${datePart}`, `for ${hrs}t siden · ${datePart}`);
     const days = Math.floor(hrs / 24);
-    if (days <= 14) return `${days}d ago · ${datePart}`;
+    if (days <= 14) return tr(`${days}d ago · ${datePart}`, `for ${days}d siden · ${datePart}`);
     return datePart;
   }
 
@@ -5886,7 +5926,11 @@ window.StudyApp = (() => {
   function formatLogisticsFreshness(syncedAt, verifyLabel = 'WISEflow', nowMs = Date.now()) {
     const ms = typeof syncedAt === 'number' ? syncedAt : Date.parse(String(syncedAt || ''));
     if (!Number.isFinite(ms) || ms <= 0) {
-      return { cls: 'is-missing', text: 'Not checked yet', tip: 'Log or sync your exam room and seat before exam day' };
+      return {
+        cls: 'is-missing',
+        text: tr('Not checked yet', 'Ikke sjekket ennå'),
+        tip: tr('Log or sync your exam room and seat before exam day', 'Logg eller synk eksamensrom og plass før eksamensdagen'),
+      };
     }
     const ageMs = Math.max(0, nowMs - ms);
     const mins = Math.floor(ageMs / 60_000);
@@ -5895,29 +5939,39 @@ window.StudyApp = (() => {
     const plat = verifyLabel || 'WISEflow';
     let exactStamp = '';
     try {
-      exactStamp = new Intl.DateTimeFormat('en-GB', {
+      exactStamp = new Intl.DateTimeFormat(uiLocale(), {
         day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
       }).format(new Date(ms));
     } catch {}
     if (ageMs < 6 * 3_600_000) {
-      const ago = mins < 1 ? 'just now' : mins < 60 ? `${mins}m ago` : `${hrs}h ago`;
+      const text = mins < 1
+        ? tr('Checked just now', 'Sjekket akkurat nå')
+        : mins < 60
+        ? tr(`Checked ${mins}m ago`, `Sjekket for ${mins}m siden`)
+        : tr(`Checked ${hrs}h ago`, `Sjekket for ${hrs}t siden`);
       return {
         cls: 'is-fresh',
-        text: `Checked ${ago}`,
-        tip: exactStamp ? `Verified ${exactStamp} · freshly checked (< 6h)` : 'Freshly checked (< 6h)',
+        text,
+        tip: exactStamp
+          ? tr(`Verified ${exactStamp} · freshly checked (< 6h)`, `Bekreftet ${exactStamp} · nylig sjekket (< 6t)`)
+          : tr('Freshly checked (< 6h)', 'Nylig sjekket (< 6t)'),
       };
     }
     if (ageMs < 24 * 3_600_000) {
       return {
         cls: 'is-aging',
-        text: `Checked ${hrs}h ago · re-check?`,
-        tip: exactStamp ? `Last verified ${exactStamp} · rooms occasionally change before exam day` : 'Last verified 6–24h ago',
+        text: tr(`Checked ${hrs}h ago · re-check?`, `Sjekket for ${hrs}t siden · sjekke igjen?`),
+        tip: exactStamp
+          ? tr(`Last verified ${exactStamp} · rooms occasionally change before exam day`, `Sist bekreftet ${exactStamp} · rom kan endres før eksamensdagen`)
+          : tr('Last verified 6–24h ago', 'Sist bekreftet for 6–24t siden'),
       };
     }
     return {
       cls: 'is-stale',
-      text: `Checked ${days}d ago — verify in ${plat}`,
-      tip: exactStamp ? `Last verified ${exactStamp} · double-check room & seat in ${plat}` : `Last verified over 24h ago — verify in ${plat}`,
+      text: tr(`Checked ${days}d ago — verify in ${plat}`, `Sjekket for ${days}d siden — bekreft i ${plat}`),
+      tip: exactStamp
+        ? tr(`Last verified ${exactStamp} · double-check room & seat in ${plat}`, `Sist bekreftet ${exactStamp} · dobbeltsjekk rom og plass i ${plat}`)
+        : tr(`Last verified over 24h ago — verify in ${plat}`, `Sist bekreftet for over 24t siden — bekreft i ${plat}`),
     };
   }
 
@@ -5929,6 +5983,7 @@ window.StudyApp = (() => {
       const fresh = formatLogisticsFreshness(ms, plat, nowMs);
       const nextCls = `el-fresh-pill ${fresh.cls}`;
       if (pill.className !== nextCls) pill.className = nextCls;
+      if (pill.title !== fresh.tip) pill.title = fresh.tip;
       const txtEl = pill.querySelector('.el-fresh-text');
       if (txtEl && txtEl.textContent !== fresh.text) txtEl.textContent = fresh.text;
     });
@@ -6112,14 +6167,14 @@ window.StudyApp = (() => {
       const { course, lc, daysLeft, entry } = spec;
       const displayCode = course?.code
         || (entry?.courseCode ? formatDisplayLogisticsCode(entry.courseCode) : '')
-        || 'Exam';
+        || tr('Exam', 'Eksamen');
       const displayTitle = entry?.title || course?.title || '';
       const accentColor = course?.color || 'var(--accent)';
       const dateLabel = lc?.dateLabel || entry?.dateText || course?.examInfo?.date || '';
       const countdownHtml = (lc && lc.status !== 'completed' && Number.isFinite(lc.startMs))
         ? `<span class="el-countdown exam-countdown-live" data-exam-target-ms="${lc.startMs}" data-exam-countdown-mode="hero">${esc(formatExamCountdown(lc.startMs, 'hero', nowMs))}</span>`
         : (daysLeft !== null && daysLeft >= 0 && daysLeft <= EXAM_LOGISTICS_WINDOW_DAYS)
-        ? `<span class="el-countdown">${daysLeft === 0 ? 'Today' : `${daysLeft}d left`}</span>`
+        ? `<span class="el-countdown">${daysLeft === 0 ? tr('Today', 'I dag') : tr(`${daysLeft}d left`, `${daysLeft}d igjen`)}</span>`
         : '';
 
       const verify = resolveVerifyPortalLink(entry, course);
@@ -6129,13 +6184,13 @@ window.StudyApp = (() => {
       const facts = [];
       if (entry) {
         if (entry.location) {
-          facts.push(`<span class="el-fact"><span class="el-fact-label">Room</span><span class="el-fact-val">${esc(entry.location)}</span></span>`);
+          facts.push(`<span class="el-fact"><span class="el-fact-label">${esc(tr('Room', 'Rom'))}</span><span class="el-fact-val">${esc(entry.location)}</span></span>`);
         }
         if (entry.seat) {
-          facts.push(`<span class="el-fact is-seat"><span class="el-fact-label">Seat</span><span class="el-fact-val">${esc(entry.seat)}</span></span>`);
+          facts.push(`<span class="el-fact is-seat"><span class="el-fact-label">${esc(tr('Seat', 'Plass'))}</span><span class="el-fact-val">${esc(entry.seat)}</span></span>`);
         }
         if (entry.candidateNo) {
-          facts.push(`<span class="el-fact"><span class="el-fact-label">Cand #</span><span class="el-fact-val">${esc(entry.candidateNo)}</span></span>`);
+          facts.push(`<span class="el-fact"><span class="el-fact-label">${esc(tr('Cand #', 'Kand.nr'))}</span><span class="el-fact-val">${esc(entry.candidateNo)}</span></span>`);
         }
         const platBits = [
           entry.timeText || (course ? defaultCourseExamTimeRange(course.examInfo) : ''),
@@ -6143,10 +6198,10 @@ window.StudyApp = (() => {
           entry.flowType || '',
         ].filter(Boolean);
         if (platBits.length) {
-          facts.push(`<span class="el-fact"><span class="el-fact-label">Exam</span><span class="el-fact-val">${esc(platBits.join(' · '))}</span></span>`);
+          facts.push(`<span class="el-fact"><span class="el-fact-label">${esc(tr('Exam', 'Eksamen'))}</span><span class="el-fact-val">${esc(platBits.join(' · '))}</span></span>`);
         }
         if (entry.aids) {
-          facts.push(`<span class="el-fact"><span class="el-fact-label">Aids</span><span class="el-fact-val">${esc(entry.aids)}</span></span>`);
+          facts.push(`<span class="el-fact"><span class="el-fact-label">${esc(tr('Aids', 'Hjelpemidler'))}</span><span class="el-fact-val">${esc(entry.aids)}</span></span>`);
         }
       }
 
@@ -6155,7 +6210,7 @@ window.StudyApp = (() => {
         : '';
       const bodyHtml = facts.length
         ? `<div class="el-facts">${facts.join('')}</div>`
-        : `<div class="el-empty-prompt">${uiIco('alert', { size: 13 })}<span>Room &amp; seat not logged yet${courseTimeHint ? ` · ${esc(courseTimeHint)}` : ''}</span></div>`;
+        : `<div class="el-empty-prompt">${uiIco('alert', { size: 13 })}<span>${esc(tr('Room & seat not logged yet', 'Rom og plass ikke logget ennå'))}${courseTimeHint ? ` · ${esc(courseTimeHint)}` : ''}</span></div>`;
 
       return `
         <article class="el-card" style="--el-accent:${esc(accentColor)}">
@@ -6173,21 +6228,22 @@ window.StudyApp = (() => {
           ${displayTitle && displayTitle !== displayCode ? `<p class="el-title">${esc(displayTitle)}</p>` : ''}
           ${bodyHtml}
           <div class="el-actions">
-            <a class="el-btn el-btn-verify" href="${esc(verify.url)}" target="_blank" rel="noopener noreferrer">Verify in ${esc(verify.label)} ${uiIco('external', { size: 12 })}</a>
-            <button type="button" class="el-btn el-btn-edit" data-el-edit-idx="${idx}">${uiIco('pen', { size: 12 })} ${entry ? 'Edit Seat' : 'Log Seat'}</button>
+            <a class="el-btn el-btn-verify" href="${esc(verify.url)}" target="_blank" rel="noopener noreferrer">${esc(tr(`Verify in ${verify.label}`, `Bekreft i ${verify.label}`))} ${uiIco('external', { size: 12 })}</a>
+            <button type="button" class="el-btn el-btn-edit" data-el-edit-idx="${idx}">${uiIco('pen', { size: 12 })} ${esc(entry ? tr('Edit Seat', 'Endre plass') : tr('Log Seat', 'Logg plass'))}</button>
           </div>
         </article>
       `;
     }).join('');
 
     targetContainer.hidden = false;
+    targetContainer.setAttribute('data-no-i18n', '');
     targetContainer.innerHTML = `
       <div class="el-head">
         <div class="el-head-left">
-          <span class="el-eyebrow">${uiIco('clock', { size: 13 })} Exam-Day Logistics</span>
-          <span class="el-privacy-note">${uiIco('lock', { size: 11 })} Private to your account · auto-shows within 14d of exam</span>
+          <span class="el-eyebrow">${uiIco('clock', { size: 13 })} ${esc(tr('Exam-Day Logistics', 'Eksamensdag-logistikk'))}</span>
+          <span class="el-privacy-note">${uiIco('lock', { size: 11 })} ${esc(tr('Private to your account · auto-shows within 14d of exam', 'Privat på din konto · vises automatisk 14 dager før eksamen'))}</span>
         </div>
-        <button type="button" class="ghost-btn el-add-btn" data-el-add-new="1">${uiIco('pen', { size: 12 })} Log Exam Seat</button>
+        <button type="button" class="ghost-btn el-add-btn" data-el-add-new="1">${uiIco('pen', { size: 12 })} ${esc(tr('Log Exam Seat', 'Logg eksamensplass'))}</button>
       </div>
       <div class="el-grid">${cardsHtml}</div>
     `;
@@ -6218,6 +6274,8 @@ window.StudyApp = (() => {
     });
   }
 
+  let activeExamLogisticsModalState = null;
+
   function openExamLogisticsDialog(prefill = {}) {
     ensureExamLogisticsStyles();
     let dlg = document.getElementById('exam-logistics-dialog');
@@ -6225,9 +6283,13 @@ window.StudyApp = (() => {
       dlg = document.createElement('dialog');
       dlg.id = 'exam-logistics-dialog';
       dlg.className = 'member-dialog exam-logistics-dialog';
+      dlg.setAttribute('data-no-i18n', '');
       dlg.setAttribute('aria-labelledby', 'el-dialog-title');
       dlg.addEventListener('click', (ev) => {
         if (ev.target === dlg) dlg.close();
+      });
+      dlg.addEventListener('close', () => {
+        activeExamLogisticsModalState = null;
       });
       document.body.appendChild(dlg);
     }
@@ -6241,53 +6303,53 @@ window.StudyApp = (() => {
       <form id="exam-logistics-form" novalidate>
         <div class="el-modal-head">
           <div>
-            <span class="eyebrow">${uiIco('lock', { size: 11 })} Private Exam-Day Card</span>
-            <h2 id="el-dialog-title">${existingKey ? 'Edit Exam Room &amp; Seat' : 'Log Exam Room &amp; Seat'}</h2>
-            <p class="muted" style="margin:0;font-size:12.5px">Saved privately in your browser &amp; personal cloud backup — never shared publicly.</p>
+            <span class="eyebrow">${uiIco('lock', { size: 11 })} ${esc(tr('Private Exam-Day Card', 'Privat eksamensdag-kort'))}</span>
+            <h2 id="el-dialog-title">${esc(existingKey ? tr('Edit Exam Room & Seat', 'Endre eksamensrom og plass') : tr('Log Exam Room & Seat', 'Logg eksamensrom og plass'))}</h2>
+            <p class="muted" style="margin:0;font-size:12.5px">${esc(tr('Saved privately in your browser & personal cloud backup — never shared publicly.', 'Lagres privat i nettleseren og din personlige skysikkerhetskopi — deles aldri offentlig.'))}</p>
           </div>
-          <button type="button" class="mini-tool-btn" id="el-close-x" aria-label="Close">${uiIco('x', { size: 14 })}</button>
+          <button type="button" class="mini-tool-btn" id="el-close-x" aria-label="${esc(tr('Close', 'Lukk'))}">${uiIco('x', { size: 14 })}</button>
         </div>
 
         <div class="el-paste-wrap">
           <div class="el-paste-head">
-            <span>${uiIco('clipboard', { size: 13 })} Paste from WISEflow / Inspera / Studentweb (auto-fills below)</span>
-            <button type="button" class="mini-tool-btn" id="el-parse-btn">Auto-fill</button>
+            <span>${uiIco('clipboard', { size: 13 })} ${esc(tr('Paste from WISEflow / Inspera / Studentweb (auto-fills below)', 'Lim inn fra WISEflow / Inspera / Studentweb (fyller ut automatisk)'))}</span>
+            <button type="button" class="mini-tool-btn" id="el-parse-btn">${esc(tr('Auto-fill', 'Fyll ut'))}</button>
           </div>
-          <textarea id="el-paste-box" rows="3" placeholder="Paste exam details directly from WISEflow, Inspera, or Studentweb (Location, Seat, Candidate #, Date, Time, Flow type, Aids)…"></textarea>
+          <textarea id="el-paste-box" rows="3" placeholder="${esc(tr('Paste exam details directly from WISEflow, Inspera, or Studentweb (Location, Seat, Candidate #, Date, Time, Flow type, Aids)…', 'Lim inn eksamensdetaljer direkte fra WISEflow, Inspera eller Studentweb (Rom, Plass, Kand.nr, Dato, Tid, Eksamensform, Hjelpemidler)…'))}">${esc(prefill._pasteText || '')}</textarea>
           <div class="el-paste-status" id="el-paste-status" role="status" aria-live="polite"></div>
         </div>
 
         <div class="el-form-grid">
-          <label class="field-label">Course code
-            <input type="text" id="el-code" name="courseCode" maxlength="24" value="${esc(prefill.courseCode || '')}" placeholder="e.g. EXC 3420">
+          <label class="field-label">${esc(tr('Course code', 'Emnekode'))}
+            <input type="text" id="el-code" name="courseCode" maxlength="24" value="${esc(prefill.courseCode || '')}" placeholder="${esc(tr('e.g. EXC 3420', 'f.eks. EXC 3420'))}">
           </label>
-          <label class="field-label">Platform
+          <label class="field-label">${esc(tr('Platform', 'Plattform'))}
             <select id="el-platform" name="platform">
-              ${platformOpts.map((p) => `<option value="${esc(p)}" ${initPlatform === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+              ${platformOpts.map((p) => `<option value="${esc(p)}" ${initPlatform === p ? 'selected' : ''}>${esc(p === 'Manual' ? tr('Manual', 'Manuell') : p)}</option>`).join('')}
             </select>
           </label>
-          <label class="field-label">Location / Room
-            <input type="text" id="el-location" name="location" maxlength="120" value="${esc(prefill.location || '')}" placeholder="e.g. Silurveien 2 · Hall 3B">
+          <label class="field-label">${esc(tr('Location / Room', 'Sted / Rom'))}
+            <input type="text" id="el-location" name="location" maxlength="120" value="${esc(prefill.location || '')}" placeholder="${esc(tr('e.g. Silurveien 2 · Hall 3B', 'f.eks. Silurveien 2 · Sal 3B'))}">
           </label>
-          <label class="field-label">Seat / Desk
-            <input type="text" id="el-seat" name="seat" maxlength="40" value="${esc(prefill.seat || '')}" placeholder="e.g. B-14">
+          <label class="field-label">${esc(tr('Seat / Desk', 'Plass / Pult'))}
+            <input type="text" id="el-seat" name="seat" maxlength="40" value="${esc(prefill.seat || '')}" placeholder="${esc(tr('e.g. B-14', 'f.eks. B-14'))}">
           </label>
-          <label class="field-label">Candidate #
-            <input type="text" id="el-cand" name="candidateNo" maxlength="28" value="${esc(prefill.candidateNo || '')}" placeholder="e.g. 4821">
+          <label class="field-label">${esc(tr('Candidate #', 'Kandidatnr'))}
+            <input type="text" id="el-cand" name="candidateNo" maxlength="28" value="${esc(prefill.candidateNo || '')}" placeholder="${esc(tr('e.g. 4821', 'f.eks. 4821'))}">
           </label>
-          <label class="field-label">Flow / Exam type
-            <input type="text" id="el-flow" name="flowType" maxlength="24" value="${esc(prefill.flowType || '')}" placeholder="e.g. FLOWlock, FLOWmulti">
+          <label class="field-label">${esc(tr('Flow / Exam type', 'Eksamensform / Flow'))}
+            <input type="text" id="el-flow" name="flowType" maxlength="24" value="${esc(prefill.flowType || '')}" placeholder="${esc(tr('e.g. FLOWlock, FLOWmulti', 'f.eks. FLOWlock, FLOWmulti'))}">
           </label>
-          <label class="field-label">Date
-            <input type="text" id="el-date" name="dateText" maxlength="60" value="${esc(prefill.dateText || '')}" placeholder="e.g. Dec 8 / 08.12.2026">
+          <label class="field-label">${esc(tr('Date', 'Dato'))}
+            <input type="text" id="el-date" name="dateText" maxlength="60" value="${esc(prefill.dateText || '')}" placeholder="${esc(tr('e.g. Dec 8 / 08.12.2026', 'f.eks. 8. des / 08.12.2026'))}">
           </label>
-          <label class="field-label">Time
-            <input type="text" id="el-time" name="timeText" maxlength="40" value="${esc(prefill.timeText || '')}" placeholder="e.g. 09:00–12:00">
+          <label class="field-label">${esc(tr('Time', 'Tid'))}
+            <input type="text" id="el-time" name="timeText" maxlength="40" value="${esc(prefill.timeText || '')}" placeholder="${esc(tr('e.g. 09:00–12:00', 'f.eks. 09:00–12:00'))}">
           </label>
-          <label class="field-label el-span-2">Allowed aids
-            <input type="text" id="el-aids" name="aids" maxlength="120" value="${esc(prefill.aids || '')}" placeholder="e.g. Non-programmable calculator, bilingual dictionary">
+          <label class="field-label el-span-2">${esc(tr('Allowed aids', 'Tillatte hjelpemidler'))}
+            <input type="text" id="el-aids" name="aids" maxlength="120" value="${esc(prefill.aids || '')}" placeholder="${esc(tr('e.g. Non-programmable calculator, bilingual dictionary', 'f.eks. Ikke-programmerbar kalkulator, tospråklig ordbok'))}">
           </label>
-          <label class="field-label el-span-2">Direct WISEflow / Inspera URL <small class="muted">(optional — HTTPS university/exam portal)</small>
+          <label class="field-label el-span-2">${esc(tr('Direct WISEflow / Inspera URL', 'Direkte WISEflow- / Inspera-lenke'))} <small class="muted">${esc(tr('(optional — HTTPS university/exam portal)', '(valgfritt — HTTPS-lenke til eksamensportal)'))}</small>
             <input type="url" id="el-url" name="url" maxlength="420" value="${esc(prefill.url || '')}" placeholder="https://europe.wiseflow.net/participant/flow/…">
           </label>
           <input type="hidden" id="el-title-hidden" value="${esc(prefill.title || '')}">
@@ -6297,11 +6359,11 @@ window.StudyApp = (() => {
 
         <div class="el-modal-foot">
           <div>
-            ${existingKey ? `<button type="button" class="ghost-btn el-btn-delete" id="el-delete-btn">Delete</button>` : ''}
+            ${existingKey ? `<button type="button" class="ghost-btn el-btn-delete" id="el-delete-btn">${esc(tr('Delete', 'Slett'))}</button>` : ''}
           </div>
           <div class="row-actions" style="gap:8px">
-            <button type="button" class="ghost-btn" id="el-cancel-btn">Cancel</button>
-            <button type="submit" class="primary-btn" id="el-save-btn">${uiIco('check', { size: 13 })} Mark Verified Now</button>
+            <button type="button" class="ghost-btn" id="el-cancel-btn">${esc(tr('Cancel', 'Avbryt'))}</button>
+            <button type="submit" class="primary-btn" id="el-save-btn">${uiIco('check', { size: 13 })} ${esc(tr('Mark Verified Now', 'Lagre og bekreft nå'))}</button>
           </div>
         </div>
       </form>
@@ -6324,20 +6386,38 @@ window.StudyApp = (() => {
       url: dlg.querySelector('#el-url'),
       title: dlg.querySelector('#el-title-hidden'),
     };
+    activeExamLogisticsModalState = {
+      readDraft: () => ({
+        existingKey,
+        courseCode: fields.courseCode?.value || '',
+        platform: fields.platform?.value || initPlatform,
+        location: fields.location?.value || '',
+        seat: fields.seat?.value || '',
+        candidateNo: fields.candidateNo?.value || '',
+        flowType: fields.flowType?.value || '',
+        dateText: fields.dateText?.value || '',
+        timeText: fields.timeText?.value || '',
+        aids: fields.aids?.value || '',
+        url: fields.url?.value || '',
+        title: fields.title?.value || '',
+        _pasteText: pasteBox?.value || '',
+        _skipFocus: true,
+      }),
+    };
 
     const runAutoFill = (rawInput) => {
       const parsed = parseExamLogisticsPaste(rawInput);
       const labelMap = {
-        courseCode: 'Course',
-        platform: 'Platform',
-        location: 'Room',
-        seat: 'Seat',
-        candidateNo: 'Candidate #',
-        flowType: 'Flow',
-        dateText: 'Date',
-        timeText: 'Time',
-        aids: 'Aids',
-        url: 'Link',
+        courseCode: tr('Course', 'Emne'),
+        platform: tr('Platform', 'Plattform'),
+        location: tr('Room', 'Rom'),
+        seat: tr('Seat', 'Plass'),
+        candidateNo: tr('Candidate #', 'Kand.nr'),
+        flowType: tr('Flow', 'Type'),
+        dateText: tr('Date', 'Dato'),
+        timeText: tr('Time', 'Tid'),
+        aids: tr('Aids', 'Hjelpemidler'),
+        url: tr('Link', 'Lenke'),
       };
       const filledLabels = [];
       for (const [k, label] of Object.entries(labelMap)) {
@@ -6348,9 +6428,15 @@ window.StudyApp = (() => {
         filledLabels.push(label);
       }
       if (filledLabels.length) {
-        pasteStatus.textContent = `Auto-filled ${filledLabels.length} field${filledLabels.length === 1 ? '' : 's'}: ${filledLabels.join(', ')}`;
+        pasteStatus.textContent = tr(
+          `Auto-filled ${filledLabels.length} field${filledLabels.length === 1 ? '' : 's'}: ${filledLabels.join(', ')}`,
+          `Fylte ut ${filledLabels.length} ${filledLabels.length === 1 ? 'felt' : 'felt'}: ${filledLabels.join(', ')}`
+        );
       } else if (String(rawInput || '').trim().length >= 8) {
-        pasteStatus.textContent = 'No labeled room/seat fields detected yet — edit fields below directly.';
+        pasteStatus.textContent = tr(
+          'No labeled room/seat fields detected yet — edit fields below directly.',
+          'Fant ingen merkede rom-/plassfelt ennå — fyll inn feltene under direkte.'
+        );
       } else {
         pasteStatus.textContent = '';
       }
@@ -6382,7 +6468,7 @@ window.StudyApp = (() => {
         deleteManualExamLogistics(existingKey);
         dlg.close();
         refreshCurrentStrips();
-        toast('Exam logistics removed.');
+        toast(tr('Exam logistics removed.', 'Eksamensdetaljer fjernet.'));
       }
     });
 
@@ -6392,7 +6478,10 @@ window.StudyApp = (() => {
       const rawUrl = fields.url.value.trim();
       const cleanedUrl = rawUrl ? sanitizeExamPortalUrl(rawUrl) : '';
       if (rawUrl && !cleanedUrl) {
-        errEl.textContent = 'Direct URL must be an HTTPS WISEflow, Inspera, Studentweb, or university portal link.';
+        errEl.textContent = tr(
+          'Direct URL must be an HTTPS WISEflow, Inspera, Studentweb, or university portal link.',
+          'Direktelenken må være en HTTPS-lenke til WISEflow, Inspera, Studentweb eller universitetets portal.'
+        );
         errEl.hidden = false;
         fields.url.focus();
         return;
@@ -6400,7 +6489,7 @@ window.StudyApp = (() => {
       const codeVal = fields.courseCode.value.trim();
       const titleVal = fields.title.value.trim();
       if (!codeVal && !titleVal) {
-        errEl.textContent = 'Enter a course code (e.g. EXC 3420).';
+        errEl.textContent = tr('Enter a course code (e.g. EXC 3420).', 'Skriv inn en emnekode (f.eks. EXC 3420).');
         errEl.hidden = false;
         fields.courseCode.focus();
         return;
@@ -6413,7 +6502,10 @@ window.StudyApp = (() => {
         || fields.dateText.value.trim()
       );
       if (!hasLogisticsDetail) {
-        errEl.textContent = 'Add at least one exam detail (location/room, seat, candidate #, date, or time).';
+        errEl.textContent = tr(
+          'Add at least one exam detail (location/room, seat, candidate #, date, or time).',
+          'Legg til minst én eksamensdetalj (sted/rom, plass, kandidatnr, dato eller tid).'
+        );
         errEl.hidden = false;
         fields.location.focus();
         return;
@@ -6438,13 +6530,16 @@ window.StudyApp = (() => {
       }
       const saved = saveManualExamLogistics(nextEntry);
       if (!saved) {
-        errEl.textContent = 'Could not save exam logistics. Check your fields and try again.';
+        errEl.textContent = tr(
+          'Could not save exam logistics. Check your fields and try again.',
+          'Kunne ikke lagre eksamensdetaljer. Sjekk feltene og prøv igjen.'
+        );
         errEl.hidden = false;
         return;
       }
       dlg.close();
       refreshCurrentStrips();
-      toast('Exam logistics saved & marked verified just now.');
+      toast(tr('Exam logistics saved & marked verified just now.', 'Eksamensdetaljer lagret og bekreftet nå.'));
     });
 
     if (typeof dlg.showModal === 'function') {
@@ -6452,10 +6547,12 @@ window.StudyApp = (() => {
     } else {
       dlg.setAttribute('open', '');
     }
-    setTimeout(() => {
-      if (!existingKey && pasteBox) pasteBox.focus();
-      else fields.location?.focus();
-    }, 20);
+    if (!prefill._skipFocus) {
+      setTimeout(() => {
+        if (!existingKey && pasteBox) pasteBox.focus();
+        else fields.location?.focus();
+      }, 20);
+    }
   }
 
   function renderHome() {
@@ -6686,26 +6783,27 @@ window.StudyApp = (() => {
       const upcomingCatalogCount = Math.max(0, activeCatalog.length - completedCatalogCount);
       const allTermExamsComplete = scheduledCatalog.length > 0 && completedCatalogCount === scheduledCatalog.length;
       const subjectSummaryLabel = allTermExamsComplete
-        ? `0 upcoming exams · ${completedCatalogCount} completed subjects`
+        ? tr(`0 upcoming exams · ${completedCatalogCount} completed subjects`, `0 kommende eksamener · ${completedCatalogCount} fullførte emner`)
         : completedCatalogCount > 0
-        ? `${upcomingCatalogCount} upcoming · ${completedCatalogCount} completed`
-        : `${activeCatalog.length} active subjects`;
-      const doneTermLabel = scheduledCatalog[0]?.semester || 'Current term';
+        ? tr(`${upcomingCatalogCount} upcoming · ${completedCatalogCount} completed`, `${upcomingCatalogCount} kommende · ${completedCatalogCount} fullførte`)
+        : tr(`${activeCatalog.length} active subjects`, `${activeCatalog.length} aktive emner`);
+      const doneTermLabel = scheduledCatalog[0]?.semester || tr('Current term', 'Dette semesteret');
       const nextTermLabel = deriveNextTermLabel();
       const nextExamTip = nextExam ? formatExamHoverTip(nextExam.c.examInfo, nextExam.targetMs) : '';
       const nextExamChip = nextExam
-        ? `<button type="button" class="hero-exam-chip exam-tip-host exam-tip-left" id="btn-hero-next-exam" data-exam-tip="${esc(nextExamTip)}" aria-label="${esc(nextExamTip)}">
+        ? `<button type="button" class="hero-exam-chip exam-tip-host exam-tip-left" id="btn-hero-next-exam" data-no-i18n data-exam-tip="${esc(nextExamTip)}" aria-label="${esc(nextExamTip)}">
              <span class="hero-exam-dot" style="background:${esc(nextExam.c.color)}"></span>
-             <span>Next exam · <b>${esc(nextExam.c.code)}</b> in <b class="exam-countdown-live" data-exam-target-ms="${nextExam.targetMs}" data-exam-countdown-mode="hero">${esc(formatExamCountdown(nextExam.targetMs, 'hero'))}</b></span>
+             <span>${esc(tr('Next exam', 'Neste eksamen'))} · <b>${esc(nextExam.c.code)}</b> ${esc(tr('in', 'om'))} <b class="exam-countdown-live" data-exam-target-ms="${nextExam.targetMs}" data-exam-countdown-mode="hero">${esc(formatExamCountdown(nextExam.targetMs, 'hero'))}</b></span>
              <span aria-hidden="true">→</span>
            </button>`
         : allTermExamsComplete
-        ? `<button type="button" class="hero-exam-chip is-semester-done" id="btn-hero-next-term" title="All ${esc(doneTermLabel)} exams completed — jump to ${esc(nextTermLabel)} subjects &amp; books">
+        ? `<button type="button" class="hero-exam-chip is-semester-done" id="btn-hero-next-term" data-no-i18n title="${esc(tr(`All ${doneTermLabel} exams completed — jump to ${nextTermLabel} subjects & books`, `Alle eksamener i ${doneTermLabel} fullført — hopp til ${nextTermLabel}-emner og pensum`))}">
              ${uiIco('check', { size: 12 })}
-             <span><b>${esc(doneTermLabel)}</b> done · Prep <b>${esc(nextTermLabel)}</b></span>
+             <span><b>${esc(doneTermLabel)}</b> ${esc(tr('done', 'fullført'))} · ${esc(tr('Prep', 'Forbered'))} <b>${esc(nextTermLabel)}</b></span>
              <span aria-hidden="true">→</span>
            </button>`
         : '';
+      const formattedQuestionCount = questionCount.toLocaleString(uiLocale());
       heroEl.innerHTML = `
         <div class="hero-top">
           <div style="flex:1;min-width:240px">
@@ -6715,7 +6813,10 @@ window.StudyApp = (() => {
             </div>
             <span class="eyebrow">Study-OS · Free BI Oslo &amp; Norway Canvas Workspace</span>
             <h1 class="hero-title">Study by subject</h1>
-            <p class="muted" style="margin:0">${subjectSummaryLabel} · ${questionCount.toLocaleString('en-US')} practice questions · ${(boot.references || []).length} formula sheets · WISEflow mocks &amp; Canvas sync</p>
+            <p class="muted" data-no-i18n style="margin:0">${esc(tr(
+              `${subjectSummaryLabel} · ${formattedQuestionCount} practice questions · ${(boot.references || []).length} formula sheets · WISEflow mocks & Canvas sync`,
+              `${subjectSummaryLabel} · ${formattedQuestionCount} øvingsoppgaver · ${(boot.references || []).length} formelark · WISEflow-prøver og Canvas-synk`
+            ))}</p>
           </div>
           <div class="row-actions home-hero-actions">
             <button type="button" class="primary-btn" id="btn-web-quick-5m" title="Start a fast 5-minute sprint (3 quick questions) right now">Quick 5m</button>
@@ -7268,7 +7369,7 @@ window.StudyApp = (() => {
     const nowMs = Date.now();
     const fmtShortDate = (isoStr) => {
       try {
-        return new Date(isoStr).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+        return new Date(isoStr).toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' });
       } catch {
         return '';
       }
@@ -9675,7 +9776,7 @@ window.StudyApp = (() => {
               <div class="row-actions">
                 ${showRecallBtn ? '<button type="button" class="primary-btn" data-open-exam-recall="exc3430-2026" style="padding:7px 12px;font-size:12.5px">2026 Exam Recall &amp; Solutions</button>' : ''}
                 ${isExamDone ? `<button type="button" class="ghost-btn course-log-grade-btn" data-open-official-grade="${esc(c.courseId)}" data-og-code="${esc(c.code)}" data-og-title="${esc(c.title)}" style="padding:7px 12px;font-size:12.5px">${officialGradeText ? `Grade ${esc(officialGradeText)} · Edit` : 'Log grade'}</button>` : ''}
-                ${(isExamDone || (daysLeft !== null && daysLeft <= 0)) && c.code ? `<a class="ghost-btn" href="${esc(resolveStaticWebHref(`./emnebase.html?q=${encodeURIComponent(String(c.code).replace(/\s+/g, ''))}&report=1`))}"${!isStaticWeb ? ' target="_blank" rel="noopener"' : ''} style="padding:7px 12px;font-size:12.5px">${window.StudyI18n?.getLang?.() === 'nb' ? 'Logg karakter (anonymt) →' : 'Report anon →'}</a>` : ''}
+                ${(isExamDone || (daysLeft !== null && daysLeft <= 0)) && c.code ? `<a class="ghost-btn" data-no-i18n href="${esc(resolveStaticWebHref(`./emnebase.html?q=${encodeURIComponent(String(c.code).replace(/\s+/g, ''))}&report=1`))}"${!isStaticWeb ? ' target="_blank" rel="noopener"' : ''} style="padding:7px 12px;font-size:12.5px">${esc(tr('Report anon →', 'Logg karakter (anonymt) →'))}</a>` : ''}
                 ${examFmtPillHtml}
                 ${maintBadgeHtml}
                 ${daysPill}
@@ -9961,7 +10062,7 @@ window.StudyApp = (() => {
     const t = backupTime(iso);
     if (!t) return '—';
     try {
-      return new Intl.DateTimeFormat('en-GB', {
+      return new Intl.DateTimeFormat(uiLocale(), {
         day: '2-digit',
         month: 'short',
         hour: '2-digit',
@@ -11304,7 +11405,7 @@ window.StudyApp = (() => {
     const maint = getCourseMaintenance(courseId);
     if (maint && !canBypassCourseMaintenance()) {
       const cMeta = boot.catalog.find((c) => c.courseId === courseId) || { courseId, code: 'EBA 3400', title: 'Programming, Data Extraction and Visualisation', color: '#2563eb' };
-      document.title = `${cMeta.code ? `${cMeta.code} ` : ''}${cMeta.title} (Under Maintenance) · Study-OS`;
+      document.title = `${cMeta.code ? `${cMeta.code} ` : ''}${cMeta.title} (${tr('Under Maintenance', 'Under vedlikehold')}) · Study-OS`;
       const coursePillsHtml = boot.catalog
         .map((c) => {
           const active = c.courseId === courseId;
@@ -11366,7 +11467,7 @@ window.StudyApp = (() => {
     if (selectedCourseId !== courseId || currentView !== 'course') return;
     const cMeta = boot.catalog.find((c) => c.courseId === courseId) || { courseId, title: bank.title, shortTitle: bank.shortTitle };
     if (cMeta?.code || cMeta?.title) {
-      document.title = `${cMeta.code ? `${cMeta.code} ` : ''}${cMeta.title || bank.title || 'Courses'} · Study-OS`;
+      document.title = `${cMeta.code ? `${cMeta.code} ` : ''}${cMeta.title || bank.title || tr('Courses', 'Emner')} · Study-OS`;
     }
     const localCanvasId = String(cMeta.canvasId || bank.canvasId || '');
     const localCourse = !isStaticWeb && boot.canvasArchive?.courses?.some((item) => String(item.canvasId) === localCanvasId);
@@ -14131,13 +14232,13 @@ window.StudyApp = (() => {
     const ts = Date.parse(iso || '');
     if (!Number.isFinite(ts)) return '';
     const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60_000));
-    if (diffMin < 2) return 'just now';
-    if (diffMin < 60) return `${diffMin}m ago`;
+    if (diffMin < 2) return tr('just now', 'akkurat nå');
+    if (diffMin < 60) return tr(`${diffMin}m ago`, `for ${diffMin}m siden`);
     const hrs = Math.floor(diffMin / 60);
-    if (hrs < 24) return `${hrs}h ago`;
+    if (hrs < 24) return tr(`${hrs}h ago`, `for ${hrs}t siden`);
     const days = Math.floor(hrs / 24);
-    if (days < 7) return `${days}d ago`;
-    return new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    if (days < 7) return tr(`${days}d ago`, `for ${days}d siden`);
+    return new Date(ts).toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' });
   }
 
   function renderEdFeedInto(container, opts = {}) {
@@ -14819,7 +14920,7 @@ window.StudyApp = (() => {
                   <strong>Canvas deadlines${personalCanvas?.school ? ` · ${esc(personalCanvas.school)}` : ''}</strong>
                   <span class="badge">${due.length}</span>
                 </span>
-                <span class="ed-expander-preview muted">Next: ${esc(due[0].name)} (${esc(new Date(due[0].dueAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))})</span>
+                <span class="ed-expander-preview muted">${esc(tr('Next:', 'Neste:'))} ${esc(due[0].name)} (${esc(new Date(due[0].dueAt).toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' }))})</span>
               </summary>
               <div class="ed-expander-body">
                 <ul class="sch-deadline-list">
@@ -14838,7 +14939,7 @@ window.StudyApp = (() => {
                         <a href="${esc(task.url)}" target="_blank" rel="noopener">${esc(task.name)}</a>
                         ${taskFmtPillHtml}
                       </div>
-                      <small>${esc(task.course)} · ${esc(new Date(task.dueAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</small>
+                      <small>${esc(task.course)} · ${esc(new Date(task.dueAt).toLocaleString(uiLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</small>
                     </li>`;
                   }).join('')}
                 </ul>
@@ -14864,7 +14965,7 @@ window.StudyApp = (() => {
               <div class="ed-expander-body" style="display:grid;gap:12px">
                 ${portalDeadlines.length ? `
                   <div>
-                    <div class="eyebrow" style="margin-bottom:6px">Official BI Deadlines (Frister)</div>
+                    <div class="eyebrow" data-no-i18n style="margin-bottom:6px">${esc(tr('Official BI Deadlines', 'Offisielle BI-frister'))}</div>
                     <ul class="sch-deadline-list">
                       ${portalDeadlines.slice(0, 8).map((d) => {
                         const dFmtPillHtml = resolveScheduleExamPillHtml({
@@ -14922,7 +15023,7 @@ window.StudyApp = (() => {
                             <a href="${esc(safePortalLink(lk.url))}" target="_blank" rel="noopener"><b>${esc(lk.courseCode || 'BI')}</b> · ${esc(lk.label)}</a>
                             ${lkFmtPillHtml}
                           </div>
-                          <small>${esc([lk.year, lk.semester, lk.kind === 'guide' ? 'Sensorveiledning' : 'Eksamen'].filter(Boolean).join(' · '))}</small>
+                          <small>${esc([lk.year, lk.semester ? String(lk.semester).replace(/^h[øo]st$/i, tr('Autumn', 'Høst')).replace(/^v[åa]r$/i, tr('Spring', 'Vår')) : '', lk.kind === 'guide' ? tr('Marking Guide', 'Sensorveiledning') : tr('Exam', 'Eksamen')].filter(Boolean).join(' · '))}</small>
                         </li>`;
                       }).join('')}
                     </ul>
@@ -19223,6 +19324,41 @@ window.StudyApp = (() => {
     if (currentView === 'home') renderHome();
     syncSettingsRows();
   }
+
+  window.addEventListener('studyos:langchange', () => {
+    updateDocumentTitle(currentView);
+    if (boot?.catalog?.length || isStaticWeb) {
+      if (currentView === 'home') {
+        renderHome();
+        renderCourseDirectory();
+      } else if (currentView === 'exams') {
+        renderExamsHub();
+      } else if (currentView === 'course') {
+        renderCourseExplorer(selectedCourseId).catch(() => {});
+      } else if (currentView === 'references') {
+        renderReferencesHub().catch(() => {});
+      } else if (currentView === 'schedule') {
+        renderScheduleStudio();
+      } else if (currentView === 'analytics') {
+        renderAnalytics();
+      } else if (currentView === 'community') {
+        if (typeof window.StudyCommunity?.refreshForLangChange === 'function') {
+          window.StudyCommunity.refreshForLangChange();
+        } else {
+          window.StudyCommunity?.render?.().catch?.(() => {});
+        }
+      } else if (currentView === 'room') {
+        window.StudyRooms?.render?.().catch?.(() => {});
+      }
+      tickExamCountdowns();
+      refreshSiteExplorerIfOpenFn();
+    }
+    syncSettingsRows();
+    const elDlg = document.getElementById('exam-logistics-dialog');
+    if (elDlg?.open && activeExamLogisticsModalState) {
+      openExamLogisticsDialog(activeExamLogisticsModalState.readDraft());
+    }
+  });
 
   function getTodayJournalSnapshot() {
     const a = boot.analytics || {};

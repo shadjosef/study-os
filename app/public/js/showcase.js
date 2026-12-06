@@ -6,25 +6,63 @@
   const isNo = root.dataset.scLang === 'nb' || (root.lang || '').toLowerCase().startsWith('nb');
 
   // 0. SEO-safe 1st-visit system language helper (never fires for bots/crawlers or after explicit EN/NO click)
+  const UI_LANG_KEY = 'study-os-ui-lang-v1';
+  const WELCOME_LANG_KEY = 'study-os-welcome-lang';
+  const normalizeLang = (raw) => {
+    const v = String(raw || '').trim().toLowerCase();
+    if (v === 'nb' || v === 'no' || v === 'nn') return 'nb';
+    if (v === 'en') return 'en';
+    if (v === 'auto') return 'auto';
+    return '';
+  };
+  const persistLang = (raw) => {
+    const norm = normalizeLang(raw);
+    if (!norm) return '';
+    try { localStorage.setItem(UI_LANG_KEY, norm); } catch {}
+    try {
+      if (norm === 'auto') localStorage.removeItem(WELCOME_LANG_KEY);
+      else localStorage.setItem(WELCOME_LANG_KEY, norm);
+    } catch {}
+    return norm;
+  };
+  const readUnifiedLang = () => {
+    try {
+      const unified = normalizeLang(localStorage.getItem(UI_LANG_KEY));
+      if (unified) return unified;
+      const legacy = normalizeLang(localStorage.getItem(WELCOME_LANG_KEY));
+      if (legacy) {
+        try { localStorage.setItem(UI_LANG_KEY, legacy); } catch {}
+        return legacy;
+      }
+    } catch {}
+    return '';
+  };
+
   const isBot = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|lighthouse|headless/i.test(navigator.userAgent || '');
   try {
     const qsLang = new URLSearchParams(window.location.search).get('lang');
-    if (qsLang === 'en' || qsLang === 'nb' || qsLang === 'no') {
-      localStorage.setItem('study-os-welcome-lang', qsLang === 'en' ? 'en' : 'nb');
+    if (qsLang) {
+      persistLang(qsLang);
     }
-    const savedLang = localStorage.getItem('study-os-welcome-lang');
+    const savedLang = readUnifiedLang();
     const navLangs = Array.isArray(navigator.languages) && navigator.languages.length
       ? navigator.languages
       : [navigator.language || ''];
     const wantsNorwegian = navLangs.some((l) => /^(nb|nn|no)(-|$)/i.test(String(l || '')));
-    if (!savedLang && !isBot && !navigator.webdriver && !isNo && wantsNorwegian) {
-      window.location.replace(`./velkommen.html${window.location.search}${window.location.hash}`);
-      return;
+    if (!isBot && !navigator.webdriver) {
+      if (!isNo && (savedLang === 'nb' || ((!savedLang || savedLang === 'auto') && wantsNorwegian))) {
+        window.location.replace(`./velkommen.html${window.location.search}${window.location.hash}`);
+        return;
+      }
+      if (isNo && savedLang === 'en') {
+        window.location.replace(`./welcome.html${window.location.search}${window.location.hash}`);
+        return;
+      }
     }
   } catch {}
   document.querySelectorAll('[data-sc-lang-switch]').forEach((link) => {
     link.addEventListener('click', () => {
-      try { localStorage.setItem('study-os-welcome-lang', link.dataset.scLangSwitch || 'en'); } catch {}
+      persistLang(link.dataset.scLangSwitch || 'en');
     });
   });
 
@@ -134,8 +172,9 @@
     const target = Number(el.dataset.countTo || 0);
     const suffix = el.dataset.countSuffix || '';
     const prefix = el.dataset.countPrefix || '';
+    const numLocale = isNo ? 'nb-NO' : 'en-US';
     if (!Number.isFinite(target) || reducedMotion) {
-      el.textContent = `${prefix}${target.toLocaleString('en-US')}${suffix}`;
+      el.textContent = `${prefix}${target.toLocaleString(numLocale)}${suffix}`;
       return;
     }
     const start = performance.now();
@@ -143,7 +182,7 @@
     const step = (now) => {
       const t = Math.min(1, (now - start) / dur);
       const eased = 1 - (1 - t) ** 3;
-      el.textContent = `${prefix}${Math.round(target * eased).toLocaleString('en-US')}${suffix}`;
+      el.textContent = `${prefix}${Math.round(target * eased).toLocaleString(numLocale)}${suffix}`;
       if (t < 1) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);

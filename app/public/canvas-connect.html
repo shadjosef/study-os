@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-i18n-source="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,6 +25,26 @@
         if (mql.addEventListener) mql.addEventListener('change', syncTheme);
         else if (mql.addListener) mql.addListener(syncTheme);
       }
+      function syncLangPills(lang) {
+        var cur = lang || (window.StudyI18n && window.StudyI18n.getLang ? window.StudyI18n.getLang() : (document.documentElement.lang || 'en'));
+        var norm = /^nb|^nn|^no/i.test(cur) ? 'nb' : 'en';
+        document.querySelectorAll('.seo-lang-pill [data-set-lang]').forEach(function (b) {
+          var on = b.getAttribute('data-set-lang') === norm;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+      document.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('.seo-lang-pill [data-set-lang]') : null;
+        if (!btn) return;
+        var next = btn.getAttribute('data-set-lang');
+        if (window.StudyI18n && typeof window.StudyI18n.setLang === 'function') {
+          if (window.StudyI18n.getLang() !== next || window.StudyI18n.getMode() !== next) window.StudyI18n.setLang(next);
+          syncLangPills(next);
+        }
+      });
+      window.addEventListener('studyos:langchange', function (ev) { syncLangPills(ev && ev.detail && ev.detail.lang); });
+      document.addEventListener('DOMContentLoaded', function () { syncLangPills(); });
     })();
   </script>
   <title>Canvas Browser Sync · Study-OS</title>
@@ -36,35 +56,47 @@
   <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./canvas-connect.css">
+  <style>
+    .util-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .seo-lang-pill{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:999px;border:1px solid var(--line,rgba(17,22,21,.12));background:var(--panel,#fff)}
+    .seo-lang-pill button{appearance:none;border:0;background:transparent;color:var(--muted,#4e5c59);font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;cursor:pointer;line-height:1.2}
+    .seo-lang-pill button.is-active{background:var(--accent,#0f6e57);color:#fff}
+    html[data-theme="dark"] .seo-lang-pill{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12)}
+    html[data-theme="dark"] .seo-lang-pill button.is-active{color:#091512}
+  </style>
+  <script src="./js/i18n.js" defer></script>
   <script src="./js/canvas-connect.js" defer></script>
 </head>
 <body>
   <main class="canvas-connect">
-    <a href="./" class="ghost-btn">← Study-OS</a>
+    <nav class="util-nav" aria-label="Navigation">
+      <a href="./" class="ghost-btn" data-i18n-en="← Study-OS" data-i18n-nb="← Study-OS">← Study-OS</a>
+      <div class="seo-lang-pill" data-no-i18n role="group" aria-label="Language"><button type="button" data-set-lang="en" class="is-active" aria-pressed="true">EN</button><button type="button" data-set-lang="nb" aria-pressed="false">NO</button></div>
+    </nav>
     <section class="panel">
-      <h1>Canvas Browser Sync</h1>
-      <p id="canvas-instructions">Connect Chrome once. Then click the Study-OS Canvas Sync extension while BI Canvas is open to update your courses and deadlines.</p>
+      <h1 data-i18n-en="Canvas Browser Sync" data-i18n-nb="Canvas-synkronisering i nettleseren">Canvas Browser Sync</h1>
+      <p id="canvas-instructions" data-i18n-en="Connect Chrome once. Then click the Study-OS Canvas Sync extension while BI Canvas is open to update your courses and deadlines." data-i18n-nb="Koble til Chrome én gang. Klikk deretter på Study-OS Sync-utvidelsen mens Canvas er åpen for å oppdatere emner og frister.">Connect Chrome once. Then click the Study-OS Canvas Sync extension while BI Canvas is open to update your courses and deadlines.</p>
       <div class="row-actions" id="canvas-controls" hidden>
-        <button type="button" class="primary-btn" id="canvas-link">Get connection code</button>
-        <a href="https://canvas.bi.no/" class="ghost-btn" target="_blank" rel="noopener">Open BI Canvas ↗</a>
-        <button type="button" class="ghost-btn" id="canvas-disconnect" hidden>Disconnect browser</button>
+        <button type="button" class="primary-btn" id="canvas-link" data-i18n-en="Get connection code" data-i18n-nb="Hent tilkoblingskode">Get connection code</button>
+        <a href="https://canvas.bi.no/" class="ghost-btn" target="_blank" rel="noopener" data-i18n-en="Open BI Canvas ↗" data-i18n-nb="Åpne BI Canvas ↗">Open BI Canvas ↗</a>
+        <button type="button" class="ghost-btn" id="canvas-disconnect" hidden data-i18n-en="Disconnect browser" data-i18n-nb="Koble fra nettleser">Disconnect browser</button>
       </div>
       <p id="canvas-connection-code" class="row-actions" hidden>
-        <label class="field-label">One-time code
+        <label class="field-label"><span data-i18n-en="One-time code" data-i18n-nb="Engangskode">One-time code</span>
           <input type="text" readonly id="canvas-code" size="26">
         </label>
-        <button type="button" class="ghost-btn" id="canvas-copy">Copy code</button>
-        <span class="muted">Expires in 5 minutes.</span>
+        <button type="button" class="ghost-btn" id="canvas-copy" data-i18n-en="Copy code" data-i18n-nb="Kopier kode">Copy code</button>
+        <span class="muted" data-i18n-en="Expires in 5 minutes." data-i18n-nb="Utløper om 5 minutter.">Expires in 5 minutes.</span>
       </p>
       <p role="status" id="canvas-sync-state" class="muted"></p>
-      <a href="https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih" target="_blank" rel="noopener">Add Chrome extension</a>
-      <a class="ghost-btn" href="./?view=schedule">Schedule and phone sync</a>
+      <a href="https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih" target="_blank" rel="noopener" data-i18n-en="Add Chrome extension" data-i18n-nb="Legg til Chrome-utvidelse">Add Chrome extension</a>
+      <a class="ghost-btn" href="./?view=schedule" data-i18n-en="Schedule and phone sync" data-i18n-nb="Timeplan og mobilsynk">Schedule and phone sync</a>
     </section>
     <section class="panel" id="canvas-deadlines" hidden>
-      <h2>Upcoming deadlines</h2>
+      <h2 data-i18n-en="Upcoming deadlines" data-i18n-nb="Kommende frister">Upcoming deadlines</h2>
       <div id="canvas-upcoming"></div>
       <details>
-        <summary>All synced assignments by course</summary>
+        <summary data-i18n-en="All synced assignments by course" data-i18n-nb="Alle synkede innleveringer per emne">All synced assignments by course</summary>
         <div id="canvas-courses"></div>
       </details>
     </section>

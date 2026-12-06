@@ -53,6 +53,9 @@ window.StudyPensumModal = (() => {
   const pensumCache = new Map();
   const priceCache = new Map();
 
+  const isNbLang = () => window.StudyI18n?.getLang?.() === 'nb';
+  const tr = (en, nb) => (window.StudyI18n?.t ? window.StudyI18n.t(en, nb) : (isNbLang() ? nb : en));
+
   let openSeq = 0;
   let quickSearchSeq = 0;
   let activeController = null;
@@ -135,12 +138,37 @@ window.StudyPensumModal = (() => {
       .replace(/\s+/g, '');
   }
 
+  function formatSemesterToken(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    if (/^h[øo]st\s*\/\s*v[åa]r$/i.test(s)) return tr('Autumn/Spring', 'Høst/Vår');
+    if (/^v[åa]r\s*\/\s*h[øo]st$/i.test(s)) return tr('Spring/Autumn', 'Vår/Høst');
+    if (/^h[øo]st$/i.test(s)) return tr('Autumn', 'Høst');
+    if (/^v[åa]r$/i.test(s)) return tr('Spring', 'Vår');
+    return s
+      .replace(/\bH[ØøOo]ST\s*\/\s*V[ÅåAa]R\b/gi, () => tr('Autumn/Spring', 'Høst/Vår'))
+      .replace(/\bV[ÅåAa]R\s*\/\s*H[ØøOo]ST\b/gi, () => tr('Spring/Autumn', 'Vår/Høst'))
+      .replace(/\bH[ØøOo]ST\b/gi, () => tr('Autumn', 'Høst'))
+      .replace(/\bV[ÅåAa]R\b/gi, () => tr('Spring', 'Vår'))
+      .replace(/\bAUTUMN\b/gi, () => tr('Autumn', 'Høst'))
+      .replace(/\bSPRING\b/gi, () => tr('Spring', 'Vår'));
+  }
+
+  function formatImportanceLabel(book) {
+    const raw = String(book?.importance || '').trim();
+    if (raw) {
+      if (/^(?:pensum|obligatorisk|required|mandatory)$/i.test(raw)) return tr('Required', 'Pensum');
+      if (/^(?:anbefalt|recommended|valgfri|optional|tillegg|supplementary)$/i.test(raw)) return tr('Recommended', 'Anbefalt');
+    }
+    return book?.required ? tr('Required', 'Pensum') : tr('Recommended', 'Anbefalt');
+  }
+
   function formatTermHint(raw) {
     const s = String(raw || '').trim();
     if (!s) return '';
-    if (/^spring$/i.test(s)) return 'Spring · Next semester';
-    if (/^v[åa]r$/i.test(s)) return 'Vår · Next semester';
-    return s;
+    if (/^(?:spring|v[åa]r)$/i.test(s)) return tr('Spring · Next semester', 'Vår · Neste semester');
+    if (/^(?:autumn|fall|h[øo]st)$/i.test(s)) return tr('Autumn · Next semester', 'Høst · Neste semester');
+    return formatSemesterToken(s);
   }
 
   function extractIsbn13(raw) {
@@ -496,6 +524,7 @@ window.StudyPensumModal = (() => {
       dlg = document.createElement('dialog');
       dlg.id = DIALOG_ID;
       dlg.className = 'member-dialog pensum-modal-dialog';
+      dlg.setAttribute('data-no-i18n', '');
       dlg.setAttribute('aria-labelledby', 'study-pensum-title');
       dlg.addEventListener('click', (ev) => {
         if (ev.target === dlg) dlg.close();
@@ -527,7 +556,7 @@ window.StudyPensumModal = (() => {
     const activeBooks = activeTerm?.books || [];
 
     const sourceBadge = state.loadingPensum
-      ? `<span class="pm-source-pill is-loading"><span class="pm-pulse-dot" aria-hidden="true"></span>Checking official curriculum…</span>`
+      ? `<span class="pm-source-pill is-loading"><span class="pm-pulse-dot" aria-hidden="true"></span>${esc(tr('Checking official curriculum…', 'Henter offisielt pensum…'))}</span>`
       : (state.sourceLabel
           ? `<span class="pm-source-pill">${esc(state.sourceLabel)}</span>`
           : '');
@@ -558,16 +587,16 @@ window.StudyPensumModal = (() => {
 
       const covered = pricedCount + oerCount;
       if (oerCount === targetBooks.length) {
-        costPillHtml = `<span class="pm-cost-pill is-free">Est. new books: <strong>0 kr</strong> (Free Open Access) · or Oria</span>`;
+        costPillHtml = `<span class="pm-cost-pill is-free">${esc(tr('Est. new books:', 'Est. nye bøker:'))} <strong>0 kr</strong> (${esc(tr('Free Open Access', 'Gratis Open Access'))}) · ${esc(tr('or Oria', 'eller Oria'))}</span>`;
       } else if (pricedCount > 0) {
         const scopeLabel = covered === targetBooks.length
-          ? 'Est. new books'
-          : `Est. new (${covered}/${targetBooks.length} priced)`;
-        costPillHtml = `<span class="pm-cost-pill"><strong>${esc(scopeLabel)}:</strong> from ${esc(formatNok(totalNok))} · or <strong>0 kr</strong> via Oria</span>`;
+          ? tr('Est. new books', 'Est. nye bøker')
+          : tr(`Est. new (${covered}/${targetBooks.length} priced)`, `Est. nye (${covered}/${targetBooks.length} priset)`);
+        costPillHtml = `<span class="pm-cost-pill"><strong>${esc(scopeLabel)}:</strong> ${esc(tr('from', 'fra'))} ${esc(formatNok(totalNok))} · ${esc(tr('or', 'eller'))} <strong>0 kr</strong> ${esc(tr('via Oria', 'via Oria'))}</span>`;
       } else if (pendingCount > 0) {
-        costPillHtml = `<span class="pm-cost-pill is-pending">Comparing live Norli &amp; ARK prices…</span>`;
+        costPillHtml = `<span class="pm-cost-pill is-pending">${esc(tr('Comparing live Norli & ARK prices…', 'Sammenligner priser fra Norli og ARK…'))}</span>`;
       } else {
-        costPillHtml = `<span class="pm-cost-pill is-muted">0 kr via Oria library · Used on Bookis &amp; Finn.no</span>`;
+        costPillHtml = `<span class="pm-cost-pill is-muted">${esc(tr('0 kr via Oria library · Used on Bookis & Finn.no', '0 kr via Oria bibliotek · Brukt på Bookis og Finn.no'))}</span>`;
       }
     }
 
@@ -588,19 +617,19 @@ window.StudyPensumModal = (() => {
 
     const pillsHtml = state.terms.map((t, idx) => {
       const prefix = idx === 0
-        ? (t.isCurrent ? 'This year: ' : 'Latest: ')
+        ? (t.isCurrent ? tr('This year: ', 'I år: ') : tr('Latest: ', 'Nyeste: '))
         : idx === 1
-          ? 'Last year: '
+          ? tr('Last year: ', 'I fjor: ')
           : '';
       const active = idx === state.activeTermIdx;
       const count = Array.isArray(t.books) ? t.books.length : 0;
       return `<button type="button" class="pm-term-pill${active ? ' active' : ''}" data-pm-term-idx="${idx}" aria-pressed="${active ? 'true' : 'false'}">
-        <span>${esc(prefix + t.label)}</span>
+        <span>${esc(prefix + formatSemesterToken(t.label))}</span>
         <span class="pm-term-count">${count}</span>
       </button>`;
     }).join('');
 
-    slot.innerHTML = `<div class="pm-term-pills" role="group" aria-label="Compare syllabus term versions">${pillsHtml}</div>`;
+    slot.innerHTML = `<div class="pm-term-pills" role="group" aria-label="${esc(tr('Compare syllabus term versions', 'Sammenlign pensum på tvers av år'))}">${pillsHtml}</div>`;
     slot.querySelectorAll('[data-pm-term-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (seq !== openSeq || !dlg.open) return;
@@ -627,14 +656,15 @@ window.StudyPensumModal = (() => {
       return;
     }
 
-    const prevLabel = diff.previousTerm || state.terms?.[1]?.label || 'last year';
+    const rawPrevLabel = diff.previousTerm || state.terms?.[1]?.label || '';
+    const prevLabel = rawPrevLabel ? formatSemesterToken(rawPrevLabel) : tr('last year', 'i fjor');
 
     if (diff.status === 'unchanged') {
       const extra = diff.summary && !/\b(?:same|samme)\b/i.test(diff.summary)
         ? `<div class="pm-diff-sub">${esc(diff.summary)}</div>`
         : '';
       slot.innerHTML = `<div class="pm-diff-banner is-unchanged" role="status">
-        <div class="pm-diff-title" style="display:inline-flex;align-items:center;gap:6px">${uiIco('check', { size: 14 })}<span>Same required books as ${esc(prevLabel)} — safe to buy used!</span></div>
+        <div class="pm-diff-title" style="display:inline-flex;align-items:center;gap:6px">${uiIco('check', { size: 14 })}<span>${esc(tr(`Same required books as ${prevLabel} — safe to buy used!`, `Samme pensumbøker som ${prevLabel} — trygt å kjøpe brukt!`))}</span></div>
         ${extra}
       </div>`;
       return;
@@ -643,24 +673,24 @@ window.StudyPensumModal = (() => {
     const addedLabels = (diff.added || []).map(formatDiffBookLabel).filter(Boolean);
     const removedLabels = (diff.removed || []).map(formatDiffBookLabel).filter(Boolean);
     const addedChips = addedLabels.slice(0, 6).map((lbl) =>
-      `<span class="pm-diff-chip is-added">+ Added: ${esc(lbl)}</span>`
+      `<span class="pm-diff-chip is-added">+ ${esc(tr('Added', 'Lagt til'))}: ${esc(lbl)}</span>`
     );
     if (addedLabels.length > 6) {
-      addedChips.push(`<span class="pm-diff-chip is-added">+${addedLabels.length - 6} more added</span>`);
+      addedChips.push(`<span class="pm-diff-chip is-added">+${addedLabels.length - 6} ${esc(tr('more added', 'flere lagt til'))}</span>`);
     }
     const removedChips = removedLabels.slice(0, 6).map((lbl) =>
-      `<span class="pm-diff-chip is-removed">− Removed: ${esc(lbl)}</span>`
+      `<span class="pm-diff-chip is-removed">− ${esc(tr('Removed', 'Fjernet'))}: ${esc(lbl)}</span>`
     );
     if (removedLabels.length > 6) {
-      removedChips.push(`<span class="pm-diff-chip is-removed">−${removedLabels.length - 6} more removed</span>`);
+      removedChips.push(`<span class="pm-diff-chip is-removed">−${removedLabels.length - 6} ${esc(tr('more removed', 'flere fjernet'))}</span>`);
     }
     const chipsHtml = (addedChips.length || removedChips.length)
       ? `<div class="pm-diff-chips">${addedChips.join('')}${removedChips.join('')}</div>`
       : '';
 
     slot.innerHTML = `<div class="pm-diff-banner is-updated" role="status">
-      <div class="pm-diff-title" style="display:inline-flex;align-items:center;gap:6px">${uiIco('alert', { size: 14 })}<span>Curriculum changed since ${esc(prevLabel)}</span></div>
-      ${diff.summary ? `<div class="pm-diff-sub">${esc(diff.summary)}</div>` : '<div class="pm-diff-sub">Check edition &amp; ISBN carefully before buying a used copy.</div>'}
+      <div class="pm-diff-title" style="display:inline-flex;align-items:center;gap:6px">${uiIco('alert', { size: 14 })}<span>${esc(tr(`Curriculum changed since ${prevLabel}`, `Pensum endret siden ${prevLabel}`))}</span></div>
+      ${diff.summary ? `<div class="pm-diff-sub">${esc(diff.summary)}</div>` : `<div class="pm-diff-sub">${esc(tr('Check edition & ISBN carefully before buying a used copy.', 'Sjekk utgave og ISBN nøye før du kjøper brukt.'))}</div>`}
       ${chipsHtml}
     </div>`;
   }
@@ -675,13 +705,13 @@ window.StudyPensumModal = (() => {
 
     const links = [];
     if (readingList) {
-      links.push({ label: 'Official reading list ↗', href: readingList });
+      links.push({ label: tr('Official reading list ↗', 'Offisiell pensumliste ↗'), href: readingList });
     }
     if (currentCurr && currentCurr !== readingList) {
-      links.push({ label: "This year's curriculum ↗", href: currentCurr });
+      links.push({ label: tr("This year's curriculum ↗", 'Årets emnebeskrivelse ↗'), href: currentCurr });
     }
     if (prevCurr && prevCurr !== currentCurr && prevCurr !== readingList) {
-      links.push({ label: "Last year's version ↗", href: prevCurr });
+      links.push({ label: tr("Last year's version ↗", 'Fjorårets versjon ↗'), href: prevCurr });
     }
 
     if (!links.length) {
@@ -689,7 +719,7 @@ window.StudyPensumModal = (() => {
       return;
     }
 
-    slot.innerHTML = `<div class="pm-official-links" aria-label="Official university syllabus links">
+    slot.innerHTML = `<div class="pm-official-links" aria-label="${esc(tr('Official university syllabus links', 'Offisielle pensumlenker'))}">
       ${links.map((l) => `<a class="pm-official-link" href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`).join('')}
     </div>`;
   }
@@ -699,7 +729,7 @@ window.StudyPensumModal = (() => {
     if (!offers.length) {
       const qEnc = encodeURIComponent(searchQuery);
       return `<div class="pm-price-empty">
-        <span>No exact live Norli/ARK listing matched — check direct search:</span>
+        <span>${esc(tr('No exact live Norli/ARK listing matched — check direct search:', 'Ingen eksakt treff hos Norli/ARK — søk direkte:'))}</span>
         <span class="pm-price-empty-links">
           <a href="https://www.norli.no/catalogsearch/result/?q=${qEnc}" target="_blank" rel="noopener noreferrer">Norli ↗</a>
           <a href="https://www.ark.no/search?text=${qEnc}" target="_blank" rel="noopener noreferrer">ARK ↗</a>
@@ -730,8 +760,8 @@ window.StudyPensumModal = (() => {
           <div class="pm-offer-meta">
             <div class="pm-offer-badges">
               <span class="pm-store-pill is-${slug}">${esc(store)}</span>
-              ${isCheapest ? '<span class="pm-cheapest-badge">Cheapest</span>' : ''}
-              <span class="pm-stock-pill ${inStock ? 'is-in' : 'is-order'}">${inStock ? 'In stock' : 'Order item'}</span>
+              ${isCheapest ? `<span class="pm-cheapest-badge">${esc(tr('Cheapest', 'Billigst'))}</span>` : ''}
+              <span class="pm-stock-pill ${inStock ? 'is-in' : 'is-order'}">${esc(inStock ? tr('In stock', 'På lager') : tr('Order item', 'Bestillingsvare'))}</span>
             </div>
             ${o.title ? `<div class="pm-offer-title">${esc(o.title)}</div>` : ''}
           </div>
@@ -744,13 +774,13 @@ window.StudyPensumModal = (() => {
               <span class="pm-savings-badge">−${esc(formatNok(saveNum))}</span>
             </span>` : ''}
           </div>
-          ${buyHref ? `<a class="pm-buy-btn" href="${esc(buyHref)}" target="_blank" rel="${relAttr}">Buy at ${esc(store)} ↗</a>` : ''}
+          ${buyHref ? `<a class="pm-buy-btn" href="${esc(buyHref)}" target="_blank" rel="${relAttr}">${esc(tr(`Buy at ${store}`, `Kjøp hos ${store}`))} ↗</a>` : ''}
         </div>
       </div>`;
     }).join('');
 
     const moreBtn = !expanded && offers.length > 3
-      ? `<button type="button" class="pm-more-offers-btn" data-pm-expand-offers="1">Show all ${offers.length} Norli/ARK offers</button>`
+      ? `<button type="button" class="pm-more-offers-btn" data-pm-expand-offers="1">${esc(tr(`Show all ${offers.length} Norli/ARK offers`, `Vis alle ${offers.length} tilbud fra Norli/ARK`))}</button>`
       : '';
 
     return `<div class="pm-offers-list">${rowsHtml}${moreBtn}</div>`;
@@ -760,9 +790,9 @@ window.StudyPensumModal = (() => {
     const qEnc = encodeURIComponent(query);
     const oriaUrl = buildOriaUrl(inst, query);
     const links = [
-      `<a class="pm-alt-link is-free" href="${esc(oriaUrl)}" target="_blank" rel="noopener noreferrer">Oria (Free library) ↗</a>`,
-      `<a class="pm-alt-link" href="https://bookis.com/no/search?query=${qEnc}" target="_blank" rel="noopener noreferrer">Bookis (Used) ↗</a>`,
-      `<a class="pm-alt-link" href="https://www.finn.no/recommerce/forsale/search?q=${qEnc}" target="_blank" rel="noopener noreferrer">Finn.no (Used) ↗</a>`,
+      `<a class="pm-alt-link is-free" href="${esc(oriaUrl)}" target="_blank" rel="noopener noreferrer">${esc(tr('Oria (Free library)', 'Oria (Gratis bibliotek)'))} ↗</a>`,
+      `<a class="pm-alt-link" href="https://bookis.com/no/search?query=${qEnc}" target="_blank" rel="noopener noreferrer">${esc(tr('Bookis (Used)', 'Bookis (Brukt)'))} ↗</a>`,
+      `<a class="pm-alt-link" href="https://www.finn.no/recommerce/forsale/search?q=${qEnc}" target="_blank" rel="noopener noreferrer">${esc(tr('Finn.no (Used)', 'Finn.no (Brukt)'))} ↗</a>`,
     ];
     if (includeBookstoreFallbacks) {
       links.push(
@@ -787,7 +817,7 @@ window.StudyPensumModal = (() => {
     if (entry?.status === 'loading') {
       slotEl.innerHTML = `<div class="pm-price-skeleton" aria-busy="true">
         <span class="pm-pulse-dot" aria-hidden="true"></span>
-        <span>Checking live Norli &amp; ARK NOK prices…</span>
+        <span>${esc(tr('Checking live Norli & ARK NOK prices…', 'Sjekker live priser hos Norli og ARK…'))}</span>
       </div>`;
       return;
     }
@@ -810,8 +840,8 @@ window.StudyPensumModal = (() => {
 
     if (book.freeOerUrl && !book.isbn13) {
       slotEl.innerHTML = `<div class="pm-price-oer">
-        <span class="pm-price-oer-copy"><strong>0 kr</strong> · Free Open Access textbook online</span>
-        <button type="button" class="ghost-btn pm-check-price-btn" data-pm-check-book="${bookIdx}">Check print NOK price</button>
+        <span class="pm-price-oer-copy"><strong>0 kr</strong> · ${esc(tr('Free Open Access textbook online', 'Gratis Open Access-lærebok på nett'))}</span>
+        <button type="button" class="ghost-btn pm-check-price-btn" data-pm-check-book="${bookIdx}">${esc(tr('Check print NOK price', 'Sjekk papirbok-pris'))}</button>
       </div>`;
       slotEl.querySelector('[data-pm-check-book]')?.addEventListener('click', () => {
         fetchPriceForBook(slotEl.closest('dialog'), book, bookIdx, state, seq, true);
@@ -821,7 +851,7 @@ window.StudyPensumModal = (() => {
 
     if (bookIdx >= AUTO_PRICE_LIMIT) {
       slotEl.innerHTML = `<div class="pm-price-deferred">
-        <button type="button" class="ghost-btn pm-check-price-btn" data-pm-check-book="${bookIdx}">Check live NOK price (Norli &amp; ARK)</button>
+        <button type="button" class="ghost-btn pm-check-price-btn" data-pm-check-book="${bookIdx}">${esc(tr('Check live NOK price (Norli & ARK)', 'Sjekk live pris (Norli og ARK)'))}</button>
       </div>`;
       slotEl.querySelector('[data-pm-check-book]')?.addEventListener('click', () => {
         fetchPriceForBook(slotEl.closest('dialog'), book, bookIdx, state, seq, true);
@@ -831,7 +861,7 @@ window.StudyPensumModal = (() => {
 
     slotEl.innerHTML = `<div class="pm-price-skeleton" aria-busy="true">
       <span class="pm-pulse-dot" aria-hidden="true"></span>
-      <span>Checking live Norli &amp; ARK NOK prices…</span>
+      <span>${esc(tr('Checking live Norli & ARK NOK prices…', 'Sjekker live priser hos Norli og ARK…'))}</span>
     </div>`;
   }
 
@@ -847,8 +877,8 @@ window.StudyPensumModal = (() => {
     }
     if (state.quickAffiliated) hasAffiliated = true;
     footNote.textContent = hasAffiliated
-      ? 'Prices live from Norli & ARK. Sponsored store links help keep Study-OS free.'
-      : 'Tip: Check Oria for free university library copies before buying new.';
+      ? tr('Prices live from Norli & ARK. Sponsored store links help keep Study-OS free.', 'Live priser fra Norli og ARK. Sponsede butikklenker bidrar til å holde Study-OS gratis.')
+      : tr('Tip: Check Oria for free university library copies before buying new.', 'Tips: Sjekk Oria for gratis bibliotekeksemplar før du kjøper ny bok.');
   }
 
   function syncActiveSlotsForPriceKey(dlg, state, seq, pKey) {
@@ -961,9 +991,12 @@ window.StudyPensumModal = (() => {
 
       const courseQuery = state.course.displayCode || state.course.name;
       const noteText = state.note
-        || `No official reading list has been published yet for ${state.course.displayCode || state.course.name}.`;
+        || tr(
+          `No official reading list has been published yet for ${state.course.displayCode || state.course.name}.`,
+          `Ingen offisiell pensumliste er publisert ennå for ${state.course.displayCode || state.course.name}.`
+        );
       slot.innerHTML = `<div class="pm-empty-state">
-        <div class="pm-empty-title">No official textbooks listed yet</div>
+        <div class="pm-empty-title">${esc(tr('No official textbooks listed yet', 'Ingen offisielle pensumbøker funnet ennå'))}</div>
         <p class="pm-empty-desc">${esc(noteText)}</p>
         ${renderAltLinksHtml(state.course.inst, courseQuery, true)}
       </div>`;
@@ -972,7 +1005,7 @@ window.StudyPensumModal = (() => {
 
     const cardsHtml = books.map((b, idx) => {
       const reqClass = b.required ? 'is-required' : 'is-recommended';
-      const reqLabel = b.required ? 'Required · Obligatorisk' : 'Recommended · Anbefalt';
+      const reqLabel = formatImportanceLabel(b);
       const metaParts = [b.author, b.edition, b.pubYear, b.publisher].filter(Boolean);
       const searchQuery = b.isbn13 || b.isbn || b.title;
 
@@ -980,9 +1013,9 @@ window.StudyPensumModal = (() => {
         <div class="pm-book-head">
           <div class="pm-book-badges">
             <span class="pm-req-badge ${reqClass}">${esc(reqLabel)}</span>
-            ${b.freeOerUrl ? `<a class="pm-oer-link" href="${esc(b.freeOerUrl)}" target="_blank" rel="noopener noreferrer">0 kr · Free OER ↗</a>` : ''}
+            ${b.freeOerUrl ? `<a class="pm-oer-link" href="${esc(b.freeOerUrl)}" target="_blank" rel="noopener noreferrer">0 kr · ${esc(tr('Free OER', 'Gratis OER'))} ↗</a>` : ''}
           </div>
-          ${b.isbn ? `<button type="button" class="pm-isbn-pill" data-pm-copy-isbn="${esc(b.isbn)}" title="Click to copy ISBN">ISBN ${esc(b.isbn)}</button>` : ''}
+          ${b.isbn ? `<button type="button" class="pm-isbn-pill" data-pm-copy-isbn="${esc(b.isbn)}" title="${esc(tr('Click to copy ISBN', 'Klikk for å kopiere ISBN'))}">ISBN ${esc(b.isbn)}</button>` : ''}
         </div>
         <h3 class="pm-book-title">${esc(b.title)}</h3>
         ${metaParts.length ? `<div class="pm-book-meta">${esc(metaParts.join(' · '))}</div>` : ''}
@@ -1009,7 +1042,7 @@ window.StudyPensumModal = (() => {
           Promise.resolve(navigator.clipboard.writeText(isbn))
             .then(() => {
               if (!btn.isConnected) return;
-              btn.textContent = 'Copied ISBN ✓';
+              btn.textContent = tr('Copied ISBN ✓', 'Kopierte ISBN ✓');
               setTimeout(() => {
                 if (btn.isConnected) btn.textContent = orig;
               }, 1400);
@@ -1030,15 +1063,24 @@ window.StudyPensumModal = (() => {
     const hasBooks = (getActiveTerm(state)?.books || []).length > 0;
     const headingEl = dlg.querySelector('#pm-quick-heading');
     const subEl = dlg.querySelector('#pm-quick-sub');
+    const inputEl = dlg.querySelector('#pm-quick-input');
+    const btnEl = dlg.querySelector('.pm-quick-btn');
     if (headingEl) {
       headingEl.textContent = hasBooks
-        ? 'Check another edition or ISBN'
-        : 'Quick ISBN / Book Price Search';
+        ? tr('Check another edition or ISBN', 'Sjekk en annen utgave eller ISBN')
+        : tr('Quick ISBN / Book Price Search', 'Hurtigsøk på ISBN eller boktittel');
     }
     if (subEl) {
       subEl.textContent = hasBooks
-        ? 'Compare live Norli & ARK NOK prices for an older edition or supplementary textbook.'
-        : 'Paste any 13-digit ISBN or textbook title to check live Norli, ARK, Oria & used prices.';
+        ? tr('Compare live Norli & ARK NOK prices for an older edition or supplementary textbook.', 'Sammenlign live priser hos Norli og ARK for en eldre utgave eller tilleggsbok.')
+        : tr('Paste any 13-digit ISBN or textbook title to check live Norli, ARK, Oria & used prices.', 'Lim inn et 13-sifret ISBN eller en boktittel for å sjekke Norli, ARK, Oria og bruktpriser.');
+    }
+    if (inputEl) {
+      inputEl.placeholder = tr('ISBN-13 or textbook title (e.g. 9781292411552)…', 'ISBN-13 eller boktittel (f.eks. 9781292411552)…');
+      inputEl.setAttribute('aria-label', tr('Search textbook title or ISBN', 'Søk etter boktittel eller ISBN'));
+    }
+    if (btnEl) {
+      btnEl.textContent = tr('Check NOK', 'Sjekk pris');
     }
   }
 
@@ -1051,11 +1093,11 @@ window.StudyPensumModal = (() => {
     }
     const hasBooks = (getActiveTerm(state)?.books || []).length > 0;
     const heading = hasBooks
-      ? 'Check another edition or ISBN'
-      : 'Quick ISBN / Book Price Search';
+      ? tr('Check another edition or ISBN', 'Sjekk en annen utgave eller ISBN')
+      : tr('Quick ISBN / Book Price Search', 'Hurtigsøk på ISBN eller boktittel');
     const sub = hasBooks
-      ? 'Compare live Norli & ARK NOK prices for an older edition or supplementary textbook.'
-      : 'Paste any 13-digit ISBN or textbook title to check live Norli, ARK, Oria & used prices.';
+      ? tr('Compare live Norli & ARK NOK prices for an older edition or supplementary textbook.', 'Sammenlign live priser hos Norli og ARK for en eldre utgave eller tilleggsbok.')
+      : tr('Paste any 13-digit ISBN or textbook title to check live Norli, ARK, Oria & used prices.', 'Lim inn et 13-sifret ISBN eller en boktittel for å sjekke Norli, ARK, Oria og bruktpriser.');
 
     slot.innerHTML = `<section class="pm-quick-search">
       <div class="pm-quick-head">
@@ -1063,8 +1105,8 @@ window.StudyPensumModal = (() => {
         <span id="pm-quick-sub" class="muted">${esc(sub)}</span>
       </div>
       <form class="pm-quick-form" id="pm-quick-form">
-        <input type="search" class="pm-quick-input" id="pm-quick-input" placeholder="ISBN-13 or textbook title (e.g. 9781292411552)…" autocomplete="off" spellcheck="false" aria-label="Search textbook title or ISBN">
-        <button type="submit" class="primary-btn pm-quick-btn">Check NOK</button>
+        <input type="search" class="pm-quick-input" id="pm-quick-input" placeholder="${esc(tr('ISBN-13 or textbook title (e.g. 9781292411552)…', 'ISBN-13 eller boktittel (f.eks. 9781292411552)…'))}" autocomplete="off" spellcheck="false" aria-label="${esc(tr('Search textbook title or ISBN', 'Søk etter boktittel eller ISBN'))}">
+        <button type="submit" class="primary-btn pm-quick-btn">${esc(tr('Check NOK', 'Sjekk pris'))}</button>
       </form>
       <div id="pm-quick-results" class="pm-quick-results" aria-live="polite"></div>
     </section>`;
@@ -1078,7 +1120,7 @@ window.StudyPensumModal = (() => {
       if (seq !== openSeq || !dlg.open) return;
       const raw = String(input?.value || '').trim();
       if (raw.length < 2) {
-        if (resSlot) resSlot.innerHTML = '<p class="muted pm-quick-msg">Enter a book title (2+ characters) or 13-digit ISBN.</p>';
+        if (resSlot) resSlot.innerHTML = `<p class="muted pm-quick-msg">${esc(tr('Enter a book title (2+ characters) or 13-digit ISBN.', 'Skriv inn en boktittel (2+ tegn) eller 13-sifret ISBN.'))}</p>`;
         return;
       }
 
@@ -1088,7 +1130,7 @@ window.StudyPensumModal = (() => {
       if (resSlot) {
         resSlot.innerHTML = `<div class="pm-price-skeleton" aria-busy="true">
           <span class="pm-pulse-dot" aria-hidden="true"></span>
-          <span>Searching Norli &amp; ARK for «${esc(raw)}»…</span>
+          <span>${esc(tr(`Searching Norli & ARK for «${raw}»…`, `Søker hos Norli og ARK etter «${raw}»…`))}</span>
         </div>`;
       }
 
@@ -1238,7 +1280,8 @@ window.StudyPensumModal = (() => {
     const apiCode = normalizeApiCode(rawCode || dbhEntry?.code || rawDbhCode);
     const apiDbhCode = normalizeApiCode(rawDbhCode || dbhEntry?.code);
     const name = String(opts?.name || dbhEntry?.name || displayCode || 'Course Reading List').trim();
-    const termHint = formatTermHint(opts?.termHint);
+    const rawTermHint = String(opts?.termHint || '').trim();
+    const termHint = formatTermHint(rawTermHint);
 
     const preloaded = window.StudyMajorTracks?.getPensumSummary?.(inst, rawCode, rawDbhCode) || null;
     const preData = preloadedSummaryToData(preloaded);
@@ -1253,6 +1296,7 @@ window.StudyPensumModal = (() => {
         apiCode,
         apiDbhCode,
         name,
+        rawTermHint,
         termHint,
         emnebaseId,
       },
@@ -1283,13 +1327,13 @@ window.StudyPensumModal = (() => {
           <div class="pm-head-badges">
             ${displayCode ? `<span class="course-code-pill pm-code-pill">${esc(displayCode)}</span>` : ''}
             <span class="pm-school-pill" id="pm-school-pill"${school ? '' : ' hidden'}>${esc(school)}</span>
-            ${termHint ? `<span class="pm-term-hint-pill">${esc(termHint)}</span>` : ''}
+            ${termHint ? `<span class="pm-term-hint-pill" id="pm-term-hint-pill">${esc(termHint)}</span>` : ''}
           </div>
           <h2 id="study-pensum-title" class="pm-title">${esc(name)}</h2>
         </div>
         <div class="pm-head-actions">
-          <a class="ghost-btn pm-emnebase-btn" id="pm-emnebase-link" href="${esc(emnebaseHref)}">Open in Emnebase ↗</a>
-          <button type="button" class="ghost-btn pm-close-btn" id="pm-close-btn" aria-label="Close pensum modal">Close</button>
+          <a class="ghost-btn pm-emnebase-btn" id="pm-emnebase-link" href="${esc(emnebaseHref)}">${esc(tr('Open in Emnebase ↗', 'Åpne i Emnebase ↗'))}</a>
+          <button type="button" class="ghost-btn pm-close-btn" id="pm-close-btn" aria-label="${esc(tr('Close reading list modal', 'Lukk pensumvindu'))}">${esc(tr('Close', 'Lukk'))}</button>
         </div>
       </div>
 
@@ -1303,8 +1347,8 @@ window.StudyPensumModal = (() => {
       </div>
 
       <div class="pm-foot">
-        <span id="pm-foot-note" class="muted pm-foot-note">Tip: Check Oria for free university library copies before buying new.</span>
-        <button type="button" class="ghost-btn" id="pm-foot-close-btn">Close</button>
+        <span id="pm-foot-note" class="muted pm-foot-note">${esc(tr('Tip: Check Oria for free university library copies before buying new.', 'Tips: Sjekk Oria for gratis bibliotekeksemplar før du kjøper ny bok.'))}</span>
+        <button type="button" class="ghost-btn" id="pm-foot-close-btn">${esc(tr('Close', 'Lukk'))}</button>
       </div>
     `;
 
@@ -1407,6 +1451,26 @@ window.StudyPensumModal = (() => {
       loadLivePensum(dlg, state, seq, controller?.signal);
     }
   }
+
+  window.addEventListener('studyos:langchange', () => {
+    const dlg = document.getElementById(DIALOG_ID);
+    if (!dlg?.open || !currentState) return;
+    const hintEl = dlg.querySelector('#pm-term-hint-pill');
+    if (hintEl && currentState.course?.rawTermHint) {
+      hintEl.textContent = formatTermHint(currentState.course.rawTermHint);
+    }
+    const emneLink = dlg.querySelector('#pm-emnebase-link');
+    if (emneLink) emneLink.textContent = tr('Open in Emnebase ↗', 'Åpne i Emnebase ↗');
+    const closeBtn = dlg.querySelector('#pm-close-btn');
+    if (closeBtn) {
+      closeBtn.textContent = tr('Close', 'Lukk');
+      closeBtn.setAttribute('aria-label', tr('Close reading list modal', 'Lukk pensumvindu'));
+    }
+    const footClose = dlg.querySelector('#pm-foot-close-btn');
+    if (footClose) footClose.textContent = tr('Close', 'Lukk');
+    renderAllSections(dlg, currentState, openSeq);
+    updateQuickSearchHeading(dlg, currentState);
+  });
 
   return { open };
 })();

@@ -22,17 +22,17 @@
   const MAX_COMPARE = 3;
 
   const MAJORS = [
-    { id: 'all', label: 'Alle fagområder' },
-    { id: 'econ', label: 'Økonomi & Finans' },
-    { id: 'tech', label: 'IT, Data & AI' },
-    { id: 'math', label: 'Matte & Statistikk' },
-    { id: 'mgmt', label: 'Ledelse & Markedsføring' },
-    { id: 'law', label: 'Juss & Rett' },
-    { id: 'health', label: 'Helse & Sykepleie' },
-    { id: 'psych', label: 'Psykologi & Ped' },
-    { id: 'eng', label: 'Ingeniør & Realfag' },
-    { id: 'exphil', label: 'Ex.phil & Ex.fac' },
-    { id: 'soc', label: 'Samfunn, Språk & Kultur' },
+    { id: 'all', label: 'Alle fagområder', labelEn: 'All subjects' },
+    { id: 'econ', label: 'Økonomi & Finans', labelEn: 'Economics & Finance' },
+    { id: 'tech', label: 'IT, Data & AI', labelEn: 'IT, Data & AI' },
+    { id: 'math', label: 'Matte & Statistikk', labelEn: 'Math & Statistics' },
+    { id: 'mgmt', label: 'Ledelse & Markedsføring', labelEn: 'Management & Marketing' },
+    { id: 'law', label: 'Juss & Rett', labelEn: 'Law & Legal' },
+    { id: 'health', label: 'Helse & Sykepleie', labelEn: 'Health & Nursing' },
+    { id: 'psych', label: 'Psykologi & Ped', labelEn: 'Psychology & Education' },
+    { id: 'eng', label: 'Ingeniør & Realfag', labelEn: 'Engineering & Sciences' },
+    { id: 'exphil', label: 'Ex.phil & Ex.fac', labelEn: 'Ex.phil & Ex.fac' },
+    { id: 'soc', label: 'Samfunn, Språk & Kultur', labelEn: 'Society, Language & Culture' },
   ];
   const VALID_MAJORS = new Set(MAJORS.map((m) => m.id));
   const VALID_SORTS = new Set(['popular', 'practice_first', 'fail_desc', 'hardest', 'easiest', 'most_rated', 'alpha']);
@@ -72,6 +72,9 @@
   const examFormatCache = new Map();
   const examFormatInflight = new Map();
 
+  const isEn = () => (window.StudyI18n?.getLang?.() === 'en');
+  const t = (nb, en) => (isEn() ? en : nb);
+
   const esc = (s) => String(s ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -101,7 +104,76 @@
 
   const normCode = (raw) => String(raw || '').trim().toUpperCase().replace(/[\s-]+/g, '');
 
-  const fmtInt = (n) => Number(n || 0).toLocaleString('nb-NO');
+  const fmtInt = (n) => Number(n || 0).toLocaleString(isEn() ? 'en-US' : 'nb-NO');
+
+  function localizeGrade(raw) {
+    const s = String(raw ?? '').trim();
+    const u = s.toUpperCase();
+    if (u === 'BESTÅTT' || u === 'PASS') return t('Bestått', 'Pass');
+    if (u === 'IKKE BESTÅTT' || u === 'FAIL') return t('Ikke bestått', 'Fail');
+    if (u === 'B/IB') return t('B/IB', 'Pass/Fail');
+    return s;
+  }
+
+  function localizeGradeShort(raw) {
+    const u = String(raw ?? '').trim().toUpperCase();
+    if (u === 'PASS' || u === 'BESTÅTT') return t('B', 'P');
+    if (u === 'FAIL' || u === 'IKKE BESTÅTT') return t('IB', 'F');
+    return String(raw ?? '').trim();
+  }
+
+  function localizeScale(raw) {
+    const s = String(raw ?? '').trim();
+    if (s === 'B/IB') return t('B/IB', 'Pass/Fail');
+    return s;
+  }
+
+  function localizeSemester(raw) {
+    const s = String(raw ?? '').trim();
+    if (!s || !isEn()) return s;
+    return s
+      .replace(/\bVår og høst\b/gi, 'Spring & Autumn')
+      .replace(/\bHøst og vår\b/gi, 'Autumn & Spring')
+      .replace(/\bHøst\b/gi, 'Autumn')
+      .replace(/\bVår\b/gi, 'Spring')
+      .replace(/\bSommer\b/gi, 'Summer')
+      .replace(/\bGjeldende pensum\b/gi, 'Current reading list')
+      .replace(/\bGjeldende\b/gi, 'Current')
+      .replace(/\bForrige år\b/gi, 'Previous year');
+  }
+
+  function localizeExamText(raw) {
+    const s = String(raw ?? '').trim();
+    if (!s) return '';
+    if (isEn()) {
+      return s
+        .replace(/\bSkoleeksamen\b/gi, 'School Exam')
+        .replace(/\bHjemmeeksamen\b/gi, 'Home Exam')
+        .replace(/\bMappevurdering\b/gi, 'Portfolio')
+        .replace(/\bMappeeksamen\b/gi, 'Portfolio')
+        .replace(/\bMappe\b/gi, 'Portfolio')
+        .replace(/\bMuntlig eksamen\b/gi, 'Oral Exam')
+        .replace(/\bMuntlig\b/gi, 'Oral')
+        .replace(/\bDelt vurdering\b/gi, 'Split Assessment')
+        .replace(/\bOppgave\b/gi, 'Assignment')
+        .replace(/\bVurdering\b/gi, 'Assessment');
+    }
+    return s
+      .replace(/\bSchool Exam\b/gi, 'Skoleeksamen')
+      .replace(/\bHome Exam\b/gi, 'Hjemmeeksamen')
+      .replace(/\bPortfolio\b/gi, 'Mappe')
+      .replace(/\bOral Exam\b/gi, 'Muntlig')
+      .replace(/\bOral\b/gi, 'Muntlig')
+      .replace(/\bAssignment\b/gi, 'Oppgave');
+  }
+
+  function localizeImportance(raw, required) {
+    const s = String(raw || '').trim();
+    if (!isEn()) return s || (required ? 'Obligatorisk' : 'Anbefalt');
+    if (/obligatorisk|påkrevd|mandatory|required/i.test(s)) return 'Required';
+    if (/anbefalt|støtte|supplerende|recommended|optional|further|bakgrunn/i.test(s)) return 'Recommended';
+    return required ? 'Required' : 'Recommended';
+  }
 
   function gradeCssClass(grade) {
     const g = String(grade || '').trim().toUpperCase();
@@ -409,131 +481,131 @@
   const OFFICIAL_INST_LINK_BUILDERS = {
     '8241': (enc) => ({
       examUrl: 'https://portal.bi.no/eksamen/tidligere-eksamensoppgaver/',
-      examLabel: 'BI Portal · Tidligere eksamensoppgaver',
+      examLabel: t('BI Portal · Tidligere eksamensoppgaver', 'BI Portal · Past exam papers'),
       syllabusUrl: `https://www.bi.no/finn/?q=${enc}`,
-      syllabusLabel: 'BI emnebeskrivelse',
+      syllabusLabel: t('BI emnebeskrivelse', 'BI course description'),
     }),
     '1150': (enc) => ({
       examUrl: `https://www.ntnu.no/studier/emner/${enc}`,
-      examLabel: 'NTNU · Emneside & tidligere eksamener',
+      examLabel: t('NTNU · Emneside & tidligere eksamener', 'NTNU · Course page & past exams'),
       syllabusUrl: `https://www.ntnu.no/studier/emner/${enc}#tab=omEmnet`,
-      syllabusLabel: 'NTNU emnebeskrivelse',
+      syllabusLabel: t('NTNU emnebeskrivelse', 'NTNU course description'),
     }),
     '1110': (enc, _encLower, code) => ({
       examUrl: `https://www.uio.no/?vrtx=searchuio&query=${enc}`,
-      examLabel: 'UiO · Emneside & eksamensoppgaver',
+      examLabel: t('UiO · Emneside & eksamensoppgaver', 'UiO · Course page & exam papers'),
       syllabusUrl: `https://www.uio.no/?vrtx=searchuio&query=${enc}`,
-      syllabusLabel: 'UiO emnebeskrivelse',
+      syllabusLabel: t('UiO emnebeskrivelse', 'UiO course description'),
       archiveUrl: `https://www.uio.no/?vrtx=searchuio&query=${encodeURIComponent(`${code} tidligere eksamensoppgaver`)}`,
-      archiveLabel: 'UiO · Eksamensarkiv (uio.no/studier/emner)',
+      archiveLabel: t('UiO · Eksamensarkiv (uio.no/studier/emner)', 'UiO · Exam archive (uio.no/studier/emner)'),
     }),
     '1120': (_enc, encLower) => ({
       examUrl: `https://www.uib.no/studier/emner/${encLower}`,
-      examLabel: 'UiB · Emneside & eksamen',
+      examLabel: t('UiB · Emneside & eksamen', 'UiB · Course page & exam'),
       syllabusUrl: `https://www.uib.no/studier/emner/${encLower}`,
-      syllabusLabel: 'UiB emnebeskrivelse',
+      syllabusLabel: t('UiB emnebeskrivelse', 'UiB course description'),
     }),
     '1171': (_enc, encLower) => ({
       examUrl: `https://www.uia.no/studier/emner/2026/host/${encLower}.html`,
-      examLabel: 'UiA · Emnebeskrivelse & eksamen',
+      examLabel: t('UiA · Emnebeskrivelse & eksamen', 'UiA · Course description & exam'),
       syllabusUrl: `https://www.uia.no/studier/emner/2026/host/${encLower}.html`,
-      syllabusLabel: 'UiA emnebeskrivelse',
+      syllabusLabel: t('UiA emnebeskrivelse', 'UiA course description'),
     }),
     '1240': (enc) => ({
       examUrl: `https://www.nhh.no/sok/?q=${enc}`,
-      examLabel: 'NHH · Emneside & eksamen',
+      examLabel: t('NHH · Emneside & eksamen', 'NHH · Course page & exam'),
       syllabusUrl: `https://www.nhh.no/sok/?q=${enc}`,
-      syllabusLabel: 'NHH emnesøk',
+      syllabusLabel: t('NHH emnesøk', 'NHH course search'),
     }),
     '1175': (enc) => ({
       examUrl: `https://student.oslomet.no/studier/-/studieinfo/emne/${enc}`,
-      examLabel: 'OsloMet · Emneplan & eksamen',
+      examLabel: t('OsloMet · Emneplan & eksamen', 'OsloMet · Course description & exam'),
       syllabusUrl: `https://student.oslomet.no/studier/-/studieinfo/emne/${enc}`,
-      syllabusLabel: 'OsloMet emneplan',
+      syllabusLabel: t('OsloMet emneplan', 'OsloMet course description'),
     }),
     '1130': (enc) => ({
       examUrl: `https://uit.no/utdanning/emner?p_searchstring=${enc}`,
-      examLabel: 'UiT · Emnekatalog & eksamen',
+      examLabel: t('UiT · Emnekatalog & eksamen', 'UiT · Course catalogue & exam'),
       syllabusUrl: `https://uit.no/utdanning/emner?p_searchstring=${enc}`,
-      syllabusLabel: 'UiT emnekatalog',
+      syllabusLabel: t('UiT emnekatalog', 'UiT course catalogue'),
     }),
     '1173': (enc) => ({
       examUrl: `https://www.nmbu.no/emner/${enc}`,
-      examLabel: 'NMBU · Emneside & eksamen',
+      examLabel: t('NMBU · Emneside & eksamen', 'NMBU · Course page & exam'),
       syllabusUrl: `https://www.nmbu.no/emner?search=${enc}`,
-      syllabusLabel: 'NMBU emnekatalog',
+      syllabusLabel: t('NMBU emnekatalog', 'NMBU course catalogue'),
     }),
     '1160': (enc) => ({
       examUrl: `https://www.uis.no/nb/emne-og-studiesok?q=${enc}`,
-      examLabel: 'UiS · Emneside & eksamen',
+      examLabel: t('UiS · Emneside & eksamen', 'UiS · Course page & exam'),
       syllabusUrl: `https://www.uis.no/nb/emne-og-studiesok?q=${enc}`,
-      syllabusLabel: 'UiS emne- og studiesøk',
+      syllabusLabel: t('UiS emne- og studiesøk', 'UiS course search'),
     }),
     '1176': (enc) => ({
       examUrl: `https://www.usn.no/studier/studie-og-emneplaner/?q=${enc}`,
-      examLabel: 'USN · Studie- og emneplaner',
+      examLabel: t('USN · Studie- og emneplaner', 'USN · Course & programme plans'),
       syllabusUrl: `https://www.usn.no/studier/studie-og-emneplaner/?q=${enc}`,
-      syllabusLabel: 'USN emneplan',
+      syllabusLabel: t('USN emneplan', 'USN course description'),
     }),
     '0238': (enc) => ({
       examUrl: `https://www.hvl.no/studier/studietilbud/emne/${enc}/`,
-      examLabel: 'HVL · Emneplan & eksamen',
+      examLabel: t('HVL · Emneplan & eksamen', 'HVL · Course plan & exam'),
       syllabusUrl: `https://www.hvl.no/studier/studietilbud/emne/?q=${enc}`,
-      syllabusLabel: 'HVL emnesøk',
+      syllabusLabel: t('HVL emnesøk', 'HVL course search'),
     }),
     '8253': (enc, encLower) => ({
       examUrl: `https://www.kristiania.no/studier/emnebeskrivelse/${encLower}/`,
-      examLabel: 'Kristiania · Emnebeskrivelse & eksamen',
+      examLabel: t('Kristiania · Emnebeskrivelse & eksamen', 'Kristiania · Course description & exam'),
       syllabusUrl: `https://www.kristiania.no/sok/?q=${enc}`,
-      syllabusLabel: 'Kristiania emnesøk',
+      syllabusLabel: t('Kristiania emnesøk', 'Kristiania course search'),
     }),
     '1174': (enc, encLower) => ({
       examUrl: `https://www.nord.no/studier/emner/${encLower}`,
-      examLabel: 'Nord · Emnebeskrivelse & eksamen',
+      examLabel: t('Nord · Emnebeskrivelse & eksamen', 'Nord · Course description & exam'),
       syllabusUrl: `https://www.nord.no/studier/emner?q=${enc}`,
-      syllabusLabel: 'Nord emnekatalog',
+      syllabusLabel: t('Nord emnekatalog', 'Nord course catalogue'),
     }),
     '1177': (enc) => ({
       examUrl: `https://www.inn.no/studier/emner/?q=${enc}`,
-      examLabel: 'INN · Emnekatalog & eksamen',
+      examLabel: t('INN · Emnekatalog & eksamen', 'INN · Course catalogue & exam'),
       syllabusUrl: `https://www.inn.no/studier/emner/?q=${enc}`,
-      syllabusLabel: 'INN emnebeskrivelse',
+      syllabusLabel: t('INN emnebeskrivelse', 'INN course description'),
     }),
     '0256': (enc) => ({
       examUrl: `https://www.hiof.no/studier/emner/?q=${enc}`,
-      examLabel: 'HiØ · Emnebeskrivelse & eksamen',
+      examLabel: t('HiØ · Emnebeskrivelse & eksamen', 'HiØ · Course description & exam'),
       syllabusUrl: `https://www.hiof.no/studier/emner/?q=${enc}`,
-      syllabusLabel: 'HiØ emnekatalog',
+      syllabusLabel: t('HiØ emnekatalog', 'HiØ course catalogue'),
     }),
     '8221': (enc) => ({
       examUrl: `https://www.mf.no/studier/emner?q=${enc}`,
-      examLabel: 'MF · Emnebeskrivelse & eksamen',
+      examLabel: t('MF · Emnebeskrivelse & eksamen', 'MF · Course description & exam'),
       syllabusUrl: `https://www.mf.no/studier/emner?q=${enc}`,
-      syllabusLabel: 'MF emnekatalog',
+      syllabusLabel: t('MF emnekatalog', 'MF course catalogue'),
     }),
     '8208': (enc) => ({
       examUrl: `https://www.vid.no/studier/emner/?q=${enc}`,
-      examLabel: 'VID · Emnebeskrivelse & eksamen',
+      examLabel: t('VID · Emnebeskrivelse & eksamen', 'VID · Course description & exam'),
       syllabusUrl: `https://www.vid.no/studier/emner/?q=${enc}`,
-      syllabusLabel: 'VID emnekatalog',
+      syllabusLabel: t('VID emnekatalog', 'VID course catalogue'),
     }),
     '1220': (enc) => ({
       examUrl: `https://www.aho.no/no/studier/emne?q=${enc}`,
-      examLabel: 'AHO · Emnebeskrivelse & eksamen',
+      examLabel: t('AHO · Emnebeskrivelse & eksamen', 'AHO · Course description & exam'),
       syllabusUrl: `https://www.aho.no/no/studier/emne?q=${enc}`,
-      syllabusLabel: 'AHO emnekatalog',
+      syllabusLabel: t('AHO emnekatalog', 'AHO course catalogue'),
     }),
     '1260': (enc) => ({
       examUrl: `https://www.nih.no/studier/emner/?q=${enc}`,
-      examLabel: 'NIH · Emnebeskrivelse & eksamen',
+      examLabel: t('NIH · Emnebeskrivelse & eksamen', 'NIH · Course description & exam'),
       syllabusUrl: `https://www.nih.no/studier/emner/?q=${enc}`,
-      syllabusLabel: 'NIH emnekatalog',
+      syllabusLabel: t('NIH emnekatalog', 'NIH course catalogue'),
     }),
     '6220': (enc) => ({
       examUrl: `https://khio.no/studier?q=${enc}`,
-      examLabel: 'KHiO · Studier & emneplan',
+      examLabel: t('KHiO · Studier & emneplan', 'KHiO · Studies & course plan'),
       syllabusUrl: `https://khio.no/studier?q=${enc}`,
-      syllabusLabel: 'KHiO emneoversikt',
+      syllabusLabel: t('KHiO emneoversikt', 'KHiO course overview'),
     }),
   };
 
@@ -573,7 +645,7 @@
       examUrl: verifiedArchive || verifiedCourse || base.examUrl,
       examLabel: verifiedArchive ? (verifiedArchiveLabel || base.examLabel) : base.examLabel,
       syllabusUrl: verifiedCourse || base.syllabusUrl,
-      ...(verifiedArchive ? { archiveUrl: verifiedArchive, archiveLabel: verifiedArchiveLabel || base.archiveLabel || 'Tidligere eksamensoppgaver' } : {}),
+      ...(verifiedArchive ? { archiveUrl: verifiedArchive, archiveLabel: verifiedArchiveLabel || base.archiveLabel || t('Tidligere eksamensoppgaver', 'Past exam papers') } : {}),
       verifiedDirect: true,
     };
   }
@@ -688,9 +760,18 @@
         samePct,
         grade: g,
         headline: g === 'F'
-          ? `Stryk (F) utgjorde ${samePct}% av kandidatene i ${course.code} (HK-dir DBH).`
-          : `Karakter ${g} plasserer deg i topp ${topPct}% i ${course.code} — bedre enn ${beatPct}% av ${fmtInt(total)} kandidater.`,
-        detail: `${samePct}% fikk også ${g}. Offisielt snitt: ${course.grade}${course.avg != null ? ` (${Number(course.avg).toFixed(2)})` : ''}, stryk ${Number(course.failPct || 0).toFixed(1)}%.`,
+          ? t(
+              `Stryk (F) utgjorde ${samePct}% av kandidatene i ${course.code} (HK-dir DBH).`,
+              `Fail (F) accounted for ${samePct}% of candidates in ${course.code} (HK-dir DBH).`
+            )
+          : t(
+              `Karakter ${g} plasserer deg i topp ${topPct}% i ${course.code} — bedre enn ${beatPct}% av ${fmtInt(total)} kandidater.`,
+              `Grade ${g} puts you in the top ${topPct}% in ${course.code} — higher than ${beatPct}% of ${fmtInt(total)} candidates.`
+            ),
+        detail: t(
+          `${samePct}% fikk også ${g}. Offisielt snitt: ${localizeGrade(course.grade)}${course.avg != null ? ` (${Number(course.avg).toFixed(2)})` : ''}, stryk ${Number(course.failPct || 0).toFixed(1)}%.`,
+          `${samePct}% also earned ${g}. Official avg: ${localizeGrade(course.grade)}${course.avg != null ? ` (${Number(course.avg).toFixed(2)})` : ''}, fail rate ${Number(course.failPct || 0).toFixed(1)}%.`
+        ),
       };
     }
     const pass = course.dist?.[0] || 0;
@@ -705,9 +786,15 @@
       samePct: g === 'PASS' ? passPct : (100 - passPct),
       grade: g,
       headline: g === 'PASS'
-        ? `Bestått! ${passPct}% av ${fmtInt(total)} kandidater bestod ${course.code}.`
-        : `Ikke bestått — ${100 - passPct}% strøk i ${course.code} (${fmtInt(total)} kandidater).`,
-      detail: 'Offisiell HK-dir DBH-statistikk for bestått/ikke bestått.',
+        ? t(
+            `Bestått! ${passPct}% av ${fmtInt(total)} kandidater bestod ${course.code}.`,
+            `Pass! ${passPct}% of ${fmtInt(total)} candidates passed ${course.code}.`
+          )
+        : t(
+            `Ikke bestått — ${100 - passPct}% strøk i ${course.code} (${fmtInt(total)} kandidater).`,
+            `Fail — ${100 - passPct}% failed ${course.code} (${fmtInt(total)} candidates).`
+          ),
+      detail: t('Offisiell HK-dir DBH-statistikk for bestått/ikke bestått.', 'Official HK-dir DBH statistics for pass/fail.'),
     };
   }
 
@@ -782,8 +869,14 @@
       ? `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}`
       : `${delta >= 0 ? '+' : ''}${delta.toFixed(0)}%`;
     const tip = trend.mode === 'af'
-      ? `Snittutvikling ${trend.earliestYr}→${trend.latestYr}: ${delta >= 0 ? '+' : ''}${delta.toFixed(2)} karakterpoeng`
-      : `Bestått-utvikling ${trend.earliestYr}→${trend.latestYr}: ${delta >= 0 ? '+' : ''}${delta.toFixed(1)} prosentpoeng`;
+      ? t(
+          `Snittutvikling ${trend.earliestYr}→${trend.latestYr}: ${delta >= 0 ? '+' : ''}${delta.toFixed(2)} karakterpoeng`,
+          `Avg grade trend ${trend.earliestYr}→${trend.latestYr}: ${delta >= 0 ? '+' : ''}${delta.toFixed(2)} grade points`
+        )
+      : t(
+          `Bestått-utvikling ${trend.earliestYr}→${trend.latestYr}: ${delta >= 0 ? '+' : ''}${delta.toFixed(1)} prosentpoeng`,
+          `Pass rate trend ${trend.earliestYr}→${trend.latestYr}: ${delta >= 0 ? '+' : ''}${delta.toFixed(1)} percentage points`
+        );
 
     return `<div class="eb-spark-row" title="${esc(tip)}">
       <svg class="eb-sparkline" width="56" height="18" viewBox="0 0 56 18" aria-hidden="true">
@@ -800,7 +893,7 @@
         const vals = GRADE_LABELS.map((l) => Number(customDist[l] || 0));
         const total = Math.max(1, vals.reduce((a, b) => a + b, 0));
         const maxVal = Math.max(1, ...vals);
-        return `<div class="eb-hist" aria-label="Karakterfordeling A til F">
+        return `<div class="eb-hist" aria-label="${esc(t('Karakterfordeling A til F', 'Grade distribution A to F'))}">
           ${vals.map((cnt, i) => {
             const pct = Math.round((cnt / total) * 100);
             const h = Math.max(2, Math.round((cnt / maxVal) * 28));
@@ -815,14 +908,14 @@
       const pass = Number(customDist.PASS || 0);
       const fail = Number(customDist.FAIL || 0);
       const tot = Math.max(1, pass + fail);
-      return `<div class="eb-hist" aria-label="Bestått og ikke bestått">
-        <div class="eb-bar-col" title="Bestått: ${pass} (${Math.round((pass / tot) * 100)}%)">
+      return `<div class="eb-hist" aria-label="${esc(t('Bestått og ikke bestått', 'Pass and fail'))}">
+        <div class="eb-bar-col" title="${esc(t('Bestått', 'Pass'))}: ${pass} (${Math.round((pass / tot) * 100)}%)">
           <div class="eb-bar-track"><div class="eb-bar grade-pass" style="height:${Math.max(2, Math.round((pass / tot) * 28))}px"></div></div>
-          <span class="eb-bar-lbl">B</span>
+          <span class="eb-bar-lbl">${esc(t('B', 'P'))}</span>
         </div>
-        <div class="eb-bar-col" title="Ikke bestått: ${fail} (${Math.round((fail / tot) * 100)}%)">
+        <div class="eb-bar-col" title="${esc(t('Ikke bestått', 'Fail'))}: ${fail} (${Math.round((fail / tot) * 100)}%)">
           <div class="eb-bar-track"><div class="eb-bar grade-fail" style="height:${Math.max(2, Math.round((fail / tot) * 28))}px"></div></div>
-          <span class="eb-bar-lbl">IB</span>
+          <span class="eb-bar-lbl">${esc(t('IB', 'F'))}</span>
         </div>
       </div>`;
     }
@@ -830,7 +923,7 @@
     if (course.scale === 'A-F' && Array.isArray(course.dist) && course.dist.length === 6) {
       const total = Math.max(1, course.dist.reduce((a, b) => a + b, 0));
       const maxVal = Math.max(1, ...course.dist);
-      return `<div class="eb-hist" aria-label="Karakterfordeling A til F">
+      return `<div class="eb-hist" aria-label="${esc(t('Karakterfordeling A til F', 'Grade distribution A to F'))}">
         ${course.dist.map((cnt, i) => {
           const pct = Math.round((cnt / total) * 100);
           const h = Math.max(2, Math.round((cnt / maxVal) * 28));
@@ -847,14 +940,14 @@
     const tot = Math.max(1, pass + fail);
     const passH = Math.max(2, Math.round((pass / tot) * 28));
     const failH = Math.max(2, Math.round((fail / tot) * 28));
-    return `<div class="eb-hist" aria-label="Bestått og ikke bestått">
-      <div class="eb-bar-col" title="Bestått: ${pass} (${Math.round((pass / tot) * 100)}%)">
+    return `<div class="eb-hist" aria-label="${esc(t('Bestått og ikke bestått', 'Pass and fail'))}">
+      <div class="eb-bar-col" title="${esc(t('Bestått', 'Pass'))}: ${pass} (${Math.round((pass / tot) * 100)}%)">
         <div class="eb-bar-track"><div class="eb-bar grade-pass" style="height:${passH}px"></div></div>
-        <span class="eb-bar-lbl">B</span>
+        <span class="eb-bar-lbl">${esc(t('B', 'P'))}</span>
       </div>
-      <div class="eb-bar-col" title="Ikke bestått: ${fail} (${Math.round((fail / tot) * 100)}%)">
+      <div class="eb-bar-col" title="${esc(t('Ikke bestått', 'Fail'))}: ${fail} (${Math.round((fail / tot) * 100)}%)">
         <div class="eb-bar-track"><div class="eb-bar grade-fail" style="height:${failH}px"></div></div>
-        <span class="eb-bar-lbl">IB</span>
+        <span class="eb-bar-lbl">${esc(t('IB', 'F'))}</span>
       </div>
     </div>`;
   }
@@ -895,7 +988,7 @@
       aPct: passPct,
       bPct: 0,
       passPct,
-      modeLabel: pass >= fail ? 'Bestått' : 'IB',
+      modeLabel: pass >= fail ? t('Bestått', 'Pass') : t('IB', 'Fail'),
       modePct: total > 0 ? (Math.max(pass, fail) / total) * 100 : passPct,
       failCount: fail,
     };
@@ -909,41 +1002,44 @@
     const hasFreeOer = pensumList.some((b) => isSafeHttpsUrl(b?.freeOerUrl));
     const diffStatus = String(c.pensumMeta?.diffStatus || '').trim();
     const diffChipHtml = diffStatus === 'unchanged'
-      ? '<span class="eb-pensum-diff-chip is-unchanged">Samme som i fjor</span>'
+      ? `<span class="eb-pensum-diff-chip is-unchanged">${esc(t('Samme som i fjor', 'Same as last year'))}</span>`
       : diffStatus === 'updated'
-        ? '<span class="eb-pensum-diff-chip is-updated">Oppdatert pensum</span>'
+        ? `<span class="eb-pensum-diff-chip is-updated">${esc(t('Oppdatert pensum', 'Updated reading list'))}</span>`
         : '';
     const pensumPreviewHtml = pensumCount
-      ? `<p class="eb-pensum-hint"><span class="eb-pensum-count">${ebIcon('book', 13)} ${fmtInt(pensumCount)} ${pensumCount === 1 ? 'pensumbok' : 'pensumbøker'}</span>${primaryPensum?.title ? ` <span class="eb-pensum-title-preview">· <strong>${esc(primaryPensum.title)}</strong></span>` : ''}${hasFreeOer ? '<span class="eb-free-tag">0 kr Open Access</span>' : ''}${diffChipHtml}</p>`
+      ? `<p class="eb-pensum-hint"><span class="eb-pensum-count">${ebIcon('book', 13)} ${fmtInt(pensumCount)} ${pensumCount === 1 ? t('pensumbok', 'textbook') : t('pensumbøker', 'textbooks')}</span>${primaryPensum?.title ? ` <span class="eb-pensum-title-preview">· <strong>${esc(primaryPensum.title)}</strong></span>` : ''}${hasFreeOer ? `<span class="eb-free-tag">${esc(t('0 kr Open Access', 'Free Open Access'))}</span>` : ''}${diffChipHtml}</p>`
       : '';
     const highFail = Number(c.failPct || 0) >= 15;
-    const avgTxt = c.avg != null ? `Snitt ${c.grade} (${Number(c.avg).toFixed(2)})` : c.grade;
+    const gradeDisplay = localizeGrade(c.grade);
+    const avgTxt = c.avg != null
+      ? `${t('Snitt', 'Avg')} ${gradeDisplay} (${Number(c.avg).toFixed(2)})`
+      : gradeDisplay;
     const live = liveSummary[`${c.inst}:${normCode(c.code)}`] || null;
     const mySaved = getLocalGradeRecord(c);
     const isCompared = compareIds.includes(c.id);
     const gCls = gradeCssClass(c.grade);
     const metaParts = [
-      c.credits ? `${c.credits} stp` : '',
-      c.sem || '',
-      c.scale || '',
+      c.credits ? `${c.credits} ${t('stp', 'ECTS')}` : '',
+      localizeSemester(c.sem) || '',
+      localizeScale(c.scale) || '',
       c.dept || '',
     ].filter(Boolean);
 
     const ratingChips = [];
-    if (live?.difficulty != null) ratingChips.push(`<span class="eb-rating-chip">Nivå <strong>${Number(live.difficulty).toFixed(1)}/5</strong></span>`);
-    if (live?.workload != null) ratingChips.push(`<span class="eb-rating-chip">Arbeidsmengde <strong>${Number(live.workload).toFixed(1)}/5</strong></span>`);
-    if (live?.relevance != null) ratingChips.push(`<span class="eb-rating-chip">Relevans <strong>${Number(live.relevance).toFixed(1)}/5</strong></span>`);
-    if (live?.totalReports) ratingChips.push(`<span class="eb-rating-chip">${fmtInt(live.totalReports)} anonyme svar</span>`);
+    if (live?.difficulty != null) ratingChips.push(`<span class="eb-rating-chip">${esc(t('Nivå', 'Difficulty'))} <strong>${Number(live.difficulty).toFixed(1)}/5</strong></span>`);
+    if (live?.workload != null) ratingChips.push(`<span class="eb-rating-chip">${esc(t('Arbeidsmengde', 'Workload'))} <strong>${Number(live.workload).toFixed(1)}/5</strong></span>`);
+    if (live?.relevance != null) ratingChips.push(`<span class="eb-rating-chip">${esc(t('Relevans', 'Relevance'))} <strong>${Number(live.relevance).toFixed(1)}/5</strong></span>`);
+    if (live?.totalReports) ratingChips.push(`<span class="eb-rating-chip">${fmtInt(live.totalReports)} ${esc(t('anonyme svar', 'anon reports'))}</span>`);
     if (mySaved?.grade) {
-      const savedLbl = mySaved.grade === 'PASS' ? 'Bestått' : mySaved.grade === 'FAIL' ? 'IB' : mySaved.grade;
-      ratingChips.push(`<span class="eb-rating-chip eb-my-grade-chip">Din: <strong>${esc(savedLbl)}</strong></span>`);
+      const savedLbl = mySaved.grade === 'PASS' ? t('Bestått', 'Pass') : mySaved.grade === 'FAIL' ? t('IB', 'Fail') : mySaved.grade;
+      ratingChips.push(`<span class="eb-rating-chip eb-my-grade-chip">${esc(t('Din:', 'Yours:'))} <strong>${esc(savedLbl)}</strong></span>`);
     }
 
     const officialLinks = getOfficialCourseLinks(c);
     const safeAppUrl = isSafeRelativeOrHttps(c.practice?.appUrl) ? c.practice.appUrl.trim() : './?view=course';
     const practiceBtn = hasPractice
-      ? `<a class="primary-btn" href="${esc(safeAppUrl)}" rel="nofollow">Øv gratis (${fmtInt(c.practice.questions)}) →</a>`
-      : `<a class="ghost-btn" href="./?view=course" rel="nofollow">Synk via Canvas →</a>`;
+      ? `<a class="primary-btn" href="${esc(safeAppUrl)}" rel="nofollow">${esc(t(`Øv gratis (${fmtInt(c.practice.questions)}) →`, `Practice free (${fmtInt(c.practice.questions)}) →`))}</a>`
+      : `<a class="ghost-btn" href="./?view=course" rel="nofollow">${esc(t('Synk via Canvas →', 'Sync via Canvas →'))}</a>`;
 
     const sparkHtml = buildSparklineHtml(c);
     const examFmt = getEffectiveExamFormat(c);
@@ -955,32 +1051,32 @@
           <span class="eb-code-pill">${esc(c.code)}</span>
           <span class="eb-uni-pill">${esc(c.school)}</span>
           ${examFmtPillHtml}
-          ${hasPractice ? `<span class="eb-practice-badge">${ebIcon('star', 12)} Study-OS Øvingsbank</span>` : ''}
-          ${hasPractice ? `<span class="eb-uni-pill" title="Bygget på offisiell emnebeskrivelse, Canvas-moduler og HK-dir DBH">✓ Emnebeskrivelse &amp; DBH</span>` : ''}
+          ${hasPractice ? `<span class="eb-practice-badge">${ebIcon('star', 12)} ${esc(t('Study-OS Øvingsbank', 'Study-OS Practice Bank'))}</span>` : ''}
+          ${hasPractice ? `<span class="eb-uni-pill" title="${esc(t('Bygget på offisiell emnebeskrivelse, Canvas-moduler og HK-dir DBH', 'Built from official course syllabus, Canvas modules & HK-dir DBH'))}">${t('✓ Emnebeskrivelse &amp; DBH', '✓ Syllabus &amp; DBH')}</span>` : ''}
         </div>
         <h2 class="eb-title"><button type="button" class="eb-title-btn" data-open-detail="${esc(c.id)}">${esc(c.name)}</button></h2>
-        <p class="eb-sub">${esc(metaParts.join(' · '))}${officialLinks ? ` · <a href="${esc(officialLinks.examUrl)}" target="_blank" rel="noopener" class="eb-inline-link">Offisiell eksamen ↗</a>` : ''}</p>
+        <p class="eb-sub">${esc(metaParts.join(' · '))}${officialLinks ? ` · <a href="${esc(officialLinks.examUrl)}" target="_blank" rel="noopener" class="eb-inline-link">${esc(t('Offisiell eksamen ↗', 'Official exam ↗'))}</a>` : ''}</p>
         ${pensumPreviewHtml}
         ${ratingChips.length ? `<div class="eb-ratings-row">${ratingChips.join('')}</div>` : ''}
       </div>
-      <button type="button" class="eb-stats-btn" data-open-detail="${esc(c.id)}" title="Åpne karakterfordeling, 5-års trend og studenttall">
+      <button type="button" class="eb-stats-btn" data-open-detail="${esc(c.id)}" title="${esc(t('Åpne karakterfordeling, 5-års trend og studenttall', 'Open grade distribution, 5-year trend & student stats'))}">
         ${buildHistogramHtml(c)}
         <div class="eb-grade-summary">
           <div class="eb-grade-top">
-            <span class="eb-grade-letter eb-grade-badge ${gCls}" title="${esc(avgTxt)}">${esc(c.grade)}</span>
+            <span class="eb-grade-letter eb-grade-badge ${gCls}" title="${esc(avgTxt)}">${esc(gradeDisplay)}</span>
             ${c.avg != null ? `<span class="eb-grade-num">${Number(c.avg).toFixed(2)}</span>` : ''}
           </div>
           ${sparkHtml}
-          <span class="eb-fail-pct${highFail ? ' is-high' : ''}">Stryk ${Number(c.failPct || 0).toFixed(1)}%</span>
-          <span class="eb-cand-cnt">${fmtInt(c.total)} kand.</span>
+          <span class="eb-fail-pct${highFail ? ' is-high' : ''}">${esc(t('Stryk', 'Fail'))} ${Number(c.failPct || 0).toFixed(1)}%</span>
+          <span class="eb-cand-cnt">${fmtInt(c.total)} ${esc(t('kand.', 'candidates'))}</span>
         </div>
       </button>
       <div class="eb-actions">
         ${practiceBtn}
-        <button type="button" class="ghost-btn" data-open-detail="${esc(c.id)}">Detaljer &amp; trend</button>
+        <button type="button" class="ghost-btn" data-open-detail="${esc(c.id)}">${t('Detaljer &amp; trend', 'Details &amp; Trend')}</button>
         <div class="eb-actions-sub">
-          <button type="button" class="ghost-btn eb-compare-toggle${isCompared ? ' active' : ''}" data-toggle-compare="${esc(c.id)}" aria-pressed="${isCompared ? 'true' : 'false'}">${isCompared ? '✓ Valgt' : '+ Sammenlign'}</button>
-          <button type="button" class="ghost-btn" data-open-pensum="${esc(c.id)}">Pensum</button>
+          <button type="button" class="ghost-btn eb-compare-toggle${isCompared ? ' active' : ''}" data-toggle-compare="${esc(c.id)}" aria-pressed="${isCompared ? 'true' : 'false'}">${esc(isCompared ? t('✓ Valgt', '✓ Selected') : t('+ Sammenlign', '+ Compare'))}</button>
+          <button type="button" class="ghost-btn" data-open-pensum="${esc(c.id)}">${esc(t('Pensum', 'Reading List'))}</button>
         </div>
       </div>
     </article>`;
@@ -1042,9 +1138,10 @@
         return (rb - ra) || ((b.practice ? 1 : 0) - (a.practice ? 1 : 0)) || (b.total - a.total);
       });
     } else if (sortBy === 'alpha') {
-      list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'nb') || String(a.code || '').localeCompare(String(b.code || ''), 'nb'));
+      const loc = isEn() ? 'en' : 'nb';
+      list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), loc) || String(a.code || '').localeCompare(String(b.code || ''), loc));
     } else {
-      list.sort((a, b) => (b.total - a.total) || String(a.code || '').localeCompare(String(b.code || ''), 'nb'));
+      list.sort((a, b) => (b.total - a.total) || String(a.code || '').localeCompare(String(b.code || ''), isEn() ? 'en' : 'nb'));
     }
     return list;
   }
@@ -1109,15 +1206,15 @@
 
     stripEl.innerHTML = `
       <div class="eb-summary-metrics">
-        <span class="eb-sum-item"><strong>${fmtInt(matches.length)}</strong> emner</span>
+        <span class="eb-sum-item"><strong>${fmtInt(matches.length)}</strong> ${esc(t('emner', 'courses'))}</span>
         <span class="eb-sum-sep" aria-hidden="true">·</span>
-        <span class="eb-sum-item">Snitt ${avgGradeVal != null ? `<span class="eb-sum-grade ${gCls}">${esc(avgGradeLetter)}</span> <strong>${avgGradeVal.toFixed(2)}</strong>` : '<strong>B/IB</strong>'}</span>
+        <span class="eb-sum-item">${esc(t('Snitt', 'Avg'))} ${avgGradeVal != null ? `<span class="eb-sum-grade ${gCls}">${esc(avgGradeLetter)}</span> <strong>${avgGradeVal.toFixed(2)}</strong>` : `<strong>${esc(t('B/IB', 'Pass/Fail'))}</strong>`}</span>
         <span class="eb-sum-sep" aria-hidden="true">·</span>
-        <span class="eb-sum-item">Snitt stryk <strong>${avgFailPct.toFixed(1)}%</strong></span>
+        <span class="eb-sum-item">${esc(t('Snitt stryk', 'Avg fail'))} <strong>${avgFailPct.toFixed(1)}%</strong></span>
         <span class="eb-sum-sep" aria-hidden="true">·</span>
-        <span class="eb-sum-item"><strong>${fmtInt(totalCands)}</strong> kandidater</span>
+        <span class="eb-sum-item"><strong>${fmtInt(totalCands)}</strong> ${esc(t('kandidater', 'candidates'))}</span>
       </div>
-      ${hasActiveFilters() ? '<button type="button" class="eb-reset-btn" id="eb-reset-filters">Nullstill filter</button>' : ''}
+      ${hasActiveFilters() ? `<button type="button" class="eb-reset-btn" id="eb-reset-filters">${esc(t('Nullstill filter', 'Reset filters'))}</button>` : ''}
     `;
 
     stripEl.querySelector('#eb-reset-filters')?.addEventListener('click', resetAllFilters);
@@ -1134,12 +1231,18 @@
 
     const yrs = payload.years || ['2021', '2025'];
     if (countEl) {
-      countEl.textContent = `Viser ${fmtInt(Math.min(shownLimit, matches.length))} av ${fmtInt(matches.length)} emner · Offisielle HK-dir DBH-tall (${yrs[0]}–${yrs[yrs.length - 1]})`;
+      countEl.textContent = t(
+        `Viser ${fmtInt(Math.min(shownLimit, matches.length))} av ${fmtInt(matches.length)} emner · Offisielle HK-dir DBH-tall (${yrs[0]}–${yrs[yrs.length - 1]})`,
+        `Showing ${fmtInt(Math.min(shownLimit, matches.length))} of ${fmtInt(matches.length)} courses · Official HK-dir DBH data (${yrs[0]}–${yrs[yrs.length - 1]})`
+      );
     }
     if (!matches.length) {
       listEl.innerHTML = `<div class="panel seo-card eb-empty-state">
-        <p class="muted" style="margin:0">Ingen emner matchet søket eller valgte filtre. Prøv en annen emnekode, nullstill filtrene — eller koble til <a href="./?view=course" rel="nofollow">Study-OS Canvas Sync</a> for å synke ditt eget emne.</p>
-        ${hasActiveFilters() ? '<div><button type="button" class="ghost-btn" id="eb-empty-reset">Nullstill alle filter</button></div>' : ''}
+        <p class="muted" style="margin:0">${t(
+          'Ingen emner matchet søket eller valgte filtre. Prøv en annen emnekode, nullstill filtrene — eller koble til <a href="./?view=course" rel="nofollow">Study-OS Canvas Sync</a> for å synke ditt eget emne.',
+          'No courses matched your search or selected filters. Try another course code, reset filters — or connect <a href="./?view=course" rel="nofollow">Study-OS Canvas Sync</a> to sync your own course.'
+        )}</p>
+        ${hasActiveFilters() ? `<div><button type="button" class="ghost-btn" id="eb-empty-reset">${esc(t('Nullstill alle filter', 'Reset all filters'))}</button></div>` : ''}
       </div>`;
       listEl.querySelector('#eb-empty-reset')?.addEventListener('click', resetAllFilters);
       if (moreBtn) moreBtn.hidden = true;
@@ -1149,7 +1252,10 @@
     listEl.innerHTML = matches.slice(0, shownLimit).map(renderCard).join('');
     if (moreBtn) {
       moreBtn.hidden = matches.length <= shownLimit;
-      moreBtn.textContent = `Vis flere emner (${fmtInt(matches.length - shownLimit)} igjen)`;
+      moreBtn.textContent = t(
+        `Vis flere emner (${fmtInt(matches.length - shownLimit)} igjen)`,
+        `Show more courses (${fmtInt(matches.length - shownLimit)} left)`
+      );
     }
 
     listEl.querySelectorAll('[data-open-detail]').forEach((btn) => {
@@ -1242,7 +1348,7 @@
 
     acEl.innerHTML = hits.map((c, idx) => {
       const gCls = gradeCssClass(c.grade);
-      const gradeTxt = c.scale === 'A-F' ? `Snitt ${c.grade}` : c.grade;
+      const gradeTxt = c.scale === 'A-F' ? `${t('Snitt', 'Avg')} ${c.grade}` : localizeGrade(c.grade);
       return `<button type="button" id="eb-ac-opt-${idx}" class="eb-ac-item" role="option" aria-selected="false" data-ac-idx="${idx}" data-ac-id="${esc(c.id)}">
         <div class="eb-ac-left">
           <div class="eb-ac-top">
@@ -1253,7 +1359,7 @@
         </div>
         <div class="eb-ac-right">
           <span class="eb-ac-grade ${gCls}">${esc(gradeTxt)}</span>
-          <span class="eb-ac-fail">Stryk ${Number(c.failPct || 0).toFixed(0)}%</span>
+          <span class="eb-ac-fail">${esc(t('Stryk', 'Fail'))} ${Number(c.failPct || 0).toFixed(0)}%</span>
         </div>
       </button>`;
     }).join('');
@@ -1309,8 +1415,8 @@
       } else {
         isAf = false;
         items = [
-          { key: 'PASS', label: 'Bestått', count: Number(distOverride.PASS || 0), color: GRADE_COLORS.PASS },
-          { key: 'FAIL', label: 'Ikke bestått', count: Number(distOverride.FAIL || 0), color: GRADE_COLORS.FAIL },
+          { key: 'PASS', label: t('Bestått', 'Pass'), count: Number(distOverride.PASS || 0), color: GRADE_COLORS.PASS },
+          { key: 'FAIL', label: t('Ikke bestått', 'Fail'), count: Number(distOverride.FAIL || 0), color: GRADE_COLORS.FAIL },
         ];
       }
     } else if (isAf && Array.isArray(course.dist) && course.dist.length === 6) {
@@ -1323,14 +1429,14 @@
     } else {
       isAf = false;
       items = [
-        { key: 'PASS', label: 'Bestått', count: Number(course.dist?.[0] || 0), color: GRADE_COLORS.PASS },
-        { key: 'FAIL', label: 'Ikke bestått', count: Number(course.dist?.[1] || 0), color: GRADE_COLORS.FAIL },
+        { key: 'PASS', label: t('Bestått', 'Pass'), count: Number(course.dist?.[0] || 0), color: GRADE_COLORS.PASS },
+        { key: 'FAIL', label: t('Ikke bestått', 'Fail'), count: Number(course.dist?.[1] || 0), color: GRADE_COLORS.FAIL },
       ];
     }
 
     const total = items.reduce((s, it) => s + it.count, 0);
     if (total <= 0) {
-      return '<p class="muted" style="margin:0;font-size:13px">Ingen karakterfordeling tilgjengelig for dette emnet.</p>';
+      return `<p class="muted" style="margin:0;font-size:13px">${esc(t('Ingen karakterfordeling tilgjengelig for dette emnet.', 'No grade distribution available for this course.'))}</p>`;
     }
 
     let cumBetter = 0;
@@ -1371,17 +1477,17 @@
     const formatReadout = (it) => {
       if (isAf) {
         const extra = it.key === 'F'
-          ? 'Strykandel i emnet'
-          : `Topp ${it.topPct}% · bedre enn ${it.beatPct}%`;
-        return `${it.label}: ${fmtInt(it.count)} kandidater (${it.pct.toFixed(1)}%) · ${extra}${myNorm === it.key ? ' · Din karakter' : ''}`;
+          ? t('Strykandel i emnet', 'Fail share in course')
+          : t(`Topp ${it.topPct}% · bedre enn ${it.beatPct}%`, `Top ${it.topPct}% · higher than ${it.beatPct}%`);
+        return `${it.label}: ${fmtInt(it.count)} ${t('kandidater', 'candidates')} (${it.pct.toFixed(1)}%) · ${extra}${myNorm === it.key ? t(' · Din karakter', ' · Your grade') : ''}`;
       }
-      return `${it.label}: ${fmtInt(it.count)} kandidater (${it.pct.toFixed(1)}%)${myNorm === it.key ? ' · Din karakter' : ''}`;
+      return `${it.label}: ${fmtInt(it.count)} ${t('kandidater', 'candidates')} (${it.pct.toFixed(1)}%)${myNorm === it.key ? t(' · Din karakter', ' · Your grade') : ''}`;
     };
 
-    const gridSvg = ticks.map((t) => {
-      const y = +(baseY - (t / axisMax) * plotH).toFixed(1);
-      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="eb-svg-grid${t === 0 ? ' is-base' : ''}" />
-        <text x="${padL - 8}" y="${y + 3.5}" text-anchor="end" class="eb-svg-axis-lbl">${t}%</text>`;
+    const gridSvg = ticks.map((tick) => {
+      const y = +(baseY - (tick / axisMax) * plotH).toFixed(1);
+      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="eb-svg-grid${tick === 0 ? ' is-base' : ''}" />
+        <text x="${padL - 8}" y="${y + 3.5}" text-anchor="end" class="eb-svg-axis-lbl">${tick}%</text>`;
     }).join('');
 
     const slotW = plotW / enriched.length;
@@ -1400,7 +1506,7 @@
         <rect x="${(cx - slotW / 2 + 2).toFixed(1)}" y="${padT - 12}" width="${Math.max(10, slotW - 4).toFixed(1)}" height="${plotH + padB + 8}" fill="transparent" />
         ${isMine ? `<rect x="${(bx - 3.5).toFixed(1)}" y="${(by - 3.5).toFixed(1)}" width="${(barW + 7).toFixed(1)}" height="${(bh + 5).toFixed(1)}" rx="10" fill="none" stroke="${it.color}" stroke-width="2.2" stroke-dasharray="4 2" />` : ''}
         <rect class="eb-svg-bar" x="${bx}" y="${by}" width="${barW.toFixed(1)}" height="${bh}" rx="7" fill="${it.color}" />
-        ${isMine ? `<rect class="eb-svg-mine-pill" x="${(cx - 17).toFixed(1)}" y="${Math.max(2, by - 36).toFixed(1)}" width="34" height="16" rx="8" /><text x="${cx.toFixed(1)}" y="${Math.max(13.5, by - 24.5).toFixed(1)}" text-anchor="middle" class="eb-svg-mine-lbl eb-svg-mine-text">DIN</text>` : ''}
+        ${isMine ? `<rect class="eb-svg-mine-pill" x="${(cx - 17).toFixed(1)}" y="${Math.max(2, by - 36).toFixed(1)}" width="34" height="16" rx="8" /><text x="${cx.toFixed(1)}" y="${Math.max(13.5, by - 24.5).toFixed(1)}" text-anchor="middle" class="eb-svg-mine-lbl eb-svg-mine-text">${esc(t('DIN', 'YOU'))}</text>` : ''}
         <text x="${cx.toFixed(1)}" y="${Math.max(14, by - 6).toFixed(1)}" text-anchor="middle" class="eb-svg-pct-lbl">${esc(pctText)}</text>
         <text x="${cx.toFixed(1)}" y="${(baseY + 18).toFixed(1)}" text-anchor="middle" class="eb-svg-grade-lbl">${esc(it.label)}</text>
         <text x="${cx.toFixed(1)}" y="${(baseY + 34).toFixed(1)}" text-anchor="middle" class="eb-svg-cnt-lbl">${esc(fmtInt(it.count))}</text>
@@ -1409,7 +1515,7 @@
 
     return `<div class="eb-svg-chart-wrap" data-dist-chart="${esc(chartId)}">
       <div class="eb-chart-readout" data-chart-readout>${esc(formatReadout(enriched[defaultActive]))}</div>
-      <svg class="eb-svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Karakterfordeling for ${esc(course.code)}">
+      <svg class="eb-svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t(`Karakterfordeling for ${course.code}`, `Grade distribution for ${course.code}`))}">
         ${gridSvg}
         ${barsSvg}
       </svg>
@@ -1443,7 +1549,7 @@
     const trend = getCourseTrendSummary(course);
     const rows = trend.rows;
     if (rows.length < 2) {
-      return '<p class="muted" style="margin:0;font-size:13px">Kun ett års data er tilgjengelig i HK-dir DBH for dette emnet.</p>';
+      return `<p class="muted" style="margin:0;font-size:13px">${esc(t('Kun ett års data er tilgjengelig i HK-dir DBH for dette emnet.', 'Only one year of data is available in HK-dir DBH for this course.'))}</p>`;
     }
 
     const isAfMode = trend.mode === 'af';
@@ -1480,15 +1586,15 @@
           <text x="${padL - 9}" y="${y + 3.5}" text-anchor="end" class="eb-svg-axis-lbl is-strong">${lbl}</text>`;
       }).join('');
       const failTicks = [0, Math.round(failAxisMax / 2), failAxisMax];
-      gridSvg += failTicks.map((t) => {
-        const y = yForPct(t, failAxisMax);
-        return `<text x="${W - padR + 8}" y="${y + 3.5}" text-anchor="start" class="eb-svg-axis-lbl is-fail">${t}%</text>`;
+      gridSvg += failTicks.map((tick) => {
+        const y = yForPct(tick, failAxisMax);
+        return `<text x="${W - padR + 8}" y="${y + 3.5}" text-anchor="start" class="eb-svg-axis-lbl is-fail">${tick}%</text>`;
       }).join('');
     } else {
-      [0, 25, 50, 75, 100].forEach((t) => {
-        const y = yForPct(t, 100);
-        gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="eb-svg-grid${t === 0 ? ' is-base' : ''}" />
-          <text x="${padL - 8}" y="${y + 3.5}" text-anchor="end" class="eb-svg-axis-lbl">${t}%</text>`;
+      [0, 25, 50, 75, 100].forEach((tick) => {
+        const y = yForPct(tick, 100);
+        gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="eb-svg-grid${tick === 0 ? ' is-base' : ''}" />
+          <text x="${padL - 8}" y="${y + 3.5}" text-anchor="end" class="eb-svg-axis-lbl">${tick}%</text>`;
       });
     }
 
@@ -1520,10 +1626,10 @@
 
     const readoutForRow = (r) => {
       if (r.avg !== null) {
-        return `${r.yr}: Snitt ${letterFromAvg(r.avg)} (${r.avg.toFixed(2)}) · Stryk ${r.fail.toFixed(1)}% · ${fmtInt(r.tot)} kandidater`;
+        return `${r.yr}: ${t('Snitt', 'Avg')} ${letterFromAvg(r.avg)} (${r.avg.toFixed(2)}) · ${t('Stryk', 'Fail')} ${r.fail.toFixed(1)}% · ${fmtInt(r.tot)} ${t('kandidater', 'candidates')}`;
       }
       const passPct = Math.max(0, 100 - r.fail);
-      return `${r.yr}: Bestått ${passPct.toFixed(1)}% · Stryk ${r.fail.toFixed(1)}% · ${fmtInt(r.tot)} kandidater`;
+      return `${r.yr}: ${t('Bestått', 'Pass')} ${passPct.toFixed(1)}% · ${t('Stryk', 'Fail')} ${r.fail.toFixed(1)}% · ${fmtInt(r.tot)} ${t('kandidater', 'candidates')}`;
     };
 
     const defaultIdx = rows.length - 1;
@@ -1561,7 +1667,7 @@
       }
       const gradeCell = r.avg !== null
         ? `<span class="eb-mini-grade ${gradeCssClass(letterFromAvg(r.avg))}">${esc(letterFromAvg(r.avg))}</span> <strong>${r.avg.toFixed(2)}</strong>`
-        : `<span class="eb-mini-grade grade-pass">Bestått</span> <strong>${Math.max(0, 100 - r.fail).toFixed(1)}%</strong>`;
+        : `<span class="eb-mini-grade grade-pass">${esc(t('Bestått', 'Pass'))}</span> <strong>${Math.max(0, 100 - r.fail).toFixed(1)}%</strong>`;
       return `<tr class="eb-hist-row${i === defaultIdx ? ' is-active' : ''}" data-yr-idx="${i}">
         <td><strong>${r.yr}</strong></td>
         <td>${gradeCell}</td>
@@ -1575,11 +1681,11 @@
       <div class="eb-trend-head-bar">
         <div class="eb-chart-readout" data-trend-readout>${esc(readoutForRow(rows[defaultIdx]))}</div>
         <div class="eb-chart-legend" aria-hidden="true">
-          <span class="eb-legend-item"><i class="eb-legend-swatch is-avg"></i>${isAfMode ? 'Snittkarakter (A–F)' : 'Bestått-andel (%)'}</span>
-          <span class="eb-legend-item"><i class="eb-legend-swatch is-fail"></i>Stryk %</span>
+          <span class="eb-legend-item"><i class="eb-legend-swatch is-avg"></i>${esc(isAfMode ? t('Snittkarakter (A–F)', 'Avg grade (A–F)') : t('Bestått-andel (%)', 'Pass rate (%)'))}</span>
+          <span class="eb-legend-item"><i class="eb-legend-swatch is-fail"></i>${esc(t('Stryk %', 'Fail %'))}</span>
         </div>
       </div>
-      <svg class="eb-svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="5-års utvikling for ${esc(course.code)}">
+      <svg class="eb-svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t(`5-års utvikling for ${course.code}`, `5-year trend for ${course.code}`))}">
         <defs>
           <linearGradient id="eb-trend-area-grad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="#10b981" stop-opacity="0.28" />
@@ -1596,11 +1702,11 @@
         <table class="eb-hist-table">
           <thead>
             <tr>
-              <th>År</th>
-              <th>${isAfMode ? 'Snitt' : 'Bestått'}</th>
-              <th>Stryk %</th>
-              <th>Kandidater</th>
-              <th>Endring</th>
+              <th>${esc(t('År', 'Year'))}</th>
+              <th>${esc(isAfMode ? t('Snitt', 'Avg') : t('Bestått', 'Pass'))}</th>
+              <th>${esc(t('Stryk %', 'Fail %'))}</th>
+              <th>${esc(t('Kandidater', 'Candidates'))}</th>
+              <th>${esc(t('Endring', 'Change'))}</th>
             </tr>
           </thead>
           <tbody>${tableRows}</tbody>
@@ -1649,16 +1755,16 @@
   function renderLiveRatingBars(ratings) {
     if (!ratings || !ratings.unlocked) return '';
     const metrics = [
-      { key: 'difficulty', label: 'Nivå', lo: 'Lett', hi: 'Vanskelig' },
-      { key: 'workload', label: 'Arbeidsmengde', lo: 'Liten', hi: 'Stor' },
-      { key: 'relevance', label: 'Relevans', lo: 'Lav', hi: 'Høy' },
+      { key: 'difficulty', label: t('Nivå', 'Difficulty'), lo: t('Lett', 'Easy'), hi: t('Vanskelig', 'Hard') },
+      { key: 'workload', label: t('Arbeidsmengde', 'Workload'), lo: t('Liten', 'Light'), hi: t('Stor', 'Heavy') },
+      { key: 'relevance', label: t('Relevans', 'Relevance'), lo: t('Lav', 'Low'), hi: t('Høy', 'High') },
     ].filter((m) => ratings[m.key] != null && Number.isFinite(Number(ratings[m.key])));
     if (!metrics.length) return '';
 
     return `<div class="eb-live-rating-bars">
       <div class="eb-live-rating-head">
-        <strong>Studentvurderinger</strong>
-        <span class="muted">${fmtInt(ratings.count)} anonyme vurderinger</span>
+        <strong>${esc(t('Studentvurderinger', 'Student Ratings'))}</strong>
+        <span class="muted">${fmtInt(ratings.count)} ${esc(t('anonyme vurderinger', 'anonymous ratings'))}</span>
       </div>
       ${metrics.map((m) => {
         const val = Number(ratings[m.key]);
@@ -1677,36 +1783,41 @@
 
   function renderLiveCohortBlock(course, stats, myGrade = '') {
     if (!stats) {
-      return '<p class="muted" style="margin:0;font-size:12.5px">Laster anonyme studenttall…</p>';
+      return `<p class="muted" style="margin:0;font-size:12.5px">${esc(t('Laster anonyme studenttall…', 'Loading anonymous student stats…'))}</p>`;
     }
     const terms = Array.isArray(stats.terms) ? stats.terms : [];
     const kMin = Number(stats.kThreshold || 5);
     const ratingHtml = renderLiveRatingBars(stats.ratings);
 
     if (!terms.length) {
-      return `<p class="muted" style="margin:0;font-size:12.5px">Ingen anonyme studentkarakterer logget for ${esc(course.code)} ennå. Vær blant de første ${kMin} for å låse opp sanntidsfordelingen for årets kull!</p>${ratingHtml}`;
+      return `<p class="muted" style="margin:0;font-size:12.5px">${esc(t(
+        `Ingen anonyme studentkarakterer logget for ${course.code} ennå. Vær blant de første ${kMin} for å låse opp sanntidsfordelingen for årets kull!`,
+        `No anonymous student grades logged for ${course.code} yet. Be among the first ${kMin} to unlock this year's live cohort distribution!`
+      ))}</p>${ratingHtml}`;
     }
 
-    const rowsHtml = terms.slice(0, 3).map((t, idx) => {
-      const termLabel = String(t.term || '').replace('-H', ' Høst').replace('-V', ' Vår');
-      if (!t.unlocked) {
-        const pct = Math.min(100, Math.round((Number(t.total || 0) / kMin) * 100));
+    const rowsHtml = terms.slice(0, 3).map((termObj, idx) => {
+      const termLabel = String(termObj.term || '')
+        .replace('-H', isEn() ? ' Autumn' : ' Høst')
+        .replace('-V', isEn() ? ' Spring' : ' Vår');
+      if (!termObj.unlocked) {
+        const pct = Math.min(100, Math.round((Number(termObj.total || 0) / kMin) * 100));
         return `<div class="eb-live-term-locked">
           <div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;flex-wrap:wrap">
             <strong>${esc(termLabel)}</strong>
-            <span class="muted">${fmtInt(t.total)} / ${kMin} anonyme svar (låses opp ved ${kMin})</span>
+            <span class="muted">${fmtInt(termObj.total)} / ${kMin} ${esc(t(`anonyme svar (låses opp ved ${kMin})`, `anon reports (unlocks at ${kMin})`))}</span>
           </div>
           <div class="eb-k-bar-track"><div class="eb-k-bar-fill" style="width:${pct}%"></div></div>
         </div>`;
       }
       return `<div class="eb-live-term-unlocked">
         <div class="eb-live-term-head">
-          <strong>${esc(termLabel)} · Live fra ${fmtInt(t.total)} studenter</strong>
+          <strong>${esc(termLabel)} · ${esc(t(`Live fra ${fmtInt(termObj.total)} studenter`, `Live from ${fmtInt(termObj.total)} students`))}</strong>
           <span class="muted">
-            Snitt <strong>${esc(t.grade)}</strong>${t.avg != null ? ` (${Number(t.avg).toFixed(2)})` : ''} · Stryk <strong>${Number(t.failPct || 0).toFixed(1)}%</strong>${t.avgScorePct != null ? ` · Snittscore ${Number(t.avgScorePct).toFixed(0)}%` : ''}
+            ${esc(t('Snitt', 'Avg'))} <strong>${esc(localizeGrade(termObj.grade))}</strong>${termObj.avg != null ? ` (${Number(termObj.avg).toFixed(2)})` : ''} · ${esc(t('Stryk', 'Fail'))} <strong>${Number(termObj.failPct || 0).toFixed(1)}%</strong>${termObj.avgScorePct != null ? ` · ${esc(t('Snittscore', 'Avg score'))} ${Number(termObj.avgScorePct).toFixed(0)}%` : ''}
           </span>
         </div>
-        ${buildDistributionSvgChart(course, myGrade, t.dist, `live-${idx}`)}
+        ${buildDistributionSvgChart(course, myGrade, termObj.dist, `live-${idx}`)}
       </div>`;
     }).join('<hr class="eb-divider">');
 
@@ -1818,7 +1929,7 @@
 
   function formatStoreName(raw) {
     const s = String(raw || '').trim();
-    if (!s) return 'Bokhandel';
+    if (!s) return t('Bokhandel', 'Bookstore');
     const lo = s.toLowerCase();
     if (lo === 'ark') return 'ARK';
     if (lo === 'norli') return 'Norli';
@@ -1836,10 +1947,11 @@
     const num = Number(val);
     if (!Number.isFinite(num) || num <= 0) return '';
     const isWhole = Math.abs(num - Math.round(num)) < 0.005;
+    const loc = isEn() ? 'en-US' : 'nb-NO';
     const formatted = isWhole
-      ? Math.round(num).toLocaleString('nb-NO')
-      : num.toLocaleString('nb-NO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    return `${formatted} kr`;
+      ? Math.round(num).toLocaleString(loc)
+      : num.toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return isEn() ? `${formatted} NOK` : `${formatted} kr`;
   }
 
   function renderBookPricesSkeleton(slotEl) {
@@ -1848,13 +1960,13 @@
       <div class="eb-prices-card is-loading" aria-busy="true">
         <div class="eb-prices-head">
           <div class="eb-prices-head-left">
-            <span class="eb-prices-badge">Live NOK-priser</span>
+            <span class="eb-prices-badge">${esc(t('Live NOK-priser', 'Live NOK Prices'))}</span>
             <span class="eb-prices-stores" aria-hidden="true">
               <span class="eb-store-pill is-norli">Norli</span>
               <span class="eb-store-pill is-ark">ARK</span>
             </span>
           </div>
-          <span class="eb-prices-meta">Henter priser…</span>
+          <span class="eb-prices-meta">${esc(t('Henter priser…', 'Fetching prices…'))}</span>
         </div>
         <div class="eb-prices-list" aria-hidden="true">
           <div class="eb-price-skel-row">
@@ -1886,10 +1998,13 @@
 
   function renderBookPricesEmpty(slotEl, displayQuery) {
     if (!slotEl) return;
-    const label = String(displayQuery || '').trim() || 'dette søket';
+    const label = String(displayQuery || '').trim() || t('dette søket', 'this query');
     slotEl.innerHTML = `
       <div class="eb-prices-empty">
-        Ingen eksakte butikktreff for «${esc(label)}» hos Norli/ARK akkurat nå — søk på boktittel eller 13-sifret ISBN-13 over, eller bruk hurtigsøkene under.
+        ${esc(t(
+          `Ingen eksakte butikktreff for «${label}» hos Norli/ARK akkurat nå — søk på boktittel eller 13-sifret ISBN-13 over, eller bruk hurtigsøkene under.`,
+          `No exact bookstore matches for “${label}” at Norli/ARK right now — search by book title or 13-digit ISBN-13 above, or use the quick links below.`
+        ))}
       </div>
     `;
   }
@@ -1902,7 +2017,7 @@
           <span class="eb-store-pill is-norli">Norli</span>
           <span class="eb-store-pill is-ark">ARK</span>
           <span class="eb-skel-box eb-skel-compact-price" aria-hidden="true"></span>
-          <span class="eb-book-live-status">Sjekker live NOK-pris…</span>
+          <span class="eb-book-live-status">${esc(t('Sjekker live NOK-pris…', 'Checking live NOK price…'))}</span>
         </div>
       </div>
     `;
@@ -1914,8 +2029,8 @@
       slotEl.innerHTML = `
         <div class="eb-book-live-prices is-oer">
           <div class="eb-book-oer-strip">
-            <span class="eb-book-oer-msg"><strong>0 kr</strong> · Gratis Open Access-utgave på nett</span>
-            <a class="eb-price-cta eb-price-cta-sm is-oer" href="${esc(book.freeOerUrl.trim())}" target="_blank" rel="noopener noreferrer">Les gratis ↗</a>
+            <span class="eb-book-oer-msg"><strong>${esc(t('0 kr', '0 NOK'))}</strong> · ${esc(t('Gratis Open Access-utgave på nett', 'Free Open Access edition online'))}</span>
+            <a class="eb-price-cta eb-price-cta-sm is-oer" href="${esc(book.freeOerUrl.trim())}" target="_blank" rel="noopener noreferrer">${esc(t('Les gratis ↗', 'Read free ↗'))}</a>
           </div>
         </div>
       `;
@@ -1923,7 +2038,7 @@
     }
     slotEl.innerHTML = `
       <div class="eb-book-live-prices is-empty">
-        <span class="eb-book-empty-msg">Ikke direkte på lager hos Norli/ARK akkurat nå — lån gratis i Oria eller sjekk brukt under.</span>
+        <span class="eb-book-empty-msg">${esc(t('Ikke direkte på lager hos Norli/ARK akkurat nå — lån gratis i Oria eller sjekk brukt under.', 'Not directly in stock at Norli/ARK right now — borrow free via Oria or check secondhand below.'))}</span>
       </div>
     `;
   }
@@ -1977,9 +2092,9 @@
         <div class="eb-book-offer-row${isCheapest ? ' is-cheapest' : ''}">
           <div class="eb-book-offer-left">
             <div class="eb-book-offer-badges">
-              ${isCheapest ? '<span class="eb-price-best-pill">Billigst</span>' : ''}
+              ${isCheapest ? `<span class="eb-price-best-pill">${esc(t('Billigst', 'Cheapest'))}</span>` : ''}
               <span class="eb-store-pill is-${slug}">${esc(storeLabel)}</span>
-              <span class="eb-stock-pill ${inStock ? 'is-in' : 'is-order'}">${inStock ? 'På lager' : 'Bestillingsvare'}</span>
+              <span class="eb-stock-pill ${inStock ? 'is-in' : 'is-order'}">${esc(inStock ? t('På lager', 'In stock') : t('Bestillingsvare', 'Made to order'))}</span>
             </div>
             ${showFallbackTitle ? `<div class="eb-book-offer-sub" title="${esc(o.title)}">${esc(o.title)}</div>` : ''}
           </div>
@@ -1993,7 +2108,7 @@
                 </span>
               ` : ''}
             </div>
-            ${safeBuy ? `<a class="eb-price-cta eb-price-cta-sm" href="${esc(safeBuy)}" target="_blank" rel="${relAttr}">Til ${esc(storeLabel)} ↗</a>` : ''}
+            ${safeBuy ? `<a class="eb-price-cta eb-price-cta-sm" href="${esc(safeBuy)}" target="_blank" rel="${relAttr}">${esc(t('Til', 'Go to'))} ${esc(storeLabel)} ↗</a>` : ''}
           </div>
         </div>
       `;
@@ -2005,8 +2120,8 @@
         <div class="eb-book-offers-list">${rowsHtml}</div>
         ${(showMoreBtn || hasAffiliated) ? `
           <div class="eb-book-offers-foot">
-            ${showMoreBtn ? `<button type="button" class="eb-book-offers-more" data-compact-expand>Vis alle ${fmtInt(offers.length)} tilbud</button>` : '<span></span>'}
-            ${hasAffiliated ? '<span class="eb-book-ad-note">Annonselenke</span>' : ''}
+            ${showMoreBtn ? `<button type="button" class="eb-book-offers-more" data-compact-expand>${esc(t(`Vis alle ${fmtInt(offers.length)} tilbud`, `Show all ${fmtInt(offers.length)} offers`))}</button>` : '<span></span>'}
+            ${hasAffiliated ? `<span class="eb-book-ad-note">${esc(t('Annonselenke', 'Affiliate link'))}</span>` : ''}
           </div>
         ` : ''}
       </div>
@@ -2056,9 +2171,9 @@
             <div class="eb-price-info">
               <div class="eb-price-title">${esc(o.title || parsedQuery.display)}</div>
               <div class="eb-price-badges">
-                ${isCheapest ? '<span class="eb-price-best-pill">Billigst</span>' : ''}
+                ${isCheapest ? `<span class="eb-price-best-pill">${esc(t('Billigst', 'Cheapest'))}</span>` : ''}
                 <span class="eb-store-pill is-${slug}">${esc(storeLabel)}</span>
-                <span class="eb-stock-pill ${inStock ? 'is-in' : 'is-order'}">${inStock ? 'På lager' : 'Bestillingsvare'}</span>
+                <span class="eb-stock-pill ${inStock ? 'is-in' : 'is-order'}">${esc(inStock ? t('På lager', 'In stock') : t('Bestillingsvare', 'Made to order'))}</span>
                 ${cleanIsbn ? `<span class="eb-isbn-chip">ISBN ${esc(cleanIsbn)}</span>` : ''}
               </div>
             </div>
@@ -2073,7 +2188,7 @@
                 </span>
               ` : ''}
             </div>
-            ${safeBuy ? `<a class="eb-price-cta" href="${esc(safeBuy)}" target="_blank" rel="${relAttr}">Til ${esc(storeLabel)} ↗</a>` : ''}
+            ${safeBuy ? `<a class="eb-price-cta" href="${esc(safeBuy)}" target="_blank" rel="${relAttr}">${esc(t('Til', 'Go to'))} ${esc(storeLabel)} ↗</a>` : ''}
           </div>
         </article>
       `;
@@ -2083,20 +2198,20 @@
       <div class="eb-prices-card">
         <div class="eb-prices-head">
           <div class="eb-prices-head-left">
-            <span class="eb-prices-badge">Live NOK-priser</span>
-            <span class="eb-prices-stores" aria-label="Sjekkede bokhandler">
+            <span class="eb-prices-badge">${esc(t('Live NOK-priser', 'Live NOK Prices'))}</span>
+            <span class="eb-prices-stores" aria-label="${esc(t('Sjekkede bokhandler', 'Checked bookstores'))}">
               ${storesChecked.map((st) => `<span class="eb-store-pill is-${storeCssSlug(st)}">${esc(st)}</span>`).join('')}
             </span>
           </div>
           <div class="eb-prices-head-right">
-            <span class="eb-prices-meta">${fmtInt(offers.length)} treff · lavest → høyest</span>
-            ${hasAffiliated ? '<span class="eb-ad-pill">Annonselenker støtter Study-OS</span>' : ''}
+            <span class="eb-prices-meta">${fmtInt(offers.length)} ${esc(t('treff · lavest → høyest', 'matches · lowest → highest'))}</span>
+            ${hasAffiliated ? `<span class="eb-ad-pill">${esc(t('Annonselenker støtter Study-OS', 'Affiliate links support Study-OS'))}</span>` : ''}
           </div>
         </div>
         <div class="eb-prices-list">${rowsHtml}</div>
         ${!expanded && offers.length > 5 ? `
           <div class="eb-prices-foot">
-            <button type="button" class="eb-prices-more-btn" data-prices-expand>Vis alle ${fmtInt(offers.length)} treff</button>
+            <button type="button" class="eb-prices-more-btn" data-prices-expand>${esc(t(`Vis alle ${fmtInt(offers.length)} treff`, `Show all ${fmtInt(offers.length)} matches`))}</button>
           </div>
         ` : ''}
       </div>
@@ -2265,8 +2380,8 @@
   function bookIdentityKey(b) {
     const isbn13 = extractIsbn13(b?.isbn13 || b?.isbn || '');
     if (isbn13) return `isbn:${isbn13}`;
-    const t = normBookText(b?.title || '');
-    return t ? `t:${t}` : '';
+    const normTitle = normBookText(b?.title || '');
+    return normTitle ? `t:${normTitle}` : '';
   }
 
   function booksLikelyMatch(a, b) {
@@ -2299,7 +2414,7 @@
     if (s === 'talis' || s === 'bi_talis') return 'BI Talis';
     if (s === 'leganto' || s === 'sikt_leganto') return school ? `Sikt Leganto (${school})` : 'Sikt Leganto';
     if (s === 'emnebase' || s === 'curated') return 'Emnebase';
-    return school ? `Offisiell (${school})` : 'Emnebase';
+    return school ? t(`Offisiell (${school})`, `Official (${school})`) : 'Emnebase';
   }
 
   function normalizePensumBook(raw) {
@@ -2500,14 +2615,14 @@
 
   function mergePensumPayloads(liveRaw, seedPayload, course) {
     const seedBooks = [];
-    for (const t of (seedPayload?.terms || [])) {
-      for (const b of (t.books || [])) seedBooks.push(b);
+    for (const termObj of (seedPayload?.terms || [])) {
+      for (const b of (termObj.books || [])) seedBooks.push(b);
     }
 
     const liveTermsRaw = Array.isArray(liveRaw?.terms) ? liveRaw.terms : [];
     const liveTerms = liveTermsRaw
-      .map((t, idx) => normalizePensumTerm(t, idx))
-      .filter((t) => t && t.books.length > 0);
+      .map((termObj, idx) => normalizePensumTerm(termObj, idx))
+      .filter((termObj) => termObj && termObj.books.length > 0);
 
     // Preserve freeOerUrl (and fallback notes) from curated course.pensum onto matching live books
     for (const term of liveTerms) {
@@ -2568,10 +2683,10 @@
       officialLinks: d.officialLinks,
       yearDiff: d.yearDiff,
       note: d.note,
-      terms: (d.terms || []).map((t) => ({
-        label: t.label,
-        readingListUrl: t.readingListUrl,
-        books: (t.books || []).map((b) => [b.title, b.author, b.isbn, b.edition, b.pubYear, b.publisher, b.required, b.importance, b.freeOerUrl, b.note]),
+      terms: (d.terms || []).map((termObj) => ({
+        label: termObj.label,
+        readingListUrl: termObj.readingListUrl,
+        books: (termObj.books || []).map((b) => [b.title, b.author, b.isbn, b.edition, b.pubYear, b.publisher, b.required, b.importance, b.freeOerUrl, b.note]),
       })),
     });
   }
@@ -2698,7 +2813,7 @@
     const rawPrimary = String(raw.primaryType || '').trim().toLowerCase();
     let primaryType = EXAM_PRIMARY_TYPES.has(rawPrimary) ? rawPrimary : '';
     if (!primaryType) {
-      const distinctTypes = new Set(parts.map((p) => p.type).filter((t) => t !== 'other'));
+      const distinctTypes = new Set(parts.map((p) => p.type).filter((pt) => pt !== 'other'));
       if (distinctTypes.size >= 2) {
         primaryType = 'mixed';
       } else if (parts.length && parts[0].type !== 'other') {
@@ -2795,7 +2910,7 @@
   function formatExamFormatSource(source, school) {
     const raw = String(source || '').trim();
     const low = raw.toLowerCase();
-    if (!low) return school ? String(school).trim() : 'Offisiell';
+    if (!low) return school ? String(school).trim() : t('Offisiell', 'Official');
     if (low === 'ntnu' || low.startsWith('ntnu_') || low.startsWith('ntnu-')) return 'NTNU';
     if (low === 'uib' || low.startsWith('uib_') || low.startsWith('uib-')) return 'UiB';
     if (low === 'uio' || low.startsWith('uio_') || low.startsWith('uio-')) return 'UiO';
@@ -2818,10 +2933,10 @@
     const typeCls = getExamFormatTypeClass(fmt);
     const iconName = getExamFormatIconName(fmt);
     const sz = large ? 13 : 12;
-    const tip = fmt.summary || fmt.aids || fmt.shortLabel;
-    let label = String(fmt.shortLabel);
+    const tip = fmt.summary || fmt.aids || localizeExamText(fmt.shortLabel);
+    let label = localizeExamText(fmt.shortLabel);
     if (!large && fmt.isHomeExam && Number.isFinite(fmt.homeExamPct) && fmt.homeExamPct > 0 && !/home|hjemme/i.test(label)) {
-      label = `${label} · Home ${fmtExamWeightPct(fmt.homeExamPct)}%`;
+      label = `${label} · ${t('Hjemme', 'Home')} ${fmtExamWeightPct(fmt.homeExamPct)}%`;
     }
     return `<span class="eb-exam-fmt-pill ${typeCls}${large ? ' is-lg' : ''}" title="${esc(tip)}">${ebIcon(iconName, sz)}<span>${esc(label)}</span></span>`;
   }
@@ -2911,8 +3026,8 @@
   function renderExamFormatLoading(slotEl) {
     if (!slotEl) return;
     slotEl.innerHTML = `
-      <div class="eb-exam-fmt-skeleton" aria-busy="true" aria-label="Henter eksamensform og vekting">
-        <span class="eb-exam-fmt-skel-label">${ebIcon('clipboard', 13)}<span>Henter eksamensform &amp; vekting…</span></span>
+      <div class="eb-exam-fmt-skeleton" aria-busy="true" aria-label="${esc(t('Henter eksamensform og vekting', 'Loading exam format and weighting'))}">
+        <span class="eb-exam-fmt-skel-label">${ebIcon('clipboard', 13)}<span>${t('Henter eksamensform &amp; vekting…', 'Loading exam format &amp; weighting…')}</span></span>
         <span class="eb-skel-box eb-exam-fmt-skel-bar" aria-hidden="true"></span>
       </div>
     `;
@@ -2941,31 +3056,32 @@
     const showDurationChip = Boolean(fmt.duration)
       && !String(fmt.shortLabel || '').toLowerCase().includes(fmt.duration.toLowerCase());
     const aidsText = fmt.aids
-      ? (/hjelpemidl|aid|permitted|tillatt/i.test(fmt.aids) ? fmt.aids : `Hjelpemidler: ${fmt.aids}`)
+      ? (/hjelpemidl|aid|permitted|tillatt/i.test(fmt.aids) ? fmt.aids : `${t('Hjelpemidler:', 'Aids:')} ${fmt.aids}`)
       : '';
 
     const weightBarAria = showWeightBar
-      ? `Vekting: ${weightedParts.map((p) => `${p.label} ${fmtExamWeightPct(p.weightPct)}%`).join(', ')}`
+      ? `${t('Vekting:', 'Weighting:')} ${weightedParts.map((p) => `${localizeExamText(p.label)} ${fmtExamWeightPct(p.weightPct)}%`).join(', ')}`
       : '';
 
     const weightBarHtml = showWeightBar
       ? `<div class="eb-exam-weight-bar" role="img" aria-label="${esc(weightBarAria)}">
           ${weightedParts.map((p) => {
             const widthPct = ((p.weightPct / weightSum) * 100).toFixed(2);
-            const segTitle = `${p.label} · ${fmtExamWeightPct(p.weightPct)}%${p.duration ? ` (${p.duration})` : ''}`;
+            const segTitle = `${localizeExamText(p.label)} · ${fmtExamWeightPct(p.weightPct)}%${p.duration ? ` (${p.duration})` : ''}`;
             return `<span class="eb-exam-weight-seg is-${p.type}" style="width:${widthPct}%" title="${esc(segTitle)}"></span>`;
           }).join('')}
         </div>`
       : '';
 
     const partsListHtml = parts.length
-      ? `<div class="eb-exam-parts-list" aria-label="Vurderingsdeler">
+      ? `<div class="eb-exam-parts-list" aria-label="${esc(t('Vurderingsdeler', 'Assessment components'))}">
           ${parts.map((p) => {
-            const showPct = p.weightPct != null && !p.label.includes('%');
-            const showDur = Boolean(p.duration) && !p.label.toLowerCase().includes(p.duration.toLowerCase());
+            const partLbl = localizeExamText(p.label);
+            const showPct = p.weightPct != null && !partLbl.includes('%');
+            const showDur = Boolean(p.duration) && !partLbl.toLowerCase().includes(p.duration.toLowerCase());
             return `<span class="eb-exam-part-chip is-${p.type}">
               <i class="eb-exam-part-dot" aria-hidden="true"></i>
-              <span class="eb-exam-part-label">${esc(p.label)}</span>
+              <span class="eb-exam-part-label">${esc(partLbl)}</span>
               ${showPct ? `<strong class="eb-exam-part-pct">${esc(fmtExamWeightPct(p.weightPct))}%</strong>` : ''}
               ${showDur ? `<span class="eb-exam-part-dur">· ${esc(p.duration)}</span>` : ''}
             </span>`;
@@ -2977,23 +3093,23 @@
       && fmt.summary.toLowerCase() !== String(fmt.shortLabel || '').toLowerCase();
 
     const sourceBadgeHtml = safeOfficialUrl
-      ? `<a class="eb-exam-fmt-source is-link" href="${esc(safeOfficialUrl)}" target="_blank" rel="noopener noreferrer" title="Åpne offisiell emnebeskrivelse">${esc(sourceLabel)} ↗</a>`
+      ? `<a class="eb-exam-fmt-source is-link" href="${esc(safeOfficialUrl)}" target="_blank" rel="noopener noreferrer" title="${esc(t('Åpne offisiell emnebeskrivelse', 'Open official course description'))}">${esc(sourceLabel)} ↗</a>`
       : `<span class="eb-exam-fmt-source">${esc(sourceLabel)}</span>`;
 
     slotEl.innerHTML = `
-      <section class="eb-exam-fmt-card ${typeCls}" aria-label="Eksamensform og vekting">
+      <section class="eb-exam-fmt-card ${typeCls}" aria-label="${esc(t('Eksamensform og vekting', 'Exam format and weighting'))}">
         <div class="eb-exam-fmt-head">
           <div class="eb-exam-fmt-title-wrap">
             <span class="eb-exam-fmt-icon" aria-hidden="true">${ebIcon(iconName, 15)}</span>
-            <h3 class="eb-exam-fmt-title">Eksamensform &amp; vekting</h3>
+            <h3 class="eb-exam-fmt-title">${t('Eksamensform &amp; vekting', 'Exam Format &amp; Weighting')}</h3>
           </div>
           ${sourceBadgeHtml}
         </div>
         <div class="eb-exam-fmt-meta-row">
           ${primaryPillHtml}
-          ${showHomePctBadge ? `<span class="eb-exam-fmt-pill is-home-exam is-lg">${ebIcon('home', 13)}<span>Hjemmeeksamen ${esc(fmtExamWeightPct(fmt.homeExamPct))}%</span></span>` : ''}
+          ${showHomePctBadge ? `<span class="eb-exam-fmt-pill is-home-exam is-lg">${ebIcon('home', 13)}<span>${esc(t('Hjemmeeksamen', 'Home Exam'))} ${esc(fmtExamWeightPct(fmt.homeExamPct))}%</span></span>` : ''}
           ${showDurationChip ? `<span class="eb-exam-fmt-meta-chip">${ebIcon('clock', 12)}<span>${esc(fmt.duration)}</span></span>` : ''}
-          ${aidsText ? `<span class="eb-exam-fmt-aids-chip" title="Tillatte hjelpemidler">${ebIcon('info', 12)}<span>${esc(aidsText)}</span></span>` : ''}
+          ${aidsText ? `<span class="eb-exam-fmt-aids-chip" title="${esc(t('Tillatte hjelpemidler', 'Allowed examination aids'))}">${ebIcon('info', 12)}<span>${esc(aidsText)}</span></span>` : ''}
         </div>
         ${(weightBarHtml || partsListHtml) ? `<div class="eb-exam-weight-wrap">${weightBarHtml}${partsListHtml}</div>` : ''}
         ${showSummary ? `<p class="eb-exam-fmt-summary">${esc(fmt.summary)}</p>` : ''}
@@ -3013,17 +3129,20 @@
     }
     slotEl.innerHTML = `
       <div class="eb-exam-fmt-fallback">
-        <span class="eb-exam-fmt-fallback-txt">${ebIcon('clipboard', 13)}<span>Eksamensform &amp; vekting er ikke publisert åpent for ${esc(course?.code || 'dette emnet')} ennå.</span></span>
-        ${safeUrl ? `<a class="eb-exam-fmt-fallback-link" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">Se vurderingsform på emnebeskrivelse ↗</a>` : ''}
+        <span class="eb-exam-fmt-fallback-txt">${ebIcon('clipboard', 13)}<span>${t(
+          `Eksamensform &amp; vekting er ikke publisert åpent for ${esc(course?.code || 'dette emnet')} ennå.`,
+          `Exam format &amp; weighting is not publicly listed for ${esc(course?.code || 'this course')} yet.`
+        )}</span></span>
+        ${safeUrl ? `<a class="eb-exam-fmt-fallback-link" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">${esc(t('Se vurderingsform på emnebeskrivelse ↗', 'View assessment on course page ↗'))}</a>` : ''}
       </div>
     `;
   }
 
   function formatTermTabLabel(term, idx) {
-    const raw = String(term?.label || '').trim();
-    if (idx === 0) return raw ? `I år (${raw})` : 'I år';
-    if (idx === 1) return raw ? `Forrige år (${raw})` : 'Forrige år';
-    return raw || `År ${idx + 1}`;
+    const raw = localizeSemester(term?.label || '');
+    if (idx === 0) return raw ? t(`I år (${raw})`, `This year (${raw})`) : t('I år', 'This year');
+    if (idx === 1) return raw ? t(`Forrige år (${raw})`, `Last year (${raw})`) : t('Forrige år', 'Last year');
+    return raw || t(`År ${idx + 1}`, `Year ${idx + 1}`);
   }
 
   function buildOfficialLinksStripHtml(pensumData, activeTerm) {
@@ -3037,12 +3156,12 @@
       links.push({ url: clean, label, primary });
     };
 
-    addLink(activeTerm?.readingListUrl || pensumData?.officialLinks?.readingListUrl, 'Offisiell pensumliste ↗', true);
-    addLink(pensumData?.officialLinks?.currentCurriculumUrl, 'Emnebeskrivelse i år ↗', false);
-    addLink(pensumData?.officialLinks?.previousCurriculumUrl, 'Forrige års versjon ↗', false);
+    addLink(activeTerm?.readingListUrl || pensumData?.officialLinks?.readingListUrl, t('Offisiell pensumliste ↗', 'Official reading list ↗'), true);
+    addLink(pensumData?.officialLinks?.currentCurriculumUrl, t('Emnebeskrivelse i år ↗', 'Course description (this year) ↗'), false);
+    addLink(pensumData?.officialLinks?.previousCurriculumUrl, t('Forrige års versjon ↗', 'Previous year version ↗'), false);
 
     if (!links.length) return '';
-    return `<div class="eb-official-links-strip" aria-label="Offisielle kildelenker">
+    return `<div class="eb-official-links-strip" aria-label="${esc(t('Offisielle kildelenker', 'Official source links'))}">
       ${links.map((lk) => `<a class="eb-official-link-pill${lk.primary ? ' is-primary' : ''}" href="${esc(lk.url)}" target="_blank" rel="noopener noreferrer">${esc(lk.label)}</a>`).join('')}
     </div>`;
   }
@@ -3052,33 +3171,47 @@
     if (!diff || diff.status === 'none') return '';
 
     if (diff.status === 'unchanged') {
-      const prevLbl = diff.previousTerm ? `i ${diff.previousTerm}` : 'forrige år';
+      const prevLbl = diff.previousTerm
+        ? t(`i ${diff.previousTerm}`, `in ${localizeSemester(diff.previousTerm)}`)
+        : t('forrige år', 'last year');
       return `<div class="eb-pensum-diff is-unchanged" role="status">
         <div class="eb-pensum-diff-head">
           <span class="eb-pensum-diff-icon" aria-hidden="true">${ebIcon('check', 14)}</span>
-          <strong>Samme pensumbøker som ${esc(prevLbl)} — trygt å kjøpe brukt!</strong>
+          <strong>${esc(t(`Samme pensumbøker som ${prevLbl} — trygt å kjøpe brukt!`, `Same textbooks as ${prevLbl} — safe to buy secondhand!`))}</strong>
         </div>
-        ${diff.summary && !/^samme\s+pensumb/i.test(diff.summary) ? `<p class="eb-pensum-diff-sub">${esc(diff.summary)}</p>` : ''}
+        ${diff.summary && !/^samme\s+pensumb/i.test(diff.summary) && !isEn() ? `<p class="eb-pensum-diff-sub">${esc(diff.summary)}</p>` : ''}
       </div>`;
     }
 
     if (diff.status === 'updated') {
-      const prevLbl = diff.previousTerm || 'forrige år';
+      const prevLbl = diff.previousTerm ? localizeSemester(diff.previousTerm) : t('forrige år', 'last year');
       const added = Array.isArray(diff.added) ? diff.added : [];
       const removed = Array.isArray(diff.removed) ? diff.removed : [];
+      const kept = Array.isArray(diff.kept) ? diff.kept : [];
       const pills = [
-        ...added.slice(0, 6).map((b) => `<span class="eb-diff-pill is-added">+ Ny: ${esc(b.title || b.isbn || 'Ny bok')}</span>`),
-        ...removed.slice(0, 6).map((b) => `<span class="eb-diff-pill is-removed">− Utgått: ${esc(b.title || b.isbn || 'Utgått bok')}</span>`),
+        ...added.slice(0, 6).map((b) => `<span class="eb-diff-pill is-added">+ ${esc(t('Ny:', 'New:'))} ${esc(b.title || b.isbn || t('Ny bok', 'New book'))}</span>`),
+        ...removed.slice(0, 6).map((b) => `<span class="eb-diff-pill is-removed">− ${esc(t('Utgått:', 'Removed:'))} ${esc(b.title || b.isbn || t('Utgått bok', 'Removed book'))}</span>`),
       ];
-      if (added.length > 6) pills.push(`<span class="eb-diff-pill is-added">+${added.length - 6} flere nye</span>`);
-      if (removed.length > 6) pills.push(`<span class="eb-diff-pill is-removed">−${removed.length - 6} flere utgåtte</span>`);
+      if (added.length > 6) pills.push(`<span class="eb-diff-pill is-added">+${added.length - 6} ${esc(t('flere nye', 'more added'))}</span>`);
+      if (removed.length > 6) pills.push(`<span class="eb-diff-pill is-removed">−${removed.length - 6} ${esc(t('flere utgåtte', 'more removed'))}</span>`);
+
+      let summaryLine = '';
+      if (added.length || removed.length || kept.length) {
+        const parts = [];
+        if (added.length) parts.push(`${added.length} ${added.length === 1 ? t('ny bok', 'new book') : t('nye bøker', 'new books')}`);
+        if (removed.length) parts.push(`${removed.length} ${removed.length === 1 ? t('utgått bok', 'removed book') : t('utgåtte bøker', 'removed books')}`);
+        if (kept.length) parts.push(`${kept.length} ${t('beholdt', 'kept')}`);
+        summaryLine = `${parts.join(' · ')} — ${t('dobbeltsjekk utgave før du kjøper brukt.', 'double-check the edition before buying used.')}`;
+      } else if (diff.summary) {
+        summaryLine = diff.summary;
+      }
 
       return `<div class="eb-pensum-diff is-updated" role="alert">
         <div class="eb-pensum-diff-head">
           <span class="eb-pensum-diff-icon" aria-hidden="true">${ebIcon('alert', 14)}</span>
-          <strong>Pensum endret siden ${esc(prevLbl)}</strong>
+          <strong>${esc(t(`Pensum endret siden ${prevLbl}`, `Reading list changed since ${prevLbl}`))}</strong>
         </div>
-        ${diff.summary ? `<p class="eb-pensum-diff-sub">${esc(diff.summary)}</p>` : ''}
+        ${summaryLine ? `<p class="eb-pensum-diff-sub">${esc(summaryLine)}</p>` : ''}
         ${pills.length ? `<div class="eb-diff-pills">${pills.join('')}</div>` : ''}
       </div>`;
     }
@@ -3086,17 +3219,17 @@
     if (diff.status === 'single_year') {
       const books = Array.isArray(activeTerm?.books) ? activeTerm.books : [];
       const pubYears = [...new Set(books.map((b) => b.pubYear).filter(Boolean))];
-      const termLabel = diff.currentTerm || activeTerm?.label || '';
+      const termLabel = localizeSemester(diff.currentTerm || activeTerm?.label || '');
       const prevUrl = isSafeHttpsUrl(pensumData?.officialLinks?.previousCurriculumUrl)
         ? pensumData.officialLinks.previousCurriculumUrl.trim()
         : '';
       if (!pubYears.length && !prevUrl) return '';
       const parts = [];
-      if (termLabel) parts.push(`Offisiell liste: ${termLabel}`);
-      if (pubYears.length) parts.push(`Utgaveår: ${pubYears.slice(0, 3).join(', ')}`);
+      if (termLabel) parts.push(`${t('Offisiell liste:', 'Official list:')} ${termLabel}`);
+      if (pubYears.length) parts.push(`${t('Utgaveår:', 'Edition year:')} ${pubYears.slice(0, 3).join(', ')}`);
       return `<div class="eb-pensum-diff is-single">
         <span class="eb-pensum-diff-single-txt">${esc(parts.join(' · '))}</span>
-        ${prevUrl ? `<a class="eb-pensum-diff-link" href="${esc(prevUrl)}" target="_blank" rel="noopener noreferrer">Sjekk forrige års arkiv ↗</a>` : ''}
+        ${prevUrl ? `<a class="eb-pensum-diff-link" href="${esc(prevUrl)}" target="_blank" rel="noopener noreferrer">${esc(t('Sjekk forrige års arkiv ↗', 'Check last year’s archive ↗'))}</a>` : ''}
       </div>`;
     }
 
@@ -3113,9 +3246,9 @@
     const bookisUrl = `https://bookis.com/no/search?query=${qEnc}`;
     const finnUrl = `https://www.finn.no/recommerce/forsale/search?q=${qEnc}`;
 
-    return `<div class="eb-book-quick-links" aria-label="Hurtigsøk for ${esc(book.title)}">
-      <a class="eb-quick-link is-free" href="${esc(oriaUrl)}" target="_blank" rel="noopener noreferrer">Oria 0 kr ↗</a>
-      <a class="eb-quick-link" href="${esc(bookisUrl)}" target="_blank" rel="noopener noreferrer">Bookis brukt ↗</a>
+    return `<div class="eb-book-quick-links" aria-label="${esc(t('Hurtigsøk for', 'Quick search for'))} ${esc(book.title)}">
+      <a class="eb-quick-link is-free" href="${esc(oriaUrl)}" target="_blank" rel="noopener noreferrer">Oria ${esc(t('0 kr', 'Free'))} ↗</a>
+      <a class="eb-quick-link" href="${esc(bookisUrl)}" target="_blank" rel="noopener noreferrer">${esc(t('Bookis brukt ↗', 'Bookis used ↗'))}</a>
       <a class="eb-quick-link" href="${esc(finnUrl)}" target="_blank" rel="noopener noreferrer">Finn.no ↗</a>
     </div>`;
   }
@@ -3130,67 +3263,67 @@
     const rows = [];
     if (isSafeHttpsUrl(freeOerUrl)) {
       rows.push({
-        name: 'Gratis åpen lærebok (Open Access)',
-        sub: oerNote || '100% lovlig og gratis på nett',
-        badge: '0 kr · Open Access',
+        name: t('Gratis åpen lærebok (Open Access)', 'Free Open Textbook (Open Access)'),
+        sub: oerNote || t('100% lovlig og gratis på nett', '100% legal and free online'),
+        badge: t('0 kr · Open Access', 'Free · Open Access'),
         free: true,
         url: freeOerUrl.trim(),
       });
     }
     rows.push(
       {
-        name: `Oria · ${instObj?.short || 'Universitetsbiblioteket'}`,
-        sub: 'Lån fysisk bok eller les e-bok gratis via biblioteket ditt',
-        badge: '0 kr · Bibliotek',
+        name: `Oria · ${instObj?.short || t('Universitetsbiblioteket', 'University Library')}`,
+        sub: t('Lån fysisk bok eller les e-bok gratis via biblioteket ditt', 'Borrow a physical copy or read the e-book free via your library'),
+        badge: t('0 kr · Bibliotek', 'Free · Library'),
         free: true,
         url: oriaUrl,
       },
       {
-        name: 'Nasjonalbiblioteket (NB.no)',
-        sub: 'Sjekk om pensumboka er digitalisert og åpen for norske IP-er',
-        badge: '0 kr · Nettbibliotek',
+        name: t('Nasjonalbiblioteket (NB.no)', 'National Library of Norway (NB.no)'),
+        sub: t('Sjekk om pensumboka er digitalisert og åpen for norske IP-er', 'Check if the textbook is digitized and free on Norwegian IPs'),
+        badge: t('0 kr · Nettbibliotek', 'Free · Digital Library'),
         free: true,
         url: `https://www.nb.no/search?q=${qEnc}&mediatype=b%C3%B8ker`,
       },
       {
-        name: 'Bookis (Brukt pensum)',
-        sub: 'Kjøp brukt direkte fra andre norske studenter',
-        badge: 'Brukt · Sjekk pris ↗',
+        name: t('Bookis (Brukt pensum)', 'Bookis (Used textbooks)'),
+        sub: t('Kjøp brukt direkte fra andre norske studenter', 'Buy secondhand directly from other students in Norway'),
+        badge: t('Brukt · Sjekk pris ↗', 'Used · Check price ↗'),
         free: false,
         url: `https://bookis.com/no/search?query=${qEnc}`,
       },
       {
-        name: 'Finn.no Torget (Brukt)',
-        sub: 'Søk brukt pensum lokalt i din studieby',
-        badge: 'Brukt · Finn.no ↗',
+        name: t('Finn.no Torget (Brukt)', 'Finn.no Marketplace (Used)'),
+        sub: t('Søk brukt pensum lokalt i din studieby', 'Search secondhand textbooks locally in your city'),
+        badge: t('Brukt · Finn.no ↗', 'Used · Finn.no ↗'),
         free: false,
         url: `https://www.finn.no/recommerce/forsale/search?q=${qEnc}`,
       },
       {
-        name: 'Akademika (Studentbokhandel)',
-        sub: 'Ny pensumbok med studentpris og pensumgaranti',
-        badge: 'Ny · Akademika ↗',
+        name: t('Akademika (Studentbokhandel)', 'Akademika (Student bookstore)'),
+        sub: t('Ny pensumbok med studentpris og pensumgaranti', 'New textbook with student pricing and reading-list guarantee'),
+        badge: t('Ny · Akademika ↗', 'New · Akademika ↗'),
         free: false,
         url: `https://www.akademika.no/search?q=${qEnc}`,
       },
       {
-        name: 'Adlibris (Nettbokhandel)',
-        sub: 'Sammenlign nypris på Adlibris (ofte billigst på engelske lærebøker)',
-        badge: 'Ny · Adlibris ↗',
+        name: t('Adlibris (Nettbokhandel)', 'Adlibris (Online bookstore)'),
+        sub: t('Sammenlign nypris på Adlibris (ofte billigst på engelske lærebøker)', 'Compare new prices on Adlibris (often cheapest for English textbooks)'),
+        badge: t('Ny · Adlibris ↗', 'New · Adlibris ↗'),
         free: false,
         url: `https://www.adlibris.com/no/sok?q=${qEnc}`,
       },
       {
-        name: 'Norli (Bokhandel)',
-        sub: 'Hurtigsøk direkte hos Norli med Klikk & Hent i butikk',
-        badge: 'Ny · Norli ↗',
+        name: t('Norli (Bokhandel)', 'Norli (Bookstore)'),
+        sub: t('Hurtigsøk direkte hos Norli med Klikk & Hent i butikk', 'Quick search on Norli with in-store Click & Collect'),
+        badge: t('Ny · Norli ↗', 'New · Norli ↗'),
         free: false,
         url: `https://www.norli.no/catalogsearch/result/?q=${qEnc}`,
       },
       {
-        name: 'ARK (Bokhandel)',
-        sub: 'Hurtigsøk direkte hos ARK med lagerstatus i butikk',
-        badge: 'Ny · ARK ↗',
+        name: t('ARK (Bokhandel)', 'ARK (Bookstore)'),
+        sub: t('Hurtigsøk direkte hos ARK med lagerstatus i butikk', 'Quick search on ARK with local store stock status'),
+        badge: t('Ny · ARK ↗', 'New · ARK ↗'),
         free: false,
         url: `https://www.ark.no/search?text=${qEnc}`,
       }
@@ -3201,7 +3334,7 @@
   async function lookupNbLive(searchTerm, slotEl) {
     if (!slotEl || !searchTerm.trim()) return;
     const reqId = ++nbFetchSeq;
-    slotEl.innerHTML = '<span class="muted" style="font-size:12.5px">Sjekker Nasjonalbiblioteket (api.nb.no) direkte…</span>';
+    slotEl.innerHTML = `<span class="muted" style="font-size:12.5px">${esc(t('Sjekker Nasjonalbiblioteket (api.nb.no) direkte…', 'Checking National Library of Norway (api.nb.no)…'))}</span>`;
     try {
       const url = `https://api.nb.no/catalog/v1/items?q=${encodeURIComponent(searchTerm)}&mediaType=b%C3%B8ker&size=3`;
       const res = await fetch(url, { headers: { Accept: 'application/json' } });
@@ -3210,7 +3343,7 @@
       if (reqId !== nbFetchSeq || !slotEl.isConnected) return;
       const items = data?._embedded?.items || [];
       if (!items.length) {
-        slotEl.innerHTML = '<span class="muted" style="font-size:12.5px">Ingen direkte treff i NB.no på dette søket — bruk Oria, Bookis eller Finn.no under.</span>';
+        slotEl.innerHTML = `<span class="muted" style="font-size:12.5px">${esc(t('Ingen direkte treff i NB.no på dette søket — bruk Oria, Bookis eller Finn.no under.', 'No direct match on NB.no for this query — use Oria, Bookis, or Finn.no below.'))}</span>`;
         return;
       }
       const best = items.find((i) => i.accessInfo?.viewability === 'ALL') || items[0];
@@ -3234,9 +3367,9 @@
           <div style="font-weight:700">${esc(title)}${year ? ` (${esc(year)})` : ''}</div>
           <div class="muted" style="font-size:12px">${esc([authors, isbn ? `ISBN ${isbn}` : ''].filter(Boolean).join(' · '))}</div>
           <div class="eb-nb-actions">
-            <span class="eb-price-pill${isFreeOnline ? ' is-free' : ''}">${isFreeOnline ? '0 kr · Åpen digitalt på NB.no ✓' : 'Katalogisert hos NB.no (sjekk Oria for lån)'}</span>
-            ${isbn ? `<button type="button" class="eb-nb-price-btn" data-isbn-lookup="${esc(isbn)}">Sjekk live pris</button>` : ''}
-            <a href="${esc(nbLink)}" target="_blank" rel="noopener" style="font-size:12px;font-weight:650;color:var(--accent)">Åpne på NB.no ↗</a>
+            <span class="eb-price-pill${isFreeOnline ? ' is-free' : ''}">${esc(isFreeOnline ? t('0 kr · Åpen digitalt på NB.no ✓', 'Free · Open online on NB.no ✓') : t('Katalogisert hos NB.no (sjekk Oria for lån)', 'Catalogued at NB.no (check Oria for library loan)'))}</span>
+            ${isbn ? `<button type="button" class="eb-nb-price-btn" data-isbn-lookup="${esc(isbn)}">${esc(t('Sjekk live pris', 'Check live price'))}</button>` : ''}
+            <a href="${esc(nbLink)}" target="_blank" rel="noopener" style="font-size:12px;font-weight:650;color:var(--accent)">${esc(t('Åpne på NB.no ↗', 'Open on NB.no ↗'))}</a>
           </div>
         </div>
       </div>`;
@@ -3252,19 +3385,19 @@
   function buildRatingTileHtml(live) {
     if (live && (live.difficulty != null || live.workload != null || live.relevance != null)) {
       const parts = [];
-      if (live.difficulty != null) parts.push(`Nivå ${Number(live.difficulty).toFixed(1)}`);
-      if (live.workload != null) parts.push(`Arb. ${Number(live.workload).toFixed(1)}`);
-      if (!parts.length && live.relevance != null) parts.push(`Rel. ${Number(live.relevance).toFixed(1)}`);
+      if (live.difficulty != null) parts.push(`${t('Nivå', 'Diff.')} ${Number(live.difficulty).toFixed(1)}`);
+      if (live.workload != null) parts.push(`${t('Arb.', 'Work.')} ${Number(live.workload).toFixed(1)}`);
+      if (!parts.length && live.relevance != null) parts.push(`${t('Rel.', 'Rel.')} ${Number(live.relevance).toFixed(1)}`);
       return `
-        <span class="eb-kpi-label">Studentvurdering</span>
+        <span class="eb-kpi-label">${esc(t('Studentvurdering', 'Student Rating'))}</span>
         <strong class="eb-kpi-val is-sm">${esc(parts.join(' · '))}</strong>
-        <span class="eb-kpi-sub">${fmtInt(live.count || live.totalReports || 3)} anonyme svar</span>
+        <span class="eb-kpi-sub">${fmtInt(live.count || live.totalReports || 3)} ${esc(t('anonyme svar', 'anon reports'))}</span>
       `;
     }
     return `
-      <span class="eb-kpi-label">Studentvurdering</span>
-      <button type="button" class="eb-kpi-cta" data-jump-tab="live">Gi vurdering →</button>
-      <span class="eb-kpi-sub">Anonymt · 1–5 skala</span>
+      <span class="eb-kpi-label">${esc(t('Studentvurdering', 'Student Rating'))}</span>
+      <button type="button" class="eb-kpi-cta" data-jump-tab="live">${esc(t('Gi vurdering →', 'Rate course →'))}</button>
+      <span class="eb-kpi-sub">${esc(t('Anonymt · 1–5 skala', 'Anonymous · 1–5 scale'))}</span>
     `;
   }
 
@@ -3317,37 +3450,37 @@
     const headerMeta = [
       course.school,
       course.code,
-      course.credits ? `${course.credits} stp` : '',
-      course.sem || '',
+      course.credits ? `${course.credits} ${t('stp', 'ECTS')}` : '',
+      localizeSemester(course.sem) || '',
       course.dept || '',
     ].filter(Boolean);
 
     const provenanceChips = [
-      '<span class="eb-uni-pill">✓ HK-dir DBH (offisielle tall)</span>',
-      course.practice ? '<span class="eb-practice-badge">✓ Offisiell emnebeskrivelse</span>' : '',
-      course.practice ? `<span class="eb-practice-badge">✓ ${fmtInt(course.practice.questions)} verifiserte øvingsoppgaver</span>` : '',
-      syncedPortalLinks.length ? `<span class="eb-practice-badge">✓ ${syncedPortalLinks.length} BI Portal-lenker synket</span>` : '',
+      `<span class="eb-uni-pill">${esc(t('✓ HK-dir DBH (offisielle tall)', '✓ HK-dir DBH (official stats)'))}</span>`,
+      course.practice ? `<span class="eb-practice-badge">${esc(t('✓ Offisiell emnebeskrivelse', '✓ Official syllabus'))}</span>` : '',
+      course.practice ? `<span class="eb-practice-badge">${esc(t(`✓ ${fmtInt(course.practice.questions)} verifiserte øvingsoppgaver`, `✓ ${fmtInt(course.practice.questions)} verified practice questions`))}</span>` : '',
+      syncedPortalLinks.length ? `<span class="eb-practice-badge">${esc(t(`✓ ${syncedPortalLinks.length} BI Portal-lenker synket`, `✓ ${syncedPortalLinks.length} BI Portal links synced`))}</span>` : '',
     ].filter(Boolean).join('');
 
     const safePracticeUrl = isSafeRelativeOrHttps(course.practice?.appUrl) ? course.practice.appUrl.trim() : './?view=course';
     const primaryPracticeCta = course.practice
-      ? `<a class="primary-btn" href="${esc(safePracticeUrl)}" rel="nofollow">Øv gratis på ${fmtInt(course.practice.questions)} eksamensoppgaver →</a>`
-      : `<a class="primary-btn" href="./?view=course" rel="nofollow">Synk emnet via Canvas &amp; lag øvingssett →</a>`;
+      ? `<a class="primary-btn" href="${esc(safePracticeUrl)}" rel="nofollow">${esc(t(`Øv gratis på ${fmtInt(course.practice.questions)} eksamensoppgaver →`, `Practice ${fmtInt(course.practice.questions)} exam questions free →`))}</a>`
+      : `<a class="primary-btn" href="./?view=course" rel="nofollow">${t('Synk emnet via Canvas &amp; lag øvingssett →', 'Sync course via Canvas &amp; build study set →')}</a>`;
 
     const gradeOptions = isAf
       ? GRADE_LABELS.map((g) => ({ value: g, label: g, fail: g === 'F', cls: `grade-${g.toLowerCase()}` }))
       : [
-          { value: 'PASS', label: 'Bestått', fail: false, cls: 'grade-pass' },
-          { value: 'FAIL', label: 'Ikke bestått', fail: true, cls: 'grade-fail' },
+          { value: 'PASS', label: t('Bestått', 'Pass'), fail: false, cls: 'grade-pass' },
+          { value: 'FAIL', label: t('Ikke bestått', 'Fail'), fail: true, cls: 'grade-fail' },
         ];
 
     let chosenGrade = saved.grade || '';
     const defaultTerm = saved.term || '2026-H';
     const rateState = { difficulty: null, workload: null, relevance: null };
     const rateConfigs = [
-      { key: 'difficulty', label: 'Nivå (valgfritt)', lo: 'Svært lett', hi: 'Svært vanskelig' },
-      { key: 'workload', label: 'Arbeidsmengde', lo: 'Liten', hi: 'Svært stor' },
-      { key: 'relevance', label: 'Relevans', lo: 'Lav', hi: 'Svært relevant' },
+      { key: 'difficulty', label: t('Nivå (valgfritt)', 'Difficulty (optional)'), lo: t('Svært lett', 'Very easy'), hi: t('Svært vanskelig', 'Very hard') },
+      { key: 'workload', label: t('Arbeidsmengde', 'Workload'), lo: t('Liten', 'Light'), hi: t('Svært stor', 'Very heavy') },
+      { key: 'relevance', label: t('Relevans', 'Relevance'), lo: t('Lav', 'Low'), hi: t('Svært relevant', 'Very relevant') },
     ];
 
     const seedPensum = buildSeedPensumPayload(course);
@@ -3364,8 +3497,8 @@
       if (officialLinks) {
         rows.unshift({
           name: officialLinks.examLabel,
-          sub: `Offisiell emnebeskrivelse og tidligere eksamensoppgaver hos ${course.school}`,
-          badge: '0 kr · Offisiell ↗',
+          sub: t(`Offisiell emnebeskrivelse og tidligere eksamensoppgaver hos ${course.school}`, `Official course description and past exams at ${course.school}`),
+          badge: t('0 kr · Offisiell ↗', 'Free · Official ↗'),
           free: true,
           url: officialLinks.examUrl,
         });
@@ -3391,36 +3524,36 @@
           <h2 class="eb-dlg-title" id="eb-detail-title">${esc(course.name)}</h2>
         </div>
         <div class="eb-dlg-head-actions">
-          <button type="button" class="ghost-btn eb-btn-sm" id="eb-detail-copy">Kopier lenke</button>
-          <button type="button" class="ghost-btn eb-btn-sm eb-compare-toggle${isCompared ? ' active' : ''}" id="eb-detail-compare" aria-pressed="${isCompared ? 'true' : 'false'}">${isCompared ? '✓ Valgt' : '+ Sammenlign'}</button>
-          <button type="button" class="ghost-btn eb-btn-sm" id="eb-detail-close" aria-label="Lukk">Lukk</button>
+          <button type="button" class="ghost-btn eb-btn-sm" id="eb-detail-copy">${esc(t('Kopier lenke', 'Copy link'))}</button>
+          <button type="button" class="ghost-btn eb-btn-sm eb-compare-toggle${isCompared ? ' active' : ''}" id="eb-detail-compare" aria-pressed="${isCompared ? 'true' : 'false'}">${esc(isCompared ? t('✓ Valgt', '✓ Selected') : t('+ Sammenlign', '+ Compare'))}</button>
+          <button type="button" class="ghost-btn eb-btn-sm" id="eb-detail-close" aria-label="${esc(t('Lukk', 'Close'))}">${esc(t('Lukk', 'Close'))}</button>
         </div>
       </div>
 
       <div class="eb-dlg-body">
-        <div class="eb-kpi-strip" aria-label="Nøkkeltall for ${esc(course.code)}">
+        <div class="eb-kpi-strip" aria-label="${esc(t(`Nøkkeltall for ${course.code}`, `Key metrics for ${course.code}`))}">
           <div class="eb-kpi-tile">
-            <span class="eb-kpi-label">Snittkarakter</span>
+            <span class="eb-kpi-label">${esc(t('Snittkarakter', 'Average Grade'))}</span>
             <strong class="eb-kpi-val">
-              <span class="eb-kpi-grade-pill ${gCls}">${esc(course.grade)}</span>
+              <span class="eb-kpi-grade-pill ${gCls}">${esc(localizeGrade(course.grade))}</span>
               ${course.avg != null ? `<span class="eb-kpi-num">${Number(course.avg).toFixed(2)}</span>` : ''}
             </strong>
             ${deltaPillHtml}
           </div>
           <div class="eb-kpi-tile">
-            <span class="eb-kpi-label">Strykprosent</span>
+            <span class="eb-kpi-label">${esc(t('Strykprosent', 'Fail Rate'))}</span>
             <strong class="eb-kpi-val${Number(course.failPct || 0) >= 15 ? ' is-danger' : ''}">${Number(course.failPct || 0).toFixed(1)}%</strong>
-            <span class="eb-kpi-sub">${fmtInt(stats.failCount)} av ${fmtInt(stats.total)} strøk</span>
+            <span class="eb-kpi-sub">${fmtInt(stats.failCount)} ${esc(t('av', 'of'))} ${fmtInt(stats.total)} ${esc(t('strøk', 'failed'))}</span>
           </div>
           <div class="eb-kpi-tile">
-            <span class="eb-kpi-label">${isAf ? 'A + B-andel' : 'Bestått-andel'}</span>
+            <span class="eb-kpi-label">${esc(isAf ? t('A + B-andel', 'A + B Share') : t('Bestått-andel', 'Pass Rate'))}</span>
             <strong class="eb-kpi-val">${(isAf ? stats.abPct : stats.passPct).toFixed(1)}%</strong>
-            <span class="eb-kpi-sub">${isAf ? `A: ${Math.round(stats.aPct)}% · B: ${Math.round(stats.bPct)}%` : `Bestått av ${fmtInt(stats.total)}`}</span>
+            <span class="eb-kpi-sub">${isAf ? `A: ${Math.round(stats.aPct)}% · B: ${Math.round(stats.bPct)}%` : `${esc(t('Bestått av', 'Passed of'))} ${fmtInt(stats.total)}`}</span>
           </div>
           <div class="eb-kpi-tile">
-            <span class="eb-kpi-label">Vanligste karakter</span>
+            <span class="eb-kpi-label">${esc(t('Vanligste karakter', 'Most Common Grade'))}</span>
             <strong class="eb-kpi-val"><span class="eb-kpi-grade-pill ${modeCls}">${esc(stats.modeLabel)}</span></strong>
-            <span class="eb-kpi-sub">${Math.round(stats.modePct)}% · ${fmtInt(course.total)} kand.</span>
+            <span class="eb-kpi-sub">${Math.round(stats.modePct)}% · ${fmtInt(course.total)} ${esc(t('kand.', 'candidates'))}</span>
           </div>
           <div class="eb-kpi-tile" id="eb-kpi-rating-tile">
             ${buildRatingTileHtml(live)}
@@ -3429,50 +3562,50 @@
 
         <div id="eb-exam-format-slot" class="eb-exam-fmt-slot" aria-live="polite"></div>
 
-        <div class="eb-tabs" role="tablist" aria-label="Emnevisning">
-          <button type="button" class="eb-tab" role="tab" id="eb-tab-btn-stats" aria-controls="eb-panel-stats" aria-selected="${startTab === 'stats' ? 'true' : 'false'}" tabindex="${startTab === 'stats' ? '0' : '-1'}" data-tab="stats">Karakterstatistikk</button>
-          <button type="button" class="eb-tab" role="tab" id="eb-tab-btn-live" aria-controls="eb-panel-live" aria-selected="${startTab === 'live' ? 'true' : 'false'}" tabindex="${startTab === 'live' ? '0' : '-1'}" data-tab="live">Min karakter &amp; Live kull${saved.grade ? ` <span class="eb-tab-dot">(${esc(saved.grade === 'PASS' ? 'B' : saved.grade === 'FAIL' ? 'IB' : saved.grade)})</span>` : ''}</button>
-          <button type="button" class="eb-tab" role="tab" id="eb-tab-btn-pensum" aria-controls="eb-panel-pensum" aria-selected="${startTab === 'pensum' ? 'true' : 'false'}" tabindex="${startTab === 'pensum' ? '0' : '-1'}" data-tab="pensum">Pensum &amp; priser</button>
+        <div class="eb-tabs" role="tablist" aria-label="${esc(t('Emnevisning', 'Course view'))}">
+          <button type="button" class="eb-tab" role="tab" id="eb-tab-btn-stats" aria-controls="eb-panel-stats" aria-selected="${startTab === 'stats' ? 'true' : 'false'}" tabindex="${startTab === 'stats' ? '0' : '-1'}" data-tab="stats">${esc(t('Karakterstatistikk', 'Grade Statistics'))}</button>
+          <button type="button" class="eb-tab" role="tab" id="eb-tab-btn-live" aria-controls="eb-panel-live" aria-selected="${startTab === 'live' ? 'true' : 'false'}" tabindex="${startTab === 'live' ? '0' : '-1'}" data-tab="live">${t('Min karakter &amp; Live kull', 'My Grade &amp; Live Cohort')}${saved.grade ? ` <span class="eb-tab-dot">(${esc(localizeGradeShort(saved.grade))})</span>` : ''}</button>
+          <button type="button" class="eb-tab" role="tab" id="eb-tab-btn-pensum" aria-controls="eb-panel-pensum" aria-selected="${startTab === 'pensum' ? 'true' : 'false'}" tabindex="${startTab === 'pensum' ? '0' : '-1'}" data-tab="pensum">${t('Pensum &amp; priser', 'Reading List &amp; Prices')}</button>
         </div>
 
         <div class="eb-tab-panel" role="tabpanel" id="eb-panel-stats" aria-labelledby="eb-tab-btn-stats"${startTab !== 'stats' ? ' hidden' : ''}>
           <section class="eb-section-box">
             <h3 class="eb-section-title">
-              <span>Offisiell karakterfordeling (HK-dir DBH)</span>
-              <span class="muted" style="font-weight:500;font-size:11.5px">${fmtInt(stats.total)} karakterer · hold over søyle</span>
+              <span>${esc(t('Offisiell karakterfordeling (HK-dir DBH)', 'Official Grade Distribution (HK-dir DBH)'))}</span>
+              <span class="muted" style="font-weight:500;font-size:11.5px">${fmtInt(stats.total)} ${esc(t('karakterer · hold over søyle', 'grades · hover a bar'))}</span>
             </h3>
             <div id="eb-main-dist-slot">${buildDistributionSvgChart(course, saved.grade || '', null, 'official')}</div>
           </section>
 
           <section class="eb-section-box">
             <h3 class="eb-section-title">
-              <span>5-års utvikling: ${trend.mode === 'pass' ? 'Bestått-andel &amp; strykprosent' : 'Snittkarakter &amp; strykprosent'}</span>
+              <span>${t('5-års utvikling:', '5-Year Trend:')} ${trend.mode === 'pass' ? t('Bestått-andel &amp; strykprosent', 'Pass Rate &amp; Fail Rate') : t('Snittkarakter &amp; strykprosent', 'Average Grade &amp; Fail Rate')}</span>
               <span class="muted" style="font-weight:500;font-size:11.5px">HK-dir DBH (NLOD)</span>
             </h3>
             <div id="eb-main-trend-slot">${buildDualTrendSvgChart(course)}</div>
           </section>
 
           <section class="eb-section-box">
-            <div class="eb-card-badges" aria-label="Datakilder">${provenanceChips}</div>
+            <div class="eb-card-badges" aria-label="${esc(t('Datakilder', 'Data sources'))}">${provenanceChips}</div>
             ${officialLinks ? `
               <h3 class="eb-section-title">
-                <span>Offisielle eksamensoppgaver &amp; emnebeskrivelse</span>
+                <span>${t('Offisielle eksamensoppgaver &amp; emnebeskrivelse', 'Official Past Exams &amp; Course Description')}</span>
                 <span class="muted" style="font-weight:500;font-size:11.5px">${esc(course.school)}</span>
               </h3>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <a class="ghost-btn eb-btn-sm" href="${esc(officialLinks.examUrl)}" target="_blank" rel="noopener">${esc(officialLinks.examLabel)} ↗</a>
                 ${officialLinks.syllabusUrl !== officialLinks.examUrl ? `<a class="ghost-btn eb-btn-sm" href="${esc(officialLinks.syllabusUrl)}" target="_blank" rel="noopener">${esc(officialLinks.syllabusLabel)} ↗</a>` : ''}
-                ${officialLinks.archiveUrl && officialLinks.archiveUrl !== officialLinks.examUrl && officialLinks.archiveUrl !== officialLinks.syllabusUrl ? `<a class="ghost-btn eb-btn-sm" href="${esc(officialLinks.archiveUrl)}" target="_blank" rel="noopener">${esc(officialLinks.archiveLabel || 'Eksamensarkiv')} ↗</a>` : ''}
+                ${officialLinks.archiveUrl && officialLinks.archiveUrl !== officialLinks.examUrl && officialLinks.archiveUrl !== officialLinks.syllabusUrl ? `<a class="ghost-btn eb-btn-sm" href="${esc(officialLinks.archiveUrl)}" target="_blank" rel="noopener">${esc(officialLinks.archiveLabel || t('Eksamensarkiv', 'Exam Archive'))} ↗</a>` : ''}
               </div>
               ${syncedPortalLinks.length ? `
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px">
-                  ${syncedPortalLinks.map((lk) => `<a class="eb-rating-chip" style="text-decoration:none;color:var(--accent)" href="${esc(lk.url)}" target="_blank" rel="noopener">${esc([lk.year, lk.semester, lk.kind === 'guide' ? 'Sensorveiledning' : 'Eksamen'].filter(Boolean).join(' · ') || lk.label)} ↗</a>`).join('')}
+                  ${syncedPortalLinks.map((lk) => `<a class="eb-rating-chip" style="text-decoration:none;color:var(--accent)" href="${esc(lk.url)}" target="_blank" rel="noopener">${esc([lk.year, localizeSemester(lk.semester), lk.kind === 'guide' ? t('Sensorveiledning', 'Examiner Guide') : t('Eksamen', 'Exam')].filter(Boolean).join(' · ') || lk.label)} ↗</a>`).join('')}
                 </div>` : ''}
             ` : ''}
             <div class="eb-detail-cta-bar">
               ${primaryPracticeCta}
-              <a class="ghost-btn" href="./?import_exam=1&amp;course_code=${encodeURIComponent(course.code || '')}&amp;school=${encodeURIComponent(course.school || '')}&amp;course_title=${encodeURIComponent(String(course.name || '').slice(0, 90))}" title="Åpne egen nedlastet eksamens-PDF i privat tidsstyrt prøveeksamen (Åndsverkloven § 26)">Øv på eksamens-PDF →</a>
-              <button type="button" class="ghost-btn" data-jump-tab="live">${saved.grade ? 'Endre min karakter' : 'Logg din karakter anonymt →'}</button>
+              <a class="ghost-btn" href="./?import_exam=1&amp;course_code=${encodeURIComponent(course.code || '')}&amp;school=${encodeURIComponent(course.school || '')}&amp;course_title=${encodeURIComponent(String(course.name || '').slice(0, 90))}" title="${esc(t('Åpne egen nedlastet eksamens-PDF i privat tidsstyrt prøveeksamen (Åndsverkloven § 26)', 'Open your own downloaded exam PDF in a private timed mock exam (Copyright Act § 26)'))}">${esc(t('Øv på eksamens-PDF →', 'Practice exam PDF →'))}</a>
+              <button type="button" class="ghost-btn" data-jump-tab="live">${esc(saved.grade ? t('Endre min karakter', 'Update my grade') : t('Logg din karakter anonymt →', 'Log your grade anonymously →'))}</button>
             </div>
           </section>
         </div>
@@ -3480,29 +3613,29 @@
         <div class="eb-tab-panel" role="tabpanel" id="eb-panel-live" aria-labelledby="eb-tab-btn-live"${startTab !== 'live' ? ' hidden' : ''}>
           <section class="eb-section-box">
             <h3 class="eb-section-title">
-              <span>Live studentkull (anonymt før DBH publiseres)</span>
-              <span class="eb-price-pill">k-anonymitet ≥ 5</span>
+              <span>${esc(t('Live studentkull (anonymt før DBH publiseres)', 'Live Student Cohort (anonymous before DBH publishes)'))}</span>
+              <span class="eb-price-pill">${esc(t('k-anonymitet ≥ 5', 'k-anonymity ≥ 5'))}</span>
             </h3>
-            <div id="eb-live-cohort-slot"><p class="muted" style="margin:0;font-size:12.5px">Laster anonyme studenttall…</p></div>
+            <div id="eb-live-cohort-slot"><p class="muted" style="margin:0;font-size:12.5px">${esc(t('Laster anonyme studenttall…', 'Loading anonymous student stats…'))}</p></div>
           </section>
 
           <form class="eb-section-box" id="eb-grade-form">
             <h3 class="eb-section-title">
-              <span>Sammenlign &amp; logg din eksamenskarakter (100% anonymt)</span>
+              <span>${t('Sammenlign &amp; logg din eksamenskarakter (100% anonymt)', 'Compare &amp; Log Your Exam Grade (100% Anonymous)')}</span>
             </h3>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <label for="eb-term-sel" style="font-size:12px;font-weight:650;color:var(--muted)">Semester</label>
+              <label for="eb-term-sel" style="font-size:12px;font-weight:650;color:var(--muted)">${esc(t('Semester', 'Term'))}</label>
               <select id="eb-term-sel" class="eb-select" style="min-height:36px;padding:6px 10px;font-size:13px">
-                <option value="2026-H"${defaultTerm === '2026-H' ? ' selected' : ''}>Høst 2026</option>
-                <option value="2026-V"${defaultTerm === '2026-V' ? ' selected' : ''}>Vår 2026</option>
-                <option value="2025-H"${defaultTerm === '2025-H' ? ' selected' : ''}>Høst 2025</option>
-                <option value="2025-V"${defaultTerm === '2025-V' ? ' selected' : ''}>Vår 2025</option>
-                <option value="2024-H"${defaultTerm === '2024-H' ? ' selected' : ''}>Høst 2024</option>
+                <option value="2026-H"${defaultTerm === '2026-H' ? ' selected' : ''}>${esc(t('Høst 2026', 'Autumn 2026'))}</option>
+                <option value="2026-V"${defaultTerm === '2026-V' ? ' selected' : ''}>${esc(t('Vår 2026', 'Spring 2026'))}</option>
+                <option value="2025-H"${defaultTerm === '2025-H' ? ' selected' : ''}>${esc(t('Høst 2025', 'Autumn 2025'))}</option>
+                <option value="2025-V"${defaultTerm === '2025-V' ? ' selected' : ''}>${esc(t('Vår 2025', 'Spring 2025'))}</option>
+                <option value="2024-H"${defaultTerm === '2024-H' ? ' selected' : ''}>${esc(t('Høst 2024', 'Autumn 2024'))}</option>
               </select>
-              <input type="number" id="eb-score-pct" min="0" max="100" step="0.5" aria-label="Valgfri poengprosent" placeholder="Valgfri poeng %" value="${saved.scorePct != null ? esc(saved.scorePct) : ''}" style="width:142px;min-height:36px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:13px">
+              <input type="number" id="eb-score-pct" min="0" max="100" step="0.5" aria-label="${esc(t('Valgfri poengprosent', 'Optional score percentage'))}" placeholder="${esc(t('Valgfri poeng %', 'Optional score %'))}" value="${saved.scorePct != null ? esc(saved.scorePct) : ''}" style="width:142px;min-height:36px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:13px">
             </div>
 
-            <div class="eb-grade-pills" id="eb-grade-pills" role="group" aria-label="Velg eksamenskarakter">
+            <div class="eb-grade-pills" id="eb-grade-pills" role="group" aria-label="${esc(t('Velg eksamenskarakter', 'Choose exam grade'))}">
               ${gradeOptions.map((o) => `<button type="button" class="eb-grade-choice ${o.cls}${o.fail ? ' is-fail' : ''}${chosenGrade === o.value ? ' active' : ''}" data-grade-val="${esc(o.value)}" aria-pressed="${chosenGrade === o.value ? 'true' : 'false'}">${esc(o.label)}</button>`).join('')}
             </div>
 
@@ -3521,11 +3654,14 @@
             </div>
 
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-              <button type="submit" class="primary-btn" id="eb-grade-submit">${saved.grade ? 'Oppdater anonym karakter' : 'Lagre anonym karakter'}</button>
+              <button type="submit" class="primary-btn" id="eb-grade-submit">${esc(saved.grade ? t('Oppdater anonym karakter', 'Update anonymous grade') : t('Lagre anonym karakter', 'Save anonymous grade'))}</button>
               <span id="eb-grade-status" class="muted" style="font-size:12px"></span>
             </div>
             <p class="eb-privacy-note">
-              Personvern: Lagres kun med en kryptert enveis-hash (HMAC-SHA-256) slik at du kan endre karakteren din uten dobbeltelling — ingen profil-ID, e-post, navn eller IP lagres i karaktertabellen. Kull-fordeling vises først når minst 5 studenter har rapportert.
+              ${esc(t(
+                'Personvern: Lagres kun med en kryptert enveis-hash (HMAC-SHA-256) slik at du kan endre karakteren din uten dobbeltelling — ingen profil-ID, e-post, navn eller IP lagres i karaktertabellen. Kull-fordeling vises først når minst 5 studenter har rapportert.',
+                'Privacy: Stored only with a keyed one-way hash (HMAC-SHA-256) so you can update your grade without double-counting — no profile ID, email, name, or IP is stored in the grades table. Cohort distributions unlock only once at least 5 students have reported.'
+              ))}
             </p>
           </form>
         </div>
@@ -3535,21 +3671,24 @@
 
           <section class="eb-section-box eb-manual-book-section">
             <h3 class="eb-section-title">
-              <span>Søk etter annen bok eller ISBN-13</span>
-              <span class="muted" style="font-weight:500;font-size:11.5px">Norli · ARK · Oria · NB.no · brukt</span>
+              <span>${esc(t('Søk etter annen bok eller ISBN-13', 'Search another book or ISBN-13'))}</span>
+              <span class="muted" style="font-weight:500;font-size:11.5px">${esc(t('Norli · ARK · Oria · NB.no · brukt', 'Norli · ARK · Oria · NB.no · used'))}</span>
             </h3>
             <div>
-              <label for="eb-book-q" class="eb-sr-only">Søk etter annen bok eller ISBN-13</label>
+              <label for="eb-book-q" class="eb-sr-only">${esc(t('Søk etter annen bok eller ISBN-13', 'Search another book or ISBN-13'))}</label>
               <form class="eb-book-form" id="eb-book-form">
-                <input type="search" id="eb-book-q" value="${esc(initialManualInputVal)}" placeholder="Tittel eller ISBN-13 (f.eks. 9781292411552)…">
-                <button type="submit" class="primary-btn">Søk bok</button>
+                <input type="search" id="eb-book-q" value="${esc(initialManualInputVal)}" placeholder="${esc(t('Tittel eller ISBN-13 (f.eks. 9781292411552)…', 'Title or ISBN-13 (e.g. 9781292411552)…'))}">
+                <button type="submit" class="primary-btn">${esc(t('Søk bok', 'Search book'))}</button>
               </form>
             </div>
             <div id="eb-prices-slot" class="eb-prices-slot" aria-live="polite"></div>
             <div id="eb-nb-slot"></div>
             <div class="eb-source-grid" id="eb-sources-slot">${renderSourcesHtml(defaultBookQuery, primaryBook)}</div>
             <p class="muted" style="margin:0;font-size:12px;line-height:1.45">
-              Har du allerede din egen kjøpte PDF? Dra og slipp den privat inn i <a href="./">Study-OS</a> for lokal side-ved-side-lesing mens du løser oppgaver (filer forlater aldri nettleseren din).
+              ${t(
+                'Har du allerede din egen kjøpte PDF? Dra og slipp den privat inn i <a href="./">Study-OS</a> for lokal side-ved-side-lesing mens du løser oppgaver (filer forlater aldri nettleseren din).',
+                'Already own your textbook PDF? Drag and drop it privately into <a href="./">Study-OS</a> for local side-by-side reading while solving problems (files never leave your browser).'
+              )}
             </p>
           </section>
         </div>
@@ -3641,12 +3780,12 @@
       officialPensumSlot.innerHTML = `
         <div class="eb-pensum-header">
           <h3 class="eb-section-title eb-pensum-heading">
-            <span>Offisiell pensumliste</span>
+            <span>${esc(t('Offisiell pensumliste', 'Official Reading List'))}</span>
             <span class="eb-pensum-source-pill">${esc(course.school)}</span>
           </h3>
-          <span class="eb-pensum-syncing">Henter fra offisiell kilde…</span>
+          <span class="eb-pensum-syncing">${esc(t('Henter fra offisiell kilde…', 'Fetching from official source…'))}</span>
         </div>
-        <div class="eb-pensum-skeleton" aria-busy="true" aria-label="Laster offisiell pensumliste">
+        <div class="eb-pensum-skeleton" aria-busy="true" aria-label="${esc(t('Laster offisiell pensumliste', 'Loading official reading list'))}">
           <div class="eb-pensum-skel-card">
             <div class="eb-skel-box eb-skel-line is-short"></div>
             <div class="eb-skel-box eb-skel-line is-wide"></div>
@@ -3669,12 +3808,18 @@
         const linksHtml = buildOfficialLinksStripHtml(pensumData, null);
         const noteTxt = pensumData?.note
           || (apiError
-            ? `Kunne ikke kontakte offisiell pensumtjeneste for ${course.code} akkurat nå — bruker live Norli/ARK-søk og hurtiglenker under.`
-            : `Ingen digital pensumliste registrert for ${course.code} ennå — åpne emnebeskrivelsen eller bruk live boksøk under.`);
+            ? t(
+                `Kunne ikke kontakte offisiell pensumtjeneste for ${course.code} akkurat nå — bruker live Norli/ARK-søk og hurtiglenker under.`,
+                `Could not reach the official reading list service for ${course.code} right now — using live Norli/ARK search and quick links below.`
+              )
+            : t(
+                `Ingen digital pensumliste registrert for ${course.code} ennå — åpne emnebeskrivelsen eller bruk live boksøk under.`,
+                `No digital reading list registered for ${course.code} yet — open the course description or use live book search below.`
+              ));
         officialPensumSlot.innerHTML = `
           <div class="eb-pensum-header">
             <h3 class="eb-section-title eb-pensum-heading">
-              <span>Offisiell pensumliste</span>
+              <span>${esc(t('Offisiell pensumliste', 'Official Reading List'))}</span>
               <span class="eb-pensum-source-pill">${esc(course.school)}</span>
             </h3>
           </div>
@@ -3696,12 +3841,12 @@
       const linksHtml = buildOfficialLinksStripHtml(pensumData, activeTerm);
       const diffHtml = buildYearDiffBannerHtml(pensumData, activeTerm);
       const termSwitcherHtml = terms.length >= 2
-        ? `<div class="eb-term-switcher" role="tablist" aria-label="Velg studieår">
-            ${terms.map((t, idx) => {
+        ? `<div class="eb-term-switcher" role="tablist" aria-label="${esc(t('Velg studieår', 'Select academic year'))}">
+            ${terms.map((termObj, idx) => {
               const active = idx === activePensumTermIdx;
               return `<button type="button" class="eb-term-tab${active ? ' active' : ''}" role="tab" aria-selected="${active ? 'true' : 'false'}" data-pensum-term-idx="${idx}">
-                <span>${esc(formatTermTabLabel(t, idx))}</span>
-                <span class="eb-term-cnt">${fmtInt(t.books.length)}</span>
+                <span>${esc(formatTermTabLabel(termObj, idx))}</span>
+                <span class="eb-term-cnt">${fmtInt(termObj.books.length)}</span>
               </button>`;
             }).join('')}
           </div>`
@@ -3716,9 +3861,9 @@
         let diffTagHtml = '';
         if (diff?.status === 'updated') {
           if (isViewingCurrent && (diff.added || []).some((x) => booksLikelyMatch(b, x))) {
-            diffTagHtml = '<span class="eb-book-diff-tag is-new">Ny i år</span>';
+            diffTagHtml = `<span class="eb-book-diff-tag is-new">${esc(t('Ny i år', 'New this year'))}</span>`;
           } else if (isViewingPrevious && (diff.removed || []).some((x) => booksLikelyMatch(b, x))) {
-            diffTagHtml = '<span class="eb-book-diff-tag is-removed">Utgått i år</span>';
+            diffTagHtml = `<span class="eb-book-diff-tag is-removed">${esc(t('Utgått i år', 'Removed this year'))}</span>`;
           }
         }
 
@@ -3726,8 +3871,8 @@
           <article class="eb-pensum-book${b.required ? ' is-required' : ' is-recommended'}">
             <div class="eb-pensum-book-top">
               <div class="eb-pensum-book-badges">
-                <span class="eb-imp-badge ${b.required ? 'is-required' : 'is-recommended'}">${esc(b.importance)}</span>
-                ${b.freeOerUrl ? `<a class="eb-oer-badge" href="${esc(b.freeOerUrl)}" target="_blank" rel="noopener noreferrer">Gratis OER ↗</a>` : ''}
+                <span class="eb-imp-badge ${b.required ? 'is-required' : 'is-recommended'}">${esc(localizeImportance(b.importance, b.required))}</span>
+                ${b.freeOerUrl ? `<a class="eb-oer-badge" href="${esc(b.freeOerUrl)}" target="_blank" rel="noopener noreferrer">${esc(t('Gratis OER ↗', 'Free OER ↗'))}</a>` : ''}
                 ${diffTagHtml}
               </div>
               ${b.isbn ? `<span class="eb-isbn-chip">ISBN ${esc(b.isbn)}</span>` : ''}
@@ -3736,7 +3881,7 @@
             ${metaLine ? `<p class="eb-pensum-book-meta">${esc(metaLine)}</p>` : ''}
             ${b.note ? `<p class="eb-pensum-book-note">${esc(b.note)}</p>` : ''}
             <div class="eb-book-live-prices-slot" data-book-price-slot="${idx}">
-              ${needsManualCheck ? `<div class="eb-book-live-prices is-deferred"><button type="button" class="eb-check-price-btn" data-check-book-idx="${idx}">Sjekk live NOK-pris</button></div>` : ''}
+              ${needsManualCheck ? `<div class="eb-book-live-prices is-deferred"><button type="button" class="eb-check-price-btn" data-check-book-idx="${idx}">${esc(t('Sjekk live NOK-pris', 'Check live NOK price'))}</button></div>` : ''}
             </div>
             ${buildBookQuickLinksHtml(b, instObj)}
           </article>
@@ -3746,10 +3891,10 @@
       officialPensumSlot.innerHTML = `
         <div class="eb-pensum-header">
           <h3 class="eb-section-title eb-pensum-heading">
-            <span>Offisiell pensumliste</span>
+            <span>${esc(t('Offisiell pensumliste', 'Official Reading List'))}</span>
             <span class="eb-pensum-source-pill">${esc(pensumData.sourceLabel || 'Emnebase')}</span>
           </h3>
-          ${syncing ? '<span class="eb-pensum-syncing">Sjekker oppdateringer…</span>' : ''}
+          ${syncing ? `<span class="eb-pensum-syncing">${esc(t('Sjekker oppdateringer…', 'Checking updates…'))}</span>` : ''}
         </div>
         <div id="eb-pensum-total-pill" class="eb-pensum-total-pill" hidden></div>
         ${termSwitcherHtml}
@@ -3828,20 +3973,23 @@
         if (pricedCount > 0) {
           const storeTxt = stores.size ? [...stores].join('/') : 'Norli/ARK';
           const partialNote = pricedCount < paidTargetCount
-            ? ` (${pricedCount} av ${paidTargetCount} bøker)`
+            ? t(` (${pricedCount} av ${paidTargetCount} bøker)`, ` (${pricedCount} of ${paidTargetCount} books)`)
             : '';
-          const oerExtra = freeOerCount > 0 ? ` + ${freeOerCount} gratis OER` : '';
+          const oerExtra = freeOerCount > 0 ? t(` + ${freeOerCount} gratis OER`, ` + ${freeOerCount} free OER`) : '';
           pillEl.hidden = false;
           pillEl.className = 'eb-pensum-total-pill is-priced';
-          pillEl.textContent = `Estimert nytt pensum${partialNote}: fra ${fmtNok(sumNok)} (${storeTxt})${oerExtra} · eller gratis via Oria`;
+          pillEl.textContent = t(
+            `Estimert nytt pensum${partialNote}: fra ${fmtNok(sumNok)} (${storeTxt})${oerExtra} · eller gratis via Oria`,
+            `Est. new textbooks${partialNote}: from ${fmtNok(sumNok)} (${storeTxt})${oerExtra} · or free via Oria`
+          );
         } else if (freeOerCount > 0 && paidTargetCount === 0) {
           pillEl.hidden = false;
           pillEl.className = 'eb-pensum-total-pill is-free';
-          pillEl.textContent = 'Pensum: 0 kr · Gratis Open Access (OER)';
+          pillEl.textContent = t('Pensum: 0 kr · Gratis Open Access (OER)', 'Reading list: 0 NOK · Free Open Access (OER)');
         } else if (pendingCount === 0 && paidTargetCount > 0) {
           pillEl.hidden = false;
           pillEl.className = 'eb-pensum-total-pill is-neutral';
-          pillEl.textContent = 'Bibliotek & brukt: lån gratis via Oria eller sammenlign på Bookis/Finn.no';
+          pillEl.textContent = t('Bibliotek & brukt: lån gratis via Oria eller sammenlign på Bookis/Finn.no', 'Library & used: borrow free via Oria or compare on Bookis/Finn.no');
         }
       };
 
@@ -3913,7 +4061,7 @@
         liveLoaded = false;
         if (openId !== detailOpenSeq || myLiveReq !== liveReqSeq || !dlg.open) return;
         if (liveSlot) {
-          liveSlot.innerHTML = '<p class="muted" style="margin:0;font-size:12.5px">Kunne ikke hente sanntidstall akkurat nå — offisiell HK-dir DBH-persentil fungerer fortsatt umiddelbart under.</p>';
+          liveSlot.innerHTML = `<p class="muted" style="margin:0;font-size:12.5px">${esc(t('Kunne ikke hente sanntidstall akkurat nå — offisiell HK-dir DBH-persentil fungerer fortsatt umiddelbart under.', 'Could not load live stats right now — official HK-dir DBH percentiles still work immediately below.'))}</p>`;
         }
       }
     };
@@ -4028,8 +4176,8 @@
       const shareUrl = `${window.location.origin}${buildCurrentShareUrl({ course: course.id, tab: activeDetailTab })}`;
       const ok = await copyText(shareUrl);
       if (ok) {
-        btn.textContent = 'Kopiert ✓';
-        setTimeout(() => { btn.textContent = 'Kopier lenke'; }, 1800);
+        btn.textContent = t('Kopiert ✓', 'Copied ✓');
+        setTimeout(() => { btn.textContent = t('Kopier lenke', 'Copy link'); }, 1800);
       }
     });
     dlg.querySelector('#eb-detail-compare')?.addEventListener('click', (ev) => {
@@ -4037,7 +4185,7 @@
       const nowSelected = compareIds.includes(course.id);
       ev.currentTarget.classList.toggle('active', nowSelected);
       ev.currentTarget.setAttribute('aria-pressed', nowSelected ? 'true' : 'false');
-      ev.currentTarget.textContent = nowSelected ? '✓ Valgt' : '+ Sammenlign';
+      ev.currentTarget.textContent = nowSelected ? t('✓ Valgt', '✓ Selected') : t('+ Sammenlign', '+ Compare');
     });
 
     // Tab 2: Percentile preview, grade buttons & 1-5 segmented rating pills
@@ -4092,7 +4240,7 @@
     dlg.querySelector('#eb-grade-form')?.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       if (!chosenGrade) {
-        if (statusEl) statusEl.textContent = 'Velg karakteren din først.';
+        if (statusEl) statusEl.textContent = t('Velg karakteren din først.', 'Choose your grade first.');
         return;
       }
       const term = dlg.querySelector('#eb-term-sel')?.value || '2026-H';
@@ -4110,7 +4258,7 @@
       if (rateState.relevance != null) body.relevance = rateState.relevance;
 
       if (submitBtn) submitBtn.disabled = true;
-      if (statusEl) statusEl.textContent = 'Lagrer anonymt…';
+      if (statusEl) statusEl.textContent = t('Lagrer anonymt…', 'Saving anonymously…');
       try {
         const headers = { 'Content-Type': 'application/json' };
         const tok = getSavedCommunityToken();
@@ -4153,8 +4301,8 @@
         }
         const liveTabBtn = dlg.querySelector('#eb-tab-btn-live');
         if (liveTabBtn) {
-          const shortLbl = chosenGrade === 'PASS' ? 'B' : chosenGrade === 'FAIL' ? 'IB' : chosenGrade;
-          liveTabBtn.innerHTML = `Min karakter &amp; Live kull <span class="eb-tab-dot">(${esc(shortLbl)})</span>`;
+          const shortLbl = localizeGradeShort(chosenGrade);
+          liveTabBtn.innerHTML = `${t('Min karakter &amp; Live kull', 'My Grade &amp; Live Cohort')} <span class="eb-tab-dot">(${esc(shortLbl)})</span>`;
         }
 
         if (liveSlot && out.stats) {
@@ -4167,10 +4315,10 @@
             wireJumpButtons(ratingTile);
           }
         }
-        if (statusEl) statusEl.textContent = 'Lagret anonymt ✓ (kan oppdateres senere ved klage)';
+        if (statusEl) statusEl.textContent = t('Lagret anonymt ✓ (kan oppdateres senere ved klage)', 'Saved anonymously ✓ (can be updated later after appeal)');
       } catch (err) {
         if (openId !== detailOpenSeq) return;
-        if (statusEl) statusEl.textContent = err?.message || 'Kunne ikke lagre akkurat nå.';
+        if (statusEl) statusEl.textContent = err?.message || t('Kunne ikke lagre akkurat nå.', 'Could not save right now.');
       } finally {
         if (openId === detailOpenSeq && submitBtn) submitBtn.disabled = false;
       }
@@ -4216,7 +4364,7 @@
       compareIds.splice(idx, 1);
     } else {
       if (compareIds.length >= MAX_COMPARE) {
-        showToast('Maks 3 emner kan sammenlignes samtidig — fjern ett først.');
+        showToast(t('Maks 3 emner kan sammenlignes samtidig — fjern ett først.', 'You can compare up to 3 courses at once — remove one first.'));
         return;
       }
       compareIds.push(courseId);
@@ -4245,20 +4393,20 @@
     bar.innerHTML = `
       <div class="eb-compare-bar-inner">
         <div class="eb-compare-chips">
-          <span class="eb-compare-title">Sammenlign (${selected.length}/${MAX_COMPARE})</span>
+          <span class="eb-compare-title">${esc(t('Sammenlign', 'Compare'))} (${selected.length}/${MAX_COMPARE})</span>
           ${selected.map((c, i) => `
             <span class="eb-compare-chip">
               <i class="eb-series-dot" style="background:${COMPARE_COLORS[i]}"></i>
               <strong>${esc(c.code)}</strong>
               <span class="eb-compare-chip-uni">${esc(c.school)}</span>
-              <button type="button" class="eb-chip-remove" data-rm-compare="${esc(c.id)}" aria-label="Fjern ${esc(c.code)}">&times;</button>
+              <button type="button" class="eb-chip-remove" data-rm-compare="${esc(c.id)}" aria-label="${esc(t('Fjern', 'Remove'))} ${esc(c.code)}">&times;</button>
             </span>
           `).join('')}
         </div>
         <div class="eb-compare-bar-actions">
-          <button type="button" class="primary-btn eb-btn-sm" id="eb-compare-open" ${canCompare ? '' : 'disabled'} title="${canCompare ? 'Åpne sammenligning side-om-side' : 'Velg minst 2 emner for å sammenligne'}">Sammenlign nå (${selected.length})</button>
-          <button type="button" class="ghost-btn eb-btn-sm" id="eb-compare-copy">Kopier lenke</button>
-          <button type="button" class="ghost-btn eb-btn-sm" id="eb-compare-clear">Tøm</button>
+          <button type="button" class="primary-btn eb-btn-sm" id="eb-compare-open" ${canCompare ? '' : 'disabled'} title="${esc(canCompare ? t('Åpne sammenligning side-om-side', 'Open side-by-side comparison') : t('Velg minst 2 emner for å sammenligne', 'Select at least 2 courses to compare'))}">${esc(t('Sammenlign nå', 'Compare now'))} (${selected.length})</button>
+          <button type="button" class="ghost-btn eb-btn-sm" id="eb-compare-copy">${esc(t('Kopier lenke', 'Copy link'))}</button>
+          <button type="button" class="ghost-btn eb-btn-sm" id="eb-compare-clear">${esc(t('Tøm', 'Clear'))}</button>
         </div>
       </div>
     `;
@@ -4271,8 +4419,8 @@
       const btn = ev.currentTarget;
       const url = `${window.location.origin}${buildCurrentShareUrl({ course: '', compare: compareIds })}`;
       if (await copyText(url)) {
-        btn.textContent = 'Kopiert ✓';
-        setTimeout(() => { btn.textContent = 'Kopier lenke'; }, 1800);
+        btn.textContent = t('Kopiert ✓', 'Copied ✓');
+        setTimeout(() => { btn.textContent = t('Kopier lenke', 'Copy link'); }, 1800);
       }
     });
     bar.querySelector('#eb-compare-clear')?.addEventListener('click', () => {
@@ -4285,7 +4433,7 @@
 
   function buildCompareGroupedDistSvg(courses) {
     const anyAf = courses.some((c) => c.scale === 'A-F' && Array.isArray(c.dist) && c.dist.length === 6);
-    const buckets = anyAf ? GRADE_LABELS : ['Bestått', 'Ikke bestått'];
+    const buckets = anyAf ? GRADE_LABELS : [t('Bestått', 'Pass'), t('Ikke bestått', 'Fail')];
 
     const series = courses.map((c, idx) => {
       const color = COMPARE_COLORS[idx % COMPARE_COLORS.length];
@@ -4320,10 +4468,10 @@
     const plotH = H - padT - padB;
     const baseY = padT + plotH;
 
-    const gridSvg = ticks.map((t) => {
-      const y = +(baseY - (t / axisMax) * plotH).toFixed(1);
-      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="eb-svg-grid${t === 0 ? ' is-base' : ''}" />
-        <text x="${padL - 8}" y="${y + 3.5}" text-anchor="end" class="eb-svg-axis-lbl">${t}%</text>`;
+    const gridSvg = ticks.map((tick) => {
+      const y = +(baseY - (tick / axisMax) * plotH).toFixed(1);
+      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="eb-svg-grid${tick === 0 ? ' is-base' : ''}" />
+        <text x="${padL - 8}" y="${y + 3.5}" text-anchor="end" class="eb-svg-axis-lbl">${tick}%</text>`;
     }).join('');
 
     const slotW = plotW / buckets.length;
@@ -4335,11 +4483,11 @@
     const readoutForBucket = (bIdx) => {
       const parts = series.map((s) => {
         if (anyAf && s.course.scale !== 'A-F') {
-          return `${s.course.code} (B/IB: stryk ${Number(s.course.failPct || 0).toFixed(1)}%)`;
+          return `${s.course.code} (${t('B/IB: stryk', 'Pass/Fail: fail')} ${Number(s.course.failPct || 0).toFixed(1)}%)`;
         }
         return `${s.course.code}: ${s.pcts[bIdx].toFixed(1)}%`;
       });
-      return `${anyAf ? `Karakter ${buckets[bIdx]}` : buckets[bIdx]} — ${parts.join(' · ')}`;
+      return `${anyAf ? `${t('Karakter', 'Grade')} ${buckets[bIdx]}` : buckets[bIdx]} — ${parts.join(' · ')}`;
     };
 
     const defaultBucket = anyAf ? 2 : 0;
@@ -4367,7 +4515,7 @@
     ).join('');
 
     const mixedNote = anyAf && courses.some((c) => c.scale !== 'A-F')
-      ? '<p class="muted" style="margin:0;font-size:11.5px">Merk: Bestått/IB-emner vises kun på strykandel (F-kolonnen) i A–F-fordelingen.</p>'
+      ? `<p class="muted" style="margin:0;font-size:11.5px">${esc(t('Merk: Bestått/IB-emner vises kun på strykandel (F-kolonnen) i A–F-fordelingen.', 'Note: Pass/Fail courses are shown only on the fail share (F column) in the A–F distribution.'))}</p>`
       : '';
 
     return `<div class="eb-svg-chart-wrap" data-dist-chart="compare-dist">
@@ -4375,7 +4523,7 @@
         <div class="eb-chart-readout" data-chart-readout>${esc(readoutForBucket(defaultBucket))}</div>
         <div class="eb-chart-legend">${legendHtml}</div>
       </div>
-      <svg class="eb-svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sammenligning av karakterfordeling">
+      <svg class="eb-svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('Sammenligning av karakterfordeling', 'Grade distribution comparison'))}">
         ${gridSvg}
         ${groupsSvg}
       </svg>
@@ -4404,7 +4552,7 @@
 
     const years = [...yearSet].sort((a, b) => a - b);
     if (years.length < 2) {
-      return '<p class="muted" style="margin:0;font-size:13px">Ikke nok flerårige data til å tegne trend-sammenligning.</p>';
+      return `<p class="muted" style="margin:0;font-size:13px">${esc(t('Ikke nok flerårige data til å tegne trend-sammenligning.', 'Not enough multi-year data to draw trend comparison.'))}</p>`;
     }
 
     const W = 580;
@@ -4462,9 +4610,9 @@
         if (afEligible) {
           return rec.avg != null
             ? `${s.course.code}: ${rec.avg.toFixed(2)} (${letterFromAvg(rec.avg)})`
-            : `${s.course.code}: B/IB (stryk ${rec.fail.toFixed(1)}%)`;
+            : `${s.course.code}: ${t('B/IB (stryk', 'Pass/Fail (fail')} ${rec.fail.toFixed(1)}%)`;
         }
-        return `${s.course.code}: Bestått ${rec.passPct.toFixed(1)}%`;
+        return `${s.course.code}: ${t('Bestått', 'Pass')} ${rec.passPct.toFixed(1)}%`;
       });
       return `${yr} — ${parts.join(' · ')}`;
     };
@@ -4494,7 +4642,7 @@
         <div class="eb-chart-readout" data-trend-readout>${esc(readoutForYear(years[defaultYrIdx]))}</div>
         <div class="eb-chart-legend">${legendHtml}</div>
       </div>
-      <svg class="eb-svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="5-års trend-sammenligning">
+      <svg class="eb-svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('5-års trend-sammenligning', '5-year trend comparison'))}">
         ${gridSvg}
         ${yearColsSvg}
         ${linesSvg}
@@ -4505,7 +4653,7 @@
   function openCompareModal() {
     const courses = compareIds.map((id) => courseById.get(id)).filter(Boolean);
     if (courses.length < 2) {
-      showToast('Velg minst 2 emner for å sammenligne.');
+      showToast(t('Velg minst 2 emner for å sammenligne.', 'Select at least 2 courses to compare.'));
       return;
     }
 
@@ -4539,12 +4687,12 @@
     dlg.innerHTML = `
       <div class="eb-dlg-head">
         <div>
-          <span class="eyebrow">Side-om-side sammenligning · HK-dir DBH</span>
+          <span class="eyebrow">${esc(t('Side-om-side sammenligning · HK-dir DBH', 'Side-by-side comparison · HK-dir DBH'))}</span>
           <h2 class="eb-dlg-title" id="eb-compare-title">${courses.map((c) => esc(c.code)).join(' vs. ')}</h2>
         </div>
         <div class="eb-dlg-head-actions">
-          <button type="button" class="ghost-btn eb-btn-sm" id="eb-cmp-copy">Kopier lenke</button>
-          <button type="button" class="ghost-btn eb-btn-sm" id="eb-cmp-close" aria-label="Lukk">Lukk</button>
+          <button type="button" class="ghost-btn eb-btn-sm" id="eb-cmp-copy">${esc(t('Kopier lenke', 'Copy link'))}</button>
+          <button type="button" class="ghost-btn eb-btn-sm" id="eb-cmp-close" aria-label="${esc(t('Lukk', 'Close'))}">${esc(t('Lukk', 'Close'))}</button>
         </div>
       </div>
 
@@ -4553,7 +4701,7 @@
           <table class="eb-compare-table">
             <thead>
               <tr>
-                <th>Nøkkeltall</th>
+                <th>${esc(t('Nøkkeltall', 'Metric'))}</th>
                 ${courses.map((c, idx) => `
                   <th>
                     <div class="eb-cmp-th">
@@ -4566,79 +4714,79 @@
             </thead>
             <tbody>
               <tr>
-                <th>Lærested</th>
+                <th>${esc(t('Lærested', 'University'))}</th>
                 ${courses.map((c) => `<td>${esc(c.school)}</td>`).join('')}
               </tr>
               <tr>
-                <th>Studiepoeng</th>
-                ${courses.map((c) => `<td>${c.credits ? `${esc(c.credits)} stp` : '—'}</td>`).join('')}
+                <th>${esc(t('Studiepoeng', 'Credits'))}</th>
+                ${courses.map((c) => `<td>${c.credits ? `${esc(c.credits)} ${esc(t('stp', 'ECTS'))}` : '—'}</td>`).join('')}
               </tr>
               <tr>
-                <th>Semester</th>
-                ${courses.map((c) => `<td>${esc(c.sem || '—')}</td>`).join('')}
+                <th>${esc(t('Semester', 'Semester'))}</th>
+                ${courses.map((c) => `<td>${esc(localizeSemester(c.sem) || '—')}</td>`).join('')}
               </tr>
               <tr>
-                <th>Snittkarakter</th>
+                <th>${esc(t('Snittkarakter', 'Average Grade'))}</th>
                 ${courses.map((c, i) => {
                   const isBest = bestAvg !== null && numericAvgs[i] === bestAvg;
                   const gCls = gradeCssClass(c.grade);
                   return `<td class="${isBest ? 'eb-best-cell' : ''}">
-                    <span class="eb-mini-grade ${gCls}">${esc(c.grade)}</span>
+                    <span class="eb-mini-grade ${gCls}">${esc(localizeGrade(c.grade))}</span>
                     ${c.avg != null ? ` <strong>${Number(c.avg).toFixed(2)}</strong>` : ''}
-                    ${isBest ? ' <span class="eb-best-tag">Høyest</span>' : ''}
+                    ${isBest ? ` <span class="eb-best-tag">${esc(t('Høyest', 'Highest'))}</span>` : ''}
                   </td>`;
                 }).join('')}
               </tr>
               <tr>
-                <th>Strykprosent</th>
+                <th>${esc(t('Strykprosent', 'Fail Rate'))}</th>
                 ${courses.map((c, i) => {
                   const v = failVals[i];
                   const isBest = lowestFail !== null && v === lowestFail;
                   const isWorst = highestFail !== null && v === highestFail;
                   return `<td class="${isBest ? 'eb-best-cell' : isWorst ? 'eb-worst-cell' : ''}">
                     <strong>${v.toFixed(1)}%</strong>
-                    ${isBest ? ' <span class="eb-best-tag">Lavest</span>' : ''}
-                    ${isWorst ? ' <span class="eb-worst-tag">Høyest</span>' : ''}
+                    ${isBest ? ` <span class="eb-best-tag">${esc(t('Lavest', 'Lowest'))}</span>` : ''}
+                    ${isWorst ? ` <span class="eb-worst-tag">${esc(t('Høyest', 'Highest'))}</span>` : ''}
                   </td>`;
                 }).join('')}
               </tr>
               <tr>
-                <th>A + B / Bestått</th>
+                <th>${esc(t('A + B / Bestått', 'A + B / Pass'))}</th>
                 ${courses.map((c, i) => {
                   const v = abVals[i];
                   const isBest = bestAb !== null && v === bestAb;
                   return `<td class="${isBest ? 'eb-best-cell' : ''}">
                     <strong>${v.toFixed(1)}%</strong>
-                    <span class="muted" style="font-size:11px">${distStats[i].isAf ? ' A+B' : ' bestått'}</span>
+                    <span class="muted" style="font-size:11px">${distStats[i].isAf ? ' A+B' : ` ${esc(t('bestått', 'pass'))}`}</span>
                   </td>`;
                 }).join('')}
               </tr>
               <tr>
-                <th>Kandidater (DBH)</th>
+                <th>${esc(t('Kandidater (DBH)', 'Candidates (DBH)'))}</th>
                 ${courses.map((c) => `<td>${fmtInt(c.total)}</td>`).join('')}
               </tr>
               <tr>
-                <th>Studentvurdering</th>
+                <th>${esc(t('Studentvurdering', 'Student Rating'))}</th>
                 ${courses.map((c) => {
                   const lv = liveSummary[`${c.inst}:${normCode(c.code)}`];
                   if (lv && (lv.difficulty != null || lv.workload != null || lv.relevance != null)) {
                     const p = [];
-                    if (lv.difficulty != null) p.push(`Nivå ${Number(lv.difficulty).toFixed(1)}`);
-                    if (lv.workload != null) p.push(`Arb. ${Number(lv.workload).toFixed(1)}`);
-                    if (!p.length && lv.relevance != null) p.push(`Rel. ${Number(lv.relevance).toFixed(1)}`);
+                    if (lv.difficulty != null) p.push(`${t('Nivå', 'Diff.')} ${Number(lv.difficulty).toFixed(1)}`);
+                    if (lv.workload != null) p.push(`${t('Arb.', 'Work.')} ${Number(lv.workload).toFixed(1)}`);
+                    if (!p.length && lv.relevance != null) p.push(`${t('Rel.', 'Rel.')} ${Number(lv.relevance).toFixed(1)}`);
                     return `<td>${esc(p.join(' · '))}</td>`;
                   }
                   return '<td class="muted">—</td>';
                 }).join('')}
               </tr>
               <tr>
-                <th>Øving / Handling</th>
+                <th>${esc(t('Øving / Handling', 'Practice / Action'))}</th>
                 ${courses.map((c) => {
                   const safeAppUrl = isSafeRelativeOrHttps(c.practice?.appUrl) ? c.practice.appUrl.trim() : './?view=course';
                   return `<td>${
                     c.practice
-                      ? `<a class="primary-btn eb-btn-sm" href="${esc(safeAppUrl)}" rel="nofollow">Øv gratis (${fmtInt(c.practice.questions)}) →</a>`
-                      : `<a class="ghost-btn eb-btn-sm" href="./?view=course" rel="nofollow">Synk Canvas →</a>`
+                      ? `<a class="primary-btn eb-btn-sm" href="${esc(safeAppUrl)}" rel="nofollow">${esc(t(`Øv gratis (${fmtInt(c.practice.questions)}) →`, `Practice free (${fmtInt(c.practice.questions)}) →`))}</a>`
+                      : `<a class="ghost-btn eb-btn-sm" href="./?view=course" rel="nofollow">${esc(t('Synk Canvas →', 'Sync Canvas →'))}</a>`
                   }</td>`;
                 }).join('')}
               </tr>
@@ -4648,15 +4796,15 @@
 
         <section class="eb-section-box">
           <h3 class="eb-section-title">
-            <span>Karakterfordeling side-om-side (%)</span>
-            <span class="muted" style="font-weight:500;font-size:11.5px">Hold over karaktergruppe</span>
+            <span>${esc(t('Karakterfordeling side-om-side (%)', 'Grade Distribution Side-by-Side (%)'))}</span>
+            <span class="muted" style="font-weight:500;font-size:11.5px">${esc(t('Hold over karaktergruppe', 'Hover a grade group'))}</span>
           </h3>
           <div id="eb-cmp-dist-slot">${buildCompareGroupedDistSvg(courses)}</div>
         </section>
 
         <section class="eb-section-box">
           <h3 class="eb-section-title">
-            <span>5-års utvikling på felles akse</span>
+            <span>${esc(t('5-års utvikling på felles akse', '5-Year Trend on Shared Axis'))}</span>
             <span class="muted" style="font-weight:500;font-size:11.5px">HK-dir DBH (2021–2025)</span>
           </h3>
           <div id="eb-cmp-trend-slot">${buildCompareTrendOverlaySvg(courses)}</div>
@@ -4672,8 +4820,8 @@
       const btn = ev.currentTarget;
       const url = `${window.location.origin}${buildCurrentShareUrl({ course: '', compare: compareIds })}`;
       if (await copyText(url)) {
-        btn.textContent = 'Kopiert ✓';
-        setTimeout(() => { btn.textContent = 'Kopier lenke'; }, 1800);
+        btn.textContent = t('Kopiert ✓', 'Copied ✓');
+        setTimeout(() => { btn.textContent = t('Kopier lenke', 'Copy link'); }, 1800);
       }
     });
     dlg.querySelectorAll('[data-cmp-open]').forEach((btn) => {
@@ -4701,9 +4849,9 @@
       return `<button type="button" class="eb-pill${active ? ' active' : ''}" data-eb-uni="${esc(inst.code)}" aria-pressed="${active ? 'true' : 'false'}">${esc(inst.short)} <span class="eb-pill-cnt">${fmtInt(inst.count)}</span></button>`;
     }).join('');
     pillsEl.innerHTML = `
-      <button type="button" class="eb-pill${selectedUni === 'all' ? ' active' : ''}" data-eb-uni="all" aria-pressed="${selectedUni === 'all' ? 'true' : 'false'}">Alle <span class="eb-pill-cnt">${fmtInt(total)}</span></button>
+      <button type="button" class="eb-pill${selectedUni === 'all' ? ' active' : ''}" data-eb-uni="all" aria-pressed="${selectedUni === 'all' ? 'true' : 'false'}">${esc(t('Alle', 'All'))} <span class="eb-pill-cnt">${fmtInt(total)}</span></button>
       ${uniBtns}
-      <button type="button" class="eb-pill eb-pill-practice${practiceOnly ? ' active' : ''}" id="eb-practice-only" aria-pressed="${practiceOnly ? 'true' : 'false'}">${ebIcon('star', 13)} Med Study-OS øving</button>
+      <button type="button" class="eb-pill eb-pill-practice${practiceOnly ? ' active' : ''}" id="eb-practice-only" aria-pressed="${practiceOnly ? 'true' : 'false'}">${ebIcon('star', 13)} ${esc(t('Med Study-OS øving', 'With Study-OS practice'))}</button>
     `;
 
     pillsEl.querySelectorAll('[data-eb-uni]').forEach((btn) => {
@@ -4741,7 +4889,8 @@
       const cnt = m.id === 'all' ? uniTotal : (counts.get(m.id) || 0);
       const active = selectedMajor === m.id;
       const isEmpty = m.id !== 'all' && cnt === 0 && !active;
-      return `<button type="button" class="eb-pill eb-major-pill${active ? ' active' : ''}${isEmpty ? ' is-zero' : ''}" data-eb-major="${esc(m.id)}" aria-pressed="${active ? 'true' : 'false'}">${esc(m.label)} <span class="eb-pill-cnt">${fmtInt(cnt)}</span></button>`;
+      const lbl = isEn() ? m.labelEn : m.label;
+      return `<button type="button" class="eb-pill eb-major-pill${active ? ' active' : ''}${isEmpty ? ' is-zero' : ''}" data-eb-major="${esc(m.id)}" aria-pressed="${active ? 'true' : 'false'}">${esc(lbl)} <span class="eb-pill-cnt">${fmtInt(cnt)}</span></button>`;
     }).join('');
 
     pillsEl.querySelectorAll('[data-eb-major]').forEach((btn) => {
@@ -4774,6 +4923,84 @@
     } catch {}
   }
 
+  function syncStaticControlLabels() {
+    const searchEl = document.getElementById('eb-search');
+    if (searchEl) {
+      searchEl.placeholder = t(
+        'Søk emnekode, emnenavn eller bok (trykk / for å søke)…',
+        'Search course code, course name, or book (press / to search)…'
+      );
+      searchEl.setAttribute('aria-label', t('Søk etter emnekode, emnenavn eller bok', 'Search by course code, course name, or book'));
+    }
+
+    const formatLabels = {
+      all: t('Alle eksamensformer', 'All exam formats'),
+      home: t('Hjemmeeksamen', 'Home Exam'),
+      school: t('Skoleeksamen', 'School Exam'),
+      portfolio: t('Mappe / Oppgave', 'Portfolio / Assignment'),
+      oral: t('Muntlig', 'Oral'),
+      mixed: t('Delt vurdering', 'Split Assessment'),
+    };
+    const formatEl = document.getElementById('eb-format');
+    if (formatEl) {
+      for (const opt of formatEl.options) {
+        if (Object.hasOwn(formatLabels, opt.value)) opt.textContent = formatLabels[opt.value];
+      }
+    }
+
+    const scaleLabels = {
+      all: t('Alle skalaer', 'All scales'),
+      'A-F': 'A–F',
+      'B/IB': t('Bestått / IB', 'Pass / Fail'),
+    };
+    const scaleEl = document.getElementById('eb-scale');
+    if (scaleEl) {
+      for (const opt of scaleEl.options) {
+        if (Object.hasOwn(scaleLabels, opt.value)) opt.textContent = scaleLabels[opt.value];
+      }
+    }
+
+    const sortLabels = {
+      popular: t('Mest populære', 'Most popular'),
+      practice_first: t('Study-OS øving først', 'Study-OS practice first'),
+      fail_desc: t('Høyest strykprosent', 'Highest fail rate'),
+      hardest: t('Lavest snitt', 'Lowest avg grade'),
+      easiest: t('Høyest snitt', 'Highest avg grade'),
+      most_rated: t('Flest studentvurderinger', 'Most student ratings'),
+      alpha: t('Alfabetisk A–Å', 'Alphabetical A–Z'),
+    };
+    const sortEl = document.getElementById('eb-sort');
+    if (sortEl) {
+      for (const opt of sortEl.options) {
+        if (Object.hasOwn(sortLabels, opt.value)) opt.textContent = sortLabels[opt.value];
+      }
+    }
+
+    const shareBtn = document.getElementById('eb-share-link');
+    if (shareBtn) {
+      shareBtn.textContent = t('Kopier lenke', 'Copy link');
+      shareBtn.title = t('Kopier lenke til gjeldende filter og søk', 'Copy link to current filters and search');
+    }
+
+    const activeLang = isEn() ? 'en' : 'nb';
+    document.querySelectorAll('.seo-lang-pill [data-set-lang]').forEach((btn) => {
+      const active = btn.dataset.setLang === activeLang;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  function wireLangPillFallback() {
+    document.querySelectorAll('.seo-lang-pill [data-set-lang]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.setLang === 'en' ? 'en' : 'nb';
+        if (window.StudyI18n?.getLang?.() !== next) {
+          window.StudyI18n?.setLang?.(next);
+        }
+      });
+    });
+  }
+
   async function init() {
     const searchEl = document.getElementById('eb-search');
     const clearBtn = document.getElementById('eb-search-clear');
@@ -4783,6 +5010,32 @@
     const shareBtn = document.getElementById('eb-share-link');
     const moreBtn = document.getElementById('eb-load-more');
     const listEl = document.getElementById('eb-list');
+
+    wireLangPillFallback();
+    syncStaticControlLabels();
+    window.addEventListener('studyos:langchange', () => {
+      syncStaticControlLabels();
+      if (!payload) return;
+      renderUniPills();
+      renderMajorPills();
+      renderCompareBar();
+      renderList();
+      const acEl = document.getElementById('eb-autocomplete');
+      if (acEl && !acEl.hidden && query.trim()) {
+        renderAutocomplete(query);
+      }
+      const detailDlg = document.getElementById('eb-detail-dialog');
+      if (detailDlg && detailDlg.open && activeDetailCourseId) {
+        const activeCourse = courseById.get(activeDetailCourseId);
+        if (activeCourse) {
+          openCourseDetail(activeCourse, activeDetailTab || 'stats');
+        }
+      }
+      const cmpDlg = document.getElementById('eb-compare-dialog');
+      if (cmpDlg && cmpDlg.open && compareIds.length >= 2) {
+        openCompareModal();
+      }
+    });
 
     // Parse deep-link & backward-compatible URL query params
     const sp = new URLSearchParams(window.location.search);
@@ -4878,7 +5131,7 @@
       }
     } catch {
       if (listEl) {
-        listEl.innerHTML = '<div class="panel seo-card"><p class="muted" style="margin:0">Kunne ikke laste emnedata akkurat nå. Prøv å oppdatere siden.</p></div>';
+        listEl.innerHTML = `<div class="panel seo-card"><p class="muted" style="margin:0">${esc(t('Kunne ikke laste emnedata akkurat nå. Prøv å oppdatere siden.', 'Could not load course data right now. Try refreshing the page.'))}</p></div>`;
       }
     }
 
@@ -4982,9 +5235,9 @@
       syncUrlState();
       const ok = await copyText(window.location.href);
       if (ok) {
-        shareBtn.textContent = 'Kopiert ✓';
-        showToast('Delbar lenke kopiert til utklippstavlen');
-        setTimeout(() => { shareBtn.textContent = 'Kopier lenke'; }, 1800);
+        shareBtn.textContent = t('Kopiert ✓', 'Copied ✓');
+        showToast(t('Delbar lenke kopiert til utklippstavlen', 'Shareable link copied to clipboard'));
+        setTimeout(() => { shareBtn.textContent = t('Kopier lenke', 'Copy link'); }, 1800);
       }
     });
 

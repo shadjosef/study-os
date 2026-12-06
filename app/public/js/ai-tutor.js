@@ -11,6 +11,7 @@
 window.StudyAiTutor = (() => {
   const { esc, toast, renderMarkdownWithMath } = window.StudyUI;
   const uiIco = (name, opts) => (window.StudyUI && typeof window.StudyUI.icon === 'function' ? window.StudyUI.icon(name, opts) : '');
+  const uiT = (en, nb) => (typeof window.StudyI18n?.t === 'function' ? window.StudyI18n.t(en, nb) : en);
   const BYOK_KEY = 'study-os-ai-byok-key-v1';
   const BYOK_MODEL_KEY = 'study-os-ai-byok-model-v1';
   const PRIMARY_MODEL_ID = 'gemini-4-hydrogen';
@@ -310,7 +311,15 @@ window.StudyAiTutor = (() => {
       if (p.mode !== 'waiting') return p;
     }
     if (customCourseContext) return customCourseContext;
-    return { mode: 'waiting' };
+    if (typeof window !== 'undefined') {
+    window.addEventListener('studyos:langchange', () => {
+      if (isOpen && !busy) {
+        renderPane();
+      }
+    });
+  }
+
+  return { mode: 'waiting' };
   }
 
   async function currentExerciseSnapshotAsync(includeSolution = false) {
@@ -657,8 +666,11 @@ window.StudyAiTutor = (() => {
     }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const rec = new SR();
+    const uiLang = window.StudyI18n?.getLang?.();
     const profLang = window.StudyCommunity?.getCurrentProfile?.()?.secondaryLanguage || '';
-    rec.lang = profLang === 'nb' || profLang === 'nn' ? 'nb-NO' : (navigator.language || 'en-US');
+    rec.lang = uiLang
+      ? (uiLang === 'nb' ? 'nb-NO' : 'en-US')
+      : (profLang === 'nb' || profLang === 'nn' ? 'nb-NO' : 'en-US');
     rec.interimResults = true;
     rec.continuous = true;
 
@@ -835,7 +847,15 @@ window.StudyAiTutor = (() => {
             }
           }
           if (full.trim()) {
-            return { reply: full.trim(), provider: 'byok', modelLabel: `${model.label} · Key` };
+            if (typeof window !== 'undefined') {
+    window.addEventListener('studyos:langchange', () => {
+      if (isOpen && !busy) {
+        renderPane();
+      }
+    });
+  }
+
+  return { reply: full.trim(), provider: 'byok', modelLabel: `${model.label} · Key` };
           }
           lastErr = 'Empty response from Gemini.';
           break;
@@ -1874,43 +1894,165 @@ window.StudyAiTutor = (() => {
           );
           const starterChips = hasQuestion && !isCourseCtx && isLawCtx
             ? [
-                { action: 'concept', label: 'Find relevant §', prompt: 'Identify the relevant Norwegian statutory provisions (lov og § med ledd) for this case and briefly explain which conditions (vilkår) apply without spoiling the full conclusion.' },
-                { action: 'check', label: 'Check my subsumsjon', prompt: 'Review my draft using Norwegian juridisk metode (problemstilling, lovhjemmel, vilkår/tolking, subsumsjon, konklusjon). Pinpoint where my subsumsjon or statutory citation can be sharper.' },
-                { action: 'hint', label: 'Juridisk metode outline', prompt: 'Give me a crisp juridisk metode outline (Problemstilling -> Lovhjemmel § -> Vilkår -> Subsumsjon -> Konklusjon) for this case without writing the full final essay.' },
+                {
+                  action: 'concept',
+                  label: uiT('Find relevant §', 'Finn relevant §'),
+                  prompt: uiT(
+                    'Identify the relevant Norwegian statutory provisions (lov og § med ledd) for this case and briefly explain which conditions (vilkår) apply without spoiling the full conclusion.',
+                    'Finn de relevante norske lovbestemmelsene (lov og § med ledd) for denne oppgaven og forklar kort hvilke vilkår som gjelder, uten å røpe hele konklusjonen. Svar på norsk.'
+                  ),
+                },
+                {
+                  action: 'check',
+                  label: uiT('Check my subsumsjon', 'Sjekk subsumsjonen min'),
+                  prompt: uiT(
+                    'Review my draft using Norwegian juridisk metode (problemstilling, lovhjemmel, vilkår/tolking, subsumsjon, konklusjon). Pinpoint where my subsumsjon or statutory citation can be sharper.',
+                    'Gå gjennom utkastet mitt med norsk juridisk metode (problemstilling, lovhjemmel, vilkår/tolking, subsumsjon, konklusjon). Pek konkret på hvor subsumsjonen eller hjemmelshenvisningen kan bli skarpere. Svar på norsk.'
+                  ),
+                },
+                {
+                  action: 'hint',
+                  label: uiT('Juridisk metode outline', 'Oppsett for juridisk metode'),
+                  prompt: uiT(
+                    'Give me a crisp juridisk metode outline (Problemstilling -> Lovhjemmel § -> Vilkår -> Subsumsjon -> Konklusjon) for this case without writing the full final essay.',
+                    'Gi meg et tydelig oppsett etter juridisk metode (Problemstilling -> Lovhjemmel § -> Vilkår -> Subsumsjon -> Konklusjon) for denne oppgaven uten å skrive hele besvarelsen. Svar på norsk.'
+                  ),
+                },
               ]
             : hasQuestion && !isCourseCtx
             ? [
-                { action: 'hint', label: 'Explain this step', prompt: 'Explain the exact next step for this problem clearly without spoiling the final answer.' },
+                {
+                  action: 'hint',
+                  label: uiT('Explain this step', 'Forklar dette steget'),
+                  prompt: uiT(
+                    'Explain the exact next step for this problem clearly without spoiling the final answer.',
+                    'Forklar det neste steget i denne oppgaven tydelig på norsk, uten å røpe fasitsvaret.'
+                  ),
+                },
                 isNumericOrAcct
-                  ? { action: 'check', label: 'Why is my sign wrong?', prompt: 'Check my numbers, signs (+/−), and rounding — explain why my sign or intermediate step might be off.' }
-                  : { action: 'check', label: 'Check my work', prompt: 'Check my current working and point out where I went right or wrong.' },
-                { action: 'concept', label: 'Show formula from notes', prompt: 'Show the exact formula and rule from the course notes needed for this problem.' },
+                  ? {
+                      action: 'check',
+                      label: uiT('Why is my sign wrong?', 'Hvorfor er fortegnet feil?'),
+                      prompt: uiT(
+                        'Check my numbers, signs (+/−), and rounding — explain why my sign or intermediate step might be off.',
+                        'Sjekk tallene mine, fortegnene (+/−) og avrundingen — forklar på norsk hvorfor fortegnet eller mellomregningen min kan være feil.'
+                      ),
+                    }
+                  : {
+                      action: 'check',
+                      label: uiT('Check my work', 'Sjekk arbeidet mitt'),
+                      prompt: uiT(
+                        'Check my current working and point out where I went right or wrong.',
+                        'Sjekk arbeidet mitt hittil og pek på norsk ut hva som er riktig og hvor jeg eventuelt tar feil.'
+                      ),
+                    },
+                {
+                  action: 'concept',
+                  label: uiT('Show formula from notes', 'Vis formel fra notatene'),
+                  prompt: uiT(
+                    'Show the exact formula and rule from the course notes needed for this problem.',
+                    'Vis den nøyaktige formelen og regelen fra emnenotatene som trengs for denne oppgaven. Svar på norsk.'
+                  ),
+                },
               ]
             : isCourseCtx && isLawCtx
             ? [
-                { action: 'concept', label: 'Find relevant §', prompt: 'List the core Norwegian statutes and most exam-tested §§ for this course, grouped by topic.' },
-                { action: 'hint', label: 'Juridisk metode outline', prompt: 'Give me a concise exam checklist for structuring a top-grade juridisk praktikum in this course.' },
-                { action: 'chat', label: 'Quiz me (3 Qs)', prompt: 'Give me 3 short Norwegian law / praktikum exam questions for this course, one at a time.' },
+                {
+                  action: 'concept',
+                  label: uiT('Find relevant §', 'Finn relevante §§'),
+                  prompt: uiT(
+                    'List the core Norwegian statutes and most exam-tested §§ for this course, grouped by topic.',
+                    'List opp de viktigste norske lovene og mest eksamensrelevante §§ i dette emnet, gruppert etter tema. Svar på norsk.'
+                  ),
+                },
+                {
+                  action: 'hint',
+                  label: uiT('Juridisk metode outline', 'Oppsett for juridisk metode'),
+                  prompt: uiT(
+                    'Give me a concise exam checklist for structuring a top-grade juridisk praktikum in this course.',
+                    'Gi meg en kortfattet eksamenssjekkliste på norsk for å strukturere en toppkarakter-praktikum i dette emnet.'
+                  ),
+                },
+                {
+                  action: 'chat',
+                  label: uiT('Quiz me (3 Qs)', 'Test meg (3 spm)'),
+                  prompt: uiT(
+                    'Give me 3 short Norwegian law / praktikum exam questions for this course, one at a time.',
+                    'Gi meg 3 korte jus-/praktikum-eksamensspørsmål i dette emnet på norsk, ett om gangen.'
+                  ),
+                },
               ]
             : isCourseCtx
             ? [
-                { action: 'concept', label: 'Syllabus overview', prompt: 'Give me a crisp exam-focused overview of the core topics in this course.' },
-                { action: 'chat', label: 'Quiz me (3 Qs)', prompt: 'Give me 3 active-recall exam questions for this course, one at a time.' },
-                { action: 'concept', label: 'Show formula from notes', prompt: 'List the core formulas, definitions, and common exam traps for this course.' },
+                {
+                  action: 'concept',
+                  label: uiT('Syllabus overview', 'Pensumoversikt'),
+                  prompt: uiT(
+                    'Give me a crisp exam-focused overview of the core topics in this course.',
+                    'Gi meg en kortfattet, eksamensrettet oversikt på norsk over hovedtemaene i dette emnet.'
+                  ),
+                },
+                {
+                  action: 'chat',
+                  label: uiT('Quiz me (3 Qs)', 'Test meg (3 spm)'),
+                  prompt: uiT(
+                    'Give me 3 active-recall exam questions for this course, one at a time.',
+                    'Gi meg 3 eksamensrettede spørsmål for aktiv gjenkalling i dette emnet på norsk, ett om gangen.'
+                  ),
+                },
+                {
+                  action: 'concept',
+                  label: uiT('Show formula from notes', 'Vis formler fra notatene'),
+                  prompt: uiT(
+                    'List the core formulas, definitions, and common exam traps for this course.',
+                    'List opp de viktigste formlene, definisjonene og typiske eksamensfellene i dette emnet på norsk.'
+                  ),
+                },
               ]
             : [
-                { action: 'concept', label: 'Explain this step', prompt: 'Help me understand a university concept step by step — ask me which course or topic I want to drill.' },
-                { action: 'chat', label: 'Show formula from notes', prompt: 'Give me a concise formula cheat sheet for my active courses.' },
-                { action: 'chat', label: 'Quiz me (3 Qs)', prompt: 'Quiz me with 3 quick exam-style questions, one at a time.' },
+                {
+                  action: 'concept',
+                  label: uiT('Explain this step', 'Forklar dette steget'),
+                  prompt: uiT(
+                    'Help me understand a university concept step by step — ask me which course or topic I want to drill.',
+                    'Hjelp meg å forstå et pensumtema steg for steg på norsk — spør meg hvilket emne eller tema jeg vil øve på.'
+                  ),
+                },
+                {
+                  action: 'chat',
+                  label: uiT('Show formula from notes', 'Vis formler fra notatene'),
+                  prompt: uiT(
+                    'Give me a concise formula cheat sheet for my active courses.',
+                    'Gi meg en kortfattet formeloversikt på norsk for mine aktive emner.'
+                  ),
+                },
+                {
+                  action: 'chat',
+                  label: uiT('Quiz me (3 Qs)', 'Test meg (3 spm)'),
+                  prompt: uiT(
+                    'Quiz me with 3 quick exam-style questions, one at a time.',
+                    'Test meg med 3 raske eksamensspørsmål på norsk, ett om gangen.'
+                  ),
+                },
               ];
           const ctxTag = hasQuestion ? shortContextTag(snap) : '';
+          const starterTitle = ctxTag
+            ? uiT(`Ready on ${ctxTag}`, `Klar for ${ctxTag}`)
+            : uiT('Ask Adamlite', 'Spør Adamlite');
+          const starterSub = hasQuestion && !isCourseCtx
+            ? (isLawCtx
+                ? uiT('Reads your case, draft & verified Lovdata §§', 'Leser oppgaven, utkastet ditt og verifiserte Lovdata §§')
+                : uiT('Reads your active exercise, notes & tablet snaps', 'Leser aktiv oppgave, notater og nettbrettbilder'))
+            : (isLawCtx
+                ? uiT('Lovdata §§, vilkår checks & juridisk metode', 'Lovdata §§, vilkårssjekk og juridisk metode')
+                : uiT('1-tap hints, sign checks & formulas from notes', '1-trykks hint, fortegnssjekk og formler fra notatene'));
           return `
         <div class="ai-codex-home">
           ${chatsListHtml}
           <div class="ai-starter-wrap">
             <div class="ai-starter-head">
-              <span class="ai-starter-title">${ctxTag ? `Ready on ${esc(ctxTag)}` : 'Ask Adamlite'}</span>
-              <span class="ai-starter-sub">${hasQuestion && !isCourseCtx ? (isLawCtx ? 'Reads your case, draft &amp; verified Lovdata §§' : 'Reads your active exercise, notes &amp; tablet snaps') : (isLawCtx ? 'Lovdata §§, vilkår checks &amp; juridisk metode' : '1-tap hints, sign checks &amp; formulas from notes')}</span>
+              <span class="ai-starter-title">${esc(starterTitle)}</span>
+              <span class="ai-starter-sub">${esc(starterSub)}</span>
             </div>
             <div class="ai-starter-grid">
               ${starterChips.map((chip, ci) => `
@@ -1930,18 +2072,72 @@ window.StudyAiTutor = (() => {
         snap.courseId === 'acct-2527' || snap.courseId === 'math-2588' || snap.kind === 'calculation' || snap.hasWiseflow
       )
     );
+    const quickChips = isLawBar
+      ? [
+          {
+            action: 'concept',
+            label: uiT('Find relevant §', 'Finn relevant §'),
+            prompt: uiT(
+              'Identify the relevant Norwegian statutory provisions (lov og § med ledd) for this case and briefly explain which conditions (vilkår) apply.',
+              'Finn de relevante norske lovbestemmelsene (lov og § med ledd) for denne oppgaven og forklar kort hvilke vilkår som gjelder. Svar på norsk.'
+            ),
+          },
+          {
+            action: 'check',
+            label: uiT('Check my subsumsjon', 'Sjekk subsumsjonen min'),
+            prompt: uiT(
+              'Review my draft using Norwegian juridisk metode (problemstilling, lovhjemmel, vilkår/tolking, subsumsjon, konklusjon). Pinpoint where my subsumsjon or statutory citation can be sharper.',
+              'Gå gjennom utkastet mitt med norsk juridisk metode (problemstilling, lovhjemmel, vilkår/tolking, subsumsjon, konklusjon). Pek konkret på hvor subsumsjonen eller hjemmelshenvisningen kan bli skarpere. Svar på norsk.'
+            ),
+          },
+          {
+            action: 'hint',
+            label: uiT('Juridisk metode outline', 'Oppsett for juridisk metode'),
+            prompt: uiT(
+              'Give me a crisp juridisk metode outline (Problemstilling -> Lovhjemmel § -> Vilkår -> Subsumsjon -> Konklusjon) for this case without writing the full final essay.',
+              'Gi meg et tydelig oppsett etter juridisk metode (Problemstilling -> Lovhjemmel § -> Vilkår -> Subsumsjon -> Konklusjon) for denne oppgaven uten å skrive hele besvarelsen. Svar på norsk.'
+            ),
+          },
+        ]
+      : [
+          {
+            action: 'hint',
+            label: uiT('Explain this step', 'Forklar dette steget'),
+            prompt: uiT(
+              'Explain the exact next step for this problem clearly without spoiling the final answer.',
+              'Forklar det neste steget i denne oppgaven tydelig på norsk, uten å røpe fasitsvaret.'
+            ),
+          },
+          isNumericBar
+            ? {
+                action: 'check',
+                label: uiT('Why is my sign wrong?', 'Hvorfor er fortegnet feil?'),
+                prompt: uiT(
+                  'Check my numbers, signs (+/−), and rounding — explain why my sign or step might be off.',
+                  'Sjekk tallene mine, fortegnene (+/−) og avrundingen — forklar på norsk hvorfor fortegnet eller steget mitt kan være feil.'
+                ),
+              }
+            : {
+                action: 'check',
+                label: uiT('Check my work', 'Sjekk arbeidet mitt'),
+                prompt: uiT(
+                  'Check my current working and point out where I went right or wrong.',
+                  'Sjekk arbeidet mitt hittil og pek på norsk ut hva som er riktig og hvor jeg eventuelt tar feil.'
+                ),
+              },
+          {
+            action: 'concept',
+            label: uiT('Show formula from notes', 'Vis formel fra notatene'),
+            prompt: uiT(
+              'Show the exact formula and rule from the course notes needed for this question.',
+              'Vis den nøyaktige formelen og regelen fra emnenotatene som trengs for denne oppgaven. Svar på norsk.'
+            ),
+          },
+        ];
     const composerQuickChipsHtml = (inChat && snap.mode !== 'blind' && !busy)
-      ? (isLawBar
-          ? `<div class="ai-quick-chips-bar" role="group" aria-label="Quick legal tutor prompts">
-              <button type="button" class="ai-quick-chip" data-starter-action="concept" data-starter-prompt="Identify the relevant Norwegian statutory provisions (lov og § med ledd) for this case and briefly explain which conditions (vilkår) apply."><span>Find relevant §</span></button>
-              <button type="button" class="ai-quick-chip" data-starter-action="check" data-starter-prompt="Review my draft using Norwegian juridisk metode (problemstilling, lovhjemmel, vilkår/tolking, subsumsjon, konklusjon). Pinpoint where my subsumsjon or statutory citation can be sharper."><span>Check my subsumsjon</span></button>
-              <button type="button" class="ai-quick-chip" data-starter-action="hint" data-starter-prompt="Give me a crisp juridisk metode outline (Problemstilling -> Lovhjemmel § -> Vilkår -> Subsumsjon -> Konklusjon) for this case without writing the full final essay."><span>Juridisk metode outline</span></button>
-            </div>`
-          : `<div class="ai-quick-chips-bar" role="group" aria-label="Quick tutor prompts">
-              <button type="button" class="ai-quick-chip" data-starter-action="hint" data-starter-prompt="Explain the exact next step for this problem clearly without spoiling the final answer."><span>Explain this step</span></button>
-              <button type="button" class="ai-quick-chip" data-starter-action="check" data-starter-prompt="${isNumericBar ? 'Check my numbers, signs (+/−), and rounding — explain why my sign or step might be off.' : 'Check my current working and point out where I went right or wrong.'}"><span>${isNumericBar ? 'Why is my sign wrong?' : 'Check my work'}</span></button>
-              <button type="button" class="ai-quick-chip" data-starter-action="concept" data-starter-prompt="Show the exact formula and rule from the course notes needed for this question."><span>Show formula from notes</span></button>
-            </div>`)
+      ? `<div class="ai-quick-chips-bar" role="group" aria-label="${esc(isLawBar ? uiT('Quick legal tutor prompts', 'Hurtigvalg for jusveileder') : uiT('Quick tutor prompts', 'Hurtigvalg for veileder'))}">
+          ${quickChips.map((chip) => `<button type="button" class="ai-quick-chip" data-starter-action="${esc(chip.action)}" data-starter-prompt="${esc(chip.prompt)}"><span>${esc(chip.label)}</span></button>`).join('')}
+        </div>`
       : '';
 
     const attachChipsHtml = pendingAttachments.length
@@ -2011,7 +2207,7 @@ window.StudyAiTutor = (() => {
             id="ai-tutor-input"
             rows="1"
             maxlength="2000"
-            placeholder="${snap.mode === 'blind' ? 'Disabled during blind exam' : 'Ask Adamlite…'}"
+            placeholder="${esc(snap.mode === 'blind' ? uiT('Disabled during blind exam', 'Deaktivert under blind eksamen') : uiT('Ask Adamlite…', 'Spør Adamlite…'))}"
             ${busy || !canAsk || snap.mode === 'blind' ? 'disabled' : ''}
           >${esc(draft)}</textarea>
           <div class="ai-composer-bar ai-codex-bar">
@@ -2340,7 +2536,15 @@ window.StudyAiTutor = (() => {
       const s = String(raw || '');
       const fullMatch = s.match(/<draft_fill>([\s\S]*?)<\/draft_fill>/i);
       if (fullMatch) {
-        return {
+        if (typeof window !== 'undefined') {
+    window.addEventListener('studyos:langchange', () => {
+      if (isOpen && !busy) {
+        renderPane();
+      }
+    });
+  }
+
+  return {
           cleanText: s.replace(/\s*<draft_fill>[\s\S]*?<\/draft_fill>\s*/gi, '\n').trim(),
           draftFill: String(fullMatch[1] || '').trim(),
         };
@@ -2348,15 +2552,39 @@ window.StudyAiTutor = (() => {
       if (streaming) {
         const openIdx = s.search(/<draft_fill\b/i);
         if (openIdx >= 0) {
-          return { cleanText: s.slice(0, openIdx).trimEnd(), draftFill: '' };
+          if (typeof window !== 'undefined') {
+    window.addEventListener('studyos:langchange', () => {
+      if (isOpen && !busy) {
+        renderPane();
+      }
+    });
+  }
+
+  return { cleanText: s.slice(0, openIdx).trimEnd(), draftFill: '' };
         }
         // Hide trailing partial `<draft_` fragment while streaming
         const partialIdx = s.lastIndexOf('<');
         if (partialIdx >= 0 && '<draft_fill>'.startsWith(s.slice(partialIdx).toLowerCase())) {
-          return { cleanText: s.slice(0, partialIdx).trimEnd(), draftFill: '' };
+          if (typeof window !== 'undefined') {
+    window.addEventListener('studyos:langchange', () => {
+      if (isOpen && !busy) {
+        renderPane();
+      }
+    });
+  }
+
+  return { cleanText: s.slice(0, partialIdx).trimEnd(), draftFill: '' };
         }
       }
-      return { cleanText: s, draftFill: '' };
+      if (typeof window !== 'undefined') {
+    window.addEventListener('studyos:langchange', () => {
+      if (isOpen && !busy) {
+        renderPane();
+      }
+    });
+  }
+
+  return { cleanText: s, draftFill: '' };
     };
 
     // Live incremental DOM painter for streaming chunks (zero full pane rebuild!)
@@ -2638,14 +2866,26 @@ window.StudyAiTutor = (() => {
         ? paragraphs.trim()
         : String(text || '').trim();
     const refLabel = `${cleanTitle}${cleanSection ? ` § ${cleanSection}` : ''}`.trim();
-    const displayLabel = `Explain ${refLabel}${cleanHeading ? ` (${cleanHeading})` : ''}`;
-    const prompt = [
-      `Explain ${refLabel}${cleanHeading ? ` (${cleanHeading})` : ''} clearly for a Norwegian law / eiendomsmegling exam:`,
-      '1. Core statutory conditions (vilkår) and structure of the provision.',
-      '2. Key interpretation points (tolking) or exceptions.',
-      '3. Practical exam traps and how to apply it cleanly in subsumsjon.',
-      'Quote ONLY the verified official Lovdata text provided in context.',
-    ].join('\n');
+    const displayLabel = uiT(
+      `Explain ${refLabel}${cleanHeading ? ` (${cleanHeading})` : ''}`,
+      `Forklar ${refLabel}${cleanHeading ? ` (${cleanHeading})` : ''}`
+    );
+    const prompt = uiT(
+      [
+        `Explain ${refLabel}${cleanHeading ? ` (${cleanHeading})` : ''} clearly for a Norwegian law / eiendomsmegling exam:`,
+        '1. Core statutory conditions (vilkår) and structure of the provision.',
+        '2. Key interpretation points (tolking) or exceptions.',
+        '3. Practical exam traps and how to apply it cleanly in subsumsjon.',
+        'Quote ONLY the verified official Lovdata text provided in context.',
+      ].join('\n'),
+      [
+        `Forklar ${refLabel}${cleanHeading ? ` (${cleanHeading})` : ''} tydelig på norsk til eksamen i jus / eiendomsmegling:`,
+        '1. Sentrale vilkår og oppbyggingen av bestemmelsen.',
+        '2. Viktige tolkningspunkter eller unntak.',
+        '3. Typiske eksamensfeller og hvordan bestemmelsen brukes i subsumsjon.',
+        'Siter KUN den verifiserte offisielle Lovdata-teksten i konteksten.',
+      ].join('\n')
+    );
 
     await askAction('concept', prompt, displayLabel, {
       statute: {
@@ -2657,6 +2897,14 @@ window.StudyAiTutor = (() => {
         paragraphs: cleanParagraphs,
         officialUrl: String(officialUrl || url || '').trim(),
       },
+    });
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('studyos:langchange', () => {
+      if (isOpen && !busy) {
+        renderPane();
+      }
     });
   }
 

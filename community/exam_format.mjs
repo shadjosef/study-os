@@ -1409,6 +1409,7 @@ export async function fetchExamFormat(inst, code, opts = {}) {
       ok: false,
       degraded: false,
       error: 'Provide a valid institution code (inst) and course code (code).',
+      errorNb: 'Oppgi gyldig institusjonskode (inst) og emnekode (code).',
     };
   }
 
@@ -1482,7 +1483,8 @@ export async function fetchExamFormat(inst, code, opts = {}) {
       summary: '',
       officialUrl,
       source: instMeta.sourceLabel,
-      error: 'Offisiell eksamensinfo er midlertidig utilgjengelig — åpne emnesiden direkte.',
+      error: 'Official exam info is temporarily unavailable — open the course page directly.',
+      errorNb: 'Offisiell eksamensinfo er midlertidig utilgjengelig — åpne emnesiden direkte.',
     };
   }
 
@@ -1501,7 +1503,8 @@ export async function fetchExamFormat(inst, code, opts = {}) {
     summary: '',
     officialUrl,
     source: instMeta.sourceLabel,
-    error: 'Ingen registrert eksamensform funnet ennå — åpne emnesiden eller synk fra Canvas.',
+    error: 'No registered exam format found yet — open the course page or sync from Canvas.',
+    errorNb: 'Ingen registrert eksamensform funnet ennå — åpne emnesiden eller synk fra Canvas.',
   };
 }
 
@@ -1531,7 +1534,10 @@ export async function handlePublicExamFormat(request, env, ctx, reply, opts = {}
   const normCode = cleanExamCourseCode(code);
   if (!instMeta || !normCode) {
     return reply(
-      { error: 'Oppgi gyldig institusjonskode (inst) og emnekode (code), f.eks. ?inst=1150&code=TDT4100.' },
+      {
+        error: 'Provide a valid institution code (inst) and course code (code), e.g. ?inst=1150&code=TDT4100.',
+        errorNb: 'Oppgi gyldig institusjonskode (inst) og emnekode (code), f.eks. ?inst=1150&code=TDT4100.',
+      },
       400
     );
   }
