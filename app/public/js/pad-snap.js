@@ -1115,6 +1115,7 @@
 
   function canUseLocalWired() {
     if (typeof location === 'undefined' || typeof WebSocket !== 'function') return false;
+    if (typeof document !== 'undefined' && document.documentElement?.dataset?.studyMode === 'web') return false;
     const host = String(location.hostname || '');
     if (host !== '127.0.0.1' && host !== 'localhost') return false;
     if (/\/(?:snap\.html|s\/?)$/i.test(String(location.pathname || ''))) return false;
