@@ -2466,6 +2466,7 @@ window.StudyRunner = (() => {
                 <button type="button" class="mini-tool-btn" data-pdf-scale="+" aria-label="Zoom in" title="Zoom in">+</button>
               </span>
               <button type="button" class="mini-tool-btn" data-pdf-fit="toggle" title="Toggle auto-trim blank margins" aria-pressed="true">Trim</button>
+              <button type="button" class="mini-tool-btn" data-inline-clean-read title="Clean Read — reflow local PDF question text in light sans-serif typography" aria-pressed="false">Aa</button>
               <button type="button" class="mini-tool-btn" data-inline-crop-toggle hidden>Full page</button>
               <button type="button" class="mini-tool-btn" data-inline-invert title="Invert PDF colors (dark mode)" aria-label="Invert PDF colors">${icon('contrast', { size: 13 })}</button>
               ${entry.canvasUrl ? `<a class="mini-tool-btn" href="${esc(entry.canvasUrl)}" target="_blank" rel="noopener" style="text-decoration:none" title="Open original PDF in BI Canvas">Canvas ↗</a>` : ''}
@@ -2477,6 +2478,7 @@ window.StudyRunner = (() => {
           <div class="pdf-zoom-scroll pdf-figure-scroll" tabindex="0" aria-label="PDF preview — click for fullscreen or pinch to zoom" title="Click for fullscreen · Pinch trackpad to zoom">
             <div class="pdf-zoom-page"><canvas aria-hidden="true"></canvas><div class="textLayer"></div></div>
           </div>
+          <div class="pdf-clean-read-view" data-inline-clean-view hidden></div>
         </figure>`;
       })
       .join('');

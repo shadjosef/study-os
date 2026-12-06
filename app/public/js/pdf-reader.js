@@ -17,6 +17,130 @@ window.StudyPdf = (() => {
   const geometry = new WeakMap();
   const pageText = new Map();
   const PDF_ZOOM_PREF_KEY = 'study-os-pdf-zoom-v1';
+  const PDF_CLEAN_READ_KEY = 'study-os-pdf-clean-read-v1';
+
+  function readCleanReadPref() {
+    try { return localStorage.getItem(PDF_CLEAN_READ_KEY) === '1'; } catch { return false; }
+  }
+
+  function saveCleanReadPref(on) {
+    try { localStorage.setItem(PDF_CLEAN_READ_KEY, on ? '1' : '0'); } catch {}
+  }
+
+  function escHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function highlightQuantGivens(safeText) {
+    // Subtle emphasis on concrete numbers/currency/percentages/units so working memory scans effortlessly
+    return safeText.replace(
+      /\b((?:NOK|USD|EUR|kr)\s?\d[\d\s,.]*|\d[\d,.]*\s?(?:%|hours?|weeks?|months?|years?|days?|units?|books?|people|million|billion|kr|NOK|USD))\b/gi,
+      '<span class="pdf-cr-num">$1</span>'
+    );
+  }
+
+  function extractRangeLines(content, viewport, range) {
+    const items = itemsInRange(content, viewport, range);
+    if (!items.length) return [];
+    const positioned = items
+      .filter((it) => typeof it.str === 'string' && it.str.trim())
+      .map((it) => {
+        const [x, y] = viewport.convertToViewportPoint(it.transform[4], it.transform[5]);
+        return { x, y, text: it.str.trim() };
+      })
+      .sort((a, b) => a.y - b.y || a.x - b.x);
+    const rows = [];
+    for (const p of positioned) {
+      const last = rows[rows.length - 1];
+      if (last && Math.abs(p.y - last.y) <= 3.2) {
+        last.parts.push(p);
+      } else {
+        rows.push({ y: p.y, parts: [p] });
+      }
+    }
+    return rows.map((r) => ({
+      y: r.y,
+      text: r.parts.sort((a, b) => a.x - b.x).map((p) => p.text).join(' ').replace(/\s+/g, ' ').trim(),
+    })).filter((r) => r.text);
+  }
+
+  function hasFigureCue(text) {
+    return /\b(figure\s+below|figure\s+above|diagram|graph\s+below|lorenz\s+curve|shown\s+in\s+the\s+figure|illustrated\s+below|table\s+below)\b/i.test(String(text || ''));
+  }
+
+  function formatCleanReadHtml(rows) {
+    if (!rows.length) return '';
+    // Rejoin wrapped lines into paragraphs & option items (a), b), c), d), e))
+    const blocks = [];
+    let cur = null;
+    const optRe = /^([a-f])\)\s+(.*)$/i;
+    const headRe = /^(Question|Oppgave|Problem|Exercise|Task|Spørsmål|Part|Del)\s+\d+[:.]?\s*(.*)$/i;
+    for (let i = 0; i < rows.length; i++) {
+      const line = rows[i].text;
+      const gap = i > 0 ? (rows[i].y - rows[i - 1].y) : 0;
+      const hm = headRe.exec(line);
+      const om = optRe.exec(line);
+      if (hm) {
+        if (cur) blocks.push(cur);
+        blocks.push({ kind: 'heading', text: hm[0].split(/[:.]\s+/)[0] });
+        const rest = hm[2]?.trim();
+        cur = rest ? { kind: 'p', text: rest } : null;
+      } else if (om) {
+        if (cur) blocks.push(cur);
+        cur = { kind: 'opt', letter: om[1].toUpperCase(), text: om[2].trim() };
+      } else if (cur && gap <= 20) {
+        cur.text = cur.text.endsWith('-') ? `${cur.text.slice(0, -1)}${line}` : `${cur.text} ${line}`;
+      } else {
+        if (cur) blocks.push(cur);
+        cur = { kind: 'p', text: line };
+      }
+    }
+    if (cur) blocks.push(cur);
+
+    // Split long narrative paragraphs before the core action prompt ("Calculate...", "Explain...", "Which statement...")
+    const refined = [];
+    const taskCueRe = /\s+((?:Calculate|Explain|Discuss|Which\s+(?:of\s+the\s+following|statement)|What\s+is|How\s+(?:does|do|can|would)|Show\s+how|Based\s+on\s+what)\b[\s\S]+)$/;
+    for (const b of blocks) {
+      if (b.kind === 'p' && b.text.length > 180) {
+        const m = taskCueRe.exec(b.text);
+        if (m && m.index > 55) {
+          refined.push({ kind: 'p', text: b.text.slice(0, m.index).trim() });
+          refined.push({ kind: 'ask', text: m[1].trim() });
+          continue;
+        }
+      }
+      refined.push(b);
+    }
+
+    const parts = [];
+    let inOpts = false;
+    for (const b of refined) {
+      if (b.kind === 'opt' && !inOpts) {
+        parts.push('<ul class="pdf-cr-opts">');
+        inOpts = true;
+      } else if (b.kind !== 'opt' && inOpts) {
+        parts.push('</ul>');
+        inOpts = false;
+      }
+      if (b.kind === 'heading') {
+        parts.push(`<div class="pdf-cr-eyebrow">${escHtml(b.text)}</div>`);
+      } else if (b.kind === 'ask') {
+        parts.push(`<p class="pdf-cr-ask">${highlightQuantGivens(escHtml(b.text))}</p>`);
+      } else if (b.kind === 'opt') {
+        parts.push(`<li class="pdf-cr-opt"><span class="pdf-cr-letter">${escHtml(b.letter)}</span><span>${highlightQuantGivens(escHtml(b.text))}</span></li>`);
+      } else {
+        parts.push(`<p class="pdf-cr-p">${highlightQuantGivens(escHtml(b.text))}</p>`);
+      }
+    }
+    if (inOpts) parts.push('</ul>');
+    const tr = (en, nb) => (window.StudyI18n?.t ? window.StudyI18n.t(en, nb) : en);
+    parts.push(`<div class="pdf-cr-foot"><span>${escHtml(tr('Local Clean Read · formatted in your browser from your PDF', 'Ren lesemodus · formatert lokalt fra din PDF'))}</span><button type="button" class="mini-tool-btn" data-cr-show-scan>${escHtml(tr('View PDF scan', 'Vis PDF-skann'))}</button></div>`);
+    return parts.join('');
+  }
 
   function readPreferredZoom() {
     try {
@@ -828,6 +952,8 @@ window.StudyPdf = (() => {
       const cropBtn = figure.querySelector('[data-inline-crop-toggle]');
       const fullBtn = figure.querySelector('[data-open-inline-pdf]');
       const invertBtn = figure.querySelector('[data-inline-invert]');
+      const cleanBtn = figure.querySelector('[data-inline-clean-read]');
+      const cleanView = figure.querySelector('[data-inline-clean-view]');
       if (!canvas || !scroll || !paper) return null;
 
       const dKey = docKeyFor(item.source);
@@ -838,6 +964,8 @@ window.StudyPdf = (() => {
         page: Math.max(1, Number(item.page) || 1),
         showFullPage: false,
         invert: false,
+        cleanRead: readCleanReadPref(),
+        cleanReadAuto: true,
       });
       if (state.invert) scroll.classList.add('pdf-ink-inverted');
       if (invertBtn) {
@@ -891,7 +1019,7 @@ window.StudyPdf = (() => {
 
       return {
         item, figure, notice, canvas, scroll, paper, text,
-        pagerWrap, prevBtn, nextBtn, pageLbl, cropBtn, fullBtn,
+        pagerWrap, prevBtn, nextBtn, pageLbl, cropBtn, fullBtn, cleanBtn, cleanView,
         dKey, state, handle, fastHit,
       };
     }).filter(Boolean);
@@ -910,10 +1038,69 @@ window.StudyPdf = (() => {
       prepared.map(async (ctx) => {
         const {
           item, figure, notice, canvas, scroll, paper, text,
-          pagerWrap, prevBtn, nextBtn, pageLbl, cropBtn, fullBtn,
+          pagerWrap, prevBtn, nextBtn, pageLbl, cropBtn, fullBtn, cleanBtn, cleanView,
           dKey, state, handle,
         } = ctx;
         let renderSeq = 0;
+        let lastCleanSource = null;
+
+        function applyCleanReadUi() {
+          if (!cleanBtn || !cleanView) return;
+          const active = Boolean(state.cleanRead && cleanView.dataset.ready === '1');
+          cleanBtn.classList.toggle('active', active);
+          cleanBtn.setAttribute('aria-pressed', String(active));
+          cleanView.hidden = !active;
+          scroll.hidden = active;
+        }
+
+        async function hydrateCleanRead(page, activeRange, existingContent) {
+          if (!cleanBtn || !cleanView) return;
+          try {
+            const content = existingContent || await page.getTextContent().catch(() => null);
+            if (!content?.items?.length) {
+              cleanView.dataset.ready = '0';
+              applyCleanReadUi();
+              return;
+            }
+            const vp1 = page.getViewport({ scale: 1 });
+            const rows = extractRangeLines(content, vp1, activeRange);
+            const fullText = rows.map((r) => r.text).join(' ');
+            if (rows.length < 1 || fullText.length < 25) {
+              cleanView.dataset.ready = '0';
+              applyCleanReadUi();
+              return;
+            }
+            // If question explicitly references a figure/diagram and user didn't force Clean Read on this item, stay on Scan!
+            if (state.cleanReadAuto && hasFigureCue(fullText)) {
+              state.cleanRead = false;
+            }
+            cleanView.innerHTML = formatCleanReadHtml(rows);
+            cleanView.dataset.ready = '1';
+            cleanView.querySelector('[data-cr-show-scan]')?.addEventListener('click', () => {
+              state.cleanRead = false;
+              state.cleanReadAuto = false;
+              saveCleanReadPref(false);
+              applyCleanReadUi();
+            });
+            applyCleanReadUi();
+          } catch {
+            cleanView.dataset.ready = '0';
+            applyCleanReadUi();
+          }
+        }
+
+        if (cleanBtn && cleanView) {
+          cleanBtn.onclick = () => {
+            state.cleanRead = !state.cleanRead;
+            state.cleanReadAuto = false;
+            saveCleanReadPref(state.cleanRead);
+            if (state.cleanRead && cleanView.dataset.ready !== '1' && lastCleanSource) {
+              hydrateCleanRead(lastCleanSource.page, lastCleanSource.range, lastCleanSource.content);
+            } else {
+              applyCleanReadUi();
+            }
+          };
+        }
 
         async function drawInlinePage(targetPage, forceFullPage = false) {
           const seq = ++renderSeq;
@@ -1024,9 +1211,12 @@ window.StudyPdf = (() => {
             handle.release = zoom.release;
 
             // Mount selectable text layer asynchronously AFTER the page is already visible!
+            lastCleanSource = { page, range: activeRange, content: cacheEntry.textContent };
             mountTextLayerAsync(pdf, page, cacheEntry.textContent, viewport, activeRange, text, handle, isValid)
               ?.then((resolved) => {
                 if (resolved && !cacheEntry.textContent) cacheEntry.textContent = resolved;
+                lastCleanSource = { page, range: activeRange, content: cacheEntry.textContent };
+                hydrateCleanRead(page, activeRange, cacheEntry.textContent);
               })
               .catch(() => {});
 

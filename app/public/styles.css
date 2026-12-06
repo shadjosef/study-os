@@ -24381,3 +24381,86 @@ html[data-theme="dark"] .runner-context-card {
   color: var(--muted);
   border: 1px solid var(--line);
 }
+
+/* Local PDF Clean Read (Aa) — cognitive-load-optimized sans-serif reflow */
+.pdf-clean-read-view {
+  padding: 20px 24px 16px;
+  max-width: 62ch;
+  margin: 0 auto;
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif);
+  font-size: 15.5px;
+  line-height: 1.68;
+  color: var(--ink);
+  letter-spacing: -0.005em;
+}
+.pdf-cr-eyebrow {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+.pdf-cr-p {
+  margin: 0 0 12px;
+  color: var(--ink);
+}
+.pdf-cr-ask {
+  margin: 12px 0 14px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft, rgba(40, 101, 77, 0.08));
+  border-radius: 0 10px 10px 0;
+  font-weight: 500;
+  color: var(--ink);
+}
+.pdf-cr-num {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  background: var(--panel-alt, rgba(127, 127, 127, 0.1));
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+.pdf-cr-opts {
+  list-style: none;
+  margin: 10px 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pdf-cr-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.pdf-cr-letter {
+  flex: 0 0 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--panel-alt);
+  color: var(--muted);
+  margin-top: 1px;
+}
+.pdf-cr-foot {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}

@@ -409,6 +409,11 @@
    * @property {string} [contextMarkdown]
    * @property {string} [promptMarkdown]
    * @property {string[]} [options]
+   * @property {string} [svgDiagram]
+   * @property {Array<unknown>} [promptAssets]
+   * @property {Array<unknown>} [contextAssets]
+   * @property {number | null} [solutionWordCount]
+   * @property {string} [solutionMarkdown]
    * @property {{ learning?: { target?: number }, exam?: { target?: number } }} [pacing]
    */
 
