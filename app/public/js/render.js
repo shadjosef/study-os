@@ -539,17 +539,21 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     return `<figure class="mf-figure" data-mf-dir="${esc(dir)}" aria-label="${esc(dirLabel)} diagram">${bodyHtml}</figure>`;
   }
 
-  function renderMarkdownWithMath(rawMd) {
+  function renderMarkdownWithMath(rawMd, opts = null) {
     const text = String(rawMd || '').trim();
     if (!text) return '';
+    const skipCache = Boolean(opts && opts.skipCache);
     const cacheKey = `${window.StudyApp?.isStaticMode?.() ? 'w' : 'l'}:${window.StudyLovdata ? '1' : '0'}:${text}`;
-    const cached = mdRenderCache.get(cacheKey);
-    if (cached !== undefined) {
-      mdRenderCache.delete(cacheKey);
-      mdRenderCache.set(cacheKey, cached);
-      return cached;
+    if (!skipCache) {
+      const cached = mdRenderCache.get(cacheKey);
+      if (cached !== undefined) {
+        mdRenderCache.delete(cacheKey);
+        mdRenderCache.set(cacheKey, cached);
+        return cached;
+      }
     }
     const cacheReturn = (val) => {
+      if (skipCache) return val;
       if (mdRenderCache.size >= MD_CACHE_MAX) {
         const oldest = mdRenderCache.keys().next().value;
         if (oldest !== undefined) mdRenderCache.delete(oldest);
@@ -5925,6 +5929,15 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
   function renderInlineMath(text) {
     const raw = String(text ?? '');
     if (!raw || (!raw.includes('$') && !raw.includes('\\('))) return esc(raw);
+    const cache = renderInlineMath._cache || (renderInlineMath._cache = new Map());
+    const katexReady = window.katex ? '1' : '0';
+    const key = `${katexReady}:${raw}`;
+    const hit = cache.get(key);
+    if (hit !== undefined) {
+      cache.delete(key);
+      cache.set(key, hit);
+      return hit;
+    }
     const re = /\$(?!\s)([^$\n]+?)(?<!\s)\$|\\\(([^\n]+?)\\\)/g;
     let out = '';
     let last = 0;
@@ -5948,6 +5961,11 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       last = m.index + m[0].length;
     }
     out += esc(raw.slice(last));
+    if (cache.size >= 600) {
+      const oldest = cache.keys().next().value;
+      if (oldest !== undefined) cache.delete(oldest);
+    }
+    cache.set(key, out);
     return out;
   }
 

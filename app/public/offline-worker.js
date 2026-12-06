@@ -107,9 +107,21 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
     try {
-      await cache.addAll(
-        [...precacheUrls].map((url) => new Request(url, { cache: 'reload' }))
-      );
+      const urls = [...precacheUrls];
+      // Bounded concurrency (8 at a time) avoids saturating mobile/tablet radios during SW updates
+      for (let i = 0; i < urls.length; i += 8) {
+        const batch = urls.slice(i, i + 8);
+        await Promise.all(
+          batch.map(async (url) => {
+            const resp = await fetch(new Request(url, { cache: 'reload' }));
+            if (isCacheableResponse(resp)) {
+              await cache.put(url, resp);
+            } else if (!resp.ok) {
+              throw new Error(`Precache HTTP ${resp.status}: ${url}`);
+            }
+          })
+        );
+      }
     } catch (error) {
       await caches.delete(cacheName);
       throw error;

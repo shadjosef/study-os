@@ -25076,6 +25076,24 @@ html[data-theme="dark"] .mc-hm-cell.lv-0 {
   outline-offset: 2px !important;
 }
 
+/* Below-the-fold CSS Containment & Content Visibility (Modern Web Guidance) */
+.exp-task-row,
+.exam-paper-card,
+.ref-chapter-block {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+.ref-chapter-block {
+  contain-intrinsic-size: auto 320px;
+}
+@supports not (content-visibility: auto) {
+  .exp-task-row,
+  .exam-paper-card,
+  .ref-chapter-block {
+    contain: layout style paint;
+  }
+}
+
 /* ==========================================================================
    Fix #2 (b9e8e5fe): Exam Cards Failed/AI Pills, Retry/Retake & WISEflow Sync
    ========================================================================== */

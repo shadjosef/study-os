@@ -1305,9 +1305,22 @@ window.StudyI18n = (() => {
 
   function applyDom(root = document.body) {
     if (!root) return;
+    if (root.nodeType === 1 && shouldSkipElement(root)) return;
     const targetLang = effectiveLang;
     if (root.nodeType === 1) processElementAttrs(root, targetLang);
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    // Use FILTER_REJECT to prune entire .katex, .markdown-body, <code>, <pre>, <svg> subtrees in O(1)
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (node.nodeType === 1) {
+          if (SKIP_TAGS.has(node.tagName)) return NodeFilter.FILTER_REJECT;
+          try {
+            if (node.matches && node.matches(SKIP_SELECTOR)) return NodeFilter.FILTER_REJECT;
+          } catch {}
+          return NodeFilter.FILTER_ACCEPT;
+        }
+        return node.nodeType === 3 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      },
+    });
     let n = walker.nextNode();
     while (n) {
       if (n.nodeType === 1) {
@@ -1329,10 +1342,21 @@ window.StudyI18n = (() => {
       pendingRoots.clear();
       return;
     }
-    const roots = [...pendingRoots];
+    const rawRoots = [...pendingRoots].filter((r) => r && r.isConnected);
     pendingRoots.clear();
-    for (const r of roots) {
-      if (r && r.isConnected) applyDom(r);
+    if (!rawRoots.length) return;
+    // Deduplicate descendant roots already covered by an ancestor in the same batch
+    const rootSet = new Set(rawRoots);
+    const deduped = rawRoots.filter((r) => {
+      let p = r.parentElement;
+      while (p) {
+        if (rootSet.has(p)) return false;
+        p = p.parentElement;
+      }
+      return true;
+    });
+    for (const r of deduped) {
+      applyDom(r);
     }
   }
 

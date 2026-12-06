@@ -2159,10 +2159,13 @@ window.StudyRunner = (() => {
     if (!isBlindUnfinished && (forceCheck || isInstantMcqEnabled())) {
       pauseCurrentTimer();
       st.revealed = true;
-      renderRunner();
       const correct = st.choice === q.answerIndex ? 1.0 : 0.0;
+      const qidAtSubmit = q.id;
+      renderRunner();
       Promise.resolve(submitVerifiedAttempt(q, st, correct)).then(() => {
-        renderRunner();
+        if (activeRun && activeRun.questionIds?.[activeRun.index] === qidAtSubmit) {
+          renderRunner();
+        }
         window.StudyPadSnap?.syncActiveQuestion?.();
       });
       return;

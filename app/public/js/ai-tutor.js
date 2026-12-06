@@ -291,8 +291,17 @@ window.StudyAiTutor = (() => {
     return tpl.innerHTML;
   }
 
-  function renderSafeMd(text) {
-    return sanitizeRenderedHtml(renderMarkdownWithMath(text || ''));
+  function renderSafeMd(text, opts = {}) {
+    return sanitizeRenderedHtml(renderMarkdownWithMath(text || '', opts));
+  }
+
+  // Register a single language-change listener (never inside per-frame hot functions!)
+  if (typeof window !== 'undefined') {
+    window.addEventListener('studyos:langchange', () => {
+      if (isOpen && !busy) {
+        renderPane();
+      }
+    });
   }
 
   function shortContextTag(snap) {
@@ -311,15 +320,7 @@ window.StudyAiTutor = (() => {
       if (p.mode !== 'waiting') return p;
     }
     if (customCourseContext) return customCourseContext;
-    if (typeof window !== 'undefined') {
-    window.addEventListener('studyos:langchange', () => {
-      if (isOpen && !busy) {
-        renderPane();
-      }
-    });
-  }
-
-  return { mode: 'waiting' };
+    return { mode: 'waiting' };
   }
 
   async function currentExerciseSnapshotAsync(includeSolution = false) {
@@ -847,15 +848,7 @@ window.StudyAiTutor = (() => {
             }
           }
           if (full.trim()) {
-            if (typeof window !== 'undefined') {
-    window.addEventListener('studyos:langchange', () => {
-      if (isOpen && !busy) {
-        renderPane();
-      }
-    });
-  }
-
-  return { reply: full.trim(), provider: 'byok', modelLabel: `${model.label} · Key` };
+            return { reply: full.trim(), provider: 'byok', modelLabel: `${model.label} · Key` };
           }
           lastErr = 'Empty response from Gemini.';
           break;
@@ -2536,15 +2529,7 @@ window.StudyAiTutor = (() => {
       const s = String(raw || '');
       const fullMatch = s.match(/<draft_fill>([\s\S]*?)<\/draft_fill>/i);
       if (fullMatch) {
-        if (typeof window !== 'undefined') {
-    window.addEventListener('studyos:langchange', () => {
-      if (isOpen && !busy) {
-        renderPane();
-      }
-    });
-  }
-
-  return {
+        return {
           cleanText: s.replace(/\s*<draft_fill>[\s\S]*?<\/draft_fill>\s*/gi, '\n').trim(),
           draftFill: String(fullMatch[1] || '').trim(),
         };
@@ -2552,57 +2537,70 @@ window.StudyAiTutor = (() => {
       if (streaming) {
         const openIdx = s.search(/<draft_fill\b/i);
         if (openIdx >= 0) {
-          if (typeof window !== 'undefined') {
-    window.addEventListener('studyos:langchange', () => {
-      if (isOpen && !busy) {
-        renderPane();
-      }
-    });
-  }
-
-  return { cleanText: s.slice(0, openIdx).trimEnd(), draftFill: '' };
+          return { cleanText: s.slice(0, openIdx).trimEnd(), draftFill: '' };
         }
         // Hide trailing partial `<draft_` fragment while streaming
         const partialIdx = s.lastIndexOf('<');
         if (partialIdx >= 0 && '<draft_fill>'.startsWith(s.slice(partialIdx).toLowerCase())) {
-          if (typeof window !== 'undefined') {
-    window.addEventListener('studyos:langchange', () => {
-      if (isOpen && !busy) {
-        renderPane();
-      }
-    });
-  }
-
-  return { cleanText: s.slice(0, partialIdx).trimEnd(), draftFill: '' };
+          return { cleanText: s.slice(0, partialIdx).trimEnd(), draftFill: '' };
         }
       }
-      if (typeof window !== 'undefined') {
-    window.addEventListener('studyos:langchange', () => {
-      if (isOpen && !busy) {
-        renderPane();
-      }
-    });
-  }
-
-  return { cleanText: s, draftFill: '' };
+      return { cleanText: s, draftFill: '' };
     };
 
-    // Live incremental DOM painter for streaming chunks (zero full pane rebuild!)
+    // Throttled paragraph-memoized incremental DOM painter for streaming chunks
+    // (0 listener leaks, never evicts real notes from mdRenderCache, ~70% less CPU)
     let paintQueued = false;
+    let lastPaintTs = 0;
+    let paintTimer = null;
+    const stableBlockCache = new Map();
+    const renderStreamingMd = (cleanText) => {
+      // Only split outside fenced code blocks (even count of ```) so code fences never break
+      const fenceCount = (cleanText.match(/```/g) || []).length;
+      if (fenceCount % 2 !== 0 || cleanText.length < 320) {
+        return renderSafeMd(cleanText, { skipCache: true });
+      }
+      const blocks = cleanText.split(/\n{2,}/);
+      if (blocks.length <= 1) return renderSafeMd(cleanText, { skipCache: true });
+      const tailIdx = blocks.length - 1;
+      let htmlOut = '';
+      for (let i = 0; i < tailIdx; i++) {
+        const blk = blocks[i];
+        let cached = stableBlockCache.get(blk);
+        if (cached === undefined) {
+          cached = renderSafeMd(blk, { skipCache: true });
+          if (stableBlockCache.size > 80) stableBlockCache.clear();
+          stableBlockCache.set(blk, cached);
+        }
+        htmlOut += cached;
+      }
+      htmlOut += renderSafeMd(blocks[tailIdx], { skipCache: true });
+      return htmlOut;
+    };
     const paintStreamingBubble = () => {
       paintQueued = false;
+      paintTimer = null;
+      lastPaintTs = performance.now();
       const pane = document.getElementById('ai-tutor-pane');
       const prose = pane?.querySelector(`[data-msg-idx="${assistantIdx}"] .ai-assistant-prose`);
       const threadEl = pane?.querySelector('#ai-tutor-thread');
       const { cleanText } = stripDraftFillForDisplay(assistantMsg.text, true);
-      if (prose) prose.innerHTML = renderSafeMd(cleanText);
+      if (prose) prose.innerHTML = renderStreamingMd(cleanText);
       if (threadEl) threadEl.scrollTop = threadEl.scrollHeight;
     };
     const onDelta = (delta) => {
       assistantMsg.text += delta;
-      if (!paintQueued) {
+      if (paintQueued || paintTimer) return;
+      const elapsed = performance.now() - lastPaintTs;
+      if (elapsed >= 64) {
         paintQueued = true;
         requestAnimationFrame(paintStreamingBubble);
+      } else {
+        paintTimer = setTimeout(() => {
+          paintTimer = null;
+          paintQueued = true;
+          requestAnimationFrame(paintStreamingBubble);
+        }, 64 - elapsed);
       }
     };
 

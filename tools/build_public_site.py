@@ -3348,10 +3348,19 @@ def finalize_site(
                 or rel.startswith("courses/")
                 or rel.startswith("uni/")
                 or rel.startswith("grades/")
-                or rel.startswith("data/grades/")
+                or rel.startswith("data/")
                 or rel.startswith("pdfcraft/")
                 or rel.startswith("media/")
+                or rel.startswith("vendor/pdfjs/")
+                or rel.startswith("static-data/courses/")
+                or rel.startswith("static-data/references/")
+                or rel == "static-data/emnebase.json"
+                or rel == "emnebase.json"
+                or rel == "emnebase.html"
+                or rel == "emnebase.css"
+                or rel == "js/emnebase.js"
                 or rel == "js/showcase.js"
+                or rel == "seo-demos.css"
             ):
                 continue
             assets.append(quote(rel, safe="/"))

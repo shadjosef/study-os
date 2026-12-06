@@ -779,10 +779,25 @@ window.StudyApp = (() => {
     return saved;
   }
 
+  let webStateMemCache = null;
+  let webStateMemRaw = null;
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (ev) => {
+      if (!ev || !ev.key || ev.key === WEB_STATE_KEY) {
+        webStateMemCache = null;
+        webStateMemRaw = null;
+      }
+    });
+  }
+
   function loadWebState() {
     try {
-      const raw = JSON.parse(localStorage.getItem(WEB_STATE_KEY) || '{}');
-      return {
+      const str = localStorage.getItem(WEB_STATE_KEY) || '{}';
+      if (webStateMemCache && webStateMemRaw === str) {
+        return webStateMemCache;
+      }
+      const raw = JSON.parse(str);
+      const parsed = {
         records: raw.records || {},
         attempts: Array.isArray(raw.attempts) ? raw.attempts : [],
         sessions: Array.isArray(raw.sessions) ? raw.sessions : [],
@@ -792,6 +807,9 @@ window.StudyApp = (() => {
         portalSnapshot: raw.portalSnapshot || null,
         examResults: isRecord(raw.examResults) ? raw.examResults : {},
       };
+      webStateMemRaw = str;
+      webStateMemCache = parsed;
+      return parsed;
     } catch {
       return { records: {}, attempts: [], sessions: [], customSchedule: { enabled: false, prefs: {}, blocks: [] }, canvasSnapshot: null, edSnapshot: null, portalSnapshot: null, examResults: {} };
     }
@@ -799,7 +817,10 @@ window.StudyApp = (() => {
 
   function saveWebState(st) {
     try {
-      localStorage.setItem(WEB_STATE_KEY, JSON.stringify(st));
+      const serialized = JSON.stringify(st);
+      localStorage.setItem(WEB_STATE_KEY, serialized);
+      webStateMemRaw = serialized;
+      webStateMemCache = st;
       return true;
     } catch {
       toast('This browser could not save your progress. Check its storage settings.');
@@ -3178,6 +3199,10 @@ window.StudyApp = (() => {
     }
     const hasScrollTarget = Boolean(opts.focusCourseId || opts.heading || opts.preserveScroll);
     showRawView(viewName, { resetScroll: !opts.preserveScroll });
+    // Release massive inactive tab DOM trees (15k–21k nodes each) when navigating to a different top-level view
+    if (viewName !== 'references') document.getElementById('references-hub-root')?.replaceChildren();
+    if (viewName !== 'exams') document.getElementById('exams-hub-root')?.replaceChildren();
+    if (viewName !== 'course') document.getElementById('course-explorer-root')?.replaceChildren();
     updateDocumentTitle(viewName);
     if (viewName === 'home') renderHome();
     else if (viewName === 'references') await renderReferencesHub(opts.refDoc, opts.heading);
@@ -12303,9 +12328,11 @@ window.StudyApp = (() => {
           return false;
         }
         if (qTerm) {
-          const tMeta = topicMetaById.get(String(q.topicId));
-          const hay = `${q.localId || ''} ${q.title || ''} ${q.obsidianLink?.heading || ''} ${tMeta?.fullTitle || ''} ${q.promptMarkdown || ''} ${q.contextMarkdown || ''} ${q.searchText || ''} ${(q.tags || []).join(' ')}`.toLowerCase();
-          if (!hay.includes(qTerm)) return false;
+          if (q.__hay === undefined) {
+            const tMeta = topicMetaById.get(String(q.topicId));
+            q.__hay = `${q.localId || ''} ${q.title || ''} ${q.obsidianLink?.heading || ''} ${tMeta?.fullTitle || ''} ${q.promptMarkdown || ''} ${q.contextMarkdown || ''} ${q.searchText || ''} ${(q.tags || []).join(' ')}`.toLowerCase();
+          }
+          if (!q.__hay.includes(qTerm)) return false;
         }
         return true;
       });
@@ -12702,122 +12729,153 @@ window.StudyApp = (() => {
         </tr>`;
       };
 
+      let rowRenderCap = 90;
       const visibleMatches = matches.slice(0, 500);
-      if (!visibleMatches.length) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:28px 14px" class="muted">
-          ${sVal === 'unfinished' && prioAll.length && prioDone === allAvail.length
-            ? 'All exercises in this course are completed! Switch to <strong>Completed · Replay</strong> to level up your Mastery stars.'
-            : 'No exercises match the current filters.'}
-        </td></tr>`;
-      } else if (groupByChapter && document.getElementById('flt-topic')?.value === 'all') {
-        const byChapter = new Map();
-        for (const q of visibleMatches) {
-          const tid = String(q.topicId ?? 'other');
-          if (!byChapter.has(tid)) byChapter.set(tid, []);
-          byChapter.get(tid).push(q);
+      tbody._latestVisibleMatches = visibleMatches;
+
+      const renderCurrentRows = (cap = rowRenderCap) => {
+        if (!visibleMatches.length) {
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:28px 14px" class="muted">
+            ${sVal === 'unfinished' && prioAll.length && prioDone === allAvail.length
+              ? 'All exercises in this course are completed! Switch to <strong>Completed · Replay</strong> to level up your Mastery stars.'
+              : 'No exercises match the current filters.'}
+          </td></tr>`;
+          return;
         }
-        const orderedGroups = [...byChapter.entries()].sort((a, b) => {
-          const oa = topicMetaById.get(a[0])?.order ?? 999;
-          const ob = topicMetaById.get(b[0])?.order ?? 999;
-          return oa - ob || a[0].localeCompare(b[0], undefined, { numeric: true });
-        });
-        tbody.innerHTML = orderedGroups.map(([tid, qs]) => {
-          const tMeta = topicMetaById.get(tid);
-          const allInTopic = allAvail.filter((q) => String(q.topicId ?? 'other') === tid);
-          const topicDoneTotal = allInTopic.filter((q) => (getProgressRecord(q.id)?.status || '') === 'done').length;
-          const pct = allInTopic.length ? Math.round((topicDoneTotal / allInTopic.length) * 100) : 0;
-          const headTitle = tMeta?.fullTitle || `Topic ${tid}`;
-          const topicAllDone = allInTopic.length > 0 && topicDoneTotal >= allInTopic.length;
-          const playLabel = topicAllDone || sVal === 'done'
-            ? `Replay ${esc(unitCapitalized)} ${uiIco('star', { size: 11 })}`
-            : `Play ${esc(unitCapitalized)} (${qs.length}) →`;
-          return `<tr class="exp-chapter-group-row">
-            <td colspan="8">
-              <div class="exp-chapter-group-head">
-                <div class="exp-chapter-title-wrap">
-                  <strong>${esc(headTitle)}</strong>
-                  <span class="exp-level-bar-wrap" title="${topicDoneTotal} of ${allInTopic.length} completed (${pct}%)">
-                    <span class="exp-level-bar"><span class="exp-level-fill" style="width:${pct}%"></span></span>
-                    <small class="muted">${topicDoneTotal}/${allInTopic.length}${topicAllDone ? ` ${uiIco('star', { size: 11 })}` : ''}</small>
+        const sliced = visibleMatches.slice(0, cap);
+        const remaining = visibleMatches.length - sliced.length;
+        const loadMoreRow = remaining > 0
+          ? `<tr class="exp-load-more-row"><td colspan="8" style="text-align:center;padding:14px"><button type="button" class="ghost-btn" data-exp-show-more="${Math.min(visibleMatches.length, cap + 150)}">Show more exercises (${remaining} remaining)</button></td></tr>`
+          : '';
+        if (groupByChapter && document.getElementById('flt-topic')?.value === 'all') {
+          const byChapter = new Map();
+          for (const q of sliced) {
+            const tid = String(q.topicId ?? 'other');
+            if (!byChapter.has(tid)) byChapter.set(tid, []);
+            byChapter.get(tid).push(q);
+          }
+          const orderedGroups = [...byChapter.entries()].sort((a, b) => {
+            const oa = topicMetaById.get(a[0])?.order ?? 999;
+            const ob = topicMetaById.get(b[0])?.order ?? 999;
+            return oa - ob || a[0].localeCompare(b[0], undefined, { numeric: true });
+          });
+          tbody.innerHTML = orderedGroups.map(([tid, qs]) => {
+            const tMeta = topicMetaById.get(tid);
+            const allInTopic = allAvail.filter((q) => String(q.topicId ?? 'other') === tid);
+            const topicDoneTotal = allInTopic.filter((q) => (getProgressRecord(q.id)?.status || '') === 'done').length;
+            const pct = allInTopic.length ? Math.round((topicDoneTotal / allInTopic.length) * 100) : 0;
+            const headTitle = tMeta?.fullTitle || `Topic ${tid}`;
+            const topicAllDone = allInTopic.length > 0 && topicDoneTotal >= allInTopic.length;
+            const playLabel = topicAllDone || sVal === 'done'
+              ? `Replay ${esc(unitCapitalized)} ${uiIco('star', { size: 11 })}`
+              : `Play ${esc(unitCapitalized)} (${qs.length}) →`;
+            return `<tr class="exp-chapter-group-row">
+              <td colspan="8">
+                <div class="exp-chapter-group-head">
+                  <div class="exp-chapter-title-wrap">
+                    <strong>${esc(headTitle)}</strong>
+                    <span class="exp-level-bar-wrap" title="${topicDoneTotal} of ${allInTopic.length} completed (${pct}%)">
+                      <span class="exp-level-bar"><span class="exp-level-fill" style="width:${pct}%"></span></span>
+                      <small class="muted">${topicDoneTotal}/${allInTopic.length}${topicAllDone ? ` ${uiIco('star', { size: 11 })}` : ''}</small>
+                    </span>
+                  </div>
+                  <span class="exp-chapter-group-right">
+                    <button type="button" class="mini-tool-btn exp-play-topic-btn" data-play-topic="${esc(tid)}">${playLabel}</button>
+                    <button type="button" class="mini-tool-btn" data-pick-topic="${esc(tid)}">Filter</button>
                   </span>
                 </div>
-                <span class="exp-chapter-group-right">
-                  <button type="button" class="mini-tool-btn exp-play-topic-btn" data-play-topic="${esc(tid)}">${playLabel}</button>
-                  <button type="button" class="mini-tool-btn" data-pick-topic="${esc(tid)}">Filter</button>
-                </span>
-              </div>
-            </td>
-          </tr>${qs.map(renderRowHtml).join('')}`;
-        }).join('');
-      } else {
-        const showTierDivider = sortVal === 'exam_relevance' && !colSort.col && sVal !== 'done';
-        let insertedNextBestDivider = false;
-        const rowsHtml = [];
-        const hasAnyBand0 = showTierDivider && visibleMatches.some((q) => examRelevanceBand(q, bank) === 0);
-        if (showTierDivider && !hasAnyBand0 && prioAll.length > 0 && prioDone >= prioAll.length) {
-          rowsHtml.push(`<tr class="exp-tier-divider-row is-cleared"><td colspan="8">${uiIco('star', { size: 12 })} All ${prioAll.length} Exam Priority tasks completed — continuing smoothly with next-best practice exercises.</td></tr>`);
-          insertedNextBestDivider = true;
-        }
-        for (const q of visibleMatches) {
-          const band = examRelevanceBand(q, bank);
-          if (showTierDivider && hasAnyBand0 && !insertedNextBestDivider && band >= 1) {
+              </td>
+            </tr>${qs.map(renderRowHtml).join('')}`;
+          }).join('') + loadMoreRow;
+        } else {
+          const showTierDivider = sortVal === 'exam_relevance' && !colSort.col && sVal !== 'done';
+          let insertedNextBestDivider = false;
+          const rowsHtml = [];
+          const hasAnyBand0 = showTierDivider && sliced.some((q) => examRelevanceBand(q, bank) === 0);
+          if (showTierDivider && !hasAnyBand0 && prioAll.length > 0 && prioDone >= prioAll.length) {
+            rowsHtml.push(`<tr class="exp-tier-divider-row is-cleared"><td colspan="8">${uiIco('star', { size: 12 })} All ${prioAll.length} Exam Priority tasks completed — continuing smoothly with next-best practice exercises.</td></tr>`);
             insertedNextBestDivider = true;
-            rowsHtml.push(`<tr class="exp-tier-divider-row"><td colspan="8">Next best practice · Core &amp; extra exercises (great after Exam Priority)</td></tr>`);
           }
-          rowsHtml.push(renderRowHtml(q));
+          for (const q of sliced) {
+            const band = examRelevanceBand(q, bank);
+            if (showTierDivider && hasAnyBand0 && !insertedNextBestDivider && band >= 1) {
+              insertedNextBestDivider = true;
+              rowsHtml.push(`<tr class="exp-tier-divider-row"><td colspan="8">Next best practice · Core &amp; extra exercises (great after Exam Priority)</td></tr>`);
+            }
+            rowsHtml.push(renderRowHtml(q));
+          }
+          tbody.innerHTML = rowsHtml.join('') + loadMoreRow;
         }
-        tbody.innerHTML = rowsHtml.join('');
+      };
+
+      tbody._renderCurrentRows = renderCurrentRows;
+      renderCurrentRows(rowRenderCap);
+
+      // Single delegated click listener on tbody (replaces up to ~2,800 per-row listeners!)
+      if (!tbody._expDelegated) {
+        tbody._expDelegated = true;
+        tbody.addEventListener('click', async (ev) => {
+          const target = ev.target;
+          if (!target || typeof target.closest !== 'function') return;
+
+          const showMoreBtn = target.closest('[data-exp-show-more]');
+          if (showMoreBtn) {
+            ev.stopPropagation();
+            const nextCap = Number(showMoreBtn.dataset.expShowMore || 240);
+            tbody._renderCurrentRows?.(nextCap);
+            return;
+          }
+
+          const playTopicBtn = target.closest('[data-play-topic]');
+          if (playTopicBtn) {
+            ev.stopPropagation();
+            const tid = String(playTopicBtn.dataset.playTopic || '');
+            const topicQs = (tbody._latestVisibleMatches || []).filter((q) => String(q.topicId ?? 'other') === tid);
+            const tMeta = topicMetaById.get(tid);
+            const replayAll = topicQs.length > 0 && topicQs.every((q) => getProgressRecord(q.id)?.status === 'done');
+            launchDeterministicBatch(topicQs, {
+              label: `${cMeta.shortTitle || cMeta.code} · ${tMeta?.shortLabel || `Topic ${tid}`}`,
+              replayMastered: replayAll,
+            });
+            return;
+          }
+
+          const pickTopicBtn = target.closest('[data-pick-topic]');
+          if (pickTopicBtn) {
+            ev.stopPropagation();
+            const tEl = document.getElementById('flt-topic');
+            if (!tEl) return;
+            const targetTopic = String(pickTopicBtn.dataset.pickTopic || '');
+            tEl.value = tEl.value === targetTopic ? 'all' : targetTopic;
+            syncFilterChipUi();
+            refreshTable();
+            return;
+          }
+
+          const stBtn = target.closest('[data-row-st]');
+          if (stBtn) {
+            ev.stopPropagation();
+            await setQuestionStatus([stBtn.dataset.rowQid], stBtn.dataset.rowSt, false);
+            syncFilterChipUi();
+            refreshTable();
+            return;
+          }
+
+          const soloBtn = target.closest('[data-solo-qid]');
+          if (soloBtn) {
+            ev.stopPropagation();
+            launchSoloExercise(soloBtn.dataset.soloQid);
+            return;
+          }
+
+          const row = target.closest('tr.exp-task-row[data-launch-qid]');
+          if (row) {
+            if (target.closest('button, a, input, select, label')) return;
+            if (window.getSelection?.()?.toString?.()) return;
+            launchSoloExercise(row.dataset.launchQid);
+          }
+        });
       }
-
-      tbody.querySelectorAll('[data-play-topic]').forEach((btn) => {
-        btn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          const tid = String(btn.dataset.playTopic || '');
-          const topicQs = visibleMatches.filter((q) => String(q.topicId ?? 'other') === tid);
-          const tMeta = topicMetaById.get(tid);
-          const replayAll = topicQs.length > 0 && topicQs.every((q) => getProgressRecord(q.id)?.status === 'done');
-          launchDeterministicBatch(topicQs, {
-            label: `${cMeta.shortTitle || cMeta.code} · ${tMeta?.shortLabel || `Topic ${tid}`}`,
-            replayMastered: replayAll,
-          });
-        });
-      });
-
-      tbody.querySelectorAll('[data-pick-topic]').forEach((btn) => {
-        btn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          const tEl = document.getElementById('flt-topic');
-          if (!tEl) return;
-          const target = String(btn.dataset.pickTopic || '');
-          tEl.value = tEl.value === target ? 'all' : target;
-          syncFilterChipUi();
-          refreshTable();
-        });
-      });
-
-      tbody.querySelectorAll('[data-row-st]').forEach((btn) => {
-        btn.addEventListener('click', async (ev) => {
-          ev.stopPropagation();
-          await setQuestionStatus([btn.dataset.rowQid], btn.dataset.rowSt, false);
-          syncFilterChipUi();
-          refreshTable();
-        });
-      });
-
-      tbody.querySelectorAll('[data-solo-qid]').forEach((btn) => {
-        btn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          launchSoloExercise(btn.dataset.soloQid);
-        });
-      });
-
-      tbody.querySelectorAll('tr.exp-task-row[data-launch-qid]').forEach((row) => {
-        row.addEventListener('click', (ev) => {
-          if (ev.target?.closest?.('button, a, input, select, label')) return;
-          if (window.getSelection?.()?.toString?.()) return;
-          launchSoloExercise(row.dataset.launchQid);
-        });
-      });
     };
 
     const courseEdSlot = document.getElementById('course-ed-feed-slot');
@@ -18001,22 +18059,32 @@ window.StudyApp = (() => {
     let params;
     let sharedExamSignIn = false;
     try {
+      // Kick off bootstrap fetch immediately in parallel with OAuth / profile / rooms restore (eliminates cold-start waterfall)
+      const earlyBootPromise = refreshBootstrap(false).catch(() => {});
       await window.StudyLocalSources?.init?.();
       const oauthReturn = await window.StudyCommunity?.handleOAuthCallback?.();
       params = new URLSearchParams(window.location.search);
       sharedExamSignIn = isStaticWeb && window.StudyCommunity?.enabled
         && params.get('signin') === '1' && Boolean(params.get('play')?.trim() && params.get('coll')?.trim());
       const signedIn = await window.StudyCommunity.requireProfile({ allowDemo: true, silent: true });
+      let unlockedMemberNow = false;
       if (signedIn) {
-        await window.StudyRooms.restore();
+        const wasUnlocked = members.isUnlocked();
+        await Promise.all([
+          window.StudyRooms.restore().catch(() => {}),
+          members.restore().catch(() => {}),
+        ]);
         window.StudyCommunity.pollSharesNow?.().catch?.(() => {});
-        await members.restore();
         const prof = window.StudyCommunity.getCurrentProfile?.();
         if (prof?.isAdmin && prof?.memberKey && members.enabled && !members.isUnlocked()) {
           await members.unlock(prof.memberKey, true).catch(() => {});
         }
+        unlockedMemberNow = !wasUnlocked && members.isUnlocked();
       }
-      await refreshBootstrap(false);
+      await earlyBootPromise;
+      if (unlockedMemberNow) {
+        await refreshBootstrap(false);
+      }
       syncSettingsRows();
       renderCourseDirectory();
       if (signedIn) {
