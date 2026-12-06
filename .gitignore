@@ -39,4 +39,5 @@ Desktop.ini
 community/wrangler.json
 community/.wrangler-deploy-tmp.json
 pad-ink-wasm/target/
+search-wasm/target/
 .curation-drafts/

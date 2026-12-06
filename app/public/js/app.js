@@ -16044,7 +16044,13 @@ window.StudyApp = (() => {
           </div>`
         : '';
 
-      root.innerHTML = `
+      const canPatchGridOnly = Boolean(opts?.fromFilter && root.querySelector('.courses-grid') && root.querySelector('[data-comm-search]'));
+      if (canPatchGridOnly) {
+        root.querySelectorAll('[data-comm-school]').forEach((btn) => {
+          btn.classList.toggle('active', (btn.dataset.commSchool || 'all') === commDirSchoolFilter);
+        });
+      } else {
+        root.innerHTML = `
         <div class="row-between" style="flex-wrap:wrap;gap:10px;margin-bottom:10px">
           <div>
             <${isCompact ? 'h3' : 'h2'} style="margin:0;${isCompact ? 'font-size:15.5px' : ''}">Community synced courses (${allShown.length})</${isCompact ? 'h3' : 'h2'}>
@@ -16055,6 +16061,7 @@ window.StudyApp = (() => {
         ${schoolPillsHtml}
         <div class="courses-grid"></div>
       `;
+      }
 
       const grid = root.querySelector('.courses-grid');
       if (!shown.length) {
@@ -16180,29 +16187,24 @@ window.StudyApp = (() => {
         btn.addEventListener('click', () => openBiSyncHub());
       });
 
-      root.querySelectorAll('[data-comm-school]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          commDirSchoolFilter = btn.dataset.commSchool || 'all';
-          renderCourseDirectory(targetRoot, { ...opts, fromFilter: true });
+      if (!canPatchGridOnly) {
+        root.querySelectorAll('[data-comm-school]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            commDirSchoolFilter = btn.dataset.commSchool || 'all';
+            renderCourseDirectory(targetRoot, { ...opts, fromFilter: true });
+          });
         });
-      });
-      const searchEl = root.querySelector('[data-comm-search]');
-      if (searchEl) {
-        let dirTimer = null;
-        searchEl.addEventListener('input', () => {
-          commDirQuery = searchEl.value;
-          clearTimeout(dirTimer);
-          dirTimer = setTimeout(() => {
-            const selPos = searchEl.selectionStart;
-            renderCourseDirectory(targetRoot, { ...opts, fromFilter: true }).then(() => {
-              const nextInp = root.querySelector('[data-comm-search]');
-              if (nextInp) {
-                nextInp.focus({ preventScroll: true });
-                try { nextInp.setSelectionRange(selPos, selPos); } catch {}
-              }
-            });
-          }, 160);
-        });
+        const searchEl = root.querySelector('[data-comm-search]');
+        if (searchEl) {
+          let dirTimer = null;
+          searchEl.addEventListener('input', () => {
+            commDirQuery = searchEl.value;
+            clearTimeout(dirTimer);
+            dirTimer = setTimeout(() => {
+              renderCourseDirectory(targetRoot, { ...opts, fromFilter: true });
+            }, 140);
+          });
+        }
       }
       grid.querySelectorAll('[data-comm-launch-set]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -16686,17 +16688,168 @@ window.StudyApp = (() => {
     let items = [];
     let selectedIdx = 0;
 
+    // Lazy off-main-thread Rust/WASM full-text fuzzy search Worker (0 startup cost until first ⌘K!)
+    let searchWorker = null;
+    let searchWorkerBooted = false;
+    let searchReqSeq = 0;
+    let searchDebounceTimer = null;
+    let latestWorkerHits = [];
+    let latestWorkerQuery = '';
+    const searchStats = { backend: 'pending', totalDocs: 0, lastQueryMs: 0, indexMs: 0 };
+    window.StudySearchStats = searchStats;
+
+    const leaveRunner = () => {
+      if (!document.getElementById('view-runner')?.hidden) {
+        document.getElementById('run-exit-btn')?.click();
+      }
+    };
+
+    function materializeWorkerHit(hit) {
+      const meta = hit?.meta || {};
+      if (meta.type === 'course') {
+        return {
+          dedupeKey: `course:${meta.courseId}`,
+          group: 'Courses',
+          title: hit.title,
+          sub: hit.sub,
+          run: () => { leaveRunner(); navigate('course', { courseId: meta.courseId }); },
+        };
+      }
+      if (meta.type === 'note') {
+        return {
+          dedupeKey: `note:${meta.refFile}`,
+          group: 'Course Notes',
+          title: hit.title,
+          sub: hit.sub,
+          run: () => { leaveRunner(); navigate('references', { refFile: meta.refFile }); },
+        };
+      }
+      if (meta.type === 'question') {
+        return {
+          dedupeKey: `q:${meta.qid}`,
+          group: 'Questions',
+          title: hit.title,
+          sub: hit.sub,
+          run: async () => {
+            leaveRunner();
+            const cMeta = (boot.catalog || []).find((c) => c.courseId === meta.courseId);
+            if (!cMeta || isCourseInMaintenanceForUser(meta.courseId)) {
+              navigate('course', { courseId: meta.courseId });
+              return;
+            }
+            try {
+              const bank = await ensureCourseBank(meta.courseId);
+              const rec = getProgressRecord(meta.qid);
+              window.StudyRunner.startRun({
+                courseMeta: cMeta,
+                bank,
+                questionIds: [meta.qid],
+                mode: 'practice',
+                profile: 'learning',
+                replayMastered: rec?.status === 'done',
+              });
+            } catch {
+              navigate('course', { courseId: meta.courseId });
+            }
+          },
+        };
+      }
+      if (meta.type === 'emnebase') {
+        return {
+          dedupeKey: `eb:${meta.inst || ''}:${meta.code || ''}`,
+          group: 'Emnebase',
+          title: hit.title,
+          sub: hit.sub,
+          run: () => {
+            if (typeof window.StudyGradesMetrics?.openModalForCourse === 'function') {
+              window.StudyGradesMetrics.openModalForCourse({
+                code: meta.code || '',
+                inst: meta.inst || '',
+                name: meta.name || '',
+                school: meta.school || '',
+              });
+            } else {
+              const href = resolveStaticWebHref(`./emnebase.html?q=${encodeURIComponent(meta.code || '')}`);
+              window.open(href, '_blank', 'noopener');
+            }
+          },
+        };
+      }
+      return null;
+    }
+
+    function ensureSearchWorker() {
+      if (searchWorkerBooted) return;
+      searchWorkerBooted = true;
+      if (typeof Worker !== 'function') return;
+      try {
+        searchWorker = new Worker('./js/search-worker.js');
+        searchWorker.addEventListener('message', (ev) => {
+          const msg = ev.data || {};
+          if (msg.type === 'ready') {
+            searchStats.backend = msg.backend || 'js-fallback';
+          } else if (msg.type === 'indexed') {
+            searchStats.backend = msg.backend || searchStats.backend;
+            searchStats.totalDocs = Number(msg.totalDocs || 0);
+            if (msg.indexMs != null) searchStats.indexMs = Number(msg.indexMs);
+            if (dialog.open && input.value.trim().length >= 2) {
+              dispatchWorkerQuery(input.value.trim());
+            }
+          } else if (msg.type === 'results') {
+            if (msg.reqId !== searchReqSeq) return;
+            searchStats.backend = msg.backend || searchStats.backend;
+            searchStats.totalDocs = Number(msg.totalDocs || searchStats.totalDocs);
+            searchStats.lastQueryMs = Number(msg.queryMs || 0);
+            latestWorkerQuery = String(msg.q || '');
+            latestWorkerHits = Array.isArray(msg.hits)
+              ? msg.hits.map(materializeWorkerHit).filter(Boolean)
+              : [];
+            if (dialog.open) renderList({ skipWorker: true });
+          }
+        });
+        searchWorker.addEventListener('error', () => {
+          searchWorker = null;
+          searchStats.backend = 'main-fallback';
+        });
+        searchWorker.postMessage({
+          type: 'init',
+          wasmUrl: '../wasm/studyos_search.wasm',
+          isStaticWeb,
+          emnebaseUrl: '../emnebase.json',
+          courses: (boot.catalog || []).map((c) => ({
+            courseId: c.courseId,
+            code: c.code,
+            title: c.title,
+            shortTitle: c.shortTitle,
+            semester: c.semester,
+            questionCount: c.questionCount,
+          })),
+          references: (boot.references || []).map((r) => ({
+            file: r.file,
+            code: r.code,
+            title: r.title,
+            semester: r.semester,
+          })),
+        });
+      } catch {
+        searchWorker = null;
+        searchStats.backend = 'main-fallback';
+      }
+    }
+
+    function dispatchWorkerQuery(rawQ) {
+      if (!searchWorker || rawQ.length < 2) return;
+      const reqId = ++searchReqSeq;
+      searchWorker.postMessage({ type: 'query', reqId, q: rawQ, limit: 16, kindFilter: -1 });
+    }
+
     function buildItems() {
       const out = [];
-      const leaveRunner = () => {
-        if (!document.getElementById('view-runner')?.hidden) {
-          document.getElementById('run-exit-btn')?.click();
-        }
-      };
       for (const c of boot.catalog || []) {
         const mLocked = isCourseInMaintenanceForUser(c.courseId);
         const mInfo = getCourseMaintenance(c.courseId);
         out.push({
+          dedupeKey: `course:${c.courseId}`,
           group: 'Courses',
           title: `${c.code} · ${c.title}`,
           sub: mLocked ? `${mInfo.badge} · ${mInfo.eta}` : `${c.questionCount} questions · Topics & practice`,
@@ -16704,6 +16857,7 @@ window.StudyApp = (() => {
           run: () => { leaveRunner(); navigate('course', { courseId: c.courseId }); },
         });
         out.push({
+          dedupeKey: `exam:${c.courseId}`,
           group: 'Exams',
           title: `${c.code} Mock Exams`,
           sub: mLocked ? `${mInfo.badge} · ${mInfo.eta}` : (c.examInfo?.date ? `Exam ${c.examInfo.date}` : c.shortTitle),
@@ -16713,6 +16867,7 @@ window.StudyApp = (() => {
       }
       for (const r of boot.references || []) {
         out.push({
+          dedupeKey: `note:${r.file}`,
           group: 'Course Notes',
           title: r.title,
           sub: `${r.code} · ${r.semester || 'Reference'}`,
@@ -16860,12 +17015,12 @@ window.StudyApp = (() => {
       return out;
     }
 
-    function renderList() {
+    function renderList({ skipWorker = false } = {}) {
       const rawQ = input.value.trim();
       const q = rawQ.toLowerCase();
       const all = buildItems();
-      const matched = q
-        ? all.filter((it) => `${it.title} ${it.sub} ${it.keywords}`.toLowerCase().includes(q)).slice(0, 14)
+      const localMatched = q
+        ? all.filter((it) => `${it.title} ${it.sub} ${it.keywords}`.toLowerCase().includes(q)).slice(0, 10)
         : all.slice(0, 12);
       const cite = q ? parseLovdataCommandCitation(rawQ) : null;
       if (cite) {
@@ -16875,7 +17030,8 @@ window.StudyApp = (() => {
         const directSub = cite.section
           ? `${cite.name} · § ${cite.section} — Live Lovdata lookup (NLOD 2.0)`
           : `Browse ${cite.name} sections on Lovdata (NLOD 2.0)`;
-        matched.unshift({
+        localMatched.unshift({
+          dedupeKey: `lovdata:${cite.key}:${cite.section || ''}`,
           group: 'Lovdata',
           icon: 'scale',
           title: directTitle,
@@ -16884,10 +17040,43 @@ window.StudyApp = (() => {
           run: () => openLovdataStatute(cite.key, cite.section),
         });
       }
-      items = matched.slice(0, 14);
+
+      const merged = [];
+      const seen = new Set();
+      const pushUnique = (item) => {
+        const k = item.dedupeKey || `${item.group}:${item.title}`;
+        if (seen.has(k)) return;
+        seen.add(k);
+        merged.push(item);
+      };
+
+      // Priority: exact Lovdata citation -> local commands/courses -> deep Rust/WASM Worker results
+      if (q) {
+        for (const it of localMatched) {
+          if (it.group === 'Lovdata' || it.group === 'Courses' || it.group === 'Exams' || it.group === 'Course Notes') {
+            pushUnique(it);
+          }
+        }
+        if (latestWorkerQuery === rawQ && latestWorkerHits.length > 0) {
+          for (const wh of latestWorkerHits) pushUnique(wh);
+        }
+        for (const it of localMatched) pushUnique(it);
+      } else {
+        for (const it of localMatched) pushUnique(it);
+      }
+
+      if (!skipWorker && rawQ.length >= 2) {
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(() => dispatchWorkerQuery(rawQ), 35);
+      } else if (rawQ.length < 2) {
+        latestWorkerHits = [];
+        latestWorkerQuery = '';
+      }
+
+      items = merged.slice(0, 16);
       selectedIdx = Math.min(selectedIdx, Math.max(0, items.length - 1));
       if (!items.length) {
-        list.innerHTML = '<p class="cmd-empty muted">No matching courses, notes, or actions.</p>';
+        list.innerHTML = '<p class="cmd-empty muted">No matching courses, questions, notes, or actions.</p>';
         return;
       }
       list.innerHTML = items.map((it, idx) => {
@@ -16931,8 +17120,11 @@ window.StudyApp = (() => {
 
     function openPalette() {
       if (document.getElementById('break-modal')?.open) return;
+      ensureSearchWorker();
       window.StudyUI.closeSettings?.();
       input.value = '';
+      latestWorkerHits = [];
+      latestWorkerQuery = '';
       selectedIdx = 0;
       renderList();
       if (!dialog.open) dialog.showModal();
