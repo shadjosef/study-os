@@ -3,9 +3,11 @@
   --bg: #f3f5f7;
   --panel: #ffffff;
   --panel-alt: #eef2f5;
+  --surface: var(--panel);
   --ink: #111615;
   --muted: #4e5c59;
   --line: rgba(17, 22, 21, 0.09);
+  --border: var(--line);
   --accent: #0f6e57;
   --accent-hover: #0b5845;
   --accent-soft: rgba(15, 110, 87, 0.11);
@@ -18,14 +20,22 @@
   --bad-soft: rgba(185, 28, 52, 0.10);
   --gold: #854d0e;
   --gold-soft: rgba(180, 125, 22, 0.11);
-  --glass-bg: rgba(255, 255, 255, 0.72);
-  --glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --glass-bg: rgba(255, 255, 255, 0.74);
+  --glass-bg-strong: rgba(255, 255, 255, 0.90);
+  --glass-card: rgba(255, 255, 255, 0.92);
   --glass-border: rgba(255, 255, 255, 0.85);
   --glass-edge: rgba(17, 22, 21, 0.08);
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.92);
   --shadow: 0 1px 2px rgba(15, 23, 21, 0.04), 0 10px 30px rgba(15, 23, 21, 0.055);
   --shadow-lg: 0 22px 58px rgba(15, 23, 21, 0.16), 0 4px 14px rgba(15, 23, 21, 0.06);
   --radius: 18px;
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 20px;
+  --r-xl: 24px;
+  --r-pill: 999px;
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html[data-theme="dark"] {
@@ -33,9 +43,11 @@ html[data-theme="dark"] {
   --bg: #090d0c;
   --panel: #131a18;
   --panel-alt: #1a2320;
+  --surface: var(--panel);
   --ink: #eff4f2;
   --muted: #93a59f;
   --line: rgba(255, 255, 255, 0.085);
+  --border: var(--line);
   --accent: #34c78b;
   --accent-hover: #46d69b;
   --accent-soft: rgba(52, 199, 139, 0.14);
@@ -48,11 +60,12 @@ html[data-theme="dark"] {
   --bad-soft: rgba(242, 116, 135, 0.14);
   --gold: #f0c264;
   --gold-soft: rgba(240, 194, 100, 0.14);
-  --glass-bg: rgba(19, 27, 24, 0.72);
-  --glass-bg-strong: rgba(21, 30, 27, 0.86);
+  --glass-bg: rgba(18, 26, 23, 0.76);
+  --glass-bg-strong: rgba(21, 30, 27, 0.88);
+  --glass-card: rgba(20, 28, 25, 0.92);
   --glass-border: rgba(255, 255, 255, 0.12);
   --glass-edge: rgba(255, 255, 255, 0.08);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.09);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 36px rgba(0, 0, 0, 0.36);
   --shadow-lg: 0 28px 72px rgba(0, 0, 0, 0.62), 0 4px 16px rgba(0, 0, 0, 0.35);
 }
@@ -84,10 +97,15 @@ html[data-theme="dark"] body {
     radial-gradient(ellipse 45% 32% at 85% 6%, rgba(45, 160, 220, 0.055), transparent 64%);
 }
 
-h1, h2, h3, h4 { margin: 0 0 8px; line-height: 1.22; letter-spacing: -0.025em; }
-h1 { font-size: clamp(25px, 3vw, 34px); font-weight: 700; }
-h2 { font-size: 21px; font-weight: 680; }
-h3 { font-size: 17px; font-weight: 650; }
+h1, h2, h3, h4 {
+  margin: 0 0 8px;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+}
+h1 { font-size: clamp(25px, 3vw, 34px); font-weight: 700; text-wrap: balance; }
+h2 { font-size: 21px; font-weight: 600; text-wrap: balance; }
+h3 { font-size: 17px; font-weight: 600; }
 p { margin: 8px 0; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -1294,28 +1312,30 @@ html[data-theme="dark"][data-pdf-dark="1"] .pdf-figure img {
 }
 .markdown-body img { max-width: 100%; height: auto; border-radius: 8px; }
 
-/* 5-Second Check-In Modal */
+/* 5-Second Check-In Modal (Apple Liquid Glass top-layer elevation) */
 .modal-wrap {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.58);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
-  z-index: 70;
+  background: rgba(5, 11, 9, 0.56);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  z-index: 140;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
 }
 .modal-card {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 18px;
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--r-xl, 24px);
   width: min(640px, 100%);
   max-height: 92vh;
   overflow-y: auto;
   padding: 24px;
-  box-shadow: var(--shadow);
+  box-shadow: var(--glass-highlight), var(--shadow-lg);
 }
 .divider { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
 .pill-rating-group { margin: 12px 0; }
@@ -5847,7 +5867,7 @@ html:not([data-theme="dark"]) .badge.admin-badge {
   container-type: inline-size;
   container-name: runnerbar;
 }
-@media (min-width: 721px) {
+@media (min-width: 821px) {
   .topbar,
   .runner-topbar {
     position: sticky;
@@ -5881,28 +5901,36 @@ html:not([data-theme="dark"]) .badge.admin-badge {
   }
 
   .runner-topbar-inner {
-    border-radius: 9px 9px 0 0;
-    border-color: var(--line);
+    border-radius: 18px 18px 0 0;
+    border-color: var(--glass-edge);
     border-bottom: 0;
-    padding: 4px 12px;
+    padding: 6px 14px;
     gap: 10px;
-    background: var(--panel);
-    box-shadow: none;
+    background: var(--glass-bg);
+    box-shadow: var(--glass-highlight), 0 8px 24px rgba(0, 0, 0, 0.07);
   }
 
   .runner-pace {
     pointer-events: auto;
     max-width: 1200px;
-    padding-inline: 12px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-top: 0;
-    border-radius: 0 0 9px 9px;
+    padding-inline: 14px;
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid var(--glass-edge);
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 18px 18px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.06);
   }
 
   html[data-theme="dark"] .runner-topbar-inner {
-    border-color: var(--line);
-    box-shadow: none;
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-highlight), 0 10px 30px rgba(0, 0, 0, 0.42);
+  }
+  html[data-theme="dark"] .runner-pace {
+    border-color: var(--glass-border);
+    border-top-color: var(--line);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
   }
   body.runner-foveal-compact .runner-pace {
     max-width: 980px;
@@ -6176,23 +6204,19 @@ textarea:focus {
 }
 
 .panel {
-  border-radius: 20px;
+  border-radius: var(--r-lg, 20px);
   border: 1px solid var(--line);
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background: var(--glass-card, var(--panel));
   box-shadow: var(--glass-highlight), var(--shadow);
 }
 
 .hero-card {
-  border-radius: 24px;
+  border-radius: var(--r-xl, 24px);
   padding: 26px 28px;
   background:
-    radial-gradient(circle at 92% 14%, color-mix(in srgb, var(--accent) 16%, transparent) 0%, transparent 56%),
-    var(--glass-bg-strong);
-  backdrop-filter: blur(22px) saturate(175%);
-  -webkit-backdrop-filter: blur(22px) saturate(175%);
-  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+    radial-gradient(circle at 92% 14%, color-mix(in srgb, var(--accent) 15%, transparent) 0%, transparent 56%),
+    var(--glass-card, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
   box-shadow: var(--glass-highlight), var(--shadow);
 }
 
@@ -6235,14 +6259,12 @@ textarea:focus {
   position: relative;
   overflow: visible;
   z-index: 1;
-  border-radius: 20px;
+  border-radius: var(--r-lg, 20px);
   padding: 20px 20px 18px;
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(18px) saturate(165%);
-  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  background: var(--glass-card, var(--panel));
   border: 1px solid var(--line);
   box-shadow: var(--glass-highlight), var(--shadow);
-  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.22s var(--ease-spring, cubic-bezier(0.22, 1, 0.36, 1)), box-shadow 0.22s ease, border-color 0.22s ease;
 }
 
 .course-card::before {
@@ -6371,13 +6393,11 @@ html[data-theme="dark"] .course-code-pill {
   user-select: none;
 }
 
-/* Metric Tiles (Apple Health Bento Look) */
+/* Metric Tiles (Apple Health Bento Look — zero stacked blur for 120Hz scroll) */
 .metric-tile {
-  border-radius: 18px;
+  border-radius: var(--r-lg, 20px);
   padding: 16px 18px;
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: var(--glass-card, var(--panel));
   border: 1px solid var(--line);
   box-shadow: var(--glass-highlight), var(--shadow);
 }
@@ -7392,20 +7412,16 @@ body {
 .course-card,
 .hero-card,
 .metric-tile {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.52),
-    0 10px 30px -18px rgba(15, 23, 42, 0.18);
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-              box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+  box-shadow: var(--glass-highlight), var(--shadow);
+  transition: transform 0.22s var(--ease-spring, cubic-bezier(0.22, 1, 0.36, 1)),
+              box-shadow 0.22s var(--ease-spring, cubic-bezier(0.22, 1, 0.36, 1)),
               border-color 0.22s ease;
 }
-:root[data-theme="dark"] .panel,
-:root[data-theme="dark"] .course-card,
-:root[data-theme="dark"] .hero-card,
-:root[data-theme="dark"] .metric-tile {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.11),
-    0 14px 36px -18px rgba(0, 0, 0, 0.55);
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .course-card,
+html[data-theme="dark"] .hero-card,
+html[data-theme="dark"] .metric-tile {
+  box-shadow: var(--glass-highlight), var(--shadow);
 }
 
 @media (hover: hover) {
@@ -8195,12 +8211,15 @@ body.ai-pane-left .ai-pane-resize-handle {
       inset 0 1px 0 rgba(255, 255, 255, 0.85),
       0 14px 36px -8px rgba(15, 23, 42, 0.24);
   }
-  :root[data-theme="dark"] .mobile-glass-dock {
-    border-color: rgba(255, 255, 255, 0.14);
-    background: rgba(22, 28, 36, 0.80);
+  html[data-theme="dark"] .mobile-glass-dock {
+    border-color: var(--glass-border);
+    background: rgba(18, 26, 23, 0.84);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
       0 18px 42px -8px rgba(0, 0, 0, 0.68);
+  }
+  body.ai-pane-open .mobile-glass-dock {
+    display: none !important;
   }
   body.in-runner .mobile-glass-dock,
   body.in-runner #mobile-sync-tip {
@@ -10331,6 +10350,9 @@ html[data-theme="dark"] .lb-status-break { color: #fcd34d; }
   color: #fff;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
 }
+html[data-theme="dark"] .exp-course-pill.active {
+  color: #091512;
+}
 .exp-course-dot {
   width: 8px;
   height: 8px;
@@ -10340,6 +10362,13 @@ html[data-theme="dark"] .lb-status-break { color: #fcd34d; }
 }
 .exp-course-pill.active .exp-course-dot {
   background: #fff;
+}
+html[data-theme="dark"] .exp-course-pill.active .exp-course-dot {
+  background: #091512;
+}
+html[data-theme="dark"] .exp-course-pill.active small {
+  background: rgba(9, 21, 18, 0.18);
+  color: #091512;
 }
 .exp-course-pill small {
   padding: 1px 6px;
@@ -11210,7 +11239,9 @@ body.runner-split-wide.runner-split-ref .container {
   align-items: center;
   flex-direction: column;
   gap: 3px;
-  background: var(--panel);
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
   border-right: 1px solid var(--line);
 }
 
@@ -20354,13 +20385,22 @@ html[data-theme="dark"] .runner-prov-pill {
   }
 }
 
-/* Global Reduced-Motion Accessibility Safety */
+/* Global Reduced-Motion Accessibility Safety (Modern Web Guidance compliant: keep static color/opacity cues, disable spatial motion) */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    animation-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+  .course-card:hover,
+  .hero-exam-chip:hover,
+  .exp-course-pill:hover,
+  .primary-btn:active,
+  .ghost-btn:active,
+  .st-btn:active,
+  .mobile-dock-btn:active,
+  .ai-chip-btn:active {
+    transform: none !important;
   }
 }
 
@@ -21168,9 +21208,7 @@ html[data-theme="dark"] .course-dbh-pill.tier-f {
   text-align: left;
   overflow-wrap: anywhere;
   border: 1px solid transparent;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  backdrop-filter: blur(10px) saturate(145%);
-  -webkit-backdrop-filter: blur(10px) saturate(145%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
   cursor: default;
   vertical-align: middle;
 }
@@ -22996,11 +23034,9 @@ button.lovdata-cite-pill.lovdata-lookup-pill:hover:not(:disabled) {
   gap: 7px;
   padding: 13px 15px;
   margin: 12px 0;
-  border-radius: 18px;
+  border-radius: var(--r-lg, 18px);
   border: 1px solid var(--glass-edge);
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(18px) saturate(175%);
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  background: var(--glass-card, var(--panel));
   box-shadow: var(--glass-highlight), 0 4px 18px rgba(15, 23, 21, 0.045);
 }
 
@@ -23039,11 +23075,9 @@ button.lovdata-cite-pill.lovdata-lookup-pill:hover:not(:disabled) {
 /* Juridisk Praktikum Card & Metode Bar (matches .acct-paper-card Liquid Glass) */
 .law-praktikum-card {
   padding: 15px 16px;
-  border-radius: 18px;
+  border-radius: var(--r-lg, 18px);
   border: 1px solid var(--glass-edge);
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(18px) saturate(175%);
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  background: var(--glass-card, var(--panel));
   box-shadow: var(--glass-highlight), 0 4px 18px rgba(15, 23, 21, 0.045);
   margin-bottom: 10px;
 }
@@ -24763,9 +24797,9 @@ html.has-resume-banner #resume-banner[hidden] {
 }
 
 /* ==========================================================================
-   Fix #1 (cf73af68): Responsive Topbar Anti-Overlap & Zero Left Clipping
-   High-specificity rules after Liquid Glass base overrides so .primary-btn,
-   .ghost-btn, and .tab-btn never clobber compact desktop topbar sizing.
+   Unified Apple iOS 26/27 Liquid Glass Topbar & Anti-Overlap Container Ladder
+   Single authoritative @container topbar ladder (zero inverted @media overrides).
+   Deduplicates desktop left-rail logo & guarantees zero Resume/Community/Break overlap.
    ========================================================================== */
 @media (min-width: 821px) {
   #global-header {
@@ -24786,10 +24820,15 @@ html.has-resume-banner #resume-banner[hidden] {
     overflow: hidden;
     box-sizing: border-box;
   }
+  /* Left workspace rail already shows the Study-OS emblem on desktop >= 821px */
+  #global-header .brand .brand-logo {
+    display: none;
+  }
   #global-header .brand {
     flex: 0 0 auto;
     min-width: 0;
     white-space: nowrap;
+    gap: 6px;
   }
   #global-header .main-tabs {
     display: flex;
@@ -24821,24 +24860,29 @@ html.has-resume-banner #resume-banner[hidden] {
     min-width: 0;
     gap: 6px;
   }
+  #global-header .topbar-stats #global-work-action-btn {
+    max-width: 118px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   #global-header .topbar-stats .hdr-resume-btn,
   #global-header .topbar-stats #hdr-resume-run-btn,
   #global-header .topbar-stats #btn-resume-run {
     flex: 0 1 auto;
     min-width: 0;
-    max-width: 184px;
+    max-width: 168px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  /* Compact desktop tier (<= 1340px container): hide text labels on icon buttons & work pill */
+  /* Compact desktop tier (<= 1340px container): icon-only utility buttons */
   @container topbar (max-width: 1340px) {
     #global-header .topbar-inner {
       padding: 6px 12px;
       gap: 6px;
     }
-    #global-header .brand { gap: 7px; }
     #global-header .brand strong { font-size: 14.5px; }
     #global-header .main-tabs { gap: 2px; padding: 2px; }
     #global-header .main-tabs .tab-btn {
@@ -24857,7 +24901,7 @@ html.has-resume-banner #resume-banner[hidden] {
     #global-header .topbar-stats #btn-resume-run {
       padding: 5px 10px;
       font-size: 12px;
-      max-width: 148px;
+      max-width: 138px;
     }
     #global-header .topbar-stats #hdr-lang-btn {
       padding: 5px 7px;
@@ -24880,9 +24924,9 @@ html.has-resume-banner #resume-banner[hidden] {
     }
   }
 
-  /* Narrow / split-screen desktop (<= 1220px container): keep ALL 7 nav tabs 100% visible unclipped! */
+  /* Narrow / split-screen desktop (<= 1220px container): keep ALL 7 tabs 100% unclipped */
   @container topbar (max-width: 1220px) {
-    #global-header .brand > span { display: none; }
+    #global-header .brand { display: none; }
     #global-header #evening-break-tools-btn { display: none !important; }
     #global-header .topbar-stats #hdr-lang-btn > span:not(.is-on) { display: none; }
     #global-header .topbar-stats #hdr-lang-btn {
@@ -24899,10 +24943,13 @@ html.has-resume-banner #resume-banner[hidden] {
       padding: 5px 8px;
       font-size: 11.5px;
     }
+    #global-header .topbar-stats #global-work-action-btn {
+      max-width: 96px;
+    }
     #global-header .topbar-stats .hdr-resume-btn,
     #global-header .topbar-stats #hdr-resume-run-btn,
     #global-header .topbar-stats #btn-resume-run {
-      max-width: 126px;
+      max-width: 116px;
     }
     #global-header .settings-trigger-btn,
     #global-header .chat-hdr-btn,
@@ -24912,15 +24959,37 @@ html.has-resume-banner #resume-banner[hidden] {
     }
   }
 
-  /* Collapsed half-screen desktop (<= 960px container): clean 2-row topbar so ZERO tabs ever clip */
-  @container topbar (max-width: 960px) {
+  /* Wrap cleanly into a concentric 2-row Liquid Glass capsule whenever container <= 1020px
+     OR <= 1120px while Resume button + Community tab are both active simultaneously */
+  @container topbar (max-width: 1120px) {
+    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])):has([data-nav="community"]:not([hidden])) {
+      flex-wrap: wrap;
+      row-gap: 6px;
+      padding: 6px 12px;
+      border-radius: 22px;
+    }
+    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])):has([data-nav="community"]:not([hidden])) .brand {
+      display: inline-flex;
+    }
+    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])):has([data-nav="community"]:not([hidden])) .topbar-stats {
+      margin-left: auto;
+    }
+    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])):has([data-nav="community"]:not([hidden])) .main-tabs {
+      order: 3;
+      flex: 1 0 100%;
+      justify-content: center;
+      padding: 2px 4px;
+    }
+  }
+
+  @container topbar (max-width: 980px) {
     #global-header .topbar-inner {
       flex-wrap: wrap;
       row-gap: 6px;
-      padding: 6px 10px;
-      border-radius: 18px;
+      padding: 6px 12px;
+      border-radius: 22px;
     }
-    #global-header .brand > span { display: block; }
+    #global-header .brand { display: inline-flex; }
     #global-header .topbar-stats {
       margin-left: auto;
     }
@@ -24929,7 +24998,7 @@ html.has-resume-banner #resume-banner[hidden] {
       flex: 1 0 100%;
       justify-content: center;
       overflow-x: auto;
-      padding: 2px 3px;
+      padding: 2px 4px;
     }
     #global-header .main-tabs .tab-btn {
       padding: 5px 8.5px;
@@ -24938,106 +25007,73 @@ html.has-resume-banner #resume-banner[hidden] {
   }
 }
 
-@media (min-width: 821px) and (max-width: 1340px) {
-  #global-header .topbar-inner {
-    padding: 6px 12px;
-    gap: 6px;
-  }
-  #global-header .brand { gap: 7px; }
-  #global-header .brand strong { font-size: 14.5px; }
-  #global-header .main-tabs { gap: 2px; padding: 2px; }
-  #global-header .main-tabs .tab-btn {
-    padding: 5px 8px;
-    font-size: 12.5px;
-  }
-  #global-header .topbar-stats { gap: 4.5px; }
-  #global-header .topbar-stats .topbar-action-btn,
-  #global-header .topbar-stats #hdr-signin-btn {
-    padding: 5px 9px;
-    font-size: 12px;
-    white-space: nowrap;
-  }
-  #global-header .topbar-stats .hdr-resume-btn,
-  #global-header .topbar-stats #hdr-resume-run-btn,
-  #global-header .topbar-stats #btn-resume-run {
-    padding: 5px 10px;
-    font-size: 12px;
-    max-width: 148px;
-  }
-  #global-header .topbar-stats #hdr-lang-btn {
-    padding: 5px 7px;
-    font-size: 11px;
-  }
-  #global-header .settings-trigger-label,
-  #global-header .adamlite-hdr-label,
-  #global-header .chat-hdr-label,
-  #global-header #global-work-pill {
-    display: none !important;
-  }
-  #global-header .settings-trigger-btn,
-  #global-header .chat-hdr-btn,
-  #global-header .adamlite-hdr-btn {
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    justify-content: center;
-    flex-shrink: 0;
-  }
+/* ==========================================================================
+   Apple iOS 26/27 Liquid Glass Surface Elevation, Dark Palette Alignment & A11y
+   ========================================================================== */
+.ref-drawer,
+.explorer-drawer,
+.quick-fix-popover,
+.ai-settings-popover,
+.ai-codex-popover.ai-menu-pop,
+.study-tour-popover,
+.mc-og-dialog,
+.journal-dialog,
+.exam-recall-dialog,
+.pensum-modal-dialog,
+.pdfcraft-dialog {
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  backdrop-filter: blur(26px) saturate(185%);
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-highlight), var(--shadow-lg);
+}
+html[data-theme="dark"] .mc-og-dialog,
+html[data-theme="dark"] .pensum-modal-dialog,
+html[data-theme="dark"] .journal-dialog,
+html[data-theme="dark"] .exam-recall-dialog,
+html[data-theme="dark"] .pdfcraft-dialog {
+  background: var(--glass-bg-strong);
+  border-color: var(--glass-border);
+}
+.journal-dialog::backdrop,
+.draft-img-lightbox::backdrop,
+.mc-og-dialog::backdrop,
+.exam-recall-dialog::backdrop,
+.pensum-modal-dialog::backdrop,
+.pdfcraft-dialog::backdrop {
+  background: rgba(5, 11, 9, 0.54);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+html[data-theme="dark"] .mc-hm-cell.lv-0 {
+  background: rgba(255, 255, 255, 0.06);
 }
 
-@media (min-width: 821px) and (max-width: 1240px) {
-  #global-header .brand > span { display: none; }
-  #global-header #evening-break-tools-btn { display: none !important; }
-  #global-header .topbar-stats #hdr-lang-btn > span:not(.is-on) { display: none; }
-  #global-header .topbar-stats #hdr-lang-btn {
-    min-width: 30px;
-    height: 32px;
-    padding: 0 7px;
-  }
-  #global-header .main-tabs .tab-btn {
-    padding: 5px 7px;
-    font-size: 12px;
-  }
-  #global-header .topbar-stats .topbar-action-btn,
-  #global-header .topbar-stats #hdr-signin-btn {
-    padding: 5px 8px;
-    font-size: 11.5px;
-  }
-  #global-header .topbar-stats .hdr-resume-btn,
-  #global-header .topbar-stats #hdr-resume-run-btn,
-  #global-header .topbar-stats #btn-resume-run {
-    max-width: 126px;
-  }
-  #global-header .settings-trigger-btn,
-  #global-header .chat-hdr-btn,
-  #global-header .adamlite-hdr-btn {
-    width: 32px;
-    height: 32px;
-  }
+/* Crisp Apple-styled native selects in Course Explorer & Notes */
+#view-course select,
+#view-references select,
+.ref-drawer select {
+  border-radius: var(--r-sm, 12px);
+  border: 1px solid var(--line);
+  background-color: var(--panel-alt);
+  color: var(--ink);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+#view-course select:focus-visible,
+#view-references select:focus-visible,
+.ref-drawer select:focus-visible {
+  outline: 2.5px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
-@media (min-width: 821px) and (max-width: 980px) {
-  #global-header .topbar-inner {
-    flex-wrap: wrap;
-    row-gap: 6px;
-    padding: 6px 10px;
-    border-radius: 18px;
-  }
-  #global-header .brand > span { display: block; }
-  #global-header .topbar-stats {
-    margin-left: auto;
-  }
-  #global-header .main-tabs {
-    order: 3;
-    flex: 1 0 100%;
-    justify-content: center;
-    overflow-x: auto;
-    padding: 2px 3px;
-  }
-  #global-header .main-tabs .tab-btn {
-    padding: 5px 8.5px;
-    font-size: 12px;
-  }
+/* Restore stripped keyboard focus indicators (WCAG 2.4.7 / Apple HIG) */
+.prov-has-tip:focus-visible,
+.hero-queue-card:focus-visible,
+.sched-mini.is-clickable:focus-visible,
+.roadmap-reset-major-btn:focus-visible,
+.roadmap-major-opt:focus-visible {
+  outline: 2.5px solid var(--focus-ring) !important;
+  outline-offset: 2px !important;
 }
 
 /* ==========================================================================

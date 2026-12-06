@@ -9,8 +9,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Study-OS Pad">
-  <meta name="theme-color" content="#0f766e" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f6e57" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#090d0c" media="(prefers-color-scheme: dark)">
+  <script>
+    (function(){try{var t=localStorage.getItem('study-os-theme-v2');if(t!=='dark'&&t!=='light'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.dataset.theme=t;}catch(e){}})();
+  </script>
   <title>Study-OS Live Pad Studio</title>
   <link rel="manifest" href="./pad.webmanifest?v=1">
   <link rel="shortcut icon" href="/favicon.ico?v=3">
@@ -21,59 +24,93 @@
   <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <style>
     :root {
-      --bg: #f1f5f4;
+      color-scheme: light;
+      --bg: #f3f5f7;
       --panel: #ffffff;
-      --panel-alt: #f5f8f7;
-      --glass-bg: rgba(255, 255, 255, 0.88);
-      --glass-strong: rgba(255, 255, 255, 0.95);
-      --glass-edge: rgba(15, 23, 42, 0.1);
+      --panel-alt: #eef2f5;
+      --glass-bg: rgba(255, 255, 255, 0.82);
+      --glass-strong: rgba(255, 255, 255, 0.94);
+      --glass-edge: rgba(17, 22, 21, 0.09);
       --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.92);
-      --ink: #0f172a;
-      --muted: #526170;
-      --line: rgba(15, 23, 42, 0.1);
-      --accent: #0f766e;
-      --accent-strong: #0c5f59;
-      --accent-soft: rgba(15, 118, 110, 0.11);
+      --ink: #111615;
+      --muted: #4e5c59;
+      --line: rgba(17, 22, 21, 0.09);
+      --accent: #0f6e57;
+      --accent-strong: #0b5845;
+      --accent-soft: rgba(15, 110, 87, 0.11);
       --ocr: #1d4ed8;
       --ocr-soft: rgba(37, 99, 235, 0.11);
-      --good: #059669;
-      --good-soft: rgba(5, 150, 105, 0.12);
+      --good: #126840;
+      --good-soft: rgba(18, 104, 64, 0.12);
       --warn: #b45309;
       --warn-soft: rgba(217, 119, 6, 0.13);
       --bad: #dc2626;
       --bad-soft: rgba(220, 38, 38, 0.11);
       --paper-bg: #ffffff;
-      --paper-edge: rgba(15, 23, 42, 0.12);
+      --paper-edge: rgba(17, 22, 21, 0.12);
       --paper-dot: rgba(15, 23, 42, 0.16);
       --paper-rule: rgba(37, 99, 235, 0.12);
       --paper-margin: rgba(220, 38, 38, 0.15);
-      --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.05);
-      --shadow-md: 0 8px 28px rgba(15, 23, 42, 0.1);
+      --shadow-sm: 0 2px 10px rgba(15, 23, 21, 0.05);
+      --shadow-md: 0 8px 28px rgba(15, 23, 21, 0.1);
+    }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #090d0c;
+      --panel: #131a18;
+      --panel-alt: #1a2320;
+      --glass-bg: rgba(18, 26, 23, 0.84);
+      --glass-strong: rgba(21, 30, 27, 0.94);
+      --glass-edge: rgba(255, 255, 255, 0.12);
+      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      --ink: #eff4f2;
+      --muted: #93a59f;
+      --line: rgba(255, 255, 255, 0.09);
+      --accent: #34c78b;
+      --accent-strong: #46d69b;
+      --accent-soft: rgba(52, 199, 139, 0.15);
+      --ocr: #60a5fa;
+      --ocr-soft: rgba(96, 165, 250, 0.16);
+      --good: #3dd18c;
+      --good-soft: rgba(61, 209, 140, 0.16);
+      --warn: #f0b651;
+      --warn-soft: rgba(240, 182, 81, 0.16);
+      --bad: #f27487;
+      --bad-soft: rgba(242, 116, 135, 0.16);
+      --paper-bg: #fcfdfd;
+      --paper-edge: rgba(255, 255, 255, 0.18);
+      --paper-dot: rgba(15, 23, 42, 0.17);
+      --paper-rule: rgba(37, 99, 235, 0.12);
+      --paper-margin: rgba(220, 38, 38, 0.15);
+      --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.28);
+      --shadow-md: 0 12px 34px rgba(0, 0, 0, 0.45);
     }
 
     @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #080c0b;
-        --panel: #121917;
-        --panel-alt: #17211e;
-        --glass-bg: rgba(18, 26, 23, 0.9);
-        --glass-strong: rgba(21, 31, 28, 0.96);
-        --glass-edge: rgba(255, 255, 255, 0.11);
-        --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
-        --ink: #eef5f2;
-        --muted: #98aea7;
-        --line: rgba(255, 255, 255, 0.1);
-        --accent: #2dd4bf;
-        --accent-strong: #14b8a6;
-        --accent-soft: rgba(45, 212, 191, 0.15);
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #090d0c;
+        --panel: #131a18;
+        --panel-alt: #1a2320;
+        --glass-bg: rgba(18, 26, 23, 0.84);
+        --glass-strong: rgba(21, 30, 27, 0.94);
+        --glass-edge: rgba(255, 255, 255, 0.12);
+        --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+        --ink: #eff4f2;
+        --muted: #93a59f;
+        --line: rgba(255, 255, 255, 0.09);
+        --accent: #34c78b;
+        --accent-strong: #46d69b;
+        --accent-soft: rgba(52, 199, 139, 0.15);
         --ocr: #60a5fa;
         --ocr-soft: rgba(96, 165, 250, 0.16);
-        --good: #34d399;
-        --good-soft: rgba(52, 211, 153, 0.16);
-        --warn: #fbbf24;
-        --warn-soft: rgba(251, 191, 36, 0.16);
-        --bad: #f87171;
-        --bad-soft: rgba(248, 113, 113, 0.16);
+        --good: #3dd18c;
+        --good-soft: rgba(61, 209, 140, 0.16);
+        --warn: #f0b651;
+        --warn-soft: rgba(240, 182, 81, 0.16);
+        --bad: #f27487;
+        --bad-soft: rgba(242, 116, 135, 0.16);
         --paper-bg: #fcfdfd;
         --paper-edge: rgba(255, 255, 255, 0.18);
         --paper-dot: rgba(15, 23, 42, 0.17);
@@ -82,6 +119,11 @@
         --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.28);
         --shadow-md: 0 12px 34px rgba(0, 0, 0, 0.45);
       }
+    }
+
+    button:focus-visible, input:focus-visible, a:focus-visible {
+      outline: 2.5px solid var(--accent);
+      outline-offset: 2px;
     }
 
     *, *::before, *::after {
@@ -1082,6 +1124,13 @@
       flex-direction: column;
       gap: 5px;
       position: relative;
+      container-type: inline-size;
+      container-name: inkpane;
+    }
+
+    @container inkpane (max-width: 780px) {
+      .tb-btn .tb-lbl { display: none; }
+      .tb-btn { padding: 0 6px; }
     }
 
     .ink-toolbar {
@@ -1258,17 +1307,28 @@
       gap: 2px;
       padding: 3px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.88);
+      background: rgba(255, 255, 255, 0.9);
+      color: #111615;
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(15, 23, 42, 0.1);
-      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.08);
+      border: 1px solid rgba(15, 23, 42, 0.11);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 3px 12px rgba(15, 23, 42, 0.08);
       transition: opacity 0.16s ease;
     }
     .canvas-stage.is-dark-paper .zoom-hud {
-      background: rgba(22, 29, 36, 0.88);
+      background: rgba(18, 26, 23, 0.9);
       border-color: rgba(255, 255, 255, 0.14);
-      color: #e2e8f0;
+      color: #eff4f2;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 4px 14px rgba(0, 0, 0, 0.36);
+    }
+    .canvas-stage.is-drawing .zoom-hud,
+    .canvas-stage.is-panning .zoom-hud,
+    .canvas-stage.is-drawing .canvas-badge,
+    .canvas-stage.is-panning .canvas-badge,
+    .canvas-stage.is-drawing .float-pill-tray,
+    .canvas-stage.is-panning .float-pill-tray {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
     }
     .canvas-stage.is-drawing .zoom-hud {
       opacity: 0.25;
@@ -1408,7 +1468,8 @@
       inset: 10px;
       border-radius: 14px;
       border: 2px dashed var(--accent);
-      background: rgba(15, 118, 110, 0.09);
+      background: rgba(15, 110, 87, 0.09);
+      -webkit-backdrop-filter: blur(4px);
       backdrop-filter: blur(4px);
       display: flex;
       align-items: center;
@@ -1480,18 +1541,28 @@
       gap: 7px;
       padding: 5px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.88);
+      background: rgba(255, 255, 255, 0.9);
+      color: #111615;
       backdrop-filter: blur(18px) saturate(180%);
       -webkit-backdrop-filter: blur(18px) saturate(180%);
-      border: 1px solid rgba(15, 23, 42, 0.11);
-      box-shadow: 0 8px 26px rgba(15, 23, 42, 0.14);
+      border: 1px solid rgba(17, 22, 21, 0.11);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 8px 26px rgba(15, 23, 42, 0.14);
     }
-    @media (prefers-color-scheme: dark) {
-      .float-pill-tray {
-        background: rgba(18, 26, 23, 0.88);
-        border-color: rgba(255, 255, 255, 0.14);
-        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
-      }
+    .float-pill-tray .btn-secondary {
+      background: rgba(238, 242, 245, 0.92);
+      color: #111615;
+      border-color: rgba(17, 22, 21, 0.12);
+    }
+    .canvas-stage.is-dark-paper .float-pill-tray {
+      background: rgba(18, 26, 23, 0.9);
+      color: #eff4f2;
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 8px 28px rgba(0, 0, 0, 0.44);
+    }
+    .canvas-stage.is-dark-paper .float-pill-tray .btn-secondary {
+      background: rgba(26, 35, 32, 0.92);
+      color: #eff4f2;
+      border-color: rgba(255, 255, 255, 0.14);
     }
     .float-pill-tray .btn-primary,
     .float-pill-tray .btn-ocr,
@@ -1549,15 +1620,15 @@
       text-align: center;
     }
 
-    /* ---------------- Landscape Tablet Studio (>= 860px) ---------------- */
-    @media (min-width: 860px) {
+    /* ---------------- Landscape Tablet & HyperOS Workstation Window (>= 680px) ---------------- */
+    @media (min-width: 680px) {
       html, body {
         height: 100dvh;
         overflow: hidden;
       }
       .studio-grid {
         display: grid;
-        grid-template-columns: minmax(285px, 34%) minmax(0, 1fr);
+        grid-template-columns: minmax(248px, 34%) minmax(0, 1fr);
         gap: 7px;
       }
       .studio-grid.is-zen {
@@ -1573,8 +1644,21 @@
       .q-snippet-body[hidden] { display: block !important; }
     }
 
-    /* ---------------- Portrait Phone / Narrow (< 860px) ---------------- */
-    @media (max-width: 859px) {
+    @media (min-width: 680px) and (max-width: 1040px) {
+      .studio-header {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .studio-header::-webkit-scrollbar { display: none; }
+      .brand-full { display: none; }
+      .remote-row.cols-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    /* ---------------- Portrait Phone (< 680px) ---------------- */
+    @media (max-width: 679px) {
       #btn-zen, #zen-mini-nav { display: none !important; }
       .canvas-stage {
         height: clamp(360px, 56dvh, 560px);
@@ -1597,6 +1681,14 @@
       .tb-btn .tb-lbl { display: none; }
       .brand-full { display: none; }
       .rm-btn { font-size: 11.5px; padding: 6px 5px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .status-dot.is-pulse,
+      .waiting-ring,
+      .wait-dot {
+        animation: none !important;
+      }
     }
   </style>
 </head>
@@ -1867,7 +1959,7 @@
           <div class="remote-row cols-2" id="self-grade-row" hidden>
             <button type="button" class="rm-btn is-good" id="btn-got-it" title="Mark Got It on PC">
               <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-              <span id="lbl-got-it">Got It ✓</span>
+              <span id="lbl-got-it">Got It</span>
             </button>
             <button type="button" class="rm-btn is-revisit" id="btn-revisit" title="Mark Revisit on PC">
               <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
@@ -6119,7 +6211,7 @@
         setText('fb-sol-title', 'Solution Summary', 'Løsningssammendrag');
         setText('preview-title', 'Last Sent to PC', 'Sist sendt til PC');
 
-        setText('lbl-got-it', 'Got It ✓', 'Kan denne ✓');
+        setText('lbl-got-it', 'Got It', 'Kan denne');
         setText('lbl-revisit', 'Revisit', 'Repeter');
         setText('lbl-prev-q', '← Prev', '← Forrige');
         setText('lbl-check-answer', 'Check / Submit', 'Sjekk / Send');

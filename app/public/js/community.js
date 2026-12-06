@@ -2398,16 +2398,16 @@ window.StudyCommunity = (() => {
   }
 
   const AVATAR_PRESETS = [
-    { id: 'owl', glyph: '🦉', bg: '#2c4c6e' },
-    { id: 'fox', glyph: '🦊', bg: '#9a4c28' },
-    { id: 'cat', glyph: '🐱', bg: '#6d3b8e' },
-    { id: 'penguin', glyph: '🐧', bg: '#285e6b' },
-    { id: 'rocket', glyph: '🚀', bg: '#29487d' },
-    { id: 'book', glyph: '📚', bg: '#1f6b58' },
-    { id: 'coffee', glyph: '☕', bg: '#704b31' },
-    { id: 'spark', glyph: '⚡', bg: '#8a6116' },
-    { id: 'mountain', glyph: '🏔️', bg: '#375c4b' },
-    { id: 'cactus', glyph: '🌵', bg: '#2e6f40' },
+    { id: 'owl', label: 'Owl', bg: 'linear-gradient(145deg,#2c4c6e,#1d3550)', svg: '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="10" r="2.2"/><circle cx="15" cy="10" r="2.2"/><path d="M5 10c0-3.8 3.1-6.5 7-6.5s7 2.7 7 6.5c0 5-3.2 9.5-7 10.5C8.2 19.5 5 15 5 10Z"/><path d="M12 12.2 10.7 14h2.6L12 12.2Z"/></svg>' },
+    { id: 'fox', label: 'Fox', bg: 'linear-gradient(145deg,#b4532a,#7f3518)', svg: '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5 9.5 8h5L19 4.5l1 7.5-8 8-8-8 1-7.5Z"/><path d="M9.5 12.5h.01M14.5 12.5h.01M11 16h2"/></svg>' },
+    { id: 'cat', label: 'Lynx', bg: 'linear-gradient(145deg,#7c3fa6,#512670)', svg: '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10V4.5L9.5 8h5L19 4.5V10a7 7 0 0 1-14 0Z"/><path d="M9.5 12h.01M14.5 12h.01M10.5 15c.9.8 2.1.8 3 0"/></svg>' },
+    { id: 'penguin', label: 'Compass', bg: 'linear-gradient(145deg,#256374,#16424f)', svg: '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><polygon points="15.5 8.5 13.6 13.6 8.5 15.5 10.4 10.4 15.5 8.5"/></svg>' },
+    { id: 'rocket', label: 'Launch', bg: 'linear-gradient(145deg,#2d528f,#1c3663)', svg: '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2 0-2.7a2 2 0 0 0-3-.3Z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.9A12.9 12.9 0 0 1 21 3c0 2.7-.8 7.5-5 11.1A22 22 0 0 1 12 15Z"/></svg>' },
+    { id: 'book', label: 'Scholar', bg: 'linear-gradient(145deg,#1d725c,#114d3d)', svg: '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.2C9.5 4.5 6.3 4.5 4 5.5v13c2.3-1 5.5-1 8 .8 2.5-1.8 5.7-1.8 8-.8v-13c-2.3-1-5.5-1-8 .7Z"/><path d="M12 6.2v13.1"/></svg>' },
+    { id: 'coffee', label: 'Focus Cup', bg: 'linear-gradient(145deg,#7d5437,#553620)', svg: '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Z"/><path d="M16 10h2a2.5 2.5 0 0 1 0 5h-2"/><path d="M7 5.5c0-1 .8-1.5 1.5-1.5M11.5 5.5c0-1 .8-1.5 1.5-1.5"/></svg>' },
+    { id: 'spark', label: 'Bolt', bg: 'linear-gradient(145deg,#a47318,#734d0d)', svg: '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2.5 4.5 13.5 11.5 13.5 10.5 21.5 19.5 10.5 12.5 10.5 13 2.5"/></svg>' },
+    { id: 'mountain', label: 'Peak', bg: 'linear-gradient(145deg,#356551,#204335)', svg: '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 18.5 6.5-11 4.2 6.5 2.8-4 4.5 8.5H3Z"/></svg>' },
+    { id: 'cactus', label: 'Target', bg: 'linear-gradient(145deg,#2a7846,#1a512d)', svg: '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>' },
   ];
   const AVATAR_DATA_RE = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]{16,28000}$/;
   const INITIAL_COLORS = ['#1f6b58', '#29577a', '#6d3b8e', '#8a5a19', '#943c4c', '#2e655f', '#4e4c8a', '#6f4e37'];
@@ -2436,7 +2436,7 @@ window.StudyCommunity = (() => {
       const preset = AVATAR_PRESETS.find((item) => item.id === val.slice(7));
       if (preset) {
         const fontSize = Math.round(safeSize * 0.54);
-        return `<span class="community-avatar community-avatar-preset" aria-hidden="true" style="width:${safeSize}px;height:${safeSize}px;background:${preset.bg};font-size:${fontSize}px">${preset.glyph}</span>`;
+        return `<span class="community-avatar community-avatar-preset" aria-hidden="true" style="width:${safeSize}px;height:${safeSize}px;background:${preset.bg};color:#f8fafc;font-size:${fontSize}px">${preset.svg}</span>`;
       }
     }
     const fontSize = Math.round(safeSize * 0.4);
@@ -2520,7 +2520,7 @@ window.StudyCommunity = (() => {
           <div class="avatar-preset-grid" role="group" aria-label="Preset avatars">
             ${AVATAR_PRESETS.map((p) => `
               <button type="button" class="avatar-preset-btn ${profile.avatar === 'preset:' + p.id ? 'active' : ''}"
-                data-avatar-preset="preset:${p.id}" title="${esc(p.id)}" style="background:${p.bg}">${p.glyph}</button>
+                data-avatar-preset="preset:${p.id}" title="${esc(p.label || p.id)}" aria-label="${esc(p.label || p.id)}" style="background:${p.bg};color:#f8fafc">${p.svg}</button>
             `).join('')}
           </div>
           <label class="field-label">Nickname
@@ -3851,11 +3851,11 @@ window.StudyCommunity = (() => {
   }
 
   const DEMO_LEADERBOARD_ROWS = [
-    { id: 'demo-1', nickname: 'Mira', avatar: '🦉', bio: 'EXC 3430 · Aiming for A on WISEflow', study_minutes: 1320, break_minutes: 210, break_count: 26, completed: 164, attempts: 182, accuracy: 91, mode: 'working', elapsed_seconds: 1840, updated_at: Date.now() - 12_000, break_ends_at: 0 },
-    { id: 'demo-2', nickname: 'Noah', avatar: '🦊', bio: 'EBA 1181 & EBA 3400 · Daily 75m blocks', study_minutes: 840, break_minutes: 145, break_count: 18, completed: 96, attempts: 112, accuracy: 86, mode: 'break', elapsed_seconds: 0, updated_at: Date.now() - 8_000, break_ends_at: Date.now() + 260_000 },
-    { id: 'demo-3', nickname: 'Lin', avatar: '⚡', bio: 'EXC 3420 Macro & WS-PS drills', study_minutes: 510, break_minutes: 85, break_count: 11, completed: 54, attempts: 60, accuracy: 90, mode: 'working', elapsed_seconds: 920, updated_at: Date.now() - 20_000, break_ends_at: 0 },
-    { id: 'demo-4', nickname: 'Henrik', avatar: '🎯', bio: 'BI Oslo · Accounting & OB notes', study_minutes: 290, break_minutes: 50, break_count: 7, completed: 29, attempts: 37, accuracy: 78, mode: 'idle', elapsed_seconds: 0, updated_at: 0, break_ends_at: 0 },
-    { id: 'demo-5', nickname: 'Sofia', avatar: '📚', bio: 'First week on Study-OS', study_minutes: 110, break_minutes: 20, break_count: 3, completed: 12, attempts: 15, accuracy: 80, mode: 'idle', elapsed_seconds: 0, updated_at: 0, break_ends_at: 0 },
+    { id: 'demo-1', nickname: 'Mira', avatar: 'preset:owl', bio: 'EXC 3430 · Aiming for A on WISEflow', study_minutes: 1320, break_minutes: 210, break_count: 26, completed: 164, attempts: 182, accuracy: 91, mode: 'working', elapsed_seconds: 1840, updated_at: Date.now() - 12_000, break_ends_at: 0 },
+    { id: 'demo-2', nickname: 'Noah', avatar: 'preset:fox', bio: 'EBA 1181 & EBA 3400 · Daily 75m blocks', study_minutes: 840, break_minutes: 145, break_count: 18, completed: 96, attempts: 112, accuracy: 86, mode: 'break', elapsed_seconds: 0, updated_at: Date.now() - 8_000, break_ends_at: Date.now() + 260_000 },
+    { id: 'demo-3', nickname: 'Lin', avatar: 'preset:spark', bio: 'EXC 3420 Macro & WS-PS drills', study_minutes: 510, break_minutes: 85, break_count: 11, completed: 54, attempts: 60, accuracy: 90, mode: 'working', elapsed_seconds: 920, updated_at: Date.now() - 20_000, break_ends_at: 0 },
+    { id: 'demo-4', nickname: 'Henrik', avatar: 'preset:cactus', bio: 'BI Oslo · Accounting & OB notes', study_minutes: 290, break_minutes: 50, break_count: 7, completed: 29, attempts: 37, accuracy: 78, mode: 'idle', elapsed_seconds: 0, updated_at: 0, break_ends_at: 0 },
+    { id: 'demo-5', nickname: 'Sofia', avatar: 'preset:book', bio: 'First week on Study-OS', study_minutes: 110, break_minutes: 20, break_count: 3, completed: 12, attempts: 15, accuracy: 80, mode: 'idle', elapsed_seconds: 0, updated_at: 0, break_ends_at: 0 },
   ];
 
   let activeBoardTab = 'overall';

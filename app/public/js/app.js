@@ -17833,8 +17833,11 @@ window.StudyApp = (() => {
     document.querySelector('[data-nav="community"]').hidden = !window.StudyCommunity.enabled;
     const mobComm = document.getElementById('mobile-dock-community');
     const mobExams = document.getElementById('mobile-dock-exams');
-    if (mobComm) mobComm.hidden = !window.StudyCommunity.enabled;
-    if (mobExams) mobExams.hidden = Boolean(window.StudyCommunity.enabled);
+    const mobMetrics = document.getElementById('mobile-dock-metrics');
+    // Keep Apple HIG 5-tab mobile dock: Home, Exams, Courses, Notes, Plan (Community & Metrics via header/Home)
+    if (mobExams) mobExams.hidden = false;
+    if (mobComm) mobComm.hidden = true;
+    if (mobMetrics) mobMetrics.hidden = true;
     document.getElementById('runner-room-popover')?.addEventListener('toggle', (ev) => {
       if (ev.newState === 'open') {
         window.StudyRooms?.renderRunnerPopover?.();

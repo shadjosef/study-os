@@ -1015,6 +1015,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     seo_css_sub = f"../seo.css?v={seo_css_v}" if seo_css_v else "../seo.css"
     seo_css_abs = f"/seo.css?v={seo_css_v}" if seo_css_v else "/seo.css"
 
+    seo_demos_file = out_dir / "seo-demos.css"
+    seo_demos_v = hashlib.sha256(seo_demos_file.read_bytes()).hexdigest()[:8] if seo_demos_file.is_file() else ""
+    seo_demos_css_root = f"./seo-demos.css?v={seo_demos_v}" if seo_demos_v else "./seo-demos.css"
+
     i18n_js_file = out_dir / "js" / "i18n.js"
     i18n_js_v = hashlib.sha256(i18n_js_file.read_bytes()).hexdigest()[:8] if i18n_js_file.is_file() else ""
     i18n_js_root = f"./js/i18n.js?v={i18n_js_v}" if i18n_js_v else "./js/i18n.js"
@@ -1641,6 +1645,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
   <title>{escape(oslo_title)}</title>
 {SEO_ICON_LINKS}
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
+  <link rel="stylesheet" href="{escape(seo_demos_css_root, quote=True)}">
   <script src="{escape(i18n_js_root, quote=True)}" defer></script>
   <script type="application/ld+json">{json.dumps(oslo_json_ld, ensure_ascii=False)}</script>
 </head>
@@ -2510,6 +2515,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
   <title>{escape(sync_title)}</title>
 {SEO_ICON_LINKS}
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
+  <link rel="stylesheet" href="{escape(seo_demos_css_root, quote=True)}">
   <script src="{escape(i18n_js_root, quote=True)}" defer></script>
   <script type="application/ld+json">{json.dumps(sync_json_ld, ensure_ascii=False)}</script>
 </head>
