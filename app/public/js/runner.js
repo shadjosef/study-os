@@ -1218,6 +1218,109 @@ window.StudyRunner = (() => {
   // ---------------------------------------------------------------------------
   // MCQ RANDOMIZATION & SHARED CASE CONTEXT HELPERS
   // ---------------------------------------------------------------------------
+  const SHORTCUT_STORAGE_KEY = 'study-os-shortcuts-v1';
+  const DEFAULT_SHORTCUTS = Object.freeze({
+    solution: 's',
+    next: 'n',
+    hint: 'h',
+    reference: 'o',
+    pause: 'p',
+    flag: 'f',
+    split: 'v',
+    tutor: 't',
+    explorer: 'e',
+    gotIt: 'g',
+    revisit: 'x',
+    break: '', // Off by default to prevent accidental break triggers while studying
+  });
+  const SHORTCUT_META = Object.freeze([
+    { id: 'solution', label: 'Reveal solution', group: 'Answering', desc: 'Show the worked solution & rubric' },
+    { id: 'next', label: 'Check / Next question', group: 'Answering', desc: 'Check answer or move to the next question' },
+    { id: 'hint', label: 'Show hint', group: 'Study tools', desc: 'Reveal the next Socratic hint' },
+    { id: 'reference', label: 'Toggle reference notes', group: 'Study tools', desc: 'Open or minimize Course Notes (preserves scroll)' },
+    { id: 'tutor', label: 'Toggle Adamlite tutor', group: 'Study tools', desc: 'Open or close the side AI tutor' },
+    { id: 'gotIt', label: 'Got It (100%) & Next', group: 'Answering', desc: 'Confirm written answer after reveal' },
+    { id: 'revisit', label: 'Flag Revisit & Next', group: 'Answering', desc: 'Queue written question for retry after reveal' },
+    { id: 'flag', label: 'Flag question', group: 'Navigation', desc: 'Toggle revisit / exam review flag' },
+    { id: 'split', label: 'Focus / Split view', group: 'Navigation', desc: 'Switch between focused and split workspace' },
+    { id: 'explorer', label: 'Course explorer', group: 'Navigation', desc: 'Toggle the course & exam explorer sidebar' },
+    { id: 'pause', label: 'Pause / Resume timer', group: 'Session', desc: 'Pause or resume the active exercise timer' },
+    { id: 'break', label: 'Start study break', group: 'Session', desc: 'Off by default to prevent accidental triggers' },
+  ]);
+
+  function normalizeShortcutKey(raw) {
+    const s = String(raw ?? '').trim().toLowerCase();
+    if (!s || s === 'none' || s === 'off') return '';
+    if (s.length === 1 && /^[a-z0-9]$/.test(s)) return s;
+    return '';
+  }
+
+  function getShortcutConfig() {
+    const out = { ...DEFAULT_SHORTCUTS };
+    try {
+      const saved = JSON.parse(localStorage.getItem(SHORTCUT_STORAGE_KEY) || 'null');
+      if (saved && typeof saved === 'object') {
+        for (const k of Object.keys(DEFAULT_SHORTCUTS)) {
+          if (Object.hasOwn(saved, k)) {
+            out[k] = normalizeShortcutKey(saved[k]);
+          }
+        }
+      }
+    } catch {}
+    return out;
+  }
+
+  function setShortcutKey(actionId, rawKey) {
+    if (!Object.hasOwn(DEFAULT_SHORTCUTS, actionId)) return getShortcutConfig();
+    const clean = normalizeShortcutKey(rawKey);
+    const cur = getShortcutConfig();
+    if (clean) {
+      for (const k of Object.keys(cur)) {
+        if (k !== actionId && cur[k] === clean) cur[k] = '';
+      }
+    }
+    cur[actionId] = clean;
+    try { localStorage.setItem(SHORTCUT_STORAGE_KEY, JSON.stringify(cur)); } catch {}
+    if (activeRun && !document.getElementById('view-runner')?.hidden) renderRunner();
+    return cur;
+  }
+
+  function resetShortcuts() {
+    try { localStorage.removeItem(SHORTCUT_STORAGE_KEY); } catch {}
+    if (activeRun && !document.getElementById('view-runner')?.hidden) renderRunner();
+    return { ...DEFAULT_SHORTCUTS };
+  }
+
+  function formatShortcutKey(k) {
+    return k ? String(k).toUpperCase() : 'Off';
+  }
+
+  function computeSoftWordTarget(q) {
+    if (!q || q.kind === 'mcq') return null;
+    let baseWords = Number(q.solutionWordCount || 0);
+    if (!Number.isFinite(baseWords) || baseWords <= 0) {
+      const raw = String(q.solutionMarkdown || '').trim();
+      if (!raw || /open the examiner guidelines in bi canvas/i.test(raw)) return null;
+      const cleaned = raw
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/\$\$[\s\S]*?\$\$/g, ' formula ')
+        .replace(/\$[^$\n]+\$/g, ' expr ')
+        .replace(/!\[[^\]]*\]\([^)]+\)/g, ' ')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/[*_`#>|-]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const rawWords = cleaned ? cleaned.split(/\s+/).length : 0;
+      baseWords = Math.round(rawWords * 0.72);
+    }
+    if (baseWords < 18) return null;
+    const clamped = Math.min(260, Math.max(25, baseWords));
+    const round5 = (n) => Math.max(15, Math.round(n / 5) * 5);
+    const minW = round5(clamped * 0.72);
+    const maxW = Math.max(minW + 15, round5(clamped * 1.18));
+    return { min: minW, max: maxW, mid: round5(clamped) };
+  }
+
   const MCQ_CROSS_REF_RE = /\b(?:both|neither|either)\s+\(?[a-f]\)?\s+(?:and|or|nor)\s+\(?[a-f]\)?|\b(?:options?|alternatives?)\s+\(?[a-f]\)?\b/i;
   const MCQ_META_TRAILING_RE = /\b(?:all\s+of\s+the\s+above|none\s+of\s+the\s+above|all\s+of\s+these|none\s+of\s+these|alle\s+alternativene|ingen\s+av\s+alternativene)\b/i;
 
@@ -1225,6 +1328,8 @@ window.StudyRunner = (() => {
     if (!q || q.kind !== 'mcq' || !Array.isArray(q.options) || q.options.length < 2) return null;
     const opts = q.options.map((o) => String(o ?? '').trim());
     const identity = opts.map((_, i) => i);
+    // Never shuffle bare PDF-letter options ["A","B","C","D"] because the PDF scan displays fixed a)/b)/c)/d)
+    if (opts.every((o) => /^[A-F]$/i.test(o))) return identity;
     if (opts.some((o) => MCQ_CROSS_REF_RE.test(o))) return identity;
 
     // Anchor trailing meta-options ("All of the above", "None of the above", etc.) at the end
@@ -2265,6 +2370,7 @@ window.StudyRunner = (() => {
           ...entry,
           courseId: q.courseId,
           sourceId: ref.sourceId,
+          canvasUrl: ref.canvasUrl || '',
           questionId: q.id,
           questionTitle: q.title,
           role: ref.role || 'prompt',
@@ -2320,19 +2426,19 @@ window.StudyRunner = (() => {
               </span>
               <span class="pdf-inline-zoom-grp" aria-label="Zoom">
                 <button type="button" class="mini-tool-btn" data-pdf-scale="-" aria-label="Zoom out" title="Zoom out">−</button>
-                <span class="pdf-inline-zoom-val" data-pdf-level>100%</span>
+                <button type="button" class="mini-tool-btn pdf-inline-zoom-val" data-pdf-level data-pdf-zoom-reset title="Click to reset zoom to 100%">100%</button>
                 <button type="button" class="mini-tool-btn" data-pdf-scale="+" aria-label="Zoom in" title="Zoom in">+</button>
               </span>
               <button type="button" class="mini-tool-btn" data-pdf-fit="toggle" title="Toggle auto-trim blank margins" aria-pressed="true">Trim</button>
               <button type="button" class="mini-tool-btn" data-inline-crop-toggle hidden>Full page</button>
               <button type="button" class="mini-tool-btn" data-inline-invert title="Invert PDF colors (dark mode)" aria-label="Invert PDF colors">${icon('contrast', { size: 13 })}</button>
+              ${entry.canvasUrl ? `<a class="mini-tool-btn" href="${esc(entry.canvasUrl)}" target="_blank" rel="noopener" style="text-decoration:none" title="Open original PDF in BI Canvas">Canvas ↗</a>` : ''}
               ${window.StudyPdfCraft?.isAvailable?.() ? `<button type="button" class="mini-tool-btn pdf-edit-craft-btn" data-edit-inline-pdf="${esc(entry.key)}" title="Edit, highlight, annotate, sign, or OCR in PdfCraft (pure Rust WASM)">Edit</button>` : ''}
               <button type="button" class="mini-tool-btn" data-open-inline-pdf="${esc(entry.key)}" data-open-inline-page="${esc(startPage)}" title="Open full multi-page PDF reader (p.${esc(startPage)})" aria-label="Open full PDF">${icon('maximize', { size: 13 })}</button>
             </span>
           </figcaption>
           <p class="muted pdf-status pdf-inline-loading" data-pdf-status role="status" hidden></p>
           <div class="pdf-zoom-scroll pdf-figure-scroll" tabindex="0" aria-label="PDF preview — click for fullscreen or pinch to zoom" title="Click for fullscreen · Pinch trackpad to zoom">
-            <button type="button" class="pdf-zoom-reset-badge" data-pdf-zoom-reset hidden title="Reset zoom to 100%">100%</button>
             <div class="pdf-zoom-page"><canvas aria-hidden="true"></canvas><div class="textLayer"></div></div>
           </div>
         </figure>`;
@@ -3623,14 +3729,20 @@ window.StudyRunner = (() => {
     document.body.classList.toggle('runner-split-ref', isTriPane);
     document.body.classList.toggle('runner-foveal-compact', !isSplit);
 
-    // Preserve left-pane, right-pane, and reference-pane scroll positions when re-rendering the same question
+    // Preserve left-pane, right-pane, and reference-pane scroll positions (including across O minimize/reopen!)
     const sameQuestion = activeRun.lastRenderedQid === q.id;
     const prevLeftEl = document.querySelector('.runner-pane-left-scroll');
     const prevLeftScroll = sameQuestion && prevLeftEl ? prevLeftEl.scrollTop : 0;
     const prevRightEl = document.querySelector('.runner-pane-right');
     const prevRightScroll = sameQuestion && prevRightEl ? prevRightEl.scrollTop : 0;
     const prevRefEl = document.querySelector('.runner-pane-ref-scroll');
-    const prevRefScroll = sameQuestion && prevRefEl ? prevRefEl.scrollTop : 0;
+    if (prevRefEl && activeRun.lastRenderedQid) {
+      activeRun.refScrollByQid = activeRun.refScrollByQid || {};
+      activeRun.refScrollByQid[activeRun.lastRenderedQid] = prevRefEl.scrollTop;
+    }
+    const prevRefScroll = sameQuestion && prevRefEl
+      ? prevRefEl.scrollTop
+      : Number(activeRun.refScrollByQid?.[q.id] || 0);
     activeRun.lastRenderedQid = q.id;
 
     // Top sticky header controls
@@ -3764,11 +3876,14 @@ window.StudyRunner = (() => {
       const inlineLocalPrompt = renderInlineLocalPdfFigures(filteredPromptPdfs);
       if (inlineLocalPrompt.mountItems.length) inlineLocalMountItems.push(...inlineLocalPrompt.mountItems);
       const rawPromptStr = String(q.promptMarkdown || '').trim();
-      const isStandaloneMcq = q.kind === 'mcq' && q.options?.length >= 2 && rawPromptStr && !promptAssets.length
+      const isBareLetterMcq = q.kind === 'mcq' && Array.isArray(q.options) && q.options.length >= 2
+        && q.options.every((o) => /^[A-F]$/i.test(String(o || '').trim()));
+      const isPointerPrompt = /^\s*open the original paper and answer\b/i.test(rawPromptStr) || isBareLetterMcq;
+      const isStandaloneMcq = !isPointerPrompt && q.kind === 'mcq' && q.options?.length >= 2 && rawPromptStr && !promptAssets.length
         && !/\b(figure|diagram|graph|table|chart|image|shown (?:above|below))\b/i.test([rawPromptStr, ...q.options].join(' '));
       const hasCompleteMcqDiagram = Boolean(q.kind === 'mcq' && svgHtml);
-      const hasFullTranscribedPrompt = hasCompleteMcqDiagram || ((rawPromptStr.length >= 140 || isStandaloneMcq)
-        && !/\b(sheet above|pages? above|shown above|figure\s*\d|in the figure|in the graph|graph below|diagram below|table above|chart above)\b/i.test(rawPromptStr));
+      const hasFullTranscribedPrompt = !isPointerPrompt && (hasCompleteMcqDiagram || ((rawPromptStr.length >= 140 || isStandaloneMcq)
+        && !/\b(sheet above|pages? above|shown above|figure\s*\d|in the figure|in the graph|graph below|diagram below|table above|chart above)\b/i.test(rawPromptStr)));
       const rawScanHtml = `${promptAssetsHtml}${inlineLocalPrompt.html}`;
       const scanPageCount = (promptAssets?.length || 0) + (filteredPromptPdfs?.length || 0);
       const collapsedScanHtml = rawScanHtml
@@ -3777,6 +3892,8 @@ window.StudyRunner = (() => {
              <div class="orig-sheet-body">${rawScanHtml}</div>
            </details>`
         : '';
+      // When a pointer-only Canvas PDF crop IS already visible on screen, suppress the repetitive boilerplate text
+      const effectivePromptMdHtml = (isPointerPrompt && rawScanHtml) ? '' : promptMdHtml;
 
       const hasRepeatedContext = isSameCaseContextAsPrevious(q, activeRun);
       const hasRepeatedFigure = isSameFigureAssetAsPrevious(q, activeRun);
@@ -3784,9 +3901,9 @@ window.StudyRunner = (() => {
         contextAssetsHtml ||
         /!\[[^\]]*\]\(|<img\b|<svg\b|\b(?:figure|diagram|graph|ws[–-]ps)\b/i.test(dedupedContextMd)
       );
-      const embedScanInContextCard = Boolean(rawScanHtml && !hasFullTranscribedPrompt && rawPromptStr.length >= 60);
+      const embedScanInContextCard = Boolean(!isPointerPrompt && rawScanHtml && !hasFullTranscribedPrompt && rawPromptStr.length >= 60);
       const usePromptFirstCaseLayout = Boolean(
-        promptMdHtml && (
+        effectivePromptMdHtml && (
           dedupedContextMd.length > 280 ||
           hasFigureOrDiagramInContext ||
           hasRepeatedContext ||
@@ -3795,7 +3912,9 @@ window.StudyRunner = (() => {
       );
 
       let taskContentHtml = '';
-      if (usePromptFirstCaseLayout) {
+      if (isPointerPrompt && rawScanHtml) {
+        taskContentHtml = `${contextHtml}${rawScanHtml}${svgHtml}`;
+      } else if (usePromptFirstCaseLayout) {
         const contextBodyParts = [
           contextHtml,
           embedScanInContextCard ? `<div class="runner-context-figures">${rawScanHtml}</div>` : '',
@@ -3827,11 +3946,11 @@ window.StudyRunner = (() => {
                <div class="runner-context-body">${contextBodyParts.join('')}</div>
              </details>`
           : '';
-        taskContentHtml = `${promptMdHtml}${svgHtml}${contextCardHtml}${!embedScanInContextCard ? collapsedScanHtml : ''}`;
+        taskContentHtml = `${effectivePromptMdHtml}${svgHtml}${contextCardHtml}${!embedScanInContextCard ? collapsedScanHtml : ''}`;
       } else {
         taskContentHtml = `${contextHtml}${hasFullTranscribedPrompt
-          ? `${svgHtml}${promptMdHtml}${collapsedScanHtml}`
-          : `${rawScanHtml}${svgHtml}${promptMdHtml}`}`;
+          ? `${svgHtml}${effectivePromptMdHtml}${collapsedScanHtml}`
+          : `${rawScanHtml}${svgHtml}${effectivePromptMdHtml}`}`;
       }
 
       readerBodyHtml = `
@@ -3946,7 +4065,7 @@ window.StudyRunner = (() => {
                   <span class="badge live"><span class="live-dot" aria-hidden="true"></span><span>Live · ${esc(ipadSess.code.slice(0, 3))}-${esc(ipadSess.code.slice(3))}</span></span>
                 </div>
                 <p class="muted" style="margin:4px 0 8px;font-size:12.5px;line-height:1.45">
-                  Scan <b>once</b> — stays paired for <b>7 days</b> across questions &amp; reloads (keep in iPad Slide Over or Home Screen). Auto-crops margins, lands on this task, and <b>Adamlite checks your steps &amp; fills the scratchpad</b>.
+                  Scan <b>once</b> — stays paired for <b>30 days</b> across questions &amp; reloads (bookmark or Add to Home Screen for the built-in Live Pad ink canvas). Auto-crops margins, syncs your active question &amp; MCQs, and submits straight to this exercise.
                 </p>
                 <div class="row-actions" style="gap:6px;flex-wrap:wrap">
                   <button type="button" class="mini-tool-btn" id="btn-ipad-copy-url">Copy link</button>
@@ -3959,25 +4078,44 @@ window.StudyRunner = (() => {
           : `<div class="ipad-pair-box" id="ipad-pair-box"><span class="muted" style="font-size:13px">Generating high-contrast QR pairing session…</span></div>`)
       : '';
 
+    const wordTarget = computeSoftWordTarget(q);
+    const hasActivePadOrPeek = Boolean(ipadSess || livePeekActive);
     const renderDraftMediaBlock = (stObj, autoSaveTxt, { skipStrip = false, skipFileInput = false } = {}) => {
+      const desktopAttachMenuHtml = (!skipFileInput && !isPhoneTouch)
+        ? `<details class="draft-media-menu" id="draft-media-menu">
+             <summary class="mini-tool-btn draft-media-trigger${hasActivePadOrPeek ? ' is-live' : ''}" title="Tablet Live Pad, Live Peek, screenshot paste &amp; photo upload">
+               ${hasActivePadOrPeek ? '<span class="live-dot" aria-hidden="true"></span>' : icon('tablet', { size: 13 })}
+               <span>${ipadSess ? 'Live Pad' : livePeekActive ? 'Live Peek' : 'Pad &amp; Attach'}</span>
+             </summary>
+             <div class="draft-media-dropdown">
+               ${padSnapBtnHtml}
+               ${gnBackupBtnHtml}
+               ${livePeekBtnHtml}
+               ${ipadPairBtnHtml}
+               ${pasteDraftBtnHtml}
+               <label class="mini-tool-btn draft-img-add-btn" title="Upload photo of handwritten work">
+                 ${icon('camera', { size: 14 })}<span>Photo</span>
+                 <input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden>
+               </label>
+               ${autoCheckToggleHtml}
+             </div>
+           </details>`
+        : '';
+      const mobileAttachHtml = (!skipFileInput && isPhoneTouch)
+        ? `${phoneCameraBtnHtml}<label class="mini-tool-btn draft-img-add-btn" title="Attach photo of handwritten work">${icon('image', { size: 14 })}<span>Gallery</span><input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden></label>`
+        : '';
+      const wordTargetHtml = wordTarget
+        ? `<span class="word-par-guide" title="Soft exam-concise target based on the model solution (~${wordTarget.mid} words) — key concepts &amp; clarity matter more than exact length">· target ~${wordTarget.min}–${wordTarget.max}w</span>`
+        : '';
       return `
         ${skipStrip ? '' : renderDraftThumbsHtml(stObj)}
         ${skipFileInput ? '' : ipadPairPanelHtml}
         <div class="row-between draft-foot-row">
-          <span class="muted" data-study-help>${autoSaveTxt} · ${isPhoneTouch ? 'Snap paper work for instant Adamlite check' : 'Paste (<kbd>⌘V</kbd>) or drop photos'}</span>
+          <span class="muted" data-study-help>${autoSaveTxt} · ${isPhoneTouch ? 'Snap paper work' : 'Paste (<kbd>⌘V</kbd>) or drop images'}</span>
           <div class="draft-foot-right">
-            ${skipFileInput ? '' : phoneCameraBtnHtml}
-            ${skipFileInput ? '' : padSnapBtnHtml}
-            ${skipFileInput ? '' : gnBackupBtnHtml}
-            ${skipFileInput ? '' : livePeekBtnHtml}
-            ${skipFileInput ? '' : ipadPairBtnHtml}
-            ${skipFileInput ? '' : pasteDraftBtnHtml}
-            ${skipFileInput ? '' : `<label class="mini-tool-btn draft-img-add-btn" title="Attach or paste photo of handwritten work">
-              ${isPhoneTouch ? `${icon('image', { size: 14 })}<span>Gallery</span>` : `${icon('camera', { size: 14 })}<span>Photo</span>`}
-              <input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden>
-            </label>`}
-            ${skipFileInput ? '' : autoCheckToggleHtml}
-            <span id="lbl-word-count" class="muted">0 words</span>
+            ${mobileAttachHtml}
+            ${desktopAttachMenuHtml}
+            <span class="word-count-wrap"><span id="lbl-word-count" class="muted">0 words</span>${wordTargetHtml}</span>
           </div>
         </div>
       `;
@@ -4523,7 +4661,7 @@ window.StudyRunner = (() => {
               : `<button type="button" class="st-btn runner-pill-tool ${status === 'revisit' ? 'active-revisit' : ''}" data-set-status="revisit" title="Flag for Revisit (F)">${status === 'revisit' ? 'Flagged' : 'Flag'}</button>`
           }
           <div class="quick-fix-wrap">
-            <button type="button" class="st-btn runner-pill-tool quick-fix-trigger${(st.quickFixDraft || st.quickFixShot) ? ' has-draft' : ''}" id="btn-quick-fix" popovertarget="quick-fix-popover" title="Report an issue with this exercise or page" aria-label="Report issue" aria-expanded="${st.quickFixOpen ? 'true' : 'false'}" aria-controls="quick-fix-popover">
+            <button type="button" class="st-btn runner-pill-tool quick-fix-trigger${(st.quickFixDraft || (st.quickFixShots?.length > 0)) ? ' has-draft' : ''}" id="btn-quick-fix" popovertarget="quick-fix-popover" title="Report an issue with this exercise or page" aria-label="Report issue" aria-expanded="${st.quickFixOpen ? 'true' : 'false'}" aria-controls="quick-fix-popover">
               <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M10.4 2.4a3.2 3.2 0 0 0-3.7 4.7L2.6 11.2a1.3 1.3 0 1 0 1.8 1.8l4.1-4.1a3.2 3.2 0 0 0 4.7-3.7l-1.9 1.9-1.8-1.8 1.9-1.9Z"/>
               </svg>
@@ -4533,12 +4671,8 @@ window.StudyRunner = (() => {
                 <span>Report issue</span>
                 <button type="button" class="quick-fix-close-btn" id="quick-fix-close-btn" aria-label="Close issue report">&times;</button>
               </div>
-              <textarea id="quick-fix-text" rows="3" maxlength="1500" placeholder="What's broken or wrong here? Paste (⌘V) or attach a screenshot…">${esc(st.quickFixDraft || '')}</textarea>
-              <div class="quick-fix-thumb-row" id="quick-fix-thumb-row"${st.quickFixShot ? '' : ' hidden'}>
-                <img id="quick-fix-thumb" alt="Screenshot preview"${st.quickFixShot?.dataUrl ? ` src="${esc(st.quickFixShot.dataUrl)}"` : ''}>
-                <span class="quick-fix-thumb-name" id="quick-fix-thumb-name">${esc(st.quickFixShot?.label || '')}</span>
-                <button type="button" class="quick-fix-thumb-rm" id="quick-fix-thumb-rm" aria-label="Remove screenshot">&times;</button>
-              </div>
+              <textarea id="quick-fix-text" rows="3" maxlength="1500" placeholder="What's broken or wrong here? Paste (⌘V) or attach up to 4 screenshots…">${esc(st.quickFixDraft || '')}</textarea>
+              <div class="quick-fix-shots-list" id="quick-fix-shots-list"${(st.quickFixShots?.length > 0) ? '' : ' hidden'}></div>
               <div class="quick-fix-actions">
                 <button type="button" class="ghost-btn quick-fix-shot-btn" id="quick-fix-shot-btn">
                   <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -4546,9 +4680,9 @@ window.StudyRunner = (() => {
                     <circle cx="8" cy="8.2" r="2.2"/>
                     <path d="M5.5 3.5 6.3 2h3.4l.8 1.5"/>
                   </svg>
-                  <span>Screenshot</span>
+                  <span id="quick-fix-shot-lbl">${(st.quickFixShots?.length > 0) ? `Add photo (${st.quickFixShots.length}/4)` : 'Screenshot'}</span>
                 </button>
-                <input type="file" id="quick-fix-file" accept="image/*" hidden>
+                <input type="file" id="quick-fix-file" accept="image/*" multiple hidden>
                 <button type="button" class="primary-btn quick-fix-send-btn" id="quick-fix-send-btn">Send</button>
               </div>
             </div>
@@ -4599,12 +4733,16 @@ window.StudyRunner = (() => {
         }</section>`
       : `<section id="runner-answer-tray" class="ans-check-tray" hidden></section>`;
 
+    const sc = getShortcutConfig();
+    const kbdSpan = (key, label) => (key ? `<span><kbd>${esc(key.toUpperCase())}</kbd> ${label}</span>` : '');
+    const canAiHintFallback = !canHint && hintsArr.length === 0 && !st.revealed && !isBlindUnfinished && Boolean(window.StudyAiTutor);
     const fovealActionBarHtml = `
       <div class="foveal-action-bar">
         <div class="row-actions" style="gap:7px">
           ${primaryActionBtn}
           ${secondaryNextBtn}
-          ${canHint ? `<button type="button" class="ghost-btn${activeRun.mode === 'exam' ? ' is-exam-hint-btn' : ''}" id="btn-hint" title="${activeRun.mode === 'exam' ? 'Show hint (H) · Tracked on exam grade (-15% credit on this Q per hint, max -45%) & logged on best attempt' : 'Show hint (H)'}">Hint ${st.hintsUsed + 1}/${hintsArr.length}</button>` : ''}
+          ${canHint ? `<button type="button" class="ghost-btn${activeRun.mode === 'exam' ? ' is-exam-hint-btn' : ''}" id="btn-hint" title="${activeRun.mode === 'exam' ? 'Show hint · Tracked on exam grade (-15% credit on this Q per hint, max -45%) & logged on best attempt' : 'Show hint'}">Hint ${st.hintsUsed + 1}/${hintsArr.length}</button>` : ''}
+          ${canAiHintFallback ? `<button type="button" class="ghost-btn" id="btn-ai-hint" title="Ask Adamlite for a 1-step conceptual hint without spoiling the answer">Hint</button>` : ''}
           ${
             finalAnswers.length
               ? `<button type="button" class="ghost-btn ans-check-toggle-btn ${st.answerTrayOpen ? 'active' : ''}" id="btn-toggle-answers" aria-expanded="${st.answerTrayOpen ? 'true' : 'false'}" aria-controls="runner-answer-tray" title="${isCodingTray ? 'Reveal key rubric checkpoints one by one (no full code, zero penalty)' : 'Check final answers one by one (no steps, zero penalty)'}">${trayBtnLabel}${shownAnswerCount ? ` (${shownAnswerCount}/${finalAnswers.length})` : ''}</button>`
@@ -4612,7 +4750,7 @@ window.StudyRunner = (() => {
           }
           ${
             !isBlindUnfinished && !st.revealed && (q.kind === 'mcq' || hasWf)
-              ? `<button type="button" class="ghost-btn" id="btn-reveal-sol" title="Reveal worked solution (S)" data-study-help>Solution</button>`
+              ? `<button type="button" class="ghost-btn" id="btn-reveal-sol" title="Reveal worked solution" data-study-help>Solution</button>`
               : ''
           }
         </div>
@@ -4634,22 +4772,21 @@ window.StudyRunner = (() => {
       st.revealed && !isBlindUnfinished
         ? `
       <div class="kbd-hint-bar" data-study-help>
-        ${q.kind !== 'mcq' && !hasWf ? '<span><kbd>G</kbd> Got It (100%) &amp; Next</span><span><kbd>X</kbd> Revisit &amp; Next</span>' : ''}
-        <span><kbd>N</kbd>/<kbd>Enter</kbd> Next Question</span>
-        <span><kbd>V</kbd> Focus/Split</span>
+        ${q.kind !== 'mcq' && !hasWf ? `${kbdSpan(sc.gotIt, 'Got It &amp; Next')}${kbdSpan(sc.revisit, 'Revisit')}` : ''}
+        <span>${sc.next ? `<kbd>${esc(sc.next.toUpperCase())}</kbd>/` : ''}<kbd>Enter</kbd> Next</span>
+        ${kbdSpan(sc.split, 'Split')}
         <span><kbd>←</kbd><kbd>→</kbd> Nav</span>
       </div>
     `
         : `
       <div class="kbd-hint-bar" data-study-help>
-        ${q.kind === 'mcq' ? (instantMcq ? '<span><kbd>1–6</kbd>/<kbd>A–F</kbd> Answer</span>' : '<span><kbd>1–6</kbd>/<kbd>A–F</kbd> Select</span>') : '<span><kbd>⌘/Ctrl+↵</kbd> Reveal/Check</span>'}
-        <span><kbd>S</kbd> Solution</span>
-        <span><kbd>Enter</kbd>/<kbd>N</kbd> Check/Next</span>
-        <span><kbd>P</kbd> Pause</span>
-        <span><kbd>B</kbd> Break</span>
-        <span><kbd>V</kbd> Focus/Split</span>
-        ${hintsArr.length ? '<span><kbd>H</kbd> Hint</span>' : ''}
-        ${canOpenReference ? '<span><kbd>O</kbd> Ref</span>' : ''}
+        ${q.kind === 'mcq' ? (instantMcq ? '<span><kbd>1–6</kbd>/<kbd>A–F</kbd> Answer</span>' : '<span><kbd>1–6</kbd>/<kbd>A–F</kbd> Select</span>') : '<span><kbd>⌘/Ctrl+↵</kbd> Reveal</span>'}
+        ${kbdSpan(sc.solution, 'Solution')}
+        <span><kbd>Enter</kbd>${sc.next ? `/<kbd>${esc(sc.next.toUpperCase())}</kbd>` : ''} Next</span>
+        ${(hintsArr.length || canAiHintFallback) ? kbdSpan(sc.hint, 'Hint') : ''}
+        ${canOpenReference ? kbdSpan(sc.reference, 'Ref') : ''}
+        ${kbdSpan(sc.pause, 'Pause')}
+        ${kbdSpan(sc.break, 'Break')}
         <span><kbd>←</kbd><kbd>→</kbd> Nav</span>
       </div>
     `;
@@ -4759,14 +4896,29 @@ window.StudyRunner = (() => {
       newRightEl.scrollTop = prevRightScroll;
     }
     const newRefEl = document.querySelector('.runner-pane-ref-scroll');
-    if (newRefEl && prevRefScroll > 0) {
-      newRefEl.scrollTop = prevRefScroll;
+    if (newRefEl) {
+      if (prevRefScroll > 0) {
+        newRefEl.scrollTop = prevRefScroll;
+        requestAnimationFrame(() => { if (newRefEl.isConnected) newRefEl.scrollTop = prevRefScroll; });
+      }
+      newRefEl.addEventListener('scroll', () => {
+        if (!activeRun) return;
+        activeRun.refScrollByQid = activeRun.refScrollByQid || {};
+        activeRun.refScrollByQid[q.id] = newRefEl.scrollTop;
+      }, { passive: true });
     }
     if (isTriPane && !st.inlineRefData && !st.inlineRefLoading) {
       ensureInlineRefLoaded(q, st).then(() => {
         if (activeRun && currentQuestion()?.id === q.id) renderRunner();
       });
     }
+    document.getElementById('btn-ai-hint')?.addEventListener('click', () => {
+      window.StudyAiTutor?.askAction?.(
+        'hint',
+        'Give me one concise Socratic hint pointing to the core formula or economic intuition for this question without spoiling the final answer.',
+        'One-step hint'
+      );
+    });
 
     // Render compact numbered question jump strip directly (hidden for single-question runs)
     const jumpPanel = document.getElementById('runner-jump-panel');
@@ -6555,24 +6707,67 @@ window.StudyRunner = (() => {
       renderRunner();
     });
 
-    // Seamless in-exercise bug / fix report popover (manual-dismiss + draft & screenshot persistence)
+    // Seamless in-exercise bug / fix report popover (multi-screenshot up to 4 + lightbox preview + draft persistence)
     (() => {
       const trigger = document.getElementById('btn-quick-fix');
       const pop = document.getElementById('quick-fix-popover');
       const closeBtn = document.getElementById('quick-fix-close-btn');
       const ta = document.getElementById('quick-fix-text');
       const shotBtn = document.getElementById('quick-fix-shot-btn');
+      const shotLbl = document.getElementById('quick-fix-shot-lbl');
       const fileInp = document.getElementById('quick-fix-file');
       const sendBtn = document.getElementById('quick-fix-send-btn');
-      const thumbRow = document.getElementById('quick-fix-thumb-row');
-      const thumbImg = document.getElementById('quick-fix-thumb');
-      const thumbName = document.getElementById('quick-fix-thumb-name');
-      const thumbRm = document.getElementById('quick-fix-thumb-rm');
-      if (!trigger || !pop || !ta || !shotBtn || !fileInp || !sendBtn) return;
+      const shotsList = document.getElementById('quick-fix-shots-list');
+      if (!trigger || !pop || !ta || !shotBtn || !fileInp || !sendBtn || !shotsList) return;
 
-      let screenshotData = st.quickFixShot?.dataUrl || '';
+      const MAX_QF_SHOTS = 4;
+      if (!Array.isArray(st.quickFixShots)) {
+        st.quickFixShots = st.quickFixShot ? [st.quickFixShot] : [];
+        delete st.quickFixShot;
+      }
+
       const syncTriggerDraftDot = () => {
-        trigger.classList.toggle('has-draft', Boolean((st.quickFixDraft || '').trim() || st.quickFixShot));
+        trigger.classList.toggle('has-draft', Boolean((st.quickFixDraft || '').trim() || st.quickFixShots.length > 0));
+      };
+
+      const renderShotsList = () => {
+        const shots = st.quickFixShots || [];
+        shotsList.hidden = shots.length === 0;
+        if (shotLbl) {
+          shotLbl.textContent = shots.length > 0 ? `Add photo (${shots.length}/${MAX_QF_SHOTS})` : 'Screenshot';
+        }
+        shotBtn.disabled = shots.length >= MAX_QF_SHOTS;
+        shotsList.innerHTML = shots
+          .map((s, idx) => `
+            <div class="quick-fix-thumb-row" data-qf-shot-idx="${idx}">
+              <button type="button" class="quick-fix-thumb-preview-btn" data-qf-preview-idx="${idx}" title="Click to view full screenshot">
+                <img src="${esc(s.dataUrl)}" alt="Attached screenshot ${idx + 1}">
+                <span class="quick-fix-thumb-name">${esc(s.label || `Screenshot ${idx + 1}`)}</span>
+              </button>
+              <button type="button" class="quick-fix-thumb-rm" data-qf-rm-idx="${idx}" aria-label="Remove screenshot ${idx + 1}">&times;</button>
+            </div>
+          `)
+          .join('');
+        shotsList.querySelectorAll('[data-qf-preview-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const shot = shots[Number(btn.dataset.qfPreviewIdx)];
+            if (shot?.dataUrl && window.StudyUI?.openImageLightbox) {
+              window.StudyUI.openImageLightbox(shot.dataUrl, shot.label || 'Attached screenshot');
+            }
+          });
+        });
+        shotsList.querySelectorAll('[data-qf-rm-idx]').forEach((btn) => {
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const idx = Number(btn.dataset.qfRmIdx);
+            if (Number.isInteger(idx) && idx >= 0 && idx < st.quickFixShots.length) {
+              st.quickFixShots.splice(idx, 1);
+              renderShotsList();
+              syncTriggerDraftDot();
+            }
+          });
+        });
+        syncTriggerDraftDot();
       };
 
       const compressImageFile = (file) => new Promise((resolve, reject) => {
@@ -6586,7 +6781,7 @@ window.StudyRunner = (() => {
           const img = new Image();
           img.onerror = () => reject(new Error('Invalid image file.'));
           img.onload = () => {
-            const maxDim = 1280;
+            const maxDim = 1150;
             const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
             const w = Math.max(1, Math.round((img.width || 1) * scale));
             const h = Math.max(1, Math.round((img.height || 1) * scale));
@@ -6596,14 +6791,14 @@ window.StudyRunner = (() => {
             const ctx = canvas.getContext('2d');
             if (!ctx) { reject(new Error('Canvas unavailable.')); return; }
             ctx.drawImage(img, 0, 0, w, h);
-            let out = canvas.toDataURL('image/webp', 0.78);
-            if (!out.startsWith('data:image/webp') || out.length > 360_000) {
-              out = canvas.toDataURL('image/jpeg', 0.78);
+            let out = canvas.toDataURL('image/webp', 0.72);
+            if (!out.startsWith('data:image/webp') || out.length > 260_000) {
+              out = canvas.toDataURL('image/jpeg', 0.74);
             }
-            if (out.length > 380_000) {
-              out = canvas.toDataURL('image/jpeg', 0.6);
+            if (out.length > 260_000) {
+              out = canvas.toDataURL('image/jpeg', 0.54);
             }
-            if (out.length > 410_000) {
+            if (out.length > 340_000) {
               reject(new Error('Screenshot is too large — try cropping a smaller area.'));
               return;
             }
@@ -6614,31 +6809,31 @@ window.StudyRunner = (() => {
         reader.readAsDataURL(file);
       });
 
-      const clearShot = () => {
-        screenshotData = '';
-        st.quickFixShot = null;
+      const clearAllShots = () => {
+        st.quickFixShots = [];
         fileInp.value = '';
-        if (thumbRow) thumbRow.hidden = true;
-        if (thumbImg) thumbImg.removeAttribute('src');
-        if (thumbName) thumbName.textContent = '';
-        syncTriggerDraftDot();
+        renderShotsList();
       };
 
       const attachFile = async (file) => {
+        if (st.quickFixShots.length >= MAX_QF_SHOTS) {
+          toast(`Up to ${MAX_QF_SHOTS} screenshots can be attached per report.`);
+          return;
+        }
         try {
           const res = await compressImageFile(file);
-          screenshotData = res.dataUrl;
-          st.quickFixShot = { dataUrl: res.dataUrl, label: res.label };
-          if (thumbImg) thumbImg.src = res.dataUrl;
-          if (thumbName) thumbName.textContent = res.label;
-          if (thumbRow) thumbRow.hidden = false;
-          syncTriggerDraftDot();
+          st.quickFixShots.push({ dataUrl: res.dataUrl, label: res.label });
+          renderShotsList();
+          if (pop.matches?.(':popover-open')) {
+            positionPopoverFallback(pop, trigger);
+          }
         } catch (err) {
           toast(err?.message || 'Could not attach screenshot.');
         }
       };
 
       activeRun._attachQuickFixFile = attachFile;
+      renderShotsList();
 
       const closePop = () => {
         st.quickFixOpen = false;
@@ -6673,30 +6868,38 @@ window.StudyRunner = (() => {
       }
 
       shotBtn.addEventListener('click', () => fileInp.click());
-      fileInp.addEventListener('change', () => {
-        const f = fileInp.files?.[0];
-        if (f) attachFile(f);
+      fileInp.addEventListener('change', async () => {
+        const files = Array.from(fileInp.files || []);
+        for (const f of files) {
+          if (st.quickFixShots.length >= MAX_QF_SHOTS) break;
+          await attachFile(f);
+        }
+        fileInp.value = '';
       });
-      thumbRm?.addEventListener('click', clearShot);
 
-      ta.addEventListener('paste', (ev) => {
+      ta.addEventListener('paste', async (ev) => {
         const items = ev.clipboardData?.items;
         if (!items) return;
+        const imgFiles = [];
         for (const it of items) {
           if (it.kind === 'file' && it.type.startsWith('image/')) {
             const f = it.getAsFile();
-            if (f) {
-              ev.preventDefault();
-              attachFile(f);
-              break;
-            }
+            if (f) imgFiles.push(f);
+          }
+        }
+        if (imgFiles.length) {
+          ev.preventDefault();
+          for (const f of imgFiles) {
+            if (st.quickFixShots.length >= MAX_QF_SHOTS) break;
+            await attachFile(f);
           }
         }
       });
 
       const doSend = async () => {
         const msg = ta.value.trim();
-        if (msg.length < (screenshotData ? 2 : 4)) {
+        const shots = st.quickFixShots || [];
+        if (msg.length < (shots.length ? 2 : 4)) {
           toast('Write a quick note about the issue first.');
           ta.focus();
           return;
@@ -6725,13 +6928,14 @@ window.StudyRunner = (() => {
             message: msg,
             page: `exercise:${meta.courseCode || meta.courseId || q.id || 'runner'}`,
             meta,
-            screenshot: screenshotData,
+            screenshot: shots[0]?.dataUrl || '',
+            screenshots: shots.map((s) => s.dataUrl),
           });
           ta.value = '';
           st.quickFixDraft = '';
-          clearShot();
+          clearAllShots();
           closePop();
-          toast('Report sent — thanks!');
+          toast(shots.length > 1 ? `Report sent with ${shots.length} screenshots — thanks!` : 'Report sent — thanks!');
         } catch (err) {
           toast(err?.message || 'Could not send report.');
         } finally {
@@ -7541,6 +7745,13 @@ window.StudyRunner = (() => {
       return;
     }
     const opening = !docked;
+    if (!opening && activeRun && q) {
+      const refScrollEl = document.querySelector('.runner-pane-ref-scroll');
+      if (refScrollEl) {
+        activeRun.refScrollByQid = activeRun.refScrollByQid || {};
+        activeRun.refScrollByQid[q.id] = refScrollEl.scrollTop;
+      }
+    }
     saveRunnerUiPrefs({ dockRefPane: opening });
     if (opening) {
       const st = itemState(q.id);
@@ -7722,6 +7933,7 @@ window.StudyRunner = (() => {
       if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
 
       const key = e.key.toLowerCase();
+      const sc = getShortcutConfig();
       const letterIdx = 'abcdef'.indexOf(key);
       const mcqDisplayIdx = letterIdx >= 0 ? letterIdx : /^[1-9]$/.test(key) ? Number(key) - 1 : -1;
       const mcqOpt = mcqDisplayIdx >= 0
@@ -7730,19 +7942,19 @@ window.StudyRunner = (() => {
       if (mcqOpt) {
         mcqOpt.click();
         e.preventDefault();
-      } else if (key === 'g') {
+      } else if (sc.gotIt && key === sc.gotIt) {
         const gotBtn = document.querySelector('.btn-got-it-next') || document.getElementById('btn-next-q');
         if (gotBtn && !gotBtn.disabled) {
           gotBtn.click();
           e.preventDefault();
         }
-      } else if (key === 'x') {
+      } else if (sc.revisit && key === sc.revisit) {
         const missBtn = document.querySelector('.btn-missed-next');
         if (missBtn && !missBtn.disabled) {
           missBtn.click();
           e.preventDefault();
         }
-      } else if (key === 'n') {
+      } else if (sc.next && key === sc.next) {
         const nextBtn =
           document.getElementById('btn-next-q') ||
           document.querySelector('.btn-next-q-inline') ||
@@ -7762,34 +7974,34 @@ window.StudyRunner = (() => {
           btn.click();
           e.preventDefault();
         }
-      } else if (key === 'h') {
-        document.getElementById('btn-hint')?.click();
-      } else if (key === 't') {
+      } else if (sc.hint && key === sc.hint) {
+        (document.getElementById('btn-hint') || document.getElementById('btn-ai-hint'))?.click();
+      } else if (sc.tutor && key === sc.tutor) {
         const isBlind = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
         if (!isBlind) {
           e.preventDefault();
           window.StudyAiTutor?.toggle?.();
         }
-      } else if (key === 's') {
+      } else if (sc.solution && key === sc.solution) {
         document.getElementById('btn-reveal-sol')?.click();
-      } else if (key === 'o') {
+      } else if (sc.reference && key === sc.reference) {
         toggleRunnerReference();
-      } else if (key === 'e') {
+      } else if (sc.explorer && key === sc.explorer) {
         const isBlind = activeRun.mode === 'exam' && activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
         if (!isBlind) {
           e.preventDefault();
           window.StudyApp?.toggleSiteExplorer?.();
         }
-      } else if (key === 'b') {
+      } else if (sc.break && key === sc.break) {
         workClock?.triggerBreak?.(false);
         e.preventDefault();
-      } else if (key === 'p') {
+      } else if (sc.pause && key === sc.pause) {
         toggleManualPause();
         e.preventDefault();
-      } else if (key === 'f') {
+      } else if (sc.flag && key === sc.flag) {
         const flagBtn = document.getElementById('btn-flag-exam') || document.querySelector('[data-set-status="revisit"]');
         flagBtn?.click();
-      } else if (key === 'v') {
+      } else if (sc.split && key === sc.split) {
         toggleSplitWorkspace();
         e.preventDefault();
       } else if (key === 'arrowright') {
@@ -8072,6 +8284,11 @@ window.StudyRunner = (() => {
     setMathParAutoRevealEnabled,
     isWfAutoCheckEnabled,
     setWfAutoCheckEnabled,
+    SHORTCUT_META,
+    getShortcutConfig,
+    setShortcutKey,
+    resetShortcuts,
+    formatShortcutKey,
     toggleFullscreen,
     refreshCurrent: () => { if (activeRun) renderRunner(); },
   };

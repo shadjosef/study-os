@@ -3307,18 +3307,21 @@ window.StudyCommunity = (() => {
     });
   }
 
-  async function submitFeedback({ category = 'bug', message = '', page = '', meta = null, screenshot = '' } = {}) {
+  async function submitFeedback({ category = 'bug', message = '', page = '', meta = null, screenshot = '', screenshots = null } = {}) {
     if (!api) throw new Error('Feedback requires the hosted Study-OS site.');
     if (!token) {
       const ok = await requireProfile({ allowDemo: true, forcePrompt: true });
       if (!ok) throw new Error('Sign in to send a report.');
     }
+    const cleanShots = Array.isArray(screenshots)
+      ? screenshots.filter((s) => typeof s === 'string' && s.trim()).slice(0, 4)
+      : (screenshot ? [screenshot] : []);
     return request('/feedback', {
       category,
       message: String(message || '').trim(),
       page: String(page || '').trim(),
       ...(meta && typeof meta === 'object' ? { meta } : {}),
-      ...(screenshot ? { screenshot } : {}),
+      ...(cleanShots.length > 1 ? { screenshots: cleanShots, screenshot: cleanShots[0] } : cleanShots.length === 1 ? { screenshot: cleanShots[0] } : {}),
     });
   }
 

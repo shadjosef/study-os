@@ -2699,13 +2699,20 @@ def add_thomas_translated_papers(static_dir: Path, bootstrap: dict[str, Any]) ->
         key: source for key, source in bank.get("sources", {}).items() if not key.startswith("thomas-")
     }
 
+    main_ref = str((bank.get("obsidian") or {}).get("mainReference") or "EXC3420-Obsidian/EXC3420 - Economics I.md")
     for paper in papers:
         collection_id = paper["id"]
         title = paper["title"]
-        bank["collections"].append({
+        short_title = paper.get("shortTitle") or title
+        col_entry: dict[str, Any] = {
             "id": collection_id, "title": title, "kind": "exam", "durationMinutes": 180,
             "translatedPractice": True,
-        })
+        }
+        if paper.get("priorityRank"):
+            col_entry["priorityRank"] = int(paper["priorityRank"])
+        if paper.get("duplicateOf"):
+            col_entry["duplicateOf"] = str(paper["duplicateOf"])
+        bank["collections"].append(col_entry)
         sources = {}
         for (file_id, filename), role in zip(paper["sources"], ("prompt", "solution")):
             source_id = f"thomas-{file_id}"
@@ -2717,10 +2724,12 @@ def add_thomas_translated_papers(static_dir: Path, bootstrap: dict[str, Any]) ->
             }
             bank["sources"][source_id] = {"id": source_id, **sources[role]}
 
-        for part, number, topic, answer, prompt_pages, solution_pages, tier in paper["questions"]:
+        for raw_row in paper["questions"]:
+            part, number, topic, answer, prompt_pages, solution_pages, tier = raw_row[:7]
+            extra = raw_row[7] if len(raw_row) > 7 and isinstance(raw_row[7], dict) else {}
             local_id = f"{collection_id}-{part}-{number}"
-            label = f"Question {number}" if part != 3 else f"({number.lower()})"
-            question_title = f"{title} · Part {part} · {label}"
+            label = f"Q{number}" if part != 3 else f"({number.lower()})"
+            question_title = f"{short_title} · Part {part} · {label}"
             links = [
                 {**sources[role], "page": page, "caption": f'{sources[role]["filename"]} · p. {page}'}
                 for role, numbers in (("prompt", prompt_pages), ("solution", solution_pages))
@@ -2741,16 +2750,24 @@ def add_thomas_translated_papers(static_dir: Path, bootstrap: dict[str, Any]) ->
                     "\n\nThomas flagged this question as open to two interpretations. "
                     "[Read the Canvas announcement](https://canvas.bi.no/courses/2522/discussion_topics/12748)."
                 )
-            bank["questions"].append({
+            q_obj: dict[str, Any] = {
                 "id": f"{course_id}:{local_id}", "localId": local_id, "courseId": course_id,
                 "collectionId": collection_id, "topicId": topic, "origin": "original_exam",
                 "kind": "mcq" if part == 1 else "written", "difficulty": 2, "dlpfcBase": tier,
                 "title": question_title, "promptMarkdown": prompt, "contextMarkdown": "",
                 "solutionMarkdown": solution, "options": list("ABCD") if part == 1 else [],
-                "answerIndex": answer, "sourceRefs": links, "hints": [], "rubricChecks": [],
+                "answerIndex": answer, "sourceRefs": links,
+                "hints": list(extra.get("hi") or []),
+                "tags": list(extra.get("t") or []),
+                "rubricChecks": [],
                 "promptAssets": [], "contextAssets": [], "solutionAssets": [], "available": True,
                 "provenance": {"category": "past_exam", "label": "Translated BI past exam", "synthetic": False},
-            })
+            }
+            if extra.get("h"):
+                q_obj["obsidianLink"] = {"file": main_ref, "heading": str(extra["h"])}
+            if extra.get("w"):
+                q_obj["solutionWordCount"] = int(extra["w"])
+            bank["questions"].append(q_obj)
 
     course_file.write_text(json.dumps(bank, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     entry = build_catalog_entry(bank)

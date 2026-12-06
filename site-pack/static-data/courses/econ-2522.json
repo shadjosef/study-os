@@ -189,62 +189,7 @@
   "collections": [
     {
       "id": "E23F",
-      "title": "Autumn 2023",
-      "kind": "exam",
-      "provenance": {
-        "category": "past_exam",
-        "label": "Past Exam",
-        "synthetic": false,
-        "llmModel": null
-      }
-    },
-    {
-      "id": "E24S",
-      "title": "Spring 2024",
-      "kind": "exam",
-      "provenance": {
-        "category": "past_exam",
-        "label": "Past Exam",
-        "synthetic": false,
-        "llmModel": null
-      }
-    },
-    {
-      "id": "E24F",
-      "title": "Autumn 2024",
-      "kind": "exam",
-      "provenance": {
-        "category": "past_exam",
-        "label": "Past Exam",
-        "synthetic": false,
-        "llmModel": null
-      }
-    },
-    {
-      "id": "E25S",
-      "title": "Spring 2025",
-      "kind": "exam",
-      "provenance": {
-        "category": "past_exam",
-        "label": "Past Exam",
-        "synthetic": false,
-        "llmModel": null
-      }
-    },
-    {
-      "id": "E25F",
-      "title": "Autumn 2025",
-      "kind": "exam",
-      "provenance": {
-        "category": "past_exam",
-        "label": "Past Exam",
-        "synthetic": false,
-        "llmModel": null
-      }
-    },
-    {
-      "id": "E26S",
-      "title": "Spring 2026 Official Exam (Full 3-Part Paper)",
+      "title": "Autumn 2023 · Official Exam Extract (EXC 3420)",
       "kind": "exam",
       "provenance": {
         "category": "past_exam",
@@ -252,7 +197,68 @@
         "synthetic": false,
         "llmModel": null
       },
-      "scoringNote": "Study-OS practice scoring gives equal weight to the three sections (30 points each)."
+      "priorityRank": 14
+    },
+    {
+      "id": "E24S",
+      "title": "Spring 2024 · Official Exam Extract (EXC 3420)",
+      "kind": "exam",
+      "provenance": {
+        "category": "past_exam",
+        "label": "Past Exam",
+        "synthetic": false,
+        "llmModel": null
+      },
+      "priorityRank": 13
+    },
+    {
+      "id": "E24F",
+      "title": "Autumn 2024 · Official Exam (EXC 3420)",
+      "kind": "exam",
+      "provenance": {
+        "category": "past_exam",
+        "label": "Past Exam",
+        "synthetic": false,
+        "llmModel": null
+      },
+      "priorityRank": 5
+    },
+    {
+      "id": "E25S",
+      "title": "Spring 2025 · Official Exam (EXC 3420)",
+      "kind": "exam",
+      "provenance": {
+        "category": "past_exam",
+        "label": "Past Exam",
+        "synthetic": false,
+        "llmModel": null
+      },
+      "priorityRank": 4
+    },
+    {
+      "id": "E25F",
+      "title": "Autumn 2025 · Official Exam (EXC 3420)",
+      "kind": "exam",
+      "provenance": {
+        "category": "past_exam",
+        "label": "Past Exam",
+        "synthetic": false,
+        "llmModel": null
+      },
+      "priorityRank": 3
+    },
+    {
+      "id": "E26S",
+      "title": "Spring 2026 · Official Exam (EXC 3420)",
+      "kind": "exam",
+      "provenance": {
+        "category": "past_exam",
+        "label": "Past Exam",
+        "synthetic": false,
+        "llmModel": null
+      },
+      "scoringNote": "Study-OS practice scoring gives equal weight to the three sections (30 points each).",
+      "priorityRank": 2
     },
     {
       "id": "T1",

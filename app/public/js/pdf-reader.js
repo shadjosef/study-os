@@ -412,14 +412,17 @@ window.StudyPdf = (() => {
         maxWidth: 'none', left: `${-box.x * scale}px`, top: `${-box.y * scale}px`,
       });
       const levelEl = root.querySelector('[data-pdf-level]');
-      if (levelEl) levelEl.textContent = Math.round(state.zoom) + '%';
-      const resetBadge = root.querySelector('[data-pdf-zoom-reset]');
-      if (resetBadge) {
-        const isZoomed = Math.abs(state.zoom - 100) >= 2;
-        resetBadge.hidden = !isZoomed;
-        resetBadge.textContent = `${Math.round(state.zoom)}% · Reset`;
+      const isZoomed = Math.abs(state.zoom - 100) >= 2;
+      if (levelEl) {
+        levelEl.textContent = Math.round(state.zoom) + '%';
+        levelEl.classList.toggle('is-zoomed', isZoomed);
+        levelEl.title = isZoomed ? 'Click to reset zoom to 100%' : 'Current zoom (100%)';
       }
-      scroller.classList.toggle('is-pdf-zoomed', Math.abs(state.zoom - 100) >= 2);
+      const resetBadge = root.querySelector('[data-pdf-zoom-reset]:not([data-pdf-level])');
+      if (resetBadge) {
+        resetBadge.hidden = true;
+      }
+      scroller.classList.toggle('is-pdf-zoomed', isZoomed);
       for (const button of root.querySelectorAll('[data-pdf-fit]')) {
         const selected = button.dataset.pdfFit === 'toggle'
           ? Boolean(state.trim)
@@ -457,10 +460,10 @@ window.StudyPdf = (() => {
         } else setZoom(Math.round(state.zoom) + (button.dataset.pdfScale === '+' ? 20 : -20));
       };
     }
-    const resetBadgeBtn = root.querySelector('[data-pdf-zoom-reset]');
-    if (resetBadgeBtn) {
-      resetBadgeBtn.onclick = (ev) => {
+    for (const resetBtn of root.querySelectorAll('[data-pdf-zoom-reset], [data-pdf-level]')) {
+      resetBtn.onclick = (ev) => {
         ev.stopPropagation();
+        if (Math.abs(state.zoom - 100) < 2) return;
         state.zoom = 100;
         savePreferredZoom(100);
         paint();

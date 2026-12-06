@@ -283,7 +283,7 @@
   "collections": [
     {
       "id": "wiseflow-mock-nov19-blueprint",
-      "title": "WISEflow Nov 19 Blueprint Mock (25 MCQs · 90m)",
+      "title": "Official Nov 19 Blueprint Mock (25 MCQs · 90m)",
       "kind": "mock_exam",
       "durationMinutes": 90,
       "questionIds": [
@@ -320,18 +320,20 @@
         "label": "AI Blueprint Mock",
         "synthetic": true,
         "llmModel": "Calibrated from BI EXC 34601 Nov 19 WISEflow Mock"
-      }
+      },
+      "priorityRank": 2
     },
     {
       "id": "sample-exam",
-      "title": "Official Sample Exam (S1–S20)",
+      "title": "Official BI Sample Exam (S1–S20)",
       "kind": "exam",
       "provenance": {
         "category": "past_exam",
         "label": "Past Exam",
         "synthetic": false,
         "llmModel": null
-      }
+      },
+      "priorityRank": 1
     },
     {
       "id": "diagnostics",
@@ -368,7 +370,7 @@
     },
     {
       "id": "nov19-mock-25",
-      "title": "Nov 19 Official-Format Mock Exam (25 MCQs · 90m Timed Rehearsal)",
+      "title": "Timed Blueprint Rehearsal Mock (25 MCQs · 90m)",
       "kind": "mock_exam",
       "durationMinutes": 90,
       "provenance": {
@@ -376,18 +378,20 @@
         "label": "AI Mock Exam",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)"
-      }
+      },
+      "priorityRank": 3
     },
     {
       "id": "wiseflow-mock-1",
-      "title": "Full-Length 50-Question WISEflow Mock Exam (M1–M50)",
+      "title": "Full 50-Question WISEflow Endurance Mock (M1–M50)",
       "kind": "mock",
       "provenance": {
         "category": "ai_mock",
         "label": "AI Mock Exam",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)"
-      }
+      },
+      "priorityRank": 4
     }
   ],
   "sources": {

@@ -1810,11 +1810,39 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     document.getElementById('run-ref-btn')?.setAttribute('aria-expanded', 'true');
 
     titleEl.textContent = `${courseMeta?.shortTitle || 'Course'} · Notes`;
-    bodyEl.innerHTML = '<p class="muted">Loading course note…</p>';
     window.StudyWebTelemetry?.track?.('feature_use', 'ref_drawer');
     if (courseMeta?.courseId) window.StudyWebTelemetry?.track?.('notes_open', String(courseMeta.courseId));
 
-    await loadDrawerSection(currentNoteFile, targetHeading);
+    // If re-opening the exact same course/file/question without an explicit heading jump,
+    // restore the user's exact scroll position & mode instead of resetting to top!
+    const nextCtxKey = `${courseMeta?.courseId || ''}|${currentNoteFile}|${drawerContext.question?.id || ''}`;
+    const canRestoreScroll = Boolean(
+      !targetHeading
+      && lastDrawerScrollState
+      && lastDrawerScrollState.ctxKey === nextCtxKey
+    );
+    if (canRestoreScroll && bodyEl.children.length > 0 && lastDrawerScrollState.rendered) {
+      drawerMode = lastDrawerScrollState.mode || drawerMode;
+      drawerSelectedHeading = lastDrawerScrollState.selectedHeading || '';
+      drawerShowBg = Boolean(lastDrawerScrollState.showBg);
+      const savedTop = lastDrawerScrollState.scrollTop || 0;
+      requestAnimationFrame(() => {
+        bodyEl.scrollTop = savedTop;
+        requestAnimationFrame(() => { bodyEl.scrollTop = savedTop; });
+      });
+    } else {
+      const restoreTop = canRestoreScroll ? (lastDrawerScrollState.scrollTop || 0) : 0;
+      if (canRestoreScroll) {
+        drawerMode = lastDrawerScrollState.mode || drawerMode;
+        drawerShowBg = Boolean(lastDrawerScrollState.showBg);
+      }
+      bodyEl.innerHTML = '<p class="muted">Loading course note…</p>';
+      await loadDrawerSection(
+        currentNoteFile,
+        canRestoreScroll && drawerMode === 'section' ? (lastDrawerScrollState.selectedHeading || '') : targetHeading,
+        { restoreScrollTop: restoreTop, forceSection: canRestoreScroll && drawerMode === 'section' }
+      );
+    }
 
     noteSel.onchange = () => {
       currentNoteFile = noteSel.value;
@@ -1822,6 +1850,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       loadDrawerSection(currentNoteFile, '', { forceNeeded: Boolean(drawerContext.question) });
     };
   }
+
+  let lastDrawerScrollState = null;
 
   async function syncReferenceDrawerForQuestion(courseMeta, question, bank) {
     if (!isReferenceDrawerOpen() || !courseMeta || !question) return;
@@ -1918,7 +1948,11 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
             loadDrawerSection(currentNoteFile, '', { forceNeeded: true });
           });
           bodyEl.querySelector('[data-drawer-open-toc]')?.addEventListener('click', () => setDrawerTocOpen(true));
-          bodyEl.scrollTop = 0;
+          const targetScroll = Number(opts.restoreScrollTop) > 0 ? Number(opts.restoreScrollTop) : 0;
+          bodyEl.scrollTop = targetScroll;
+          if (targetScroll > 0) {
+            requestAnimationFrame(() => { bodyEl.scrollTop = targetScroll; });
+          }
           return;
         }
       }
@@ -1940,7 +1974,11 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
           }
         },
       });
-      bodyEl.scrollTop = 0;
+      const targetScroll = Number(opts.restoreScrollTop) > 0 ? Number(opts.restoreScrollTop) : 0;
+      bodyEl.scrollTop = targetScroll;
+      if (targetScroll > 0) {
+        requestAnimationFrame(() => { bodyEl.scrollTop = targetScroll; });
+      }
     } catch (err) {
       bodyEl.innerHTML = `<p class="muted">Reference section unavailable: use "Open in Obsidian" above if running locally.</p>`;
     }
@@ -1949,7 +1987,18 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
   function closeReferenceDrawer() {
     const drawer = document.getElementById('ref-drawer');
     const backdrop = document.getElementById('ref-backdrop');
+    const bodyEl = document.getElementById('ref-drawer-body');
     if (!drawer) return;
+    if (bodyEl && drawerCourseMeta) {
+      lastDrawerScrollState = {
+        ctxKey: `${drawerCourseMeta.courseId || ''}|${currentNoteFile || ''}|${drawerContext?.question?.id || ''}`,
+        mode: drawerMode,
+        selectedHeading: drawerSelectedHeading,
+        showBg: drawerShowBg,
+        scrollTop: bodyEl.scrollTop || 0,
+        rendered: bodyEl.children.length > 0 && !bodyEl.textContent?.includes('Loading course note'),
+      };
+    }
     drawer.classList.remove('is-open');
     drawer.setAttribute('aria-hidden', 'true');
     backdrop?.classList.remove('is-open');

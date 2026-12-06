@@ -4968,3 +4968,111 @@ test('GET /books/pensum regression: prototype-key guards (inst/code=constructor)
     else globalThis.caches = origCaches;
   }
 });
+
+test('POST & GET /feedback supports up to 4 screenshots with combined byte cap and backward compat', async () => {
+  const { handleFeedback } = await import('../../community/feedback.mjs');
+  const rows = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...args) {
+          this._args = args;
+          return this;
+        },
+        async run() {
+          if (sql.includes('INSERT INTO user_feedback')) {
+            const [id, profileId, nickname, category, message, pageContext, screenshotData, metaJson, createdAt] = this._args;
+            rows.push({ id, profileId, nickname, category, message, pageContext, screenshotData, metaJson, status: 'open', createdAt });
+          }
+          return { meta: { changes: 1 } };
+        },
+        async first() {
+          return { n: 0 };
+        },
+        async all() {
+          return { results: rows };
+        },
+      };
+    },
+  };
+  const reply = (body, status = 200) => new Response(JSON.stringify(body), { status });
+  const shotA = 'data:image/webp;base64,' + 'A'.repeat(120);
+  const shotB = 'data:image/png;base64,' + 'B'.repeat(120);
+
+  // Rejects invalid screenshot format
+  const badRes = await handleFeedback({
+    request: new Request(`${WORKER_URL}/feedback`, { method: 'POST' }),
+    path: '/feedback', db, me: { id: VALID_PROFILE_ID, nickname: 'Tester' }, isAdmin: true, now: 1700000000000,
+    data: { category: 'bug', message: 'broken', screenshots: ['data:text/html;base64,AAAA'] },
+    reply,
+  });
+  assert.equal(badRes.status, 400);
+
+  // Accepts 2 valid screenshots and returns both via admin GET
+  const okRes = await handleFeedback({
+    request: new Request(`${WORKER_URL}/feedback`, { method: 'POST' }),
+    path: '/feedback', db, me: { id: VALID_PROFILE_ID, nickname: 'Tester' }, isAdmin: true, now: 1700000000001,
+    data: { category: 'bug', message: 'two shots', page: 'exercise:EXC 3420', screenshots: [shotA, shotB] },
+    reply,
+  });
+  assert.equal(okRes.status, 201);
+  const okBody = await okRes.json();
+  assert.equal(okBody.item.screenshotCount, 2);
+
+  const getRes = await handleFeedback({
+    request: new Request(`${WORKER_URL}/feedback`, { method: 'GET' }),
+    path: '/feedback', db, me: { id: VALID_PROFILE_ID, nickname: 'Tester' }, isAdmin: true, now: 1700000000002,
+    data: {},
+    reply,
+  });
+  assert.equal(getRes.status, 200);
+  const getBody = await getRes.json();
+  assert.equal(getBody.items.length, 1);
+  assert.equal(getBody.items[0].screenshotData, shotA);
+  assert.deepEqual(getBody.items[0].screenshots, [shotA, shotB]);
+});
+
+test('POST /ai/tutor passes full active study context to Cloudflare AI fallback (never blind)', async () => {
+  const { handleAi } = await import('../../community/ai.mjs');
+  let capturedMessages = null;
+  const db = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async first() { return { used_count: 0, total: 0 }; },
+        async run() { return { meta: { changes: 1 } }; },
+      };
+    },
+  };
+  const reply = (body, status = 200) => new Response(JSON.stringify(body), { status });
+  const res = await handleAi({
+    request: new Request(`${WORKER_URL}/ai/tutor`, { method: 'POST' }),
+    path: '/ai/tutor',
+    db,
+    env: {
+      AI: {
+        async run(_model, opts) {
+          capturedMessages = opts.messages;
+          return { response: '**Correct** — nice work on the WS-PS curve!' };
+        },
+      },
+    },
+    me: { id: VALID_PROFILE_ID, nickname: 'Tester' },
+    isAdmin: true,
+    now: 1700000000000,
+    data: {
+      action: 'check',
+      stream: false,
+      courseCode: 'EXC 3420',
+      context: '# Q1 WS-PS\nCheck markup impact on PS curve.',
+      message: 'Check my working',
+    },
+    reply,
+  });
+  assert.equal(res.status, 200);
+  assert.ok(Array.isArray(capturedMessages));
+  assert.ok(
+    capturedMessages.some((m) => m.role === 'system' && String(m.content || '').includes('STUDY CONTEXT:') && String(m.content || '').includes('WS-PS')),
+    'Cloudflare AI fallback must receive STUDY CONTEXT instead of empty string'
+  );
+});

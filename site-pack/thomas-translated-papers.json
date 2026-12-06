@@ -1,7 +1,7 @@
 [
   {
     "id": "E-THOMAS-222372",
-    "title": "Autumn 2026 · SØK 9420 · Thomas translation",
+    "title": "Autumn 2026 (SØK 9420 · Fresh Paper)",
     "questions": [
       [
         1,
@@ -14,7 +14,18 @@
         [
           2
         ],
-        1
+        1,
+        {
+          "h": "8.1 Measuring GDP: Value Added and Expenditure Components",
+          "t": [
+            "GDP identity",
+            "value added",
+            "expenditure components"
+          ],
+          "hi": [
+            "Use Y = C + I + G + (X − M): exclude intermediate goods (count value added only) and remember government transfers (pensions/benefits) are NOT part of G."
+          ]
+        }
       ],
       [
         1,
@@ -27,7 +38,18 @@
         [
           2
         ],
-        1
+        1,
+        {
+          "h": "2.1 Opportunity Cost, Reservation Options, and Economic Rent",
+          "t": [
+            "opportunity cost",
+            "economic rent",
+            "reservation option"
+          ],
+          "hi": [
+            "Remember: Economic rent = net benefit of the chosen option minus the reservation option (next-best alternative); opportunity cost is the value foregone."
+          ]
+        }
       ],
       [
         1,
@@ -40,7 +62,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "3.2 The Feasible Frontier and Optimal Choice ($MRS = MRT$)",
+          "t": [
+            "feasible frontier",
+            "MRS = MRT",
+            "constrained choice"
+          ],
+          "hi": [
+            "At the constrained optimum, the indifference curve is tangent to the feasible frontier: MRS (willingness to trade) = MRT (ability to trade)."
+          ]
+        }
       ],
       [
         1,
@@ -53,7 +86,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ]
+        }
       ],
       [
         1,
@@ -66,7 +110,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "4.2 Employment Rent and the Cost of Job Loss",
+          "t": [
+            "employment rent",
+            "reservation wage",
+            "cost of job loss"
+          ],
+          "hi": [
+            "Compute employment rent = (wage − disutility of effort − reservation wage) × expected unemployment duration; check which variables raise or lower rent."
+          ]
+        }
       ],
       [
         1,
@@ -79,7 +134,18 @@
         [
           4
         ],
-        2
+        2,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
       ],
       [
         1,
@@ -92,7 +158,18 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "5.3 Comparative Statics: Curve Shifts, Steepness, and Tariffs",
+          "t": [
+            "curve shifts",
+            "price elasticity",
+            "tax/tariff incidence"
+          ],
+          "hi": [
+            "Distinguish a shift OF a curve (external shock/cost/income) from movement ALONG a curve; remember the steeper (less elastic) side absorbs more of a tax/tariff."
+          ]
+        }
       ],
       [
         1,
@@ -105,7 +182,18 @@
         [
           5
         ],
-        1
+        1,
+        {
+          "h": "8.3 Consumption Smoothing, Present Bias, and Investment Volatility",
+          "t": [
+            "consumption smoothing",
+            "credit constraints",
+            "investment volatility"
+          ],
+          "hi": [
+            "Distinguish why households smooth consumption over temporary shocks (unless credit-constrained or present-biased) while firm investment is far more volatile due to coordination & capacity timing."
+          ]
+        }
       ],
       [
         1,
@@ -118,7 +206,18 @@
         [
           5
         ],
-        1
+        1,
+        {
+          "h": "7.1 Lorenz Curves, the Gini Coefficient, and WS–PS Mapping",
+          "t": [
+            "Lorenz curve",
+            "Gini coefficient",
+            "income distribution"
+          ],
+          "hi": [
+            "Link the WS–PS shares (unemployed = 0, workers' share = (1−μ), owners' share = μ) directly to the Lorenz curve area: Gini = A / (A + B)."
+          ]
+        }
       ],
       [
         1,
@@ -131,7 +230,18 @@
         [
           6
         ],
-        1
+        1,
+        {
+          "h": "9.2 Economic Consequences of Inflation and Deflation",
+          "t": [
+            "real interest rate",
+            "deflation trap",
+            "Fisher equation"
+          ],
+          "hi": [
+            "Apply the Fisher equation r ≈ i − π: unexpected inflation lowers real debt burdens (helping borrowers, hurting lenders), whereas deflation raises real debt and encourages postponing spending."
+          ]
+        }
       ],
       [
         2,
@@ -144,7 +254,19 @@
         [
           7
         ],
-        2
+        2,
+        {
+          "h": "4.2 Employment Rent and the Cost of Job Loss",
+          "t": [
+            "employment rent",
+            "reservation wage",
+            "cost of job loss"
+          ],
+          "hi": [
+            "Compute employment rent = (wage − disutility of effort − reservation wage) × expected unemployment duration; check which variables raise or lower rent."
+          ],
+          "w": 151
+        }
       ],
       [
         2,
@@ -158,7 +280,19 @@
           7,
           8
         ],
-        2
+        2,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ],
+          "w": 142
+        }
       ],
       [
         2,
@@ -171,7 +305,19 @@
         [
           8
         ],
-        2
+        2,
+        {
+          "h": "7.2 Trade Unions and the Norwegian *Frontfagsmodellen*",
+          "t": [
+            "trade unions",
+            "Frontfagsmodellen",
+            "coordinated bargaining"
+          ],
+          "hi": [
+            "Recall how an inclusive/encompassing union (and Norway's Frontfagsmodellen) internalizes competitiveness and inflation effects, shifting or flattening the bargained WS curve."
+          ],
+          "w": 127
+        }
       ],
       [
         3,
@@ -185,7 +331,19 @@
           9,
           10
         ],
-        2
+        2,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ],
+          "w": 84
+        }
       ],
       [
         3,
@@ -198,7 +356,19 @@
         [
           10
         ],
-        2
+        2,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ],
+          "w": 112
+        }
       ],
       [
         3,
@@ -213,7 +383,19 @@
           10,
           11
         ],
-        2
+        2,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ],
+          "w": 136
+        }
       ],
       [
         3,
@@ -227,7 +409,19 @@
         [
           11
         ],
-        2
+        2,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ],
+          "w": 108
+        }
       ],
       [
         3,
@@ -242,7 +436,19 @@
           11,
           12
         ],
-        2
+        2,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ],
+          "w": 147
+        }
       ]
     ],
     "sources": [
@@ -254,521 +460,13 @@
         222373,
         "Autumn 2026 SOK9420 Examiner Guidelines.pdf"
       ]
-    ]
-  },
-  {
-    "id": "E-THOMAS-206609",
-    "title": "Spring 2026 · SØK 3420 · Thomas translation",
-    "questions": [
-      [
-        1,
-        "1",
-        "1",
-        1,
-        [
-          2
-        ],
-        [
-          2
-        ],
-        1
-      ],
-      [
-        1,
-        "2",
-        "2",
-        2,
-        [
-          2
-        ],
-        [
-          2
-        ],
-        1
-      ],
-      [
-        1,
-        "3",
-        "3",
-        1,
-        [
-          3
-        ],
-        [
-          3
-        ],
-        1
-      ],
-      [
-        1,
-        "4",
-        "1",
-        1,
-        [
-          3
-        ],
-        [
-          3
-        ],
-        1
-      ],
-      [
-        1,
-        "5",
-        "1",
-        1,
-        [
-          3
-        ],
-        [
-          3
-        ],
-        1
-      ],
-      [
-        1,
-        "6",
-        "3",
-        1,
-        [
-          3
-        ],
-        [
-          3
-        ],
-        1
-      ],
-      [
-        1,
-        "7",
-        "4",
-        1,
-        [
-          4
-        ],
-        [
-          4
-        ],
-        1
-      ],
-      [
-        1,
-        "8",
-        "5",
-        2,
-        [
-          4
-        ],
-        [
-          4
-        ],
-        2
-      ],
-      [
-        1,
-        "9",
-        "9",
-        1,
-        [
-          4
-        ],
-        [
-          4
-        ],
-        1
-      ],
-      [
-        1,
-        "10",
-        "8",
-        0,
-        [
-          4
-        ],
-        [
-          4
-        ],
-        1
-      ],
-      [
-        2,
-        "1",
-        "6",
-        null,
-        [
-          5
-        ],
-        [
-          5
-        ],
-        2
-      ],
-      [
-        2,
-        "2",
-        "4",
-        null,
-        [
-          5
-        ],
-        [
-          5,
-          6
-        ],
-        2
-      ],
-      [
-        2,
-        "3",
-        "9",
-        null,
-        [
-          5
-        ],
-        [
-          6
-        ],
-        2
-      ],
-      [
-        3,
-        "A",
-        "1",
-        null,
-        [
-          6
-        ],
-        [
-          7
-        ],
-        2
-      ],
-      [
-        3,
-        "B",
-        "5",
-        null,
-        [
-          6
-        ],
-        [
-          7
-        ],
-        2
-      ],
-      [
-        3,
-        "C",
-        "5",
-        null,
-        [
-          6,
-          7
-        ],
-        [
-          7,
-          8
-        ],
-        2
-      ],
-      [
-        3,
-        "D",
-        "5",
-        null,
-        [
-          6,
-          7
-        ],
-        [
-          8,
-          9
-        ],
-        2
-      ],
-      [
-        3,
-        "E",
-        "5",
-        null,
-        [
-          6,
-          7
-        ],
-        [
-          9,
-          10
-        ],
-        2
-      ]
     ],
-    "sources": [
-      [
-        206609,
-        "Spring 2026 Exam.pdf"
-      ],
-      [
-        206610,
-        "Spring 2026 Examiner Guidelines.pdf"
-      ]
-    ]
-  },
-  {
-    "id": "E-THOMAS-206599",
-    "title": "Autumn 2025 Group 1 · SØK 3420 · Thomas translation",
-    "questions": [
-      [
-        1,
-        "1",
-        "8",
-        1,
-        [
-          2
-        ],
-        [
-          2
-        ],
-        1
-      ],
-      [
-        1,
-        "2",
-        "2",
-        2,
-        [
-          2
-        ],
-        [
-          2
-        ],
-        1
-      ],
-      [
-        1,
-        "3",
-        "2",
-        3,
-        [
-          3
-        ],
-        [
-          3
-        ],
-        1
-      ],
-      [
-        1,
-        "4",
-        "3",
-        1,
-        [
-          3
-        ],
-        [
-          3
-        ],
-        1
-      ],
-      [
-        1,
-        "5",
-        "1",
-        2,
-        [
-          4
-        ],
-        [
-          4
-        ],
-        1
-      ],
-      [
-        1,
-        "6",
-        "4",
-        0,
-        [
-          4
-        ],
-        [
-          4
-        ],
-        1
-      ],
-      [
-        1,
-        "7",
-        "3",
-        3,
-        [
-          5
-        ],
-        [
-          5
-        ],
-        1
-      ],
-      [
-        1,
-        "8",
-        "1",
-        2,
-        [
-          5
-        ],
-        [
-          5
-        ],
-        1
-      ],
-      [
-        1,
-        "9",
-        "1",
-        1,
-        [
-          6
-        ],
-        [
-          6
-        ],
-        1
-      ],
-      [
-        1,
-        "10",
-        "1",
-        2,
-        [
-          6
-        ],
-        [
-          6
-        ],
-        1
-      ],
-      [
-        2,
-        "1",
-        "3",
-        null,
-        [
-          7
-        ],
-        [
-          7
-        ],
-        2
-      ],
-      [
-        2,
-        "2",
-        "4",
-        null,
-        [
-          7
-        ],
-        [
-          7,
-          8
-        ],
-        2
-      ],
-      [
-        2,
-        "3",
-        "5",
-        null,
-        [
-          7
-        ],
-        [
-          8
-        ],
-        2
-      ],
-      [
-        3,
-        "A",
-        "6",
-        null,
-        [
-          8
-        ],
-        [
-          9
-        ],
-        2
-      ],
-      [
-        3,
-        "B",
-        "6",
-        null,
-        [
-          8
-        ],
-        [
-          9
-        ],
-        2
-      ],
-      [
-        3,
-        "C",
-        "7",
-        null,
-        [
-          8
-        ],
-        [
-          9,
-          10
-        ],
-        2
-      ],
-      [
-        3,
-        "D",
-        "6",
-        null,
-        [
-          8
-        ],
-        [
-          10
-        ],
-        2
-      ],
-      [
-        3,
-        "E",
-        "6",
-        null,
-        [
-          8
-        ],
-        [
-          10,
-          11
-        ],
-        2
-      ]
-    ],
-    "sources": [
-      [
-        206599,
-        "Autumn 2025 Group 1 Exam.pdf"
-      ],
-      [
-        206600,
-        "Autumn 2025 Group 1 Examiner Guidelines.pdf"
-      ]
-    ]
+    "shortTitle": "Autumn 2026 (SØK 9420)",
+    "priorityRank": 1
   },
   {
     "id": "E-THOMAS-206601",
-    "title": "Autumn 2025 Group 2 · SØK 3420 · Thomas translation",
+    "title": "Autumn 2025 · Group 2 (SØK 3420 · Fresh)",
     "questions": [
       [
         1,
@@ -781,7 +479,18 @@
         [
           2
         ],
-        1
+        1,
+        {
+          "h": "2.1 Opportunity Cost, Reservation Options, and Economic Rent",
+          "t": [
+            "opportunity cost",
+            "economic rent",
+            "reservation option"
+          ],
+          "hi": [
+            "Remember: Economic rent = net benefit of the chosen option minus the reservation option (next-best alternative); opportunity cost is the value foregone."
+          ]
+        }
       ],
       [
         1,
@@ -794,7 +503,18 @@
         [
           2
         ],
-        1
+        1,
+        {
+          "h": "2.1 Opportunity Cost, Reservation Options, and Economic Rent",
+          "t": [
+            "opportunity cost",
+            "economic rent",
+            "reservation option"
+          ],
+          "hi": [
+            "Remember: Economic rent = net benefit of the chosen option minus the reservation option (next-best alternative); opportunity cost is the value foregone."
+          ]
+        }
       ],
       [
         1,
@@ -807,7 +527,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "t": [
+            "income effect",
+            "substitution effect",
+            "working hours"
+          ],
+          "hi": [
+            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+          ]
+        }
       ],
       [
         1,
@@ -820,7 +551,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "t": [
+            "income effect",
+            "substitution effect",
+            "working hours"
+          ],
+          "hi": [
+            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+          ]
+        }
       ],
       [
         1,
@@ -833,7 +575,19 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ]
+        }
       ],
       [
         1,
@@ -846,7 +600,19 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ]
+        }
       ],
       [
         1,
@@ -859,7 +625,18 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "4.3 The Labour Discipline Model and No-Shirking Wage",
+          "t": [
+            "labour discipline model",
+            "best-response curve",
+            "no-shirking wage"
+          ],
+          "hi": [
+            "In the labour discipline model, firms set the wage above the reservation wage (at the tangency of the isocost line and worker's best-response curve) so employment rent motivates effort."
+          ]
+        }
       ],
       [
         1,
@@ -872,7 +649,18 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "5.3 Comparative Statics: Curve Shifts, Steepness, and Tariffs",
+          "t": [
+            "curve shifts",
+            "price elasticity",
+            "tax/tariff incidence"
+          ],
+          "hi": [
+            "Distinguish a shift OF a curve (external shock/cost/income) from movement ALONG a curve; remember the steeper (less elastic) side absorbs more of a tax/tariff."
+          ]
+        }
       ],
       [
         1,
@@ -885,7 +673,19 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ]
+        }
       ],
       [
         1,
@@ -898,7 +698,18 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "9.1 Inflation, Deflation, Disinflation, and the CPI",
+          "t": [
+            "CPI",
+            "disinflation vs deflation",
+            "price level"
+          ],
+          "hi": [
+            "Distinguish disinflation (positive but falling inflation rate) from deflation (negative inflation / falling price level), and remember CPI tracks a fixed consumer basket including imports."
+          ]
+        }
       ],
       [
         2,
@@ -911,7 +722,20 @@
         [
           5
         ],
-        2
+        2,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ],
+          "w": 79
+        }
       ],
       [
         2,
@@ -924,7 +748,19 @@
         [
           5
         ],
-        2
+        2,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ],
+          "w": 88
+        }
       ],
       [
         2,
@@ -937,7 +773,19 @@
         [
           5
         ],
-        2
+        2,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ],
+          "w": 88
+        }
       ],
       [
         3,
@@ -950,7 +798,19 @@
         [
           6
         ],
-        2
+        2,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ],
+          "w": 53
+        }
       ],
       [
         3,
@@ -964,7 +824,19 @@
           6,
           7
         ],
-        2
+        2,
+        {
+          "h": "6.3 Comparative Statics: Shifts in the WS and PS Curves",
+          "t": [
+            "WS-PS shifts",
+            "markup",
+            "labour productivity"
+          ],
+          "hi": [
+            "Check WHICH curve shifts: productivity (λ) or competition/markup (μ) shifts the Price-Setting (PS) curve w = λ(1−μ); unemployment benefits or effort monitoring shift the Wage-Setting (WS) curve."
+          ],
+          "w": 105
+        }
       ],
       [
         3,
@@ -977,7 +849,19 @@
         [
           7
         ],
-        2
+        2,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ],
+          "w": 155
+        }
       ],
       [
         3,
@@ -990,7 +874,19 @@
         [
           7
         ],
-        2
+        2,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ],
+          "w": 105
+        }
       ],
       [
         3,
@@ -1005,7 +901,19 @@
           8,
           9
         ],
-        2
+        2,
+        {
+          "h": "9.3 Conflicting Claims, the Wage–Price Spiral, and the Phillips Curve",
+          "t": [
+            "Phillips curve",
+            "bargaining gap",
+            "inflation expectations"
+          ],
+          "hi": [
+            "Use the expectations-augmented Phillips curve: π = π^E + bargaining gap; trace how low unemployment or a positive markup/import-price shock opens a bargaining gap and shifts inflation."
+          ],
+          "w": 200
+        }
       ]
     ],
     "sources": [
@@ -1017,11 +925,13 @@
         206602,
         "Autumn 2025 Group 2 Examiner Guidelines.pdf"
       ]
-    ]
+    ],
+    "shortTitle": "Autumn 2025 G2 (SØK 3420)",
+    "priorityRank": 6
   },
   {
     "id": "E-THOMAS-206603",
-    "title": "Autumn 2025 · SØK 9420 · Thomas translation",
+    "title": "Autumn 2025 (SØK 9420 · Fresh)",
     "questions": [
       [
         1,
@@ -1034,7 +944,18 @@
         [
           2
         ],
-        1
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
       ],
       [
         1,
@@ -1047,7 +968,18 @@
         [
           2
         ],
-        1
+        1,
+        {
+          "h": "2.1 Opportunity Cost, Reservation Options, and Economic Rent",
+          "t": [
+            "opportunity cost",
+            "economic rent",
+            "reservation option"
+          ],
+          "hi": [
+            "Remember: Economic rent = net benefit of the chosen option minus the reservation option (next-best alternative); opportunity cost is the value foregone."
+          ]
+        }
       ],
       [
         1,
@@ -1060,7 +992,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ]
+        }
       ],
       [
         1,
@@ -1073,7 +1016,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "4.1 Firms vs. Markets, Incomplete Contracts, and Principal–Agent Problems",
+          "t": [
+            "incomplete contracts",
+            "principal-agent",
+            "asymmetric information"
+          ],
+          "hi": [
+            "Focus on why labour effort cannot be fully written into an enforceable contract (hidden action / unverifiable effort), creating a principal–agent problem."
+          ]
+        }
       ],
       [
         1,
@@ -1086,7 +1040,18 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "4.2 Employment Rent and the Cost of Job Loss",
+          "t": [
+            "employment rent",
+            "reservation wage",
+            "cost of job loss"
+          ],
+          "hi": [
+            "Compute employment rent = (wage − disutility of effort − reservation wage) × expected unemployment duration; check which variables raise or lower rent."
+          ]
+        }
       ],
       [
         1,
@@ -1099,7 +1064,18 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "9.1 Inflation, Deflation, Disinflation, and the CPI",
+          "t": [
+            "CPI",
+            "disinflation vs deflation",
+            "price level"
+          ],
+          "hi": [
+            "Distinguish disinflation (positive but falling inflation rate) from deflation (negative inflation / falling price level), and remember CPI tracks a fixed consumer basket including imports."
+          ]
+        }
       ],
       [
         1,
@@ -1112,7 +1088,18 @@
         [
           5
         ],
-        2
+        2,
+        {
+          "h": "6.2 The Macroeconomic WS–PS Model",
+          "t": [
+            "WS-PS model",
+            "price-setting curve",
+            "wage-setting curve"
+          ],
+          "hi": [
+            "Anchor on PS: w = λ(1 − μ) (horizontal real wage firms are willing to pay) and WS (upward-sloping real wage needed to elicit effort at each employment level)."
+          ]
+        }
       ],
       [
         1,
@@ -1125,7 +1112,18 @@
         [
           6
         ],
-        2
+        2,
+        {
+          "h": "7.1 Lorenz Curves, the Gini Coefficient, and WS–PS Mapping",
+          "t": [
+            "Lorenz curve",
+            "Gini coefficient",
+            "income distribution"
+          ],
+          "hi": [
+            "Link the WS–PS shares (unemployed = 0, workers' share = (1−μ), owners' share = μ) directly to the Lorenz curve area: Gini = A / (A + B)."
+          ]
+        }
       ],
       [
         1,
@@ -1138,7 +1136,18 @@
         [
           6
         ],
-        1
+        1,
+        {
+          "h": "8.1 Measuring GDP: Value Added and Expenditure Components",
+          "t": [
+            "GDP identity",
+            "value added",
+            "expenditure components"
+          ],
+          "hi": [
+            "Use Y = C + I + G + (X − M): exclude intermediate goods (count value added only) and remember government transfers (pensions/benefits) are NOT part of G."
+          ]
+        }
       ],
       [
         1,
@@ -1151,7 +1160,18 @@
         [
           7
         ],
-        1
+        1,
+        {
+          "h": "9.1 Inflation, Deflation, Disinflation, and the CPI",
+          "t": [
+            "CPI",
+            "disinflation vs deflation",
+            "price level"
+          ],
+          "hi": [
+            "Distinguish disinflation (positive but falling inflation rate) from deflation (negative inflation / falling price level), and remember CPI tracks a fixed consumer basket including imports."
+          ]
+        }
       ],
       [
         2,
@@ -1164,7 +1184,19 @@
         [
           8
         ],
-        2
+        2,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ],
+          "w": 98
+        }
       ],
       [
         2,
@@ -1177,7 +1209,19 @@
         [
           8
         ],
-        2
+        2,
+        {
+          "h": "7.2 Trade Unions and the Norwegian *Frontfagsmodellen*",
+          "t": [
+            "trade unions",
+            "Frontfagsmodellen",
+            "coordinated bargaining"
+          ],
+          "hi": [
+            "Recall how an inclusive/encompassing union (and Norway's Frontfagsmodellen) internalizes competitiveness and inflation effects, shifting or flattening the bargained WS curve."
+          ],
+          "w": 86
+        }
       ],
       [
         2,
@@ -1190,7 +1234,19 @@
         [
           8
         ],
-        2
+        2,
+        {
+          "h": "5.1 Demand (Willingness to Pay) and Supply (Marginal Cost)",
+          "t": [
+            "willingness to pay",
+            "marginal cost",
+            "supply and demand"
+          ],
+          "hi": [
+            "Remember the demand curve ranks buyers by willingness to pay (WTP) and the competitive supply curve ranks units by marginal cost (MC)."
+          ],
+          "w": 71
+        }
       ],
       [
         3,
@@ -1203,7 +1259,19 @@
         [
           9
         ],
-        2
+        2,
+        {
+          "h": "3.1 Preferences, Indifference Curves, and the Marginal Rate of Substitution ($MRS$)",
+          "t": [
+            "indifference curve",
+            "MRS",
+            "preferences"
+          ],
+          "hi": [
+            "Recall that MRS is the absolute slope of the indifference curve — how much consumption/grade you are willing to give up for one extra unit of free time."
+          ],
+          "w": 95
+        }
       ],
       [
         3,
@@ -1216,7 +1284,19 @@
         [
           9
         ],
-        2
+        2,
+        {
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "t": [
+            "income effect",
+            "substitution effect",
+            "working hours"
+          ],
+          "hi": [
+            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+          ],
+          "w": 71
+        }
       ],
       [
         3,
@@ -1230,7 +1310,19 @@
           9,
           10
         ],
-        2
+        2,
+        {
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "t": [
+            "income effect",
+            "substitution effect",
+            "working hours"
+          ],
+          "hi": [
+            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+          ],
+          "w": 124
+        }
       ],
       [
         3,
@@ -1244,7 +1336,19 @@
           10,
           11
         ],
-        2
+        2,
+        {
+          "h": "3.1 Preferences, Indifference Curves, and the Marginal Rate of Substitution ($MRS$)",
+          "t": [
+            "indifference curve",
+            "MRS",
+            "preferences"
+          ],
+          "hi": [
+            "Recall that MRS is the absolute slope of the indifference curve — how much consumption/grade you are willing to give up for one extra unit of free time."
+          ],
+          "w": 133
+        }
       ],
       [
         3,
@@ -1259,7 +1363,19 @@
           11,
           12
         ],
-        2
+        2,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ],
+          "w": 220
+        }
       ]
     ],
     "sources": [
@@ -1271,517 +1387,13 @@
         206604,
         "Autumn 2025 SOK9420 Examiner Guidelines.pdf"
       ]
-    ]
-  },
-  {
-    "id": "E-THOMAS-206607",
-    "title": "Spring 2025 · SØK 3420 · Thomas translation",
-    "questions": [
-      [
-        1,
-        "1",
-        "1",
-        2,
-        [
-          2
-        ],
-        [
-          2
-        ],
-        1
-      ],
-      [
-        1,
-        "2",
-        "1",
-        0,
-        [
-          2
-        ],
-        [
-          2
-        ],
-        1
-      ],
-      [
-        1,
-        "3",
-        "1",
-        2,
-        [
-          3
-        ],
-        [
-          3
-        ],
-        1
-      ],
-      [
-        1,
-        "4",
-        "3",
-        3,
-        [
-          4
-        ],
-        [
-          4
-        ],
-        1
-      ],
-      [
-        1,
-        "5",
-        "3",
-        3,
-        [
-          4
-        ],
-        [
-          4
-        ],
-        1
-      ],
-      [
-        1,
-        "6",
-        "4",
-        0,
-        [
-          5
-        ],
-        [
-          5
-        ],
-        1
-      ],
-      [
-        1,
-        "7",
-        "1",
-        2,
-        [
-          5
-        ],
-        [
-          5
-        ],
-        1
-      ],
-      [
-        1,
-        "8",
-        "5",
-        3,
-        [
-          6
-        ],
-        [
-          6
-        ],
-        1
-      ],
-      [
-        1,
-        "9",
-        "1",
-        1,
-        [
-          6
-        ],
-        [
-          6
-        ],
-        1
-      ],
-      [
-        1,
-        "10",
-        "1",
-        1,
-        [
-          7
-        ],
-        [
-          7
-        ],
-        2
-      ],
-      [
-        2,
-        "1",
-        "2",
-        null,
-        [
-          8
-        ],
-        [
-          8
-        ],
-        2
-      ],
-      [
-        2,
-        "2",
-        "1",
-        null,
-        [
-          8
-        ],
-        [
-          8
-        ],
-        2
-      ],
-      [
-        2,
-        "3",
-        "8",
-        null,
-        [
-          8
-        ],
-        [
-          8,
-          9
-        ],
-        2
-      ],
-      [
-        3,
-        "A",
-        "6",
-        null,
-        [
-          9
-        ],
-        [
-          10
-        ],
-        2
-      ],
-      [
-        3,
-        "B",
-        "6",
-        null,
-        [
-          9
-        ],
-        [
-          10,
-          11
-        ],
-        2
-      ],
-      [
-        3,
-        "C",
-        "6",
-        null,
-        [
-          9
-        ],
-        [
-          11
-        ],
-        2
-      ],
-      [
-        3,
-        "D",
-        "6",
-        null,
-        [
-          9
-        ],
-        [
-          11
-        ],
-        2
-      ],
-      [
-        3,
-        "E",
-        "1",
-        null,
-        [
-          9
-        ],
-        [
-          11,
-          12
-        ],
-        2
-      ]
     ],
-    "sources": [
-      [
-        206607,
-        "Spring 2025 Exam.pdf"
-      ],
-      [
-        206608,
-        "Spring 2025 Examiner Guidelines.pdf"
-      ]
-    ]
-  },
-  {
-    "id": "E-THOMAS-206593",
-    "title": "Autumn 2024 Group 1 · SØK 3420 · Thomas translation",
-    "questions": [
-      [
-        1,
-        "1",
-        "2",
-        0,
-        [
-          2
-        ],
-        [
-          3
-        ],
-        1
-      ],
-      [
-        1,
-        "2",
-        "1",
-        1,
-        [
-          3
-        ],
-        [
-          3
-        ],
-        1
-      ],
-      [
-        1,
-        "3",
-        "3",
-        2,
-        [
-          3
-        ],
-        [
-          4
-        ],
-        1
-      ],
-      [
-        1,
-        "4",
-        "1",
-        2,
-        [
-          3
-        ],
-        [
-          4
-        ],
-        1
-      ],
-      [
-        1,
-        "5",
-        "1",
-        0,
-        [
-          3
-        ],
-        [
-          4
-        ],
-        1
-      ],
-      [
-        1,
-        "6",
-        "8",
-        1,
-        [
-          4
-        ],
-        [
-          4
-        ],
-        1
-      ],
-      [
-        1,
-        "7",
-        "4",
-        1,
-        [
-          4
-        ],
-        [
-          5
-        ],
-        1
-      ],
-      [
-        1,
-        "8",
-        "1",
-        3,
-        [
-          4
-        ],
-        [
-          5
-        ],
-        1
-      ],
-      [
-        1,
-        "9",
-        "9",
-        1,
-        [
-          4
-        ],
-        [
-          5
-        ],
-        2
-      ],
-      [
-        1,
-        "10",
-        "8",
-        0,
-        [
-          5
-        ],
-        [
-          5
-        ],
-        1
-      ],
-      [
-        2,
-        "1",
-        "4",
-        null,
-        [
-          6
-        ],
-        [
-          6
-        ],
-        2
-      ],
-      [
-        2,
-        "2",
-        "3",
-        null,
-        [
-          6
-        ],
-        [
-          6,
-          7
-        ],
-        2
-      ],
-      [
-        2,
-        "3",
-        "5",
-        null,
-        [
-          6
-        ],
-        [
-          7
-        ],
-        2
-      ],
-      [
-        3,
-        "A",
-        "6",
-        null,
-        [
-          7
-        ],
-        [
-          8
-        ],
-        2
-      ],
-      [
-        3,
-        "B",
-        "6",
-        null,
-        [
-          7
-        ],
-        [
-          8
-        ],
-        2
-      ],
-      [
-        3,
-        "C",
-        "1",
-        null,
-        [
-          7
-        ],
-        [
-          9
-        ],
-        2
-      ],
-      [
-        3,
-        "D",
-        "7",
-        null,
-        [
-          7
-        ],
-        [
-          9,
-          10
-        ],
-        2
-      ],
-      [
-        3,
-        "E",
-        "6",
-        null,
-        [
-          7
-        ],
-        [
-          10,
-          11
-        ],
-        2
-      ]
-    ],
-    "sources": [
-      [
-        206593,
-        "Autumn 2024 Group 1 Exam.pdf"
-      ],
-      [
-        206594,
-        "Autumn 2024 Group 1 Examiner Guidelines.pdf"
-      ]
-    ]
+    "shortTitle": "Autumn 2025 (SØK 9420)",
+    "priorityRank": 7
   },
   {
     "id": "E-THOMAS-206595",
-    "title": "Autumn 2024 Group 2 · SØK 3420 · Thomas translation",
+    "title": "Autumn 2024 · Group 2 (SØK 3420 · Fresh)",
     "questions": [
       [
         1,
@@ -1794,7 +1406,19 @@
         [
           2
         ],
-        1
+        1,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ]
+        }
       ],
       [
         1,
@@ -1807,7 +1431,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "t": [
+            "income effect",
+            "substitution effect",
+            "working hours"
+          ],
+          "hi": [
+            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+          ]
+        }
       ],
       [
         1,
@@ -1820,7 +1455,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "5.1 Demand (Willingness to Pay) and Supply (Marginal Cost)",
+          "t": [
+            "willingness to pay",
+            "marginal cost",
+            "supply and demand"
+          ],
+          "hi": [
+            "Remember the demand curve ranks buyers by willingness to pay (WTP) and the competitive supply curve ranks units by marginal cost (MC)."
+          ]
+        }
       ],
       [
         1,
@@ -1833,7 +1479,18 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ]
+        }
       ],
       [
         1,
@@ -1846,7 +1503,19 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ]
+        }
       ],
       [
         1,
@@ -1859,7 +1528,18 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "8.1 Measuring GDP: Value Added and Expenditure Components",
+          "t": [
+            "GDP identity",
+            "value added",
+            "expenditure components"
+          ],
+          "hi": [
+            "Use Y = C + I + G + (X − M): exclude intermediate goods (count value added only) and remember government transfers (pensions/benefits) are NOT part of G."
+          ]
+        }
       ],
       [
         1,
@@ -1872,7 +1552,18 @@
         [
           5
         ],
-        1
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
       ],
       [
         1,
@@ -1885,7 +1576,18 @@
         [
           5
         ],
-        1
+        1,
+        {
+          "h": "7.2 Trade Unions and the Norwegian *Frontfagsmodellen*",
+          "t": [
+            "trade unions",
+            "Frontfagsmodellen",
+            "coordinated bargaining"
+          ],
+          "hi": [
+            "Recall how an inclusive/encompassing union (and Norway's Frontfagsmodellen) internalizes competitiveness and inflation effects, shifting or flattening the bargained WS curve."
+          ]
+        }
       ],
       [
         1,
@@ -1898,7 +1600,19 @@
         [
           5
         ],
-        1
+        1,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ]
+        }
       ],
       [
         1,
@@ -1911,7 +1625,18 @@
         [
           5
         ],
-        2
+        2,
+        {
+          "h": "9.1 Inflation, Deflation, Disinflation, and the CPI",
+          "t": [
+            "CPI",
+            "disinflation vs deflation",
+            "price level"
+          ],
+          "hi": [
+            "Distinguish disinflation (positive but falling inflation rate) from deflation (negative inflation / falling price level), and remember CPI tracks a fixed consumer basket including imports."
+          ]
+        }
       ],
       [
         2,
@@ -1924,7 +1649,19 @@
         [
           6
         ],
-        2
+        2,
+        {
+          "h": "6.2 The Macroeconomic WS–PS Model",
+          "t": [
+            "WS-PS model",
+            "price-setting curve",
+            "wage-setting curve"
+          ],
+          "hi": [
+            "Anchor on PS: w = λ(1 − μ) (horizontal real wage firms are willing to pay) and WS (upward-sloping real wage needed to elicit effort at each employment level)."
+          ],
+          "w": 87
+        }
       ],
       [
         2,
@@ -1938,7 +1675,19 @@
           6,
           7
         ],
-        2
+        2,
+        {
+          "h": "9.1 Inflation, Deflation, Disinflation, and the CPI",
+          "t": [
+            "CPI",
+            "disinflation vs deflation",
+            "price level"
+          ],
+          "hi": [
+            "Distinguish disinflation (positive but falling inflation rate) from deflation (negative inflation / falling price level), and remember CPI tracks a fixed consumer basket including imports."
+          ],
+          "w": 119
+        }
       ],
       [
         2,
@@ -1951,7 +1700,19 @@
         [
           7
         ],
-        2
+        2,
+        {
+          "h": "2.1 Opportunity Cost, Reservation Options, and Economic Rent",
+          "t": [
+            "opportunity cost",
+            "economic rent",
+            "reservation option"
+          ],
+          "hi": [
+            "Remember: Economic rent = net benefit of the chosen option minus the reservation option (next-best alternative); opportunity cost is the value foregone."
+          ],
+          "w": 195
+        }
       ],
       [
         3,
@@ -1964,7 +1725,19 @@
         [
           8
         ],
-        2
+        2,
+        {
+          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
+          "t": [
+            "market equilibrium",
+            "total surplus",
+            "deadweight loss"
+          ],
+          "hi": [
+            "In competitive equilibrium (P = MC = WTP), total surplus (CS + PS) is maximized; holding price above or below equilibrium blocks mutually beneficial trades (deadweight loss)."
+          ],
+          "w": 61
+        }
       ],
       [
         3,
@@ -1978,7 +1751,19 @@
           8,
           9
         ],
-        2
+        2,
+        {
+          "h": "5.1 Demand (Willingness to Pay) and Supply (Marginal Cost)",
+          "t": [
+            "willingness to pay",
+            "marginal cost",
+            "supply and demand"
+          ],
+          "hi": [
+            "Remember the demand curve ranks buyers by willingness to pay (WTP) and the competitive supply curve ranks units by marginal cost (MC)."
+          ],
+          "w": 96
+        }
       ],
       [
         3,
@@ -1991,7 +1776,19 @@
         [
           9
         ],
-        2
+        2,
+        {
+          "h": "5.1 Demand (Willingness to Pay) and Supply (Marginal Cost)",
+          "t": [
+            "willingness to pay",
+            "marginal cost",
+            "supply and demand"
+          ],
+          "hi": [
+            "Remember the demand curve ranks buyers by willingness to pay (WTP) and the competitive supply curve ranks units by marginal cost (MC)."
+          ],
+          "w": 133
+        }
       ],
       [
         3,
@@ -2005,7 +1802,20 @@
           9,
           10
         ],
-        2
+        2,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ],
+          "w": 150
+        }
       ],
       [
         3,
@@ -2020,7 +1830,19 @@
           10,
           11
         ],
-        2
+        2,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ],
+          "w": 220
+        }
       ]
     ],
     "sources": [
@@ -2032,11 +1854,13 @@
         206596,
         "Autumn 2024 Group 2 Examiner Guidelines.pdf"
       ]
-    ]
+    ],
+    "shortTitle": "Autumn 2024 G2 (SØK 3420)",
+    "priorityRank": 8
   },
   {
     "id": "E-THOMAS-206597",
-    "title": "Autumn 2024 · SØK 9420 · Thomas translation",
+    "title": "Autumn 2024 (SØK 9420 · Fresh)",
     "questions": [
       [
         1,
@@ -2049,7 +1873,18 @@
         [
           2
         ],
-        1
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
       ],
       [
         1,
@@ -2062,7 +1897,18 @@
         [
           2
         ],
-        1
+        1,
+        {
+          "h": "8.1 Measuring GDP: Value Added and Expenditure Components",
+          "t": [
+            "GDP identity",
+            "value added",
+            "expenditure components"
+          ],
+          "hi": [
+            "Use Y = C + I + G + (X − M): exclude intermediate goods (count value added only) and remember government transfers (pensions/benefits) are NOT part of G."
+          ]
+        }
       ],
       [
         1,
@@ -2075,7 +1921,18 @@
         [
           2
         ],
-        1
+        1,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ]
+        }
       ],
       [
         1,
@@ -2088,7 +1945,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "2.1 Opportunity Cost, Reservation Options, and Economic Rent",
+          "t": [
+            "opportunity cost",
+            "economic rent",
+            "reservation option"
+          ],
+          "hi": [
+            "Remember: Economic rent = net benefit of the chosen option minus the reservation option (next-best alternative); opportunity cost is the value foregone."
+          ]
+        }
       ],
       [
         1,
@@ -2101,7 +1969,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
+          "t": [
+            "market equilibrium",
+            "total surplus",
+            "deadweight loss"
+          ],
+          "hi": [
+            "In competitive equilibrium (P = MC = WTP), total surplus (CS + PS) is maximized; holding price above or below equilibrium blocks mutually beneficial trades (deadweight loss)."
+          ]
+        }
       ],
       [
         1,
@@ -2114,7 +1993,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
       ],
       [
         1,
@@ -2127,7 +2017,18 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "1.2 Production Functions and Diminishing Average Product",
+          "t": [
+            "production function",
+            "diminishing average product",
+            "fixed factor"
+          ],
+          "hi": [
+            "Check how output per worker (Y/L) behaves when more labour is added to a fixed input like land (concavity of the production function)."
+          ]
+        }
       ],
       [
         1,
@@ -2140,7 +2041,18 @@
         [
           5
         ],
-        1
+        1,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ]
+        }
       ],
       [
         1,
@@ -2153,7 +2065,18 @@
         [
           5
         ],
-        2
+        2,
+        {
+          "h": "6.3 Comparative Statics: Shifts in the WS and PS Curves",
+          "t": [
+            "WS-PS shifts",
+            "markup",
+            "labour productivity"
+          ],
+          "hi": [
+            "Check WHICH curve shifts: productivity (λ) or competition/markup (μ) shifts the Price-Setting (PS) curve w = λ(1−μ); unemployment benefits or effort monitoring shift the Wage-Setting (WS) curve."
+          ]
+        }
       ],
       [
         1,
@@ -2167,7 +2090,18 @@
           5,
           6
         ],
-        1
+        1,
+        {
+          "h": "9.2 Economic Consequences of Inflation and Deflation",
+          "t": [
+            "real interest rate",
+            "deflation trap",
+            "Fisher equation"
+          ],
+          "hi": [
+            "Apply the Fisher equation r ≈ i − π: unexpected inflation lowers real debt burdens (helping borrowers, hurting lenders), whereas deflation raises real debt and encourages postponing spending."
+          ]
+        }
       ],
       [
         2,
@@ -2180,7 +2114,19 @@
         [
           7
         ],
-        2
+        2,
+        {
+          "h": "5.1 Demand (Willingness to Pay) and Supply (Marginal Cost)",
+          "t": [
+            "willingness to pay",
+            "marginal cost",
+            "supply and demand"
+          ],
+          "hi": [
+            "Remember the demand curve ranks buyers by willingness to pay (WTP) and the competitive supply curve ranks units by marginal cost (MC)."
+          ],
+          "w": 121
+        }
       ],
       [
         2,
@@ -2193,7 +2139,19 @@
         [
           7
         ],
-        2
+        2,
+        {
+          "h": "4.2 Employment Rent and the Cost of Job Loss",
+          "t": [
+            "employment rent",
+            "reservation wage",
+            "cost of job loss"
+          ],
+          "hi": [
+            "Compute employment rent = (wage − disutility of effort − reservation wage) × expected unemployment duration; check which variables raise or lower rent."
+          ],
+          "w": 142
+        }
       ],
       [
         2,
@@ -2207,7 +2165,19 @@
           7,
           8
         ],
-        2
+        2,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ],
+          "w": 132
+        }
       ],
       [
         3,
@@ -2220,7 +2190,20 @@
         [
           9
         ],
-        2
+        2,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ],
+          "w": 39
+        }
       ],
       [
         3,
@@ -2234,7 +2217,19 @@
           9,
           10
         ],
-        2
+        2,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ],
+          "w": 135
+        }
       ],
       [
         3,
@@ -2248,7 +2243,19 @@
         [
           10
         ],
-        2
+        2,
+        {
+          "h": "7.1 Lorenz Curves, the Gini Coefficient, and WS–PS Mapping",
+          "t": [
+            "Lorenz curve",
+            "Gini coefficient",
+            "income distribution"
+          ],
+          "hi": [
+            "Link the WS–PS shares (unemployed = 0, workers' share = (1−μ), owners' share = μ) directly to the Lorenz curve area: Gini = A / (A + B)."
+          ],
+          "w": 62
+        }
       ],
       [
         3,
@@ -2263,7 +2270,20 @@
           10,
           11
         ],
-        2
+        2,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ],
+          "w": 56
+        }
       ],
       [
         3,
@@ -2278,7 +2298,20 @@
           11,
           12
         ],
-        2
+        2,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ],
+          "w": 185
+        }
       ]
     ],
     "sources": [
@@ -2290,11 +2323,13 @@
         206598,
         "Autumn 2024 SOK9420 Examiner Guidelines.pdf"
       ]
-    ]
+    ],
+    "shortTitle": "Autumn 2024 (SØK 9420)",
+    "priorityRank": 9
   },
   {
     "id": "E-THOMAS-206605",
-    "title": "Spring 2024 · SØK 3420 · Thomas translation",
+    "title": "Spring 2024 (SØK 3420 · Full 15 Qs)",
     "questions": [
       [
         1,
@@ -2307,7 +2342,18 @@
         [
           2
         ],
-        1
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
       ],
       [
         1,
@@ -2320,7 +2366,18 @@
         [
           2
         ],
-        1
+        1,
+        {
+          "h": "8.1 Measuring GDP: Value Added and Expenditure Components",
+          "t": [
+            "GDP identity",
+            "value added",
+            "expenditure components"
+          ],
+          "hi": [
+            "Use Y = C + I + G + (X − M): exclude intermediate goods (count value added only) and remember government transfers (pensions/benefits) are NOT part of G."
+          ]
+        }
       ],
       [
         1,
@@ -2333,7 +2390,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ]
+        }
       ],
       [
         1,
@@ -2346,7 +2414,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "2.1 Opportunity Cost, Reservation Options, and Economic Rent",
+          "t": [
+            "opportunity cost",
+            "economic rent",
+            "reservation option"
+          ],
+          "hi": [
+            "Remember: Economic rent = net benefit of the chosen option minus the reservation option (next-best alternative); opportunity cost is the value foregone."
+          ]
+        }
       ],
       [
         1,
@@ -2359,7 +2438,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ]
+        }
       ],
       [
         1,
@@ -2372,7 +2462,18 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
+          "t": [
+            "market equilibrium",
+            "total surplus",
+            "deadweight loss"
+          ],
+          "hi": [
+            "In competitive equilibrium (P = MC = WTP), total surplus (CS + PS) is maximized; holding price above or below equilibrium blocks mutually beneficial trades (deadweight loss)."
+          ]
+        }
       ],
       [
         1,
@@ -2385,7 +2486,18 @@
         [
           5
         ],
-        1
+        1,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ]
+        }
       ],
       [
         1,
@@ -2398,7 +2510,18 @@
         [
           5
         ],
-        1
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
       ],
       [
         1,
@@ -2411,7 +2534,18 @@
         [
           5
         ],
-        1
+        1,
+        {
+          "h": "2.1 Opportunity Cost, Reservation Options, and Economic Rent",
+          "t": [
+            "opportunity cost",
+            "economic rent",
+            "reservation option"
+          ],
+          "hi": [
+            "Remember: Economic rent = net benefit of the chosen option minus the reservation option (next-best alternative); opportunity cost is the value foregone."
+          ]
+        }
       ],
       [
         2,
@@ -2424,7 +2558,19 @@
         [
           6
         ],
-        2
+        2,
+        {
+          "h": "3.1 Preferences, Indifference Curves, and the Marginal Rate of Substitution ($MRS$)",
+          "t": [
+            "indifference curve",
+            "MRS",
+            "preferences"
+          ],
+          "hi": [
+            "Recall that MRS is the absolute slope of the indifference curve — how much consumption/grade you are willing to give up for one extra unit of free time."
+          ],
+          "w": 99
+        }
       ],
       [
         2,
@@ -2437,7 +2583,19 @@
         [
           6
         ],
-        2
+        2,
+        {
+          "h": "4.2 Employment Rent and the Cost of Job Loss",
+          "t": [
+            "employment rent",
+            "reservation wage",
+            "cost of job loss"
+          ],
+          "hi": [
+            "Compute employment rent = (wage − disutility of effort − reservation wage) × expected unemployment duration; check which variables raise or lower rent."
+          ],
+          "w": 141
+        }
       ],
       [
         3,
@@ -2450,7 +2608,20 @@
         [
           7
         ],
-        2
+        2,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ],
+          "w": 115
+        }
       ],
       [
         3,
@@ -2464,7 +2635,19 @@
           7,
           8
         ],
-        2
+        2,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ],
+          "w": 83
+        }
       ],
       [
         3,
@@ -2477,7 +2660,19 @@
         [
           8
         ],
-        2
+        2,
+        {
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "t": [
+            "income effect",
+            "substitution effect",
+            "working hours"
+          ],
+          "hi": [
+            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+          ],
+          "w": 49
+        }
       ],
       [
         3,
@@ -2491,7 +2686,20 @@
           8,
           9
         ],
-        2
+        2,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ],
+          "w": 220
+        }
       ]
     ],
     "sources": [
@@ -2503,11 +2711,13 @@
         206606,
         "Spring 2024 Examiner Guidelines.pdf"
       ]
-    ]
+    ],
+    "shortTitle": "Spring 2024 (SØK 3420)",
+    "priorityRank": 10
   },
   {
     "id": "E-THOMAS-206589",
-    "title": "Autumn 2023 Group 1 · SØK 3420 · Thomas translation",
+    "title": "Autumn 2023 · Group 1 (SØK 3420 · Full 15 Qs)",
     "questions": [
       [
         1,
@@ -2520,7 +2730,18 @@
         [
           2
         ],
-        1
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
       ],
       [
         1,
@@ -2533,7 +2754,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "8.1 Measuring GDP: Value Added and Expenditure Components",
+          "t": [
+            "GDP identity",
+            "value added",
+            "expenditure components"
+          ],
+          "hi": [
+            "Use Y = C + I + G + (X − M): exclude intermediate goods (count value added only) and remember government transfers (pensions/benefits) are NOT part of G."
+          ]
+        }
       ],
       [
         1,
@@ -2546,7 +2778,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ]
+        }
       ],
       [
         1,
@@ -2559,7 +2802,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "2.1 Opportunity Cost, Reservation Options, and Economic Rent",
+          "t": [
+            "opportunity cost",
+            "economic rent",
+            "reservation option"
+          ],
+          "hi": [
+            "Remember: Economic rent = net benefit of the chosen option minus the reservation option (next-best alternative); opportunity cost is the value foregone."
+          ]
+        }
       ],
       [
         1,
@@ -2572,7 +2826,18 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ]
+        }
       ],
       [
         1,
@@ -2585,7 +2850,18 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "4.2 Employment Rent and the Cost of Job Loss",
+          "t": [
+            "employment rent",
+            "reservation wage",
+            "cost of job loss"
+          ],
+          "hi": [
+            "Compute employment rent = (wage − disutility of effort − reservation wage) × expected unemployment duration; check which variables raise or lower rent."
+          ]
+        }
       ],
       [
         1,
@@ -2598,7 +2874,18 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
       ],
       [
         1,
@@ -2611,7 +2898,18 @@
         [
           5
         ],
-        1
+        1,
+        {
+          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
+          "t": [
+            "market equilibrium",
+            "total surplus",
+            "deadweight loss"
+          ],
+          "hi": [
+            "In competitive equilibrium (P = MC = WTP), total surplus (CS + PS) is maximized; holding price above or below equilibrium blocks mutually beneficial trades (deadweight loss)."
+          ]
+        }
       ],
       [
         1,
@@ -2624,7 +2922,18 @@
         [
           6
         ],
-        1
+        1,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ]
+        }
       ],
       [
         2,
@@ -2637,7 +2946,19 @@
         [
           7
         ],
-        2
+        2,
+        {
+          "h": "3.1 Preferences, Indifference Curves, and the Marginal Rate of Substitution ($MRS$)",
+          "t": [
+            "indifference curve",
+            "MRS",
+            "preferences"
+          ],
+          "hi": [
+            "Recall that MRS is the absolute slope of the indifference curve — how much consumption/grade you are willing to give up for one extra unit of free time."
+          ],
+          "w": 99
+        }
       ],
       [
         2,
@@ -2650,7 +2971,19 @@
         [
           7
         ],
-        2
+        2,
+        {
+          "h": "5.3 Comparative Statics: Curve Shifts, Steepness, and Tariffs",
+          "t": [
+            "curve shifts",
+            "price elasticity",
+            "tax/tariff incidence"
+          ],
+          "hi": [
+            "Distinguish a shift OF a curve (external shock/cost/income) from movement ALONG a curve; remember the steeper (less elastic) side absorbs more of a tax/tariff."
+          ],
+          "w": 179
+        }
       ],
       [
         3,
@@ -2663,7 +2996,19 @@
         [
           9
         ],
-        2
+        2,
+        {
+          "h": "3.2 The Feasible Frontier and Optimal Choice ($MRS = MRT$)",
+          "t": [
+            "feasible frontier",
+            "MRS = MRT",
+            "constrained choice"
+          ],
+          "hi": [
+            "At the constrained optimum, the indifference curve is tangent to the feasible frontier: MRS (willingness to trade) = MRT (ability to trade)."
+          ],
+          "w": 76
+        }
       ],
       [
         3,
@@ -2677,7 +3022,19 @@
           9,
           10
         ],
-        2
+        2,
+        {
+          "h": "3.2 The Feasible Frontier and Optimal Choice ($MRS = MRT$)",
+          "t": [
+            "feasible frontier",
+            "MRS = MRT",
+            "constrained choice"
+          ],
+          "hi": [
+            "At the constrained optimum, the indifference curve is tangent to the feasible frontier: MRS (willingness to trade) = MRT (ability to trade)."
+          ],
+          "w": 118
+        }
       ],
       [
         3,
@@ -2690,7 +3047,19 @@
         [
           10
         ],
-        2
+        2,
+        {
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "t": [
+            "income effect",
+            "substitution effect",
+            "working hours"
+          ],
+          "hi": [
+            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+          ],
+          "w": 25
+        }
       ],
       [
         3,
@@ -2704,7 +3073,19 @@
           10,
           11
         ],
-        2
+        2,
+        {
+          "h": "3.1 Preferences, Indifference Curves, and the Marginal Rate of Substitution ($MRS$)",
+          "t": [
+            "indifference curve",
+            "MRS",
+            "preferences"
+          ],
+          "hi": [
+            "Recall that MRS is the absolute slope of the indifference curve — how much consumption/grade you are willing to give up for one extra unit of free time."
+          ],
+          "w": 220
+        }
       ]
     ],
     "sources": [
@@ -2716,11 +3097,13 @@
         206590,
         "Autumn 2023 Group 1 Examiner Guidelines.pdf"
       ]
-    ]
+    ],
+    "shortTitle": "Autumn 2023 G1 (SØK 3420)",
+    "priorityRank": 11
   },
   {
     "id": "E-THOMAS-206591",
-    "title": "Autumn 2023 Group 2 · SØK 3420 · Thomas translation",
+    "title": "Autumn 2023 · Group 2 (SØK 3420 · Fresh)",
     "questions": [
       [
         1,
@@ -2733,7 +3116,18 @@
         [
           2
         ],
-        1
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
       ],
       [
         1,
@@ -2746,7 +3140,18 @@
         [
           2
         ],
-        1
+        1,
+        {
+          "h": "2.1 Opportunity Cost, Reservation Options, and Economic Rent",
+          "t": [
+            "opportunity cost",
+            "economic rent",
+            "reservation option"
+          ],
+          "hi": [
+            "Remember: Economic rent = net benefit of the chosen option minus the reservation option (next-best alternative); opportunity cost is the value foregone."
+          ]
+        }
       ],
       [
         1,
@@ -2759,7 +3164,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "8.1 Measuring GDP: Value Added and Expenditure Components",
+          "t": [
+            "GDP identity",
+            "value added",
+            "expenditure components"
+          ],
+          "hi": [
+            "Use Y = C + I + G + (X − M): exclude intermediate goods (count value added only) and remember government transfers (pensions/benefits) are NOT part of G."
+          ]
+        }
       ],
       [
         1,
@@ -2772,7 +3188,18 @@
         [
           3
         ],
-        1
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
       ],
       [
         1,
@@ -2785,7 +3212,18 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "t": [
+            "income effect",
+            "substitution effect",
+            "working hours"
+          ],
+          "hi": [
+            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+          ]
+        }
       ],
       [
         1,
@@ -2798,7 +3236,18 @@
         [
           4
         ],
-        1
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
       ],
       [
         1,
@@ -2811,7 +3260,18 @@
         [
           5
         ],
-        1
+        1,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ]
+        }
       ],
       [
         1,
@@ -2824,7 +3284,18 @@
         [
           5
         ],
-        1
+        1,
+        {
+          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
+          "t": [
+            "market equilibrium",
+            "total surplus",
+            "deadweight loss"
+          ],
+          "hi": [
+            "In competitive equilibrium (P = MC = WTP), total surplus (CS + PS) is maximized; holding price above or below equilibrium blocks mutually beneficial trades (deadweight loss)."
+          ]
+        }
       ],
       [
         1,
@@ -2837,7 +3308,18 @@
         [
           6
         ],
-        1
+        1,
+        {
+          "h": "8.2 Business Cycles, Growth Contributions, and Two Recession Definitions",
+          "t": [
+            "business cycles",
+            "growth contributions",
+            "Okun's law"
+          ],
+          "hi": [
+            "Remember: Contribution to GDP growth = (component's share of GDP) × (component's % growth rate); compare the two recession definitions (output below normal vs 2 quarters negative growth)."
+          ]
+        }
       ],
       [
         2,
@@ -2850,7 +3332,19 @@
         [
           7
         ],
-        2
+        2,
+        {
+          "h": "3.1 Preferences, Indifference Curves, and the Marginal Rate of Substitution ($MRS$)",
+          "t": [
+            "indifference curve",
+            "MRS",
+            "preferences"
+          ],
+          "hi": [
+            "Recall that MRS is the absolute slope of the indifference curve — how much consumption/grade you are willing to give up for one extra unit of free time."
+          ],
+          "w": 167
+        }
       ],
       [
         2,
@@ -2863,7 +3357,19 @@
         [
           7
         ],
-        2
+        2,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ],
+          "w": 98
+        }
       ],
       [
         2,
@@ -2877,7 +3383,19 @@
           7,
           8
         ],
-        2
+        2,
+        {
+          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
+          "t": [
+            "market equilibrium",
+            "total surplus",
+            "deadweight loss"
+          ],
+          "hi": [
+            "In competitive equilibrium (P = MC = WTP), total surplus (CS + PS) is maximized; holding price above or below equilibrium blocks mutually beneficial trades (deadweight loss)."
+          ],
+          "w": 184
+        }
       ],
       [
         3,
@@ -2891,7 +3409,19 @@
           9,
           10
         ],
-        2
+        2,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ],
+          "w": 220
+        }
       ],
       [
         3,
@@ -2904,7 +3434,19 @@
         [
           10
         ],
-        2
+        2,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ],
+          "w": 55
+        }
       ],
       [
         3,
@@ -2917,7 +3459,20 @@
         [
           10
         ],
-        2
+        2,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ],
+          "w": 56
+        }
       ],
       [
         3,
@@ -2932,7 +3487,19 @@
           11,
           12
         ],
-        2
+        2,
+        {
+          "h": "7.2 Trade Unions and the Norwegian *Frontfagsmodellen*",
+          "t": [
+            "trade unions",
+            "Frontfagsmodellen",
+            "coordinated bargaining"
+          ],
+          "hi": [
+            "Recall how an inclusive/encompassing union (and Norway's Frontfagsmodellen) internalizes competitiveness and inflation effects, shifting or flattening the bargained WS curve."
+          ],
+          "w": 220
+        }
       ]
     ],
     "sources": [
@@ -2944,6 +3511,1867 @@
         206592,
         "Autumn 2023 Group 2 Examiner Guidelines.pdf"
       ]
-    ]
+    ],
+    "shortTitle": "Autumn 2023 G2 (SØK 3420)",
+    "priorityRank": 12
+  },
+  {
+    "id": "E-THOMAS-206609",
+    "title": "Spring 2026 (SØK 3420 · Parallel Copy)",
+    "questions": [
+      [
+        1,
+        "1",
+        "1",
+        1,
+        [
+          2
+        ],
+        [
+          2
+        ],
+        1,
+        {
+          "h": "1.2 Production Functions and Diminishing Average Product",
+          "t": [
+            "production function",
+            "diminishing average product",
+            "fixed factor"
+          ],
+          "hi": [
+            "Check how output per worker (Y/L) behaves when more labour is added to a fixed input like land (concavity of the production function)."
+          ]
+        }
+      ],
+      [
+        1,
+        "2",
+        "2",
+        2,
+        [
+          2
+        ],
+        [
+          2
+        ],
+        1,
+        {
+          "h": "2.1 Opportunity Cost, Reservation Options, and Economic Rent",
+          "t": [
+            "opportunity cost",
+            "economic rent",
+            "reservation option"
+          ],
+          "hi": [
+            "Remember: Economic rent = net benefit of the chosen option minus the reservation option (next-best alternative); opportunity cost is the value foregone."
+          ]
+        }
+      ],
+      [
+        1,
+        "3",
+        "3",
+        1,
+        [
+          3
+        ],
+        [
+          3
+        ],
+        1,
+        {
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "t": [
+            "income effect",
+            "substitution effect",
+            "working hours"
+          ],
+          "hi": [
+            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+          ]
+        }
+      ],
+      [
+        1,
+        "4",
+        "1",
+        1,
+        [
+          3
+        ],
+        [
+          3
+        ],
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
+      ],
+      [
+        1,
+        "5",
+        "1",
+        1,
+        [
+          3
+        ],
+        [
+          3
+        ],
+        1,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ]
+        }
+      ],
+      [
+        1,
+        "6",
+        "3",
+        1,
+        [
+          3
+        ],
+        [
+          3
+        ],
+        1,
+        {
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "t": [
+            "income effect",
+            "substitution effect",
+            "working hours"
+          ],
+          "hi": [
+            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+          ]
+        }
+      ],
+      [
+        1,
+        "7",
+        "4",
+        1,
+        [
+          4
+        ],
+        [
+          4
+        ],
+        1,
+        {
+          "h": "4.2 Employment Rent and the Cost of Job Loss",
+          "t": [
+            "employment rent",
+            "reservation wage",
+            "cost of job loss"
+          ],
+          "hi": [
+            "Compute employment rent = (wage − disutility of effort − reservation wage) × expected unemployment duration; check which variables raise or lower rent."
+          ]
+        }
+      ],
+      [
+        1,
+        "8",
+        "5",
+        2,
+        [
+          4
+        ],
+        [
+          4
+        ],
+        2,
+        {
+          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
+          "t": [
+            "market equilibrium",
+            "total surplus",
+            "deadweight loss"
+          ],
+          "hi": [
+            "In competitive equilibrium (P = MC = WTP), total surplus (CS + PS) is maximized; holding price above or below equilibrium blocks mutually beneficial trades (deadweight loss)."
+          ]
+        }
+      ],
+      [
+        1,
+        "9",
+        "9",
+        1,
+        [
+          4
+        ],
+        [
+          4
+        ],
+        1,
+        {
+          "h": "9.1 Inflation, Deflation, Disinflation, and the CPI",
+          "t": [
+            "CPI",
+            "disinflation vs deflation",
+            "price level"
+          ],
+          "hi": [
+            "Distinguish disinflation (positive but falling inflation rate) from deflation (negative inflation / falling price level), and remember CPI tracks a fixed consumer basket including imports."
+          ]
+        }
+      ],
+      [
+        1,
+        "10",
+        "8",
+        0,
+        [
+          4
+        ],
+        [
+          4
+        ],
+        1,
+        {
+          "h": "8.1 Measuring GDP: Value Added and Expenditure Components",
+          "t": [
+            "GDP identity",
+            "value added",
+            "expenditure components"
+          ],
+          "hi": [
+            "Use Y = C + I + G + (X − M): exclude intermediate goods (count value added only) and remember government transfers (pensions/benefits) are NOT part of G."
+          ]
+        }
+      ],
+      [
+        2,
+        "1",
+        "6",
+        null,
+        [
+          5
+        ],
+        [
+          5
+        ],
+        2,
+        {
+          "h": "6.2 The Macroeconomic WS–PS Model",
+          "t": [
+            "WS-PS model",
+            "price-setting curve",
+            "wage-setting curve"
+          ],
+          "hi": [
+            "Anchor on PS: w = λ(1 − μ) (horizontal real wage firms are willing to pay) and WS (upward-sloping real wage needed to elicit effort at each employment level)."
+          ],
+          "w": 120
+        }
+      ],
+      [
+        2,
+        "2",
+        "4",
+        null,
+        [
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        2,
+        {
+          "h": "4.2 Employment Rent and the Cost of Job Loss",
+          "t": [
+            "employment rent",
+            "reservation wage",
+            "cost of job loss"
+          ],
+          "hi": [
+            "Compute employment rent = (wage − disutility of effort − reservation wage) × expected unemployment duration; check which variables raise or lower rent."
+          ],
+          "w": 176
+        }
+      ],
+      [
+        2,
+        "3",
+        "9",
+        null,
+        [
+          5
+        ],
+        [
+          6
+        ],
+        2,
+        {
+          "h": "9.3 Conflicting Claims, the Wage–Price Spiral, and the Phillips Curve",
+          "t": [
+            "Phillips curve",
+            "bargaining gap",
+            "inflation expectations"
+          ],
+          "hi": [
+            "Use the expectations-augmented Phillips curve: π = π^E + bargaining gap; trace how low unemployment or a positive markup/import-price shock opens a bargaining gap and shifts inflation."
+          ],
+          "w": 101
+        }
+      ],
+      [
+        3,
+        "A",
+        "1",
+        null,
+        [
+          6
+        ],
+        [
+          7
+        ],
+        2,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ],
+          "w": 51
+        }
+      ],
+      [
+        3,
+        "B",
+        "5",
+        null,
+        [
+          6
+        ],
+        [
+          7
+        ],
+        2,
+        {
+          "h": "5.3 Comparative Statics: Curve Shifts, Steepness, and Tariffs",
+          "t": [
+            "curve shifts",
+            "price elasticity",
+            "tax/tariff incidence"
+          ],
+          "hi": [
+            "Distinguish a shift OF a curve (external shock/cost/income) from movement ALONG a curve; remember the steeper (less elastic) side absorbs more of a tax/tariff."
+          ],
+          "w": 25
+        }
+      ],
+      [
+        3,
+        "C",
+        "5",
+        null,
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        2,
+        {
+          "h": "5.3 Comparative Statics: Curve Shifts, Steepness, and Tariffs",
+          "t": [
+            "curve shifts",
+            "price elasticity",
+            "tax/tariff incidence"
+          ],
+          "hi": [
+            "Distinguish a shift OF a curve (external shock/cost/income) from movement ALONG a curve; remember the steeper (less elastic) side absorbs more of a tax/tariff."
+          ],
+          "w": 41
+        }
+      ],
+      [
+        3,
+        "D",
+        "5",
+        null,
+        [
+          6,
+          7
+        ],
+        [
+          8,
+          9
+        ],
+        2,
+        {
+          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
+          "t": [
+            "market equilibrium",
+            "total surplus",
+            "deadweight loss"
+          ],
+          "hi": [
+            "In competitive equilibrium (P = MC = WTP), total surplus (CS + PS) is maximized; holding price above or below equilibrium blocks mutually beneficial trades (deadweight loss)."
+          ],
+          "w": 80
+        }
+      ],
+      [
+        3,
+        "E",
+        "5",
+        null,
+        [
+          6,
+          7
+        ],
+        [
+          9,
+          10
+        ],
+        2,
+        {
+          "h": "5.3 Comparative Statics: Curve Shifts, Steepness, and Tariffs",
+          "t": [
+            "curve shifts",
+            "price elasticity",
+            "tax/tariff incidence"
+          ],
+          "hi": [
+            "Distinguish a shift OF a curve (external shock/cost/income) from movement ALONG a curve; remember the steeper (less elastic) side absorbs more of a tax/tariff."
+          ],
+          "w": 220
+        }
+      ]
+    ],
+    "sources": [
+      [
+        206609,
+        "Spring 2026 Exam.pdf"
+      ],
+      [
+        206610,
+        "Spring 2026 Examiner Guidelines.pdf"
+      ]
+    ],
+    "shortTitle": "Spring 2026 (SØK 3420)",
+    "priorityRank": 15,
+    "duplicateOf": "Spring 2026 Official Exam (EXC 3420)"
+  },
+  {
+    "id": "E-THOMAS-206599",
+    "title": "Autumn 2025 · Group 1 (SØK 3420 · Parallel Copy)",
+    "questions": [
+      [
+        1,
+        "1",
+        "8",
+        1,
+        [
+          2
+        ],
+        [
+          2
+        ],
+        1,
+        {
+          "h": "8.1 Measuring GDP: Value Added and Expenditure Components",
+          "t": [
+            "GDP identity",
+            "value added",
+            "expenditure components"
+          ],
+          "hi": [
+            "Use Y = C + I + G + (X − M): exclude intermediate goods (count value added only) and remember government transfers (pensions/benefits) are NOT part of G."
+          ]
+        }
+      ],
+      [
+        1,
+        "2",
+        "2",
+        2,
+        [
+          2
+        ],
+        [
+          2
+        ],
+        1,
+        {
+          "h": "2.1 Opportunity Cost, Reservation Options, and Economic Rent",
+          "t": [
+            "opportunity cost",
+            "economic rent",
+            "reservation option"
+          ],
+          "hi": [
+            "Remember: Economic rent = net benefit of the chosen option minus the reservation option (next-best alternative); opportunity cost is the value foregone."
+          ]
+        }
+      ],
+      [
+        1,
+        "3",
+        "2",
+        3,
+        [
+          3
+        ],
+        [
+          3
+        ],
+        1,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ]
+        }
+      ],
+      [
+        1,
+        "4",
+        "3",
+        1,
+        [
+          3
+        ],
+        [
+          3
+        ],
+        1,
+        {
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "t": [
+            "income effect",
+            "substitution effect",
+            "working hours"
+          ],
+          "hi": [
+            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+          ]
+        }
+      ],
+      [
+        1,
+        "5",
+        "1",
+        2,
+        [
+          4
+        ],
+        [
+          4
+        ],
+        1,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ]
+        }
+      ],
+      [
+        1,
+        "6",
+        "4",
+        0,
+        [
+          4
+        ],
+        [
+          4
+        ],
+        1,
+        {
+          "h": "4.2 Employment Rent and the Cost of Job Loss",
+          "t": [
+            "employment rent",
+            "reservation wage",
+            "cost of job loss"
+          ],
+          "hi": [
+            "Compute employment rent = (wage − disutility of effort − reservation wage) × expected unemployment duration; check which variables raise or lower rent."
+          ]
+        }
+      ],
+      [
+        1,
+        "7",
+        "3",
+        3,
+        [
+          5
+        ],
+        [
+          5
+        ],
+        1,
+        {
+          "h": "3.2 The Feasible Frontier and Optimal Choice ($MRS = MRT$)",
+          "t": [
+            "feasible frontier",
+            "MRS = MRT",
+            "constrained choice"
+          ],
+          "hi": [
+            "At the constrained optimum, the indifference curve is tangent to the feasible frontier: MRS (willingness to trade) = MRT (ability to trade)."
+          ]
+        }
+      ],
+      [
+        1,
+        "8",
+        "1",
+        2,
+        [
+          5
+        ],
+        [
+          5
+        ],
+        1,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ]
+        }
+      ],
+      [
+        1,
+        "9",
+        "1",
+        1,
+        [
+          6
+        ],
+        [
+          6
+        ],
+        1,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ]
+        }
+      ],
+      [
+        1,
+        "10",
+        "1",
+        2,
+        [
+          6
+        ],
+        [
+          6
+        ],
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
+      ],
+      [
+        2,
+        "1",
+        "3",
+        null,
+        [
+          7
+        ],
+        [
+          7
+        ],
+        2,
+        {
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "t": [
+            "income effect",
+            "substitution effect",
+            "working hours"
+          ],
+          "hi": [
+            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+          ],
+          "w": 90
+        }
+      ],
+      [
+        2,
+        "2",
+        "4",
+        null,
+        [
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        2,
+        {
+          "h": "4.2 Employment Rent and the Cost of Job Loss",
+          "t": [
+            "employment rent",
+            "reservation wage",
+            "cost of job loss"
+          ],
+          "hi": [
+            "Compute employment rent = (wage − disutility of effort − reservation wage) × expected unemployment duration; check which variables raise or lower rent."
+          ],
+          "w": 197
+        }
+      ],
+      [
+        2,
+        "3",
+        "5",
+        null,
+        [
+          7
+        ],
+        [
+          8
+        ],
+        2,
+        {
+          "h": "5.1 Demand (Willingness to Pay) and Supply (Marginal Cost)",
+          "t": [
+            "willingness to pay",
+            "marginal cost",
+            "supply and demand"
+          ],
+          "hi": [
+            "Remember the demand curve ranks buyers by willingness to pay (WTP) and the competitive supply curve ranks units by marginal cost (MC)."
+          ],
+          "w": 96
+        }
+      ],
+      [
+        3,
+        "A",
+        "6",
+        null,
+        [
+          8
+        ],
+        [
+          9
+        ],
+        2,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ],
+          "w": 55
+        }
+      ],
+      [
+        3,
+        "B",
+        "6",
+        null,
+        [
+          8
+        ],
+        [
+          9
+        ],
+        2,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ],
+          "w": 75
+        }
+      ],
+      [
+        3,
+        "C",
+        "7",
+        null,
+        [
+          8
+        ],
+        [
+          9,
+          10
+        ],
+        2,
+        {
+          "h": "7.2 Trade Unions and the Norwegian *Frontfagsmodellen*",
+          "t": [
+            "trade unions",
+            "Frontfagsmodellen",
+            "coordinated bargaining"
+          ],
+          "hi": [
+            "Recall how an inclusive/encompassing union (and Norway's Frontfagsmodellen) internalizes competitiveness and inflation effects, shifting or flattening the bargained WS curve."
+          ],
+          "w": 87
+        }
+      ],
+      [
+        3,
+        "D",
+        "6",
+        null,
+        [
+          8
+        ],
+        [
+          10
+        ],
+        2,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ],
+          "w": 55
+        }
+      ],
+      [
+        3,
+        "E",
+        "6",
+        null,
+        [
+          8
+        ],
+        [
+          10,
+          11
+        ],
+        2,
+        {
+          "h": "6.3 Comparative Statics: Shifts in the WS and PS Curves",
+          "t": [
+            "WS-PS shifts",
+            "markup",
+            "labour productivity"
+          ],
+          "hi": [
+            "Check WHICH curve shifts: productivity (λ) or competition/markup (μ) shifts the Price-Setting (PS) curve w = λ(1−μ); unemployment benefits or effort monitoring shift the Wage-Setting (WS) curve."
+          ],
+          "w": 158
+        }
+      ]
+    ],
+    "sources": [
+      [
+        206599,
+        "Autumn 2025 Group 1 Exam.pdf"
+      ],
+      [
+        206600,
+        "Autumn 2025 Group 1 Examiner Guidelines.pdf"
+      ]
+    ],
+    "shortTitle": "Autumn 2025 G1 (SØK 3420)",
+    "priorityRank": 16,
+    "duplicateOf": "Autumn 2025 Official Exam (EXC 3420)"
+  },
+  {
+    "id": "E-THOMAS-206607",
+    "title": "Spring 2025 (SØK 3420 · Parallel Copy)",
+    "questions": [
+      [
+        1,
+        "1",
+        "1",
+        2,
+        [
+          2
+        ],
+        [
+          2
+        ],
+        1,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ]
+        }
+      ],
+      [
+        1,
+        "2",
+        "1",
+        0,
+        [
+          2
+        ],
+        [
+          2
+        ],
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
+      ],
+      [
+        1,
+        "3",
+        "1",
+        2,
+        [
+          3
+        ],
+        [
+          3
+        ],
+        1,
+        {
+          "h": "1.2 Production Functions and Diminishing Average Product",
+          "t": [
+            "production function",
+            "diminishing average product",
+            "fixed factor"
+          ],
+          "hi": [
+            "Check how output per worker (Y/L) behaves when more labour is added to a fixed input like land (concavity of the production function)."
+          ]
+        }
+      ],
+      [
+        1,
+        "4",
+        "3",
+        3,
+        [
+          4
+        ],
+        [
+          4
+        ],
+        1,
+        {
+          "h": "3.1 Preferences, Indifference Curves, and the Marginal Rate of Substitution ($MRS$)",
+          "t": [
+            "indifference curve",
+            "MRS",
+            "preferences"
+          ],
+          "hi": [
+            "Recall that MRS is the absolute slope of the indifference curve — how much consumption/grade you are willing to give up for one extra unit of free time."
+          ]
+        }
+      ],
+      [
+        1,
+        "5",
+        "3",
+        3,
+        [
+          4
+        ],
+        [
+          4
+        ],
+        1,
+        {
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "t": [
+            "income effect",
+            "substitution effect",
+            "working hours"
+          ],
+          "hi": [
+            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+          ]
+        }
+      ],
+      [
+        1,
+        "6",
+        "4",
+        0,
+        [
+          5
+        ],
+        [
+          5
+        ],
+        1,
+        {
+          "h": "4.2 Employment Rent and the Cost of Job Loss",
+          "t": [
+            "employment rent",
+            "reservation wage",
+            "cost of job loss"
+          ],
+          "hi": [
+            "Compute employment rent = (wage − disutility of effort − reservation wage) × expected unemployment duration; check which variables raise or lower rent."
+          ]
+        }
+      ],
+      [
+        1,
+        "7",
+        "1",
+        2,
+        [
+          5
+        ],
+        [
+          5
+        ],
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
+      ],
+      [
+        1,
+        "8",
+        "5",
+        3,
+        [
+          6
+        ],
+        [
+          6
+        ],
+        1,
+        {
+          "h": "5.2 Price-Taking Firms, Market Equilibrium, and Surplus",
+          "t": [
+            "market equilibrium",
+            "total surplus",
+            "deadweight loss"
+          ],
+          "hi": [
+            "In competitive equilibrium (P = MC = WTP), total surplus (CS + PS) is maximized; holding price above or below equilibrium blocks mutually beneficial trades (deadweight loss)."
+          ]
+        }
+      ],
+      [
+        1,
+        "9",
+        "1",
+        1,
+        [
+          6
+        ],
+        [
+          6
+        ],
+        1,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ]
+        }
+      ],
+      [
+        1,
+        "10",
+        "1",
+        1,
+        [
+          7
+        ],
+        [
+          7
+        ],
+        2,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
+      ],
+      [
+        2,
+        "1",
+        "2",
+        null,
+        [
+          8
+        ],
+        [
+          8
+        ],
+        2,
+        {
+          "h": "2.1 Opportunity Cost, Reservation Options, and Economic Rent",
+          "t": [
+            "opportunity cost",
+            "economic rent",
+            "reservation option"
+          ],
+          "hi": [
+            "Remember: Economic rent = net benefit of the chosen option minus the reservation option (next-best alternative); opportunity cost is the value foregone."
+          ],
+          "w": 84
+        }
+      ],
+      [
+        2,
+        "2",
+        "1",
+        null,
+        [
+          8
+        ],
+        [
+          8
+        ],
+        2,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ],
+          "w": 112
+        }
+      ],
+      [
+        2,
+        "3",
+        "8",
+        null,
+        [
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        2,
+        {
+          "h": "8.1 Measuring GDP: Value Added and Expenditure Components",
+          "t": [
+            "GDP identity",
+            "value added",
+            "expenditure components"
+          ],
+          "hi": [
+            "Use Y = C + I + G + (X − M): exclude intermediate goods (count value added only) and remember government transfers (pensions/benefits) are NOT part of G."
+          ],
+          "w": 131
+        }
+      ],
+      [
+        3,
+        "A",
+        "6",
+        null,
+        [
+          9
+        ],
+        [
+          10
+        ],
+        2,
+        {
+          "h": "6.2 The Macroeconomic WS–PS Model",
+          "t": [
+            "WS-PS model",
+            "price-setting curve",
+            "wage-setting curve"
+          ],
+          "hi": [
+            "Anchor on PS: w = λ(1 − μ) (horizontal real wage firms are willing to pay) and WS (upward-sloping real wage needed to elicit effort at each employment level)."
+          ],
+          "w": 28
+        }
+      ],
+      [
+        3,
+        "B",
+        "6",
+        null,
+        [
+          9
+        ],
+        [
+          10,
+          11
+        ],
+        2,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ],
+          "w": 164
+        }
+      ],
+      [
+        3,
+        "C",
+        "6",
+        null,
+        [
+          9
+        ],
+        [
+          11
+        ],
+        2,
+        {
+          "h": "6.3 Comparative Statics: Shifts in the WS and PS Curves",
+          "t": [
+            "WS-PS shifts",
+            "markup",
+            "labour productivity"
+          ],
+          "hi": [
+            "Check WHICH curve shifts: productivity (λ) or competition/markup (μ) shifts the Price-Setting (PS) curve w = λ(1−μ); unemployment benefits or effort monitoring shift the Wage-Setting (WS) curve."
+          ],
+          "w": 83
+        }
+      ],
+      [
+        3,
+        "D",
+        "6",
+        null,
+        [
+          9
+        ],
+        [
+          11
+        ],
+        2,
+        {
+          "h": "6.2 The Macroeconomic WS–PS Model",
+          "t": [
+            "WS-PS model",
+            "price-setting curve",
+            "wage-setting curve"
+          ],
+          "hi": [
+            "Anchor on PS: w = λ(1 − μ) (horizontal real wage firms are willing to pay) and WS (upward-sloping real wage needed to elicit effort at each employment level)."
+          ],
+          "w": 59
+        }
+      ],
+      [
+        3,
+        "E",
+        "1",
+        null,
+        [
+          9
+        ],
+        [
+          11,
+          12
+        ],
+        2,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ],
+          "w": 220
+        }
+      ]
+    ],
+    "sources": [
+      [
+        206607,
+        "Spring 2025 Exam.pdf"
+      ],
+      [
+        206608,
+        "Spring 2025 Examiner Guidelines.pdf"
+      ]
+    ],
+    "shortTitle": "Spring 2025 (SØK 3420)",
+    "priorityRank": 17,
+    "duplicateOf": "Spring 2025 Official Exam (EXC 3420)"
+  },
+  {
+    "id": "E-THOMAS-206593",
+    "title": "Autumn 2024 · Group 1 (SØK 3420 · Parallel Copy)",
+    "questions": [
+      [
+        1,
+        "1",
+        "2",
+        0,
+        [
+          2
+        ],
+        [
+          3
+        ],
+        1,
+        {
+          "h": "2.2 Technology, Dominance, and Isocost Lines",
+          "t": [
+            "isocost line",
+            "dominated technology",
+            "cost minimization"
+          ],
+          "hi": [
+            "Write total cost C = wL + pR, check whether any technology uses strictly more of both inputs (dominated), and compare the isocost slope (-w/p)."
+          ]
+        }
+      ],
+      [
+        1,
+        "2",
+        "1",
+        1,
+        [
+          3
+        ],
+        [
+          3
+        ],
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
+      ],
+      [
+        1,
+        "3",
+        "3",
+        2,
+        [
+          3
+        ],
+        [
+          4
+        ],
+        1,
+        {
+          "h": "3.3 Income and Substitution Effects of Wage and Tax Changes",
+          "t": [
+            "income effect",
+            "substitution effect",
+            "working hours"
+          ],
+          "hi": [
+            "Decompose the total change into: (1) Substitution effect (higher wage raises opportunity cost of free time -> work more) and (2) Income effect (higher income -> want more free time)."
+          ]
+        }
+      ],
+      [
+        1,
+        "4",
+        "1",
+        2,
+        [
+          3
+        ],
+        [
+          4
+        ],
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
+      ],
+      [
+        1,
+        "5",
+        "1",
+        0,
+        [
+          3
+        ],
+        [
+          4
+        ],
+        1,
+        {
+          "h": "1.1 Measuring Income, Inequality, and Growth",
+          "t": [
+            "GDP per capita",
+            "PPP",
+            "inequality",
+            "growth rate"
+          ],
+          "hi": [
+            "Compare real PPP-adjusted GDP per capita vs disposable income, and recall what GDP per capita captures vs omits (distribution, unpaid work, environment)."
+          ]
+        }
+      ],
+      [
+        1,
+        "6",
+        "8",
+        1,
+        [
+          4
+        ],
+        [
+          4
+        ],
+        1,
+        {
+          "h": "8.1 Measuring GDP: Value Added and Expenditure Components",
+          "t": [
+            "GDP identity",
+            "value added",
+            "expenditure components"
+          ],
+          "hi": [
+            "Use Y = C + I + G + (X − M): exclude intermediate goods (count value added only) and remember government transfers (pensions/benefits) are NOT part of G."
+          ]
+        }
+      ],
+      [
+        1,
+        "7",
+        "4",
+        1,
+        [
+          4
+        ],
+        [
+          5
+        ],
+        1,
+        {
+          "h": "4.2 Employment Rent and the Cost of Job Loss",
+          "t": [
+            "employment rent",
+            "reservation wage",
+            "cost of job loss"
+          ],
+          "hi": [
+            "Compute employment rent = (wage − disutility of effort − reservation wage) × expected unemployment duration; check which variables raise or lower rent."
+          ]
+        }
+      ],
+      [
+        1,
+        "8",
+        "1",
+        3,
+        [
+          4
+        ],
+        [
+          5
+        ],
+        1,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ]
+        }
+      ],
+      [
+        1,
+        "9",
+        "9",
+        1,
+        [
+          4
+        ],
+        [
+          5
+        ],
+        2,
+        {
+          "h": "9.1 Inflation, Deflation, Disinflation, and the CPI",
+          "t": [
+            "CPI",
+            "disinflation vs deflation",
+            "price level"
+          ],
+          "hi": [
+            "Distinguish disinflation (positive but falling inflation rate) from deflation (negative inflation / falling price level), and remember CPI tracks a fixed consumer basket including imports."
+          ]
+        }
+      ],
+      [
+        1,
+        "10",
+        "8",
+        0,
+        [
+          5
+        ],
+        [
+          5
+        ],
+        1,
+        {
+          "h": "8.1 Measuring GDP: Value Added and Expenditure Components",
+          "t": [
+            "GDP identity",
+            "value added",
+            "expenditure components"
+          ],
+          "hi": [
+            "Use Y = C + I + G + (X − M): exclude intermediate goods (count value added only) and remember government transfers (pensions/benefits) are NOT part of G."
+          ]
+        }
+      ],
+      [
+        2,
+        "1",
+        "4",
+        null,
+        [
+          6
+        ],
+        [
+          6
+        ],
+        2,
+        {
+          "h": "4.1 Firms vs. Markets, Incomplete Contracts, and Principal–Agent Problems",
+          "t": [
+            "incomplete contracts",
+            "principal-agent",
+            "asymmetric information"
+          ],
+          "hi": [
+            "Focus on why labour effort cannot be fully written into an enforceable contract (hidden action / unverifiable effort), creating a principal–agent problem."
+          ],
+          "w": 62
+        }
+      ],
+      [
+        2,
+        "2",
+        "3",
+        null,
+        [
+          6
+        ],
+        [
+          6,
+          7
+        ],
+        2,
+        {
+          "h": "3.1 Preferences, Indifference Curves, and the Marginal Rate of Substitution ($MRS$)",
+          "t": [
+            "indifference curve",
+            "MRS",
+            "preferences"
+          ],
+          "hi": [
+            "Recall that MRS is the absolute slope of the indifference curve — how much consumption/grade you are willing to give up for one extra unit of free time."
+          ],
+          "w": 211
+        }
+      ],
+      [
+        2,
+        "3",
+        "5",
+        null,
+        [
+          6
+        ],
+        [
+          7
+        ],
+        2,
+        {
+          "h": "5.1 Demand (Willingness to Pay) and Supply (Marginal Cost)",
+          "t": [
+            "willingness to pay",
+            "marginal cost",
+            "supply and demand"
+          ],
+          "hi": [
+            "Remember the demand curve ranks buyers by willingness to pay (WTP) and the competitive supply curve ranks units by marginal cost (MC)."
+          ],
+          "w": 179
+        }
+      ],
+      [
+        3,
+        "A",
+        "6",
+        null,
+        [
+          7
+        ],
+        [
+          8
+        ],
+        2,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ],
+          "w": 84
+        }
+      ],
+      [
+        3,
+        "B",
+        "6",
+        null,
+        [
+          7
+        ],
+        [
+          8
+        ],
+        2,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ],
+          "w": 59
+        }
+      ],
+      [
+        3,
+        "C",
+        "1",
+        null,
+        [
+          7
+        ],
+        [
+          9
+        ],
+        2,
+        {
+          "h": "1.3 Capitalism, Specialization, and Planetary Limits",
+          "t": [
+            "capitalism",
+            "institutions",
+            "specialization"
+          ],
+          "hi": [
+            "Recall the three core institutions of capitalism (private property, markets, firms) and how specialization or environmental limits shape growth."
+          ],
+          "w": 76
+        }
+      ],
+      [
+        3,
+        "D",
+        "7",
+        null,
+        [
+          7
+        ],
+        [
+          9,
+          10
+        ],
+        2,
+        {
+          "h": "7.2 Trade Unions and the Norwegian *Frontfagsmodellen*",
+          "t": [
+            "trade unions",
+            "Frontfagsmodellen",
+            "coordinated bargaining"
+          ],
+          "hi": [
+            "Recall how an inclusive/encompassing union (and Norway's Frontfagsmodellen) internalizes competitiveness and inflation effects, shifting or flattening the bargained WS curve."
+          ],
+          "w": 220
+        }
+      ],
+      [
+        3,
+        "E",
+        "6",
+        null,
+        [
+          7
+        ],
+        [
+          10,
+          11
+        ],
+        2,
+        {
+          "h": "6.1 Measuring Unemployment, Employment, and Real Wages",
+          "t": [
+            "unemployment rate",
+            "labour force",
+            "real wage"
+          ],
+          "hi": [
+            "Check exact denominators: Unemployment rate = Unemployed / Labour force; Participation rate = Labour force / Working-age population; Real wage = W / P."
+          ],
+          "w": 220
+        }
+      ]
+    ],
+    "sources": [
+      [
+        206593,
+        "Autumn 2024 Group 1 Exam.pdf"
+      ],
+      [
+        206594,
+        "Autumn 2024 Group 1 Examiner Guidelines.pdf"
+      ]
+    ],
+    "shortTitle": "Autumn 2024 G1 (SØK 3420)",
+    "priorityRank": 18,
+    "duplicateOf": "Autumn 2024 Official Exam (EXC 3420)"
   }
 ]

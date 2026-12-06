@@ -24105,3 +24105,215 @@ html[data-theme="dark"] .runner-context-card {
     transition: none;
   }
 }
+
+/* Clickable toolbar zoom % reset (replaces intrusive floating pill over PDF text) */
+.pdf-inline-zoom-val {
+  min-width: 44px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.pdf-inline-zoom-val.is-zoomed {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  cursor: pointer;
+}
+
+/* Multi-screenshot Report Issue list & click-to-preview */
+.quick-fix-shots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 196px;
+  overflow-y: auto;
+}
+.quick-fix-shots-list[hidden] {
+  display: none;
+}
+.quick-fix-thumb-preview-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.quick-fix-thumb-preview-btn img {
+  width: 34px;
+  height: 26px;
+  object-fit: cover;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.quick-fix-thumb-preview-btn:hover .quick-fix-thumb-name {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* Decluttered Pad & Attach dropdown + subtle soft word-count guide */
+.draft-media-menu {
+  position: relative;
+}
+.draft-media-trigger {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  user-select: none;
+}
+.draft-media-trigger::-webkit-details-marker {
+  display: none;
+}
+.draft-media-trigger.is-live {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  color: var(--accent);
+}
+.draft-media-dropdown {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 40;
+  min-width: 210px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.word-count-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.word-par-guide {
+  color: var(--muted);
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+  cursor: help;
+}
+
+/* Keyboard Shortcuts Settings Card */
+.ios-group-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-right: 4px;
+}
+.ios-group-head-row .ios-group-title {
+  margin-bottom: 6px;
+}
+.settings-shortcuts-list {
+  display: flex;
+  flex-direction: column;
+}
+.settings-shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.settings-shortcut-row:last-child {
+  border-bottom: none;
+}
+.settings-shortcut-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.settings-shortcut-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.settings-shortcut-desc {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.settings-shortcut-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.kbd-bind-btn {
+  min-width: 44px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel-alt);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.kbd-bind-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.kbd-bind-btn.is-capturing {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  color: var(--accent);
+}
+.kbd-bind-btn.is-off {
+  color: var(--muted);
+  font-weight: 500;
+  opacity: 0.8;
+}
+.kbd-clear-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.kbd-clear-btn:hover {
+  background: color-mix(in srgb, var(--bad, #dc2626) 10%, transparent);
+  color: var(--bad, #dc2626);
+}
+.settings-shortcuts-foot {
+  padding: 9px 14px;
+  font-size: 11.5px;
+  color: var(--muted);
+  background: var(--panel-alt);
+  border-top: 1px solid var(--line);
+}
+
+/* Exams Hub: Fresh Translated vs Parallel Copy Priority Badges */
+.exam-type-fresh {
+  background: color-mix(in srgb, #059669 14%, transparent);
+  color: #047857;
+  border: 1px solid color-mix(in srgb, #059669 32%, transparent);
+}
+[data-theme="dark"] .exam-type-fresh {
+  color: #34d399;
+}
+.exam-type-parallel {
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}

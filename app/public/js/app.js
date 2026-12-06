@@ -2758,6 +2758,104 @@ window.StudyApp = (() => {
   }
 
   let adminAutoUnlockAttempted = false;
+  let activeShortcutCapture = null;
+  function cancelShortcutCapture() {
+    if (!activeShortcutCapture) return;
+    document.removeEventListener('keydown', activeShortcutCapture.onKey, true);
+    activeShortcutCapture = null;
+  }
+
+  function renderSettingsShortcuts() {
+    const listEl = document.getElementById('settings-shortcuts-list');
+    const resetBtn = document.getElementById('btn-settings-reset-shortcuts');
+    const meta = window.StudyRunner?.SHORTCUT_META;
+    const getCfg = window.StudyRunner?.getShortcutConfig;
+    if (!listEl || !Array.isArray(meta) || typeof getCfg !== 'function') return;
+
+    const cfg = getCfg();
+    const capturingId = activeShortcutCapture?.actionId || '';
+
+    listEl.innerHTML = meta.map((item) => {
+      const bound = cfg[item.id] || '';
+      const isCap = capturingId === item.id;
+      const keyLabel = isCap ? 'Press key…' : (bound ? bound.toUpperCase() : 'Off');
+      return `
+        <div class="settings-shortcut-row" data-shortcut-row="${esc(item.id)}">
+          <div class="settings-shortcut-copy">
+            <span class="settings-shortcut-label">${esc(item.label)}</span>
+            <small class="settings-shortcut-desc">${esc(item.desc)}</small>
+          </div>
+          <div class="settings-shortcut-ctrl">
+            <button type="button" class="kbd-bind-btn${isCap ? ' is-capturing' : bound ? '' : ' is-off'}" data-bind-shortcut="${esc(item.id)}" title="${isCap ? 'Press any A–Z or 0–9 key (Esc cancels, Backspace clears)' : 'Click to rebind shortcut'}">${esc(keyLabel)}</button>
+            ${bound ? `<button type="button" class="kbd-clear-btn" data-clear-shortcut="${esc(item.id)}" title="Disable this shortcut" aria-label="Disable ${esc(item.label)} shortcut">&times;</button>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('[data-bind-shortcut]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const actionId = btn.dataset.bindShortcut;
+        if (!actionId) return;
+        if (activeShortcutCapture?.actionId === actionId) {
+          cancelShortcutCapture();
+          renderSettingsShortcuts();
+          return;
+        }
+        cancelShortcutCapture();
+        const onKey = (keyEv) => {
+          keyEv.preventDefault();
+          keyEv.stopPropagation();
+          if (keyEv.key === 'Escape') {
+            cancelShortcutCapture();
+            renderSettingsShortcuts();
+            return;
+          }
+          if (keyEv.key === 'Backspace' || keyEv.key === 'Delete') {
+            cancelShortcutCapture();
+            window.StudyRunner?.setShortcutKey?.(actionId, '');
+            renderSettingsShortcuts();
+            toast('Shortcut disabled.');
+            return;
+          }
+          const k = String(keyEv.key || '').trim().toLowerCase();
+          if (k.length === 1 && /^[a-z0-9]$/.test(k)) {
+            cancelShortcutCapture();
+            window.StudyRunner?.setShortcutKey?.(actionId, k);
+            renderSettingsShortcuts();
+            toast(`Bound to ${k.toUpperCase()}`);
+          } else {
+            toast('Press a single letter (A–Z) or number (0–9), Backspace to clear, or Esc to cancel.');
+          }
+        };
+        activeShortcutCapture = { actionId, onKey };
+        document.addEventListener('keydown', onKey, true);
+        renderSettingsShortcuts();
+      });
+    });
+
+    listEl.querySelectorAll('[data-clear-shortcut]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        cancelShortcutCapture();
+        window.StudyRunner?.setShortcutKey?.(btn.dataset.clearShortcut, '');
+        renderSettingsShortcuts();
+        toast('Shortcut disabled.');
+      });
+    });
+
+    if (resetBtn && !resetBtn.dataset.bound) {
+      resetBtn.dataset.bound = '1';
+      resetBtn.addEventListener('click', () => {
+        cancelShortcutCapture();
+        window.StudyRunner?.resetShortcuts?.();
+        renderSettingsShortcuts();
+        toast('Keyboard shortcuts reset to defaults (Break remains Off).');
+      });
+    }
+  }
+
   function syncSettingsRows() {
     window.StudyUI?.devMode?.syncUi?.();
     const communityOn = Boolean(window.StudyCommunity?.enabled);
@@ -2835,6 +2933,8 @@ window.StudyApp = (() => {
         });
       }
     }
+
+    renderSettingsShortcuts();
 
     const profileChevron = document.getElementById('settings-profile-chevron');
     if (profileChevron) profileChevron.hidden = !communityOn;
@@ -8937,11 +9037,12 @@ window.StudyApp = (() => {
 
   function examSortYearScore(col) {
     const hay = `${col.id || ''} ${col.title || ''}`;
-    const mFull = hay.match(/\b(20\d{2})\s*([hvsf]|autumn|spring|fall)?/i);
-    if (mFull) {
-      const yr = Number(mFull[1]) * 10;
-      const term = String(mFull[2] || '').toLowerCase();
-      return yr + (term.startsWith('h') || term.startsWith('f') || term.startsWith('a') ? 8 : 4);
+    const mYear = hay.match(/\b(20\d{2})\b/);
+    if (mYear) {
+      const yr = Number(mYear[1]) * 10;
+      const isAutumn = /\b(?:autumn|fall|høst|host)\b/i.test(hay) || new RegExp(`${mYear[1]}\\s*[hf]\\b`, 'i').test(hay);
+      const isSpring = /\b(?:spring|vår|var)\b/i.test(hay) || new RegExp(`${mYear[1]}\\s*[vs]\\b`, 'i').test(hay);
+      return yr + (isAutumn ? 8 : isSpring ? 4 : 5);
     }
     const mShort = String(col.id || '').match(/^E(\d{2})([FS])/i);
     if (mShort) {
@@ -8971,24 +9072,43 @@ window.StudyApp = (() => {
 
     const isOfficialSample = id === 'sample-exam' || /^official-mock/i.test(id);
     const isSynthetic = Boolean(colProv?.synthetic) || col.kind === 'mock_exam' || col.kind === 'mock' || /^(WF-MOCK|nov19-mock|wiseflow-mock|mock-exam)/i.test(id);
-    const isPartialPast = !isSynthetic && !isOfficialSample && cid === 'econ-2522' && qCount > 0 && qCount < 12;
+    const isPartialPast = !isSynthetic && !isOfficialSample && cid === 'econ-2522' && !col.translatedPractice && qCount > 0 && qCount < 12;
+    const isParallelCopy = Boolean(col.duplicateOf);
+    const isFreshTranslated = Boolean(col.translatedPractice) && !isParallelCopy;
+    const customPriority = Number(col.priorityRank || 0);
 
     if (!isSynthetic && !isOfficialSample) {
+      let badgeText = isPartialPast ? 'Partial Past Exam' : 'Full Past Exam';
+      let badgeClass = isPartialPast ? 'exam-type-partial' : 'exam-type-past';
+      let tooltip = isPartialPast
+        ? `Official BI past paper extract (${qCount} text-complete questions online; original PDF figures require BI Canvas sync or archive).`
+        : 'Verified full official BI past examination paper.';
+      let baseScore = isPartialPast ? 60000 : 180000;
+      if (isFreshTranslated) {
+        const isNewestBonus = /2026/.test(String(col.title || ''));
+        badgeText = isNewestBonus ? 'Newest · Fresh Paper' : 'Fresh Translated';
+        badgeClass = 'exam-type-fresh';
+        tooltip = 'Unique Norwegian BI exam sitting translated into English — zero overlap with the native English EXC 3420 papers.';
+        baseScore = isNewestBonus ? 210000 : 140000;
+      } else if (isParallelCopy) {
+        badgeText = 'Parallel Copy';
+        badgeClass = 'exam-type-parallel';
+        tooltip = `Norwegian-to-English parallel copy of ${col.duplicateOf} (already available as a native interactive English exam above).`;
+        baseScore = 30000;
+      }
       return {
         group: 'past',
-        tier: isPartialPast ? 'partial_past' : 'full_past',
-        badgeText: isPartialPast ? 'Partial Past Exam' : 'Full Past Exam',
-        badgeClass: isPartialPast ? 'exam-type-partial' : 'exam-type-past',
-        tooltip: isPartialPast
-          ? `Official BI past paper extract (${qCount} text-complete questions online; original PDF figures require BI Canvas sync or archive).`
-          : 'Verified full official BI past examination paper.',
+        tier: isParallelCopy ? 'parallel_past' : isPartialPast ? 'partial_past' : 'full_past',
+        badgeText,
+        badgeClass,
+        tooltip,
         provSummary: colProv || null,
         durMin,
         qCount,
         qIds,
         isPast: true,
-        isFullPast: !isPartialPast,
-        sortScore: (isPartialPast ? 0 : 100000) + examSortYearScore(col),
+        isFullPast: !isPartialPast && !isParallelCopy,
+        sortScore: (customPriority > 0 ? (300000 - customPriority * 1000) : (baseScore + examSortYearScore(col))),
       };
     }
 
@@ -9005,7 +9125,7 @@ window.StudyApp = (() => {
         qIds,
         isPast: false,
         isFullPast: false,
-        sortScore: 50000 + qCount,
+        sortScore: customPriority > 0 ? (150000 - customPriority * 1000) : (50000 + qCount),
       };
     }
 
@@ -9015,7 +9135,7 @@ window.StudyApp = (() => {
     return {
       group: 'mock',
       tier: 'ai_mock',
-      badgeText: durMin >= 150 ? 'AI Full Mock' : 'AI Rehearsal Mock',
+      badgeText: id === 'wiseflow-mock-nov19-blueprint' ? 'Official Blueprint Mock' : (durMin >= 150 ? 'AI Full Mock' : 'AI Rehearsal Mock'),
       badgeClass: 'exam-type-ai',
       tooltip: `Synthetically constructed mock paper${modelShort ? ` (${modelShort})` : ''} matching official BI exam format.`,
       provSummary: colProv || null,
@@ -9024,7 +9144,7 @@ window.StudyApp = (() => {
       qIds,
       isPast: false,
       isFullPast: false,
-      sortScore: 10000 + durMin * 10 + qCount,
+      sortScore: customPriority > 0 ? (100000 - customPriority * 1000) : (10000 + durMin * 10 + qCount),
     };
   }
 

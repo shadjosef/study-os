@@ -265,9 +265,9 @@ async function fetchVerifiedLovdataGrounding(text, { ctx = null, fetchImpl = fet
 const geminiModels = [
   { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen' },
   { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
+  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
   { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite' },
   { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite' },
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
 ];
 
 const cfModels = [
@@ -410,7 +410,7 @@ export function buildSystemInstruction(
       }[action] || '')
     : ({
         hint: 'MODE: SMALL HINT. Give ONE focused next-step hint without spoiling the final answer (3–5 lines).',
-        check: 'MODE: CHECK WORKING. Compare the student\'s working against the question. Pinpoint the first mistake or confirm if correct.',
+        check: 'MODE: CHECK WORKING. Grade the student\'s attempt concisely against the question and official solution/rubric: start with a clear verdict (**Correct** / **Partial credit** / **Needs revision**), state what is right, then pinpoint the exact first error or missing exam point in 2–4 crisp bullets.',
         concept: 'MODE: KEY CONCEPT. Give the core intuition and formula(s) needed without spoiling the exact final number.',
         solution: 'MODE: WORKED SOLUTION. Walk through the full step-by-step solution cleanly with math and a 1-line exam pitfall.',
         chat: 'MODE: TUTORING. Answer the student\'s question directly and clearly.',
@@ -938,11 +938,16 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
     }
 
     const action = validActions.has(data.action) ? data.action : 'chat';
-    const thinking = validThinking.has(data.thinking) ? data.thinking : 'minimal';
+    const rawThinking = validThinking.has(data.thinking) ? data.thinking : 'minimal';
     const modelId = typeof data.model === 'string' ? data.model.trim() : 'auto';
     const wantStream = Boolean(data.stream);
     const rawMsg = typeof data.message === 'string' ? data.message.trim() : '';
     const attachments = sanitizeAttachments(data.attachments);
+    const hasImageAtt = attachments.some((a) => a.kind === 'image');
+    // Upgrade minimal -> low on grading/worked-solution/image analysis so Hydrogen reasons accurately instead of rushing
+    const thinking = rawThinking === 'minimal' && (action === 'check' || action === 'solution' || hasImageAtt)
+      ? 'low'
+      : rawThinking;
     const userPrompt = (rawMsg || (attachments.length ? 'Help me with the attached file(s).' : defaultActionPrompt(action))).slice(0, 2000);
     const contextBlock = (typeof data.context === 'string' ? data.context.trim() : '').slice(0, 9_500);
     if (!contextBlock && !rawMsg && !attachments.length) {
@@ -1109,7 +1114,7 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
     }
     if (!result && hasCf) {
       try {
-        result = await callCloudflareAi(env.AI, systemInstruction, '', history, userPrompt, { attachments });
+        result = await callCloudflareAi(env.AI, systemInstruction, effectiveContext, history, userPrompt, { attachments });
       } catch (err) {
         firstError = firstError || err;
       }

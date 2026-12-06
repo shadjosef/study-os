@@ -3,6 +3,23 @@
 const ALLOWED_CATEGORIES = new Set(['idea', 'bug', 'course', 'prompt', 'other']);
 const ID_RE = /^[0-9a-f-]{36}$/;
 const SCREENSHOT_RE = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]{16,420000}$/;
+const MAX_FEEDBACK_SHOTS = 4;
+const MAX_FEEDBACK_SHOTS_TOTAL_CHARS = 860_000;
+
+function parseStoredScreenshots(raw) {
+  const txt = String(raw || '').trim();
+  if (!txt) return [];
+  if (txt.startsWith('[')) {
+    try {
+      const arr = JSON.parse(txt);
+      if (Array.isArray(arr)) {
+        return arr.filter((s) => typeof s === 'string' && SCREENSHOT_RE.test(s)).slice(0, MAX_FEEDBACK_SHOTS);
+      }
+    } catch {}
+    return [];
+  }
+  return SCREENSHOT_RE.test(txt) ? [txt] : [];
+}
 
 function cleanText(raw, maxLen) {
   return String(raw || '')
@@ -52,6 +69,7 @@ export async function handleFeedback({ request, path, db, me, isAdmin, now, data
         if (row.metaJson) {
           try { meta = JSON.parse(row.metaJson); } catch {}
         }
+        const shots = parseStoredScreenshots(row.screenshotData);
         return {
           id: row.id,
           profileId: row.profileId,
@@ -59,7 +77,8 @@ export async function handleFeedback({ request, path, db, me, isAdmin, now, data
           category: row.category,
           message: row.message,
           pageContext: row.pageContext || '',
-          screenshotData: row.screenshotData || '',
+          screenshotData: shots[0] || '',
+          screenshots: shots,
           meta,
           status: row.status,
           createdAt: row.createdAt,
@@ -86,13 +105,34 @@ export async function handleFeedback({ request, path, db, me, isAdmin, now, data
       : (ALLOWED_CATEGORIES.has(rawCat) ? rawCat : 'idea');
     const message = cleanText(data?.message, 1500);
     const pageContext = cleanText(data?.page, 160);
-    const rawShot = typeof data?.screenshot === 'string' ? data.screenshot.trim() : '';
-    const screenshot = rawShot && SCREENSHOT_RE.test(rawShot) ? rawShot : '';
-    if (rawShot && !screenshot) {
-      return reply({ error: 'Screenshot must be a PNG, JPEG, or WebP image under 300 KB.' }, 400);
+    const rawShots = [];
+    if (Array.isArray(data?.screenshots)) {
+      for (const s of data.screenshots.slice(0, MAX_FEEDBACK_SHOTS)) {
+        if (typeof s === 'string' && s.trim()) rawShots.push(s.trim());
+      }
     }
+    if (!rawShots.length && typeof data?.screenshot === 'string' && data.screenshot.trim()) {
+      rawShots.push(data.screenshot.trim());
+    }
+    const validShots = [];
+    let totalShotChars = 0;
+    for (const s of rawShots) {
+      if (!SCREENSHOT_RE.test(s)) {
+        return reply({ error: 'Each screenshot must be a PNG, JPEG, or WebP image under 300 KB.' }, 400);
+      }
+      if (totalShotChars + s.length > MAX_FEEDBACK_SHOTS_TOTAL_CHARS) {
+        return reply({ error: 'Combined screenshots are too large (max ~650 KB total across up to 4 images).' }, 400);
+      }
+      totalShotChars += s.length;
+      validShots.push(s);
+    }
+    const screenshot = validShots.length === 0
+      ? ''
+      : validShots.length === 1
+      ? validShots[0]
+      : JSON.stringify(validShots);
     const metaJson = cleanMeta(data?.meta);
-    if (message.length < (screenshot ? 2 : 4)) {
+    if (message.length < (validShots.length ? 2 : 4)) {
       return reply({ error: 'Write a short note so we know what to fix.' }, 400);
     }
 
@@ -114,7 +154,15 @@ export async function handleFeedback({ request, path, db, me, isAdmin, now, data
 
     return reply({
       ok: true,
-      item: { id, category, message, hasScreenshot: Boolean(screenshot), status: 'open', createdAt: now },
+      item: {
+        id,
+        category,
+        message,
+        hasScreenshot: validShots.length > 0,
+        screenshotCount: validShots.length,
+        status: 'open',
+        createdAt: now,
+      },
     }, 201);
   }
 
