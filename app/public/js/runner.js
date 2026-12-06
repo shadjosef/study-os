@@ -1236,7 +1236,7 @@ window.StudyRunner = (() => {
   });
   const SHORTCUT_META = Object.freeze([
     { id: 'solution', label: 'Reveal solution', group: 'Answering', desc: 'Show the worked solution & rubric' },
-    { id: 'next', label: 'Check / Next question', group: 'Answering', desc: 'Check answer or jump to the next question' },
+    { id: 'next', label: 'Check / Next question', group: 'Answering', desc: 'Check answer or jump to the next question (→ / ← fallback; exclude https://studyos.no/* in Vimium)' },
     { id: 'hint', label: 'Show hint', group: 'Study tools', desc: 'Reveal the next Socratic hint' },
     { id: 'reference', label: 'Toggle reference notes', group: 'Study tools', desc: 'Open or minimize Course Notes (preserves scroll)' },
     { id: 'tutor', label: 'Toggle Adamlite tutor', group: 'Study tools', desc: 'Open or close the side AI tutor' },
@@ -1420,6 +1420,208 @@ window.StudyRunner = (() => {
     const generated = buildMcqOptionOrder(q) || q.options.map((_, i) => i);
     if (st) st.optionOrder = generated;
     return generated;
+  }
+
+  /**
+   * Single-pass remapping of MCQ option letters inside solution markdown when options
+   * have been shuffled via `optionOrder` (where `optionOrder[displayIdx] = origIdx`).
+   * Preserves code blocks, LaTeX math, ordinary prose ("A firm", "I think", "A."),
+   * and function calls ("U(A)") while remapping unambiguous option-letter tokens.
+   *
+   * @param {string} markdown
+   * @param {number[] | null | undefined} optionOrder
+   * @returns {string}
+   */
+  function remapMcqSolutionMarkdown(markdown, optionOrder) {
+    const raw = String(markdown ?? '');
+    if (!raw) return raw;
+    const n = Array.isArray(optionOrder) ? optionOrder.length : 0;
+    if (n < 2 || n > 9) return raw;
+    const seen = new Set();
+    for (const v of optionOrder) {
+      if (!Number.isInteger(v) || v < 0 || v >= n || seen.has(v)) return raw;
+      seen.add(v);
+    }
+    if (optionOrder.every((v, i) => v === i)) return raw;
+
+    const ALPHABET = 'ABCDEFGHI';
+    const validUpper = ALPHABET.slice(0, n);
+    const validLower = validUpper.toLowerCase();
+    /** @type {Record<string, string>} */
+    const origToDisp = {};
+    for (let dispIdx = 0; dispIdx < n; dispIdx++) {
+      const origIdx = optionOrder[dispIdx];
+      origToDisp[ALPHABET[origIdx]] = ALPHABET[dispIdx];
+    }
+
+    const mapChar = (ch) => {
+      const upper = ch.toUpperCase();
+      const mapped = origToDisp[upper];
+      if (!mapped) return ch;
+      return ch === upper ? mapped : mapped.toLowerCase();
+    };
+
+    const standaloneUpperRe = new RegExp(`(?<![A-Za-z0-9_])[${validUpper}](?![A-Za-z0-9_])`, 'g');
+    const standaloneBothRe = new RegExp(`(?<![A-Za-z0-9_])[${validUpper}${validLower}](?![A-Za-z0-9_])`, 'g');
+    const remapUpperTokens = (span) => span.replace(standaloneUpperRe, (ch) => mapChar(ch));
+    const remapLetterTokens = (span) => span.replace(standaloneBothRe, (ch) => mapChar(ch));
+
+    const domainNounBeforeRe = /\b(?:points?|firms?|companies|goods?|bundles?|products?|projects?|nodes?|groups?|classes?|types?|factors?|strategies?|technologies?|curves?|assets?|bonds?|stocks?|grades?|vitamins?|parts?|sections?|tables?|figures?|appendices|annexes|plans?|teams?|players?|countries?|regions?|banks?|markets?|variants?)\s+$/i;
+    const nonAbbrWords = new Set([
+      'option', 'options', 'choice', 'choices', 'answer', 'answers', 'alternative', 'alternatives',
+      'alternativ', 'alternativet', 'alternativene', 'svar', 'svaralternativ', 'distractor', 'distractors',
+      'both', 'neither', 'either', 'and', 'or', 'og', 'eller', 'see', 'compare', 'unlike', 'between',
+      'versus', 'except', 'only', 'than', 'from', 'with', 'choose', 'pick', 'select', 'mark', 'note',
+      'that', 'because', 'since', 'while', 'whereas', 'for', 'not', 'only', 'also', 'but', 'then',
+    ]);
+
+    const tok = `(?:\\*{1,2}|\\(|\`)?[${validUpper}${validLower}](?:\\*{1,2}|\\)|\`)?`;
+    const boldTok = `(?:\\*{1,2})?[${validUpper}](?:\\*{1,2})?`;
+
+    const rules = [
+      // 0: Fenced code blocks — verbatim
+      { pattern: '```[\\s\\S]*?```', handle: (m) => m },
+      // 1: Display math — verbatim
+      { pattern: '\\$\\$[\\s\\S]*?\\$\\$|\\\\\\[[\\s\\S]*?\\\\\\]', handle: (m) => m },
+      // 2: Inline math — verbatim
+      { pattern: '\\\\\\([\\s\\S]*?\\\\\\)|(?<!\\\\)\\$(?!\\s)(?:\\\\.|[^$\\\\\\n])+(?<!\\s)\\$', handle: (m) => m },
+      // 3a: Backticked single uppercase valid option letter (`A`..`F`)
+      { pattern: `\`[${validUpper}]\``, handle: (m) => `\`${mapChar(m[1])}\`` },
+      // 3b: Bullet-start or list lowercase backticked option letters (`- `a`` or `` `a`, `c`, and `d` ``) without touching code vars like "while `a` still..."
+      {
+        pattern:
+          `^[ \\t]*[-*•][ \\t]+\`[${validLower}]\`|\`[${validLower}]\`(?:\\s*,\\s*\`[${validLower}]\`)+(?:\\s*,?\\s*(?:and|or|og|eller|&)\\s+\`[${validLower}]\`)?`,
+        handle: (m) => m.replace(new RegExp(`\`([${validLower}])\``, 'g'), (_, ch) => `\`${mapChar(ch)}\``),
+      },
+      // 4: Other inline code (`R&J`, `a = [1, 3]`, `a` in prose, etc.) — verbatim
+      { pattern: '`[^`\\n]+`', handle: (m) => m },
+      // 5: Answer headers ("Correct Answer: B", "Correct Answer: b", "Riktig svar: B", "Correct: B.", "Answer: C", "Correct Option: B)")
+      {
+        pattern:
+          `\\b(?:[Cc]orrect\\s+(?:[Aa]nswer|[Oo]ption|[Cc]hoice)|[Rr]iktig\\s+(?:[Ss]var|[Aa]lternativ)|[Cc]orrect|[Aa]nswer|[Ss]var)(?:\\*{1,2})?\\s*:\\s*(?:\\*{1,2}\\s*|\\(\\s*)?[${validUpper}${validLower}](?=(?:\\s*\\)|\\s*\\*{1,2}|\\s*\\.|\\s*:|\\s*,|\\s*;|\\s*(?:—|–|-|\\(|\\n|$)|\\s+(?:is|are|works|fails|correctly|er|fungerer)\\b))(?![A-Za-z0-9_])`,
+        handle: (m) => m.replace(new RegExp(`[${validUpper}${validLower}]$`), (ch) => mapChar(ch)),
+      },
+      // 6: "Why B works", "Why b works", "Why B is correct", "Why A, C, and D fail", "Hvorfor B er riktig"
+      {
+        pattern:
+          `\\b(?:[Ww]hy|[Hh]vorfor)\\s+${tok}(?:\\s*,\\s*${tok})*(?:\\s*,?\\s*(?:and|or|og|eller|&)\\s+${tok})?\\s+(?:works?|is\\s+(?:correct|right|wrong|incorrect|true|false|best|valid|invalid|not)|are\\s+(?:wrong|incorrect|distractors?|false|true)|fails?|does(?:n't|\\s+not)|cannot|can't|er\\s+(?:riktig|feil|korrekt|best|ikke)|fungerer|ikke)\\b`,
+        handle: (m) => remapLetterTokens(m),
+      },
+      // 7: "Option X", "Options A, C, and D", "Choice X", "Alternativ X", "Distractors A, C, and D"
+      {
+        pattern:
+          `\\b(?:[Oo]ptions?|[Cc]hoices?|[Aa]lternatives?|[Aa]lternativ(?:et|ene)?|[Ss]varalternativ(?:et|ene)?|[Dd]istractors?)\\s+${tok}(?:\\s*,\\s*${tok})*(?:\\s*,?\\s*(?:and|or|og|eller|&|\\/)\\s+${tok})?(?![A-Za-z0-9_])`,
+        handle: (m, offset, fullStr) => {
+          if (/\s+a$/.test(m)) {
+            const after = fullStr.slice(offset + m.length, offset + m.length + 24);
+            if (/^\s+(?!(?:is|are|works?|fails?|correctly|describes?|reflects?|refers?|includes?|er|og|and|or)\b)[a-z]/.test(after)) {
+              return m;
+            }
+          }
+          return remapLetterTokens(m);
+        },
+      },
+      // 8: Bold or line-start verdict ("**C is incorrect.**", "**B is correct.**", "**A er riktig.**")
+      {
+        pattern:
+          `(?<=^|[\\s(])(?:\\*{1,2})[${validUpper}]\\s+(?:is\\s+(?:correct|right|wrong|incorrect|true|false)|er\\s+(?:riktig|feil|korrekt))(?=\\b)|^[ \\t]*[${validUpper}]\\s+(?:is\\s+(?:correct|right|wrong|incorrect)|er\\s+(?:riktig|feil|korrekt))(?=\\b)`,
+        handle: (m) => remapUpperTokens(m),
+      },
+      // 9: Bullet or line-start option labels ("- A:", "- **A.**", "- (A)", "- **A** —", "A)", "a)", "**A.**")
+      {
+        pattern:
+          `^[ \\t]*(?:[-*•][ \\t]+(?:(?:\\*{1,2})?\\(?[${validUpper}]\\)?(?:\\*{1,2})?[.:)](?=[ \\t\\*]|$)|\\*{1,2}\\(?[${validUpper}]\\)?\\*{1,2}(?=[ \\t]*(?:—|–|-|\\(|is\\b|are\\b|works?\\b|fails?\\b|reflects?\\b|describes?\\b|states?\\b|includes?\\b|confuses?\\b|refers?\\b|relates?\\b|combines?\\b|er\\b)))|(?:\\*{1,2})?[${validUpper}${validLower}]\\)(?:\\*{1,2})?(?=[ \\t]|$)|\\*{1,2}[${validUpper}][.:]\\*{1,2}(?=[ \\t]|$)|(?:\\*{1,2})?\\([${validUpper}]\\)(?:\\*{1,2})?(?=[ \\t]|$))`,
+        handle: (m) => m.replace(new RegExp(`[${validUpper}${validLower}]`), (ch) => mapChar(ch)),
+      },
+      // 10: Parenthesized option reference "(A)" / "**(A)**" (not function calls like U(A) or acronym defs like Assets (A))
+      {
+        pattern: `(?<![A-Za-z0-9_])(?:\\*{1,2})?\\([${validUpper}]\\)(?:\\*{1,2})?`,
+        handle: (m, offset, fullStr) => {
+          const letterMatch = m.match(new RegExp(`[${validUpper}]`));
+          if (!letterMatch) return m;
+          const letter = letterMatch[0];
+          const before = fullStr.slice(Math.max(0, offset - 36), offset);
+          const prevWord = before.match(/([A-Za-zÆØÅæøå]{3,})\s+$/);
+          if (prevWord) {
+            const w = prevWord[1].toLowerCase();
+            if (w[0] === letter.toLowerCase() && !nonAbbrWords.has(w)) return m;
+          }
+          return m.replace(letter, mapChar(letter));
+        },
+      },
+      // 11: Option lists of 3+ letters ("A, C, and D", "A, B og D", "A, B, C")
+      {
+        pattern:
+          `(?<![A-Za-z0-9_])(?:${boldTok}(?:\\s*,\\s*${boldTok})+(?:\\s*,?\\s*(?:and|or|og|eller|&)\\s+${boldTok})|${boldTok}(?:\\s*,\\s*${boldTok}){2,})(?![A-Za-z0-9_])`,
+        handle: (m, offset, fullStr) => {
+          const before = fullStr.slice(Math.max(0, offset - 36), offset);
+          if (domainNounBeforeRe.test(before)) return m;
+          return remapUpperTokens(m);
+        },
+      },
+      // 12: Contextual 2-letter option lists ("A and D fail", "A og C er feil", "A and C are distractors")
+      {
+        pattern:
+          `(?<![A-Za-z0-9_])${boldTok}\\s+(?:and|or|og|eller|&)\\s+${boldTok}(?=\\s+(?:fail|are\\s+(?:wrong|incorrect|distractors?|false|true|not)|describe|reflect|refer|include|confuse|mix|overstate|understate|er\\s+(?:feil|riktige|korrekte)|beskriver)\\b)`,
+        handle: (m, offset, fullStr) => {
+          const before = fullStr.slice(Math.max(0, offset - 36), offset);
+          if (domainNounBeforeRe.test(before)) return m;
+          return remapUpperTokens(m);
+        },
+      },
+    ];
+
+    const masterRe = new RegExp(rules.map((r, i) => `(?<r${i}>${r.pattern})`).join('|'), 'gm');
+    return raw.replace(masterRe, (match, ...args) => {
+      const groups = args[args.length - 1];
+      const fullStr = args[args.length - 2];
+      const offset = args[args.length - 3];
+      for (let i = 0; i < rules.length; i++) {
+        if (groups && groups[`r${i}`] !== undefined) {
+          return rules[i].handle(match, offset, fullStr);
+        }
+      }
+      return match;
+    });
+  }
+
+  function renderMcqAnswerBreakdownHtml(q, st, optionOrder) {
+    if (!q || q.kind !== 'mcq' || !Array.isArray(q.options) || !q.options.length) return '';
+    const ansIdx = Number(q.answerIndex);
+    if (!Number.isInteger(ansIdx) || ansIdx < 0 || ansIdx >= q.options.length) return '';
+    const order = Array.isArray(optionOrder) && optionOrder.length === q.options.length
+      ? optionOrder
+      : q.options.map((_, i) => i);
+    const correctDispIdx = order.indexOf(ansIdx);
+    const correctLetter = 'ABCDEFGHI'[correctDispIdx >= 0 ? correctDispIdx : ansIdx] || String(ansIdx + 1);
+    const correctText = String(q.options[ansIdx] ?? '');
+
+    const hasUserChoice = st?.choice !== null && st?.choice !== undefined && Number.isInteger(Number(st.choice));
+    const userOrigIdx = hasUserChoice ? Number(st.choice) : -1;
+    const userPickedRight = hasUserChoice && userOrigIdx === ansIdx;
+    const userPickedWrong = hasUserChoice && userOrigIdx !== ansIdx && userOrigIdx >= 0 && userOrigIdx < q.options.length;
+    let wrongRowHtml = '';
+    if (userPickedWrong) {
+      const userDispIdx = order.indexOf(userOrigIdx);
+      const userLetter = 'ABCDEFGHI'[userDispIdx >= 0 ? userDispIdx : userOrigIdx] || String(userOrigIdx + 1);
+      const userText = String(q.options[userOrigIdx] ?? '');
+      wrongRowHtml = `
+        <div class="mcq-breakdown-row is-wrong" style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:8px;background:var(--bad-soft);border:1px solid color-mix(in srgb, var(--bad) 36%, var(--line))">
+          <span style="flex-shrink:0;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--bad);white-space:nowrap;padding-top:1px">${icon('x', { size: 13 })}<span>Your Choice (${esc(userLetter)})</span></span>
+          <div class="markdown-body" style="flex:1;font-size:13.5px;margin:0;color:var(--ink)">${renderMarkdownWithMath(userText)}</div>
+        </div>
+      `;
+    }
+    return `
+      <div class="mcq-answer-breakdown" aria-label="Answer breakdown" style="margin:0 0 12px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel-alt);display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:var(--muted)">Answer Breakdown</div>
+        <div class="mcq-breakdown-row is-correct" style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:8px;background:var(--good-soft);border:1px solid color-mix(in srgb, var(--good) 36%, var(--line))">
+          <span style="flex-shrink:0;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--good);white-space:nowrap;padding-top:1px">${icon('check', { size: 13 })}<span>Correct (${esc(correctLetter)})${userPickedRight ? ' · Your Choice' : ''}</span></span>
+          <div class="markdown-body" style="flex:1;font-size:13.5px;margin:0">${renderMarkdownWithMath(correctText)}</div>
+        </div>
+        ${wrongRowHtml}
+      </div>
+    `;
   }
 
   function normalizeCompareText(raw) {
@@ -1703,6 +1905,8 @@ window.StudyRunner = (() => {
       examTitle: activeRun.examTitle || '',
       examBudgetSec: activeRun.examBudgetSec ?? null,
       freshExamSit: Boolean(activeRun.freshExamSit),
+      retryFailedOnly: Boolean(activeRun.retryFailedOnly),
+      fullExamQuestionIds: Array.isArray(activeRun.fullExamQuestionIds) ? [...activeRun.fullExamQuestionIds] : null,
       replayMastered: Boolean(activeRun.replayMastered),
       paperSubmitted: Boolean(activeRun.paperSubmitted),
       paperScoreSummary: activeRun.paperScoreSummary || null,
@@ -1839,6 +2043,10 @@ window.StudyRunner = (() => {
       examTitle: saved.examTitle || '',
       examBudgetSec: saved.examBudgetSec != null ? Number(saved.examBudgetSec) : null,
       freshExamSit: Boolean(saved.freshExamSit),
+      retryFailedOnly: Boolean(saved.retryFailedOnly),
+      fullExamQuestionIds: Array.isArray(saved.fullExamQuestionIds)
+        ? saved.fullExamQuestionIds.filter((id) => questionsById[id])
+        : null,
       replayMastered: Boolean(saved.replayMastered),
       paperSubmitted: Boolean(saved.paperSubmitted),
       paperScoreSummary: saved.paperScoreSummary || null,
@@ -2181,10 +2389,514 @@ window.StudyRunner = (() => {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // EXAM FAILURE TRACKING, RETRY-FAILED MODE & 12H SOFT SPACING NUDGE
+  // ---------------------------------------------------------------------------
+  const AI_SPACING_WINDOW_HOURS = 12;
+  const WEB_STATE_STORAGE_KEY = 'study-os-web-state-v1';
+
+  function readPersistedWebState() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(WEB_STATE_STORAGE_KEY) || '{}');
+      return {
+        records: raw && typeof raw.records === 'object' && raw.records ? raw.records : {},
+        attempts: Array.isArray(raw?.attempts) ? raw.attempts : [],
+        examResults: raw && typeof raw.examResults === 'object' && raw.examResults ? raw.examResults : {},
+      };
+    } catch {
+      return { records: {}, attempts: [], examResults: {} };
+    }
+  }
+
+  function readStoredAttempts() {
+    if (typeof window.StudyApp?.getAttempts === 'function') {
+      const list = window.StudyApp.getAttempts();
+      if (Array.isArray(list)) return list;
+    }
+    return readPersistedWebState().attempts;
+  }
+
+  function formatSpacingHours(hours) {
+    if (!Number.isFinite(hours) || hours < 0) return '0';
+    if (hours < 1) return '<1';
+    if (hours < 3) return String(Math.round(hours * 10) / 10).replace(/\.0$/, '');
+    return String(Math.round(hours));
+  }
+
+  function latestAttemptsMap(attempts, run = activeRun) {
+    const byQid = new Map();
+    const consider = (a) => {
+      if (!a || !a.questionId) return;
+      const ts = Date.parse(a.timestamp || '') || 0;
+      const prev = byQid.get(a.questionId);
+      if (!prev || ts >= prev._ts) {
+        byQid.set(a.questionId, { ...a, _ts: ts });
+      }
+    };
+    for (const a of Array.isArray(attempts) ? attempts : []) consider(a);
+    if (run?.completedAttempts && typeof run.completedAttempts === 'object') {
+      for (const a of Object.values(run.completedAttempts)) consider(a);
+    }
+    return byQid;
+  }
+
+  function evaluateRunItemAccuracy(q, st, courseMeta) {
+    if (!st) return null;
+    if (st.loggedAttempt && Number.isFinite(Number(st.loggedAttempt.qualityAccuracy))) {
+      return Math.max(0, Math.min(1, Number(st.loggedAttempt.qualityAccuracy)));
+    }
+    if (!q) return null;
+    if (q.kind === 'mcq' && st.revealed) {
+      return st.choice !== null && st.choice === q.answerIndex ? 1.0 : 0.0;
+    }
+    const isWf = Array.isArray(q.wiseflowFields) && q.wiseflowFields.length > 0;
+    if (isWf && st.wfGrade && Number.isFinite(Number(st.wfGrade.accuracy))) {
+      return Math.max(0, Math.min(1, Number(st.wfGrade.accuracy)));
+    }
+    if (!isWf && q.kind !== 'mcq' && st.revealed && Array.isArray(st.checkedRubrics) && st.checkedRubrics.length > 0) {
+      const totalChecks = Math.max(1, rubricChecksForQuestion(courseMeta, q).length);
+      return Math.min(1, st.checkedRubrics.length / totalChecks);
+    }
+    return null;
+  }
+
+  function classifyQuestionOutcome(qid, q, st, rec, latestAttempt, { isFreshSit = false, courseMeta = null } = {}) {
+    if (st) {
+      const stAi = Boolean(st.loggedAttempt?.aiAssisted ?? st.aiAssisted);
+      const stGraded = Boolean(st.loggedAttempt || st.revealed);
+      if (stGraded) {
+        const acc = evaluateRunItemAccuracy(q, st, courseMeta);
+        const isWrong = acc !== null ? acc < 0.75 : (!isFreshSit && rec?.status === 'revisit');
+        if (stAi || isWrong) {
+          return { status: 'failed', isFailed: true, isAiAssisted: stAi, acc };
+        }
+        if (acc !== null && acc >= 0.75) {
+          return { status: 'passed', isFailed: false, isAiAssisted: false, acc };
+        }
+        return { status: 'unattempted', isFailed: false, isAiAssisted: stAi, acc: null };
+      }
+      if (stAi) {
+        return { status: 'failed', isFailed: true, isAiAssisted: true, acc: null };
+      }
+      if (isFreshSit) {
+        return { status: 'unattempted', isFailed: false, isAiAssisted: false, acc: null };
+      }
+    }
+
+    const recAi = Boolean(rec?.aiAssisted || (latestAttempt?.aiAssisted && rec?.status !== 'done'));
+    const latestAcc = latestAttempt && Number.isFinite(Number(latestAttempt.qualityAccuracy))
+      ? Number(latestAttempt.qualityAccuracy)
+      : (Number.isFinite(Number(rec?.lastAccuracy)) ? Number(rec.lastAccuracy) : null);
+    if (recAi) {
+      return { status: 'failed', isFailed: true, isAiAssisted: true, acc: latestAcc };
+    }
+    if (rec?.status === 'revisit') {
+      return { status: 'failed', isFailed: true, isAiAssisted: false, acc: latestAcc };
+    }
+    if (rec?.status === 'done') {
+      return { status: 'passed', isFailed: false, isAiAssisted: false, acc: latestAcc ?? 1 };
+    }
+    if (latestAcc !== null && latestAcc < 0.75) {
+      return { status: 'failed', isFailed: true, isAiAssisted: false, acc: latestAcc };
+    }
+    return { status: 'unattempted', isFailed: false, isAiAssisted: false, acc: latestAcc };
+  }
+
+  /**
+   * Computes AI-assisted items and which of them were solved with AI within the spacing window.
+   *
+   * @param {string[]} questionIds
+   * @param {{ nowMs?: number, windowHours?: number, attempts?: any[] | null, getRecord?: ((qid: string) => any) | null, run?: any }} [opts]
+   */
+  function computeRecentAiSpacingInfo(questionIds, opts = {}) {
+    const ids = Array.isArray(questionIds) ? questionIds.filter(Boolean) : [];
+    const nowMs = Number.isFinite(opts.nowMs) ? Number(opts.nowMs) : Date.now();
+    const windowHours = Number.isFinite(opts.windowHours) ? Number(opts.windowHours) : AI_SPACING_WINDOW_HOURS;
+    const windowMs = windowHours * 3600 * 1000;
+    const attempts = Array.isArray(opts.attempts) ? opts.attempts : readStoredAttempts();
+    const getRecord = typeof opts.getRecord === 'function'
+      ? opts.getRecord
+      : (qid) => window.StudyApp?.getProgressRecord?.(qid) || null;
+    const run = opts.run !== undefined ? opts.run : activeRun;
+
+    const idSet = new Set(ids);
+    const latestByQid = latestAttemptsMap(attempts, run);
+    const latestAiAtByQid = new Map();
+
+    const recordAiTs = (qid, isoOrMs) => {
+      if (!qid || !idSet.has(qid)) return;
+      const ms = typeof isoOrMs === 'number' ? isoOrMs : Date.parse(String(isoOrMs || ''));
+      if (!Number.isFinite(ms) || ms <= 0) return;
+      const prev = latestAiAtByQid.get(qid);
+      if (prev === undefined || ms > prev) latestAiAtByQid.set(qid, ms);
+    };
+
+    for (const a of Array.isArray(attempts) ? attempts : []) {
+      if (a && a.aiAssisted && a.questionId && idSet.has(a.questionId)) {
+        recordAiTs(a.questionId, a.timestamp);
+      }
+    }
+    if (run?.completedAttempts && typeof run.completedAttempts === 'object') {
+      for (const a of Object.values(run.completedAttempts)) {
+        if (a && a.aiAssisted && a.questionId && idSet.has(a.questionId)) {
+          recordAiTs(a.questionId, a.timestamp);
+        }
+      }
+    }
+
+    const aiAssistedIds = [];
+    const recentAiIds = [];
+    let mostRecentAiMs = null;
+
+    for (const qid of ids) {
+      const rec = getRecord(qid) || null;
+      const latestAtt = latestByQid.get(qid) || null;
+      const liveSt = run?.items?.[qid] || null;
+      if (rec?.lastAiAssistedAt) recordAiTs(qid, rec.lastAiAssistedAt);
+      else if (rec?.aiAssisted && (rec.lastAttemptAt || rec.updatedAt)) recordAiTs(qid, rec.lastAttemptAt || rec.updatedAt);
+      if (liveSt?.loggedAttempt?.aiAssisted && liveSt.loggedAttempt.timestamp) {
+        recordAiTs(qid, liveSt.loggedAttempt.timestamp);
+      } else if (liveSt?.aiAssisted && !latestAiAtByQid.has(qid)) {
+        recordAiTs(qid, nowMs);
+      }
+
+      const isAiNow = Boolean(
+        liveSt?.loggedAttempt?.aiAssisted
+        ?? liveSt?.aiAssisted
+        ?? (rec?.aiAssisted || (latestAtt?.aiAssisted && rec?.status !== 'done'))
+      );
+      if (!isAiNow) continue;
+      aiAssistedIds.push(qid);
+      const aiMs = latestAiAtByQid.get(qid);
+      if (aiMs !== undefined) {
+        if (mostRecentAiMs === null || aiMs > mostRecentAiMs) mostRecentAiMs = aiMs;
+        const ageMs = nowMs - aiMs;
+        if (ageMs >= 0 && ageMs < windowMs) {
+          recentAiIds.push(qid);
+        }
+      }
+    }
+
+    const hoursSinceLatestAi = mostRecentAiMs !== null
+      ? Math.max(0, Math.round(((nowMs - mostRecentAiMs) / 3600000) * 10) / 10)
+      : null;
+
+    return { aiAssistedIds, recentAiIds, hoursSinceLatestAi };
+  }
+
+  function resolveExamQuestionIds(courseId, examId, explicitIds = null) {
+    if (Array.isArray(explicitIds) && explicitIds.length) return [...explicitIds];
+    const cid = String(courseId || '');
+    const eid = String(examId || '');
+    if (activeRun && activeRun.courseMeta?.courseId === cid && String(activeRun.examCollectionId || '') === eid) {
+      if (Array.isArray(activeRun.fullExamQuestionIds) && activeRun.fullExamQuestionIds.length) {
+        return [...activeRun.fullExamQuestionIds];
+      }
+      if (Array.isArray(activeRun.bank?.questions)) {
+        const fromBank = activeRun.bank.questions
+          .filter((q) => q && q.available !== false && String(q.collectionId) === eid)
+          .map((q) => q.id);
+        if (fromBank.length) return fromBank;
+      }
+      if (Array.isArray(activeRun.questionIds) && activeRun.questionIds.length) {
+        return [...activeRun.questionIds];
+      }
+    }
+    const catalog = window.StudyApp?.getCatalog?.() || [];
+    const course = catalog.find((c) => c && c.courseId === cid);
+    const col = (course?.collections || []).find((c) => c && String(c.id) === eid);
+    if (Array.isArray(col?.questionIds) && col.questionIds.length) return [...col.questionIds];
+    return [];
+  }
+
+  function computeRetryMergedMastery(run = activeRun) {
+    if (!run) {
+      return {
+        retriedDone: 0,
+        retriedTotal: 0,
+        retriedPassed: 0,
+        retriedStillFailed: 0,
+        isAllRetriedDone: false,
+        fullTotal: 0,
+        fullPassedCount: 0,
+        fullEarnedPts: 0,
+        fullTotalPts: 0,
+        fullMasteryPct: 0,
+        mergedGrade: fallbackGradeFromPct(0),
+      };
+    }
+    const fullIds = Array.isArray(run.fullExamQuestionIds) && run.fullExamQuestionIds.length
+      ? run.fullExamQuestionIds
+      : run.questionIds;
+    const retryIds = Array.isArray(run.questionIds) ? run.questionIds : [];
+    const retrySet = new Set(retryIds);
+    const attempts = readStoredAttempts();
+    const latestByQid = latestAttemptsMap(attempts, run);
+
+    let retriedDone = 0;
+    let retriedPassed = 0;
+    let retriedStillFailed = 0;
+    let fullPassedCount = 0;
+    let fullEarnedPts = 0;
+    let fullTotalPts = 0;
+
+    for (const qid of fullIds) {
+      const q = run.questionsById?.[qid] || (run.bank?.questions || []).find((x) => x && x.id === qid) || null;
+      const qPts = q ? examQuestionPoints(q) : 2;
+      fullTotalPts += qPts;
+      const rec = window.StudyApp?.getProgressRecord?.(qid) || null;
+      const latestAtt = latestByQid.get(qid) || null;
+
+      if (retrySet.has(qid)) {
+        const st = run.items?.[qid] || null;
+        const graded = Boolean(st && (st.loggedAttempt || st.revealed));
+        if (graded) {
+          retriedDone += 1;
+          const out = classifyQuestionOutcome(qid, q, st, rec, latestAtt, {
+            isFreshSit: true,
+            courseMeta: run.courseMeta,
+          });
+          const acc = out.acc != null ? out.acc : (out.status === 'passed' ? 1 : 0);
+          fullEarnedPts += Math.max(0, Math.min(1, acc)) * qPts;
+          if (out.status === 'passed') {
+            retriedPassed += 1;
+            fullPassedCount += 1;
+          } else {
+            retriedStillFailed += 1;
+          }
+        }
+      } else {
+        const out = classifyQuestionOutcome(qid, q, null, rec, latestAtt, {
+          isFreshSit: false,
+          courseMeta: run.courseMeta,
+        });
+        if (out.status === 'passed') {
+          fullPassedCount += 1;
+          fullEarnedPts += qPts;
+        } else if (out.acc != null && out.acc > 0) {
+          fullEarnedPts += Math.max(0, Math.min(1, out.acc)) * qPts;
+        }
+      }
+    }
+
+    const retriedTotal = retryIds.length;
+    const isAllRetriedDone = retriedTotal > 0 && retriedDone >= retriedTotal;
+    const fullMasteryPct = fullTotalPts > 0
+      ? Math.max(0, Math.min(100, (fullEarnedPts / fullTotalPts) * 100))
+      : 0;
+    const mergedGrade = window.StudyApp?.gradeFromPct?.(fullMasteryPct) || fallbackGradeFromPct(fullMasteryPct);
+    return {
+      retriedDone,
+      retriedTotal,
+      retriedPassed,
+      retriedStillFailed,
+      isAllRetriedDone,
+      fullTotal: fullIds.length,
+      fullPassedCount,
+      fullEarnedPts,
+      fullTotalPts,
+      fullMasteryPct,
+      mergedGrade,
+    };
+  }
+
+  function isSavedRunMidRetry(courseId, examId) {
+    const cid = String(courseId || '');
+    const eid = String(examId || '');
+    if (!cid || !eid) return false;
+    if (
+      activeRun
+      && activeRun.mode === 'exam'
+      && activeRun.retryFailedOnly
+      && activeRun.courseMeta?.courseId === cid
+      && String(activeRun.examCollectionId || '') === eid
+    ) {
+      return !computeRetryMergedMastery(activeRun).isAllRetriedDone;
+    }
+    try {
+      const raw = localStorage.getItem(ACTIVE_RUN_KEY);
+      if (!raw) return false;
+      const snap = JSON.parse(raw);
+      if (!snap || snap.mode !== 'exam' || !snap.retryFailedOnly) return false;
+      if (String(snap.courseId || '') !== cid || String(snap.examCollectionId || '') !== eid) return false;
+      const qids = Array.isArray(snap.questionIds) ? snap.questionIds : [];
+      if (!qids.length) return false;
+      const done = qids.filter((id) => snap.items?.[id]?.loggedAttempt || snap.items?.[id]?.revealed).length;
+      return done < qids.length;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Live exam failure & AI-assisted summary for exam cards and post-exam summaries.
+   *
+   * @param {string} courseId
+   * @param {string} examId
+   * @param {{ questionIds?: string[], nowMs?: number, attempts?: any[] | null, getRecord?: ((qid: string) => any) | null, examResultsMap?: Record<string, any> | null }} [opts]
+   */
+  function getExamFailureSummary(courseId, examId, opts = {}) {
+    const cid = String(courseId || '');
+    const eid = String(examId || '');
+    const questionIds = resolveExamQuestionIds(cid, eid, opts.questionIds || null);
+    const totalQuestions = questionIds.length;
+    const isMidRetry = isSavedRunMidRetry(cid, eid);
+    const ws = readPersistedWebState();
+    const examResultsMap = opts.examResultsMap
+      || (typeof window.StudyApp?.getExamResultsMap === 'function' ? window.StudyApp.getExamResultsMap() : null)
+      || ws.examResults
+      || {};
+    const examRes = cid && eid ? (examResultsMap[`${cid}:${eid}`] || null) : null;
+    const compCount = Number(examRes?.completedAttempts || 0)
+      || (Array.isArray(examRes?.attemptHistory) ? examRes.attemptHistory.filter((h) => h && h.complete).length : 0);
+    const gradedCount = Number(examRes?.bestGradedCount ?? examRes?.gradedCount ?? 0);
+    const hasCompletedAttempt = Boolean(
+      compCount > 0
+      || examRes?.complete
+      || (totalQuestions > 0 && gradedCount >= totalQuestions && (examRes?.bestGrade || Number.isFinite(Number(examRes?.bestPct))))
+    );
+    let bestGrade = null;
+    if (hasCompletedAttempt) {
+      if (typeof examRes?.bestGrade === 'string' && examRes.bestGrade.trim()) {
+        bestGrade = examRes.bestGrade.trim();
+      } else if (Number.isFinite(Number(examRes?.bestPct))) {
+        bestGrade = (window.StudyApp?.gradeFromPct?.(Number(examRes.bestPct)) || fallbackGradeFromPct(Number(examRes.bestPct)))?.letter || null;
+      }
+    }
+
+    if (!totalQuestions) {
+      return {
+        failedIds: [],
+        aiAssistedIds: [],
+        recentAiIds: [],
+        hoursSinceLatestAi: null,
+        totalQuestions: 0,
+        passedCount: 0,
+        hasCompletedAttempt,
+        bestGrade,
+        isMidRetry,
+      };
+    }
+
+    const attempts = Array.isArray(opts.attempts) ? opts.attempts : readStoredAttempts();
+    const getRecord = typeof opts.getRecord === 'function'
+      ? opts.getRecord
+      : (qid) => window.StudyApp?.getProgressRecord?.(qid) || ws.records?.[qid] || null;
+    const matchingRun = activeRun
+      && activeRun.courseMeta?.courseId === cid
+      && String(activeRun.examCollectionId || '') === eid
+      ? activeRun
+      : null;
+    const latestByQid = latestAttemptsMap(attempts, matchingRun);
+
+    const failedIds = [];
+    let passedCount = 0;
+
+    for (const qid of questionIds) {
+      const q = matchingRun?.questionsById?.[qid] || null;
+      const st = matchingRun?.items?.[qid] || null;
+      const rec = getRecord(qid) || null;
+      const latestAtt = latestByQid.get(qid) || null;
+      const out = classifyQuestionOutcome(qid, q, st, rec, latestAtt, {
+        isFreshSit: false,
+        courseMeta: matchingRun?.courseMeta || null,
+      });
+      if (out.isFailed) failedIds.push(qid);
+      else if (out.status === 'passed') passedCount += 1;
+    }
+
+    const spacing = computeRecentAiSpacingInfo(questionIds, {
+      nowMs: opts.nowMs,
+      attempts,
+      getRecord,
+      run: matchingRun,
+    });
+    for (const qid of spacing.aiAssistedIds) {
+      if (!failedIds.includes(qid)) failedIds.push(qid);
+    }
+
+    return {
+      failedIds,
+      aiAssistedIds: spacing.aiAssistedIds,
+      recentAiIds: spacing.recentAiIds,
+      hoursSinceLatestAi: spacing.hoursSinceLatestAi,
+      totalQuestions,
+      passedCount,
+      hasCompletedAttempt,
+      bestGrade,
+      isMidRetry,
+    };
+  }
+
+  function openSpacingNudgeDialog(config, spacingInfo, { onRetryAnyway = null, onPickAnother = null } = {}) {
+    if (typeof document === 'undefined' || !document.body) return false;
+    let dlg = document.getElementById('spacing-nudge-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'spacing-nudge-dialog';
+      dlg.className = 'member-dialog';
+      dlg.setAttribute('aria-labelledby', 'spacing-nudge-title');
+      dlg.style.maxWidth = '460px';
+      document.body.appendChild(dlg);
+    }
+    const agoLabel = formatSpacingHours(spacingInfo?.hoursSinceLatestAi ?? 0);
+    const recentCount = Array.isArray(spacingInfo?.recentAiIds) ? spacingInfo.recentAiIds.length : 1;
+    dlg.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <span class="eyebrow" style="margin:0">Spacing Research · Memory Check</span>
+          <span class="badge" style="background:var(--bad-soft);color:var(--bad);border:1px solid color-mix(in srgb, var(--bad) 40%, var(--line));font-weight:700">${icon('clock', { size: 12 })}<span>${recentCount} AI-assisted (&lt;12h)</span></span>
+        </div>
+        <h2 id="spacing-nudge-title" style="margin:0;font-size:18px">Wait 12–24h for stronger recall?</h2>
+        <p style="margin:0;font-size:14px;line-height:1.5;color:var(--ink)">
+          Solved with AI <strong>${esc(agoLabel)}h ago</strong> — solution may still sit in short-term memory. Spacing research shows waiting 12–24h or drilling another exam first builds stronger exam recall.
+        </p>
+        <div class="row-actions" style="justify-content:flex-end;gap:8px;margin-top:4px;flex-wrap:wrap">
+          <button type="button" class="ghost-btn" id="btn-spacing-pick-other">Pick Another Exam</button>
+          <button type="button" class="primary-btn" id="btn-spacing-retry-anyway">Retry Anyway</button>
+        </div>
+      </div>
+    `;
+    const closeDlg = () => {
+      try { if (dlg.open) dlg.close(); } catch {}
+    };
+    dlg.onclick = (ev) => {
+      if (ev.target === dlg) closeDlg();
+    };
+    dlg.querySelector('#btn-spacing-pick-other')?.addEventListener('click', () => {
+      closeDlg();
+      if (typeof onPickAnother === 'function') {
+        onPickAnother();
+        return;
+      }
+      const checkin = document.getElementById('checkin-modal');
+      if (checkin) checkin.hidden = true;
+      window.StudyApp?.navigate?.('exams', { focusCourseId: config?.courseMeta?.courseId || '' });
+    });
+    dlg.querySelector('#btn-spacing-retry-anyway')?.addEventListener('click', () => {
+      closeDlg();
+      if (typeof onRetryAnyway === 'function') {
+        onRetryAnyway();
+        return;
+      }
+      startRun({ ...config, bypassSpacingNudge: true });
+    });
+    if (typeof dlg.showModal === 'function') {
+      if (!dlg.open) dlg.showModal();
+    } else {
+      dlg.setAttribute('open', '');
+    }
+    return true;
+  }
+
   function startRun(config) {
     /*
       config: {
         courseMeta, bank, questionIds,
+        onlyQuestionIds: optional string[] (filter run to only these question IDs),
+        fullExamQuestionIds: optional string[] (full exam paper IDs for merged mastery & retake),
+        retryFailedOnly: optional bool (focused retry of failed/AI-assisted exam tasks),
+        bypassSpacingNudge: optional bool (skip 12h AI-assisted soft spacing nudge),
         mode: 'practice' | 'exam',
         examStyle: 'guided' | 'blind',
         examTitle: optional string,
@@ -2194,12 +2906,61 @@ window.StudyRunner = (() => {
         calendarBlock: optional
       }
     */
-    const questionsById = Object.fromEntries((config.bank.questions || []).map((q) => [q.id, q]));
-    const validIds = config.questionIds.filter((id) => questionsById[id]);
+    const questionsById = Object.fromEntries((config.bank?.questions || []).map((q) => [q.id, q]));
+    const baseValidIds = Array.isArray(config.questionIds)
+      ? config.questionIds.filter((id) => questionsById[id])
+      : [];
+    const examCollId = config.examCollectionId || '';
+    const fullExamIdsFromBank = examCollId
+      ? (config.bank?.questions || [])
+          .filter((q) => q && q.available !== false && String(q.collectionId) === String(examCollId))
+          .map((q) => q.id)
+      : [];
+    const fullExamQuestionIds = Array.isArray(config.fullExamQuestionIds) && config.fullExamQuestionIds.length
+      ? config.fullExamQuestionIds.filter((id) => questionsById[id])
+      : (fullExamIdsFromBank.length >= baseValidIds.length && fullExamIdsFromBank.length > 0
+          ? fullExamIdsFromBank
+          : [...baseValidIds]);
+
+    let validIds = [...baseValidIds];
+    const hasOnlyFilter = Array.isArray(config.onlyQuestionIds) && config.onlyQuestionIds.length > 0;
+    if (hasOnlyFilter) {
+      const onlySet = new Set(config.onlyQuestionIds);
+      const filtered = validIds.filter((id) => onlySet.has(id));
+      validIds = filtered.length
+        ? filtered
+        : config.onlyQuestionIds.filter((id) => questionsById[id]);
+    } else if (config.retryFailedOnly) {
+      const failSummary = getExamFailureSummary(
+        config.courseMeta?.courseId || '',
+        examCollId,
+        { questionIds: fullExamQuestionIds.length ? fullExamQuestionIds : validIds }
+      );
+      if (failSummary.failedIds.length) {
+        validIds = failSummary.failedIds.filter((id) => questionsById[id]);
+      }
+    }
+
     if (!validIds.length) {
       toast('No questions matched that selection.');
-      return;
+      return null;
     }
+
+    const retryFailedOnly = Boolean(config.retryFailedOnly);
+    if (!config.bypassSpacingNudge) {
+      const spacingInfo = computeRecentAiSpacingInfo(validIds);
+      const wantsSpacingCheck = Boolean(
+        retryFailedOnly
+        || hasOnlyFilter
+        || config.freshExamSit
+        || (validIds.length > 0 && spacingInfo.aiAssistedIds.length === validIds.length)
+      );
+      if (wantsSpacingCheck && spacingInfo.recentAiIds.length > 0) {
+        openSpacingNudgeDialog(config, spacingInfo);
+        return null;
+      }
+    }
+
     ensurePadSnapProbe();
 
     if (activeRun) {
@@ -2209,10 +2970,10 @@ window.StudyRunner = (() => {
     clearInterval(tickInterval);
 
     const isExam = config.mode === 'exam';
-    const examStyle = config.examStyle || (isExam ? 'blind' : 'guided');
+    const examStyle = config.examStyle || (isExam ? (retryFailedOnly ? 'guided' : 'blind') : 'guided');
     window.StudyWebTelemetry?.track?.(
       'run_start',
-      `${isExam ? 'exam' : 'practice'}:${String(config.courseMeta?.courseId || 'unknown')}`
+      `${isExam ? (retryFailedOnly ? 'exam_retry_failed' : 'exam') : 'practice'}:${String(config.courseMeta?.courseId || 'unknown')}`
     );
     const sumParMin = validIds.reduce(
       (s, id) => s + Number(questionsById[id]?.pacing?.exam?.target || questionsById[id]?.pacing?.learning?.target || 3),
@@ -2230,14 +2991,16 @@ window.StudyRunner = (() => {
       bank: config.bank,
       questionsById,
       questionIds: validIds,
+      fullExamQuestionIds: isExam ? fullExamQuestionIds : null,
+      retryFailedOnly,
       index: Math.max(0, Math.min(validIds.length - 1, Number(config.startIndex) || 0)),
       mode: isExam ? 'exam' : 'practice',
       returnTo: config.returnTo || (isExam ? { view: 'exams', focusCourseId: config.courseMeta?.courseId || '' } : null),
       examStyle,
-      examCollectionId: config.examCollectionId || '',
+      examCollectionId: examCollId,
       examTitle: config.examTitle || '',
       examBudgetSec,
-      freshExamSit: Boolean(config.freshExamSit ?? (isExam && examStyle === 'blind')),
+      freshExamSit: Boolean(config.freshExamSit ?? (retryFailedOnly || (isExam && examStyle === 'blind'))),
       replayMastered: Boolean(config.replayMastered),
       paperSubmitted: false,
       paperScoreSummary: null,
@@ -4191,6 +4954,52 @@ window.StudyRunner = (() => {
     if (!activeRun || activeRun.mode !== 'exam') return null;
     const colId = activeRun.examCollectionId;
     if (!colId || colId === 'randomized-mock') return null;
+
+    // Focused retry of failed/AI-assisted tasks must NEVER overwrite a passing exam grade with a partial/mid-retry F.
+    if (activeRun.retryFailedOnly) {
+      const merged = computeRetryMergedMastery(activeRun);
+      if (!merged.isAllRetriedDone) return null;
+      const examKey = `${activeRun.courseMeta.courseId}:${colId}`;
+      const prevExamRec = window.StudyApp?.getExamResultsMap?.()?.[examKey] || null;
+      const prevBestPct = prevExamRec && Number.isFinite(Number(prevExamRec.bestPct))
+        ? Number(prevExamRec.bestPct)
+        : null;
+      if (prevBestPct !== null && merged.fullMasteryPct < prevBestPct) {
+        return null;
+      }
+      window.StudyApp?.recordExamResult?.(activeRun.courseMeta.courseId, colId, {
+        earnedPts: merged.fullEarnedPts,
+        rawEarnedPts: merged.fullEarnedPts,
+        hintPenaltyPts: 0,
+        refPenaltyPts: 0,
+        totalPts: merged.fullTotalPts,
+        gradedPts: merged.fullTotalPts,
+        gradedCount: merged.fullTotal,
+        totalCount: merged.fullTotal,
+        manualCount: 0,
+        pct: merged.fullMasteryPct,
+        rawPct: merged.fullMasteryPct,
+        grade: merged.mergedGrade,
+        rawGrade: merged.mergedGrade,
+        gradingKind: 'mixed',
+        hintsTotal: 0,
+        hintedQCount: 0,
+        refQCount: 0,
+        refTotalSec: 0,
+        openBookExam: isOpenBookExamCourse(activeRun.courseMeta),
+        cleanRun: merged.retriedStillFailed === 0,
+        breaksCount: Number(activeRun.examBreakCount || 0),
+        breakSec: Number(activeRun.examBreakSec || 0),
+        durationSec: Math.round(totalExamActiveSec()),
+        sessionId: activeRun.sessionId,
+        examStyle: activeRun.examStyle,
+        complete: true,
+        incrementAttempt: false,
+      });
+      activeRun.examResultRecorded = true;
+      return merged;
+    }
+
     const summary = recomputeExamRunGrade({ includeUnverifiedAsZero: Boolean(activeRun.paperSubmitted) });
     const hasWritingEstimate = force && Object.values(activeRun.items).some((st) => st.examWritingGrade);
     if (!summary || !summary.gradedCount) return null;
@@ -4234,7 +5043,16 @@ window.StudyRunner = (() => {
     const curSt = curQ ? itemState(curQ.id) : null;
     const isManualPaused = Boolean(curSt?.pauseActive?.reason === 'manual_pause' && !devMode.isActive());
 
-    if (isBlindUnfinished) {
+    if (activeRun.mode === 'exam' && activeRun.retryFailedOnly && !isBlindUnfinished) {
+      const merged = computeRetryMergedMastery(activeRun);
+      const retryBits = [
+        `<span style="color:var(--bad);font-weight:700">Retrying ${merged.retriedDone}/${merged.retriedTotal} failed task${merged.retriedTotal === 1 ? '' : 's'}</span>`,
+        merged.retriedPassed > 0 ? `<span style="color:var(--good);font-weight:600">${merged.retriedPassed} cleared solo</span>` : '',
+        merged.retriedStillFailed > 0 ? `<span style="color:var(--bad)">${merged.retriedStillFailed} still red</span>` : '',
+        `<span>Merged exam mastery: <strong>${merged.fullPassedCount}/${merged.fullTotal}</strong> (${Math.round(merged.fullMasteryPct)}%)</span>`,
+      ].filter(Boolean);
+      notice.innerHTML = `<span class="runner-notice-bits">${retryBits.join('<span class="runner-notice-sep" aria-hidden="true">·</span>')}</span>`;
+    } else if (isBlindUnfinished) {
       const { answeredCount, total } = computeRunSummary();
       const flagged = Object.values(activeRun.items).filter((item) => item.flagged).length;
       const bits = [
@@ -5064,8 +5882,12 @@ window.StudyRunner = (() => {
     let solutionHtml = '';
     if (st.revealed && !isBlindUnfinished) {
       const solAssets = renderAssets(q.solutionAssets, q.courseId, sourcesMap);
-      const pitfallHtml = q.pitfall
-        ? `<div class="markdown-body" style="margin-top:10px;color:var(--warn)">${renderMarkdownWithMath(`**Exam Pitfall:** ${q.pitfall}`)}</div>`
+      const mcqOptOrder = q.kind === 'mcq' ? getMcqOptionOrder(q, st) : null;
+      const effectivePitfall = q.pitfall
+        ? (mcqOptOrder ? remapMcqSolutionMarkdown(q.pitfall, mcqOptOrder) : q.pitfall)
+        : '';
+      const pitfallHtml = effectivePitfall
+        ? `<div class="markdown-body" style="margin-top:10px;color:var(--warn)">${renderMarkdownWithMath(`**Exam Pitfall:** ${effectivePitfall}`)}</div>`
         : '';
 
       const isSelfVerified = q.kind !== 'mcq' && !hasWf;
@@ -5201,7 +6023,11 @@ window.StudyRunner = (() => {
         : [];
       const inlineLocalSol = renderInlineLocalPdfFigures(localSolPdfs);
       if (inlineLocalSol.mountItems.length) inlineLocalMountItems.push(...inlineLocalSol.mountItems);
-      const workedText = `<div class="markdown-body">${renderMarkdownWithMath(q.solutionMarkdown || '')}</div>`;
+      const effectiveSolutionMd = mcqOptOrder
+        ? remapMcqSolutionMarkdown(q.solutionMarkdown || '', mcqOptOrder)
+        : (q.solutionMarkdown || '');
+      const mcqBreakdownHtml = mcqOptOrder ? renderMcqAnswerBreakdownHtml(q, st, mcqOptOrder) : '';
+      const workedText = `<div class="markdown-body">${renderMarkdownWithMath(effectiveSolutionMd)}</div>`;
       const examinerDocs = `${solAssets}${inlineLocalSol.html}${solGateHtml}`;
       solutionHtml = `
         <section class="solution-panel" id="solution-box">
@@ -5209,7 +6035,8 @@ window.StudyRunner = (() => {
             <h3 style="margin:0">Worked Solution</h3>
             ${topQuickActionsHtml}
           </div>
-          ${q.kind === 'mcq' && q.solutionMarkdown && examinerDocs
+          ${mcqBreakdownHtml}
+          ${q.kind === 'mcq' && effectiveSolutionMd && examinerDocs
             ? `${workedText}<details class="orig-sheet-details"><summary>Examiner source</summary>${examinerDocs}</details>`
             : `${examinerDocs}${workedText}`}
           ${pitfallHtml}
@@ -5303,9 +6130,26 @@ window.StudyRunner = (() => {
     const replayChipHtml = activeRun.replayMastered
       ? `<span class="runner-replay-pill" title="Replay mode — your ✓ Done progress is kept and mastery stars level up on clear">Replay · ✓ Kept</span>`
       : '';
+    const retryModeChipHtml = activeRun.mode === 'exam' && activeRun.retryFailedOnly
+      ? (() => {
+          const rm = computeRetryMergedMastery(activeRun);
+          return `<span class="is-exam-failed" style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--bad-soft);color:var(--bad);border:1px solid color-mix(in srgb, var(--bad) 40%, var(--line))" title="Focused retry of failed / AI-assisted tasks — your full exam grade is safely preserved">Retry Failed (${rm.retriedDone}/${rm.retriedTotal})</span>`;
+        })()
+      : '';
+    const curOutcome = !isBlindUnfinished
+      ? classifyQuestionOutcome(q.id, q, st, rec, null, {
+          isFreshSit: Boolean(activeRun.freshExamSit && !activeRun.retryFailedOnly),
+          courseMeta: activeRun.courseMeta,
+        })
+      : { isFailed: false, isAiAssisted: false };
+    const curExamStateChipHtml = activeRun.mode === 'exam' && !isBlindUnfinished && curOutcome.isFailed
+      ? `<span class="is-exam-failed${curOutcome.isAiAssisted ? ' is-ai-assisted' : ''}" style="display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;background:var(--bad-soft);color:var(--bad);border:1px solid color-mix(in srgb, var(--bad) 42%, var(--line))">${curOutcome.isAiAssisted ? 'AI-Assisted' : 'Failed / Revisit'}</span>`
+      : '';
     const statusBarHtml = `
       <div class="runner-card-meta-bar">
         <div class="runner-meta-crumb" ${questionCollection ? `title="${esc(examLabel(questionCollection.title))}"` : ''}>
+          ${retryModeChipHtml}
+          ${curExamStateChipHtml}
           ${replayChipHtml}
           ${provChipHtml}
           ${examPriorityChipHtml}
@@ -5440,28 +6284,28 @@ window.StudyRunner = (() => {
         ? `
       <div class="kbd-hint-bar" data-study-help>
         ${q.kind !== 'mcq' && !hasWf ? `${kbdSpan(sc.gotIt, 'Got It &amp; Next')}${kbdSpan(sc.revisit, 'Revisit')}` : ''}
-        <span>${sc.next ? `<kbd>${esc(sc.next.toUpperCase())}</kbd>/` : ''}<kbd>Enter</kbd> Next</span>
+        <span>${sc.next ? `<kbd>${esc(sc.next.toUpperCase())}</kbd>/` : ''}<kbd>→</kbd>/<kbd>Enter</kbd> Next</span>
         ${kbdSpan(sc.split, 'Split')}
-        <span><kbd>←</kbd><kbd>→</kbd> Nav</span>
+        <span><kbd>←</kbd> Prev</span>
       </div>
     `
         : `
       <div class="kbd-hint-bar" data-study-help>
         ${q.kind === 'mcq' ? (instantMcq ? `<span><kbd>1–${Math.max(2, mcqOptCount)}</kbd>/<kbd>A–${mcqMaxLetter}</kbd> Answer</span>` : `<span><kbd>1–${Math.max(2, mcqOptCount)}</kbd>/<kbd>A–${mcqMaxLetter}</kbd> Select</span>`) : '<span><kbd>⌘/Ctrl+↵</kbd> Reveal</span>'}
         ${kbdSpan(sc.solution, 'Solution')}
-        <span><kbd>Enter</kbd>${sc.next ? `/<kbd>${esc(sc.next.toUpperCase())}</kbd>` : ''} Next</span>
+        <span><kbd>→</kbd>${sc.next ? `/<kbd>${esc(sc.next.toUpperCase())}</kbd>` : ''}/<kbd>Enter</kbd> Check/Next</span>
         ${(hintsArr.length || canAiHintFallback) ? kbdSpan(sc.hint, 'Hint') : ''}
         ${canOpenReference ? kbdSpan(sc.reference, 'Ref') : ''}
         ${kbdSpan(sc.pause, 'Pause')}
         ${kbdSpan(sc.break, 'Break')}
-        <span><kbd>←</kbd><kbd>→</kbd> Nav</span>
+        <span><kbd>←</kbd> Prev</span>
       </div>
     `;
 
-    const showAiAssistedBanner = Boolean(st.aiAssisted && !st.revealed && !isBlindUnfinished && activeRun.mode === 'practice');
+    const showAiAssistedBanner = Boolean(st.aiAssisted && !st.revealed && !isBlindUnfinished);
     const aiAssistedBannerHtml = `
-      <div id="ai-assisted-banner" class="ai-assisted-banner" ${showAiAssistedBanner ? '' : 'hidden'}>
-        <span><strong>AI-Assisted</strong> · Solo retry will be queued in 1d (study time still counts)</span>
+      <div id="ai-assisted-banner" class="ai-assisted-banner${activeRun.mode === 'exam' ? ' is-exam-failed is-ai-assisted' : ''}" ${showAiAssistedBanner ? '' : 'hidden'}${activeRun.mode === 'exam' ? ' style="border-color:color-mix(in srgb, var(--bad) 45%, var(--line));background:var(--bad-soft)"' : ''}>
+        <span><strong${activeRun.mode === 'exam' ? ' style="color:var(--bad)"' : ''}>AI-Assisted</strong> · ${activeRun.mode === 'exam' ? 'Flagged red for solo retry after this exam (study time still counts)' : 'Solo retry will be queued in 1d (study time still counts)'}</span>
         <button type="button" class="mini-tool-btn" id="btn-undo-ai-assisted" title="Undo if you copied only for notes">Undo</button>
       </div>
     `;
@@ -5607,6 +6451,8 @@ window.StudyRunner = (() => {
     const jumpPanel = document.getElementById('runner-jump-panel');
     const jumpGrid = document.getElementById('runner-jump-grid');
     if (jumpPanel) jumpPanel.hidden = activeRun.questionIds.length <= 1;
+    const jumpAttemptsMap = latestAttemptsMap(readStoredAttempts(), activeRun);
+    const jumpIsFreshSit = Boolean(activeRun.freshExamSit && !activeRun.retryFailedOnly);
     jumpGrid.innerHTML = activeRun.questionIds.length <= 1
       ? ''
       : activeRun.questionIds
@@ -5614,17 +6460,34 @@ window.StudyRunner = (() => {
           const it = activeRun.items[qid];
           const qi = activeRun.questionsById[qid];
           let stateCls = '';
+          let inlineStyle = '';
+          let aiBadgeHtml = '';
+          let pillTitle = `Question ${i + 1}`;
           if (isBlindUnfinished) {
             if (it && hasAnyAnswerEntered(qi, it)) stateCls = 'answered';
             if (it?.flagged) stateCls += ' flagged';
           } else {
             const r = window.StudyApp.getProgressRecord(qid) || {};
-            const rs = r.status || 'not_started';
-            if (rs === 'done') stateCls = 'done';
-            else if (rs === 'revisit') stateCls = 'revisit';
+            const out = classifyQuestionOutcome(qid, qi, it, r, jumpAttemptsMap.get(qid) || null, {
+              isFreshSit: jumpIsFreshSit,
+              courseMeta: activeRun.courseMeta,
+            });
+            if (out.isFailed) {
+              stateCls = out.isAiAssisted ? 'revisit is-exam-failed is-ai-assisted' : 'revisit is-exam-failed';
+              inlineStyle = ' style="background:var(--bad-soft);border-color:color-mix(in srgb, var(--bad) 52%, var(--line));color:var(--bad)"';
+              if (out.isAiAssisted) {
+                aiBadgeHtml = '<span class="jump-ai-badge" style="font-size:9px;font-weight:800;line-height:1;padding:1px 3px;border-radius:4px;background:color-mix(in srgb, var(--bad) 18%, transparent);color:var(--bad);letter-spacing:0.02em">AI</span>';
+                pillTitle = `Question ${i + 1} · Solved with AI (needs solo retry)`;
+              } else {
+                pillTitle = `Question ${i + 1} · Failed / Revisit`;
+              }
+            } else if (out.status === 'passed') {
+              stateCls = 'done';
+              pillTitle = `Question ${i + 1} · Passed solo`;
+            }
           }
           const cls = ['jump-btn', i === activeRun.index ? 'current' : '', stateCls].filter(Boolean).join(' ');
-          return `<button type="button" class="${cls}" data-jump-idx="${i}" aria-label="Question ${i + 1}"${i === activeRun.index ? ' aria-current="step"' : ''}><span>${i + 1}</span>${it?.flagged && isBlindUnfinished ? icon('flag', { size: 11, cls: 'jump-flag-ico' }) : ''}</button>`;
+          return `<button type="button" class="${cls}"${inlineStyle} data-jump-idx="${i}" title="${esc(pillTitle)}" aria-label="${esc(pillTitle)}"${i === activeRun.index ? ' aria-current="step"' : ''}><span>${i + 1}</span>${aiBadgeHtml}${it?.flagged && isBlindUnfinished ? icon('flag', { size: 11, cls: 'jump-flag-ico' }) : ''}</button>`;
         })
         .join('');
 
@@ -5642,8 +6505,11 @@ window.StudyRunner = (() => {
     const solutionSourcesForCopy = allSourcesWithSol.filter((source) => source.isPdf && (
       source.role === 'solution' || source.isSolution
     ) && !promptCopyKeySet.has(source.key));
+    const copyQuestion = (q.kind === 'mcq' && q.solutionMarkdown)
+      ? { ...q, solutionMarkdown: remapMcqSolutionMarkdown(q.solutionMarkdown, getMcqOptionOrder(q, st)) }
+      : q;
     window.StudyQuestionCopy.bind(card, {
-      question: q, state: st, course: activeRun.courseMeta.title, courseCode: activeRun.courseMeta.code || '',
+      question: copyQuestion, state: st, course: activeRun.courseMeta.title, courseCode: activeRun.courseMeta.code || '',
       courseMeta: activeRun.courseMeta, topic: questionTopic?.title,
       courseId: activeRun.courseMeta.courseId, blind: isBlindUnfinished,
       noteFile: q.obsidianLink?.file || activeRun.courseMeta.obsidian?.mainReference,
@@ -8201,7 +9067,11 @@ window.StudyRunner = (() => {
     if (activeRun.mode === 'exam' && (activeRun.paperSubmitted || m.reviewed > 0)) {
       activeRun.paperScoreSummary = recomputeExamRunGrade({ includeUnverifiedAsZero: Boolean(activeRun.paperSubmitted) });
     }
-    const isGradedExam = activeRun.mode === 'exam' && (Boolean(activeRun.paperSubmitted) || (m.reviewed > 0 && m.reviewed >= m.total));
+    const isGradedExam = activeRun.mode === 'exam' && (
+      Boolean(activeRun.paperSubmitted)
+      || (m.reviewed > 0 && m.reviewed >= m.total)
+      || (Boolean(activeRun.retryFailedOnly) && m.reviewed > 0)
+    );
     const shouldPromptFeedback = writingEntries.length > 0 || isGradedExam || m.activeSec >= CHECKIN_MIN_ACTIVE_SEC;
     if (!shouldPromptFeedback) {
       finalizeSession(false);
@@ -8211,8 +9081,38 @@ window.StudyRunner = (() => {
     const scoringNote = activeRun.bank.collections?.find((c) => c.id === activeRun.examCollectionId)?.scoringNote;
     const scr = workClock?.getScreenStats?.() || {};
     const hdr = document.getElementById('checkin-summary-header');
+    const examKey = activeRun.courseMeta?.courseId && activeRun.examCollectionId
+      ? `${activeRun.courseMeta.courseId}:${activeRun.examCollectionId}`
+      : '';
+    const prevExamRec = examKey ? window.StudyApp?.getExamResultsMap?.()?.[examKey] : null;
+    const prevCompletedCount = Number(prevExamRec?.completedAttempts || 0);
+    const prevAttemptsCount = Math.max(prevCompletedCount, Number(prevExamRec?.attemptsCount || 0));
+    const prevBestPct = prevExamRec && prevCompletedCount > 0 && Number.isFinite(Number(prevExamRec.bestPct))
+      ? Math.round(Number(prevExamRec.bestPct))
+      : null;
+    const prevBestGrade = prevBestPct != null ? fallbackGradeFromPct(prevBestPct) : null;
+
     let examGradeHtml = '';
-    if (activeRun.mode === 'exam' && ps && ps.totalPts > 0 && ps.gradedCount > 0) {
+    if (activeRun.mode === 'exam' && activeRun.retryFailedOnly) {
+      const merged = computeRetryMergedMastery(activeRun);
+      const mg = merged.mergedGrade || fallbackGradeFromPct(merged.fullMasteryPct);
+      const star = mg.letter === 'A' ? icon('star', { size: 15, fill: 'currentColor' }) : '';
+      const pbCopy = prevBestPct != null && prevBestGrade
+        ? ` · Personal best preserved: ${prevBestGrade.letter} (${prevBestPct}%)`
+        : '';
+      examGradeHtml = `
+        <div class="exam-result-grade-banner ${mg.cls}">
+          <div class="exam-result-medal ${mg.cls}"><span class="exam-medal-inner">${star}<span>${mg.letter}</span></span></div>
+          <div class="exam-result-grade-copy">
+            <div class="exam-result-grade-top">
+              <strong>Retry Progress · ${merged.retriedDone}/${merged.retriedTotal} Retried</strong>
+              <span class="exam-result-kind">Merged Mastery ${Math.round(merged.fullMasteryPct)}%</span>
+            </div>
+            <div class="exam-result-grade-sub">${merged.retriedPassed} cleared solo · ${merged.retriedStillFailed} still red · Full exam mastery ${merged.fullPassedCount}/${merged.fullTotal}${esc(pbCopy)}</div>
+          </div>
+        </div>
+      `;
+    } else if (activeRun.mode === 'exam' && ps && ps.totalPts > 0 && ps.gradedCount > 0) {
       const g = ps.grade || fallbackGradeFromPct(ps.pct);
       const star = g.letter === 'A' ? icon('star', { size: 15, fill: 'currentColor' }) : '';
       const modeTag = ps.gradingKind === 'auto' ? 'Auto-graded' : ps.gradingKind === 'rubric' ? 'Rubric-graded' : 'Auto + Rubric';
@@ -8237,14 +9137,6 @@ window.StudyRunner = (() => {
       const breakPart = ps.breaksCount > 0
         ? ` · ${ps.breaksCount} break${ps.breaksCount === 1 ? '' : 's'}${ps.breakSec >= 60 ? ` (${Math.round(ps.breakSec / 60)}m)` : ''}`
         : '';
-      const prevExamKey = activeRun.courseMeta?.courseId && activeRun.collectionId
-        ? `${activeRun.courseMeta.courseId}:${activeRun.collectionId}`
-        : '';
-      const prevExamRec = prevExamKey ? window.StudyApp?.getExamResultsMap?.()?.[prevExamKey] : null;
-      const prevBestPct = prevExamRec && Number(prevExamRec.completedAttempts || 0) > 0 && Number.isFinite(Number(prevExamRec.bestPct))
-        ? Math.round(Number(prevExamRec.bestPct))
-        : null;
-      const prevBestGrade = prevBestPct != null ? fallbackGradeFromPct(prevBestPct) : null;
       const rawPart = totalAidPen >= 0.05 ? ` (raw ${Math.round(ps.rawPct ?? ps.pct)}%, -${totalAidPen.toFixed(1)} aid adj)` : '';
       let targetMsg = g.letter === 'A'
         ? (isClean ? 'Clean Target A achieved! Locked onto your Exams board.' : 'Target A achieved (aided) — retake closed-book with 0 aids for a Clean A!')
@@ -8270,6 +9162,89 @@ window.StudyRunner = (() => {
         </div>
       `;
     }
+
+    let examBreakdownHtml = '';
+    let examFailedForRetry = [];
+    let fullIdsForRetake = [];
+    if (activeRun.mode === 'exam') {
+      fullIdsForRetake = Array.isArray(activeRun.fullExamQuestionIds) && activeRun.fullExamQuestionIds.length
+        ? [...activeRun.fullExamQuestionIds]
+        : [...activeRun.questionIds];
+      const summaryLookup = getExamFailureSummary(
+        activeRun.courseMeta?.courseId || '',
+        activeRun.examCollectionId || '',
+        { questionIds: fullIdsForRetake }
+      );
+      const aiSet = new Set(summaryLookup.aiAssistedIds);
+      const failedSet = new Set(summaryLookup.failedIds);
+      // Also capture any item explicitly failed or AI-assisted in the current run (e.g. randomized-mock without collection)
+      for (const qid of activeRun.questionIds) {
+        const st = activeRun.items[qid];
+        const q = activeRun.questionsById[qid];
+        const rec = window.StudyApp.getProgressRecord(qid) || null;
+        const out = classifyQuestionOutcome(qid, q, st, rec, null, {
+          isFreshSit: Boolean(activeRun.freshExamSit && !activeRun.retryFailedOnly),
+          courseMeta: activeRun.courseMeta,
+        });
+        if (out.isFailed) failedSet.add(qid);
+        if (out.isAiAssisted) aiSet.add(qid);
+      }
+      examFailedForRetry = fullIdsForRetake.filter((id) => failedSet.has(id));
+      const soloPassedCount = activeRun.retryFailedOnly
+        ? summaryLookup.passedCount
+        : activeRun.questionIds.reduce((cnt, qid) => {
+            const st = activeRun.items[qid];
+            const q = activeRun.questionsById[qid];
+            const rec = window.StudyApp.getProgressRecord(qid) || null;
+            const out = classifyQuestionOutcome(qid, q, st, rec, null, {
+              isFreshSit: Boolean(activeRun.freshExamSit),
+              courseMeta: activeRun.courseMeta,
+            });
+            return cnt + (out.status === 'passed' ? 1 : 0);
+          }, 0);
+      const aiInFailedCount = examFailedForRetry.filter((id) => aiSet.has(id)).length;
+      const attemptNumDisplay = Math.max(1, prevAttemptsCount + (activeRun.examResultRecorded || activeRun.retryFailedOnly ? 0 : 1));
+      const nextAttemptNum = attemptNumDisplay + 1;
+      const curPctRounded = !activeRun.retryFailedOnly && ps && Number.isFinite(Number(ps.pct)) ? Math.round(Number(ps.pct)) : null;
+      const displayPbPct = prevBestPct != null && curPctRounded != null
+        ? Math.max(prevBestPct, curPctRounded)
+        : (prevBestPct ?? curPctRounded);
+      const displayPbGrade = displayPbPct != null ? fallbackGradeFromPct(displayPbPct) : null;
+
+      const failedPillsHtml = examFailedForRetry.length
+        ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
+            ${examFailedForRetry.slice(0, 16).map((qid) => {
+              const qIdx = fullIdsForRetake.indexOf(qid);
+              const qObj = activeRun.questionsById[qid] || (activeRun.bank?.questions || []).find((x) => x && x.id === qid);
+              const isAi = aiSet.has(qid);
+              const shortLbl = qIdx >= 0 ? `Q${qIdx + 1}` : (qObj?.title || qid).slice(0, 18);
+              const fullTip = `${qObj?.title || qid}${isAi ? ' · Solved with AI (needs solo retry)' : ' · Failed / Revisit'}`;
+              return `<span class="is-exam-failed${isAi ? ' is-ai-assisted' : ''}" title="${esc(fullTip)}" style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:8px;font-size:12px;font-weight:700;background:var(--bad-soft);color:var(--bad);border:1px solid color-mix(in srgb, var(--bad) 42%, var(--line))"><span>${esc(shortLbl)}</span>${isAi ? '<span style="font-size:9.5px;font-weight:800;padding:1px 4px;border-radius:4px;background:color-mix(in srgb, var(--bad) 18%, transparent);color:var(--bad)">AI</span>' : ''}</span>`;
+            }).join('')}
+            ${examFailedForRetry.length > 16 ? `<span class="muted" style="font-size:12px;align-self:center">+${examFailedForRetry.length - 16} more</span>` : ''}
+          </div>`
+        : '';
+
+      examBreakdownHtml = `
+        <div class="exam-outcome-breakdown" style="margin:12px 0;padding:11px 13px;border-radius:11px;border:1px solid var(--line);background:var(--panel-alt)">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:12.5px;font-weight:700;background:var(--good-soft);color:var(--good);border:1px solid color-mix(in srgb, var(--good) 36%, var(--line))">${icon('check', { size: 12 })}<span>Passed solo: ${soloPassedCount}</span></span>
+              <span class="is-exam-failed${aiInFailedCount > 0 ? ' is-ai-assisted' : ''}" style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:12.5px;font-weight:700;background:${examFailedForRetry.length ? 'var(--bad-soft)' : 'var(--panel)'};color:${examFailedForRetry.length ? 'var(--bad)' : 'var(--muted)'};border:1px solid ${examFailedForRetry.length ? 'color-mix(in srgb, var(--bad) 42%, var(--line))' : 'var(--line)'}">${icon('x', { size: 12 })}<span>Failed / AI-Assisted: ${examFailedForRetry.length}${aiInFailedCount > 0 ? ` (${aiInFailedCount} AI)` : ''}</span></span>
+            </div>
+            <span class="muted" style="font-size:12px;font-weight:600">${icon('trophy', { size: 12 })} Attempt #${attemptNumDisplay}${displayPbGrade ? ` · PB ${displayPbGrade.letter} (${displayPbPct}%)` : ''}</span>
+          </div>
+          ${failedPillsHtml}
+          <div class="row-actions" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+            ${examFailedForRetry.length > 0
+              ? `<button type="button" class="primary-btn" id="btn-exam-retry-failed" style="background:var(--bad);border-color:var(--bad);color:#fff">${icon('refresh', { size: 13 })}<span>Retry Failed / AI-Assisted (${examFailedForRetry.length})</span></button>`
+              : ''}
+            <button type="button" class="ghost-btn" id="btn-exam-retake-full">${icon('refresh', { size: 13 })}<span>Retake Full Exam (#${nextAttemptNum})</span></button>
+          </div>
+        </div>
+      `;
+    }
+
     const estimate = hasWritingEstimate
       ? recomputeExamRunGrade({ includeUnverifiedAsZero: true, includeWritingEstimate: true })
       : null;
@@ -8295,10 +9270,11 @@ window.StudyRunner = (() => {
            </details>`
         : '';
     hdr.innerHTML = `
-      <span class="eyebrow">${esc(activeRun.courseMeta.shortTitle)} · ${activeRun.mode === 'exam' ? 'Exam Grade Report' : 'Run Summary'}</span>
+      <span class="eyebrow">${esc(activeRun.courseMeta.shortTitle)} · ${activeRun.mode === 'exam' ? (activeRun.retryFailedOnly ? 'Exam Retry Report' : 'Exam Grade Report') : 'Run Summary'}</span>
       <h2>${m.reviewed} / ${m.total} Verified · Run UPI ${m.liveUpi ?? '—'}</h2>
       ${scoringNote ? `<p class="muted">${esc(scoringNote)}</p>` : ''}
       ${examGradeHtml}
+      ${examBreakdownHtml}
       ${writingHtml}
       <div class="metrics-grid" style="margin:12px 0 4px">
         <div class="metric-tile"><small>Beat Adamlite</small><b>${m.beatCount} / ${m.reviewed || 0}</b></div>
@@ -8308,10 +9284,85 @@ window.StudyRunner = (() => {
       </div>
     `;
     mountExamWritingReview(hdr, activeRun, writingEntries);
+
+    if (activeRun.mode === 'exam') {
+      const snapshotRunCfg = {
+        courseMeta: activeRun.courseMeta,
+        bank: activeRun.bank,
+        fullExamQuestionIds: [...fullIdsForRetake],
+        examCollectionId: activeRun.examCollectionId || '',
+        examTitle: activeRun.examTitle || '',
+        examStyle: activeRun.examStyle || 'guided',
+        durationMinutes: activeRun.examBudgetSec ? Math.round(activeRun.examBudgetSec / 60) : 0,
+        returnTo: activeRun.returnTo || { view: 'exams', focusCourseId: activeRun.courseMeta?.courseId || '' },
+      };
+      const launchAfterFinalize = async (nextCfg, toastMsg = '') => {
+        const spacingInfo = !nextCfg.bypassSpacingNudge ? computeRecentAiSpacingInfo(nextCfg.onlyQuestionIds || nextCfg.questionIds) : null;
+        if (spacingInfo && spacingInfo.recentAiIds.length > 0) {
+          openSpacingNudgeDialog(nextCfg, spacingInfo, {
+            onPickAnother: async () => {
+              await finalizeSession(false, { skipNavigate: false, silentToast: true });
+            },
+            onRetryAnyway: async () => {
+              await finalizeSession(false, { skipNavigate: true, silentToast: true });
+              startRun({ ...nextCfg, bypassSpacingNudge: true });
+              if (toastMsg) toast(toastMsg);
+            },
+          });
+          return;
+        }
+        await finalizeSession(false, { skipNavigate: true, silentToast: true });
+        startRun({ ...nextCfg, bypassSpacingNudge: true });
+        if (toastMsg) toast(toastMsg);
+      };
+      hdr.querySelector('#btn-exam-retry-failed')?.addEventListener('click', () => {
+        if (!examFailedForRetry.length) return;
+        launchAfterFinalize(
+          {
+            courseMeta: snapshotRunCfg.courseMeta,
+            bank: snapshotRunCfg.bank,
+            questionIds: snapshotRunCfg.fullExamQuestionIds,
+            onlyQuestionIds: [...examFailedForRetry],
+            fullExamQuestionIds: snapshotRunCfg.fullExamQuestionIds,
+            mode: 'exam',
+            examStyle: 'guided',
+            examCollectionId: snapshotRunCfg.examCollectionId,
+            examTitle: snapshotRunCfg.examTitle,
+            freshExamSit: true,
+            retryFailedOnly: true,
+            profile: 'exam',
+            returnTo: snapshotRunCfg.returnTo,
+          },
+          `Retrying ${examFailedForRetry.length} failed / AI-assisted task${examFailedForRetry.length === 1 ? '' : 's'} — full exam grade preserved.`
+        );
+      });
+      hdr.querySelector('#btn-exam-retake-full')?.addEventListener('click', () => {
+        const nextNum = Math.max(2, prevAttemptsCount + (activeRun?.examResultRecorded || activeRun?.retryFailedOnly ? 1 : 2));
+        launchAfterFinalize(
+          {
+            courseMeta: snapshotRunCfg.courseMeta,
+            bank: snapshotRunCfg.bank,
+            questionIds: snapshotRunCfg.fullExamQuestionIds,
+            fullExamQuestionIds: snapshotRunCfg.fullExamQuestionIds,
+            mode: 'exam',
+            examStyle: snapshotRunCfg.examStyle,
+            examCollectionId: snapshotRunCfg.examCollectionId,
+            examTitle: snapshotRunCfg.examTitle,
+            durationMinutes: snapshotRunCfg.durationMinutes || undefined,
+            freshExamSit: true,
+            retryFailedOnly: false,
+            profile: 'exam',
+            returnTo: snapshotRunCfg.returnTo,
+          },
+          `Full Exam Attempt #${nextNum} started — previous personal best safely kept!`
+        );
+      });
+    }
+
     document.getElementById('checkin-modal').hidden = false;
   }
 
-  async function finalizeSession(includeCheckIn) {
+  async function finalizeSession(includeCheckIn, { skipNavigate = false, silentToast = false } = {}) {
     if (!activeRun) return;
     const m = computeRunSummary();
     let checkIn = null;
@@ -8332,12 +9383,16 @@ window.StudyRunner = (() => {
     }
 
     const wasExam = activeRun.mode === 'exam';
-    window.StudyWebTelemetry?.track?.('run_complete', wasExam ? 'exam' : 'practice');
+    window.StudyWebTelemetry?.track?.('run_complete', wasExam ? (activeRun.retryFailedOnly ? 'exam_retry_failed' : 'exam') : 'practice');
     if (wasExam) {
-      const finalGrade = recomputeExamRunGrade({ includeUnverifiedAsZero: Boolean(activeRun.paperSubmitted) });
-      const hasWritingEstimate = Object.values(activeRun.items).some((st) => st.examWritingGrade);
-      if (finalGrade && (hasWritingEstimate || activeRun.paperSubmitted || finalGrade.gradedCount >= Math.max(1, Math.ceil(finalGrade.totalCount * 0.5)))) {
-        persistExamRunGradeIfReady(true);
+      if (activeRun.retryFailedOnly) {
+        persistExamRunGradeIfReady(false);
+      } else {
+        const finalGrade = recomputeExamRunGrade({ includeUnverifiedAsZero: Boolean(activeRun.paperSubmitted) });
+        const hasWritingEstimate = Object.values(activeRun.items).some((st) => st.examWritingGrade);
+        if (finalGrade && (hasWritingEstimate || activeRun.paperSubmitted || finalGrade.gradedCount >= Math.max(1, Math.ceil(finalGrade.totalCount * 0.5)))) {
+          persistExamRunGradeIfReady(true);
+        }
       }
     }
     const highDlpfcSec = Object.entries(activeRun.items).reduce((sum, [qid, it]) => {
@@ -8385,9 +9440,13 @@ window.StudyRunner = (() => {
     const summaryToast = m.reviewed
       ? `Saved · ${m.reviewed}/${m.total} verified${m.avgAcc != null ? ` · ${Math.round(m.avgAcc * 100)}%` : ''} (${clockSec(m.activeSec)})`
       : 'Session saved.';
-    toast(sandbox ? 'Dev run ended.' : includeCheckIn ? 'Check-in & session logged.' : summaryToast);
+    if (!silentToast) {
+      toast(sandbox ? 'Dev run ended.' : includeCheckIn ? 'Check-in & session logged.' : summaryToast);
+    }
     await window.StudyApp.refreshBootstrap();
-    navigateBackFromRunner(returnTo, wasExam);
+    if (!skipNavigate) {
+      navigateBackFromRunner(returnTo, wasExam);
+    }
   }
 
   function syncRunnerExitButtonLabel() {
@@ -8755,18 +9814,38 @@ window.StudyRunner = (() => {
     document.getElementById('checkin-save-btn')?.addEventListener('click', () => finalizeSession(true));
     document.getElementById('checkin-skip-btn')?.addEventListener('click', () => finalizeSession(false));
 
-    // Keyboard shortcuts inside Runner
-    document.addEventListener('keydown', (e) => {
+    // Add concise 1-line fallback & Vimium exclusion tip in Settings -> Keyboard Shortcuts footer
+    const scFoot = document.querySelector('.settings-shortcuts-foot');
+    if (scFoot && !scFoot.querySelector('[data-vimium-tip]')) {
+      const tip = document.createElement('div');
+      tip.dataset.vimiumTip = '1';
+      tip.className = 'muted';
+      tip.style.cssText = 'margin-top:4px;font-size:11.5px;line-height:1.4';
+      tip.innerHTML = 'Tip: <kbd>→</kbd> / <kbd>←</kbd> always work as Check/Next &amp; Prev fallbacks. Using Vimium? Exclude <code>https://studyos.no/*</code>.';
+      scFoot.appendChild(tip);
+    }
+
+    // Keyboard shortcuts inside Runner — attached in capture phase on window so Study-OS shortcuts
+    // win cleanly over page-level extensions when active outside editable inputs.
+    window.addEventListener('keydown', (e) => {
       if (document.querySelector('dialog[open]')) return;
-      if (!activeRun || document.getElementById('view-runner').hidden || !document.getElementById('checkin-modal').hidden) return;
+      const runnerView = document.getElementById('view-runner');
+      const checkinModal = document.getElementById('checkin-modal');
+      const imgLightbox = document.getElementById('img-lightbox');
+      if (!activeRun || !runnerView || runnerView.hidden || (checkinModal && !checkinModal.hidden)) return;
       if (e.target?.closest?.('#ai-tutor-pane, #quick-fix-popover, #runner-tools-popover')) return;
-      if (!document.getElementById('img-lightbox')?.hidden) return;
+      if (imgLightbox && !imgLightbox.hidden) return;
       // Inside PDF viewer / toolbar, reserve arrow & zoom keys for PDF navigation,
       // but still allow letter shortcuts (like P to pause/unpause, O for Ref, N for Next)!
       if (e.target?.closest?.('.pdf-zoom-scroll, .pdf-reader-bar, .pdf-zoom-tools')) {
         const pdfReserved = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '+', '-', '=', '0', ' '];
         if (pdfReserved.includes(e.key)) return;
       }
+
+      const consumeShortcut = () => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      };
 
       // Cmd/Ctrl + Enter works even while typing inside the answer textarea:
       // 1st press -> Reveal Solution / Check Answer; 2nd press -> Got It Right & Next Question!
@@ -8780,7 +9859,7 @@ window.StudyRunner = (() => {
           document.getElementById('btn-next-q');
         if (primary && !primary.disabled) {
           primary.click();
-          e.preventDefault();
+          consumeShortcut();
         }
         return;
       }
@@ -8790,7 +9869,7 @@ window.StudyRunner = (() => {
         const peek = document.getElementById('btn-live-peek-capture') || document.getElementById('btn-snap-from-pad');
         if (peek && !peek.disabled) {
           peek.click();
-          e.preventDefault();
+          consumeShortcut();
         }
         return;
       }
@@ -8799,8 +9878,7 @@ window.StudyRunner = (() => {
         const mediaMenu = document.getElementById('draft-media-menu');
         if (mediaMenu?.open) {
           mediaMenu.open = false;
-          e.preventDefault();
-          e.stopPropagation();
+          consumeShortcut();
           return;
         }
       }
@@ -8813,6 +9891,8 @@ window.StudyRunner = (() => {
       const sc = getShortcutConfig();
       const curQ = currentQuestion();
       const curSt = curQ ? itemState(curQ.id) : null;
+      const isBlindUnfinished = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
+      const isSliderOrDivider = Boolean(e.target?.closest?.('[role="slider"], [role="separator"], .runner-divider'));
       const currentOptionCount = curQ?.kind === 'mcq' && Array.isArray(curQ.options) ? curQ.options.length : 0;
       const letterIdx = 'abcdef'.indexOf(key);
       const numIdx = /^[1-9]$/.test(key) ? Number(key) - 1 : -1;
@@ -8829,18 +9909,18 @@ window.StudyRunner = (() => {
         : null;
       if (mcqOpt) {
         mcqOpt.click();
-        e.preventDefault();
+        consumeShortcut();
       } else if (sc.gotIt && key === sc.gotIt) {
         const gotBtn = document.querySelector('.btn-got-it-next') || document.getElementById('btn-next-q');
         if (gotBtn && !gotBtn.disabled) {
           gotBtn.click();
-          e.preventDefault();
+          consumeShortcut();
         }
       } else if (sc.revisit && key === sc.revisit) {
         const missBtn = document.querySelector('.btn-missed-next');
         if (missBtn && !missBtn.disabled) {
           missBtn.click();
-          e.preventDefault();
+          consumeShortcut();
         }
       } else if (sc.next && key === sc.next) {
         const nextBtn =
@@ -8849,12 +9929,13 @@ window.StudyRunner = (() => {
           document.getElementById('btn-verify-and-next');
         if (nextBtn && !nextBtn.disabled) {
           nextBtn.click();
-          e.preventDefault();
+          consumeShortcut();
         } else if (activeRun.index + 1 < activeRun.questionIds.length) {
           enterQuestion(activeRun.index + 1);
-          e.preventDefault();
+          consumeShortcut();
         }
       } else if (key === 'enter') {
+        if (e.target?.closest?.('[data-mcq-idx], button, a, summary')) return;
         const btn =
           document.getElementById('btn-check-mcq') ||
           document.getElementById('btn-check-wf') ||
@@ -8863,62 +9944,79 @@ window.StudyRunner = (() => {
           document.querySelector('.btn-got-it-next');
         if (btn && !btn.disabled) {
           btn.click();
-          e.preventDefault();
+          consumeShortcut();
         }
       } else if (sc.hint && key === sc.hint) {
         const hintBtn = document.getElementById('btn-hint') || document.getElementById('btn-ai-hint');
         if (hintBtn && !hintBtn.disabled) {
           hintBtn.click();
-          e.preventDefault();
+          consumeShortcut();
         }
       } else if (sc.tutor && key === sc.tutor) {
         const isBlind = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
         if (!isBlind) {
-          e.preventDefault();
+          consumeShortcut();
           window.StudyAiTutor?.toggle?.();
         }
       } else if (sc.solution && key === sc.solution) {
         const solBtn = document.getElementById('btn-reveal-sol');
         if (solBtn && !solBtn.disabled) {
           solBtn.click();
-          e.preventDefault();
+          consumeShortcut();
         }
       } else if (sc.reference && key === sc.reference) {
         toggleRunnerReference();
-        e.preventDefault();
+        consumeShortcut();
       } else if (sc.explorer && key === sc.explorer) {
         const isBlind = activeRun.mode === 'exam' && activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
         if (!isBlind) {
-          e.preventDefault();
+          consumeShortcut();
           window.StudyApp?.toggleSiteExplorer?.();
         }
       } else if (sc.break && key === sc.break) {
         workClock?.triggerBreak?.(false);
-        e.preventDefault();
+        consumeShortcut();
       } else if (sc.pause && key === sc.pause) {
         toggleManualPause();
-        e.preventDefault();
+        consumeShortcut();
       } else if (sc.flag && key === sc.flag) {
         const flagBtn = document.getElementById('btn-flag-exam') || document.querySelector('[data-set-status="revisit"]');
         if (flagBtn && !flagBtn.disabled) {
           flagBtn.click();
-          e.preventDefault();
+          consumeShortcut();
         }
       } else if (sc.split && key === sc.split) {
         toggleSplitWorkspace();
-        e.preventDefault();
+        consumeShortcut();
       } else if (key === 'arrowright') {
-        if (activeRun.index + 1 < activeRun.questionIds.length) {
+        if (isSliderOrDivider) return;
+        const checkBtn = !isBlindUnfinished && !curSt?.revealed
+          ? (document.getElementById('btn-check-mcq') || document.getElementById('btn-check-wf'))
+          : null;
+        if (checkBtn && !checkBtn.disabled) {
+          checkBtn.click();
+          consumeShortcut();
+          return;
+        }
+        const nextBtn =
+          document.getElementById('btn-next-q') ||
+          document.querySelector('.btn-next-q-inline') ||
+          document.getElementById('btn-verify-and-next');
+        if (nextBtn && !nextBtn.disabled) {
+          nextBtn.click();
+          consumeShortcut();
+        } else if (activeRun.index + 1 < activeRun.questionIds.length) {
           enterQuestion(activeRun.index + 1);
-          e.preventDefault();
+          consumeShortcut();
         }
       } else if (key === 'arrowleft') {
+        if (isSliderOrDivider) return;
         if (activeRun.index > 0) {
           enterQuestion(activeRun.index - 1);
-          e.preventDefault();
+          consumeShortcut();
         }
       }
-    });
+    }, true);
 
     // Global clipboard image paste anywhere inside an active runner question (routes to open bug report popover if active!)
     window.addEventListener('paste', (ev) => {
@@ -9020,7 +10118,8 @@ window.StudyRunner = (() => {
   }
 
   function markCurrentQuestionAiAssisted(source = 'manual') {
-    if (!activeRun || activeRun.mode !== 'practice') return false;
+    if (!activeRun) return false;
+    if (activeRun.mode === 'exam' && activeRun.examStyle === 'blind' && !activeRun.paperSubmitted) return false;
     const view = document.getElementById('view-runner');
     if (!view || view.hidden) return false;
     const q = currentQuestion();
@@ -9171,6 +10270,9 @@ window.StudyRunner = (() => {
     getRun,
     getShareSpec: currentRunShareSpec,
     getRemainingExamSec,
+    getExamFailureSummary,
+    _remapMcqSolutionMarkdown: remapMcqSolutionMarkdown,
+    _computeRecentAiSpacingInfo: computeRecentAiSpacingInfo,
     restorePersistedRun,
     discardPausedRun,
     syncGlobalResumeUi,

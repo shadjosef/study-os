@@ -83,6 +83,11 @@ export async function grantArchivePass(db, profileId, inviteId, now) {
   `).bind(profileId, inviteId, now).run().catch(() => {});
 }
 
+export async function revokeArchivePass(db, profileId) {
+  if (!profileId) return;
+  await db.prepare('DELETE FROM archive_passes WHERE profile_id = ?').bind(profileId).run().catch(() => {});
+}
+
 export async function getActiveArchiveMemberKey(db, env, profileId, isAdmin, now) {
   const mk = await getAdminMemberKey(db, env);
   if (!mk) return '';
@@ -90,9 +95,13 @@ export async function getActiveArchiveMemberKey(db, env, profileId, isAdmin, now
   const settings = await getJoinSettings(db, env);
   if (!settings.archivePassEnabled) return '';
   const row = await db.prepare(`
-    SELECT i.id FROM archive_passes ap
-    JOIN invite_codes i ON i.id = ap.invite_id
-    WHERE ap.profile_id = ? AND i.revoked = 0 AND (i.expires_at = 0 OR i.expires_at > ?)
+    SELECT ap.profile_id FROM archive_passes ap
+    LEFT JOIN invite_codes i ON i.id = ap.invite_id
+    WHERE ap.profile_id = ?
+      AND (
+        ap.invite_id = 'admin_direct'
+        OR (i.id IS NOT NULL AND i.revoked = 0 AND (i.expires_at = 0 OR i.expires_at > ?))
+      )
     LIMIT 1
   `).bind(profileId, now).first().catch(() => null);
   return row ? mk : '';
@@ -153,21 +162,45 @@ export async function handleAdmin({ request, url, db, env, me, isAdmin, now, dat
       FROM invite_codes
       ORDER BY created_at DESC LIMIT 100
     `).all();
-    const { results: members } = await db.prepare(`
+    const { results: rawMembers } = await db.prepare(`
       SELECT p.id, p.nickname, p.avatar, p.bio, p.nickname_changed_at AS nicknameChangedAt,
         p.secondary_language AS secondaryLanguage, p.newsletter_opt_in AS newsletterOptIn,
+        p.school, p.major, p.canvas_origin AS canvasOrigin,
         p.study_minutes AS studyMinutes, p.break_minutes AS breakMinutes,
         p.break_count AS breakCount, p.completed, p.attempts, p.accuracy,
+        CASE
+          WHEN ap.profile_id IS NOT NULL AND (
+            ap.invite_id = 'admin_direct'
+            OR (ic.id IS NOT NULL AND ic.revoked = 0 AND (ic.expires_at = 0 OR ic.expires_at > ?))
+          ) THEN 1
+          ELSE 0
+        END AS hasArchivePass,
+        ap.invite_id AS archivePassInviteId,
+        ap.granted_at AS archivePassGrantedAt,
         pr.mode AS liveMode, pr.elapsed_seconds AS liveElapsedSec, pr.updated_at AS presenceUpdatedAt,
         sb.updated_at AS backupUpdatedAt, sb.record_count AS backupRecords,
         sb.session_count AS backupSessions, LENGTH(sb.payload) AS backupBytes,
         COALESCE(au.aiPrompts, 0) AS aiPrompts
       FROM profiles p
+      LEFT JOIN archive_passes ap ON ap.profile_id = p.id
+      LEFT JOIN invite_codes ic ON ic.id = ap.invite_id
       LEFT JOIN presence pr ON pr.profile = p.id
       LEFT JOIN study_backups sb ON sb.profile_id = p.id
       LEFT JOIN (
         SELECT profile_id, SUM(used_count) AS aiPrompts FROM ai_usage GROUP BY profile_id
       ) au ON au.profile_id = p.id
+      ORDER BY p.completed DESC, p.study_minutes DESC, p.nickname LIMIT 250
+    `).bind(now).all().catch(async () => db.prepare(`
+      SELECT p.id, p.nickname, p.avatar, p.bio, p.nickname_changed_at AS nicknameChangedAt,
+        p.secondary_language AS secondaryLanguage, p.newsletter_opt_in AS newsletterOptIn,
+        p.school, p.major, p.canvas_origin AS canvasOrigin,
+        p.study_minutes AS studyMinutes, p.break_minutes AS breakMinutes,
+        p.break_count AS breakCount, p.completed, p.attempts, p.accuracy,
+        CASE WHEN ap.profile_id IS NOT NULL THEN 1 ELSE 0 END AS hasArchivePass,
+        ap.invite_id AS archivePassInviteId,
+        ap.granted_at AS archivePassGrantedAt
+      FROM profiles p
+      LEFT JOIN archive_passes ap ON ap.profile_id = p.id
       ORDER BY p.completed DESC, p.study_minutes DESC, p.nickname LIMIT 250
     `).all().catch(async () => db.prepare(`
       SELECT id, nickname, avatar, bio, nickname_changed_at AS nicknameChangedAt,
@@ -176,8 +209,29 @@ export async function handleAdmin({ request, url, db, env, me, isAdmin, now, dat
         break_count AS breakCount, completed, attempts, accuracy
       FROM profiles
       ORDER BY completed DESC, study_minutes DESC, nickname LIMIT 250
-    `).all());
-    const newsletterCount = (members || []).filter((m) => Number(m.newsletterOptIn) === 1).length;
+    `).all()));
+    const members = (rawMembers || []).map((row) => {
+      const hasArchivePass = Number(row.hasArchivePass || 0) === 1;
+      const canvasOrigin = String(row.canvasOrigin || '').trim();
+      const studyMinutes = Number(row.studyMinutes || 0);
+      const attempts = Number(row.attempts || 0);
+      return {
+        ...row,
+        school: String(row.school || ''),
+        major: String(row.major || ''),
+        canvasOrigin,
+        canvas_origin: canvasOrigin,
+        studyMinutes,
+        study_minutes: studyMinutes,
+        attempts,
+        hasArchivePass,
+        has_archive_pass: hasArchivePass,
+        archivePassSource: hasArchivePass
+          ? (row.archivePassInviteId === 'admin_direct' ? 'admin_direct' : 'invite')
+          : '',
+      };
+    });
+    const newsletterCount = members.filter((m) => Number(m.newsletterOptIn) === 1).length;
     const telemetry = await getAdminTelemetrySummary(db, now);
     return reply({ settings, invites, members, newsletterCount, telemetry, now });
   }
@@ -277,11 +331,41 @@ export async function handleAdmin({ request, url, db, env, me, isAdmin, now, dat
     return reply({ error: 'Unknown invite action.' }, 400);
   }
 
+  if (path === '/admin/archive-pass' && request.method === 'POST') {
+    const profileId = typeof data.profile_id === 'string'
+      ? data.profile_id
+      : (typeof data.id === 'string' ? data.id : '');
+    if (!idPattern.test(profileId)) return reply({ error: 'Invalid profile ID.' }, 400);
+    const shouldGrant = typeof data.grant === 'boolean'
+      ? data.grant
+      : data.action !== 'revoke';
+    const exists = await db.prepare('SELECT id FROM profiles WHERE id = ?').bind(profileId).first();
+    if (!exists) return reply({ error: 'Member profile not found.' }, 404);
+    if (shouldGrant) {
+      await grantArchivePass(db, profileId, 'admin_direct', now);
+      return reply({ ok: true, profile_id: profileId, has_archive_pass: true });
+    }
+    await revokeArchivePass(db, profileId);
+    return reply({ ok: true, profile_id: profileId, has_archive_pass: false });
+  }
+
   if (path === '/admin/members' && request.method === 'POST') {
     const action = typeof data.action === 'string' ? data.action : '';
-    const memberId = typeof data.id === 'string' ? data.id : '';
+    const memberId = typeof data.id === 'string'
+      ? data.id
+      : (typeof data.profile_id === 'string' ? data.profile_id : '');
     if (!idPattern.test(memberId)) return reply({ error: 'Invalid member ID.' }, 400);
 
+    if (action === 'grant_archive_pass' || action === 'grant_pass') {
+      const exists = await db.prepare('SELECT id FROM profiles WHERE id = ?').bind(memberId).first();
+      if (!exists) return reply({ error: 'Member profile not found.' }, 404);
+      await grantArchivePass(db, memberId, 'admin_direct', now);
+      return reply({ ok: true, profile_id: memberId, has_archive_pass: true });
+    }
+    if (action === 'revoke_archive_pass' || action === 'revoke_pass') {
+      await revokeArchivePass(db, memberId);
+      return reply({ ok: true, profile_id: memberId, has_archive_pass: false });
+    }
     if (action === 'reset_cooldown') {
       await db.prepare('UPDATE profiles SET nickname_changed_at = 0 WHERE id = ?').bind(memberId).run();
       return reply({ ok: true });

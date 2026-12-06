@@ -296,6 +296,27 @@
   .btn-primary:hover:not(:disabled) {
     transform: translateY(-0.5px);
   }
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: var(--chip-bg);
+    color: var(--ink);
+    border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
+    box-shadow: inset 0 1px 0 var(--highlight), 0 2px 8px -6px rgba(15, 23, 42, 0.18);
+    margin-top: 8px;
+  }
+  .btn-secondary:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--accent) 58%, var(--line));
+    background: color-mix(in srgb, var(--accent) 10%, var(--card));
+    transform: translateY(-0.5px);
+  }
+  .btn-secondary .inline-ico {
+    width: 13px;
+    height: 13px;
+    color: var(--accent);
+  }
   a.btn {
     display: block;
     font-size: 13px;
@@ -413,6 +434,13 @@
     </label>
 
     <button type="button" class="btn btn-primary" id="sync-btn" hidden>Sync all open tabs</button>
+    <button type="button" class="btn btn-secondary" id="wiseflow-sync-btn">
+      <svg class="inline-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8 14s4.5-4.1 4.5-7.5a4.5 4.5 0 1 0-9 0C3.5 9.9 8 14 8 14Z"></path>
+        <circle cx="8" cy="6.5" r="1.5"></circle>
+      </svg>
+      <span id="wiseflow-sync-label">Pull WISEflow Exam Seats</span>
+    </button>
   </div>
 
   <div class="foot">

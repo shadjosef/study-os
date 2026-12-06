@@ -59,6 +59,10 @@ html[data-theme="dark"] {
 
 * { box-sizing: border-box; }
 
+html, body {
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
   min-height: 100dvh;
@@ -346,9 +350,17 @@ textarea {
 
 /* Container & Layout */
 .container {
-  max-width: 1220px;
+  width: 100%;
+  max-width: min(1220px, 100%);
+  min-width: 0;
   margin: 0 auto;
   padding: 22px 20px 96px;
+  overflow-x: clip;
+}
+
+.view-section {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .panel {
@@ -5906,17 +5918,30 @@ html:not([data-theme="dark"]) .badge.admin-badge {
       padding: 6px 12px 6px 14px;
       gap: 6px;
       flex-wrap: nowrap;
+      min-width: 0;
+      overflow: hidden;
     }
-    .brand { gap: 7px; flex-shrink: 0; }
-    .brand strong { font-size: 15px; }
-    .main-tabs { flex-wrap: nowrap; gap: 2px; min-width: 0; }
+    .brand { gap: 7px; flex-shrink: 0; min-width: 0; }
+    .brand strong { font-size: 14.5px; }
+    .main-tabs {
+      flex: 0 1 auto;
+      flex-wrap: nowrap;
+      gap: 2px;
+      min-width: 0;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+    }
     .tab-btn {
-      padding: 6px 8.5px;
+      padding: 5px 8.5px;
       font-size: 12.5px;
       white-space: nowrap;
       flex-shrink: 0;
     }
-    .topbar-stats { gap: 5px; flex-wrap: nowrap; flex-shrink: 0; }
+    .topbar-stats { gap: 5px; flex-wrap: nowrap; flex-shrink: 0; min-width: 0; }
     .topbar-stats .live-clock-pill {
       padding: 4px 8px;
       font-size: 11.5px;
@@ -5925,7 +5950,7 @@ html:not([data-theme="dark"]) .badge.admin-badge {
     .topbar-action-btn,
     #hdr-signin-btn {
       padding: 5px 10px;
-      font-size: 12.5px;
+      font-size: 12px;
       white-space: nowrap;
       flex-shrink: 0;
     }
@@ -24477,5 +24502,590 @@ html.has-resume-banner #resume-banner[hidden] {
 }
 #up-next-hero {
   min-height: 220px;
+}
+
+/* ==========================================================================
+   Fix #1 (cf73af68): Responsive Topbar Anti-Overlap & Zero Left Clipping
+   High-specificity rules after Liquid Glass base overrides so .primary-btn,
+   .ghost-btn, and .tab-btn never clobber compact desktop topbar sizing.
+   ========================================================================== */
+@media (min-width: 821px) {
+  #global-header {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  #global-header .topbar-inner {
+    width: 100%;
+    max-width: min(1200px, 100%);
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  #global-header .brand {
+    flex: 0 0 auto;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  #global-header .main-tabs {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+  @supports not (scrollbar-width: none) {
+    #global-header .main-tabs::-webkit-scrollbar {
+      display: none;
+    }
+  }
+  #global-header .main-tabs .tab-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  #global-header .topbar-stats {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    flex: 0 0 auto;
+    min-width: 0;
+    gap: 6px;
+  }
+  #global-header .topbar-stats .hdr-resume-btn,
+  #global-header .topbar-stats #hdr-resume-run-btn,
+  #global-header .topbar-stats #btn-resume-run {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 192px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @container topbar (max-width: 1320px) {
+    #global-header .topbar-inner {
+      padding: 6px 12px 6px 14px;
+      gap: 6px;
+    }
+    #global-header .brand { gap: 7px; }
+    #global-header .brand strong { font-size: 14.5px; }
+    #global-header .main-tabs { gap: 2px; padding: 2px; }
+    #global-header .main-tabs .tab-btn {
+      padding: 5px 8.5px;
+      font-size: 12.5px;
+    }
+    #global-header .topbar-stats { gap: 5px; }
+    #global-header .topbar-stats .topbar-action-btn,
+    #global-header .topbar-stats #hdr-signin-btn {
+      padding: 5px 10px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    #global-header .topbar-stats .hdr-resume-btn,
+    #global-header .topbar-stats #hdr-resume-run-btn,
+    #global-header .topbar-stats #btn-resume-run {
+      padding: 5px 10px;
+      font-size: 12px;
+      max-width: 162px;
+    }
+    #global-header .topbar-stats #hdr-lang-btn {
+      padding: 5px 7.5px;
+      font-size: 11px;
+    }
+    #global-header .settings-trigger-label,
+    #global-header .adamlite-hdr-label,
+    #global-header .chat-hdr-label,
+    #global-header #global-work-pill {
+      display: none !important;
+    }
+    #global-header .settings-trigger-btn,
+    #global-header .chat-hdr-btn,
+    #global-header .adamlite-hdr-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+  }
+
+  @container topbar (max-width: 1060px) {
+    #global-header .topbar-inner {
+      padding: 5px 10px;
+      gap: 5px;
+    }
+    #global-header .brand > span { display: none; }
+    #global-header .main-tabs .tab-btn {
+      padding: 5px 7px;
+      font-size: 12px;
+    }
+    #global-header .topbar-stats .topbar-action-btn,
+    #global-header .topbar-stats #hdr-signin-btn {
+      padding: 5px 8px;
+      font-size: 11.5px;
+    }
+    #global-header .topbar-stats .hdr-resume-btn,
+    #global-header .topbar-stats #hdr-resume-run-btn,
+    #global-header .topbar-stats #btn-resume-run {
+      max-width: 138px;
+    }
+  }
+
+  @container topbar (max-width: 840px) {
+    #global-header .main-tabs {
+      flex: 1 1 auto;
+    }
+    #global-header #global-work-action-btn {
+      display: none;
+    }
+  }
+}
+
+@media (min-width: 821px) and (max-width: 1320px) {
+  #global-header .topbar-inner {
+    padding: 6px 12px 6px 14px;
+    gap: 6px;
+  }
+  #global-header .brand { gap: 7px; }
+  #global-header .brand strong { font-size: 14.5px; }
+  #global-header .main-tabs { gap: 2px; padding: 2px; }
+  #global-header .main-tabs .tab-btn {
+    padding: 5px 8.5px;
+    font-size: 12.5px;
+  }
+  #global-header .topbar-stats { gap: 5px; }
+  #global-header .topbar-stats .topbar-action-btn,
+  #global-header .topbar-stats #hdr-signin-btn {
+    padding: 5px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  #global-header .topbar-stats .hdr-resume-btn,
+  #global-header .topbar-stats #hdr-resume-run-btn,
+  #global-header .topbar-stats #btn-resume-run {
+    padding: 5px 10px;
+    font-size: 12px;
+    max-width: 162px;
+  }
+  #global-header .topbar-stats #hdr-lang-btn {
+    padding: 5px 7.5px;
+    font-size: 11px;
+  }
+  #global-header .settings-trigger-label,
+  #global-header .adamlite-hdr-label,
+  #global-header .chat-hdr-label,
+  #global-header #global-work-pill {
+    display: none !important;
+  }
+  #global-header .settings-trigger-btn,
+  #global-header .chat-hdr-btn,
+  #global-header .adamlite-hdr-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+}
+
+@media (min-width: 821px) and (max-width: 1080px) {
+  #global-header .brand > span { display: none; }
+  #global-header .main-tabs .tab-btn {
+    padding: 5px 7px;
+    font-size: 12px;
+  }
+  #global-header .topbar-stats .topbar-action-btn,
+  #global-header .topbar-stats #hdr-signin-btn {
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+  #global-header .topbar-stats .hdr-resume-btn,
+  #global-header .topbar-stats #hdr-resume-run-btn,
+  #global-header .topbar-stats #btn-resume-run {
+    max-width: 138px;
+  }
+}
+
+/* ==========================================================================
+   Fix #2 (b9e8e5fe): Exam Cards Failed/AI Pills, Retry/Retake & WISEflow Sync
+   ========================================================================== */
+.exam-fail-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.exam-fail-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--bad);
+  background: var(--bad-soft);
+  border: 1px solid color-mix(in srgb, var(--bad) 36%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+.exam-card-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.exam-retry-failed-btn,
+.exam-retake-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+
+.exam-retry-failed-btn {
+  background: var(--bad-soft);
+  color: var(--bad);
+  border: 1px solid color-mix(in srgb, var(--bad) 42%, transparent);
+}
+
+.exam-retry-failed-btn:hover {
+  background: var(--bad);
+  color: #ffffff;
+  border-color: var(--bad);
+}
+
+html[data-theme="dark"] .exam-retry-failed-btn:hover {
+  color: #16090c;
+}
+
+.exam-retake-btn {
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.exam-retake-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.exam-retry-failed-btn:active,
+.exam-retake-btn:active {
+  transform: scale(0.97);
+}
+
+.el-btn-sync-wiseflow {
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
+}
+
+.el-btn-sync-wiseflow:hover:not(:disabled) {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+
+html[data-theme="dark"] .el-btn-sync-wiseflow:hover:not(:disabled) {
+  color: #091512;
+}
+
+.el-btn-sync-wiseflow:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+
+@keyframes studyosSpin {
+  to { transform: rotate(360deg); }
+}
+
+.ui-ico.is-spin {
+  animation: studyosSpin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-ico.is-spin {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+   Fix #3 (1834a0cd): Admin Access Visibility & Blurred Access Lock Gate CTA
+   ========================================================================== */
+.admin-member-filters {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.admin-member-sub {
+  font-size: 11.5px;
+  margin-top: 2px;
+  padding-left: 34px;
+}
+
+.admin-access-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.admin-access-badge,
+.admin-sync-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.admin-member-actions {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.admin-grant-pass-btn,
+.admin-revoke-pass-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.access-lock-gate {
+  display: grid;
+  position: relative;
+  margin: 12px 0 16px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--warn) 36%, var(--line));
+  background: var(--panel);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+.access-lock-gate > .access-lock-preview,
+.access-lock-gate > .access-lock-overlay {
+  grid-area: 1 / 1;
+}
+
+.access-lock-preview {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  filter: blur(4px);
+  opacity: 0.58;
+  pointer-events: none;
+  user-select: none;
+  background:
+    radial-gradient(circle at 86% 20%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%),
+    var(--panel-alt);
+}
+
+.access-lock-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.access-lock-preview-page {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.access-lock-preview-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.access-lock-line {
+  height: 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+.access-lock-line.is-title { width: 42%; height: 13px; }
+.access-lock-line.is-wide { width: 88%; }
+.access-lock-line.is-med { width: 66%; }
+
+.access-lock-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.access-lock-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.access-lock-overlay {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  background: color-mix(in srgb, var(--panel) 76%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+html[data-theme="dark"] .access-lock-overlay {
+  background: color-mix(in srgb, var(--panel) 72%, transparent);
+}
+
+.access-lock-gate.is-compact .access-lock-preview {
+  padding: 12px 16px;
+}
+
+.access-lock-gate.is-compact .access-lock-preview-grid {
+  display: none;
+}
+
+.access-lock-gate.is-compact .access-lock-overlay {
+  padding: 13px 16px;
+}
+
+.access-lock-icon-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--warn-soft);
+  color: var(--warn);
+  border: 1px solid color-mix(in srgb, var(--warn) 38%, transparent);
+}
+
+.access-lock-copy {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.access-lock-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.access-lock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.access-lock-pill.is-missing-canvas {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+}
+
+.access-lock-pill.is-missing-archive {
+  background: var(--bad-soft);
+  color: var(--bad);
+  border: 1px solid color-mix(in srgb, var(--bad) 38%, transparent);
+}
+
+.access-lock-title {
+  font-size: 14.5px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.access-lock-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.access-lock-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.access-lock-cta,
+.access-lock-secondary {
+  padding: 7px 14px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.access-lock-dismiss {
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .access-lock-overlay {
+    align-items: flex-start;
+    padding: 14px;
+  }
+  .access-lock-actions {
+    width: 100%;
+  }
+  .access-lock-cta {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
 }
 

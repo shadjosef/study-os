@@ -10,9 +10,15 @@ const OPTIONAL_PORTAL_PATTERNS = [
   'https://fsweb.no/*',
   'https://studentweb.uio.no/*',
   'https://europe.wiseflow.net/*',
+  'https://*.wiseflow.net/*',
   'https://*.inspera.no/*',
   'https://inspera.oslomet.no/*',
 ];
+const WISEFLOW_URL_PATTERNS = [
+  'https://europe.wiseflow.net/*',
+  'https://*.wiseflow.net/*',
+];
+const WISEFLOW_LOGIN_URL = 'https://europe.wiseflow.net/';
 const TIMETABLE_ORIGINS = new Set([
   'https://cloud.timeedit.net',
   'https://tp.educloud.no',
@@ -26,10 +32,20 @@ function isStudentwebOrigin(originStr) {
   } catch { return false; }
 }
 
+function isWiseflowOrigin(originStr) {
+  if (typeof originStr !== 'string' || !originStr) return false;
+  try {
+    const u = new URL(originStr);
+    const h = u.hostname.toLowerCase();
+    return u.protocol === 'https:' && (h === 'europe.wiseflow.net' || /^[a-z0-9-]+\.wiseflow\.net$/i.test(h));
+  } catch { return false; }
+}
+
 function isExamPortalOrigin(originStr) {
   try {
+    if (isWiseflowOrigin(originStr)) return true;
     const h = new URL(originStr).hostname.toLowerCase();
-    return h === 'europe.wiseflow.net' || h === 'inspera.oslomet.no' || /^[a-z0-9-]+\.inspera\.no$/i.test(h);
+    return h === 'inspera.oslomet.no' || /^[a-z0-9-]+\.inspera\.no$/i.test(h);
   } catch { return false; }
 }
 
@@ -186,6 +202,7 @@ const TARGET_URL_PATTERNS = [
   'https://fsweb.no/*',
   'https://studentweb.uio.no/*',
   'https://europe.wiseflow.net/*',
+  'https://*.wiseflow.net/*',
   'https://*.inspera.no/*',
   'https://inspera.oslomet.no/*',
   'https://*.instructure.com/*',
@@ -1587,7 +1604,7 @@ function collectStudentweb() {
 // and authenticated review links to the student's own completed exam archive (zero PDF downloads).
 function collectExamPortal() {
   const host = location.hostname.toLowerCase();
-  const isWiseflow = host === 'europe.wiseflow.net';
+  const isWiseflow = host === 'europe.wiseflow.net' || /^[a-z0-9-]+\.wiseflow\.net$/i.test(host);
   const isInspera = host === 'inspera.oslomet.no' || /^[a-z0-9-]+\.inspera\.no$/i.test(host);
   if (!isWiseflow && !isInspera) {
     return { error: 'Open your signed-in WISEflow (europe.wiseflow.net) or Inspera (*.inspera.no) tab first.' };
@@ -1754,6 +1771,750 @@ function collectExamPortal() {
   };
 }
 
+// Self-contained read-only WISEflow extractor injected into the user's already signed-in
+// https://*.wiseflow.net/* tab (zero credentials/passwords touched; same-origin read-only only).
+// Extracts upcoming/enrolled exams from /participant/ overview + /participant/display.php?id=<id>
+// embedded flow JSON ("rooms", "title", "subtitle", "startDate", "endDate", "FlowLockBrowser", "gradeType"),
+// with structured same-origin JSON + DOM card fallback for any WISEflow layout.
+async function collectWiseflowLogistics() {
+  const host = location.hostname.toLowerCase();
+  if (location.protocol !== 'https:' || (host !== 'europe.wiseflow.net' && !/^[a-z0-9-]+\.wiseflow\.net$/i.test(host))) {
+    return { ok: false, error: 'Open your signed-in WISEflow (europe.wiseflow.net) tab first.', loginUrl: 'https://europe.wiseflow.net/' };
+  }
+
+  const capturedAt = new Date().toISOString();
+  const origin = location.origin;
+  const norm = (s) => String(s || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  const bodyText = norm(document.body?.innerText || '');
+
+  // Detect signed-out / institution-picker / Feide SSO pages without touching any inputs or credentials
+  const hasFlowLinksOnDom = Boolean(document.querySelector('a[href*="display.php?id="], a[href*="/participant/flow/"]'));
+  const isDisplayPage = /\/display\.php$/i.test(location.pathname) && /[?&]id=\d+/i.test(location.search);
+  if (
+    !hasFlowLinksOnDom &&
+    !isDisplayPage &&
+    (
+      /\/(?:login|sso|feide|saml|auth)\b/i.test(location.pathname) ||
+      (/(?:choose\s+(?:your\s+)?institution|select\s+(?:your\s+)?institution|velg\s+institusjon|log\s+in\s+with\s+feide|logg\s+inn\s+med\s+feide|sign\s+in\s+to\s+wiseflow)/i.test(bodyText) &&
+        !/(?:enrolled\s+on\s+flow|active\s+flows|upcoming\s+flows|aktuelle\s+flows|kommende\s+prøver)/i.test(bodyText))
+    )
+  ) {
+    return {
+      ok: false,
+      needsLogin: true,
+      loginUrl: `${origin}/`,
+      error: 'Sign in to WISEflow via Feide in your open tab, then click Pull again.',
+    };
+  }
+
+  const BI_ASSESSMENT_PREFIXES = new Set([
+    'EXC', 'EBA', 'BØK', 'BOK', 'GRA', 'MET', 'SBM', 'BIE', 'ELE', 'MRK', 'LED', 'FIN',
+    'JUR', 'ORG', 'INT', 'QTM', 'REG', 'REV', 'SKT', 'VØA', 'EIE', 'ADM', 'BUS', 'DIG',
+    'ENT', 'HRM', 'LOG', 'MAC', 'MIC', 'OPS', 'PRM', 'PUB', 'REA', 'SHI', 'STA', 'STR', 'SUS',
+  ]);
+  const SKIP_CODE_PREFIXES = new Set([
+    'FLOW', 'ROOM', 'HALL', 'DESK', 'SEAT', 'SETE', 'BORD', 'PULT', 'PLASS', 'CAND', 'KAND',
+    'AUD', 'SAL', 'ROM', 'ID', 'FS', 'NO', 'KL', 'ST', 'SP', 'ECTS', 'PDF', 'HTTP', 'HTTPS',
+    'HTML', 'PHP', 'UTF', 'JSON', 'DATE', 'TIME', 'START', 'END', 'CODE',
+  ]);
+
+  function extractCodeAndCleanTitle(rawTitle, rawFallback = '', buildingHint = '') {
+    const codeRe = /(?:^|[^A-Za-z0-9ÆØÅæøå])([A-Za-zÆØÅæøå]{2,6})(\s*[-_]\s*|\s?)(\d{3,5}[A-Za-z]?)(?![A-Za-z0-9ÆØÅæøå])/g;
+    const isBiBuilding = /handelshøyskolen\s+bi|\bbi\s+(?:i\s+oslo|norwegian|oslo|bergen|stavanger|trondheim)\b/i.test(buildingHint || '');
+    let courseCode = '';
+    let assessmentCode = '';
+    let matchedRaw = '';
+
+    for (const src of [rawTitle, rawFallback]) {
+      const str = norm(src);
+      if (!str) continue;
+      codeRe.lastIndex = 0;
+      let m;
+      while ((m = codeRe.exec(str)) !== null) {
+        const pfx = m[1].toUpperCase();
+        const sep = m[2] || '';
+        const digits = m[3].toUpperCase();
+        if (SKIP_CODE_PREFIXES.has(pfx)) continue;
+        // Skip room codes like W1-B6Y-160 if prefix contains digits or is 2-char building prefix followed by hyphenated hall
+        if (pfx.length === 3 && /^\d{5}$/.test(digits) && (BI_ASSESSMENT_PREFIXES.has(pfx) || isBiBuilding)) {
+          assessmentCode = `${pfx} ${digits}`;
+          courseCode = `${pfx} ${digits.slice(0, 4)}`;
+        } else if (sep.includes('-')) {
+          courseCode = `${pfx}-${digits}`;
+        } else if (pfx.length === 3 && /^\d{4}$/.test(digits)) {
+          courseCode = `${pfx} ${digits}`;
+        } else {
+          courseCode = `${pfx}${digits}`;
+        }
+        matchedRaw = m[0].replace(/^[^A-Za-z0-9ÆØÅæøå]+/, '');
+        break;
+      }
+      if (courseCode) break;
+    }
+
+    let title = norm(rawTitle);
+    if (title && matchedRaw) {
+      const escaped = matchedRaw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const stripped = norm(title.replace(new RegExp(`^${escaped}\\s*[:\\-–—]?\\s*`, 'i'), ''));
+      if (stripped.length >= 2) title = stripped;
+    }
+    return { courseCode, assessmentCode, title: title.slice(0, 120) };
+  }
+
+  function formatOsloFromUnix(rawTs) {
+    const n = Number(rawTs);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    const ms = n < 1e11 ? n * 1000 : n;
+    if (ms < Date.UTC(2015, 0, 1) || ms > Date.UTC(2040, 0, 1)) return null;
+    const d = new Date(ms);
+    try {
+      const examDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Oslo' }).format(d);
+      const time = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Oslo',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(d);
+      return { examDate, time, ms };
+    } catch {
+      const pad = (x) => String(x).padStart(2, '0');
+      return {
+        examDate: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+        time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+        ms,
+      };
+    }
+  }
+
+  function parseHumanDateTime(str) {
+    const s = norm(str);
+    if (!s) return null;
+    const pad = (x) => String(x).padStart(2, '0');
+    // ISO YYYY-MM-DD (optional HH:MM)
+    let m = s.match(/\b(20\d{2})-(\d{1,2})-(\d{1,2})(?:[T\s]+(\d{1,2})[:.](\d{2}))?\b/);
+    if (m) {
+      const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+      const hh = m[4] !== undefined ? pad(Number(m[4])) : '';
+      const mm = m[5] !== undefined ? pad(Number(m[5])) : '';
+      const examDate = `${y}-${pad(mo)}-${pad(d)}`;
+      const ms = Date.parse(`${examDate}T${hh || '09'}:${mm || '00'}:00Z`);
+      return { examDate, time: hh ? `${hh}:${mm}` : '', ms: Number.isFinite(ms) ? ms : 0 };
+    }
+    // European D/M/YYYY or DD.MM.YYYY (optional HH:MM) — matches WISEflow "8/12/2026 09:00" & "14/12/2026 14:00"
+    m = s.match(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})(?:[\s,]+(?:kl\.?\s*)?(\d{1,2})[:.](\d{2}))?\b/i);
+    if (m) {
+      let d = Number(m[1]), mo = Number(m[2]);
+      const y = Number(m[3]);
+      if (mo > 12 && d <= 12) { const tmp = d; d = mo; mo = tmp; }
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+        const hh = m[4] !== undefined ? pad(Number(m[4])) : '';
+        const mm = m[5] !== undefined ? pad(Number(m[5])) : '';
+        const examDate = `${y}-${pad(mo)}-${pad(d)}`;
+        const ms = Date.parse(`${examDate}T${hh || '09'}:${mm || '00'}:00Z`);
+        return { examDate, time: hh ? `${hh}:${mm}` : '', ms: Number.isFinite(ms) ? ms : 0 };
+      }
+    }
+    // Named month e.g. "8 Dec 2026 09:00" / "14. desember 2026 14:00"
+    const months = {
+      jan: 1, feb: 2, mar: 3, apr: 4, mai: 5, may: 5, jun: 6,
+      jul: 7, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12,
+    };
+    m = s.match(/\b(\d{1,2})\.?\s+(jan|feb|mar|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|des|dec)[a-z]*\s+(20\d{2})(?:[\s,]+(?:kl\.?\s*)?(\d{1,2})[:.](\d{2}))?\b/i);
+    if (m) {
+      const d = Number(m[1]), mo = months[m[2].toLowerCase().slice(0, 3)], y = Number(m[3]);
+      if (mo && d >= 1 && d <= 31) {
+        const hh = m[4] !== undefined ? pad(Number(m[4])) : '';
+        const mm = m[5] !== undefined ? pad(Number(m[5])) : '';
+        const examDate = `${y}-${pad(mo)}-${pad(d)}`;
+        const ms = Date.parse(`${examDate}T${hh || '09'}:${mm || '00'}:00Z`);
+        return { examDate, time: hh ? `${hh}:${mm}` : '', ms: Number.isFinite(ms) ? ms : 0 };
+      }
+    }
+    return null;
+  }
+
+  function decodeJsonStringLiteral(raw) {
+    if (typeof raw !== 'string') return '';
+    try {
+      return JSON.parse(`"${raw}"`);
+    } catch {
+      return raw.replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+    }
+  }
+
+  function extractBalancedSegment(str, startIdx, openCh, closeCh, maxLen = 45000) {
+    if (startIdx < 0 || startIdx >= str.length || str[startIdx] !== openCh) return '';
+    let depth = 0;
+    let inStr = false;
+    let escaped = false;
+    const end = Math.min(str.length, startIdx + maxLen);
+    for (let i = startIdx; i < end; i += 1) {
+      const ch = str[i];
+      if (inStr) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === '\\') {
+          escaped = true;
+        } else if (ch === '"') {
+          inStr = false;
+        }
+        continue;
+      }
+      if (ch === '"') {
+        inStr = true;
+      } else if (ch === openCh) {
+        depth += 1;
+      } else if (ch === closeCh) {
+        depth -= 1;
+        if (depth === 0) return str.slice(startIdx, i + 1);
+      }
+    }
+    return '';
+  }
+
+  function findEnclosingJsonObject(src, anchorIdx) {
+    if (anchorIdx < 0) return null;
+    const scanStart = Math.max(0, anchorIdx - 60000);
+    const candidates = [];
+    for (let i = anchorIdx - 1; i >= scanStart; i -= 1) {
+      if (src[i] !== '{') continue;
+      const prev = i > 0 ? src[i - 1] : '';
+      if (!prev || /[\s=([:,>]/.test(prev)) {
+        candidates.push(i);
+        if (candidates.length >= 40) break;
+      }
+    }
+    let fallbackObj = null;
+    for (const start of candidates) {
+      const seg = extractBalancedSegment(src, start, '{', '}', 180000);
+      if (!seg || start + seg.length <= anchorIdx) continue;
+      try {
+        const obj = JSON.parse(seg);
+        if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+          if ((obj.title || obj.startDate || obj.endDate) && (obj.rooms || obj.FlowLockBrowser !== undefined || obj.subtitle !== undefined)) {
+            return obj;
+          }
+          if (!fallbackObj && (obj.title || obj.rooms || obj.startDate || obj.endDate)) {
+            fallbackObj = obj;
+          }
+        }
+      } catch {}
+    }
+    return fallbackObj;
+  }
+
+  const SEAT_RE = /(?:seat(?:\s*(?:no\.?|number|#|nr\.?))?|desk(?:\s*(?:no\.?|#))?|table(?:\s*(?:no\.?|#))?|placement|plass(?:nr\.?|nummer)?|bord(?:nr\.?)?|pult(?:nr\.?)?|sete)\s*(?:[:#][ \t]*|[ \t]*\n[ \t]*|[ \t]+#?)([A-Za-z0-9ÆØÅæøå._-]{1,24}(?:[ \t]+[A-Za-z0-9ÆØÅæøå._-]{1,10})?)/i;
+  const CAND_RE = /(?:candidate(?:\s*(?:no\.?|number|id|#))?|exam(?:\s*number)?|kandidat(?:nr\.?|nummer)?)\s*(?:[:#][ \t]*|[ \t]*\n[ \t]*|[ \t]+#?)([A-Za-z0-9-]{2,24})/i;
+  const AIDS_RE = /(?:allowed\s+aids|permitted\s+aids|tillatte\s+hjelpemidler|hjelpemidler)\s*(?::[ \t]*|[ \t]*\n[ \t]*)([^\n|;]{2,110})/i;
+  const ROOM_CODE_FALLBACK_RE = /\b((?:W\d-[A-Z0-9]{2,5}-\d{2,4}(?:\s+[A-Z])?|[A-Z]\d-\d{3}(?:\s*[A-Z])?|Aud(?:itorium)?\.?\s*[A-Z0-9-]+|Sal\s+[A-Z0-9-]+|Hall\s+[A-Z0-9-]+|Rom\s+[A-Z0-9-]+|Room\s+[A-Z0-9-]+|C[1-9]\b|B[1-9]-\d{2,3}|A[1-9]-\d{2,3}))/i;
+  const BUILDING_FALLBACK_RE = /\b((?:Handelshøyskolen\s+BI[^\n|;]{0,55}|Campus\s+Nydalen|Silurveien(?:\s+\d+)?|Nydalen|Sluppen(?:vegen)?|Gløshaugen|Dragvoll|Blindern|Pilestredet|Kronstad|Gimlemoen|Ullandhaug)[^\n|;]{0,40})/i;
+
+  function cleanSeatValue(raw) {
+    const val = norm(raw).split(/\s*(?:\||;|·|,|\b(?:candidate|kandidat|room|building|location|start|end|status|aids)\b)/i)[0].trim().slice(0, 40);
+    if (!val || /^(?:no|number|nr|id|none|null|n\/a|tba|unknown|not\s+assigned)$/i.test(val)) return '';
+    return val;
+  }
+
+  function buildLogisticsRecord(fields) {
+    const room = norm(fields.room || '').slice(0, 64);
+    const building = norm(fields.building || '').slice(0, 90);
+    const location = norm(fields.location || [room, building].filter(Boolean).join(' · ')).slice(0, 120);
+    const seat = cleanSeatValue(fields.seat || '');
+    const candidateNo = norm(fields.candidateNo || '').slice(0, 28);
+    const aids = norm(fields.aids || '').slice(0, 120);
+    const examDate = norm(fields.examDate || '').slice(0, 20);
+    const startTime = norm(fields.startTime || '').slice(0, 10);
+    const endTime = norm(fields.endTime || '').slice(0, 10);
+    const timeText = norm(fields.timeText || (startTime && endTime ? `${startTime}–${endTime}` : startTime)).slice(0, 40);
+    const dateText = norm(fields.dateText || examDate).slice(0, 60);
+    const { courseCode, assessmentCode, title } = extractCodeAndCleanTitle(
+      fields.rawTitle || fields.title || '',
+      fields.subtitle || '',
+      building || location
+    );
+    const finalTitle = title || courseCode;
+    if (!courseCode && !finalTitle) return null;
+    if (!location && !seat && !candidateNo && !dateText && !timeText) return null;
+
+    const lockdownBrowser = Boolean(fields.lockdownBrowser);
+    let flowType = norm(fields.flowType || '').slice(0, 24);
+    if (!flowType) {
+      const ftM = `${fields.rawTitle || ''} ${fields.subtitle || ''}`.match(/\b(FLOWlock|FLOWmulti|FLOWassign|FLOWoral|FLOWflo)\b/i);
+      if (ftM) flowType = 'FLOW' + ftM[1].slice(4).toLowerCase();
+      else if (lockdownBrowser) flowType = 'FLOWlock';
+    }
+    const wiseflowUrl = String(fields.wiseflowUrl || location.href || '').slice(0, 420);
+    const flowId = norm(String(fields.flowId || '')).slice(0, 40);
+
+    return {
+      courseCode,
+      ...(assessmentCode ? { assessmentCode } : {}),
+      title: finalTitle.slice(0, 120),
+      platform: 'WISEflow',
+      flowType,
+      examDate,
+      dateText,
+      startTime,
+      endTime,
+      timeText,
+      room,
+      building,
+      location,
+      seat,
+      candidateNo,
+      aids,
+      ...(fields.gradeType ? { gradeType: norm(fields.gradeType).slice(0, 64) } : {}),
+      lockdownBrowser,
+      flowId,
+      wiseflowUrl,
+      url: wiseflowUrl,
+      source: 'wiseflow-extension',
+      verifiedAt: capturedAt,
+      syncedAt: capturedAt,
+      _startMs: Number(fields.startMs || 0),
+      _endMs: Number(fields.endMs || 0),
+      _ended: Boolean(fields.isEnded),
+    };
+  }
+
+  function parseDisplayPageHtml(html, flowUrl, fallbackCard = null) {
+    const rawHtml = String(html || '');
+    if (!rawHtml) return null;
+    const unescaped = rawHtml.includes('"rooms"') || rawHtml.includes('"startDate"')
+      ? rawHtml
+      : rawHtml.replace(/&quot;/g, '"');
+
+    let flowObj = null;
+    let rooms = [];
+
+    // 1. Locate embedded "rooms":[...] array & enclosing JSON object
+    const roomsRe = /"rooms"\s*:\s*\[/g;
+    let rmMatch;
+    while ((rmMatch = roomsRe.exec(unescaped)) !== null) {
+      const bracketIdx = unescaped.indexOf('[', rmMatch.index);
+      const arrStr = extractBalancedSegment(unescaped, bracketIdx, '[', ']', 25000);
+      if (arrStr) {
+        try {
+          const parsedArr = JSON.parse(arrStr);
+          if (Array.isArray(parsedArr)) {
+            if (!rooms.length || parsedArr.length > rooms.length) rooms = parsedArr;
+            if (!flowObj) flowObj = findEnclosingJsonObject(unescaped, rmMatch.index);
+          }
+        } catch {}
+      }
+    }
+
+    // 2. If no enclosing object via "rooms", try anchoring on "startDate":<unix>
+    const startDateMatch = unescaped.match(/"startDate"\s*:\s*(\d{9,13})/);
+    if (!flowObj && startDateMatch) {
+      flowObj = findEnclosingJsonObject(unescaped, startDateMatch.index);
+    }
+
+    // 3. Extract scalar fields from enclosing JSON object, or local window around startDate/rooms
+    const anchorIdx = Math.max(
+      unescaped.indexOf('"rooms"'),
+      startDateMatch ? startDateMatch.index : -1
+    );
+    const localWin = anchorIdx >= 0
+      ? unescaped.slice(Math.max(0, anchorIdx - 6000), Math.min(unescaped.length, anchorIdx + 8000))
+      : '';
+    const pickJsonStr = (key) => {
+      if (flowObj && typeof flowObj[key] === 'string' && flowObj[key].trim()) return flowObj[key].trim();
+      if (!localWin) return '';
+      const m = localWin.match(new RegExp(`"${key}"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"`));
+      return m ? decodeJsonStringLiteral(m[1]).trim() : '';
+    };
+    const pickJsonNum = (key) => {
+      if (flowObj && flowObj[key] !== undefined && flowObj[key] !== null && flowObj[key] !== '') {
+        const n = Number(flowObj[key]);
+        if (Number.isFinite(n)) return n;
+      }
+      if (!localWin) return null;
+      const m = localWin.match(new RegExp(`"${key}"\\s*:\\s*(\\d{1,13})`));
+      return m ? Number(m[1]) : null;
+    };
+    const pickJsonBool = (key) => {
+      if (flowObj && flowObj[key] !== undefined && flowObj[key] !== null) {
+        return flowObj[key] === true || flowObj[key] === 1 || flowObj[key] === '1';
+      }
+      if (!localWin) return false;
+      const m = localWin.match(new RegExp(`"${key}"\\s*:\\s*(true|false|1|0|"1")`, 'i'));
+      return Boolean(m && /^(?:true|1|"1")$/i.test(m[1]));
+    };
+
+    if (!rooms.length && Array.isArray(flowObj?.rooms)) {
+      rooms = flowObj.rooms;
+    }
+
+    // Pull room / building / seat from rooms[]
+    let room = '';
+    let building = '';
+    let seat = '';
+    if (rooms.length) {
+      const roomNames = [];
+      for (const r of rooms.slice(0, 3)) {
+        if (!r || typeof r !== 'object') continue;
+        const rn = norm(r.identifier || r.name || r.roomName || '');
+        if (rn && !roomNames.includes(rn)) roomNames.push(rn);
+        if (!building) {
+          building = norm([r.building, r.campus].filter(Boolean).join(', '));
+        }
+        if (!seat) {
+          seat = cleanSeatValue(r.seat || r.seatNumber || r.desk || r.table || r.placement || '');
+        }
+        if (!seat && typeof r.description === 'string' && r.description.trim()) {
+          const dm = r.description.match(SEAT_RE);
+          if (dm) seat = cleanSeatValue(dm[1]);
+        }
+      }
+      room = roomNames.join(', ');
+    }
+
+    // Parse visible text from detail HTML for seat / candidateNo / aids / room fallbacks
+    let detailText = '';
+    try {
+      const spacedHtml = rawHtml
+        .replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/(?:td|th|tr|div|p|li|dd|dt|section|article|h[1-6])>/gi, '\n');
+      const doc = new DOMParser().parseFromString(spacedHtml, 'text/html');
+      detailText = String(doc.body?.textContent || '').replace(/\r\n?/g, '\n');
+    } catch {}
+
+    if (!seat) {
+      seat = cleanSeatValue(
+        pickJsonStr('seat') || pickJsonStr('seatNumber') || pickJsonStr('desk') || pickJsonStr('table') || pickJsonStr('placement')
+        || (detailText.match(SEAT_RE)?.[1] || '')
+      );
+    }
+    const candidateNo = norm(
+      pickJsonStr('candidateNumber') || pickJsonStr('examNumber') || pickJsonStr('anonymizationCode')
+      || (detailText.match(CAND_RE)?.[1] || '')
+    );
+    const aids = norm(
+      pickJsonStr('aids') || pickJsonStr('allowedAids') || (detailText.match(AIDS_RE)?.[1] || '')
+    );
+    if (!room) {
+      const rmFb = detailText.match(ROOM_CODE_FALLBACK_RE);
+      if (rmFb) room = norm(rmFb[1]);
+    }
+    if (!building) {
+      const bFb = detailText.match(BUILDING_FALLBACK_RE);
+      if (bFb) building = norm(bFb[1]);
+    }
+
+    const startTs = pickJsonNum('startDate');
+    const endTs = pickJsonNum('endDate');
+    const startFmt = startTs ? formatOsloFromUnix(startTs) : null;
+    const endFmt = endTs ? formatOsloFromUnix(endTs) : null;
+
+    const rawTitle = pickJsonStr('title') || fallbackCard?.rawTitle || '';
+    const subtitle = pickJsonStr('subtitle') || fallbackCard?.subtitle || '';
+    const lockdownBrowser = pickJsonBool('FlowLockBrowser') || pickJsonBool('flowLockBrowser') || /\bFLOWlock\b/i.test(`${rawTitle} ${subtitle}`);
+    const gradeType = pickJsonStr('gradeType');
+    const flowType = pickJsonStr('flowType') || pickJsonStr('typeName') || '';
+    const flowId = String(
+      fallbackCard?.flowId ||
+      (flowUrl.match(/[?&]id=(\d+)/i)?.[1] || '') ||
+      (flowUrl.match(/\/flow\/(\d+)/i)?.[1] || '') ||
+      (pickJsonNum('id') || '')
+    );
+
+    const examDate = startFmt?.examDate || fallbackCard?.examDate || '';
+    const startTime = startFmt?.time || fallbackCard?.startTime || '';
+    const endTime = endFmt?.time || fallbackCard?.endTime || '';
+    const startMs = startFmt?.ms || fallbackCard?.startMs || 0;
+    const endMs = endFmt?.ms || fallbackCard?.endMs || 0;
+
+    return buildLogisticsRecord({
+      rawTitle,
+      subtitle,
+      room,
+      building,
+      seat,
+      candidateNo,
+      aids,
+      examDate,
+      startTime,
+      endTime,
+      startMs,
+      endMs,
+      flowType,
+      lockdownBrowser,
+      gradeType,
+      flowId,
+      wiseflowUrl: flowUrl,
+      isEnded: fallbackCard?.isEnded || (endMs > 0 && endMs < Date.now() - 24 * 60 * 60 * 1000),
+    });
+  }
+
+  function extractOverviewFlowCards(rootDoc, baseHref) {
+    const cardsById = new Map();
+    const anchors = [...rootDoc.querySelectorAll('a[href*="display.php?id="], a[href*="/participant/flow/"]')];
+    for (const a of anchors) {
+      const rawHref = a.getAttribute('href') || '';
+      let absUrl = '';
+      try {
+        const u = new URL(rawHref, baseHref);
+        if (u.origin !== origin) continue;
+        absUrl = u.href;
+      } catch {
+        continue;
+      }
+      const idM = absUrl.match(/[?&]id=(\d+)/i) || absUrl.match(/\/flow\/(\d+)/i);
+      const flowId = idM ? idM[1] : '';
+      if (!flowId) continue;
+
+      const anchorText = String(a.innerText || a.textContent || '').replace(/\r\n?/g, '\n');
+      const container = anchorText.trim().length >= 24 ? a : (a.closest('article, tr, li, [class*="flow"], [class*="card"], [role="row"]') || a);
+      const rawText = String(container.innerText || container.textContent || anchorText).replace(/\r\n?/g, '\n');
+      const lines = rawText.split('\n').map(norm).filter(Boolean);
+      const flat = norm(rawText);
+
+      const startLineM = rawText.match(/(?:start\s*date|startdato|starttidspunkt|starts?)\s*:?\s*\n?\s*([^\n]{6,40})/i);
+      const endLineM = rawText.match(/(?:end\s*date|sluttdato|sluttidspunkt|ends?)\s*:?\s*\n?\s*([^\n]{6,40})/i);
+      const statusM = rawText.match(/(?:status)\s*:?\s*\n?\s*([^\n]{2,45})/i);
+
+      const startParsed = startLineM ? parseHumanDateTime(startLineM[1]) : parseHumanDateTime(flat);
+      const endParsed = endLineM ? parseHumanDateTime(endLineM[1]) : null;
+      const statusText = statusM ? norm(statusM[1]) : '';
+      const isEnrolled = /(?:enrolled|påmeldt|open|active|in\s+progress|ready|åpen|aktiv)/i.test(statusText || flat);
+      const isEnded = /(?:ended|closed|archived|completed|finished|avsluttet|lukket|arkivert)/i.test(statusText) ||
+        (!isEnrolled && /\b(?:ended|closed|archived|avsluttet)\b/i.test(flat));
+
+      const rawTitle = lines.find((l) => l.length >= 4 && !/^(?:start\s*date|end\s*date|status|enrolled|ended|closed)/i.test(l)) || '';
+      const subtitle = lines.find((l) => l !== rawTitle && l.length >= 4 && !/^(?:start\s*date|end\s*date|status|\d{1,2}[./-]\d{1,2}[./-]20\d{2})/i.test(l)) || '';
+
+      const existing = cardsById.get(flowId);
+      if (!existing || flat.length > (existing._rawLen || 0)) {
+        cardsById.set(flowId, {
+          flowId,
+          url: absUrl,
+          rawTitle,
+          subtitle,
+          examDate: startParsed?.examDate || '',
+          startTime: startParsed?.time || '',
+          endTime: endParsed?.time || '',
+          startMs: startParsed?.ms || 0,
+          endMs: endParsed?.ms || 0,
+          statusText,
+          isEnrolled,
+          isEnded,
+          _rawLen: flat.length,
+        });
+      }
+    }
+    return [...cardsById.values()];
+  }
+
+  const resultsByFlowId = new Map();
+  const cutoffMs = Date.now() - 24 * 60 * 60 * 1000;
+
+  // Step 1: If already on /participant/display.php?id=<id>, parse current page immediately
+  let currentFlowId = '';
+  if (isDisplayPage) {
+    currentFlowId = location.search.match(/[?&]id=(\d+)/i)?.[1] || '';
+    const currentItem = parseDisplayPageHtml(document.documentElement?.outerHTML || '', location.href);
+    if (currentItem && (currentItem.flowId || currentFlowId)) {
+      resultsByFlowId.set(currentItem.flowId || currentFlowId, currentItem);
+    }
+  }
+
+  // Step 2: Gather flow links from current page (if overview) AND/OR fetch /participant/
+  let flowCards = extractOverviewFlowCards(document, location.href);
+  if (!flowCards.length || isDisplayPage) {
+    try {
+      const ovRes = await fetch(`${origin}/participant/`, {
+        credentials: 'include',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (ovRes.ok) {
+        const ovHtml = await ovRes.text();
+        if (ovHtml && /display\.php\?id=|\/participant\/flow\//i.test(ovHtml)) {
+          const ovDoc = new DOMParser().parseFromString(ovHtml, 'text/html');
+          const fetchedCards = extractOverviewFlowCards(ovDoc, `${origin}/participant/`);
+          if (fetchedCards.length) flowCards = fetchedCards;
+        }
+      }
+    } catch {}
+  }
+
+  // Step 3: Prioritize active/upcoming/enrolled flows (skip clearly ended past flows when upcoming exist, cap at 8 fetches)
+  if (flowCards.length) {
+    const activeUpcoming = flowCards.filter((c) => {
+      if (c.isEnded && c.endMs > 0 && c.endMs < cutoffMs) return false;
+      if (c.startMs >= cutoffMs || c.endMs >= cutoffMs) return true;
+      return c.isEnrolled && !c.isEnded;
+    });
+    const toFetchPool = activeUpcoming.length ? activeUpcoming : flowCards.filter((c) => !c.isEnded).slice(0, 6);
+    toFetchPool.sort((a, b) => {
+      if (a.isEnrolled !== b.isEnrolled) return a.isEnrolled ? -1 : 1;
+      const aFuture = a.startMs >= cutoffMs ? 1 : 0;
+      const bFuture = b.startMs >= cutoffMs ? 1 : 0;
+      if (aFuture !== bFuture) return bFuture - aFuture;
+      if (a.startMs && b.startMs) return a.startMs - b.startMs;
+      return 0;
+    });
+
+    const fetchTargets = toFetchPool
+      .filter((c) => c.flowId !== currentFlowId)
+      .slice(0, 8);
+
+    // Fetch display.php?id=<id> in polite batches of 3 (same-origin cookies only)
+    for (let i = 0; i < fetchTargets.length; i += 3) {
+      const batch = fetchTargets.slice(i, i + 3);
+      await Promise.all(batch.map(async (card) => {
+        try {
+          const res = await fetch(card.url, {
+            credentials: 'include',
+            redirect: 'manual',
+            signal: AbortSignal.timeout(10_000),
+          });
+          if (!res.ok) {
+            const fbItem = buildLogisticsRecord({ ...card, wiseflowUrl: card.url });
+            if (fbItem) resultsByFlowId.set(card.flowId, fbItem);
+            return;
+          }
+          const html = await res.text();
+          const parsed = parseDisplayPageHtml(html, card.url, card) || buildLogisticsRecord({ ...card, wiseflowUrl: card.url });
+          if (parsed) resultsByFlowId.set(card.flowId, parsed);
+        } catch {
+          const fbItem = buildLogisticsRecord({ ...card, wiseflowUrl: card.url });
+          if (fbItem) resultsByFlowId.set(card.flowId, fbItem);
+        }
+      }));
+    }
+  }
+
+  // Step 4: Same-origin JSON overview fallback ONLY if zero display.php flows were discovered
+  if (!resultsByFlowId.size) {
+    for (const apiPath of ['/api/participant/flows', '/api/v1/participant/flows']) {
+      try {
+        const res = await fetch(`${origin}${apiPath}`, {
+          credentials: 'same-origin',
+          redirect: 'manual',
+          headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(4_500),
+        });
+        if (!res.ok || !res.headers.get('Content-Type')?.includes('json')) continue;
+        const json = await res.json().catch(() => null);
+        const list = Array.isArray(json) ? json : (Array.isArray(json?.data) ? json.data : (Array.isArray(json?.flows) ? json.flows : []));
+        for (const f of list.slice(0, 15)) {
+          if (!f || typeof f !== 'object') continue;
+          const fid = String(f.id || f.flowId || '');
+          const startFmt = formatOsloFromUnix(f.startDate || f.start_date || f.participationStart);
+          const endFmt = formatOsloFromUnix(f.endDate || f.end_date || f.participationEnd);
+          const r0 = Array.isArray(f.rooms) && f.rooms[0] ? f.rooms[0] : null;
+          const item = buildLogisticsRecord({
+            rawTitle: f.title || f.name || '',
+            subtitle: f.subtitle || '',
+            room: r0?.identifier || r0?.name || f.room || '',
+            building: r0?.building || f.building || '',
+            seat: r0?.seat || f.seat || f.desk || '',
+            candidateNo: f.candidateNumber || f.examNumber || '',
+            examDate: startFmt?.examDate || '',
+            startTime: startFmt?.time || '',
+            endTime: endFmt?.time || '',
+            startMs: startFmt?.ms || 0,
+            endMs: endFmt?.ms || 0,
+            lockdownBrowser: Boolean(f.FlowLockBrowser || f.flowLockBrowser),
+            gradeType: f.gradeType || '',
+            flowId: fid,
+            wiseflowUrl: fid ? `${origin}/participant/display.php?id=${fid}` : location.href,
+          });
+          if (item) resultsByFlowId.set(fid || item.courseCode || item.title, item);
+        }
+        if (resultsByFlowId.size) break;
+      } catch {}
+    }
+  }
+
+  // Step 5: Structured DOM text extraction fallback (handles non-display.php WISEflow layouts)
+  if (!resultsByFlowId.size) {
+    const domCards = [...document.querySelectorAll('article, tr, [class*="flow"], [class*="exam"], [class*="card"], [role="row"], li')];
+    for (const el of domCards) {
+      const rawElText = String(el.innerText || '');
+      const flat = norm(rawElText);
+      if (flat.length < 10 || flat.length > 680) continue;
+      if (/(?:ended|closed|archived|avsluttet)\b/i.test(flat) && !/(?:enrolled|påmeldt|upcoming)/i.test(flat)) continue;
+      const lines = rawElText.split('\n').map(norm).filter(Boolean);
+      const startM = rawElText.match(/(?:start\s*date|startdato|starts?)\s*:?\s*\n?\s*([^\n]{6,40})/i);
+      const endM = rawElText.match(/(?:end\s*date|sluttdato|ends?)\s*:?\s*\n?\s*([^\n]{6,40})/i);
+      const startParsed = startM ? parseHumanDateTime(startM[1]) : parseHumanDateTime(flat);
+      const endParsed = endM ? parseHumanDateTime(endM[1]) : null;
+      const roomM = rawElText.match(/(?:room|rom|sal|hall|lokale|eksamensrom)\s*[: ]+\s*([^\n|;]{2,64})/i) || rawElText.match(ROOM_CODE_FALLBACK_RE);
+      const buildM = rawElText.match(/(?:building|campus|venue|location|bygg|sted|eksamenssted)\s*[: ]+\s*([^\n|;]{2,90})/i) || rawElText.match(BUILDING_FALLBACK_RE);
+      const seatM = rawElText.match(SEAT_RE);
+      const candM = rawElText.match(CAND_RE);
+      const aidsM = rawElText.match(AIDS_RE);
+      const linkEl = el.tagName === 'A' ? el : el.querySelector('a[href]');
+      const href = (linkEl?.href && linkEl.href.startsWith(origin)) ? linkEl.href : location.href;
+      const idM = href.match(/[?&]id=(\d+)/i) || href.match(/\/flow\/(\d+)/i);
+      const item = buildLogisticsRecord({
+        rawTitle: lines[0] || '',
+        subtitle: lines[1] || '',
+        room: roomM ? roomM[1] : '',
+        building: buildM ? buildM[1] : '',
+        seat: seatM ? seatM[1] : '',
+        candidateNo: candM ? candM[1] : '',
+        aids: aidsM ? aidsM[1] : '',
+        examDate: startParsed?.examDate || '',
+        startTime: startParsed?.time || '',
+        endTime: endParsed?.time || '',
+        startMs: startParsed?.ms || 0,
+        endMs: endParsed?.ms || 0,
+        flowId: idM ? idM[1] : '',
+        wiseflowUrl: href,
+      });
+      if (item && (item.courseCode || item.room || item.seat)) {
+        const key = item.flowId || item.courseCode || item.title;
+        if (!resultsByFlowId.has(key)) resultsByFlowId.set(key, item);
+      }
+      if (resultsByFlowId.size >= 15) break;
+    }
+  }
+
+  // Deduplicate cleanly by course code (preferring upcoming + richer room/seat info)
+  const dedupedByCourse = new Map();
+  const richness = (it) =>
+    (it._ended ? 0 : 100) +
+    (it.room ? 30 : 0) +
+    (it.building ? 20 : 0) +
+    (it.seat ? 25 : 0) +
+    (it.examDate ? 10 : 0) +
+    (it.startTime ? 5 : 0) +
+    (it.lockdownBrowser ? 3 : 0);
+
+  for (const item of resultsByFlowId.values()) {
+    const courseKey = item.courseCode
+      ? item.courseCode.replace(/[^A-Z0-9ÆØÅ]/gi, '').toUpperCase()
+      : `flow:${item.flowId || item.title.toLowerCase()}`;
+    const prev = dedupedByCourse.get(courseKey);
+    if (!prev || richness(item) > richness(prev)) {
+      dedupedByCourse.set(courseKey, item);
+    }
+  }
+
+  const items = [...dedupedByCourse.values()]
+    .sort((a, b) => {
+      if (a._startMs && b._startMs) return a._startMs - b._startMs;
+      if (a._startMs) return -1;
+      if (b._startMs) return 1;
+      return (a.courseCode || a.title).localeCompare(b.courseCode || b.title);
+    })
+    .slice(0, 15)
+    .map(({ _startMs, _endMs, _ended, ...clean }) => clean);
+
+  return {
+    ok: true,
+    capturedAt,
+    origin,
+    count: items.length,
+    items,
+  };
+}
+
 function detectSite(urlStr) {
   if (!urlStr) return 'other';
   try {
@@ -1768,7 +2529,7 @@ function detectSite(urlStr) {
 
 async function findOpenStudyTabs() {
   const tabs = await chrome.tabs.query({ url: TARGET_URL_PATTERNS }).catch(() => []);
-  const found = { canvas: null, portal: null, timeedit: null, ed: null };
+  const found = { canvas: null, portal: null, timeedit: null, ed: null, wiseflow: null, examPortal: null };
   // Prefer active tab in current window, then most recently accessed / schedule-view timetable tabs
   const sorted = [...tabs].sort((a, b) => {
     if (a.active !== b.active) return a.active ? -1 : 1;
@@ -1776,12 +2537,21 @@ async function findOpenStudyTabs() {
     return 0;
   });
   for (const tab of sorted) {
-    const site = detectSite(tab.url || '');
+    const urlStr = tab.url || '';
+    const site = detectSite(urlStr);
     if (!site || site === 'other') continue;
     if (!found[site]) {
       found[site] = tab;
-    } else if (site === 'timeedit' && /\.html(\?|$)/i.test(tab.url || '') && !/\.html(\?|$)/i.test(found[site].url || '')) {
+    } else if (site === 'timeedit' && /\.html(\?|$)/i.test(urlStr) && !/\.html(\?|$)/i.test(found[site].url || '')) {
       found[site] = tab;
+    }
+    if (isWiseflowOrigin(urlStr)) {
+      if (!found.wiseflow || (/\/participant\//i.test(urlStr) && !/\/participant\//i.test(found.wiseflow.url || ''))) {
+        found.wiseflow = tab;
+      }
+    }
+    if (isExamPortalOrigin(urlStr) && !found.examPortal) {
+      found.examPortal = tab;
     }
   }
   return found;
@@ -1841,13 +2611,58 @@ async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken
     }
     const tab = await chrome.tabs.get(tabId).catch(() => null);
     const tabOrigin = tab?.url ? new URL(tab.url).origin : 'https://portal.bi.no';
-    const collector = isStudentwebOrigin(tabOrigin)
-      ? collectStudentweb
-      : isExamPortalOrigin(tabOrigin)
-      ? collectExamPortal
-      : collectBiPortal;
     const storedSchool = (await chrome.storage.local.get('lastCanvasSchool').catch(() => ({}))).lastCanvasSchool || '';
-    const [{ result } = {}] = await chrome.scripting.executeScript({ target: { tabId }, func: collector });
+    let result = null;
+    if (isWiseflowOrigin(tabOrigin)) {
+      const [{ result: wfRes } = {}] = await chrome.scripting.executeScript({ target: { tabId }, func: collectWiseflowLogistics });
+      if (!wfRes || !wfRes.ok) {
+        throw new Error(wfRes?.error || 'Could not read WISEflow tab. Open your signed-in WISEflow dashboard and try again.');
+      }
+      const wfItems = Array.isArray(wfRes.items) ? wfRes.items : [];
+      result = {
+        capturedAt: wfRes.capturedAt || new Date().toISOString(),
+        school: storedSchool || (wfItems.some((x) => /handelshøyskolen\s+bi/i.test(x.building || x.location || '')) ? 'BI Oslo' : ''),
+        portalOrigin: wfRes.origin || tabOrigin,
+        portalLabel: 'WISEflow',
+        courses: wfItems.filter((x) => x.courseCode).map((x) => ({
+          code: x.courseCode,
+          name: x.title || x.courseCode,
+          examPlatform: 'WISEflow',
+          portalExamUrl: x.wiseflowUrl || x.url || tabOrigin,
+        })),
+        deadlines: wfItems.filter((x) => x.examDate || x.dateText).map((x) => ({
+          title: `${x.courseCode || x.title} (WISEflow${x.flowType ? ` · ${x.flowType}` : ''})`.slice(0, 140),
+          dateText: x.examDate || x.dateText,
+          url: x.wiseflowUrl || x.url || tabOrigin,
+        })),
+        events: [],
+        pastExamLinks: [],
+        examLogistics: wfItems,
+      };
+      if (wfItems.length) {
+        const batchId = `wf-${Date.now()}`;
+        await chrome.storage.local.set({
+          pendingWiseflowLogistics: { batchId, syncedAt: result.capturedAt, origin: result.portalOrigin, items: wfItems },
+          lastWiseflowLogistics: { batchId, syncedAt: result.capturedAt, origin: result.portalOrigin, items: wfItems },
+        }).catch(() => {});
+        await notifyStudyOsWiseflowLogistics({
+          ok: true,
+          batchId,
+          syncedAt: result.capturedAt,
+          origin: result.portalOrigin,
+          count: wfItems.length,
+          items: wfItems,
+        });
+      }
+    } else {
+      const collector = isStudentwebOrigin(tabOrigin)
+        ? collectStudentweb
+        : isExamPortalOrigin(tabOrigin)
+        ? collectExamPortal
+        : collectBiPortal;
+      const [{ result: collected } = {}] = await chrome.scripting.executeScript({ target: { tabId }, func: collector });
+      result = collected;
+    }
     if (!result || result.error) throw new Error(result?.error || `Could not read ${portalTitleForOrigin(tabOrigin, storedSchool)} tab.`);
     const resolvedSchool = result.school || storedSchool || (tabOrigin === 'https://portal.bi.no' ? 'BI Oslo' : '');
     const portalLabel = result.portalLabel || portalTitleForOrigin(tabOrigin, resolvedSchool);
@@ -1942,20 +2757,176 @@ async function recordSiteSync(site) {
   return next;
 }
 
+const STUDY_OS_TAB_PATTERNS = [
+  'https://studyos.no/*',
+  'https://shadjosef.github.io/*',
+  'http://127.0.0.1/*',
+  'http://localhost/*',
+];
+
+async function queryStudyOsBridgeTabs() {
+  const matched = await chrome.tabs.query({ url: STUDY_OS_TAB_PATTERNS }).catch(() => []);
+  if (matched.length) return matched;
+  // Without optional "tabs" permission, url-filtered queries skip content-script-only origins.
+  // chrome.tabs.sendMessage delivers strictly to tabs running our own studyos-bridge.js content script.
+  return await chrome.tabs.query({}).catch(() => []);
+}
+
 async function notifyStudyOsTabs(results = []) {
   try {
-    const tabs = await chrome.tabs.query({
-      url: [
-        'https://studyos.no/*',
-        'https://shadjosef.github.io/*',
-        'http://127.0.0.1/*',
-        'http://localhost/*',
-      ],
-    });
+    const tabs = await queryStudyOsBridgeTabs();
     for (const tab of tabs) {
       if (tab.id) chrome.tabs.sendMessage(tab.id, { type: 'syncComplete', results }).catch(() => {});
     }
   } catch {}
+}
+
+async function notifyStudyOsWiseflowLogistics(payload) {
+  let delivered = 0;
+  try {
+    const tabs = await queryStudyOsBridgeTabs();
+    await Promise.all(tabs.map(async (tab) => {
+      if (!tab?.id) return;
+      try {
+        const ack = await chrome.tabs.sendMessage(tab.id, { type: 'wiseflowLogistics', ...payload });
+        if (ack?.received) delivered += 1;
+      } catch {}
+    }));
+  } catch {}
+  return delivered;
+}
+
+async function hasWiseflowPermission() {
+  if (!chrome.permissions?.contains) return true;
+  const [hasWildcard, hasEurope] = await Promise.all([
+    chrome.permissions.contains({ origins: ['https://*.wiseflow.net/*'] }).catch(() => false),
+    chrome.permissions.contains({ origins: ['https://europe.wiseflow.net/*'] }).catch(() => false),
+  ]);
+  return Boolean(hasWildcard || hasEurope);
+}
+
+async function findOpenWiseflowTab() {
+  const tabs = await chrome.tabs.query({ url: WISEFLOW_URL_PATTERNS }).catch(() => []);
+  const wfTabs = tabs.filter((t) => t?.id && isWiseflowOrigin(t.url || ''));
+  if (!wfTabs.length) return null;
+  wfTabs.sort((a, b) => {
+    const aPart = /\/participant\//i.test(a.url || '') ? 1 : 0;
+    const bPart = /\/participant\//i.test(b.url || '') ? 1 : 0;
+    if (aPart !== bPart) return bPart - aPart;
+    if (a.active !== b.active) return a.active ? -1 : 1;
+    return (b.lastAccessed || 0) - (a.lastAccessed || 0);
+  });
+  return wfTabs[0];
+}
+
+async function syncWiseflowLogistics() {
+  const granted = await hasWiseflowPermission();
+  if (!granted) {
+    return {
+      ok: false,
+      needsPermission: true,
+      loginUrl: WISEFLOW_LOGIN_URL,
+      error: 'Click "Pull WISEflow Exam Seats" in the Study-OS Sync extension popup once to grant read-only WISEflow access.',
+    };
+  }
+
+  const wfTab = await findOpenWiseflowTab();
+  if (!wfTab?.id) {
+    return {
+      ok: false,
+      needsWiseflowTab: true,
+      loginUrl: WISEFLOW_LOGIN_URL,
+      error: 'No open WISEflow tab found. Open WISEflow (europe.wiseflow.net) and sign in via Feide, then try again.',
+    };
+  }
+
+  let result;
+  try {
+    const [{ result: extracted } = {}] = await chrome.scripting.executeScript({
+      target: { tabId: wfTab.id },
+      func: collectWiseflowLogistics,
+    });
+    result = extracted;
+  } catch (err) {
+    return {
+      ok: false,
+      loginUrl: WISEFLOW_LOGIN_URL,
+      error: err?.message || 'Could not inspect the open WISEflow tab. Reload WISEflow and try again.',
+    };
+  }
+
+  if (!result || !result.ok) {
+    return {
+      ok: false,
+      needsLogin: Boolean(result?.needsLogin),
+      loginUrl: result?.loginUrl || WISEFLOW_LOGIN_URL,
+      error: result?.error || 'Could not extract exam rooms or seats from WISEflow.',
+    };
+  }
+
+  const items = Array.isArray(result.items) ? result.items : [];
+  const syncedAt = result.capturedAt || new Date().toISOString();
+  const origin = result.origin || 'https://europe.wiseflow.net';
+  const batchId = `wf-${Date.now()}`;
+
+  const saveObj = {
+    lastExamLogisticsAt: Date.now(),
+    lastExamLogisticsCount: items.length,
+    lastExamLogisticsPlatform: 'WISEflow',
+  };
+  if (items.length > 0) {
+    saveObj.pendingWiseflowLogistics = { batchId, syncedAt, origin, items };
+    saveObj.lastWiseflowLogistics = { batchId, syncedAt, origin, items };
+  }
+  await chrome.storage.local.set(saveObj).catch(() => {});
+
+  // Best-effort private cloud backup when paired (never blocks immediate local Study-OS delivery)
+  if (items.length > 0) {
+    const stored = await chrome.storage.local.get(['cloudToken', 'lastCanvasSchool']).catch(() => ({}));
+    if (stored.cloudToken) {
+      const detectedSchool = stored.lastCanvasSchool
+        || (items.some((x) => /handelshøyskolen\s+bi/i.test(x.building || x.location || '')) ? 'BI Oslo' : 'BI Oslo');
+      cloudRequest('/courses/sync', {
+        source: 'exam_portal',
+        sharePublic: false,
+        school: detectedSchool,
+        portalOrigin: origin,
+        capturedAt: syncedAt,
+        courses: items.filter((x) => x.courseCode).map((x) => ({
+          code: x.courseCode,
+          name: x.title || x.courseCode,
+          examPlatform: 'WISEflow',
+          portalExamUrl: x.wiseflowUrl || x.url || origin,
+        })),
+        deadlines: [],
+        events: [],
+        pastExamLinks: [],
+        examLogistics: items,
+      }, stored.cloudToken).catch(() => {});
+    }
+
+    const delivered = await notifyStudyOsWiseflowLogistics({
+      ok: true,
+      batchId,
+      syncedAt,
+      origin,
+      count: items.length,
+      items,
+    });
+    if (delivered > 0) {
+      await chrome.storage.local.remove('pendingWiseflowLogistics').catch(() => {});
+    }
+    await flashSuccessBadge();
+  }
+
+  return {
+    ok: true,
+    batchId,
+    syncedAt,
+    origin,
+    count: items.length,
+    items,
+  };
 }
 
 function bytesToBase64(bytes) {
@@ -2228,9 +3199,8 @@ async function handle(message) {
       ? portalTitleForOrigin(activePortalOrigin, canvasSchool)
       : (canvasSchool === 'BI Oslo' ? 'BI Portal' : (stored.lastPortalLabel || 'Studentweb'));
     const portalUrl = openTabs.portal?.url || portalUrlForSchool(canvasSchool);
-    const examPortalUrl = isExamPortalOrigin(activePortalOrigin)
-      ? openTabs.portal.url
-      : examPortalUrlForSchool(canvasSchool);
+    const activeExamPortalTab = openTabs.examPortal || (isExamPortalOrigin(activePortalOrigin) ? openTabs.portal : null);
+    const examPortalUrl = activeExamPortalTab?.url || examPortalUrlForSchool(canvasSchool);
     const defaultTimetableUrl = Object.hasOwn(TIMETABLE_URL_BY_SCHOOL, canvasSchool)
       ? TIMETABLE_URL_BY_SCHOOL[canvasSchool]
       : 'https://cloud.timeedit.net/';
@@ -2249,7 +3219,8 @@ async function handle(message) {
       lastExamLogisticsAt: Number(stored.lastExamLogisticsAt || 0),
       lastExamLogisticsCount: Number(stored.lastExamLogisticsCount || 0),
       lastExamLogisticsPlatform: stored.lastExamLogisticsPlatform || (/inspera/i.test(examPortalUrl) ? 'Inspera' : 'WISEflow'),
-      examPortalTabOpen: isExamPortalOrigin(activePortalOrigin),
+      examPortalTabOpen: Boolean(activeExamPortalTab),
+      wiseflowTabOpen: Boolean(openTabs.wiseflow),
       timeeditUrl: openTabs.timeedit?.url || stored.lastTimeEditUrl || defaultTimetableUrl,
       focusTelemetryEnabled: Boolean(stored.focusTelemetryEnabled),
       openSites: {
@@ -2304,6 +3275,10 @@ async function handle(message) {
       return { state: 'linked', mode: 'desktop' };
     }
     throw new Error('Enter a 6-character Study-OS pairing code (e.g. K7M-9P2).');
+  }
+
+  if (message.action === 'syncWiseflowLogistics') {
+    return await syncWiseflowLogistics();
   }
 
   if (message.action === 'syncAll' || message.action === 'sync') {
@@ -2494,6 +3469,47 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         respond({ ok: true, enabled: Boolean(d.focusTelemetryEnabled), daily: d.focusTelemetryDaily || {} });
       } catch {
         respond({ ok: false, daily: {} });
+      }
+    })();
+    return true;
+  }
+  if (message?.action === 'syncWiseflowLogistics' && isTrustedBridgeSender(sender)) {
+    (async () => {
+      try {
+        await clearStaleBadgeIfNeeded();
+        const result = await syncWiseflowLogistics();
+        respond(result);
+      } catch (error) {
+        respond({ ok: false, loginUrl: WISEFLOW_LOGIN_URL, error: error?.message || 'Could not pull WISEflow exam seats.' });
+      }
+    })();
+    return true;
+  }
+  if (message?.action === 'getPendingWiseflowLogistics' && isTrustedBridgeSender(sender)) {
+    (async () => {
+      try {
+        const { pendingWiseflowLogistics = null } = await chrome.storage.local.get('pendingWiseflowLogistics');
+        if (pendingWiseflowLogistics && Array.isArray(pendingWiseflowLogistics.items) && pendingWiseflowLogistics.items.length) {
+          respond({ ok: true, pending: pendingWiseflowLogistics });
+        } else {
+          respond({ ok: true, pending: null });
+        }
+      } catch {
+        respond({ ok: false, pending: null });
+      }
+    })();
+    return true;
+  }
+  if (message?.action === 'ackWiseflowLogistics' && isTrustedBridgeSender(sender)) {
+    (async () => {
+      try {
+        const { pendingWiseflowLogistics = null } = await chrome.storage.local.get('pendingWiseflowLogistics');
+        if (pendingWiseflowLogistics && (!message.batchId || pendingWiseflowLogistics.batchId === message.batchId)) {
+          await chrome.storage.local.remove('pendingWiseflowLogistics');
+        }
+        respond({ ok: true });
+      } catch {
+        respond({ ok: false });
       }
     })();
     return true;

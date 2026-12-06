@@ -11,6 +11,8 @@ const shareCheckbox = document.getElementById('share-public');
 const telemetryWrap = document.getElementById('telemetry-wrap');
 const telemetryCheckbox = document.getElementById('focus-telemetry');
 const syncBtn = document.getElementById('sync-btn');
+const wiseflowBtn = document.getElementById('wiseflow-sync-btn');
+const wiseflowBtnLabel = document.getElementById('wiseflow-sync-label');
 const disconnectBtn = document.getElementById('disconnect-btn');
 const logisticsBar = document.getElementById('exam-logistics-bar');
 const logisticsTitle = document.getElementById('exam-logistics-title');
@@ -227,6 +229,7 @@ async function refreshState(autoSync = false) {
     lastExamLogisticsCount: info.lastExamLogisticsCount || 0,
     lastExamLogisticsPlatform: info.lastExamLogisticsPlatform || '',
     examPortalTabOpen: Boolean(info.examPortalTabOpen),
+    wiseflowTabOpen: Boolean(info.wiseflowTabOpen),
     timeeditUrl: info.timeeditUrl || '',
   });
   autoSyncCheckbox.checked = info.autoSyncEnabled !== false;
@@ -352,9 +355,95 @@ const OPTIONAL_PORTAL_ORIGINS = [
   'https://fsweb.no/*',
   'https://studentweb.uio.no/*',
   'https://europe.wiseflow.net/*',
+  'https://*.wiseflow.net/*',
   'https://*.inspera.no/*',
   'https://inspera.oslomet.no/*',
 ];
+const WISEFLOW_ORIGINS = [
+  'https://europe.wiseflow.net/*',
+  'https://*.wiseflow.net/*',
+];
+
+function formatWiseflowExamRow(item) {
+  const code = item.courseCode || item.title || 'Exam';
+  const datePart = [item.examDate || item.dateText, item.timeText].filter(Boolean).join(' ');
+  const placePart = [item.room || item.location, item.seat ? `Seat ${item.seat}` : ''].filter(Boolean).join(' · ');
+  return [code, datePart, placePart].filter(Boolean).join(' · ');
+}
+
+async function runWiseflowPull() {
+  if (!wiseflowBtn) return;
+  wiseflowBtn.disabled = true;
+  if (wiseflowBtnLabel) wiseflowBtnLabel.textContent = 'Pulling WISEflow seats…';
+  resultsList.hidden = true;
+  statusEl.textContent = 'Reading upcoming exam rooms & seats from your open WISEflow tab…';
+  try {
+    const res = await chrome.runtime.sendMessage({ action: 'syncWiseflowLogistics' });
+    if (res?.needsWiseflowTab) {
+      const targetUrl = (typeof res.loginUrl === 'string' && /^https:\/\//i.test(res.loginUrl))
+        ? res.loginUrl
+        : 'https://europe.wiseflow.net/';
+      statusEl.textContent = 'Opened WISEflow — sign in via Feide, then click Pull WISEflow Exam Seats again.';
+      await chrome.tabs.create({ url: targetUrl }).catch(() => {});
+      return;
+    }
+    if (res?.needsLogin) {
+      statusEl.textContent = res.error || 'Sign in to WISEflow in your open tab, then click Pull again.';
+      return;
+    }
+    if (!res?.ok) {
+      statusEl.textContent = res?.error || 'Could not pull WISEflow exam seats.';
+      return;
+    }
+    const items = Array.isArray(res.items) ? res.items : [];
+    if (!items.length) {
+      statusEl.textContent = 'No upcoming WISEflow exam rooms or seats found on this tab.';
+      return;
+    }
+    const codes = items
+      .map((x) => x.courseCode || x.title)
+      .filter(Boolean)
+      .slice(0, 5)
+      .join(', ');
+    statusEl.textContent = `Synced ${items.length} exam seat${items.length === 1 ? '' : 's'}${codes ? `: ${codes}` : ''}`;
+    resultsList.replaceChildren();
+    for (const item of items) {
+      const li = document.createElement('li');
+      li.className = 'ok';
+      li.appendChild(createSvgIcon('ok'));
+      const span = document.createElement('span');
+      span.textContent = formatWiseflowExamRow(item);
+      li.appendChild(span);
+      resultsList.appendChild(li);
+    }
+    resultsList.hidden = false;
+    if (logisticsBar && !logisticsBar.hidden) {
+      logisticsBar.classList.add('is-live', 'is-fresh');
+      logisticsBar.classList.remove('is-stale');
+      if (logisticsSub) {
+        logisticsSub.replaceChildren();
+        logisticsSub.appendChild(createLiveDot());
+        logisticsSub.appendChild(document.createTextNode('Ready · synced now'));
+      }
+    }
+  } catch (err) {
+    statusEl.textContent = err?.message || 'Could not pull WISEflow exam seats.';
+  } finally {
+    wiseflowBtn.disabled = false;
+    if (wiseflowBtnLabel) wiseflowBtnLabel.textContent = 'Pull WISEflow Exam Seats';
+  }
+}
+
+wiseflowBtn?.addEventListener('click', async () => {
+  if (chrome.permissions?.request) {
+    const granted = await chrome.permissions.request({ origins: WISEFLOW_ORIGINS }).catch(() => false);
+    if (!granted) {
+      statusEl.textContent = 'Allow read-only WISEflow access when prompted to pull your exam room and seat.';
+      return;
+    }
+  }
+  await runWiseflowPull();
+});
 
 CHIP_MAP.portal?.addEventListener('click', () => {
   const href = CHIP_MAP.portal?.href || '';

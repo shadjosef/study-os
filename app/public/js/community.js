@@ -2720,6 +2720,7 @@ window.StudyCommunity = (() => {
     const panel = root.querySelector('#community-admin-panel');
     if (!panel || !me?.isAdmin) return;
     let lastCreatedCode = '';
+    let adminMemberFilter = 'all';
 
     async function loadAdmin() {
       const body = panel.querySelector('#community-admin-body');
@@ -3117,7 +3118,25 @@ window.StudyCommunity = (() => {
         if (hrs < 24) return `${hrs}h ago`;
         return `${Math.round(hrs / 24)}d ago`;
       };
-      const memberRows = (members || []).map((m) => {
+      const extractCanvasHost = (rawOrigin) => {
+        const cleaned = String(rawOrigin || '').trim();
+        if (!cleaned) return '';
+        try {
+          return new URL(cleaned).hostname;
+        } catch {
+          return cleaned.replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+        }
+      };
+      const allMembers = Array.isArray(members) ? members : [];
+      const hasMemberPass = (m) => Boolean(m.id === me.id || m.has_archive_pass === true || Number(m.has_archive_pass || m.hasArchivePass) === 1);
+      const missingPassCount = allMembers.filter((m) => !hasMemberPass(m)).length;
+      const unsyncedCount = allMembers.filter((m) => !extractCanvasHost(m.canvas_origin || m.canvasOrigin)).length;
+      const rowMatchesFilter = (hasPass, hasCanvas) => {
+        if (adminMemberFilter === 'missing_pass') return !hasPass;
+        if (adminMemberFilter === 'unsynced') return !hasCanvas;
+        return true;
+      };
+      const memberRows = allMembers.map((m) => {
         const isSelf = m.id === me.id;
         const locked = !isSelf && m.nicknameChangedAt > 0 && m.nicknameChangedAt + 30 * 86_400_000 > now;
         const lastSeenMs = Math.max(Number(m.presenceUpdatedAt || 0), Number(m.backupUpdatedAt || 0));
@@ -3133,14 +3152,43 @@ window.StudyCommunity = (() => {
           m.secondaryLanguage ? `<span class="badge">${esc(m.secondaryLanguage.toUpperCase())}</span>` : '',
           Number(m.newsletterOptIn) === 1 ? '<span class="badge good">Digest</span>' : '',
         ].filter(Boolean).join(' ');
-        return `<tr>
-          <td><span class="community-member-inline">${avatarHtml(m.nickname, m.avatar, 26)}<strong>${esc(m.nickname)}</strong>${isSelf ? ' <span class="badge admin-badge">You</span>' : ''}${prefTags ? ' ' + prefTags : ''}</span></td>
-          <td>${(m.studyMinutes / 60).toFixed(1)}h · ${m.completed} Qs${m.attempts ? `<br><small class="muted">${m.attempts} att${m.accuracy != null ? ` · ${m.accuracy}%` : ''}</small>` : ''}</td>
+        const schoolMajorBits = [
+          isPublicBadgeVal(m.school) ? m.school : '',
+          isPublicBadgeVal(m.major) ? formatMajorDisplay(m.major) : '',
+        ].filter(Boolean).join(' · ');
+        const hasPass = hasMemberPass(m);
+        const rawOrigin = String(m.canvas_origin || m.canvasOrigin || '').trim();
+        const canvasHost = extractCanvasHost(rawOrigin);
+        const studyMin = Number(m.study_minutes ?? m.studyMinutes ?? 0);
+        const attemptsCnt = Number(m.attempts || 0);
+        const accessBadgeHtml = isSelf
+          ? `<span class="badge admin-badge">${uiIco('check', { size: 11 })} Full Access</span>`
+          : hasPass
+          ? `<span class="badge good admin-access-badge" title="${m.archivePassSource === 'admin_direct' ? 'Granted directly by admin' : 'Unlocked via invite access code'}">${uiIco('check', { size: 11 })} Full Access</span>`
+          : `<span class="badge warn admin-access-badge is-missing" title="No active archive pass — sees blurred/locked BI PDF gate unless Canvas-synced">${uiIco('lock', { size: 11 })} No Archive Pass</span>`;
+        const syncBadgeHtml = canvasHost
+          ? `<span class="badge live admin-sync-badge" title="${esc(rawOrigin)}">${uiIco('globe', { size: 11 })} ${esc(canvasHost)}</span>`
+          : `<span class="badge bad admin-sync-badge is-unsynced" title="Has not synced a Canvas institution yet">${uiIco('alert', { size: 11 })} No Canvas Sync</span>`;
+        const visibleByFilter = rowMatchesFilter(hasPass, Boolean(canvasHost));
+        return `<tr data-mem-row="${esc(m.id)}" data-mem-missing-pass="${hasPass ? '0' : '1'}" data-mem-unsynced="${canvasHost ? '0' : '1'}"${visibleByFilter ? '' : ' hidden'}>
+          <td>
+            <span class="community-member-inline">${avatarHtml(m.nickname, m.avatar, 26)}<strong>${esc(m.nickname)}</strong>${isSelf ? ' <span class="badge admin-badge">You</span>' : ''}${prefTags ? ' ' + prefTags : ''}</span>
+            ${schoolMajorBits ? `<div class="admin-member-sub muted">${esc(schoolMajorBits)}</div>` : ''}
+          </td>
+          <td>
+            <div class="admin-access-stack">
+              ${accessBadgeHtml}
+              ${syncBadgeHtml}
+            </div>
+          </td>
+          <td>${(studyMin / 60).toFixed(1)}h · ${m.completed || 0} Qs${attemptsCnt ? `<br><small class="muted">${attemptsCnt} att${m.accuracy != null ? ` · ${m.accuracy}%` : ''}</small>` : ''}</td>
           <td>${esc(fmtAgo(lastSeenMs))}${liveNote ? `<br><small class="muted">${esc(liveNote)}</small>` : ''}${extraBits ? `<br><small class="muted">${esc(extraBits)}</small>` : ''}</td>
           <td>${m.breakCount ? `${formatBreakDuration(m.breakMinutes)} · ${m.breakCount}×` : '—'}</td>
           <td>${locked ? `<span class="badge warn">Locked until ${esc(formatOsloDate(m.nicknameChangedAt + 30 * 86_400_000))}</span>` : '<span class="badge good">Unlocked</span>'}</td>
           <td>
-            <div class="row-actions">
+            <div class="row-actions admin-member-actions">
+              ${!isSelf && !hasPass ? `<button type="button" class="primary-btn admin-grant-pass-btn" data-mem-grant-pass="${esc(m.id)}" data-mem-name="${esc(m.nickname)}">${uiIco('check', { size: 11 })} Grant Full Access</button>` : ''}
+              ${!isSelf && hasPass ? `<button type="button" class="ghost-btn admin-revoke-pass-btn" data-mem-revoke-pass="${esc(m.id)}" data-mem-name="${esc(m.nickname)}">Revoke Pass</button>` : ''}
               <button type="button" class="ghost-btn" data-mem-rename="${esc(m.id)}" data-mem-name="${esc(m.nickname)}" style="padding:4px 9px;font-size:12px">Rename</button>
               ${locked ? `<button type="button" class="ghost-btn" data-mem-reset="${esc(m.id)}" style="padding:4px 9px;font-size:12px">Reset 30d lock</button>` : ''}
               ${isSelf ? '' : `<button type="button" class="ghost-btn" data-mem-remove="${esc(m.id)}" data-mem-name="${esc(m.nickname)}" style="padding:4px 9px;font-size:12px">Remove</button>`}
@@ -3219,14 +3267,22 @@ window.StudyCommunity = (() => {
             <tbody>${inviteRows}</tbody></table></div>` : '<p class="muted" style="margin-top:8px">No custom invite codes created yet.</p>'}
         </div>
 
-        <div class="admin-section">
-          <div class="row-between">
-            <h3>Members (${(members || []).length})</h3>
-            <span class="badge${newsletterCount ? ' good' : ''}">Newsletter opt-ins: ${Number(newsletterCount) || 0}</span>
+        <div class="admin-section" id="admin-members-section">
+          <div class="row-between" style="gap:8px;flex-wrap:wrap">
+            <h3 style="margin:0">Members (${allMembers.length})</h3>
+            <div class="row-actions" style="gap:6px;flex-wrap:wrap">
+              <div class="admin-member-filters" role="group" aria-label="Filter members by access status">
+                <button type="button" class="preset-chip ${adminMemberFilter === 'all' ? 'active' : ''}" aria-pressed="${adminMemberFilter === 'all' ? 'true' : 'false'}" data-admin-member-filter="all">All (${allMembers.length})</button>
+                <button type="button" class="preset-chip ${adminMemberFilter === 'missing_pass' ? 'active' : ''}" aria-pressed="${adminMemberFilter === 'missing_pass' ? 'true' : 'false'}" data-admin-member-filter="missing_pass">Missing Pass (${missingPassCount})</button>
+                <button type="button" class="preset-chip ${adminMemberFilter === 'unsynced' ? 'active' : ''}" aria-pressed="${adminMemberFilter === 'unsynced' ? 'true' : 'false'}" data-admin-member-filter="unsynced">Unsynced (${unsyncedCount})</button>
+              </div>
+              <span class="badge${newsletterCount ? ' good' : ''}">Newsletter opt-ins: ${Number(newsletterCount) || 0}</span>
+            </div>
           </div>
-          ${memberRows ? `<div class="community-table"><table>
-            <thead><tr><th>Member</th><th>Study</th><th>Last active / Live</th><th>Breaks</th><th>Nickname lock</th><th>Actions</th></tr></thead>
+          ${memberRows ? `<div class="community-table admin-members-table-wrap" style="margin-top:8px"><table>
+            <thead><tr><th>Member</th><th>Access &amp; Sync</th><th>Study</th><th>Last active / Live</th><th>Breaks</th><th>Nickname lock</th><th>Actions</th></tr></thead>
             <tbody>${memberRows}</tbody></table></div>` : ''}
+          <p id="admin-members-empty" class="muted" style="margin-top:8px"${allMembers.some((m) => rowMatchesFilter(hasMemberPass(m), Boolean(extractCanvasHost(m.canvas_origin || m.canvasOrigin)))) ? ' hidden' : ''}>${allMembers.length ? 'No members match this access filter.' : 'No members yet.'}</p>
         </div>
       `;
 
@@ -3331,6 +3387,68 @@ window.StudyCommunity = (() => {
             await loadAdmin();
           } catch (err) {
             status.textContent = err.message;
+            btn.disabled = false;
+          }
+        };
+      }
+
+      const applyAdminMemberFilter = (nextFilter) => {
+        adminMemberFilter = nextFilter || 'all';
+        const sec = body.querySelector('#admin-members-section');
+        if (!sec) return;
+        let visibleCount = 0;
+        for (const row of sec.querySelectorAll('tr[data-mem-row]')) {
+          const isMissingPass = row.dataset.memMissingPass === '1';
+          const isUnsynced = row.dataset.memUnsynced === '1';
+          const show = adminMemberFilter === 'missing_pass'
+            ? isMissingPass
+            : adminMemberFilter === 'unsynced'
+            ? isUnsynced
+            : true;
+          row.hidden = !show;
+          if (show) visibleCount++;
+        }
+        for (const chip of sec.querySelectorAll('[data-admin-member-filter]')) {
+          const isOn = chip.dataset.adminMemberFilter === adminMemberFilter;
+          chip.classList.toggle('active', isOn);
+          chip.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+        }
+        const tableWrap = sec.querySelector('.admin-members-table-wrap');
+        if (tableWrap) tableWrap.hidden = visibleCount === 0;
+        const emptyEl = sec.querySelector('#admin-members-empty');
+        if (emptyEl) emptyEl.hidden = visibleCount > 0;
+      };
+
+      for (const chip of body.querySelectorAll('[data-admin-member-filter]')) {
+        chip.onclick = () => applyAdminMemberFilter(chip.dataset.adminMemberFilter || 'all');
+      }
+
+      for (const btn of body.querySelectorAll('[data-mem-grant-pass]')) {
+        btn.onclick = async () => {
+          btn.disabled = true;
+          status.textContent = `Granting Full Access to ${btn.dataset.memName || 'member'}…`;
+          try {
+            await request('/admin/members', { action: 'grant_archive_pass', id: btn.dataset.memGrantPass });
+            toast(`Granted Full Access to ${btn.dataset.memName || 'member'}.`);
+            await loadAdmin();
+          } catch (err) {
+            status.textContent = err.message || 'Could not grant archive pass.';
+            btn.disabled = false;
+          }
+        };
+      }
+
+      for (const btn of body.querySelectorAll('[data-mem-revoke-pass]')) {
+        btn.onclick = async () => {
+          if (!window.confirm(`Revoke Full Access archive pass for "${btn.dataset.memName}"? They will still keep their progress and can use Canvas Sync.`)) return;
+          btn.disabled = true;
+          status.textContent = `Revoking archive pass for ${btn.dataset.memName || 'member'}…`;
+          try {
+            await request('/admin/members', { action: 'revoke_archive_pass', id: btn.dataset.memRevokePass });
+            toast(`Revoked archive pass for ${btn.dataset.memName || 'member'}.`);
+            await loadAdmin();
+          } catch (err) {
+            status.textContent = err.message || 'Could not revoke archive pass.';
             btn.disabled = false;
           }
         };

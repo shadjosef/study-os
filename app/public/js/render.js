@@ -5178,6 +5178,696 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         e.preventDefault();
       }
     });
+
+    initStudyUiEnhancers();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Study-OS UI Enhancers: Exam Failure/Retry Controls, WISEflow Logistics Sync,
+  // & Blurred Access Lock Gates (safe, idempotent, zero-emoji SVG icons)
+  // ---------------------------------------------------------------------------
+  const ACCESS_GATE_DISMISS_KEY = 'study-os-access-gate-dismissed-v1';
+  let isApplyingEnhancers = false;
+  let enhancerRaf = 0;
+  let enhancerObserver = null;
+
+  function openAccessUnlockFlow(kind = 'canvas') {
+    if (kind === 'code') {
+      const btn = document.getElementById('btn-member-library');
+      if (btn && typeof btn.onclick === 'function') {
+        btn.click();
+        return;
+      }
+      const dlg = document.getElementById('member-dialog');
+      if (dlg && typeof dlg.showModal === 'function') {
+        if (!dlg.open) dlg.showModal();
+        return;
+      }
+      window.StudyApp?.openBiSyncHub?.();
+      return;
+    }
+    if (kind === 'materials') {
+      window.StudyApp?.openBiSyncHub?.({ focusMaterials: true });
+      return;
+    }
+    if (typeof window.StudyApp?.openBiSyncHub === 'function') {
+      window.StudyApp.openBiSyncHub();
+      return;
+    }
+    const dlg = document.getElementById('canvas-sync-dialog');
+    if (dlg && typeof dlg.showModal === 'function' && !dlg.open) dlg.showModal();
+  }
+
+  function getAccessLockState() {
+    const isStatic = Boolean(window.StudyApp?.isStaticMode?.());
+    if (!isStatic) return null;
+    if (window.StudyCommunity?.me?.()?.isAdmin) return null;
+    const syncSt = window.StudyApp?.getBiSyncStatus?.() || null;
+    const hasCanvasSync = Boolean(syncSt?.hasEverSynced);
+    const archiveEnabled = Boolean(window.StudyMembers?.enabled);
+    const hasArchivePass = !archiveEnabled || Boolean(window.StudyMembers?.isUnlocked?.());
+    const missingCanvas = !hasCanvasSync;
+    const missingArchive = archiveEnabled && !hasArchivePass;
+    if (!missingCanvas && !missingArchive) return null;
+    return { missingCanvas, missingArchive, hasCanvasSync, hasArchivePass };
+  }
+
+  function renderAccessLockGateHtml({ context = 'course', courseCode = '', courseTitle = '', compact = false } = {}) {
+    const st = getAccessLockState();
+    if (!st) return '';
+    const badges = [];
+    if (st.missingCanvas) {
+      badges.push(`<span class="access-lock-pill is-missing-canvas">${icon('alert', { size: 11 })} ${esc(tr('Missing Canvas sync', 'Mangler Canvas-synk'))}</span>`);
+    }
+    if (st.missingArchive) {
+      badges.push(`<span class="access-lock-pill is-missing-archive">${icon('lock', { size: 11 })} ${esc(tr('Missing BI archive access', 'Mangler BI-arkivtilgang'))}</span>`);
+    }
+
+    const courseCtx = [courseCode, courseTitle].filter(Boolean).join(' · ');
+    const headline = st.missingCanvas && st.missingArchive
+      ? tr('Unlock original BI PDFs, figures & Canvas files', 'Lås opp originale BI-PDF-er, figurer og Canvas-filer')
+      : st.missingCanvas
+      ? tr('Connect Canvas to sync your courses & PDFs', 'Koble til Canvas for å synke fag og PDF-er')
+      : tr('Unlock BI archive PDFs & worked solutions', 'Lås opp BI-arkivets PDF-er og løsningsforslag');
+
+    const desc = st.missingCanvas && st.missingArchive
+      ? tr(
+          'Practice questions stay open, while original exam PDFs and handouts stay locked until you sync Canvas or enter a class access code.',
+          'Øvingsoppgaver er åpne, mens originale eksamens-PDF-er og filer er låst til du synker Canvas eller legger inn tilgangskode.'
+        )
+      : st.missingCanvas
+      ? tr(
+          'Run a 30-second Canvas sync to pull your live course files, assignment deadlines, and inline PDF pages.',
+          'Kjør en 30-sekunders Canvas-synk for å hente emnefiler, frister og innebygde PDF-sider.'
+        )
+      : tr(
+          'Enter your class access code (e.g. BI2026) or drop your own downloaded PDFs privately in this browser.',
+          'Skriv inn klassens tilgangskode (f.eks. BI2026) eller slipp dine egne nedlastede PDF-er privat i nettleseren.'
+        );
+
+    const primaryAction = st.missingCanvas
+      ? { kind: 'canvas', label: tr('Sync Canvas Now →', 'Synk Canvas nå →') }
+      : { kind: 'code', label: tr('Enter Access Code →', 'Skriv inn tilgangskode →') };
+    const secondaryAction = st.missingCanvas && st.missingArchive
+      ? { kind: 'code', label: tr('Unlock with Access Code', 'Lås opp med kode') }
+      : st.missingArchive
+      ? { kind: 'materials', label: tr('Attach Local PDF', 'Legg til lokal PDF') }
+      : null;
+
+    const previewHeader = courseCtx || (context === 'exams'
+      ? 'Official BI Past Exam · Worked Solution PDF'
+      : 'Course Source PDF · Exam Figures & Handouts');
+
+    return `
+      <aside class="access-lock-gate${compact ? ' is-compact' : ''}" data-access-lock-gate="${esc(context)}" aria-label="${esc(headline)}">
+        <div class="access-lock-preview" aria-hidden="true">
+          <div class="access-lock-preview-head">
+            <span class="access-lock-preview-tag">${esc(previewHeader)}</span>
+            <span class="access-lock-preview-page">PDF p. 4 / 12</span>
+          </div>
+          <div class="access-lock-preview-lines">
+            <div class="access-lock-line is-title"></div>
+            <div class="access-lock-line is-wide"></div>
+            <div class="access-lock-line is-med"></div>
+            <div class="access-lock-preview-grid">
+              <div class="access-lock-box"><span>Exhibit 2.1 · Income Statement</span></div>
+              <div class="access-lock-box"><span>Worked Rubric · Step 1–4</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="access-lock-overlay">
+          <div class="access-lock-icon-badge" aria-hidden="true">${icon('lock', { size: 17 })}</div>
+          <div class="access-lock-copy">
+            <div class="access-lock-pills">${badges.join('')}</div>
+            <strong class="access-lock-title">${esc(headline)}</strong>
+            <p class="access-lock-desc">${esc(desc)}</p>
+          </div>
+          <div class="access-lock-actions">
+            <button type="button" class="primary-btn access-lock-cta" data-access-lock-cta="${esc(primaryAction.kind)}">${esc(primaryAction.label)}</button>
+            ${secondaryAction ? `<button type="button" class="ghost-btn access-lock-secondary" data-access-lock-cta="${esc(secondaryAction.kind)}">${esc(secondaryAction.label)}</button>` : ''}
+            <button type="button" class="mini-tool-btn access-lock-dismiss" data-access-lock-dismiss="1" aria-label="${esc(tr('Dismiss access notice for this session', 'Skjul melding for denne økten'))}" title="${esc(tr('Dismiss for this session', 'Skjul for denne økten'))}">${icon('x', { size: 13 })}</button>
+          </div>
+        </div>
+      </aside>
+    `;
+  }
+
+  function bindAccessLockGateEvents(gateEl) {
+    if (!gateEl || gateEl.dataset.lockBound === '1') return;
+    gateEl.dataset.lockBound = '1';
+    gateEl.querySelectorAll('[data-access-lock-cta]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        openAccessUnlockFlow(btn.dataset.accessLockCta || 'canvas');
+      });
+    });
+    gateEl.querySelector('[data-access-lock-dismiss]')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      try { sessionStorage.setItem(ACCESS_GATE_DISMISS_KEY, '1'); } catch {}
+      document.querySelectorAll('[data-access-lock-gate]').forEach((el) => el.remove());
+    });
+  }
+
+  function enhanceAccessLockGates() {
+    let dismissed = false;
+    try { dismissed = sessionStorage.getItem(ACCESS_GATE_DISMISS_KEY) === '1'; } catch {}
+    const st = dismissed ? null : getAccessLockState();
+    if (!st) {
+      document.querySelectorAll('[data-access-lock-gate]').forEach((el) => el.remove());
+      return;
+    }
+
+    const sig = `${st.missingCanvas ? '1' : '0'}:${st.missingArchive ? '1' : '0'}`;
+
+    // 1. Course Explorer view
+    const coursePanel = document.querySelector('#course-explorer-root > .panel');
+    if (coursePanel) {
+      const existing = coursePanel.querySelector('[data-access-lock-gate="course"]');
+      if (!existing || existing.dataset.lockSig !== sig) {
+        if (existing) existing.remove();
+        const headingText = coursePanel.querySelector('h2')?.textContent?.trim() || '';
+        const parts = headingText.split('·').map((s) => s.trim());
+        const html = renderAccessLockGateHtml({
+          context: 'course',
+          courseCode: parts[0] || '',
+          courseTitle: parts.slice(1).join(' · ') || '',
+          compact: false,
+        });
+        if (html) {
+          const wrap = document.createElement('div');
+          wrap.innerHTML = html.trim();
+          const gate = wrap.firstElementChild;
+          if (gate) {
+            gate.dataset.lockSig = sig;
+            const anchor = coursePanel.querySelector('.exp-status-tabs');
+            if (anchor) anchor.before(gate);
+            else coursePanel.appendChild(gate);
+            bindAccessLockGateEvents(gate);
+          }
+        }
+      }
+    }
+
+    // 2. Exams Hub view
+    const examsRoot = document.getElementById('exams-hub-root');
+    if (examsRoot && examsRoot.querySelector('.exam-course-card')) {
+      const existing = examsRoot.querySelector('[data-access-lock-gate="exams"]');
+      if (!existing || existing.dataset.lockSig !== sig) {
+        if (existing) existing.remove();
+        const html = renderAccessLockGateHtml({ context: 'exams', compact: true });
+        if (html) {
+          const wrap = document.createElement('div');
+          wrap.innerHTML = html.trim();
+          const gate = wrap.firstElementChild;
+          if (gate) {
+            gate.dataset.lockSig = sig;
+            const firstCourse = examsRoot.querySelector('.exam-course-card');
+            if (firstCourse) firstCourse.before(gate);
+            else examsRoot.appendChild(gate);
+            bindAccessLockGateEvents(gate);
+          }
+        }
+      }
+    }
+  }
+
+  function resolveExamFailureSummary(courseId, examId) {
+    const cid = String(courseId || '');
+    const eid = String(examId || '');
+    if (!cid || !eid) return null;
+
+    if (typeof window.StudyRunner?.getExamFailureSummary === 'function') {
+      try {
+        const raw = window.StudyRunner.getExamFailureSummary(cid, eid);
+        if (raw && typeof raw === 'object') {
+          const failedIds = Array.isArray(raw.failedIds) ? raw.failedIds.filter(Boolean) : [];
+          const aiAssistedIds = Array.isArray(raw.aiAssistedIds) ? raw.aiAssistedIds.filter(Boolean) : [];
+          const recentAiIds = Array.isArray(raw.recentAiIds) ? raw.recentAiIds.filter(Boolean) : [];
+          return {
+            failedIds,
+            aiAssistedIds,
+            recentAiIds,
+            hoursSinceLatestAi: Number.isFinite(Number(raw.hoursSinceLatestAi)) ? Number(raw.hoursSinceLatestAi) : null,
+            totalQuestions: Math.max(0, Number(raw.totalQuestions || 0)),
+            passedCount: Math.max(0, Number(raw.passedCount || 0)),
+            hasCompletedAttempt: Boolean(raw.hasCompletedAttempt),
+            bestGrade: raw.bestGrade ?? null,
+            isMidRetry: Boolean(raw.isMidRetry),
+            fromRunner: true,
+          };
+        }
+      } catch {}
+    }
+
+    // Safe local fallback when StudyRunner.getExamFailureSummary is unavailable
+    const resMap = window.StudyApp?.getExamResultsMap?.() || {};
+    const saved = resMap[`${cid}:${eid}`] || null;
+    const paused = window.StudyRunner?.getRun?.() || null;
+    const isPausedSame = Boolean(
+      paused
+      && !paused.paperSubmitted
+      && paused.mode === 'exam'
+      && paused.courseMeta?.courseId === cid
+      && String(paused.examCollectionId || '') === eid
+    );
+    const completedAttempts = Number(saved?.completedAttempts || 0);
+    const hasCompletedAttempt = completedAttempts > 0
+      || Boolean(saved && Number(saved.gradedCount || 0) > 0 && Number(saved.totalCount || 0) > 0 && Number(saved.gradedCount) >= Number(saved.totalCount));
+    const failedIds = Array.isArray(saved?.failedIds) ? saved.failedIds.filter(Boolean) : [];
+    const aiAssistedIds = Array.isArray(saved?.aiAssistedIds) ? saved.aiAssistedIds.filter(Boolean) : [];
+    const totalQuestions = Math.max(0, Number(saved?.totalCount || 0));
+    const passedCount = Math.max(0, Number(saved?.passedCount ?? (totalQuestions ? totalQuestions - failedIds.length : 0)));
+    const isMidRetry = Boolean(
+      (isPausedSame && (paused?.retryFailedOnly || !hasCompletedAttempt))
+      || saved?.isMidRetry
+    );
+    return {
+      failedIds,
+      aiAssistedIds,
+      recentAiIds: [],
+      hoursSinceLatestAi: null,
+      totalQuestions,
+      passedCount,
+      hasCompletedAttempt,
+      bestGrade: saved?.bestPct != null && hasCompletedAttempt
+        ? (window.StudyApp?.gradeFromPct?.(Number(saved.bestPct)) || null)
+        : null,
+      isMidRetry,
+      fromRunner: false,
+    };
+  }
+
+  function normalizeGradeObj(bestGrade) {
+    if (!bestGrade) return null;
+    if (typeof bestGrade === 'string') {
+      const m = bestGrade.trim().match(/^([A-F])(?:\s*[·•:-]\s*(\d{1,3})%?)?/i);
+      if (!m) return null;
+      const letter = m[1].toUpperCase();
+      return {
+        letter,
+        pct: m[2] != null ? Number(m[2]) : null,
+        cls: `grade-${letter.toLowerCase()}`,
+      };
+    }
+    if (typeof bestGrade === 'object' && bestGrade.letter) {
+      const letter = String(bestGrade.letter).trim().toUpperCase();
+      if (!/^[A-F]$/.test(letter)) return null;
+      return {
+        letter,
+        pct: Number.isFinite(Number(bestGrade.pct)) ? Math.round(Number(bestGrade.pct)) : null,
+        cls: bestGrade.cls || `grade-${letter.toLowerCase()}`,
+      };
+    }
+    return null;
+  }
+
+  async function launchExamCardRun({ courseId, examId, title, durMin, onlyQuestionIds = null, retryFailedOnly = false, freshExamSit = false }) {
+    try {
+      const catalog = window.StudyApp?.getCatalog?.() || [];
+      const courseMeta = catalog.find((c) => c.courseId === courseId) || null;
+      const bank = typeof window.StudyApp?.ensureCourseBank === 'function'
+        ? await window.StudyApp.ensureCourseBank(courseId)
+        : null;
+      const colObj = (bank?.collections || []).find((c) => String(c.id) === String(examId)) || null;
+      const allCollQids = (bank?.questions || [])
+        .filter((q) => q.available !== false && String(q.collectionId) === String(examId))
+        .map((q) => q.id);
+      const targetIds = Array.isArray(onlyQuestionIds) && onlyQuestionIds.length
+        ? onlyQuestionIds
+        : allCollQids;
+      if (!targetIds.length) {
+        toast('No questions available for that exam run.');
+        return;
+      }
+      let examStyle = 'guided';
+      try {
+        examStyle = localStorage.getItem('study-os-exam-style-v1') === 'blind' ? 'blind' : 'guided';
+      } catch {}
+      const resolvedDur = Number(durMin || colObj?.durationMinutes || courseMeta?.examInfo?.durationMinutes || 180);
+      const baseTitle = title || colObj?.title || 'Exam';
+      const payload = {
+        courseId,
+        examId,
+        courseMeta,
+        bank,
+        questionIds: allCollQids.length ? allCollQids : targetIds,
+        fullExamQuestionIds: allCollQids.length ? allCollQids : targetIds,
+        mode: 'exam',
+        examStyle: retryFailedOnly ? 'guided' : examStyle,
+        examCollectionId: colObj?.id || examId,
+        examTitle: retryFailedOnly ? `${baseTitle} · Retry Failed` : baseTitle,
+        durationMinutes: resolvedDur,
+        retryFailedOnly: Boolean(retryFailedOnly),
+        profile: 'exam',
+      };
+      if (!retryFailedOnly) {
+        payload.freshExamSit = Boolean(freshExamSit);
+      }
+      if (retryFailedOnly && Array.isArray(onlyQuestionIds) && onlyQuestionIds.length) {
+        payload.onlyQuestionIds = [...onlyQuestionIds];
+      }
+      if (typeof window.StudyRunner?.startRun !== 'function') {
+        toast('Exam runner is still loading — try again in a moment.');
+        return;
+      }
+      const res = window.StudyRunner.startRun(payload);
+      if (res === null) return;
+      if (retryFailedOnly) {
+        toast(`Retrying ${targetIds.length} failed / AI-assisted task${targetIds.length === 1 ? '' : 's'}.`);
+      } else if (freshExamSit) {
+        toast('Fresh exam retake started — previous attempt saved in history.');
+      }
+    } catch (err) {
+      toast(err?.message || 'Could not start exam run.');
+    }
+  }
+
+  function enhanceExamCards(rootEl = document.getElementById('exams-hub-root')) {
+    if (!rootEl) return;
+    const cards = rootEl.querySelectorAll('.exam-pack-card[data-sit-course][data-sit-coll]');
+    if (!cards.length) return;
+
+    const GRADE_RANK = { A: 5, B: 4, C: 3, D: 2, E: 1, F: 0 };
+
+    cards.forEach((card) => {
+      const courseId = card.dataset.sitCourse || '';
+      const examId = card.dataset.sitColl || '';
+      if (!courseId || !examId) return;
+      const summary = resolveExamFailureSummary(courseId, examId);
+      if (!summary) return;
+
+      const failCount = summary.failedIds.length;
+      const aiCount = summary.aiAssistedIds.length;
+      const bestG = normalizeGradeObj(summary.bestGrade);
+      const sig = [
+        failCount,
+        aiCount,
+        summary.totalQuestions,
+        summary.passedCount,
+        summary.hasCompletedAttempt ? 1 : 0,
+        summary.isMidRetry ? 1 : 0,
+        bestG ? `${bestG.letter}:${bestG.pct ?? ''}` : '',
+        summary.fromRunner ? 1 : 0,
+      ].join('|');
+
+      if (card.dataset.studyosExamSig === sig) return;
+      card.dataset.studyosExamSig = sig;
+
+      const topRow = card.querySelector('.exam-pack-top');
+      const medalEl = topRow?.querySelector('.exam-grade-medal') || null;
+      const bodyEl = card.querySelector('.exam-pack-body');
+
+      // 1. Fix stuck 'F' badge during mid-retry or incomplete exam attempt
+      const shouldHideHardGrade = summary.isMidRetry || (summary.fromRunner && !summary.hasCompletedAttempt);
+      if (shouldHideHardGrade) {
+        const retryLabel = summary.isMidRetry && summary.totalQuestions > 0
+          ? `Retry ${summary.passedCount}/${summary.totalQuestions}`
+          : summary.passedCount > 0 && summary.totalQuestions > 0
+          ? `In Progress · ${summary.passedCount}/${summary.totalQuestions}`
+          : 'In Progress';
+        if (medalEl) {
+          const pill = document.createElement('span');
+          pill.className = 'exam-status-pill is-prog exam-retry-status-pill';
+          pill.dataset.examStatusOverride = '1';
+          pill.textContent = retryLabel;
+          pill.title = 'Complete the full exam attempt or finish retrying failed items to compute a final BI grade.';
+          medalEl.replaceWith(pill);
+        } else {
+          const existingProgPill = topRow?.querySelector('.exam-status-pill');
+          if (existingProgPill && summary.isMidRetry) {
+            existingProgPill.className = 'exam-status-pill is-prog exam-retry-status-pill';
+            existingProgPill.textContent = retryLabel;
+          }
+        }
+        const stuckBestF = card.querySelector('.exam-best-label .exam-inline-grade.grade-f');
+        if (stuckBestF) {
+          const bestWrap = stuckBestF.closest('.exam-best-label');
+          if (bestWrap) {
+            bestWrap.className = 'exam-best-label muted';
+            bestWrap.textContent = retryLabel;
+          }
+        }
+        const progStat = card.querySelector('.exam-card-prog-stat strong');
+        if (progStat && /^Grade\s+F\b/i.test(progStat.textContent || '')) {
+          progStat.textContent = retryLabel;
+        }
+        const progFill = card.querySelector('.exam-prog-fill.grade-f');
+        if (progFill) progFill.classList.remove('grade-f');
+      } else if (summary.hasCompletedAttempt && bestG && failCount === 0 && medalEl) {
+        const currentLetter = (medalEl.querySelector('b')?.textContent || '').trim().replace(/[^A-F]/gi, '').toUpperCase();
+        if (currentLetter && (GRADE_RANK[bestG.letter] ?? -1) > (GRADE_RANK[currentLetter] ?? -1)) {
+          medalEl.className = `exam-grade-medal ${bestG.cls}`;
+          const star = bestG.letter === 'A' ? `${icon('star', { size: 11 })} ` : '';
+          medalEl.innerHTML = `<b>${star}${esc(bestG.letter)}</b>${bestG.pct != null ? `<small>${bestG.pct}%</small>` : ''}`;
+        }
+      }
+
+      // 2. Red failed / AI-assisted badge pill
+      card.querySelectorAll('[data-exam-fail-badge]').forEach((el) => el.remove());
+      if (failCount > 0 && bodyEl) {
+        const badgeLabel = aiCount > 0 && aiCount >= failCount
+          ? `${aiCount} AI-assisted`
+          : aiCount > 0
+          ? `${failCount} failed / AI`
+          : `${failCount} failed`;
+        const hrsNote = summary.hoursSinceLatestAi != null
+          ? ` · last AI assist ${Math.max(0, Math.round(summary.hoursSinceLatestAi))}h ago`
+          : '';
+        const badgeTip = `${failCount} task${failCount === 1 ? '' : 's'} to retry solo${aiCount > 0 ? ` (${aiCount} AI-assisted${hrsNote})` : ''}`;
+        const pillWrap = document.createElement('div');
+        pillWrap.className = 'exam-fail-row';
+        pillWrap.dataset.examFailBadge = '1';
+        pillWrap.innerHTML = `<span class="exam-fail-pill" title="${esc(badgeTip)}">${icon('alert', { size: 11 })} ${esc(badgeLabel)}</span>`;
+        const metaEl = bodyEl.querySelector('.exam-pack-meta');
+        if (metaEl) metaEl.after(pillWrap);
+        else bodyEl.appendChild(pillWrap);
+      }
+
+      // 3. "Retry Failed (N)" & "Retake Exam" action bar
+      card.querySelectorAll('.exam-card-quick-actions').forEach((el) => el.remove());
+      const hasAttempted = Boolean(
+        summary.hasCompletedAttempt
+        || summary.passedCount > 0
+        || failCount > 0
+        || card.classList.contains('is-completed')
+        || card.classList.contains('is-grade-a')
+        || card.classList.contains('is-in-progress')
+        || Boolean(card.querySelector('.exam-grade-medal'))
+      );
+      if (failCount > 0 || hasAttempted) {
+        const actionsBar = document.createElement('div');
+        actionsBar.className = 'exam-card-quick-actions';
+        const btnHtml = [];
+        if (failCount > 0) {
+          btnHtml.push(`<button type="button" class="exam-retry-failed-btn" data-exam-retry-failed="1">${icon('refresh', { size: 12 })} Retry Failed (${failCount})</button>`);
+        }
+        if (hasAttempted) {
+          btnHtml.push(`<button type="button" class="exam-retake-btn" data-exam-retake="1">${icon('play', { size: 12 })} Retake Exam</button>`);
+        }
+        actionsBar.innerHTML = btnHtml.join('');
+
+        const stopAndHandle = (btn, handler) => {
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            ev.preventDefault();
+            handler();
+          });
+          btn.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.stopPropagation();
+              ev.preventDefault();
+              handler();
+            }
+          });
+        };
+
+        const title = card.dataset.sitTitle || card.querySelector('.exam-pack-title')?.textContent?.trim() || 'Exam';
+        const durMin = Number(card.dataset.sitDur || 0);
+
+        const retryBtn = actionsBar.querySelector('[data-exam-retry-failed]');
+        if (retryBtn) {
+          stopAndHandle(retryBtn, () => launchExamCardRun({
+            courseId,
+            examId,
+            title,
+            durMin,
+            onlyQuestionIds: summary.failedIds,
+            retryFailedOnly: true,
+            freshExamSit: false,
+          }));
+        }
+        const retakeBtn = actionsBar.querySelector('[data-exam-retake]');
+        if (retakeBtn) {
+          stopAndHandle(retakeBtn, () => launchExamCardRun({
+            courseId,
+            examId,
+            title,
+            durMin,
+            onlyQuestionIds: null,
+            retryFailedOnly: false,
+            freshExamSit: true,
+          }));
+        }
+
+        const ctaBox = card.querySelector('.exam-card-prog-cta');
+        if (ctaBox) ctaBox.before(actionsBar);
+        else card.appendChild(actionsBar);
+      }
+    });
+  }
+
+  function triggerWiseflowLogisticsSync(btn) {
+    if (btn && btn.disabled) return;
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('is-syncing');
+      btn.innerHTML = `${icon('refresh', { size: 12, cls: 'is-spin' })} ${esc(tr('Syncing…', 'Synker…'))}`;
+    }
+
+    let settled = false;
+    const finish = (msg) => {
+      if (settled) return;
+      settled = true;
+      window.removeEventListener('message', onReply);
+      clearTimeout(fallbackTimer);
+      if (btn) {
+        btn.disabled = false;
+        btn.classList.remove('is-syncing');
+        if (origHtml) btn.innerHTML = origHtml;
+      }
+      if (msg) toast(msg, 4200);
+    };
+
+    const requestId = `wf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const onReply = (event) => {
+      if (event.source !== window || event.origin !== window.location.origin) return;
+      const d = event.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.type === 'STUDYOS_WISEFLOW_LOGISTICS') {
+        // Handled & toasted directly by StudyApp's bridge listener — just clear loading state
+        finish('');
+        scheduleStudyUiEnhancements();
+        return;
+      }
+      if (
+        d.type === 'STUDYOS_WISEFLOW_SYNC_ACK'
+        || d.type === 'STUDYOS_WISEFLOW_SYNC_RESULT'
+        || d.type === 'STUDYOS_WISEFLOW_SYNC_COMPLETE'
+        || d.type === 'STUDY_OS_SYNC_COMPLETE'
+      ) {
+        if (d.ok === false || d.error) {
+          finish(d.error || tr('Could not sync WISEflow — sign in to WISEflow in Chrome and try again.', 'Kunne ikke synke WISEflow — logg inn på WISEflow i Chrome og prøv igjen.'));
+        } else {
+          finish(tr('WISEflow exam logistics synced.', 'WISEflow eksamenslogistikk synket.'));
+        }
+      }
+    };
+
+    window.addEventListener('message', onReply);
+    const hasExt = Boolean(document.documentElement.dataset.studyOsSyncExt);
+    const fallbackTimer = setTimeout(() => {
+      finish(
+        hasExt
+          ? tr('Update the Study-OS Chrome extension to enable 1-click WISEflow sync — or click Log Seat to enter it manually.', 'Oppdater Study-OS Chrome-utvidelsen for 1-klikks WISEflow-synk — eller klikk Logg plass.')
+          : tr('Install the Study-OS Chrome extension to sync WISEflow seats automatically — or click Log Seat to add manually.', 'Installer Study-OS Chrome-utvidelsen for automatisk WISEflow-synk — eller klikk Logg plass.')
+      );
+    }, hasExt ? 3500 : 1200);
+
+    try {
+      window.postMessage(
+        { source: 'studyos-page', type: 'STUDYOS_REQUEST_WISEFLOW_SYNC', requestId },
+        window.location.origin
+      );
+    } catch {
+      finish(tr('Could not message the Study-OS extension. Try clicking Log Seat instead.', 'Kunne ikke kontakte Study-OS-utvidelsen. Prøv Logg plass i stedet.'));
+    }
+  }
+
+  function enhanceLogisticsStrips() {
+    const strips = document.querySelectorAll('.exam-logistics-strip:not([hidden])');
+    if (!strips.length) return;
+    strips.forEach((strip) => {
+      strip.querySelectorAll('.el-card .el-actions').forEach((actions) => {
+        if (actions.querySelector('[data-sync-wiseflow]')) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'el-btn el-btn-sync-wiseflow';
+        btn.dataset.syncWiseflow = '1';
+        if (!document.getElementById('btn-sync-wiseflow-logistics')) {
+          btn.id = 'btn-sync-wiseflow-logistics';
+        }
+        btn.title = tr('Sync room, seat & candidate number from WISEflow via Study-OS Chrome extension', 'Synk rom, plass og kandidatnummer fra WISEflow via Study-OS Chrome-utvidelsen');
+        btn.innerHTML = `${icon('refresh', { size: 12 })} ${esc(tr('Sync WISEflow', 'Synk WISEflow'))}`;
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          triggerWiseflowLogisticsSync(btn);
+        });
+        const verifyBtn = actions.querySelector('.el-btn-verify');
+        if (verifyBtn) verifyBtn.after(btn);
+        else actions.prepend(btn);
+      });
+    });
+  }
+
+  function refreshStudyUiEnhancements() {
+    if (isApplyingEnhancers) return;
+    isApplyingEnhancers = true;
+    try {
+      enhanceExamCards();
+      enhanceLogisticsStrips();
+      enhanceAccessLockGates();
+    } catch {} finally {
+      isApplyingEnhancers = false;
+    }
+  }
+
+  function scheduleStudyUiEnhancements() {
+    if (isApplyingEnhancers || enhancerRaf) return;
+    enhancerRaf = requestAnimationFrame(() => {
+      enhancerRaf = 0;
+      refreshStudyUiEnhancements();
+    });
+  }
+
+  function initStudyUiEnhancers() {
+    if (enhancerObserver) return;
+    const host = document.getElementById('main-content') || document.body;
+    if (!host || typeof MutationObserver === 'undefined') {
+      refreshStudyUiEnhancements();
+      return;
+    }
+    enhancerObserver = new MutationObserver((mutations) => {
+      if (isApplyingEnhancers) return;
+      for (const m of mutations) {
+        const t = m.target;
+        if (!(t instanceof Element)) continue;
+        if (
+          t.closest('#exams-hub-root, #course-explorer-root, .exam-logistics-strip')
+          || t.id === 'view-home'
+          || t.id === 'view-exams'
+          || t.id === 'view-course'
+          || t.id === 'main-content'
+        ) {
+          scheduleStudyUiEnhancements();
+          return;
+        }
+      }
+    });
+    enhancerObserver.observe(host, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['hidden'],
+    });
+    window.addEventListener('message', (event) => {
+      if (event.source !== window || event.origin !== window.location.origin) return;
+      const t = event.data?.type;
+      if (t === 'STUDY_OS_SYNC_COMPLETE' || t === 'STUDYOS_WISEFLOW_LOGISTICS' || t === 'STUDYOS_WISEFLOW_SYNC_COMPLETE' || t === 'STUDYOS_WISEFLOW_SYNC_RESULT') {
+        scheduleStudyUiEnhancements();
+      }
+    });
+    scheduleStudyUiEnhancements();
   }
 
   function formatSyncAge(rawTs, nowMs = Date.now()) {
@@ -5298,6 +5988,12 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     scrollContainerToPrimaryRef,
     normalizeHeadingForMatch,
     bindGlobalChrome,
+    enhanceExamCards,
+    enhanceLogisticsStrips,
+    enhanceAccessLockGates,
+    renderAccessLockGateHtml,
+    triggerWiseflowLogisticsSync,
+    refreshStudyUiEnhancements,
     workClock,
     devMode,
     soundMasker,

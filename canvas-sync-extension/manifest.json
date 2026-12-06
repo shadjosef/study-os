@@ -54,6 +54,7 @@
     "https://fsweb.no/*",
     "https://studentweb.uio.no/*",
     "https://europe.wiseflow.net/*",
+    "https://*.wiseflow.net/*",
     "https://*.inspera.no/*",
     "https://inspera.oslomet.no/*"
   ],

@@ -5648,12 +5648,34 @@ window.StudyApp = (() => {
     return value.trim().replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').slice(0, maxLen);
   }
 
+  const BI_WISEFLOW_PREFIX_RE = /^(?:EXC|EBA|BØK|BOK|GRA|MET|SBM|BIE|ELE|MRK|LED|FIN|JUR|ORG|INT|QTM|REG|REV|SKT|VØA|EIE|ADM|BUS|DIG|ENT|HRM|LOG|MAC|MIC|OPS|PRM|PUB|REA|SHI|STA|STR|SUS)$/;
+
   function normalizeLogisticsCourseCode(rawCode, rawTitle = '') {
     const codeRe = /(?:^|[^A-Za-z0-9ÆØÅæøå])([A-Za-zÆØÅæøå]{2,6})(?:\s*[-_]\s*|\s?)(\d{3,6})(?!\d)/;
+    const catalogCodes = new Set(
+      (Array.isArray(boot?.catalog) ? boot.catalog : [])
+        .map((c) => String(c?.code || '').toUpperCase().replace(/[^A-Z0-9ÆØÅ]/g, ''))
+        .filter(Boolean)
+    );
     for (const cand of [rawCode, rawTitle]) {
       if (typeof cand !== 'string') continue;
       const m = cand.match(codeRe);
-      if (m) return `${m[1].toUpperCase()}${m[2]}`;
+      if (m) {
+        const pfx = m[1].toUpperCase();
+        let digits = m[2];
+        // BI Oslo WISEflow uses 5-digit assessment codes (e.g. EXC 34201 -> EXC3420, EXC 34601 -> EXC3460,
+        // EXC 34301 -> EXC3430, EBA 34005 -> EBA3400, EBA 11805 -> EBA1181/EBA1180).
+        if (pfx.length === 3 && /^\d{5}$/.test(digits)) {
+          const base4 = `${pfx}${digits.slice(0, 4)}`;
+          if (BI_WISEFLOW_PREFIX_RE.test(pfx) || catalogCodes.has(base4)) {
+            if (pfx === 'EBA' && digits.slice(0, 4) === '1180' && catalogCodes.has('EBA1181') && !catalogCodes.has('EBA1180')) {
+              return 'EBA1181';
+            }
+            digits = digits.slice(0, 4);
+          }
+        }
+        return `${pfx}${digits}`;
+      }
     }
     return cleanLogisticsText(String(rawCode || ''), 32).toUpperCase().replace(/[^A-Z0-9ÆØÅ-]/g, '').slice(0, 24);
   }
@@ -5709,24 +5731,37 @@ window.StudyApp = (() => {
     const title = rawTitle;
     if (!courseCode && !title) return null;
 
-    const location = cleanLogisticsText(String(raw.location || ''), 120);
+    const fallbackLoc = [cleanLogisticsText(String(raw.room || ''), 64), cleanLogisticsText(String(raw.building || ''), 90)]
+      .filter(Boolean)
+      .join(' · ');
+    const location = cleanLogisticsText(String(raw.location || fallbackLoc || ''), 120);
     const seat = cleanLogisticsText(String(raw.seat || ''), 40);
     const candidateNo = cleanLogisticsText(String(raw.candidateNo || ''), 28);
-    const timeText = cleanLogisticsText(String(raw.timeText || ''), 40);
-    const dateText = cleanLogisticsText(String(raw.dateText || raw.date || ''), 60);
+    const fallbackTime = raw.startTime && raw.endTime
+      ? `${cleanLogisticsText(String(raw.startTime), 10)}–${cleanLogisticsText(String(raw.endTime), 10)}`
+      : cleanLogisticsText(String(raw.startTime || ''), 10);
+    const timeText = cleanLogisticsText(String(raw.timeText || fallbackTime || ''), 40);
+    const dateText = cleanLogisticsText(String(raw.dateText || raw.examDate || raw.date || ''), 60);
     if (!location && !seat && !candidateNo && !timeText && !dateText) return null;
 
-    const url = sanitizeExamPortalUrl(raw.url || '');
+    const url = sanitizeExamPortalUrl(raw.url || raw.wiseflowUrl || '');
     const platform = normalizeLogisticsPlatformClient(raw.platform, url);
-    const flowType = cleanLogisticsText(String(raw.flowType || ''), 24);
+    const flowType = cleanLogisticsText(String(raw.flowType || (raw.lockdownBrowser ? 'FLOWlock' : '')), 24);
     const aids = cleanLogisticsText(String(raw.aids || ''), 120);
-    const rawMs = typeof raw.syncedAt === 'string' ? Date.parse(raw.syncedAt) : NaN;
+    const notes = cleanLogisticsText(String(raw.notes || ''), 240);
+    const flowId = cleanLogisticsText(String(raw.flowId || ''), 40);
+    const source = cleanLogisticsText(String(raw.source || ''), 32);
+    const rawMs = typeof raw.syncedAt === 'string'
+      ? Date.parse(raw.syncedAt)
+      : (typeof raw.verifiedAt === 'string' ? Date.parse(raw.verifiedAt) : NaN);
     const fbMs = typeof fallbackSyncedAt === 'string' ? Date.parse(fallbackSyncedAt) : NaN;
     const syncedAt = Number.isFinite(rawMs)
       ? new Date(rawMs).toISOString()
       : Number.isFinite(fbMs)
       ? new Date(fbMs).toISOString()
       : new Date().toISOString();
+    const rawVerifiedMs = typeof raw.verifiedAt === 'string' ? Date.parse(raw.verifiedAt) : NaN;
+    const verifiedAt = Number.isFinite(rawVerifiedMs) ? new Date(rawVerifiedMs).toISOString() : '';
 
     return {
       courseCode,
@@ -5741,6 +5776,10 @@ window.StudyApp = (() => {
       aids,
       url,
       syncedAt,
+      ...(notes ? { notes } : {}),
+      ...(flowId ? { flowId } : {}),
+      ...(source ? { source } : {}),
+      ...(verifiedAt ? { verifiedAt } : {}),
     };
   }
 
@@ -5751,6 +5790,10 @@ window.StudyApp = (() => {
     const inMs = Date.parse(incoming.syncedAt) || 0;
     const newer = inMs >= exMs ? incoming : existing;
     const older = inMs >= exMs ? existing : incoming;
+    const notes = newer.notes || older.notes || '';
+    const flowId = newer.flowId || older.flowId || '';
+    const source = newer.source || older.source || '';
+    const verifiedAt = newer.verifiedAt || older.verifiedAt || '';
     return {
       courseCode: newer.courseCode || older.courseCode,
       title: (newer.title && newer.title !== newer.courseCode) ? newer.title : (older.title || newer.title),
@@ -5766,6 +5809,10 @@ window.StudyApp = (() => {
       aids: newer.aids || older.aids,
       url: newer.url || older.url,
       syncedAt: newer.syncedAt,
+      ...(notes ? { notes } : {}),
+      ...(flowId ? { flowId } : {}),
+      ...(source ? { source } : {}),
+      ...(verifiedAt ? { verifiedAt } : {}),
     };
   }
 
@@ -5854,6 +5901,69 @@ window.StudyApp = (() => {
     saveWebState(ws);
     queueCloudSync();
     return cleaned;
+  }
+
+  function upsertExamLogistics(entry, { preserveExisting = true, skipCloudSync = false } = {}) {
+    const nowIso = new Date().toISOString();
+    const cleaned = sanitizeExamLogisticsEntry({
+      ...entry,
+      syncedAt: entry?.syncedAt || entry?.verifiedAt || nowIso,
+      verifiedAt: entry?.verifiedAt || entry?.syncedAt || nowIso,
+    }, nowIso);
+    if (!cleaned) return null;
+    const key = examLogisticsKey(cleaned);
+    if (!key) return null;
+
+    let finalEntry = cleaned;
+    if (preserveExisting) {
+      const existing = loadExamLogistics().find((item) => examLogisticsKey(item) === key) || null;
+      if (existing) {
+        const merged = mergeLogisticsEntryClient(existing, {
+          ...cleaned,
+          // Always preserve any user-entered notes unless explicitly replaced
+          notes: cleaned.notes || existing.notes || '',
+          syncedAt: cleaned.syncedAt || nowIso,
+          verifiedAt: cleaned.verifiedAt || cleaned.syncedAt || nowIso,
+          source: cleaned.source || existing.source || '',
+        });
+        finalEntry = sanitizeExamLogisticsEntry(merged, nowIso) || cleaned;
+      }
+    }
+
+    const manualList = readManualExamLogisticsRaw()
+      .map((item) => sanitizeExamLogisticsEntry(item, ''))
+      .filter((item) => item && examLogisticsKey(item) !== key);
+    manualList.unshift(finalEntry);
+    writeManualExamLogisticsRaw(manualList.slice(0, 15));
+
+    const ws = loadWebState();
+    const cfg = getUserSchoolConfig();
+    const prevSnap = isRecord(ws.portalSnapshot) ? ws.portalSnapshot : null;
+    const existingList = (Array.isArray(prevSnap?.examLogistics) ? prevSnap.examLogistics : [])
+      .map((item) => sanitizeExamLogisticsEntry(item, prevSnap?.syncedAt || nowIso))
+      .filter((item) => item && examLogisticsKey(item) !== key);
+    existingList.unshift(finalEntry);
+    const nextLogistics = existingList
+      .sort((a, b) => (Date.parse(b.syncedAt) || 0) - (Date.parse(a.syncedAt) || 0))
+      .slice(0, 15);
+    const maxLogMs = nextLogistics.reduce((mx, x) => Math.max(mx, Date.parse(x.syncedAt) || 0), 0);
+    const defaultPortalOrigin = prevSnap?.portalOrigin
+      || (cfg?.name && Object.hasOwn(INSPERA_URL_BY_SCHOOL, cfg.name) ? INSPERA_URL_BY_SCHOOL[cfg.name] : 'https://portal.bi.no/');
+
+    ws.portalSnapshot = {
+      syncedAt: nowIso,
+      school: prevSnap?.school || cfg?.name || 'BI Oslo',
+      portalOrigin: defaultPortalOrigin,
+      courses: Array.isArray(prevSnap?.courses) ? prevSnap.courses : [],
+      deadlines: Array.isArray(prevSnap?.deadlines) ? prevSnap.deadlines : [],
+      events: Array.isArray(prevSnap?.events) ? prevSnap.events : [],
+      pastExamLinks: Array.isArray(prevSnap?.pastExamLinks) ? prevSnap.pastExamLinks : [],
+      examLogistics: nextLogistics,
+      logisticsSyncedAt: maxLogMs > 0 ? new Date(maxLogMs).toISOString() : nowIso,
+    };
+    saveWebState(ws);
+    if (!skipCloudSync) queueCloudSync();
+    return finalEntry;
   }
 
   function deleteManualExamLogistics(keyOrCode) {
@@ -6237,17 +6347,31 @@ window.StudyApp = (() => {
 
     targetContainer.hidden = false;
     targetContainer.setAttribute('data-no-i18n', '');
+    const hasSyncExt = Boolean(document.documentElement.dataset.studyOsSyncExt);
     targetContainer.innerHTML = `
       <div class="el-head">
         <div class="el-head-left">
           <span class="el-eyebrow">${uiIco('clock', { size: 13 })} ${esc(tr('Exam-Day Logistics', 'Eksamensdag-logistikk'))}</span>
           <span class="el-privacy-note">${uiIco('lock', { size: 11 })} ${esc(tr('Private to your account · auto-shows within 14d of exam', 'Privat på din konto · vises automatisk 14 dager før eksamen'))}</span>
         </div>
-        <button type="button" class="ghost-btn el-add-btn" data-el-add-new="1">${uiIco('pen', { size: 12 })} ${esc(tr('Log Exam Seat', 'Logg eksamensplass'))}</button>
+        <div class="row-actions" style="gap:6px;flex-wrap:wrap">
+          ${hasSyncExt ? `<button type="button" class="ghost-btn el-add-btn" data-el-pull-wiseflow="1">${uiIco('refresh', { size: 12 })} ${esc(tr('Pull WISEflow', 'Hent fra WISEflow'))}</button>` : ''}
+          <button type="button" class="ghost-btn el-add-btn" data-el-add-new="1">${uiIco('pen', { size: 12 })} ${esc(tr('Log Exam Seat', 'Logg eksamensplass'))}</button>
+        </div>
       </div>
       <div class="el-grid">${cardsHtml}</div>
     `;
 
+    targetContainer.querySelector('[data-el-pull-wiseflow]')?.addEventListener('click', (ev) => {
+      const btn = ev.currentTarget;
+      if (btn) btn.disabled = true;
+      setTimeout(() => { if (btn) btn.disabled = false; }, 3500);
+      window.postMessage({
+        source: 'studyos-page',
+        type: 'STUDYOS_REQUEST_WISEFLOW_SYNC',
+        requestId: `wf-${Date.now()}`,
+      }, window.location.origin);
+    });
     targetContainer.querySelector('[data-el-add-new]')?.addEventListener('click', () => {
       openExamLogisticsDialog({});
     });
@@ -19216,6 +19340,71 @@ window.StudyApp = (() => {
     const msg = event.data;
     if (!msg || typeof msg !== 'object') return;
 
+    if (msg.source === 'studyos-extension' && msg.type === 'STUDYOS_WISEFLOW_LOGISTICS') {
+      if (msg.needsWiseflowTab) {
+        toast(tr(
+          'Open WISEflow (europe.wiseflow.net) in Chrome and sign in via Feide, then click Pull again.',
+          'Åpne WISEflow (europe.wiseflow.net) i Chrome og logg inn med Feide, og klikk Hent igjen.'
+        ));
+        return;
+      }
+      if (msg.needsPermission) {
+        toast(msg.error || tr(
+          'Click "Pull WISEflow Exam Seats" in the Study-OS Sync extension popup once to grant WISEflow access.',
+          'Klikk «Pull WISEflow Exam Seats» i Study-OS Sync-utvidelsen én gang for å gi WISEflow-tilgang.'
+        ));
+        return;
+      }
+      if (msg.needsLogin || !msg.ok) {
+        if (msg.error) toast(msg.error);
+        return;
+      }
+      const incomingItems = Array.isArray(msg.items) ? msg.items : [];
+      if (!incomingItems.length) {
+        if (!msg.fromQueue) {
+          toast(tr(
+            'No upcoming WISEflow exam rooms or seats found on your open WISEflow tab.',
+            'Fant ingen kommende WISEflow-eksamensrom eller plasser i den åpne WISEflow-fanen.'
+          ));
+        }
+        return;
+      }
+      const verifiedIso = (typeof msg.syncedAt === 'string' && Number.isFinite(Date.parse(msg.syncedAt)))
+        ? new Date(msg.syncedAt).toISOString()
+        : new Date().toISOString();
+      const savedEntries = [];
+      for (const rawItem of incomingItems.slice(0, 15)) {
+        const saved = upsertExamLogistics({
+          ...rawItem,
+          platform: 'WISEflow',
+          source: 'wiseflow-extension',
+          verifiedAt: rawItem?.verifiedAt || verifiedIso,
+          syncedAt: rawItem?.syncedAt || verifiedIso,
+        }, { preserveExisting: true, skipCloudSync: true });
+        if (saved) savedEntries.push(saved);
+      }
+      if (savedEntries.length) {
+        queueCloudSync();
+        if (currentView === 'home') {
+          renderHome();
+        } else if (currentView === 'exams') {
+          renderExamsHub();
+        } else if (currentView === 'schedule') {
+          renderScheduleStudio();
+        }
+        const codesLabel = savedEntries
+          .map((x) => (x.courseCode ? formatDisplayLogisticsCode(x.courseCode) : x.title))
+          .filter(Boolean)
+          .slice(0, 4)
+          .join(', ');
+        toast(tr(
+          `Synced ${savedEntries.length} WISEflow exam${savedEntries.length === 1 ? '' : 's'}${codesLabel ? `: ${codesLabel}` : ''}.`,
+          `Synkroniserte ${savedEntries.length} WISEflow-eksamen${savedEntries.length === 1 ? '' : 'er'}${codesLabel ? `: ${codesLabel}` : ''}.`
+        ));
+      }
+      return;
+    }
+
     if (msg.type === 'STUDY_OS_EXT_READY') {
       if (msg.version) document.documentElement.dataset.studyOsSyncExt = String(msg.version);
       window.StudyRunner?.refreshCurrent?.();
@@ -19453,6 +19642,7 @@ window.StudyApp = (() => {
     renderExamFormatPillHtml,
     loadExamLogistics,
     saveManualExamLogistics,
+    upsertExamLogistics,
     deleteManualExamLogistics,
     openExamLogisticsDialog,
   };

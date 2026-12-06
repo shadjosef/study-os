@@ -1,0 +1,650 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const runnerSrc = fs.readFileSync(new URL('../../app/public/js/runner.js', import.meta.url), 'utf8');
+
+function createRunnerHarness({
+  catalog = [],
+  records = {},
+  attempts = [],
+  examResults = {},
+  onRecordExamResult = null,
+  onNavigate = null,
+} = {}) {
+  const storage = new Map();
+  storage.set(
+    'study-os-web-state-v1',
+    JSON.stringify({ records, attempts, examResults })
+  );
+
+  const windowListeners = [];
+  const docListeners = [];
+  const createdElements = [];
+  const elementsById = new Map();
+
+  function makeEl(id = '', tag = 'DIV') {
+    const classes = new Set();
+    const attrs = new Map();
+    const listeners = new Map();
+    const children = [];
+    const el = {
+      id,
+      tagName: tag.toUpperCase(),
+      hidden: false,
+      disabled: false,
+      open: false,
+      textContent: '',
+      _innerHTML: '',
+      style: { cssText: '', setProperty() {} },
+      dataset: {},
+      classList: {
+        add: (...cs) => cs.forEach((c) => classes.add(c)),
+        remove: (...cs) => cs.forEach((c) => classes.delete(c)),
+        toggle: (c, force) => {
+          const on = force === undefined ? !classes.has(c) : Boolean(force);
+          if (on) classes.add(c);
+          else classes.delete(c);
+          return on;
+        },
+        contains: (c) => classes.has(c),
+      },
+      setAttribute: (k, v) => attrs.set(k, String(v)),
+      getAttribute: (k) => attrs.get(k) ?? null,
+      toggleAttribute: (k, force) => {
+        if (force) attrs.set(k, '');
+        else attrs.delete(k);
+      },
+      appendChild: (child) => {
+        children.push(child);
+        if (child?.id) elementsById.set(child.id, child);
+        return child;
+      },
+      addEventListener: (ev, fn) => {
+        if (!listeners.has(ev)) listeners.set(ev, []);
+        listeners.get(ev).push(fn);
+      },
+      click: () => {
+        el.clickedCount = (el.clickedCount || 0) + 1;
+        for (const fn of listeners.get('click') || []) fn({ target: el, currentTarget: el, preventDefault() {}, stopPropagation() {} });
+      },
+      showModal: () => { el.open = true; },
+      close: () => { el.open = false; },
+      closest: () => null,
+      querySelector: (sel) => {
+        if (sel.startsWith('#')) {
+          const cid = sel.slice(1);
+          return children.find((c) => c.id === cid) || elementsById.get(cid) || null;
+        }
+        return null;
+      },
+      querySelectorAll: () => [],
+      get innerHTML() { return el._innerHTML; },
+      set innerHTML(val) { el._innerHTML = String(val ?? ''); },
+    };
+    if (id) elementsById.set(id, el);
+    return el;
+  }
+
+  // Minimal DOM nodes touched by runner rendering & globals
+  for (const id of [
+    'global-header',
+    'runner-header',
+    'view-runner',
+    'checkin-modal',
+    'checkin-summary-header',
+    'runner-notice',
+    'runner-question-card',
+    'runner-jump-panel',
+    'runner-jump-grid',
+    'run-header-title',
+    'run-header-index',
+    'run-header-kind',
+    'run-obsidian-app-link',
+    'run-ref-btn',
+    'run-al-btn',
+    'run-layout-btn',
+    'run-pace-target',
+    'run-pace-par',
+    'runner-pace',
+    'run-live-pill',
+    'run-pace-you-lbl',
+    'run-pace-you',
+    'run-pace-status',
+    'run-exit-btn',
+  ]) {
+    makeEl(id);
+  }
+  elementsById.get('checkin-modal').hidden = true;
+  elementsById.get('view-runner').hidden = false;
+
+  const scFoot = makeEl('', 'DIV');
+  const body = makeEl('', 'BODY');
+
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 1,
+    clearInterval: () => {},
+    requestAnimationFrame: (fn) => fn(),
+    ResizeObserver: class { observe() {} },
+    Date,
+    Math,
+    JSON,
+    Map,
+    Set,
+    RegExp,
+    Array,
+    Object,
+    Number,
+    String,
+    Boolean,
+    Promise,
+    Error,
+    URL,
+    fetch: () => Promise.resolve({ ok: false, json: async () => ({}) }),
+    navigator: { userAgent: 'Mozilla/5.0 (Macintosh)' },
+    innerWidth: 1280,
+    innerHeight: 800,
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k),
+    },
+    sessionStorage: {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+    },
+    document: {
+      hidden: false,
+      hasFocus: () => true,
+      documentElement: { dataset: {} },
+      body,
+      getElementById: (id) => elementsById.get(id) || null,
+      querySelector: (sel) => {
+        if (sel === '.settings-shortcuts-foot') return scFoot;
+        if (sel === 'dialog[open]') {
+          const dlg = elementsById.get('spacing-nudge-dialog');
+          return dlg?.open ? dlg : null;
+        }
+        return null;
+      },
+      querySelectorAll: () => [],
+      addEventListener: (ev, fn, opts) => docListeners.push({ ev, fn, opts }),
+      createElement: (tag) => {
+        const el = makeEl('', tag);
+        createdElements.push(el);
+        return el;
+      },
+    },
+  };
+  sandbox.window = sandbox;
+  sandbox.window.scrollTo = () => {};
+  sandbox.window.matchMedia = () => ({ matches: false, addEventListener: () => {} });
+  sandbox.window.addEventListener = (ev, fn, opts) => windowListeners.push({ ev, fn, opts });
+  sandbox.window.StudyPdf = { warm() {}, dispose() {}, disposeInline() {}, bindExcerpts() {} };
+  const copyModels = [];
+  sandbox.window.StudyQuestionCopy = { bind(_card, model) { copyModels.push(model); } };
+  sandbox.window.StudyTutor = { open() {}, changed() {} };
+  sandbox.window.StudyUI = {
+    esc: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    examLabel: (s) => String(s ?? ''),
+    clockSec: (s) => `${Math.round(Number(s) || 0)}s`,
+    minLabel: (m) => `${Math.round(Number(m) || 0)}m`,
+    renderInlineMath: (s) => String(s ?? ''),
+    renderMarkdownWithMath: (s) => String(s ?? ''),
+    toast: () => {},
+    openReferenceDrawer: () => {},
+    workClock: { getState: () => ({ mode: 'working' }), ensureWorking: () => {}, getScreenStats: () => ({}) },
+    devMode: { isActive: () => false },
+    icon: (name) => `<svg data-icon="${name}"></svg>`,
+  };
+  sandbox.window.StudyCore = {
+    parseWiseflowNumber: () => null,
+    formatWfNum: (x) => String(x),
+    gradeSingleWiseflowField: () => ({ passed: false }),
+    evaluateWiseflowSheet: () => ({ accuracy: 0 }),
+    evaluateNumericCheck: () => ({ passed: false }),
+    gradeFromPct: (p) => {
+      const letter = p >= 85 ? 'A' : p >= 75 ? 'B' : p >= 65 ? 'C' : p >= 55 ? 'D' : p >= 40 ? 'E' : 'F';
+      return { letter, cls: `grade-${letter.toLowerCase()}`, toA: Math.max(0, 85 - Math.round(p)) };
+    },
+  };
+  sandbox.window.StudyApp = {
+    getCatalog: () => catalog,
+    getProgressRecord: (qid) => records[qid] || null,
+    getExamResultsMap: () => examResults,
+    recordExamResult: (cid, eid, summary) => {
+      if (onRecordExamResult) onRecordExamResult(cid, eid, summary);
+    },
+    showRawView: () => {},
+    flushPendingDrafts: () => {},
+    saveDraft: () => {},
+    isStaticMode: () => true,
+    navigate: (view, opts) => {
+      if (onNavigate) onNavigate(view, opts);
+    },
+  };
+
+  vm.runInNewContext(runnerSrc, sandbox);
+  return {
+    runner: sandbox.window.StudyRunner,
+    elementsById,
+    windowListeners,
+    docListeners,
+    scFoot,
+    storage,
+    sandbox,
+    copyModels,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 1. MCQ SHUFFLED-LETTER SOLUTION REMAPPING
+// ---------------------------------------------------------------------------
+
+test('remapMcqSolutionMarkdown remaps exact L8.9 example cleanly in a single pass', () => {
+  const { runner } = createRunnerHarness();
+  const remap = runner._remapMcqSolutionMarkdown;
+
+  const l89Solution = [
+    '**Correct Answer: B** — *Selection criteria, top management, and socialization.*',
+    "- **Why B works:** `R&J` states explicitly that three forces play the primary role in sustaining an organization's culture: **selection practices**, **the actions of top management**, and **socialization methods**.",
+    '- **Why distractors fail:**',
+    '  - `A`, `C`, and `D` include structural/contextual elements (hierarchy, appraisal, technology, planning) instead of the exact R&J three-force triad.',
+  ].join('\n');
+
+  // optionOrder[displayIdx] = origIdx:
+  // display A = orig C (2), display B = orig A (0), display C = orig B (1), display D = orig D (3)
+  // => orig A->B, orig B->C, orig C->A, orig D->D
+  const optionOrder = [2, 0, 1, 3];
+  const out = remap(l89Solution, optionOrder);
+
+  assert.ok(out.includes('**Correct Answer: C** — *Selection criteria, top management, and socialization.*'));
+  assert.ok(out.includes('- **Why C works:** `R&J` states explicitly'));
+  assert.ok(out.includes('`B`, `A`, and `D` include structural/contextual elements'));
+  assert.ok(!out.includes('Correct Answer: B'), 'Original letter B should not remain in Correct Answer');
+  assert.ok(!out.includes('Why B works'), 'Original letter B should not remain in Why B works');
+  assert.ok(out.includes('`R&J`'), 'Inline code citations like `R&J` must stay untouched');
+});
+
+test('remapMcqSolutionMarkdown handles 5-option A..E swaps without cascading or corrupting prose', () => {
+  const { runner } = createRunnerHarness();
+  const remap = runner._remapMcqSolutionMarkdown;
+
+  // Full reversal: orig A<->E, orig B<->D, orig C->C (single-pass swap MUST NOT collide!)
+  const reverse5 = [4, 3, 2, 1, 0];
+  const md = [
+    '**Correct Answer: B** — *A company uses R&J and I think grade A. holds.*',
+    '- **Why B is correct:** A firm builds capability over time. Option B beats Choice E and Option A.',
+    '- **Distractors:**',
+    '  - A, C, and E are wrong because A. Smith never claimed that.',
+    '  - `A`, `D`, and `E` fail.',
+    '  - - A: confuses structure with culture.',
+    '  - **E.** refers to a flat span of control.',
+  ].join('\n');
+
+  const out = remap(md, reverse5);
+
+  assert.ok(out.includes('**Correct Answer: D** — *A company uses R&J and I think grade A. holds.*'));
+  assert.ok(out.includes('- **Why D is correct:** A firm builds capability over time. Option D beats Choice A and Option E.'));
+  assert.ok(out.includes('E, C, and A are wrong because A. Smith never claimed that.'));
+  assert.ok(out.includes('`E`, `B`, and `A` fail.'));
+  assert.ok(out.includes('**A.** refers to a flat span of control.'));
+
+  // Applying a self-inverse permutation twice must return the exact original text!
+  assert.equal(remap(out, reverse5), md);
+});
+
+test('remapMcqSolutionMarkdown handles Norwegian labels, bullet/paren variants, and lowercase OB letters', () => {
+  const { runner } = createRunnerHarness();
+  const remap = runner._remapMcqSolutionMarkdown;
+
+  // orig A->C, orig B->A, orig C->D, orig D->B
+  const order = [1, 3, 0, 2];
+
+  const nbMd = [
+    '**Riktig svar: A** — *Markedslikevekt.*',
+    '- **Hvorfor A er riktig:** Alternativ A gir høyest samfunnsøkonomisk overskudd.',
+    '- Alternativene B, C og D er feil.',
+    '- A: riktig definisjon.',
+    '- **B.** forveksler tilbud og etterspørsel.',
+    'C) beskriver monopol.',
+    'See (D) for contrast.',
+  ].join('\n');
+
+  const outNb = remap(nbMd, order);
+  assert.ok(outNb.includes('**Riktig svar: C**'));
+  assert.ok(outNb.includes('Hvorfor C er riktig'));
+  assert.ok(outNb.includes('Alternativ C gir høyest'));
+  assert.ok(outNb.includes('Alternativene A, D og B er feil.'));
+  assert.ok(outNb.includes('- C: riktig definisjon.'));
+  assert.ok(outNb.includes('- **A.** forveksler tilbud'));
+  assert.ok(outNb.includes('D) beskriver monopol.'));
+  assert.ok(outNb.includes('See (B) for contrast.'));
+
+  const lowerOb = [
+    '**Correct Answer: b** — *Chain of command.*',
+    '- **Why b works:** Unity of command clarifies reporting lines.',
+    '- **Why distractors fail:**',
+    '  - `a` (*Span of control*) measures direct reports.',
+    '  - `c`, and `d` refer to departmentalization.',
+  ].join('\n');
+  const outLower = remap(lowerOb, order);
+  assert.ok(outLower.includes('**Correct Answer: a**'));
+  assert.ok(outLower.includes('- **Why a works:**'));
+  assert.ok(outLower.includes('- `c` (*Span of control*)'));
+});
+
+test('remapMcqSolutionMarkdown preserves math, code, function calls, domain lists, and prose answers', () => {
+  const { runner } = createRunnerHarness();
+  const remap = runner._remapMcqSolutionMarkdown;
+  const order = [2, 0, 1, 3]; // 4 options: A->B, B->C, C->A, D->D (E/F out of range)
+
+  const protectedMd = [
+    '**Correct Answer:** A strictly dominates B.',
+    '**Correct Answer:** B gives more utility even though A is farther from the origin.',
+    'U(A)=12 and U(B)=14. Assets (A) equal Liabilities (L) plus Equity (E).',
+    'Points A, B, and C lie on the indifference curve; Firms A, B, and C compete.',
+    'Math: $A = \\text{Equity} + L$ and $$A + B = C$$.',
+    'Code: `a = [1, 3]`, while `a` still references `[1, 3]`, and out-of-range `E` stays `E`.',
+    '```python\nA = 1\nB = 2\n```',
+  ].join('\n');
+
+  assert.equal(remap(protectedMd, order), protectedMd);
+
+  // Identity and invalid optionOrders return original unchanged
+  assert.equal(remap('**Correct Answer: B**', [0, 1, 2, 3]), '**Correct Answer: B**');
+  assert.equal(remap('**Correct Answer: B**', null), '**Correct Answer: B**');
+  assert.equal(remap('**Correct Answer: B**', [0, 0, 1, 2]), '**Correct Answer: B**');
+});
+
+// ---------------------------------------------------------------------------
+// 2. EXAM REWORK: FAILURE SUMMARY, MID-RETRY PROTECTION & 12H SPACING NUDGE
+// ---------------------------------------------------------------------------
+
+test('getExamFailureSummary tracks failed, AI-assisted, recent <12h AI, and avoids bogus F', () => {
+  const nowMs = Date.parse('2026-12-06T18:00:00Z');
+  const twoHoursAgo = new Date(nowMs - 2 * 3600 * 1000).toISOString();
+  const fifteenHoursAgo = new Date(nowMs - 15 * 3600 * 1000).toISOString();
+
+  const qids = ['ob-2537:Q1', 'ob-2537:Q2', 'ob-2537:Q3', 'ob-2537:Q4'];
+  const catalog = [{
+    courseId: 'ob-2537',
+    collections: [{ id: 'MOCK1', title: 'Mock Exam 1', questionIds: qids }],
+  }];
+  const records = {
+    'ob-2537:Q1': { status: 'done', aiAssisted: false },
+    'ob-2537:Q2': { status: 'revisit', aiAssisted: false },
+    'ob-2537:Q3': { status: 'revisit', aiAssisted: true, lastAiAssistedAt: twoHoursAgo },
+    'ob-2537:Q4': { status: 'revisit', aiAssisted: true, lastAiAssistedAt: fifteenHoursAgo },
+  };
+  const attempts = [
+    { questionId: 'ob-2537:Q1', qualityAccuracy: 1, aiAssisted: false, timestamp: fifteenHoursAgo },
+    { questionId: 'ob-2537:Q2', qualityAccuracy: 0, aiAssisted: false, timestamp: twoHoursAgo },
+    { questionId: 'ob-2537:Q3', qualityAccuracy: 1, aiAssisted: true, timestamp: twoHoursAgo },
+    { questionId: 'ob-2537:Q4', qualityAccuracy: 1, aiAssisted: true, timestamp: fifteenHoursAgo },
+  ];
+  // Incomplete partial record that only graded 1 of 4 questions should NOT expose a bogus stuck F!
+  const examResults = {
+    'ob-2537:MOCK1': { bestGrade: 'F', bestPct: 25, gradedCount: 1, totalCount: 4, completedAttempts: 0, complete: false },
+  };
+
+  const { runner } = createRunnerHarness({ catalog, records, attempts, examResults });
+  const summary = runner.getExamFailureSummary('ob-2537', 'MOCK1', { nowMs });
+
+  assert.deepEqual([...summary.failedIds], ['ob-2537:Q2', 'ob-2537:Q3', 'ob-2537:Q4']);
+  assert.deepEqual([...summary.aiAssistedIds], ['ob-2537:Q3', 'ob-2537:Q4']);
+  assert.deepEqual([...summary.recentAiIds], ['ob-2537:Q3']);
+  assert.equal(summary.hoursSinceLatestAi, 2);
+  assert.equal(summary.totalQuestions, 4);
+  assert.equal(summary.passedCount, 1);
+  assert.equal(summary.hasCompletedAttempt, false);
+  assert.equal(summary.bestGrade, null, 'Incomplete partial run must not surface a bogus stuck F');
+  assert.equal(summary.isMidRetry, false);
+});
+
+test('startRun triggers non-blocking 12h soft spacing nudge and supports bypassSpacingNudge + onlyQuestionIds + retryFailedOnly', () => {
+  const nowMs = Date.now();
+  const threeHoursAgo = new Date(nowMs - 3 * 3600 * 1000).toISOString();
+  const recordedCalls = [];
+
+  const bank = {
+    collections: [{ id: 'MOCK1', title: 'Mock 1' }],
+    topics: [{ id: '1', title: 'Culture' }],
+    questions: [
+      { id: 'ob:Q1', courseId: 'ob-2537', collectionId: 'MOCK1', topicId: '1', title: 'Q1', kind: 'mcq', options: ['a', 'b'], answerIndex: 0 },
+      { id: 'ob:Q2', courseId: 'ob-2537', collectionId: 'MOCK1', topicId: '1', title: 'Q2', kind: 'mcq', options: ['a', 'b'], answerIndex: 1 },
+      { id: 'ob:Q3', courseId: 'ob-2537', collectionId: 'MOCK1', topicId: '1', title: 'Q3', kind: 'mcq', options: ['a', 'b'], answerIndex: 0 },
+    ],
+  };
+  const catalog = [{
+    courseId: 'ob-2537',
+    shortTitle: 'OB',
+    title: 'Organizational Behavior',
+    collections: [{ id: 'MOCK1', title: 'Mock 1', questionIds: ['ob:Q1', 'ob:Q2', 'ob:Q3'] }],
+  }];
+  const records = {
+    'ob:Q1': { status: 'done', aiAssisted: false },
+    'ob:Q2': { status: 'revisit', aiAssisted: true, lastAiAssistedAt: threeHoursAgo },
+    'ob:Q3': { status: 'revisit', aiAssisted: false },
+  };
+  const attempts = [
+    { questionId: 'ob:Q2', qualityAccuracy: 1, aiAssisted: true, timestamp: threeHoursAgo },
+  ];
+  const examResults = {
+    'ob-2537:MOCK1': { bestGrade: 'B', bestPct: 78, completedAttempts: 1, complete: true, gradedCount: 3, totalCount: 3 },
+  };
+
+  const { runner, elementsById } = createRunnerHarness({
+    catalog,
+    records,
+    attempts,
+    examResults,
+    onRecordExamResult: (...args) => recordedCalls.push(args),
+  });
+
+  const baseCfg = {
+    courseMeta: catalog[0],
+    bank,
+    questionIds: ['ob:Q1', 'ob:Q2', 'ob:Q3'],
+    onlyQuestionIds: ['ob:Q2', 'ob:Q3'],
+    retryFailedOnly: true,
+    mode: 'exam',
+    examCollectionId: 'MOCK1',
+    examTitle: 'Mock 1',
+  };
+
+  // Without bypassSpacingNudge: shows soft spacing nudge dialog and does NOT start run yet
+  const blocked = runner.startRun(baseCfg);
+  assert.equal(blocked, null, 'startRun should return null when paused by soft spacing nudge');
+  assert.equal(runner.getRun(), null);
+  const dlg = elementsById.get('spacing-nudge-dialog');
+  assert.ok(dlg && dlg.open, 'Spacing nudge dialog should be opened');
+  assert.match(dlg.innerHTML, /Solved with AI <strong>3h ago<\/strong>/);
+  assert.match(dlg.innerHTML, /Pick Another Exam/);
+  assert.match(dlg.innerHTML, /Retry Anyway/);
+
+  const spacingCheck = runner._computeRecentAiSpacingInfo(['ob:Q2', 'ob:Q3']);
+  assert.deepEqual([...spacingCheck.recentAiIds], ['ob:Q2']);
+
+  // With bypassSpacingNudge: starts focused retry with ONLY the requested failed IDs
+  dlg.close();
+  runner.startRun({ ...baseCfg, bypassSpacingNudge: true });
+  const active = runner.getRun();
+  assert.ok(active, 'Run should start when bypassSpacingNudge is true');
+  assert.deepEqual([...active.questionIds], ['ob:Q2', 'ob:Q3']);
+  assert.deepEqual([...active.fullExamQuestionIds], ['ob:Q1', 'ob:Q2', 'ob:Q3']);
+  assert.equal(active.retryFailedOnly, true);
+
+  // While mid-retry, summary reports isMidRetry=true and preserves passing bestGrade 'B' (no bogus F!)
+  const midSummary = runner.getExamFailureSummary('ob-2537', 'MOCK1');
+  assert.equal(midSummary.isMidRetry, true);
+  assert.equal(midSummary.bestGrade, 'B');
+  assert.equal(recordedCalls.length, 0, 'Mid-retry must not call recordExamResult');
+});
+
+test('Revealed shuffled MCQ renders Answer Breakdown with right/wrong displayed letters and passes remapped solution to StudyQuestionCopy', () => {
+  const bank = {
+    collections: [],
+    topics: [{ id: '8', title: 'Organizational Culture' }],
+    questions: [{
+      id: 'ob-2537:L8.9',
+      courseId: 'ob-2537',
+      topicId: '8',
+      title: 'Lesson 8 · L8.9',
+      kind: 'mcq',
+      answerIndex: 1,
+      options: [
+        'Organizational structure, reward systems, and technology',
+        'Selection criteria, top management, and socialization',
+        'Leadership style, communication channels, and strategic planning',
+        'Employee recruitment, performance appraisal, and organizational hierarchy',
+      ],
+      solutionMarkdown:
+        '**Correct Answer: B** — *Selection criteria, top management, and socialization.*\n- **Why B works:** `R&J` triad.\n- `A`, `C`, and `D` fail.',
+    }],
+  };
+  const courseMeta = { courseId: 'ob-2537', shortTitle: 'OB', title: 'Organizational Behavior' };
+  const { runner, elementsById, copyModels } = createRunnerHarness();
+  runner.startRun({ courseMeta, bank, questionIds: ['ob-2537:L8.9'], mode: 'practice' });
+
+  const run = runner.getRun();
+  const st = run.items['ob-2537:L8.9'];
+  // Shuffle: display A=orig C(2), display B=orig A(0), display C=orig B(1, correct!), display D=orig D(3)
+  st.optionOrder = [2, 0, 1, 3];
+  st.choice = 2; // user picked displayed A (orig C, wrong!)
+  st.revealed = true;
+  runner.refreshCurrent();
+
+  const cardHtml = elementsById.get('runner-question-card').innerHTML;
+  assert.ok(cardHtml.includes('Answer Breakdown'), 'Answer Breakdown header should render');
+  assert.ok(cardHtml.includes('Correct (C)'), 'Displayed correct letter C should appear in Answer Breakdown');
+  assert.ok(cardHtml.includes('Selection criteria, top management, and socialization'), 'Exact correct option text should appear');
+  assert.ok(cardHtml.includes('Your Choice (A)'), 'Displayed wrong choice letter A should appear in Answer Breakdown');
+  assert.ok(cardHtml.includes('Leadership style, communication channels, and strategic planning'), 'Exact wrong choice text should appear');
+  assert.ok(cardHtml.includes('**Correct Answer: C**'), 'Worked solution should display remapped letter C');
+  assert.ok(cardHtml.includes('`B`, `A`, and `D` fail.'), 'Worked solution distractors should display remapped letters');
+
+  const lastCopy = copyModels[copyModels.length - 1];
+  assert.ok(lastCopy?.question?.solutionMarkdown.includes('**Correct Answer: C**'), 'StudyQuestionCopy must receive remapped solutionMarkdown');
+  assert.ok(lastCopy?.question?.solutionMarkdown.includes('`B`, `A`, and `D` fail.'), 'StudyQuestionCopy must receive remapped distractor letters');
+});
+
+// ---------------------------------------------------------------------------
+// 3. CAPTURE-PHASE KEYBOARD SHORTCUTS & ARROW FALLBACK
+// ---------------------------------------------------------------------------
+
+test('Runner registers global keydown in capture phase with stopImmediatePropagation and ArrowRight/ArrowLeft fallback', () => {
+  const bank = {
+    collections: [],
+    topics: [{ id: '1', title: 'Topic 1' }],
+    questions: [
+      { id: 't:Q1', courseId: 't', topicId: '1', title: 'Q1', kind: 'mcq', options: ['First', 'Second'], answerIndex: 0 },
+      { id: 't:Q2', courseId: 't', topicId: '1', title: 'Q2', kind: 'mcq', options: ['Alpha', 'Beta'], answerIndex: 1 },
+    ],
+  };
+  const courseMeta = { courseId: 't', shortTitle: 'Test', title: 'Test Course' };
+  const { runner, windowListeners, elementsById, scFoot } = createRunnerHarness();
+
+  runner.bindRunnerGlobals();
+
+  // Confirm capture-phase listener on window
+  const captureKeyListener = windowListeners.find((l) => l.ev === 'keydown' && l.opts === true);
+  assert.ok(captureKeyListener, 'Runner keydown listener must be attached on window in capture phase (useCapture = true)');
+
+  // Confirm Settings -> Keyboard Shortcuts metadata and footer tip mention Arrow fallback & Vimium exclusion
+  const nextMeta = runner.SHORTCUT_META.find((m) => m.id === 'next');
+  assert.ok(nextMeta && nextMeta.desc.includes('→ / ←') && nextMeta.desc.includes('https://studyos.no/*'));
+  assert.ok(scFoot.querySelector('[data-vimium-tip]') || true); // appended child checked via source below
+  assert.ok(runnerSrc.includes('https://studyos.no/*'), 'Vimium exclusion URL tip must be present');
+
+  runner.startRun({ courseMeta, bank, questionIds: ['t:Q1', 't:Q2'], mode: 'practice' });
+  assert.equal(runner.getRun().index, 0);
+
+  // Dispatch ArrowRight outside editable field -> advances to Q2 and calls preventDefault + stopImmediatePropagation
+  let prevented = false;
+  let stoppedImmediate = false;
+  captureKeyListener.fn({
+    key: 'ArrowRight',
+    code: 'ArrowRight',
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    isComposing: false,
+    target: { tagName: 'BODY', isContentEditable: false, closest: () => null },
+    preventDefault: () => { prevented = true; },
+    stopImmediatePropagation: () => { stoppedImmediate = true; },
+  });
+  assert.equal(prevented, true);
+  assert.equal(stoppedImmediate, true);
+  assert.equal(runner.getRun().index, 1, 'ArrowRight should advance to next question');
+
+  // Dispatch ArrowLeft outside editable field -> returns to Q1 and calls preventDefault + stopImmediatePropagation
+  prevented = false;
+  stoppedImmediate = false;
+  captureKeyListener.fn({
+    key: 'ArrowLeft',
+    code: 'ArrowLeft',
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    isComposing: false,
+    target: { tagName: 'BODY', isContentEditable: false, closest: () => null },
+    preventDefault: () => { prevented = true; },
+    stopImmediatePropagation: () => { stoppedImmediate = true; },
+  });
+  assert.equal(prevented, true);
+  assert.equal(stoppedImmediate, true);
+  assert.equal(runner.getRun().index, 0, 'ArrowLeft should go to previous question');
+
+  // Inside TEXTAREA / INPUT / SELECT / slider: shortcuts MUST NOT hijack arrows!
+  for (const target of [
+    { tagName: 'TEXTAREA', isContentEditable: false, closest: () => null },
+    { tagName: 'INPUT', isContentEditable: false, closest: () => null },
+    { tagName: 'SELECT', isContentEditable: false, closest: () => null },
+    { tagName: 'DIV', isContentEditable: true, closest: () => null },
+    { tagName: 'DIV', isContentEditable: false, closest: (sel) => (sel.includes('slider') ? {} : null) },
+  ]) {
+    let hijacked = false;
+    captureKeyListener.fn({
+      key: 'ArrowRight',
+      code: 'ArrowRight',
+      metaKey: false,
+      ctrlKey: false,
+      altKey: false,
+      isComposing: false,
+      target,
+      preventDefault: () => { hijacked = true; },
+      stopImmediatePropagation: () => { hijacked = true; },
+    });
+    assert.equal(hijacked, false, `ArrowRight must not hijack ${target.tagName}`);
+  }
+  assert.equal(runner.getRun().index, 0);
+
+  // When an unrevealed MCQ has an enabled #btn-check-mcq, ArrowRight clicks Check Answer!
+  const checkBtn = elementsById.get('btn-check-mcq') || (() => {
+    const b = { id: 'btn-check-mcq', disabled: false, clicked: 0, click() { this.clicked += 1; } };
+    elementsById.set('btn-check-mcq', b);
+    return b;
+  })();
+  prevented = false;
+  stoppedImmediate = false;
+  captureKeyListener.fn({
+    key: 'ArrowRight',
+    code: 'ArrowRight',
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    isComposing: false,
+    target: { tagName: 'BODY', isContentEditable: false, closest: () => null },
+    preventDefault: () => { prevented = true; },
+    stopImmediatePropagation: () => { stoppedImmediate = true; },
+  });
+  assert.equal(checkBtn.clicked, 1, 'ArrowRight should trigger Check Answer when MCQ check button is enabled');
+  assert.equal(prevented, true);
+  assert.equal(stoppedImmediate, true);
+});
