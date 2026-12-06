@@ -15,6 +15,7 @@ import { handleMaterials } from './materials.mjs';
 import { handleTelemetry } from './telemetry.mjs';
 import { handleJournal } from './journal.mjs';
 import { handlePadRelay } from './pad_relay.mjs';
+export { PadRoomDO } from './pad_room_do.mjs';
 import { handlePublicExamRecall, handleAdminExamRecall } from './exam_recall.mjs';
 import { handlePublicReferenceSheets, handleAuthedReferenceSheets } from './reference_sheets.mjs';
 import { handlePublicGrades } from './grades.mjs';
@@ -405,6 +406,28 @@ async function buildMemberProfilePayload(db, row, now, viewerId = '') {
   return publicProfile;
 }
 
+async function resolveOptionalProfile(request, db, digestFn, tokPattern) {
+  if (!db || typeof db.prepare !== 'function') return null;
+  const rawAuth = request.headers.get('Authorization') || '';
+  const token = rawAuth.startsWith('Bearer ') ? rawAuth.slice(7).trim() : '';
+  if (!tokPattern.test(token)) return null;
+  try {
+    const tokenHash = await digestFn(token);
+    let row = await db.prepare('SELECT id, nickname FROM profiles WHERE token_hash = ?').bind(tokenHash).first();
+    if (!row) {
+      row = await db.prepare(`
+        SELECT profiles.id, profiles.nickname
+        FROM profile_sessions
+        JOIN profiles ON profiles.id = profile_sessions.profile_id
+        WHERE profile_sessions.token_hash = ?
+      `).bind(tokenHash).first();
+    }
+    return row && row.id ? { id: row.id, nickname: row.nickname || '' } : null;
+  } catch {
+    return null;
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const headers = {
@@ -458,6 +481,23 @@ export default {
     try {
       return await (async () => {
     const db = env.DB;
+    if (path === '/pad/ws') {
+      if (request.method !== 'GET') return reply({ error: 'Method not allowed.' }, 405);
+      const code = String(url.searchParams.get('code') || '').trim().toUpperCase();
+      const ticket = String(url.searchParams.get('ticket') || '').trim();
+      if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code) || !/^[0-9a-f]{32,64}$/.test(ticket)) {
+        return reply({ error: 'Invalid room code or ticket.' }, 400);
+      }
+      if (!env.PAD_ROOMS) {
+        return reply({ error: 'Real-time Pad rooms are not enabled on this deployment.' }, 501);
+      }
+      const upgrade = (request.headers.get('Upgrade') || '').toLowerCase();
+      if (upgrade !== 'websocket') {
+        return reply({ error: 'WebSocket upgrade required.' }, 426);
+      }
+      const stub = env.PAD_ROOMS.get(env.PAD_ROOMS.idFromName(code));
+      return stub.fetch(request);
+    }
     let data = {};
     if (request.method === 'POST') {
       const limit = path === '/t'
@@ -484,7 +524,8 @@ export default {
     const humanError = await checkHuman(request, env, path, data, reply);
     if (humanError) return humanError;
     if (path.startsWith('/pad/')) {
-      return handlePadRelay({ path, request, db, now: Date.now(), data, digest, equalProof, reply });
+      const profile = await resolveOptionalProfile(request, db, digest, tokenPattern);
+      return handlePadRelay({ path, request, db, env, profile, now: Date.now(), data, digest, equalProof, reply });
     }
     if (path === '/courses' && request.method === 'GET') return handleCourses({ path, request, url, db, reply });
     if ((path === '/reference-sheets' || path.startsWith('/reference-sheets/') || path === '/contributions/approved') && request.method === 'GET') {

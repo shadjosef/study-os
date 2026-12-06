@@ -380,6 +380,7 @@ CREATE TABLE IF NOT EXISTS pad_sessions (
   code TEXT PRIMARY KEY,
   host_hash TEXT NOT NULL,
   push_hash TEXT NOT NULL,
+  profile_id TEXT NOT NULL DEFAULT '',
   active_title TEXT NOT NULL DEFAULT '',
   active_course TEXT NOT NULL DEFAULT '',
   active_state_json TEXT NOT NULL DEFAULT '',
@@ -390,9 +391,11 @@ CREATE TABLE IF NOT EXISTS pad_sessions (
   action_seq INTEGER NOT NULL DEFAULT 0,
   action_json TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL DEFAULT 0,
   expires_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_pad_sessions_expires ON pad_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_pad_sessions_profile ON pad_sessions(profile_id, updated_at DESC);
 
 CREATE INDEX IF NOT EXISTS profiles_rank_idx ON profiles(completed DESC, study_minutes DESC, nickname);
 CREATE INDEX IF NOT EXISTS blocks_blocked_owner_idx ON blocks(blocked, owner);

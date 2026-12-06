@@ -2,10 +2,22 @@
 const PAD_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PAD_CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
 const PAD_HEX_KEY_RE = /^[0-9a-f]{32,64}$/;
-const PAD_IMAGE_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]{16,465000}$/;
+export const PAD_IMAGE_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]{16,465000}$/;
 const PAD_TTL_MS = 30 * 24 * 3600_000;
-const PAD_ACTIVE_STATE_MAX_BYTES = 8_192;
-const PAD_ACTION_TYPES = new Set(['select_mcq', 'prev', 'next']);
+const PAD_ACTIVE_STATE_MAX_BYTES = 12_288;
+export const PAD_ACTION_TYPES = new Set([
+  'select_mcq',
+  'check_answer',
+  'reveal_solution',
+  'show_hint',
+  'got_it',
+  'revisit',
+  'flag_question',
+  'prev',
+  'next',
+  'toggle_notes',
+  'submit_ink_ocr',
+]);
 const utf8Encoder = new TextEncoder();
 
 const migratedPadDbs = new WeakSet();
@@ -21,6 +33,15 @@ export async function ensurePadColumns(db) {
   } catch {}
   try {
     await db.prepare("ALTER TABLE pad_sessions ADD COLUMN action_json TEXT NOT NULL DEFAULT ''").run();
+  } catch {}
+  try {
+    await db.prepare('ALTER TABLE "pad_sessions" ADD COLUMN profile_id TEXT NOT NULL DEFAULT \'\'').run();
+  } catch {}
+  try {
+    await db.prepare('ALTER TABLE "pad_sessions" ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0').run();
+  } catch {}
+  try {
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_pad_sessions_profile ON pad_sessions(profile_id, updated_at DESC)').run();
   } catch {}
   if (typeof db === 'object') migratedPadDbs.add(db);
 }
@@ -44,7 +65,7 @@ function cleanPadCode(raw) {
   return PAD_CODE_RE.test(s) ? s : '';
 }
 
-function cleanText(raw, maxLen) {
+export function cleanText(raw, maxLen) {
   return String(raw || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, maxLen);
 }
 
@@ -76,43 +97,72 @@ function cleanOptionEntry(item, maxTextLen) {
   return '';
 }
 
-function cleanActiveState(raw) {
+function cleanChoice(raw) {
+  if (typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 0 && raw <= 9) {
+    return raw;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = cleanText(raw, 32);
+    if (trimmed) return trimmed;
+  }
+  return null;
+}
+
+function cleanIndexOrNull(raw) {
+  if (typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 0 && raw <= 9) {
+    return raw;
+  }
+  return null;
+}
+
+export function cleanActiveState(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
 
-  const build = (snippetMax, optionMax) => {
+  const build = (snippetMax, optionMax, hintMax, solutionMax, ocrMax) => {
     const options = Array.isArray(raw.options)
       ? raw.options.slice(0, 10).map((item) => cleanOptionEntry(item, optionMax))
       : [];
 
-    let selectedChoice = null;
-    if (typeof raw.selectedChoice === 'number' && Number.isSafeInteger(raw.selectedChoice) && raw.selectedChoice >= 0 && raw.selectedChoice <= 9) {
-      selectedChoice = raw.selectedChoice;
-    } else if (typeof raw.selectedChoice === 'string') {
-      const trimmed = cleanText(raw.selectedChoice, 32);
-      if (trimmed) selectedChoice = trimmed;
-    }
-
-    return {
+    const state = {
       questionId: cleanText(raw.questionId, 120),
       title: cleanText(raw.title, 180),
       course: cleanText(raw.course, 64),
       kind: cleanText(raw.kind, 24).toLowerCase().replace(/[^a-z0-9_-]/g, ''),
       promptSnippet: snippetMax > 0 ? cleanSnippet(raw.promptSnippet, snippetMax) : '',
       options,
-      selectedChoice,
+      selectedChoice: cleanChoice(raw.selectedChoice),
       index: cleanInt(raw.index, 0, 9999, 0),
       total: cleanInt(raw.total, 0, 9999, 0),
     };
+
+    if (raw.revealed !== undefined) state.revealed = Boolean(raw.revealed);
+    if (raw.correctChoice !== undefined) state.correctChoice = cleanChoice(raw.correctChoice);
+    if (raw.correctIndex !== undefined) state.correctIndex = cleanIndexOrNull(raw.correctIndex);
+    if (raw.selectedIndex !== undefined) state.selectedIndex = cleanIndexOrNull(raw.selectedIndex);
+    if (raw.hintText !== undefined) state.hintText = hintMax > 0 ? cleanSnippet(raw.hintText, hintMax) : '';
+    if (raw.solutionSummary !== undefined) state.solutionSummary = solutionMax > 0 ? cleanSnippet(raw.solutionSummary, solutionMax) : '';
+    if (raw.flagged !== undefined) state.flagged = Boolean(raw.flagged);
+    if (raw.hasNext !== undefined) state.hasNext = Boolean(raw.hasNext);
+    if (raw.hasPrev !== undefined) state.hasPrev = Boolean(raw.hasPrev);
+    if (raw.canReveal !== undefined) state.canReveal = Boolean(raw.canReveal);
+    if (raw.canHint !== undefined) state.canHint = Boolean(raw.canHint);
+    if (raw.ocrStatus !== undefined) {
+      state.ocrStatus = cleanText(raw.ocrStatus, 24).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    }
+    if (raw.ocrText !== undefined) state.ocrText = ocrMax > 0 ? cleanSnippet(raw.ocrText, ocrMax) : '';
+
+    return state;
   };
 
   const budgets = [
-    [1400, 360],
-    [600, 220],
-    [240, 120],
-    [0, 80],
+    [1400, 360, 1200, 2600, 2200],
+    [800, 240, 800, 1600, 1400],
+    [400, 160, 400, 800, 800],
+    [180, 100, 160, 320, 320],
+    [0, 60, 0, 0, 0],
   ];
-  for (const [snippetMax, optionMax] of budgets) {
-    const state = build(snippetMax, optionMax);
+  for (const [snippetMax, optionMax, hintMax, solutionMax, ocrMax] of budgets) {
+    const state = build(snippetMax, optionMax, hintMax, solutionMax, ocrMax);
     const json = JSON.stringify(state);
     if (utf8Encoder.encode(json).length <= PAD_ACTIVE_STATE_MAX_BYTES) {
       return { state, json };
@@ -142,7 +192,7 @@ function parseJsonSafe(raw) {
   }
 }
 
-export async function handlePadRelay({ path, request, db, now, data, digest, equalProof, reply }) {
+export async function handlePadRelay({ path, request, db, env = null, profile = null, now, data, digest, equalProof, reply }) {
   if (request.method !== 'POST') {
     return reply({ error: 'Method not allowed.' }, 405);
   }
@@ -155,6 +205,7 @@ export async function handlePadRelay({ path, request, db, now, data, digest, equ
     const activeTitle = cleanText(data.activeTitle || cleanedState?.state?.title, 140);
     const activeCourse = cleanText(data.activeCourse || cleanedState?.state?.course, 48);
     const activeStateJson = cleanedState ? cleanedState.json : '';
+    const profileId = typeof profile?.id === 'string' ? profile.id.trim() : '';
     const hostToken = randomHex(32);
     const pushKey = randomHex(16);
     const [hostHash, pushHash] = await Promise.all([digest(hostToken), digest(pushKey)]);
@@ -169,16 +220,63 @@ export async function handlePadRelay({ path, request, db, now, data, digest, equ
       const res = await db.prepare(`
         INSERT OR IGNORE INTO pad_sessions (
           code, host_hash, push_hash, active_title, active_course, active_state_json,
-          snap_seq, snap_data, snap_name, snap_at, action_seq, action_json, created_at, expires_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 0, '', '', 0, 0, '', ?, ?)
-      `).bind(candidate, hostHash, pushHash, activeTitle, activeCourse, activeStateJson, now, expiresAt).run();
+          snap_seq, snap_data, snap_name, snap_at, action_seq, action_json,
+          created_at, expires_at, profile_id, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 0, '', '', 0, 0, '', ?, ?, ?, ?)
+      `).bind(candidate, hostHash, pushHash, activeTitle, activeCourse, activeStateJson, now, expiresAt, profileId, now).run();
       if (res.meta?.changes) {
         code = candidate;
         break;
       }
     }
     if (!code) return reply({ error: 'Could not allocate pairing code. Try again.' }, 503);
-    return reply({ ok: true, code, hostToken, pushKey, expiresAt }, 201);
+    return reply({
+      ok: true,
+      code,
+      hostToken,
+      pushKey,
+      expiresAt,
+      accountPaired: Boolean(profileId),
+    }, 201);
+  }
+
+  // 1b. Zero-QR same-account tablet auto-pair (requires authenticated Study-OS profile)
+  if (path === '/pad/auto-pair') {
+    if (!profile?.id) {
+      return reply({ error: 'Sign in on your tablet to auto-pair with your PC.' }, 401);
+    }
+    const match = await db.prepare(`
+      SELECT code, active_title, active_course, active_state_json, expires_at
+      FROM pad_sessions
+      WHERE profile_id = ? AND expires_at > ?
+      ORDER BY updated_at DESC, created_at DESC
+      LIMIT 1
+    `).bind(profile.id, now).first();
+    if (!match) {
+      return reply({
+        ok: true,
+        waitingForPc: true,
+        nickname: String(profile.nickname || ''),
+      });
+    }
+    const pushKey = randomHex(16);
+    const pushHash = await digest(pushKey);
+    const nextExpires = now + PAD_TTL_MS;
+    await db.prepare(`
+      UPDATE pad_sessions SET push_hash = ?, expires_at = ?, updated_at = ? WHERE code = ?
+    `).bind(pushHash, nextExpires, now, match.code).run();
+
+    return reply({
+      ok: true,
+      waitingForPc: false,
+      code: String(match.code),
+      pushKey,
+      nickname: String(profile.nickname || ''),
+      activeTitle: String(match.active_title || ''),
+      activeCourse: String(match.active_course || ''),
+      activeState: parseJsonSafe(match.active_state_json),
+      expiresAt: nextExpires,
+    });
   }
 
   const code = cleanPadCode(data.code);
@@ -190,6 +288,55 @@ export async function handlePadRelay({ path, request, db, now, data, digest, equ
     FROM pad_sessions WHERE code = ? AND expires_at > ?
   `).bind(code, now).first();
   if (!row) return reply({ error: 'Pairing session expired. Generate a new QR code on your laptop.' }, 404);
+
+  // 1c. Mint short-lived single-use WebSocket ticket for real-time PadRoomDO upgrade
+  if (path === '/pad/ws-ticket') {
+    const hostToken = typeof data.hostToken === 'string' ? data.hostToken.trim() : '';
+    const pushKey = typeof data.pushKey === 'string' ? data.pushKey.trim() : '';
+    let role = '';
+    if (hostToken) {
+      if (!PAD_HEX_KEY_RE.test(hostToken) || !equalProof(row.host_hash, await digest(hostToken))) {
+        return reply({ error: 'Unauthorized host session.' }, 403);
+      }
+      role = 'host';
+    } else if (pushKey) {
+      if (!PAD_HEX_KEY_RE.test(pushKey) || !equalProof(row.push_hash, await digest(pushKey))) {
+        return reply({ error: 'Invalid pairing link. Re-scan the QR code on your laptop.' }, 403);
+      }
+      role = 'pad';
+    } else {
+      return reply({ error: 'Missing hostToken or pushKey.' }, 401);
+    }
+
+    if (!env?.PAD_ROOMS) {
+      return reply({ ok: true, wsSupported: false });
+    }
+
+    const ticket = randomHex(16);
+    const activeState = parseJsonSafe(row.active_state_json);
+    const stub = env.PAD_ROOMS.get(env.PAD_ROOMS.idFromName(code));
+    const doRes = await stub.fetch('https://pad-room.internal/ticket', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        role,
+        ticket,
+        ...(activeState ? { activeState } : {}),
+      }),
+    });
+    if (!doRes || !doRes.ok) {
+      return reply({ error: 'Could not initialize real-time pad room.' }, 503);
+    }
+    return reply({
+      ok: true,
+      wsSupported: true,
+      wsPath: '/pad/ws',
+      code,
+      role,
+      ticket,
+      expiresIn: 60,
+    });
+  }
 
   // 2. Host updates the active exercise state displayed on the paired tablet (sliding 30-day TTL)
   if (path === '/pad/context') {
@@ -211,6 +358,28 @@ export async function handlePadRelay({ path, request, db, now, data, digest, equ
     await db.prepare(`
       UPDATE pad_sessions SET active_title = ?, active_course = ?, active_state_json = ?, expires_at = ? WHERE code = ?
     `).bind(activeTitle, activeCourse, activeStateJson, nextExpires, code).run();
+    const profileId = typeof profile?.id === 'string' ? profile.id.trim() : '';
+    try {
+      await db.prepare(`
+        UPDATE pad_sessions
+        SET updated_at = ?, profile_id = CASE WHEN profile_id = '' THEN ? ELSE profile_id END
+        WHERE code = ?
+      `).bind(now, profileId, code).run();
+    } catch {}
+
+    if (env?.PAD_ROOMS && (data.activeState !== undefined)) {
+      try {
+        const stub = env.PAD_ROOMS.get(env.PAD_ROOMS.idFromName(code));
+        await stub.fetch('https://pad-room.internal/context', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            activeState: data.activeState === null ? null : (cleanedState ? cleanedState.state : null),
+          }),
+        });
+      } catch {}
+    }
+
     return reply({ ok: true, expiresAt: nextExpires });
   }
 
@@ -318,6 +487,10 @@ export async function handlePadRelay({ path, request, db, now, data, digest, equ
     }
     const questionId = cleanText(data.questionId, 120);
     if (questionId) actionPayload.questionId = questionId;
+    const qKey = cleanText(data.qKey, 120);
+    if (qKey) actionPayload.qKey = qKey;
+    if (typeof data.flagged === 'boolean') actionPayload.flagged = data.flagged;
+    if (typeof data.open === 'boolean') actionPayload.open = data.open;
 
     const nextActionSeq = Number(row.action_seq || 0) + 1;
     const nextExpires = now + PAD_TTL_MS;

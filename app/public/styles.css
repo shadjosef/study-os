@@ -19191,6 +19191,264 @@ html[data-theme="dark"] .ipad-pair-box {
   gap: 8px;
   flex-wrap: wrap;
 }
+.ipad-pair-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ipad-ws-badge {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+.ipad-ws-badge.is-ws {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+}
+.ipad-ws-badge.is-online {
+  background: var(--good-soft);
+  color: var(--good);
+  border-color: color-mix(in srgb, var(--good) 42%, var(--line));
+}
+.ipad-zero-qr-callout {
+  margin: 8px 0 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--good) 32%, var(--line));
+  background: color-mix(in srgb, var(--good-soft) 72%, var(--panel));
+  color: var(--ink);
+  font-size: 12.5px;
+  line-height: 1.42;
+}
+.ipad-zero-qr-callout code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  border: 1px solid var(--line);
+}
+html[data-theme="dark"] .ipad-zero-qr-callout {
+  background: color-mix(in srgb, var(--good-soft) 55%, rgba(255, 255, 255, 0.03));
+}
+
+/* Study-OS Live Pad Studio v2 — PC Real-Time Ink Mirror Card & Toolbar Pill */
+.live-pad-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 620;
+  line-height: 1;
+  white-space: nowrap;
+  background: var(--good-soft) !important;
+  color: var(--good) !important;
+  border: 1px solid color-mix(in srgb, var(--good) 42%, var(--line)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 1px 3px color-mix(in srgb, var(--good) 14%, transparent);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.live-pad-pill:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--good) 18%, var(--panel)) !important;
+  border-color: color-mix(in srgb, var(--good) 58%, var(--line)) !important;
+  transform: translateY(-0.5px);
+}
+.live-pad-pill.is-open {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 45%, transparent), 0 2px 8px color-mix(in srgb, var(--good) 18%, transparent);
+}
+.live-pad-mirror-card {
+  margin-block: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--glass-edge);
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  box-shadow: var(--glass-highlight), 0 3px 12px rgba(15, 23, 21, 0.05);
+  overflow: clip;
+}
+html[data-theme="dark"] .live-pad-mirror-card {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.11);
+}
+.live-pad-mirror-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+  padding: 8px 11px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel-alt) 68%, transparent);
+}
+.live-pad-mirror-card.is-collapsed .live-pad-mirror-head {
+  border-bottom: 0;
+}
+html[data-theme="dark"] .live-pad-mirror-head {
+  background: rgba(255, 255, 255, 0.03);
+}
+.live-pad-mirror-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+}
+.live-pad-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 640;
+  line-height: 1.1;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  border: 1px solid var(--line);
+}
+.live-pad-status-pill.is-online {
+  color: var(--good);
+  background: var(--good-soft);
+  border-color: color-mix(in srgb, var(--good) 40%, var(--line));
+}
+.live-pad-status-pill.is-writing {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--line));
+}
+.live-pad-status-pill.is-online .live-dot,
+.live-pad-pill.is-live .live-dot {
+  animation: live-pad-pulse 1.9s ease-in-out infinite;
+}
+@keyframes live-pad-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.84); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-pad-status-pill.is-online .live-dot,
+  .live-pad-pill.is-live .live-dot {
+    animation: none;
+  }
+}
+.live-pad-ws-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--panel-alt) 90%, transparent);
+  border: 1px solid var(--line);
+}
+.live-pad-ws-badge.is-ws {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+}
+.live-pad-mirror-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.live-pad-act-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 29px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.live-pad-act-btn.is-primary {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line)) !important;
+}
+.live-pad-act-btn.is-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 20%, var(--panel)) !important;
+  border-color: color-mix(in srgb, var(--accent) 56%, var(--line)) !important;
+}
+.live-pad-act-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.live-pad-chev {
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.live-pad-mirror-card.is-collapsed .live-pad-chev {
+  transform: rotate(-90deg);
+}
+.live-pad-mirror-body {
+  padding: 10px;
+}
+.live-pad-canvas-wrap {
+  position: relative;
+  inline-size: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.13);
+  background: #ffffff;
+  overflow: clip;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+html[data-theme="dark"] .live-pad-canvas-wrap {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: #f7f9fb;
+}
+.live-pad-canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.live-pad-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 520;
+  color: #64748b;
+  pointer-events: none;
+}
+.live-pad-ocr-bar {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 560;
+  line-height: 1.35;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel-alt) 85%, transparent);
+  color: var(--muted);
+}
+.live-pad-ocr-bar.is-running {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+}
+.live-pad-ocr-bar.is-done {
+  color: var(--good);
+  background: var(--good-soft);
+  border-color: color-mix(in srgb, var(--good) 38%, var(--line));
+}
+.live-pad-ocr-bar.is-error {
+  color: var(--bad);
+  background: var(--bad-soft);
+  border-color: color-mix(in srgb, var(--bad) 40%, var(--line));
+}
 .acct-scratch-details {
   margin-top: 8px;
 }

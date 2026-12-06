@@ -12,6 +12,20 @@
   "ai": {
     "binding": "AI"
   },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PAD_ROOMS",
+        "class_name": "PadRoomDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1_pad_rooms",
+      "new_sqlite_classes": ["PadRoomDO"]
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

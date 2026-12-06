@@ -941,6 +941,430 @@ window.StudyRunner = (() => {
   let goodnotesBackupProbing = false;
   let ipadPairOpen = false;
   let ipadPairBusy = false;
+  let livePadMirrorOpen = false;
+  let livePadMirrorCollapsed = false;
+  let livePadMirrorDismissedQid = '';
+  let livePadWritingActive = false;
+  let livePadWritingTimer = null;
+  let livePadCursorFadeTimer = null;
+  let livePadRenderRaf = 0;
+  let livePadResizeObs = null;
+  let livePadOcrInFlight = false;
+
+  function resolveCurrentPadQKey(q = currentQuestion()) {
+    const qid = String(q?.id || '').trim();
+    if (qid) return qid.slice(0, 96);
+    const title = String(q?.title || '').trim();
+    return title ? `title:${title.slice(0, 80)}` : 'default';
+  }
+
+  function getCommunityProfileToken() {
+    try {
+      return String(localStorage.getItem('study-os-community-profile') || '').trim();
+    } catch {
+      return '';
+    }
+  }
+
+  function clearLivePadTimers() {
+    if (livePadWritingTimer) {
+      clearTimeout(livePadWritingTimer);
+      livePadWritingTimer = null;
+    }
+    if (livePadCursorFadeTimer) {
+      clearTimeout(livePadCursorFadeTimer);
+      livePadCursorFadeTimer = null;
+    }
+    if (livePadResizeObs) {
+      try { livePadResizeObs.disconnect(); } catch {}
+      livePadResizeObs = null;
+    }
+    livePadWritingActive = false;
+  }
+
+  function paintLivePadCanvasNow() {
+    if (!activeRun || !window.StudyPadSnap?.renderLiveInkCanvas) return;
+    const canvas = document.getElementById('pc-live-pad-canvas');
+    if (!canvas) return;
+    const card = document.getElementById('live-pad-mirror-card');
+    const body = document.getElementById('pc-live-pad-body');
+    if ((card && card.hidden) || (body && body.hidden)) return;
+    const q = currentQuestion();
+    if (!q) return;
+    const qKey = resolveCurrentPadQKey(q);
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    const info = window.StudyPadSnap.renderLiveInkCanvas(canvas, qKey, {
+      darkMode: isDark,
+      showGrid: true,
+    });
+    const hasStrokes = (info?.strokeCount || 0) > 0;
+    const emptyEl = document.getElementById('pc-live-pad-empty');
+    if (emptyEl) emptyEl.hidden = hasStrokes;
+    const attachBtn = document.getElementById('btn-live-pad-attach');
+    const ocrBtn = document.getElementById('btn-live-pad-ocr');
+    if (attachBtn) attachBtn.disabled = !hasStrokes;
+    if (ocrBtn && !livePadOcrInFlight) ocrBtn.disabled = !hasStrokes;
+  }
+
+  function scheduleLivePadCanvasPaint() {
+    if (livePadRenderRaf) return;
+    const sched = typeof requestAnimationFrame === 'function'
+      ? requestAnimationFrame
+      : (fn) => setTimeout(fn, 16);
+    livePadRenderRaf = sched(() => {
+      livePadRenderRaf = 0;
+      paintLivePadCanvasNow();
+    });
+  }
+
+  function updateLivePadMirrorStatusUi() {
+    if (!activeRun || !window.StudyPadSnap) return;
+    const peer = window.StudyPadSnap.getPeerStatus?.() || {
+      paired: Boolean(window.StudyPadSnap.getActiveSession?.()),
+      wsConnected: Boolean(window.StudyPadSnap.isRealtimeConnected?.()),
+      padOnline: Boolean(window.StudyPadSnap.isPadOnline?.()),
+      mode: 'off',
+    };
+    const q = currentQuestion();
+    const st = q ? itemState(q.id) : null;
+    const qKey = resolveCurrentPadQKey(q);
+    const strokes = window.StudyPadSnap.getLiveInkStrokes?.(qKey) || [];
+
+    const statusLbl = document.getElementById('pc-live-pad-status-lbl');
+    if (statusLbl) {
+      statusLbl.textContent = livePadWritingActive
+        ? 'Writing live...'
+        : peer.padOnline
+          ? 'Live Pad Connected'
+          : peer.wsConnected
+            ? 'Live Pad Ready · Open tablet'
+            : 'Waiting for tablet...';
+    }
+    const statusPill = document.getElementById('pc-live-pad-status-pill');
+    if (statusPill) {
+      statusPill.classList.toggle('is-online', Boolean(peer.padOnline));
+      statusPill.classList.toggle('is-writing', Boolean(livePadWritingActive));
+    }
+    const wsBadge = document.getElementById('pc-live-pad-ws-badge');
+    if (wsBadge) {
+      wsBadge.textContent = peer.wsConnected ? 'WS' : 'Poll';
+      wsBadge.classList.toggle('is-ws', Boolean(peer.wsConnected));
+    }
+    const pairWsBadge = document.getElementById('ipad-pair-ws-badge');
+    if (pairWsBadge) {
+      pairWsBadge.textContent = peer.wsConnected
+        ? (peer.padOnline ? 'WS · Connected' : 'WS · Waiting')
+        : 'Poll · Waiting';
+      pairWsBadge.classList.toggle('is-ws', Boolean(peer.wsConnected));
+      pairWsBadge.classList.toggle('is-online', Boolean(peer.padOnline));
+    }
+    const togglePill = document.getElementById('btn-live-pad-toggle');
+    if (togglePill) {
+      const showPill = Boolean(peer.paired || peer.padOnline || strokes.length > 0);
+      togglePill.hidden = !showPill;
+      togglePill.classList.toggle('is-live', Boolean(peer.padOnline || peer.wsConnected));
+      togglePill.classList.toggle('is-open', Boolean(livePadMirrorOpen));
+      const lbl = togglePill.querySelector('.btn-lbl');
+      if (lbl) lbl.textContent = livePadWritingActive ? 'Writing...' : 'Live Pad';
+    }
+    const ocrBar = document.getElementById('pc-live-pad-ocr-status');
+    if (ocrBar && st) {
+      const stOcr = String(st.padOcrStatus || '');
+      const text = stOcr === 'running'
+        ? 'Transcribing handwritten notes with Adamlite Vision…'
+        : stOcr === 'done'
+          ? 'Transcribed handwritten notes into answer box'
+          : stOcr === 'error'
+            ? (st.padOcrText || 'Could not transcribe handwriting')
+            : '';
+      ocrBar.textContent = text;
+      ocrBar.hidden = !text;
+      ocrBar.className = `live-pad-ocr-bar${stOcr ? ` is-${stOcr}` : ''}`;
+    }
+  }
+
+  function setLivePadMirrorVisibility(open, { userInitiated = false, collapseOnly = false } = {}) {
+    const q = currentQuestion();
+    if (collapseOnly) {
+      livePadMirrorOpen = true;
+      livePadMirrorCollapsed = !open;
+      if (userInitiated && q) {
+        livePadMirrorDismissedQid = livePadMirrorCollapsed ? String(q.id || '') : '';
+      }
+    } else {
+      livePadMirrorOpen = Boolean(open);
+      livePadMirrorCollapsed = false;
+      if (userInitiated && q) {
+        livePadMirrorDismissedQid = livePadMirrorOpen ? '' : String(q.id || '');
+      }
+    }
+    const expanded = Boolean(livePadMirrorOpen && !livePadMirrorCollapsed);
+    const card = document.getElementById('live-pad-mirror-card');
+    if (card) {
+      card.hidden = !livePadMirrorOpen;
+      card.classList.toggle('is-collapsed', livePadMirrorOpen && livePadMirrorCollapsed);
+    }
+    const body = document.getElementById('pc-live-pad-body');
+    if (body) body.hidden = !expanded;
+    const hideBtn = document.getElementById('btn-live-pad-hide');
+    if (hideBtn) {
+      hideBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      hideBtn.title = expanded ? 'Hide Live Pad mirror' : 'Show Live Pad mirror';
+      const lbl = hideBtn.querySelector('.live-pad-hide-lbl');
+      if (lbl) lbl.textContent = expanded ? 'Hide' : 'Show';
+    }
+    updateLivePadMirrorStatusUi();
+    if (expanded) {
+      scheduleLivePadCanvasPaint();
+    }
+  }
+
+  function parseDataUrlImage(dataUrl) {
+    const m = String(dataUrl || '').match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/i);
+    if (!m) return null;
+    return { mimeType: m[1].toLowerCase(), base64: m[2] };
+  }
+
+  function cleanOcrResponseText(raw) {
+    let s = String(raw || '').trim();
+    if (!s) return '';
+    const fillMatch = s.match(/<draft_fill>([\s\S]*?)<\/draft_fill>/i);
+    if (fillMatch && fillMatch[1].trim()) {
+      s = fillMatch[1].trim();
+    }
+    const fenceMatch = s.match(/^```(?:markdown|md|text|latex|txt)?\s*\n([\s\S]*?)\n```$/i);
+    if (fenceMatch && fenceMatch[1].trim()) {
+      s = fenceMatch[1].trim();
+    }
+    return s.trim();
+  }
+
+  async function runPadInkOcr(dataUrl) {
+    if (!activeRun) return { ok: false, reason: 'no_active_run' };
+    const isBlind = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
+    if (isBlind) return { ok: false, reason: 'blind_exam' };
+    const q = currentQuestion();
+    if (!q) return { ok: false, reason: 'no_question' };
+    const st = itemState(q.id);
+    const parsedImg = parseDataUrlImage(dataUrl);
+    if (!parsedImg) {
+      toast('No valid handwritten image to transcribe.');
+      return { ok: false, reason: 'invalid_image' };
+    }
+    if (livePadOcrInFlight) return { ok: false, reason: 'busy' };
+
+    const apiBase = window.StudyPadSnap?.getApiBase?.()
+      || String(document.documentElement?.dataset?.communityApi || '').trim().replace(/\/+$/, '');
+    if (!apiBase) {
+      toast('Adamlite Vision OCR is not configured.');
+      return { ok: false, reason: 'no_api' };
+    }
+    const token = getCommunityProfileToken();
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const courseCode = String(activeRun.courseMeta?.code || activeRun.courseMeta?.shortTitle || '').slice(0, 48);
+    const questionTitle = String(q.title || q.id || '').slice(0, 180);
+    const questionPrompt = String(q.promptMarkdown || '').slice(0, 1200);
+    const contextBlock = [
+      courseCode ? `Course: ${courseCode}` : '',
+      questionTitle ? `Question: ${questionTitle}` : '',
+      questionPrompt ? `Prompt:\n${questionPrompt}` : '',
+    ].filter(Boolean).join('\n');
+
+    livePadOcrInFlight = true;
+    st.padOcrStatus = 'running';
+    st.padOcrText = '';
+    updateLivePadMirrorStatusUi();
+    window.StudyPadSnap?.syncActiveQuestion?.({ force: true });
+
+    const ocrBtn = document.getElementById('btn-live-pad-ocr');
+    if (ocrBtn) ocrBtn.disabled = true;
+
+    try {
+      const res = await fetch(`${apiBase}/ai/tutor`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          mode: 'ocr',
+          action: 'ocr',
+          thinking: 'minimal',
+          stream: false,
+          course: courseCode,
+          question: {
+            id: String(q.id || ''),
+            title: questionTitle,
+            course: courseCode,
+            kind: String(q.kind || ''),
+            promptSnippet: questionPrompt.slice(0, 500),
+          },
+          context: contextBlock,
+          message: 'Transcribe ONLY what is handwritten in the attached image verbatim into clean plain text and inline LaTeX ($...$) where math appears. Preserve steps, equations, numbers, and structure. Do NOT solve, correct, or add commentary. Output ONLY the transcription.',
+          images: [{ mimeType: parsedImg.mimeType, base64: parsedImg.base64 }],
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const errMsg = json?.error || (res.status === 401
+          ? 'Sign in to Study-OS to use Adamlite Vision OCR.'
+          : `OCR request failed (HTTP ${res.status}).`);
+        throw new Error(errMsg);
+      }
+      const text = cleanOcrResponseText(json?.text || json?.transcription || json?.ocrText || json?.reply || '');
+      if (!text) {
+        throw new Error('Could not read any handwriting from the image.');
+      }
+      const stillSameQ = currentQuestion()?.id === q.id;
+      st.padOcrStatus = 'done';
+      st.padOcrText = text.slice(0, 700);
+      if (stillSameQ) {
+        applyTranscribedDraft(text, {
+          source: 'pad-ocr',
+          mode: 'append',
+          expectedQuestionId: q.id,
+          silentToast: true,
+        });
+      } else {
+        const prev = String(st.draft || '').trim();
+        st.draft = !prev || prev.length <= 28
+          ? text.slice(0, 4000)
+          : (prev.includes(text) ? prev : `${prev}\n\n---\n${text}`).slice(0, 6000);
+      }
+      persistActiveRun();
+      updateLivePadMirrorStatusUi();
+      window.StudyPadSnap?.syncActiveQuestion?.({ force: true });
+      toast('Transcribed handwritten notes from Pad into answer box');
+      return { ok: true, text };
+    } catch (err) {
+      st.padOcrStatus = 'error';
+      st.padOcrText = String(err?.message || 'OCR failed').slice(0, 160);
+      updateLivePadMirrorStatusUi();
+      window.StudyPadSnap?.syncActiveQuestion?.({ force: true });
+      toast(err?.message || 'Could not transcribe handwritten notes.');
+      return { ok: false, error: err?.message || 'ocr_failed' };
+    } finally {
+      livePadOcrInFlight = false;
+      if (ocrBtn && ocrBtn.isConnected) {
+        const qNow = currentQuestion();
+        const hasInk = (window.StudyPadSnap?.getLiveInkStrokes?.(resolveCurrentPadQKey(qNow)) || []).length > 0;
+        ocrBtn.disabled = !hasInk;
+      }
+      updateLivePadMirrorStatusUi();
+    }
+  }
+
+  async function handlePadIncomingSnap(snap) {
+    if (!snap?.dataUrl || !activeRun?._attachImageBlobs) return;
+    const isBlind = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
+    try {
+      ipadPairOpen = false;
+      const file = await dataUrlToFile(snap.dataUrl, snap.name || 'tablet-snap.jpg');
+      const wantAutoOcr = Boolean(snap.autoOcr) && !isBlind;
+      await activeRun._attachImageBlobs([file], {
+        preProcessed: true,
+        autoCrop: false,
+        autoCheck: !wantAutoOcr,
+        toastMsg: wantAutoOcr
+          ? 'Snapped from Pad — transcribing handwriting into answer box…'
+          : 'Snapped from tablet — saved to this exercise (ready for Adamlite)',
+      });
+      if (wantAutoOcr) {
+        await runPadInkOcr(snap.dataUrl);
+      }
+    } catch {}
+  }
+
+  function connectPadRealtimeForRunner() {
+    if (!activeRun || !window.StudyPadSnap) return;
+    const isBlind = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
+    if (isBlind) return;
+    const sess = window.StudyPadSnap.getActiveSession?.();
+    if (!sess) return;
+    const handlers = {
+      onSnap: (snap) => { handlePadIncomingSnap(snap); },
+      onAction: (action) => applyPadAction(action),
+      onInk: (evt) => {
+        if (!activeRun || document.getElementById('view-runner')?.hidden) return;
+        const blindNow = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
+        if (blindNow) return;
+        const curQ = currentQuestion();
+        if (!curQ) return;
+        const curQKey = resolveCurrentPadQKey(curQ);
+        if (evt?.type === 'ink_start' || evt?.type === 'ink_pts') {
+          livePadWritingActive = true;
+          if (livePadWritingTimer) clearTimeout(livePadWritingTimer);
+          livePadWritingTimer = setTimeout(() => {
+            livePadWritingTimer = null;
+            livePadWritingActive = false;
+            updateLivePadMirrorStatusUi();
+          }, 1600);
+        }
+        if (livePadCursorFadeTimer) clearTimeout(livePadCursorFadeTimer);
+        livePadCursorFadeTimer = setTimeout(() => {
+          livePadCursorFadeTimer = null;
+          scheduleLivePadCanvasPaint();
+        }, 2600);
+
+        if (evt?.qKey === curQKey || evt?.type === 'hello') {
+          const curStrokes = window.StudyPadSnap?.getLiveInkStrokes?.(curQKey) || [];
+          if (
+            curStrokes.length > 0 &&
+            window.StudyPadSnap?.isPadOnline?.() &&
+            livePadMirrorDismissedQid !== curQ.id &&
+            (!livePadMirrorOpen || livePadMirrorCollapsed)
+          ) {
+            setLivePadMirrorVisibility(true);
+          } else {
+            updateLivePadMirrorStatusUi();
+            scheduleLivePadCanvasPaint();
+          }
+        }
+      },
+      onPresence: (p) => {
+        if (!activeRun || document.getElementById('view-runner')?.hidden) return;
+        const curQ = currentQuestion();
+        const curStrokes = curQ
+          ? (window.StudyPadSnap?.getLiveInkStrokes?.(resolveCurrentPadQKey(curQ)) || [])
+          : [];
+        if (p?.padOnline && curStrokes.length > 0 && curQ && livePadMirrorDismissedQid !== curQ.id && !livePadMirrorOpen) {
+          setLivePadMirrorVisibility(true);
+        } else {
+          updateLivePadMirrorStatusUi();
+        }
+      },
+      onStatus: () => {
+        updateLivePadMirrorStatusUi();
+      },
+    };
+    if (typeof window.StudyPadSnap.connectRealtime === 'function') {
+      window.StudyPadSnap.connectRealtime(handlers);
+    } else if (typeof window.StudyPadSnap.startPolling === 'function') {
+      window.StudyPadSnap.startPolling(handlers.onSnap);
+    }
+  }
+
+  function maybeAutoEnsurePadSession(q = currentQuestion()) {
+    if (!activeRun || !window.StudyPadSnap) return;
+    const isBlind = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
+    if (isBlind) return;
+    const existing = window.StudyPadSnap.getActiveSession?.();
+    if (existing) {
+      connectPadRealtimeForRunner();
+      window.StudyPadSnap.syncActiveQuestion?.();
+    }
+    if (!getCommunityProfileToken() || typeof window.StudyPadSnap.autoEnsureAccountSession !== 'function') {
+      return;
+    }
+    window.StudyPadSnap.autoEnsureAccountSession({
+      activeTitle: String(q?.title || q?.id || ''),
+      activeCourse: String(activeRun.courseMeta?.code || activeRun.courseMeta?.shortTitle || ''),
+    }).then((sess) => {
+      if (!sess || !activeRun) return;
+      connectPadRealtimeForRunner();
+      window.StudyPadSnap.syncActiveQuestion?.();
+      updateLivePadMirrorStatusUi();
+    }).catch(() => {});
+  }
 
   function ensurePadSnapProbe() {
     if (padSnapState === 'unknown' && !padSnapProbing) {
@@ -3032,6 +3456,7 @@ window.StudyRunner = (() => {
     window.StudyApp.showRawView('runner');
 
     enterQuestion(activeRun.index);
+    maybeAutoEnsurePadSession(currentQuestion());
     tickInterval = setInterval(tickLiveClocks, 250);
     persistActiveRun(true);
     syncGlobalResumeUi();
@@ -3046,6 +3471,7 @@ window.StudyRunner = (() => {
     resumeCurrentTimer();
     renderRunner();
     persistActiveRun(true);
+    maybeAutoEnsurePadSession(currentQuestion());
     window.StudyPadSnap?.syncActiveQuestion?.();
     const curQ = currentQuestion();
     if (curQ) {
@@ -5509,6 +5935,70 @@ window.StudyRunner = (() => {
           : `<button type="button" class="mini-tool-btn" id="btn-live-peek-start" title="1-click Live Peek of Goodnotes/Notability Mac app, USB-C QuickTime iPad mirror, AirPlay, or tablet window — zero Tailscale (Alt+P)">${icon('eye', { size: 14 })}<span class="btn-lbl">Live Peek</span></button>`)
       : '';
     const ipadSess = window.StudyPadSnap?.getActiveSession?.() || null;
+    const padPeer = window.StudyPadSnap?.getPeerStatus?.() || {
+      paired: Boolean(ipadSess),
+      wsConnected: false,
+      padOnline: false,
+      mode: ipadSess ? 'poll' : 'off',
+    };
+    const padQKey = resolveCurrentPadQKey(q);
+    const padStrokes = window.StudyPadSnap?.getLiveInkStrokes?.(padQKey) || [];
+    const autoExpandMirror = Boolean(
+      !isPhoneTouch && !isBlindUnfinished && padPeer.padOnline && padStrokes.length > 0 && livePadMirrorDismissedQid !== q.id
+    );
+    if (autoExpandMirror) {
+      livePadMirrorOpen = true;
+      livePadMirrorCollapsed = false;
+    }
+    const showLivePadCard = Boolean(
+      !isPhoneTouch && !isBlindUnfinished && window.StudyPadSnap && (livePadMirrorOpen || autoExpandMirror)
+    );
+    const livePadExpanded = Boolean(showLivePadCard && !livePadMirrorCollapsed);
+    const livePadPillVisible = Boolean(
+      !isPhoneTouch && !isBlindUnfinished && window.StudyPadSnap && (ipadSess || padPeer.padOnline || padStrokes.length > 0)
+    );
+    const livePadTogglePillHtml = (!isPhoneTouch && !isBlindUnfinished && window.StudyPadSnap)
+      ? `<button type="button" class="mini-tool-btn live-pad-pill${padPeer.padOnline || padPeer.wsConnected ? ' is-live' : ''}${livePadExpanded ? ' is-open' : ''}" id="btn-live-pad-toggle" title="Show or hide Live Pad handwriting mirror"${livePadPillVisible ? '' : ' hidden'}><span class="live-dot" aria-hidden="true"></span><span class="btn-lbl">${livePadWritingActive ? 'Writing...' : 'Live Pad'}</span></button>`
+      : '';
+    const livePadStatusText = livePadWritingActive
+      ? 'Writing live...'
+      : padPeer.padOnline
+        ? 'Live Pad Connected'
+        : padPeer.wsConnected
+          ? 'Live Pad Ready · Open tablet'
+          : 'Waiting for tablet...';
+    const padOcrStatusText = st.padOcrStatus === 'running'
+      ? 'Transcribing handwritten notes with Adamlite Vision…'
+      : st.padOcrStatus === 'done'
+        ? 'Transcribed handwritten notes into answer box'
+        : st.padOcrStatus === 'error'
+          ? (st.padOcrText || 'Could not transcribe handwriting')
+          : '';
+    const livePadMirrorHtml = (!isPhoneTouch && !isBlindUnfinished && window.StudyPadSnap)
+      ? `<section class="live-pad-mirror-card${showLivePadCard && !livePadExpanded ? ' is-collapsed' : ''}" id="live-pad-mirror-card" aria-label="Live Pad handwriting mirror"${showLivePadCard ? '' : ' hidden'}>
+          <div class="live-pad-mirror-head">
+            <div class="live-pad-mirror-status">
+              <span class="live-pad-status-pill${padPeer.padOnline ? ' is-online' : ''}${livePadWritingActive ? ' is-writing' : ''}" id="pc-live-pad-status-pill">
+                <span class="live-dot" aria-hidden="true"></span>
+                <span id="pc-live-pad-status-lbl">${esc(livePadStatusText)}</span>
+              </span>
+              <span class="live-pad-ws-badge${padPeer.wsConnected ? ' is-ws' : ''}" id="pc-live-pad-ws-badge">${padPeer.wsConnected ? 'WS' : 'Poll'}</span>
+            </div>
+            <div class="live-pad-mirror-actions">
+              <button type="button" class="mini-tool-btn live-pad-act-btn" id="btn-live-pad-attach" title="Export live vector strokes and attach to this exercise"${padStrokes.length ? '' : ' disabled'}>${icon('image', { size: 13 })}<span>Attach Ink</span></button>
+              <button type="button" class="mini-tool-btn live-pad-act-btn is-primary" id="btn-live-pad-ocr" title="Transcribe live handwritten notes directly into your answer box"${padStrokes.length && !livePadOcrInFlight ? '' : ' disabled'}>${icon('zap', { size: 13 })}<span>OCR → Answer</span></button>
+              <button type="button" class="mini-tool-btn live-pad-act-btn" id="btn-live-pad-hide" aria-expanded="${livePadExpanded ? 'true' : 'false'}" aria-controls="pc-live-pad-body" title="${livePadExpanded ? 'Hide Live Pad mirror' : 'Show Live Pad mirror'}">${icon('chevron-down', { size: 13, cls: 'live-pad-chev' })}<span class="live-pad-hide-lbl">${livePadExpanded ? 'Hide' : 'Show'}</span></button>
+            </div>
+          </div>
+          <div class="live-pad-mirror-body" id="pc-live-pad-body"${livePadExpanded ? '' : ' hidden'}>
+            <div class="live-pad-canvas-wrap" id="pc-live-pad-wrap">
+              <canvas id="pc-live-pad-canvas" class="live-pad-canvas" aria-label="Live mirrored tablet handwriting"></canvas>
+              <div class="live-pad-empty" id="pc-live-pad-empty"${padStrokes.length ? ' hidden' : ''}>Start writing on your tablet — strokes appear here live.</div>
+            </div>
+            <div class="live-pad-ocr-bar${st.padOcrStatus ? ` is-${esc(st.padOcrStatus)}` : ''}" id="pc-live-pad-ocr-status"${padOcrStatusText ? '' : ' hidden'}>${esc(padOcrStatusText)}</div>
+          </div>
+        </section>`
+      : '';
     const ipadBtnLabel = ipadSess
       ? `<span class="live-dot" aria-hidden="true"></span><span class="btn-lbl">Paired (${esc(ipadSess.code.slice(0, 3))}-${esc(ipadSess.code.slice(3))})</span>`
       : `${icon('tablet', { size: 14 })}<span class="btn-lbl">Tablet QR</span>`;
@@ -5528,17 +6018,26 @@ window.StudyRunner = (() => {
           <input type="file" id="inp-draft-camera-file" accept="image/*" capture="environment" hidden>
         </label>`
       : '';
+    const pairWsBadgeText = padPeer.wsConnected
+      ? (padPeer.padOnline ? 'WS · Connected' : 'WS · Waiting')
+      : 'Poll · Waiting';
     const ipadPairPanelHtml = (!isPhoneTouch && ipadPairOpen && window.StudyPadSnap)
       ? (ipadSess
           ? `<div class="ipad-pair-box" id="ipad-pair-box">
               <div class="ipad-pair-qr">${window.StudyPadSnap.renderQrSvg(ipadSess.pairUrl, 204)}</div>
               <div class="ipad-pair-copy">
                 <div class="ipad-pair-head">
-                  <strong>Tablet &amp; Phone Snap (Goodnotes · Notability · Paper)</strong>
-                  <span class="badge live"><span class="live-dot" aria-hidden="true"></span><span>Live · ${esc(ipadSess.code.slice(0, 3))}-${esc(ipadSess.code.slice(3))}</span></span>
+                  <strong>Study-OS Live Pad Studio</strong>
+                  <div class="ipad-pair-badges">
+                    <span class="badge live"><span class="live-dot" aria-hidden="true"></span><span>${esc(ipadSess.code.slice(0, 3))}-${esc(ipadSess.code.slice(3))}</span></span>
+                    <span class="badge ipad-ws-badge${padPeer.wsConnected ? ' is-ws' : ''}${padPeer.padOnline ? ' is-online' : ''}" id="ipad-pair-ws-badge">${esc(pairWsBadgeText)}</span>
+                  </div>
                 </div>
+                <p class="ipad-zero-qr-callout">
+                  <strong>Zero-QR Auto-Pair:</strong> Bookmark <code>studyos.no/snap.html</code> on your tablet &amp; sign in once — connects automatically!
+                </p>
                 <p class="muted" style="margin:4px 0 8px;font-size:12.5px;line-height:1.45">
-                  Scan <b>once</b> — stays paired for <b>30 days</b> across questions &amp; reloads (bookmark or Add to Home Screen for the built-in Live Pad ink canvas). Auto-crops margins, syncs your active question &amp; MCQs, and submits straight to this exercise.
+                  Or scan this QR <b>once</b> — stays paired for <b>30 days</b> across questions &amp; reloads. Mirrors handwritten ink live on your PC screen, syncs MCQs &amp; controls, and transcribes notes into your answer box.
                 </p>
                 <div class="row-actions" style="gap:6px;flex-wrap:wrap">
                   <button type="button" class="mini-tool-btn" id="btn-ipad-copy-url">Copy link</button>
@@ -5587,6 +6086,7 @@ window.StudyRunner = (() => {
           <span class="muted" data-study-help>${autoSaveTxt} · ${isPhoneTouch ? 'Snap paper work' : 'Paste (<kbd>⌘V</kbd>) or drop images'}</span>
           <div class="draft-foot-right">
             ${mobileAttachHtml}
+            ${skipFileInput ? '' : livePadTogglePillHtml}
             ${desktopAttachMenuHtml}
             <span class="word-count-wrap"><span id="lbl-word-count" class="muted">0 words</span>${wordTargetHtml}</span>
           </div>
@@ -5611,6 +6111,7 @@ window.StudyRunner = (() => {
         : '';
       const optionOrder = getMcqOptionOrder(q, st);
       workspaceHtml =
+        livePadMirrorHtml +
         lawMcqStripHtml +
         `<div class="mcq-options ${useCompactMcqGrid ? 'mcq-grid-2x2' : ''}">` +
         optionOrder
@@ -5649,6 +6150,7 @@ window.StudyRunner = (() => {
       const wfSheetHtml = renderWiseflowWorksheet(q, st, isBlindUnfinished);
       const wfNotesOpen = ipadPairOpen || (Array.isArray(st.draftImages) && st.draftImages.length > 0) || Boolean(String(st.draft || '').trim());
       workspaceHtml = `
+        ${livePadMirrorHtml}
         ${wfSheetHtml}
         <details style="margin:10px 0"${wfNotesOpen ? ' open' : ''}>
           <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:var(--muted)">
@@ -5672,6 +6174,7 @@ window.StudyRunner = (() => {
       const pipSupported = 'documentPictureInPicture' in window;
       const vsixHref = `${document.documentElement.dataset.studyRoot || './'}downloads/study-os-companion.vsix`;
       workspaceHtml = `
+        ${livePadMirrorHtml}
         <div class="coding-ide-card">
           <div class="coding-ide-head">
             <div>
@@ -5785,6 +6288,7 @@ window.StudyRunner = (() => {
               : 'Recall the core rule or contrast out loud (or on paper), then tap <b>Reveal Solution</b> to verify — no essay typing needed in Accounting.');
         workspaceHtml = `
           <div style="margin:10px 0" class="draft-drop-zone acct-paper-workspace" id="draft-drop-zone">
+            ${livePadMirrorHtml}
             ${numCheckHtml}
             <div class="acct-paper-card">
               <div class="acct-paper-head">
@@ -5794,6 +6298,7 @@ window.StudyRunner = (() => {
               <p class="muted" style="margin:4px 0 0;font-size:13px">${cardDesc}</p>
               <div class="acct-paper-actions">
                 ${phoneCameraBtnHtml}
+                ${livePadTogglePillHtml}
                 ${padSnapBtnHtml}
                 ${gnBackupBtnHtml}
                 ${livePeekBtnHtml}
@@ -5823,6 +6328,7 @@ window.StudyRunner = (() => {
           'Drøft etter juridisk metode: 1. Problemstilling · 2. Lovhjemmel (§) · 3. Vilkår / tolking · 4. Subsumsjon · 5. Konklusjon…';
         workspaceHtml = `
           <div style="margin:10px 0" class="draft-drop-zone law-praktikum-workspace" id="draft-drop-zone">
+            ${livePadMirrorHtml}
             ${numCheckHtml}
             <div class="law-praktikum-card">
               <div class="acct-paper-head law-praktikum-head">
@@ -5846,6 +6352,7 @@ window.StudyRunner = (() => {
       } else {
         workspaceHtml = `
           <div style="margin:10px 0" class="draft-drop-zone" id="draft-drop-zone">
+            ${livePadMirrorHtml}
             ${numCheckHtml}
             <textarea id="inp-written-draft" style="min-height:${isSplit ? '210px' : '135px'}" placeholder="${esc(placeholder)}">${esc(st.draft)}</textarea>
             ${renderDraftMediaBlock(st, autoSaveLabel)}
@@ -6244,7 +6751,7 @@ window.StudyRunner = (() => {
     const mcqOptCount = q.kind === 'mcq' && Array.isArray(q.options) ? q.options.length : 0;
     const mcqMaxLetter = mcqOptCount >= 6 && sc.flag === 'f' ? 'E' : ('ABCDEF'[Math.min(5, Math.max(0, mcqOptCount - 1))] || 'D');
     const mcqPadTriggerHtml = (q.kind === 'mcq' && !isPhoneTouch && window.StudyPadSnap && !isBlindUnfinished)
-      ? `<button type="button" class="mini-tool-btn ipad-pair-btn${ipadSess ? ' is-live' : ''}" id="btn-ipad-pair" title="Pair any iPad (Goodnotes / Notability), Android tablet (StarNote / Notein), or phone via QR for Live Pad &amp; MCQ sync">${ipadBtnLabel}</button>`
+      ? `${livePadTogglePillHtml}<button type="button" class="mini-tool-btn ipad-pair-btn${ipadSess ? ' is-live' : ''}" id="btn-ipad-pair" title="Pair any iPad (Goodnotes / Notability), Android tablet (StarNote / Notein), or phone via QR for Live Pad &amp; MCQ sync">${ipadBtnLabel}</button>`
       : '';
     const fovealActionBarHtml = `
       <div class="foveal-action-bar">
@@ -7661,25 +8168,81 @@ window.StudyRunner = (() => {
       renderRunner();
     });
 
-    // Sync active exercise title to paired tablet/phone (/snap.html) & auto-attach incoming snaps!
-    if (window.StudyPadSnap?.getActiveSession?.()) {
-      window.StudyPadSnap.updateContext({
-        activeTitle: String(q.title || q.id || ''),
-        activeCourse: String(activeRun.courseMeta?.code || activeRun.courseMeta?.shortTitle || ''),
-      });
-      window.StudyPadSnap.startPolling(async (snap) => {
-        if (!snap?.dataUrl || !activeRun?._attachImageBlobs) return;
-        try {
-          ipadPairOpen = false;
-          const file = await dataUrlToFile(snap.dataUrl, snap.name || 'tablet-snap.jpg');
-          await activeRun._attachImageBlobs([file], {
-            preProcessed: true,
-            autoCrop: false,
-            toastMsg: 'Snapped from tablet — saved to this exercise (ready for Adamlite)',
-          });
-        } catch {}
-      });
+    // Sync active exercise state to paired tablet (/snap.html) & maintain real-time WebSocket mirror!
+    if (window.StudyPadSnap) {
+      if (window.StudyPadSnap.getActiveSession?.()) {
+        window.StudyPadSnap.updateContext({
+          activeTitle: String(q.title || q.id || ''),
+          activeCourse: String(activeRun.courseMeta?.code || activeRun.courseMeta?.shortTitle || ''),
+        });
+        connectPadRealtimeForRunner();
+      } else {
+        maybeAutoEnsurePadSession(q);
+      }
     }
+
+    // Bind Live Pad Mirror canvas & toolbar buttons
+    if (livePadResizeObs) {
+      try { livePadResizeObs.disconnect(); } catch {}
+      livePadResizeObs = null;
+    }
+    const livePadWrap = document.getElementById('pc-live-pad-wrap');
+    if (livePadWrap && typeof ResizeObserver === 'function') {
+      livePadResizeObs = new ResizeObserver(() => {
+        scheduleLivePadCanvasPaint();
+      });
+      livePadResizeObs.observe(livePadWrap);
+    }
+    if (document.getElementById('live-pad-mirror-card') && !document.getElementById('live-pad-mirror-card').hidden) {
+      scheduleLivePadCanvasPaint();
+    }
+
+    document.getElementById('btn-live-pad-toggle')?.addEventListener('click', () => {
+      const currentlyExpanded = Boolean(livePadMirrorOpen && !livePadMirrorCollapsed);
+      setLivePadMirrorVisibility(!currentlyExpanded, { userInitiated: true });
+    });
+    document.getElementById('btn-live-pad-hide')?.addEventListener('click', () => {
+      const currentlyExpanded = Boolean(livePadMirrorOpen && !livePadMirrorCollapsed);
+      setLivePadMirrorVisibility(!currentlyExpanded, { userInitiated: true, collapseOnly: true });
+    });
+    document.getElementById('btn-live-pad-attach')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      if (!btn || btn.disabled || !window.StudyPadSnap?.exportLiveInkPng) return;
+      btn.disabled = true;
+      try {
+        const exported = await window.StudyPadSnap.exportLiveInkPng(resolveCurrentPadQKey(q));
+        const file = await dataUrlToFile(exported.dataUrl, exported.name || 'live-pad-ink.jpg');
+        await attachImageBlobs([file], {
+          preProcessed: true,
+          autoCrop: false,
+          autoCheck: false,
+          toastMsg: 'Attached live Pad ink to this exercise',
+        });
+      } catch (err) {
+        toast(err?.message || 'Could not export live Pad ink.');
+      } finally {
+        if (btn.isConnected) {
+          const hasInk = (window.StudyPadSnap?.getLiveInkStrokes?.(resolveCurrentPadQKey(q)) || []).length > 0;
+          btn.disabled = !hasInk;
+        }
+      }
+    });
+    document.getElementById('btn-live-pad-ocr')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      if (!btn || btn.disabled || !window.StudyPadSnap?.exportLiveInkPng) return;
+      btn.disabled = true;
+      try {
+        const exported = await window.StudyPadSnap.exportLiveInkPng(resolveCurrentPadQKey(q));
+        await runPadInkOcr(exported.dataUrl);
+      } catch (err) {
+        toast(err?.message || 'Could not transcribe live Pad ink.');
+      } finally {
+        if (btn.isConnected) {
+          const hasInk = (window.StudyPadSnap?.getLiveInkStrokes?.(resolveCurrentPadQKey(q)) || []).length > 0;
+          btn.disabled = !hasInk || livePadOcrInFlight;
+        }
+      }
+    });
 
     const ipadPairBtn = document.getElementById('btn-ipad-pair');
     if (ipadPairBtn && window.StudyPadSnap) {
@@ -7702,6 +8265,7 @@ window.StudyRunner = (() => {
             activeTitle: String(q.title || q.id || ''),
             activeCourse: String(activeRun.courseMeta?.code || activeRun.courseMeta?.shortTitle || ''),
           });
+          connectPadRealtimeForRunner();
         } catch (err) {
           ipadPairOpen = false;
           toast(err?.message || 'Could not start iPad pairing session.');
@@ -9427,6 +9991,10 @@ window.StudyRunner = (() => {
     const returnTo = activeRun?.returnTo || null;
     clearWfAutoCheckTimers();
     clearInterval(tickInterval);
+    clearLivePadTimers();
+    livePadMirrorOpen = false;
+    livePadMirrorCollapsed = false;
+    livePadMirrorDismissedQid = '';
     window.StudyPadSnap?.stopPolling?.();
     closeFloatingParBar();
     activeRun = null;
@@ -9547,6 +10115,8 @@ window.StudyRunner = (() => {
       persistActiveRun(false);
     }
 
+    clearLivePadTimers();
+    window.StudyPadSnap?.stopPolling?.();
     window.StudyPdf.dispose();
     document.body.classList.remove('runner-split-wide', 'runner-split-pdf', 'runner-split-ref', 'runner-foveal-compact');
     document.getElementById('runner-header').hidden = true;
@@ -10134,7 +10704,7 @@ window.StudyRunner = (() => {
     return true;
   }
 
-  function applyTranscribedDraft(rawText, { source = 'pad', replace = false, expectedQuestionId = '' } = {}) {
+  function applyTranscribedDraft(rawText, { source = 'pad', replace = false, mode = '', expectedQuestionId = '', silentToast = false } = {}) {
     if (!activeRun) return { ok: false, reason: 'no_active_run' };
     if (activeRun.mode === 'blind' && source === 'mcp') return { ok: false, reason: 'blind_exam' };
     const view = document.getElementById('view-runner');
@@ -10149,19 +10719,22 @@ window.StudyRunner = (() => {
     const st = itemState(q.id);
     if (!st) return { ok: false, reason: 'no_state' };
     const prev = String(st.draft || '').trim();
-    // Replace empty or tiny placeholder scratchpad (e.g. "correctoo"); otherwise append non-destructively unless replace=true
-    const nextDraft = (replace || !prev || prev.length <= 28)
+    const shouldReplace = replace || mode === 'replace';
+    // Replace empty or tiny placeholder scratchpad (unless mode==='append' with non-empty text); otherwise append non-destructively
+    const nextDraft = (shouldReplace || !prev || (mode !== 'append' && prev.length <= 28))
       ? clean
       : prev.includes(clean)
         ? prev
         : `${prev}\n\n---\n${clean}`.slice(0, 6000);
     st.draft = nextDraft;
-    const ta = document.getElementById('inp-written-draft');
+    const ta = document.getElementById('inp-written-draft') || document.getElementById('inp-draft');
     if (ta) {
-      const det = ta.closest('details');
+      const det = ta.closest?.('details');
       if (det && 'open' in det) det.open = true;
       ta.value = nextDraft;
-      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      if (typeof ta.dispatchEvent === 'function' && typeof Event === 'function') {
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+      }
     } else {
       window.StudyApp?.debouncedSaveDraft?.(q.id, {
         draft: st.draft,
@@ -10172,10 +10745,29 @@ window.StudyRunner = (() => {
       window.StudyTutor?.changed?.();
     }
     persistActiveRun();
-    toast(source === 'mcp'
-      ? 'Pasted verified Pad work into scratchpad!'
-      : 'Transcribed Pad handwriting into scratchpad');
+    if (!silentToast) {
+      toast(source === 'mcp'
+        ? 'Pasted verified Pad work into scratchpad!'
+        : source === 'pad-ocr'
+          ? 'Transcribed handwritten notes from Pad into answer box'
+          : 'Transcribed Pad handwriting into scratchpad');
+    }
     return { ok: true, questionId: q.id, chars: nextDraft.length };
+  }
+
+  function cleanPadMarkdownText(raw, maxLen) {
+    const cleaned = String(raw || '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]+\)/g, ' ')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/[#>`]/g, '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    if (!cleaned) return '';
+    if (cleaned.length <= maxLen) return cleaned;
+    return `${cleaned.slice(0, Math.max(1, maxLen - 1)).replace(/\s+\S*$/, '')}…`;
   }
 
   function getPadQuestionSnapshot() {
@@ -10184,6 +10776,8 @@ window.StudyRunner = (() => {
     const q = currentQuestion();
     if (!q) return null;
     const st = itemState(q.id);
+    const isBlindUnfinished = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
+    const revealed = Boolean(st.revealed) && !isBlindUnfinished;
     const course = String(activeRun.courseMeta?.code || activeRun.courseMeta?.shortTitle || activeRun.courseMeta?.title || '');
     const title = String(q.title || q.id || '');
     const kind = String(q.kind || '');
@@ -10196,14 +10790,48 @@ window.StudyRunner = (() => {
     const promptSnippet = rawPrompt.length > 280 ? `${rawPrompt.slice(0, 277).replace(/\s+\S*$/, '')}…` : rawPrompt;
     let options = [];
     let selectedChoice = null;
+    let correctChoice = null;
+    let mcqOrder = null;
     if (q.kind === 'mcq' && Array.isArray(q.options) && q.options.length) {
-      const order = getMcqOptionOrder(q, st);
-      options = order.map((origIdx) => String(q.options[origIdx] ?? ''));
+      mcqOrder = getMcqOptionOrder(q, st);
+      options = mcqOrder.map((origIdx) => String(q.options[origIdx] ?? ''));
       if (st.choice !== null && st.choice !== undefined) {
-        const dispIdx = order.indexOf(Number(st.choice));
+        const dispIdx = mcqOrder.indexOf(Number(st.choice));
         selectedChoice = dispIdx >= 0 ? dispIdx : null;
       }
+      if (revealed) {
+        const corrDisp = mcqOrder.indexOf(Number(q.answerIndex));
+        correctChoice = corrDisp >= 0 ? corrDisp : null;
+      }
     }
+    let hintText = '';
+    if (!isBlindUnfinished && st.hintsUsed > 0 && Array.isArray(q.hints) && q.hints.length) {
+      const shownHints = q.hints
+        .slice(0, st.hintsUsed)
+        .map((h) => cleanPadMarkdownText(h, 480))
+        .filter(Boolean);
+      if (shownHints.length) {
+        const joined = shownHints.join('\n\n');
+        hintText = joined.length <= 480 ? joined : shownHints[shownHints.length - 1].slice(0, 480);
+      }
+    }
+    let solutionSummary = '';
+    if (revealed && q.solutionMarkdown) {
+      const rawSol = (q.kind === 'mcq' && mcqOrder)
+        ? remapMcqSolutionMarkdown(q.solutionMarkdown, mcqOrder)
+        : q.solutionMarkdown;
+      solutionSummary = cleanPadMarkdownText(rawSol, 680);
+    }
+    const rec = window.StudyApp?.getProgressRecord?.(q.id) || {};
+    const flagged = Boolean(st.flagged || rec.status === 'revisit');
+    const total = Array.isArray(activeRun.questionIds) ? activeRun.questionIds.length : 0;
+    const index = Number(activeRun.index) || 0;
+    const hasPrev = index > 0;
+    const hasNext = index < total - 1;
+    const canReveal = !st.revealed && !isBlindUnfinished;
+    const canHint = !st.revealed && !isBlindUnfinished && Array.isArray(q.hints) && st.hintsUsed < q.hints.length;
+    const ocrStatus = ['running', 'done', 'error'].includes(st.padOcrStatus) ? st.padOcrStatus : '';
+    const ocrText = String(st.padOcrText || '').slice(0, 700);
     return {
       questionId: String(q.id || ''),
       title,
@@ -10212,8 +10840,19 @@ window.StudyRunner = (() => {
       promptSnippet,
       options,
       selectedChoice,
-      index: Number(activeRun.index) || 0,
-      total: Array.isArray(activeRun.questionIds) ? activeRun.questionIds.length : 0,
+      index,
+      total,
+      revealed,
+      correctChoice,
+      hintText,
+      solutionSummary,
+      flagged,
+      hasPrev,
+      hasNext,
+      canReveal,
+      canHint,
+      ocrStatus,
+      ocrText,
     };
   }
 
@@ -10231,6 +10870,8 @@ window.StudyRunner = (() => {
     if (expectedQid && curQ && expectedQid !== String(curQ.id || '')) {
       return { ok: false, reason: 'question_mismatch' };
     }
+    const isBlindUnfinished = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
+
     if (type === 'prev') {
       if (activeRun.index > 0) {
         enterQuestion(activeRun.index - 1);
@@ -10263,6 +10904,176 @@ window.StudyRunner = (() => {
       selectMcqChoice(q, st, origIdx);
       return { ok: true, type: 'select_mcq', displayIndex, choice: origIdx };
     }
+    if (type === 'check_answer') {
+      if (isBlindUnfinished) return { ok: false, reason: 'blind_exam' };
+      if (!curQ) return { ok: false, reason: 'no_question' };
+      const st = itemState(curQ.id);
+      const btnMcq = document.getElementById('btn-check-mcq');
+      if (btnMcq && !btnMcq.disabled) {
+        btnMcq.click();
+        return { ok: true, type: 'check_answer', target: 'mcq' };
+      }
+      const btnWf = document.getElementById('btn-check-wf');
+      if (btnWf && !btnWf.disabled) {
+        btnWf.click();
+        return { ok: true, type: 'check_answer', target: 'wf' };
+      }
+      const btnNum = document.getElementById('btn-check-numeric');
+      if (btnNum && !btnNum.disabled) {
+        btnNum.click();
+        return { ok: true, type: 'check_answer', target: 'numeric' };
+      }
+      const btnRev = document.getElementById('btn-reveal-sol') || document.getElementById('btn-reveal-solution');
+      if (btnRev && !st.revealed) {
+        st.earlyPeekConfirmed = true;
+        btnRev.click();
+        return { ok: true, type: 'check_answer', target: 'reveal' };
+      }
+      if (st.revealed) return { ok: true, type: 'check_answer', alreadyRevealed: true };
+      return { ok: false, reason: 'no_check_button' };
+    }
+    if (type === 'reveal_solution') {
+      if (isBlindUnfinished) return { ok: false, reason: 'blind_exam' };
+      if (!curQ) return { ok: false, reason: 'no_question' };
+      const st = itemState(curQ.id);
+      if (st.revealed) return { ok: true, type: 'reveal_solution', alreadyRevealed: true };
+      st.earlyPeekConfirmed = true;
+      const btnRev = document.getElementById('btn-reveal-sol') || document.getElementById('btn-reveal-solution');
+      if (btnRev) {
+        btnRev.click();
+      } else {
+        st.revealed = true;
+        renderRunner();
+      }
+      window.StudyPadSnap?.syncActiveQuestion?.({ force: true });
+      return { ok: true, type: 'reveal_solution' };
+    }
+    if (type === 'show_hint') {
+      if (isBlindUnfinished) return { ok: false, reason: 'blind_exam' };
+      if (!curQ) return { ok: false, reason: 'no_question' };
+      const st = itemState(curQ.id);
+      if (st.revealed) return { ok: false, reason: 'already_revealed' };
+      const hintsArr = Array.isArray(curQ.hints) ? curQ.hints : [];
+      if (st.hintsUsed < hintsArr.length) {
+        const hintBtn = document.getElementById('btn-show-hint') || document.getElementById('btn-hint');
+        if (hintBtn) {
+          hintBtn.click();
+        } else {
+          st.hintsUsed = Math.min(hintsArr.length, st.hintsUsed + 1);
+          renderRunner();
+        }
+        window.StudyPadSnap?.syncActiveQuestion?.({ force: true });
+        return { ok: true, type: 'show_hint', hintsUsed: st.hintsUsed };
+      }
+      const aiHintBtn = document.getElementById('btn-ai-hint');
+      if (aiHintBtn) {
+        aiHintBtn.click();
+        return { ok: true, type: 'show_hint', aiHint: true };
+      }
+      return { ok: false, reason: 'no_more_hints' };
+    }
+    if (type === 'got_it') {
+      if (isBlindUnfinished) return { ok: false, reason: 'blind_exam' };
+      if (!curQ) return { ok: false, reason: 'no_question' };
+      const st = itemState(curQ.id);
+      if (!st.revealed) return { ok: false, reason: 'not_revealed' };
+      const gotItBtn = document.getElementById('btn-mark-got-it')
+        || document.querySelector('.btn-got-it-next')
+        || document.getElementById('btn-next-q');
+      if (gotItBtn) {
+        gotItBtn.click();
+        return { ok: true, type: 'got_it' };
+      }
+      if (activeRun.index + 1 < activeRun.questionIds.length) {
+        enterQuestion(activeRun.index + 1);
+      }
+      return { ok: true, type: 'got_it' };
+    }
+    if (type === 'revisit') {
+      if (isBlindUnfinished) return { ok: false, reason: 'blind_exam' };
+      if (!curQ) return { ok: false, reason: 'no_question' };
+      const st = itemState(curQ.id);
+      if (!st.revealed) return { ok: false, reason: 'not_revealed' };
+      const revBtn = document.getElementById('btn-mark-revisit') || document.querySelector('.btn-missed-next');
+      if (revBtn) {
+        revBtn.click();
+        return { ok: true, type: 'revisit' };
+      }
+      Promise.resolve(window.StudyApp?.setQuestionDifficulty?.(curQ.id, 1)).catch(() => {});
+      if (activeRun.index + 1 < activeRun.questionIds.length) {
+        enterQuestion(activeRun.index + 1);
+      }
+      return { ok: true, type: 'revisit' };
+    }
+    if (type === 'flag_question') {
+      if (!curQ) return { ok: false, reason: 'no_question' };
+      const st = itemState(curQ.id);
+      const flagBtn = document.getElementById('btn-flag-exam') || document.querySelector('[data-set-status="revisit"]');
+      if (flagBtn) {
+        flagBtn.click();
+      } else {
+        st.flagged = !st.flagged;
+        renderRunner();
+      }
+      setTimeout(() => { window.StudyPadSnap?.syncActiveQuestion?.({ force: true }); }, 120);
+      return { ok: true, type: 'flag_question' };
+    }
+    if (type === 'toggle_notes') {
+      const refBtn = document.getElementById('btn-toggle-ref')
+        || document.querySelector('[data-toggle-ref-pane]')
+        || document.getElementById('run-ref-btn');
+      if (refBtn && !refBtn.hidden) {
+        if (refBtn.id === 'run-ref-btn') {
+          toggleRunnerReference();
+        } else {
+          refBtn.click();
+        }
+        return { ok: true, type: 'toggle_notes' };
+      }
+      return { ok: false, reason: 'no_reference' };
+    }
+    if (type === 'submit_ink_ocr') {
+      if (isBlindUnfinished) return { ok: false, reason: 'blind_exam' };
+      if (!curQ) return { ok: false, reason: 'no_question' };
+      (async () => {
+        try {
+          let imgDataUrl = typeof action.dataUrl === 'string' && action.dataUrl.startsWith('data:image/')
+            ? action.dataUrl
+            : '';
+          if (!imgDataUrl && window.StudyPadSnap?.exportLiveInkPng) {
+            const qKey = resolveCurrentPadQKey(curQ);
+            const liveStrokes = window.StudyPadSnap.getLiveInkStrokes?.(qKey) || [];
+            if (liveStrokes.length > 0) {
+              const exported = await window.StudyPadSnap.exportLiveInkPng(qKey);
+              imgDataUrl = exported.dataUrl;
+              if (activeRun?._attachImageBlobs) {
+                const file = await dataUrlToFile(exported.dataUrl, exported.name || 'live-pad-ink.jpg');
+                await activeRun._attachImageBlobs([file], {
+                  preProcessed: true,
+                  autoCrop: false,
+                  autoCheck: false,
+                  toastMsg: 'Transcribing live Pad ink into answer box…',
+                });
+              }
+            }
+          }
+          if (!imgDataUrl && typeof getCurrentDraftImagesAsync === 'function') {
+            const imgs = await getCurrentDraftImagesAsync(1);
+            if (imgs?.length && imgs[0]?.base64) {
+              imgDataUrl = `data:${imgs[0].mimeType || 'image/jpeg'};base64,${imgs[0].base64}`;
+            }
+          }
+          if (!imgDataUrl) {
+            toast('No handwritten ink to transcribe yet.');
+            return;
+          }
+          await runPadInkOcr(imgDataUrl);
+        } catch (err) {
+          toast(err?.message || 'Could not transcribe handwritten notes.');
+        }
+      })();
+      return { ok: true, type: 'submit_ink_ocr', started: true };
+    }
     return { ok: false, reason: 'unknown_action' };
   }
 
@@ -10283,6 +11094,7 @@ window.StudyRunner = (() => {
     applyTranscribedDraft,
     getPadQuestionSnapshot,
     applyPadAction,
+    runPadInkOcr,
     openExerciseInRun,
     getActiveRunContext,
     getCurrentDraftImagesAsync,

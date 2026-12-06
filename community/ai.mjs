@@ -4,7 +4,7 @@
 
 import { extractCitationsFromText, fetchLovdataSection } from './lovdata.mjs';
 
-const validActions = new Set(['hint', 'check', 'concept', 'solution', 'chat']);
+const validActions = new Set(['hint', 'check', 'concept', 'solution', 'chat', 'ocr']);
 const validThinking = new Set(['minimal', 'low', 'medium', 'high']);
 const defaultDailyLimit = 40;
 const adminDailyLimit = 200;
@@ -378,6 +378,21 @@ export function buildSystemInstruction(
   hasStudentWorkImage = false,
   discipline = 'general'
 ) {
+  if (action === 'ocr') {
+    const ocrLines = [
+      'You are a fast, exact handwriting OCR engine for Study-OS.',
+      'Transcribe ONLY the student\'s handwritten work from the attached image(s) cleanly into plain text + inline LaTeX math ($...$ / $$...$$).',
+      'Rules:',
+      '- Preserve equations, numbers, algebraic steps, accounting journal entries (Debet/Kredit, T-accounts), Norwegian/English text, and line breaks verbatim.',
+      '- Output ONLY the transcribed student work — ZERO commentary, ZERO greetings, ZERO markdown code fences, ZERO filler, and NEVER solve unanswered steps or correct the student\'s mistakes.',
+      '- Mark genuinely illegible symbols as [?]. If no handwriting is visible, output an empty string.',
+    ];
+    if (contextBlock) {
+      ocrLines.push(`\nNotation reference only (do NOT copy or solve this prompt):\n${contextBlock.slice(0, 1_200)}`);
+    }
+    return ocrLines.join('\n');
+  }
+
   const safeDiscipline = typeof discipline === 'string' && Object.hasOwn(DISCIPLINE_INSTRUCTIONS, discipline)
     ? discipline
     : 'general';
@@ -436,25 +451,57 @@ function defaultActionPrompt(action) {
     concept: 'Explain the key concept and formula for this problem.',
     solution: 'Walk me through the complete step-by-step solution.',
     chat: 'Help me with this question.',
+    ocr: 'Transcribe ONLY the student\'s handwritten work from the attached image(s) into plain text + inline LaTeX math.',
   }[action] || 'Help me with this question.';
 }
 
-function sanitizeAttachments(rawList) {
-  if (!Array.isArray(rawList)) return [];
+const IMAGE_DATA_URL_RE = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/i;
+
+function sanitizeAttachments(rawList, rawImages) {
   const out = [];
-  for (const item of rawList.slice(0, 3)) {
-    if (!item || typeof item !== 'object') continue;
-    const name = String(item.name || 'attachment').trim().slice(0, 80);
-    if (item.kind === 'image') {
-      const mime = String(item.mimeType || '').toLowerCase();
-      const b64 = typeof item.base64 === 'string' ? item.base64.trim() : '';
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) continue;
-      if (!b64 || b64.length > 1_400_000 || !/^[A-Za-z0-9+/=]+$/.test(b64)) continue;
-      out.push({ kind: 'image', name, mimeType: mime, base64: b64, isStudentWork: Boolean(item.isStudentWork) });
-    } else if (item.kind === 'text') {
-      const text = String(item.text || '').trim().slice(0, 6000);
-      if (!text) continue;
-      out.push({ kind: 'text', name, text });
+  if (Array.isArray(rawList)) {
+    for (const item of rawList.slice(0, 3)) {
+      if (!item || typeof item !== 'object') continue;
+      const name = String(item.name || 'attachment').trim().slice(0, 80);
+      if (item.kind === 'image') {
+        const mime = String(item.mimeType || '').toLowerCase();
+        const b64 = typeof item.base64 === 'string' ? item.base64.trim() : '';
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) continue;
+        if (!b64 || b64.length > 1_400_000 || !/^[A-Za-z0-9+/=]+$/.test(b64)) continue;
+        out.push({ kind: 'image', name, mimeType: mime, base64: b64, isStudentWork: Boolean(item.isStudentWork) });
+      } else if (item.kind === 'text') {
+        const text = String(item.text || '').trim().slice(0, 6000);
+        if (!text) continue;
+        out.push({ kind: 'text', name, text });
+      }
+    }
+  }
+  if (Array.isArray(rawImages) && out.length < 3) {
+    for (const img of rawImages) {
+      if (out.length >= 3) break;
+      if (typeof img === 'string') {
+        const match = IMAGE_DATA_URL_RE.exec(img.trim());
+        if (!match) continue;
+        const mime = match[1].toLowerCase();
+        const b64 = match[2];
+        if (!b64 || b64.length > 1_400_000) continue;
+        out.push({ kind: 'image', name: 'handwriting.jpg', mimeType: mime, base64: b64, isStudentWork: true });
+      } else if (img && typeof img === 'object') {
+        const name = String(img.name || 'handwriting.jpg').trim().slice(0, 80);
+        const dataUrl = typeof img.dataUrl === 'string' ? img.dataUrl.trim() : '';
+        let mime = String(img.mimeType || '').toLowerCase();
+        let b64 = typeof img.base64 === 'string' ? img.base64.trim() : '';
+        if (dataUrl && (!mime || !b64)) {
+          const match = IMAGE_DATA_URL_RE.exec(dataUrl);
+          if (match) {
+            mime = match[1].toLowerCase();
+            b64 = match[2];
+          }
+        }
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) continue;
+        if (!b64 || b64.length > 1_400_000 || !/^[A-Za-z0-9+/=]+$/.test(b64)) continue;
+        out.push({ kind: 'image', name, mimeType: mime, base64: b64, isStudentWork: img.isStudentWork !== false });
+      }
     }
   }
   return out;
@@ -946,24 +993,35 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
       return reply({ error: 'Adamlite is not configured on this server yet.' }, 503);
     }
 
-    const action = validActions.has(data.action) ? data.action : 'chat';
+    const rawAction = typeof data.action === 'string' && data.action.trim()
+      ? data.action.trim()
+      : (typeof data.mode === 'string' ? data.mode.trim() : '');
+    const action = validActions.has(rawAction) ? rawAction : 'chat';
+    const isOcr = action === 'ocr';
     const rawThinking = validThinking.has(data.thinking) ? data.thinking : 'minimal';
     const modelId = typeof data.model === 'string' ? data.model.trim() : 'auto';
     const wantStream = Boolean(data.stream);
     const rawMsg = typeof data.message === 'string' ? data.message.trim() : '';
-    const attachments = sanitizeAttachments(data.attachments);
+    const attachments = sanitizeAttachments(data.attachments, data.images);
     const hasImageAtt = attachments.some((a) => a.kind === 'image');
-    // Upgrade minimal -> low on grading/worked-solution/image analysis so Hydrogen reasons accurately instead of rushing
-    const thinking = rawThinking === 'minimal' && (action === 'check' || action === 'solution' || hasImageAtt)
-      ? 'low'
-      : rawThinking;
-    const userPrompt = (rawMsg || (attachments.length ? 'Help me with the attached file(s).' : defaultActionPrompt(action))).slice(0, 2000);
+    if (isOcr && !hasImageAtt) {
+      return reply({ error: 'Attach a handwriting image to transcribe.' }, 400);
+    }
+    // Keep OCR at minimal thinking for 2–5s latency; upgrade minimal -> low on grading/worked-solution/image analysis
+    const thinking = isOcr
+      ? 'minimal'
+      : (rawThinking === 'minimal' && (action === 'check' || action === 'solution' || hasImageAtt)
+        ? 'low'
+        : rawThinking);
+    const userPrompt = (
+      rawMsg || (isOcr ? defaultActionPrompt('ocr') : attachments.length ? 'Help me with the attached file(s).' : defaultActionPrompt(action))
+    ).slice(0, 2000);
     const contextBlock = (typeof data.context === 'string' ? data.context.trim() : '').slice(0, 9_500);
     if (!contextBlock && !rawMsg && !attachments.length) {
       return reply({ error: 'Ask a question, attach a file, or open a practice problem first.' }, 400);
     }
 
-    const rawHistory = Array.isArray(data.history) ? data.history.slice(-8) : [];
+    const rawHistory = isOcr ? [] : (Array.isArray(data.history) ? data.history.slice(-8) : []);
     const history = rawHistory
       .filter((t) => t && (t.role === 'user' || t.role === 'assistant') && typeof t.text === 'string' && t.text.trim())
       .map((t) => ({ role: t.role, text: t.text.trim().slice(0, 1800) }));
@@ -1000,13 +1058,15 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
       prompt: userPrompt,
     });
     const combinedLegalScan = `${userPrompt}\n${contextBlock}`;
-    const shouldFetchLovdata = discipline === 'law'
+    const shouldFetchLovdata = !isOcr && (
+      discipline === 'law'
       || discipline === 'eiendomsmegling'
-      || combinedLegalScan.includes('§');
+      || combinedLegalScan.includes('§')
+    );
     const liveLovdataBlock = shouldFetchLovdata
       ? await fetchVerifiedLovdataGrounding(combinedLegalScan, { ctx })
       : '';
-    const verifiedStatutes = mergeVerifiedStatutes(liveLovdataBlock, clientStatutes);
+    const verifiedStatutes = isOcr ? '' : mergeVerifiedStatutes(liveLovdataBlock, clientStatutes);
     const effectiveContext = verifiedStatutes
       ? `${contextBlock ? `${contextBlock}\n\n` : ''}## Verified Lovdata Statutory Text (NLOD 2.0)\n${verifiedStatutes}`
       : contextBlock;
@@ -1018,6 +1078,7 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
       hasStudentWorkImage,
       discipline
     );
+    const ocrGenOpts = isOcr ? { maxOutputTokens: 640, temperature: 0.1 } : {};
     const geminiKey = typeof env.GEMINI_API_KEY === 'string' ? env.GEMINI_API_KEY.trim() : '';
     const hasCf = Boolean(env.AI && typeof env.AI.run === 'function');
     const globalUsed = !isAdmin && globalLimit > 0 ? await getGlobalUsage(db, dayUtc) : 0;
@@ -1042,6 +1103,7 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
           thinking,
           modelId,
           attachments,
+          ...ocrGenOpts,
         });
         const enc = new TextEncoder();
         const dec = new TextDecoder();
@@ -1116,6 +1178,7 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
           thinking,
           modelId,
           attachments,
+          ...ocrGenOpts,
         });
       } catch (err) {
         firstError = err;
@@ -1123,7 +1186,10 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
     }
     if (!result && hasCf) {
       try {
-        result = await callCloudflareAi(env.AI, systemInstruction, effectiveContext, history, userPrompt, { attachments });
+        result = await callCloudflareAi(env.AI, systemInstruction, effectiveContext, history, userPrompt, {
+          attachments,
+          ...ocrGenOpts,
+        });
       } catch (err) {
         firstError = firstError || err;
       }

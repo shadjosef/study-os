@@ -1,26 +1,65 @@
-/* Study-OS Live Pad / Goodnotes Snap Relay, Client-Side Ink Auto-Crop & Pure-JS SVG QR Code
+/* Study-OS Live Pad Studio v2 — Zero-QR Account Auto-Pair, Real-Time WebSocket
+ * Vector Ink Mirroring, Client-Side Ink Auto-Crop & Pure-JS SVG QR Code
  * Zero external dependencies — works on both https://studyos.no/ and Desktop Edition (127.0.0.1:8765).
  */
 'use strict';
 
-window.StudyPadSnap = (() => {
+(typeof window !== 'undefined' ? window : globalThis).StudyPadSnap = (() => {
   const DEFAULT_API = 'https://shadjosef-study-os.shadjosef-study-os.workers.dev';
   const SESSION_KEY = 'study-os-pad-relay-v1';
+  const PROFILE_TOKEN_KEY = 'study-os-community-profile';
   const PAIR_TTL_MS = 30 * 24 * 3600_000;
   const MAX_RELAY_B64_LEN = 340_000;
+  const WS_PING_MS = 25_000;
+  const WS_RECONNECT_BASE_MS = 1_000;
+  const WS_RECONNECT_MAX_MS = 10_000;
+  const CTX_HTTP_THROTTLE_MS = 1_200;
+  const INK_COORD_MAX = 10_000;
+  const MAX_STROKES_PER_Q = 1_200;
+  const MAX_POINTS_PER_STROKE = 6_000;
+  const CURSOR_TTL_MS = 2_500;
 
   function getApiBase() {
-    const raw = String(document.documentElement?.dataset?.communityApi || '').trim();
+    const raw = typeof document !== 'undefined'
+      ? String(document.documentElement?.dataset?.communityApi || '').trim()
+      : '';
     return (raw || DEFAULT_API).replace(/\/+$/, '');
   }
 
   function getSnapPageOrigin() {
+    if (typeof location === 'undefined') return 'https://studyos.no';
     const proto = location.protocol;
     const host = location.hostname;
     if (proto === 'https:') return location.origin;
-    // Desktop loopback (http://127.0.0.1:8765) pairs via https://studyos.no/snap.html so any iPad on campus Wi-Fi can open it!
+    // Desktop loopback (http://127.0.0.1:8765) pairs via https://studyos.no/snap.html so any iPad/tablet on campus Wi-Fi can open it!
     if (host === '127.0.0.1' || host === 'localhost') return 'https://studyos.no';
     return location.origin;
+  }
+
+  function getAuthToken() {
+    try {
+      return typeof localStorage !== 'undefined'
+        ? String(localStorage.getItem(PROFILE_TOKEN_KEY) || '').trim()
+        : '';
+    } catch {
+      return '';
+    }
+  }
+
+  function getAuthHeaders() {
+    const tok = getAuthToken();
+    return tok ? { Authorization: `Bearer ${tok}` } : {};
+  }
+
+  function tokenFingerprint(tok) {
+    const s = String(tok || '');
+    if (!s) return '';
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return `${s.length}:${(h >>> 0).toString(36)}`;
   }
 
   // ---------------------------------------------------------------------------
@@ -517,18 +556,567 @@ window.StudyPadSnap = (() => {
   }
 
   // ---------------------------------------------------------------------------
-  // 3. HOST PAIRING SESSION & AUTO-PULL RELAY (Used by Laptop Study-OS Runner)
+  // 2B. PURE LIVE VECTOR INK REDUCER, RENDERER & EXPORTER (0..10000 Normalized)
+  // ---------------------------------------------------------------------------
+  let strokesByQKey = {};
+  let liveCursor = null;
+  let mirrorInkLayer = null;
+
+  function clampNum(n, lo, hi) {
+    return n < lo ? lo : n > hi ? hi : n;
+  }
+
+  function normalizeQKey(raw) {
+    const s = String(raw || '').trim();
+    return s ? s.slice(0, 96) : 'default';
+  }
+
+  function sanitizeInkPoint(pt) {
+    if (Array.isArray(pt)) {
+      if (pt.length < 2) return null;
+      const x = Number(pt[0]);
+      const y = Number(pt[1]);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+      const w10Raw = pt.length >= 3 ? Number(pt[2]) : NaN;
+      const w10 = Number.isFinite(w10Raw) && w10Raw > 0 ? clampNum(Math.round(w10Raw), 2, 2000) : 36;
+      return [clampNum(Math.round(x), 0, INK_COORD_MAX), clampNum(Math.round(y), 0, INK_COORD_MAX), w10];
+    }
+    if (pt && typeof pt === 'object') {
+      const x = Number(pt.x);
+      const y = Number(pt.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+      const w10Raw = Number(pt.w10 ?? (Number.isFinite(Number(pt.w)) ? Number(pt.w) * 10 : NaN));
+      const w10 = Number.isFinite(w10Raw) && w10Raw > 0 ? clampNum(Math.round(w10Raw), 2, 2000) : 36;
+      return [clampNum(Math.round(x), 0, INK_COORD_MAX), clampNum(Math.round(y), 0, INK_COORD_MAX), w10];
+    }
+    return null;
+  }
+
+  function sanitizeInkPointsList(rawPts) {
+    if (!Array.isArray(rawPts) || !rawPts.length) return [];
+    const out = [];
+    for (let i = 0; i < rawPts.length && out.length < MAX_POINTS_PER_STROKE; i++) {
+      const p = sanitizeInkPoint(rawPts[i]);
+      if (p) out.push(p);
+    }
+    return out;
+  }
+
+  function sanitizeStroke(raw, fallbackId = '') {
+    if (!raw || typeof raw !== 'object') return null;
+    const tool = raw.tool === 'highlighter' || raw.tool === 'eraser' ? raw.tool : 'pen';
+    const color = typeof raw.color === 'string' && raw.color.trim()
+      ? raw.color.trim().slice(0, 32)
+      : (tool === 'highlighter' ? '#facc15' : '#0f172a');
+    const defaultSize = tool === 'highlighter' ? 18 : tool === 'eraser' ? 20 : 3.6;
+    const sizeNum = Number(raw.size);
+    const w10Num = Number(raw.w10);
+    const size = Number.isFinite(sizeNum) && sizeNum > 0
+      ? clampNum(sizeNum, 0.5, 160)
+      : (Number.isFinite(w10Num) && w10Num > 0 ? clampNum(w10Num / 10, 0.5, 160) : defaultSize);
+    const rawPts = Array.isArray(raw.pts) ? raw.pts : (raw.pt ? [raw.pt] : []);
+    const pts = sanitizeInkPointsList(rawPts);
+    const id = String(raw.id || raw.strokeId || fallbackId || `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`).slice(0, 64);
+    return { id, tool, color, size, pts, done: Boolean(raw.done) };
+  }
+
+  function readInkBucket(store, qKey) {
+    const raw = store instanceof Map ? store.get(qKey) : store?.[qKey];
+    if (Array.isArray(raw)) {
+      return { strokes: raw, redo: [] };
+    }
+    if (raw && typeof raw === 'object') {
+      return {
+        strokes: Array.isArray(raw.strokes) ? raw.strokes : [],
+        redo: Array.isArray(raw.redo) ? raw.redo : [],
+      };
+    }
+    return { strokes: [], redo: [] };
+  }
+
+  function cloneStoreWithBucket(store, qKey, bucket) {
+    if (store instanceof Map) {
+      const nextMap = new Map(store);
+      nextMap.set(qKey, bucket);
+      return nextMap;
+    }
+    return { ...(store && typeof store === 'object' ? store : {}), [qKey]: bucket };
+  }
+
+  function hydrateInkStore(baseStore, inkByQKey) {
+    let next = baseStore instanceof Map
+      ? new Map(baseStore)
+      : { ...(baseStore && typeof baseStore === 'object' ? baseStore : {}) };
+    if (!inkByQKey || typeof inkByQKey !== 'object') return next;
+    const entries = inkByQKey instanceof Map ? [...inkByQKey.entries()] : Object.entries(inkByQKey);
+    for (const [rawKey, rawVal] of entries) {
+      const qKey = normalizeQKey(rawKey);
+      const rawStrokes = Array.isArray(rawVal)
+        ? rawVal
+        : (rawVal && typeof rawVal === 'object' && Array.isArray(rawVal.strokes) ? rawVal.strokes : []);
+      const rawRedo = rawVal && typeof rawVal === 'object' && Array.isArray(rawVal.redo) ? rawVal.redo : [];
+      const strokes = rawStrokes.slice(-MAX_STROKES_PER_Q).map((s, idx) => sanitizeStroke(s, `sync_${idx}`)).filter(Boolean);
+      const redo = rawRedo.slice(-MAX_STROKES_PER_Q).map((s, idx) => sanitizeStroke(s, `redo_${idx}`)).filter(Boolean);
+      next = cloneStoreWithBucket(next, qKey, { strokes, redo });
+    }
+    return next;
+  }
+
+  function applyInkEvent(store, msg) {
+    const baseStore = store instanceof Map
+      ? store
+      : (store && typeof store === 'object' ? store : {});
+    if (!msg || typeof msg !== 'object') return baseStore;
+    const type = String(msg.type || '').trim();
+    if (!type) return baseStore;
+
+    if (type === 'ink_sync' && msg.inkByQKey && typeof msg.inkByQKey === 'object') {
+      return hydrateInkStore(baseStore, msg.inkByQKey);
+    }
+
+    const qKey = normalizeQKey(msg.qKey || msg.questionKey || msg.questionId || 'default');
+    const bucket = readInkBucket(baseStore, qKey);
+    const strokes = bucket.strokes.slice();
+    const redo = bucket.redo.slice();
+
+    if (type === 'ink_start') {
+      const src = msg.stroke && typeof msg.stroke === 'object'
+        ? {
+            ...msg.stroke,
+            id: msg.stroke.id || msg.id || msg.strokeId,
+            pts: Array.isArray(msg.stroke.pts)
+              ? msg.stroke.pts
+              : (Array.isArray(msg.pts)
+                  ? msg.pts
+                  : (msg.stroke.pt ? [msg.stroke.pt] : (msg.pt ? [msg.pt] : []))),
+          }
+        : {
+            id: msg.id || msg.strokeId,
+            tool: msg.tool,
+            color: msg.color,
+            size: msg.size,
+            w10: msg.w10,
+            pts: Array.isArray(msg.pts) ? msg.pts : (msg.pt ? [msg.pt] : []),
+            done: false,
+          };
+      const st = sanitizeStroke(src);
+      if (!st) return baseStore;
+      const existingIdx = strokes.findIndex((item) => item && item.id === st.id);
+      if (existingIdx >= 0) {
+        strokes[existingIdx] = st;
+      } else {
+        if (strokes.length >= MAX_STROKES_PER_Q) strokes.shift();
+        strokes.push(st);
+      }
+      return cloneStoreWithBucket(baseStore, qKey, { strokes, redo: [] });
+    }
+
+    if (type === 'ink_pts') {
+      const targetId = String(msg.id || msg.strokeId || '').trim();
+      const extraPts = sanitizeInkPointsList(Array.isArray(msg.pts) ? msg.pts : (msg.pt ? [msg.pt] : []));
+      if (!extraPts.length) return baseStore;
+      let idx = -1;
+      if (targetId) {
+        for (let i = strokes.length - 1; i >= 0; i--) {
+          if (strokes[i]?.id === targetId) { idx = i; break; }
+        }
+      } else if (strokes.length > 0) {
+        idx = strokes.length - 1;
+      }
+      if (idx < 0) {
+        const created = sanitizeStroke({
+          id: targetId || undefined,
+          tool: msg.tool,
+          color: msg.color,
+          size: msg.size,
+          w10: msg.w10,
+          pts: extraPts,
+          done: false,
+        });
+        if (!created) return baseStore;
+        if (strokes.length >= MAX_STROKES_PER_Q) strokes.shift();
+        strokes.push(created);
+        return cloneStoreWithBucket(baseStore, qKey, { strokes, redo: [] });
+      }
+      const prev = strokes[idx];
+      const mergedPts = prev.pts.length + extraPts.length <= MAX_POINTS_PER_STROKE
+        ? prev.pts.concat(extraPts)
+        : prev.pts.concat(extraPts).slice(0, MAX_POINTS_PER_STROKE);
+      strokes[idx] = { ...prev, pts: mergedPts };
+      return cloneStoreWithBucket(baseStore, qKey, { strokes, redo });
+    }
+
+    if (type === 'ink_end') {
+      const targetId = String(msg.id || msg.strokeId || msg.stroke?.id || '').trim();
+      const tailPts = sanitizeInkPointsList(
+        Array.isArray(msg.pts) ? msg.pts : (msg.pt ? [msg.pt] : (Array.isArray(msg.stroke?.pts) ? msg.stroke.pts : []))
+      );
+      let idx = -1;
+      if (targetId) {
+        for (let i = strokes.length - 1; i >= 0; i--) {
+          if (strokes[i]?.id === targetId) { idx = i; break; }
+        }
+      } else if (strokes.length > 0) {
+        idx = strokes.length - 1;
+      }
+      if (idx >= 0) {
+        const prev = strokes[idx];
+        const mergedPts = tailPts.length && !msg.stroke
+          ? prev.pts.concat(tailPts).slice(0, MAX_POINTS_PER_STROKE)
+          : (msg.stroke && tailPts.length >= prev.pts.length ? tailPts : prev.pts);
+        strokes[idx] = { ...prev, pts: mergedPts, done: true };
+        return cloneStoreWithBucket(baseStore, qKey, { strokes, redo });
+      }
+      if (msg.stroke && typeof msg.stroke === 'object') {
+        const st = sanitizeStroke({ ...msg.stroke, id: targetId || msg.stroke.id, done: true });
+        if (st && st.pts.length) {
+          if (strokes.length >= MAX_STROKES_PER_Q) strokes.shift();
+          strokes.push(st);
+          return cloneStoreWithBucket(baseStore, qKey, { strokes, redo: [] });
+        }
+      }
+      return baseStore;
+    }
+
+    if (type === 'ink_undo') {
+      if (Array.isArray(msg.strokes)) {
+        const nextStrokes = msg.strokes.slice(-MAX_STROKES_PER_Q).map((s, idx) => sanitizeStroke(s, `undo_${idx}`)).filter(Boolean);
+        return cloneStoreWithBucket(baseStore, qKey, { strokes: nextStrokes, redo });
+      }
+      if (!strokes.length) return baseStore;
+      const targetId = String(msg.id || msg.strokeId || '').trim();
+      let removed = null;
+      if (targetId) {
+        const idx = strokes.findIndex((s) => s?.id === targetId);
+        if (idx >= 0) {
+          removed = strokes.splice(idx, 1)[0];
+        }
+      } else {
+        removed = strokes.pop();
+      }
+      if (!removed) return baseStore;
+      redo.push(removed);
+      return cloneStoreWithBucket(baseStore, qKey, { strokes, redo });
+    }
+
+    if (type === 'ink_redo') {
+      if (Array.isArray(msg.strokes)) {
+        const nextStrokes = msg.strokes.slice(-MAX_STROKES_PER_Q).map((s, idx) => sanitizeStroke(s, `redo_${idx}`)).filter(Boolean);
+        return cloneStoreWithBucket(baseStore, qKey, { strokes: nextStrokes, redo: [] });
+      }
+      if (msg.stroke && typeof msg.stroke === 'object') {
+        const st = sanitizeStroke({ ...msg.stroke, done: true });
+        if (!st) return baseStore;
+        const filteredRedo = redo.filter((item) => item?.id !== st.id);
+        if (strokes.length >= MAX_STROKES_PER_Q) strokes.shift();
+        strokes.push(st);
+        return cloneStoreWithBucket(baseStore, qKey, { strokes, redo: filteredRedo });
+      }
+      if (!redo.length) return baseStore;
+      const restored = redo.pop();
+      if (!restored) return baseStore;
+      if (strokes.length >= MAX_STROKES_PER_Q) strokes.shift();
+      strokes.push(restored);
+      return cloneStoreWithBucket(baseStore, qKey, { strokes, redo });
+    }
+
+    if (type === 'ink_clear') {
+      return cloneStoreWithBucket(baseStore, qKey, { strokes: [], redo: [] });
+    }
+
+    if (type === 'ink_sync') {
+      const nextStrokes = Array.isArray(msg.strokes)
+        ? msg.strokes.slice(-MAX_STROKES_PER_Q).map((s, idx) => sanitizeStroke(s, `sync_${idx}`)).filter(Boolean)
+        : [];
+      const nextRedo = Array.isArray(msg.redo)
+        ? msg.redo.slice(-MAX_STROKES_PER_Q).map((s, idx) => sanitizeStroke(s, `redo_${idx}`)).filter(Boolean)
+        : [];
+      return cloneStoreWithBucket(baseStore, qKey, { strokes: nextStrokes, redo: nextRedo });
+    }
+
+    return baseStore;
+  }
+
+  function projectInkPoint(pt, width, height) {
+    const safeW = Math.max(1, Number(width) || 1);
+    const safeH = Math.max(1, Number(height) || 1);
+    const xRaw = Array.isArray(pt) ? Number(pt[0]) : Number(pt?.x);
+    const yRaw = Array.isArray(pt) ? Number(pt[1]) : Number(pt?.y);
+    const w10Raw = Array.isArray(pt) ? Number(pt[2]) : Number(pt?.w10);
+    const x = (clampNum(Number.isFinite(xRaw) ? xRaw : 0, 0, INK_COORD_MAX) / INK_COORD_MAX) * safeW;
+    const y = (clampNum(Number.isFinite(yRaw) ? yRaw : 0, 0, INK_COORD_MAX) / INK_COORD_MAX) * safeH;
+    const wUnits = (Number.isFinite(w10Raw) && w10Raw > 0 ? w10Raw : 36) / 10;
+    const w = Math.max(0.75, wUnits * (safeW / 1000));
+    return { x, y, w };
+  }
+
+  function getLiveInkStrokes(qKey) {
+    const key = normalizeQKey(qKey);
+    return readInkBucket(strokesByQKey, key).strokes;
+  }
+
+  function getLiveCursor() {
+    return liveCursor ? { ...liveCursor } : null;
+  }
+
+  function configureMirrorStrokeCtx(ctx, stroke) {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (stroke.tool === 'eraser') {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#000000';
+      ctx.fillStyle = '#000000';
+    } else if (stroke.tool === 'highlighter') {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 0.34;
+      ctx.strokeStyle = stroke.color || '#facc15';
+      ctx.fillStyle = stroke.color || '#facc15';
+    } else {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = stroke.color || '#0f172a';
+      ctx.fillStyle = stroke.color || '#0f172a';
+    }
+  }
+
+  function drawNormalizedStroke(ctx, stroke, cssW, cssH) {
+    const rawPts = stroke?.pts;
+    if (!Array.isArray(rawPts) || !rawPts.length) return;
+    ctx.save();
+    configureMirrorStrokeCtx(ctx, stroke);
+    const widthScale = cssW / 1000;
+    const fallbackW = Math.max(0.8, (Number(stroke.size) || (stroke.tool === 'highlighter' ? 18 : stroke.tool === 'eraser' ? 20 : 3.6)) * widthScale);
+
+    if (rawPts.length === 1) {
+      const p0 = projectInkPoint(rawPts[0], cssW, cssH);
+      const r = Math.max(0.8, (p0.w || fallbackW) * 0.5);
+      ctx.beginPath();
+      ctx.arc(p0.x, p0.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    const pts = rawPts.map((pt) => projectInkPoint(pt, cssW, cssH));
+
+    // Highlighter: single continuous quadratic path so overlapping segments stay uniform
+    if (stroke.tool === 'highlighter') {
+      ctx.lineWidth = Math.max(2, pts[0].w || fallbackW);
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+        const my = (pts[i].y + pts[i + 1].y) * 0.5;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.x, last.y);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    // Pen & Eraser: smooth pressure-variable quadratic Bézier segments
+    let prevMidX = pts[0].x;
+    let prevMidY = pts[0].y;
+    for (let i = 1; i < pts.length; i++) {
+      const curr = pts[i];
+      const next = pts[i + 1];
+      const midX = next ? (curr.x + next.x) * 0.5 : curr.x;
+      const midY = next ? (curr.y + next.y) * 0.5 : curr.y;
+      ctx.lineWidth = Math.max(0.75, curr.w || fallbackW);
+      ctx.beginPath();
+      ctx.moveTo(prevMidX, prevMidY);
+      ctx.quadraticCurveTo(curr.x, curr.y, midX, midY);
+      ctx.stroke();
+      prevMidX = midX;
+      prevMidY = midY;
+    }
+    ctx.restore();
+  }
+
+  function renderLiveInkCanvas(canvasEl, qKey, { darkMode = false, showGrid = true, cursor } = {}) {
+    if (!canvasEl || typeof canvasEl.getContext !== 'function') return { strokeCount: 0, width: 0, height: 0 };
+    const key = normalizeQKey(qKey);
+    const strokes = getLiveInkStrokes(key);
+
+    const rect = typeof canvasEl.getBoundingClientRect === 'function'
+      ? canvasEl.getBoundingClientRect()
+      : { width: 0, height: 0 };
+    const cssW = Math.max(120, Math.round(rect.width || canvasEl.clientWidth || 640));
+    const cssH = Math.max(75, Math.round(rect.height || canvasEl.clientHeight || Math.round((cssW * 10) / 16)));
+    const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2.5) : 1;
+    const pxW = Math.max(1, Math.round(cssW * dpr));
+    const pxH = Math.max(1, Math.round(cssH * dpr));
+
+    if (canvasEl.width !== pxW || canvasEl.height !== pxH) {
+      canvasEl.width = pxW;
+      canvasEl.height = pxH;
+    }
+
+    const ctx = canvasEl.getContext('2d');
+    if (!ctx) return { strokeCount: strokes.length, width: cssW, height: cssH };
+
+    // 1. Crisp paper background + subtle dot grid
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = darkMode ? '#f7f9fb' : '#ffffff';
+    ctx.fillRect(0, 0, cssW, cssH);
+    if (showGrid) {
+      const step = Math.max(16, Math.round(cssW / 28));
+      ctx.fillStyle = darkMode ? 'rgba(15, 23, 42, 0.14)' : 'rgba(15, 23, 42, 0.13)';
+      for (let y = step; y < cssH; y += step) {
+        for (let x = step; x < cssW; x += step) {
+          ctx.fillRect(x, y, 1.25, 1.25);
+        }
+      }
+    }
+    ctx.restore();
+
+    // 2. Render strokes onto a dedicated offscreen ink layer so `destination-out` erasers never punch through paper
+    if (strokes.length > 0) {
+      if (!mirrorInkLayer && typeof document !== 'undefined') {
+        mirrorInkLayer = document.createElement('canvas');
+      }
+      if (mirrorInkLayer) {
+        if (mirrorInkLayer.width !== pxW || mirrorInkLayer.height !== pxH) {
+          mirrorInkLayer.width = pxW;
+          mirrorInkLayer.height = pxH;
+        }
+        const lctx = mirrorInkLayer.getContext('2d');
+        if (lctx) {
+          lctx.save();
+          lctx.setTransform(1, 0, 0, 1, 0, 0);
+          lctx.clearRect(0, 0, pxW, pxH);
+          lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          for (let i = 0; i < strokes.length; i++) {
+            drawNormalizedStroke(lctx, strokes[i], cssW, cssH);
+          }
+          lctx.restore();
+
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.drawImage(mirrorInkLayer, 0, 0);
+          ctx.restore();
+        }
+      } else {
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        for (let i = 0; i < strokes.length; i++) {
+          drawNormalizedStroke(ctx, strokes[i], cssW, cssH);
+        }
+        ctx.restore();
+      }
+    }
+
+    // 3. Subtle live stylus tip indicator when cursor is recent (< 2.5s)
+    const activeCur = cursor !== undefined
+      ? cursor
+      : (liveCursor && liveCursor.qKey === key ? liveCursor : null);
+    if (activeCur && (Date.now() - Number(activeCur.at || 0)) < CURSOR_TTL_MS) {
+      const pt = projectInkPoint([activeCur.x, activeCur.y, 36], cssW, cssH);
+      const isDown = Boolean(activeCur.down);
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, isDown ? 8.5 : 6, 0, Math.PI * 2);
+      ctx.fillStyle = isDown ? 'rgba(15, 118, 110, 0.22)' : 'rgba(15, 118, 110, 0.14)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, isDown ? 3.2 : 2.3, 0, Math.PI * 2);
+      ctx.fillStyle = activeCur.tool === 'eraser' ? '#dc2626' : '#0f766e';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    return { strokeCount: strokes.length, width: cssW, height: cssH };
+  }
+
+  async function exportLiveInkPng(qKey, { maxEdge = 1360, quality = 0.88 } = {}) {
+    const key = normalizeQKey(qKey);
+    const strokes = getLiveInkStrokes(key);
+    if (!strokes.length) {
+      throw new Error('No live handwritten ink strokes on this question yet.');
+    }
+    const expW = Math.max(1200, Math.min(1800, Number(maxEdge) || 1360));
+    const expH = Math.round((expW * 10) / 16);
+
+    const inkLayer = document.createElement('canvas');
+    inkLayer.width = expW;
+    inkLayer.height = expH;
+    const ictx = inkLayer.getContext('2d');
+    for (let i = 0; i < strokes.length; i++) {
+      drawNormalizedStroke(ictx, strokes[i], expW, expH);
+    }
+
+    const paperCanvas = document.createElement('canvas');
+    paperCanvas.width = expW;
+    paperCanvas.height = expH;
+    const pctx = paperCanvas.getContext('2d');
+    pctx.fillStyle = '#ffffff';
+    pctx.fillRect(0, 0, expW, expH);
+    pctx.drawImage(inkLayer, 0, 0);
+
+    const blob = await new Promise((resolve) => paperCanvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('Could not export live ink canvas.');
+    const processed = await processHandwritingImage(blob, {
+      autoCrop: true,
+      maxEdge,
+      quality,
+    });
+    return {
+      dataUrl: processed.dataUrl,
+      width: processed.width,
+      height: processed.height,
+      cropped: processed.cropped,
+      bytes: processed.bytes,
+      name: 'live-pad-ink.jpg',
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. HOST PAIRING SESSION, REAL-TIME WEBSOCKET & D1 POLLING FALLBACK
   // ---------------------------------------------------------------------------
   let session = null;
   let pollTimer = null;
   let pollInFlight = false;
   let onSnapCallback = null;
+  let autoEnsurePromise = null;
+  let autoEnsureLastFailAt = 0;
+
+  let ws = null;
+  let wsCode = '';
+  let wsConnected = false;
+  let wsConnecting = false;
+  let wsDesired = false;
+  let wsPingTimer = null;
+  let wsReconnectTimer = null;
+  let wsReconnectAttempt = 0;
+  let wsUnsupportedCode = '';
+  let padOnline = false;
+  let peerCounts = { host: 0, pad: 0 };
+  let rtCallbacks = {
+    onSnap: null,
+    onAction: null,
+    onInk: null,
+    onPresence: null,
+    onStatus: null,
+  };
+  const recentActionKeys = new Map();
+  let ctxHttpThrottleTimer = null;
+  let pendingCtxHttpBody = null;
+  let lastCtxHttpAt = 0;
 
   function loadStoredSession() {
     if (session && session.expiresAt > Date.now()) return session;
     try {
+      if (typeof localStorage === 'undefined') {
+        session = null;
+        return null;
+      }
       let rawStr = localStorage.getItem(SESSION_KEY);
-      if (!rawStr) {
+      if (!rawStr && typeof sessionStorage !== 'undefined') {
         // Migrate any legacy sessionStorage pairing seamlessly
         rawStr = sessionStorage.getItem(SESSION_KEY);
         if (rawStr) {
@@ -551,22 +1139,31 @@ window.StudyPadSnap = (() => {
   function saveStoredSession(next) {
     session = next;
     try {
+      if (typeof localStorage === 'undefined') return;
       if (next) localStorage.setItem(SESSION_KEY, JSON.stringify(next));
       else {
         localStorage.removeItem(SESSION_KEY);
-        sessionStorage.removeItem(SESSION_KEY);
+        if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(SESSION_KEY);
       }
     } catch {}
   }
 
-  async function postRelay(endpoint, body) {
+  async function postRelay(endpoint, body, { includeAuth = false } = {}) {
+    const headers = {
+      'Content-Type': 'application/json',
+      ...(includeAuth ? getAuthHeaders() : {}),
+    };
     const res = await fetch(`${getApiBase()}${endpoint}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(body),
     });
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json?.error || `Pad relay HTTP ${res.status}`);
+    if (!res.ok) {
+      const err = new Error(json?.error || `Pad relay HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
     return json;
   }
 
@@ -604,7 +1201,8 @@ window.StudyPadSnap = (() => {
 
   function readLiveSnapshot() {
     try {
-      const snap = window.StudyRunner?.getPadQuestionSnapshot?.();
+      const root = typeof window !== 'undefined' ? window : globalThis;
+      const snap = root.StudyRunner?.getPadQuestionSnapshot?.();
       return snap && typeof snap === 'object' ? snap : null;
     } catch {
       return null;
@@ -631,7 +1229,8 @@ window.StudyPadSnap = (() => {
       updateContext(payload, { force: true });
       return { ...existing, pairUrl: buildPairUrl(existing) };
     }
-    const created = await postRelay('/pad/session', payload);
+    const authTok = getAuthToken();
+    const created = await postRelay('/pad/session', payload, { includeAuth: true });
     const next = {
       code: created.code,
       hostToken: created.hostToken,
@@ -639,9 +1238,97 @@ window.StudyPadSnap = (() => {
       expiresAt: Number(created.expiresAt) || (Date.now() + PAIR_TTL_MS),
       lastSeq: 0,
       lastActionSeq: 0,
+      accountSig: authTok ? tokenFingerprint(authTok) : '',
+      accountBound: Boolean(authTok),
     };
     saveStoredSession(next);
+    wsUnsupportedCode = '';
     return { ...next, pairUrl: buildPairUrl(next) };
+  }
+
+  async function autoEnsureAccountSession(opts = {}) {
+    const authTok = getAuthToken();
+    if (!authTok) return null;
+    const sig = tokenFingerprint(authTok);
+    const existing = loadStoredSession();
+    if (existing && existing.accountSig === sig) {
+      updateContext(buildContextPayload(opts));
+      return { ...existing, pairUrl: buildPairUrl(existing) };
+    }
+    if (autoEnsurePromise) return autoEnsurePromise;
+    if (!opts.force && Date.now() - autoEnsureLastFailAt < 15_000) {
+      return existing ? { ...existing, pairUrl: buildPairUrl(existing) } : null;
+    }
+    autoEnsurePromise = (async () => {
+      try {
+        const payload = buildContextPayload(opts);
+        const created = await postRelay('/pad/session', payload, { includeAuth: true });
+        if (!created?.code || !created?.hostToken || !created?.pushKey) {
+          return existing ? { ...existing, pairUrl: buildPairUrl(existing) } : null;
+        }
+        const sameCode = Boolean(existing && existing.code === created.code);
+        const next = {
+          code: created.code,
+          hostToken: created.hostToken,
+          pushKey: created.pushKey,
+          expiresAt: Number(created.expiresAt) || (Date.now() + PAIR_TTL_MS),
+          lastSeq: sameCode ? Number(existing.lastSeq || 0) : 0,
+          lastActionSeq: sameCode ? Number(existing.lastActionSeq || 0) : 0,
+          accountSig: sig,
+          accountBound: true,
+        };
+        saveStoredSession(next);
+        wsUnsupportedCode = '';
+        autoEnsureLastFailAt = 0;
+        return { ...next, pairUrl: buildPairUrl(next) };
+      } catch {
+        autoEnsureLastFailAt = Date.now();
+        return existing ? { ...existing, pairUrl: buildPairUrl(existing) } : null;
+      } finally {
+        autoEnsurePromise = null;
+      }
+    })();
+    return autoEnsurePromise;
+  }
+
+  function flushHttpContext(body, sess) {
+    lastCtxHttpAt = Date.now();
+    postRelay('/pad/context', body, { includeAuth: true }).then((res) => {
+      if (res?.expiresAt && sess && Number(res.expiresAt) > Number(sess.expiresAt || 0)) {
+        sess.expiresAt = Number(res.expiresAt);
+        saveStoredSession(sess);
+      }
+    }).catch(() => {});
+  }
+
+  function scheduleThrottledHttpContext(body, sess) {
+    pendingCtxHttpBody = { body, sess };
+    const elapsed = Date.now() - lastCtxHttpAt;
+    if (elapsed >= CTX_HTTP_THROTTLE_MS && !ctxHttpThrottleTimer) {
+      const next = pendingCtxHttpBody;
+      pendingCtxHttpBody = null;
+      flushHttpContext(next.body, next.sess);
+      return;
+    }
+    if (ctxHttpThrottleTimer) return;
+    const waitMs = Math.max(200, CTX_HTTP_THROTTLE_MS - elapsed);
+    ctxHttpThrottleTimer = setTimeout(() => {
+      ctxHttpThrottleTimer = null;
+      if (!pendingCtxHttpBody) return;
+      const next = pendingCtxHttpBody;
+      pendingCtxHttpBody = null;
+      flushHttpContext(next.body, next.sess);
+    }, waitMs);
+  }
+
+  function sendWsJson(obj) {
+    if (!wsConnected || !ws || ws.readyState !== 1) return false;
+    try {
+      ws.send(JSON.stringify(obj));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   let lastCtxSig = '';
@@ -656,16 +1343,22 @@ window.StudyPadSnap = (() => {
     const sig = `${sess.code}|${payload.activeCourse}|${payload.activeTitle}|${stateSig}`;
     if (!force && sig === lastCtxSig) return;
     lastCtxSig = sig;
-    postRelay('/pad/context', {
+    const httpBody = {
       code: sess.code,
       hostToken: sess.hostToken,
       ...payload,
-    }).then((res) => {
-      if (res?.expiresAt && Number(res.expiresAt) > Number(sess.expiresAt || 0)) {
-        sess.expiresAt = Number(res.expiresAt);
-        saveStoredSession(sess);
-      }
-    }).catch(() => {});
+    };
+    if (wsConnected && ws && ws.readyState === 1) {
+      sendWsJson({
+        type: 'context',
+        activeTitle: payload.activeTitle,
+        activeCourse: payload.activeCourse,
+        activeState: payload.activeState ?? null,
+      });
+      scheduleThrottledHttpContext(httpBody, sess);
+      return;
+    }
+    flushHttpContext(httpBody, sess);
   }
 
   function syncActiveQuestion({ force = false } = {}) {
@@ -680,10 +1373,445 @@ window.StudyPadSnap = (() => {
     }, { force });
   }
 
+  function isPadOnline() {
+    return Boolean(padOnline);
+  }
+
+  function isRealtimeConnected() {
+    return Boolean(wsConnected && ws && ws.readyState === 1);
+  }
+
+  function getPeerStatus() {
+    const sess = loadStoredSession();
+    return {
+      paired: Boolean(sess),
+      code: sess?.code || '',
+      accountBound: Boolean(sess?.accountBound),
+      wsConnected: isRealtimeConnected(),
+      padOnline: Boolean(padOnline),
+      host: peerCounts.host || (isRealtimeConnected() ? 1 : 0),
+      pad: peerCounts.pad || 0,
+      mode: isRealtimeConnected() ? 'ws' : (sess ? 'poll' : 'off'),
+    };
+  }
+
+  function emitPresenceAndStatus() {
+    const st = getPeerStatus();
+    try {
+      rtCallbacks.onPresence?.({
+        host: st.host,
+        pad: st.pad,
+        padOnline: st.padOnline,
+        wsConnected: st.wsConnected,
+      });
+    } catch {}
+    try {
+      rtCallbacks.onStatus?.(st);
+    } catch {}
+  }
+
+  function isDuplicateEphemeralAction(act) {
+    const now = Date.now();
+    for (const [k, ts] of recentActionKeys.entries()) {
+      if (now - ts > 3000) recentActionKeys.delete(k);
+    }
+    const key = `${act?.type || ''}|${act?.questionId || ''}|${act?.displayIndex ?? ''}|${act?.at || ''}`;
+    if (act?.at && recentActionKeys.has(key)) return true;
+    if (act?.at) recentActionKeys.set(key, now);
+    return false;
+  }
+
+  async function dispatchIncomingAction(act, incomingSeq = 0) {
+    if (!act || typeof act !== 'object') return;
+    const sess = loadStoredSession();
+    const seq = Number(incomingSeq || act.seq || 0);
+    if (sess && seq > 0) {
+      if (seq <= Number(sess.lastActionSeq || 0)) return;
+      sess.lastActionSeq = seq;
+      saveStoredSession(sess);
+    } else if (isDuplicateEphemeralAction(act)) {
+      return;
+    }
+    try {
+      if (typeof rtCallbacks.onAction === 'function') {
+        await rtCallbacks.onAction(act);
+      } else {
+        const root = typeof window !== 'undefined' ? window : globalThis;
+        await root.StudyRunner?.applyPadAction?.(act);
+      }
+    } catch {}
+    syncActiveQuestion({ force: true });
+    setTimeout(() => { syncActiveQuestion(); }, 180);
+  }
+
+  function dispatchIncomingSnap(rawSnap, incomingSeq = 0) {
+    if (!rawSnap || typeof rawSnap !== 'object' || !rawSnap.dataUrl) return;
+    const sess = loadStoredSession();
+    const seq = Number(incomingSeq || rawSnap.seq || 0);
+    if (sess && seq > 0) {
+      if (seq <= Number(sess.lastSeq || 0)) return;
+      sess.lastSeq = seq;
+      saveStoredSession(sess);
+    }
+    const normalized = {
+      ...rawSnap,
+      autoOcr: Boolean(rawSnap.autoOcr),
+    };
+    const handler = typeof rtCallbacks.onSnap === 'function' ? rtCallbacks.onSnap : onSnapCallback;
+    if (typeof handler === 'function') {
+      try { handler(normalized); } catch {}
+    }
+  }
+
+  function resolveWsUrl(ticketRes, sess) {
+    const rawUrl = String(ticketRes?.wsUrl || ticketRes?.url || '').trim();
+    const wsBase = getApiBase().replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://');
+    if (rawUrl) {
+      if (/^wss?:\/\//i.test(rawUrl)) return rawUrl;
+      if (/^https?:\/\//i.test(rawUrl)) {
+        return rawUrl.replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://');
+      }
+      if (rawUrl.startsWith('/')) return `${wsBase}${rawUrl}`;
+      return `${wsBase}/${rawUrl}`;
+    }
+    if (ticketRes?.ticket && sess?.code) {
+      const wsPath = typeof ticketRes.wsPath === 'string' && ticketRes.wsPath.startsWith('/')
+        ? ticketRes.wsPath
+        : '/pad/ws';
+      return `${wsBase}${wsPath}?code=${encodeURIComponent(sess.code)}&ticket=${encodeURIComponent(ticketRes.ticket)}`;
+    }
+    return '';
+  }
+
+  function clearWsTimers() {
+    if (wsPingTimer) {
+      clearInterval(wsPingTimer);
+      wsPingTimer = null;
+    }
+    if (wsReconnectTimer) {
+      clearTimeout(wsReconnectTimer);
+      wsReconnectTimer = null;
+    }
+  }
+
+  function closeRealtimeSocket({ keepDesired = false } = {}) {
+    if (!keepDesired) wsDesired = false;
+    clearWsTimers();
+    wsConnecting = false;
+    const prevSocket = ws;
+    ws = null;
+    wsCode = '';
+    const wasConnected = wsConnected || padOnline;
+    wsConnected = false;
+    padOnline = false;
+    peerCounts = { host: 0, pad: 0 };
+    if (prevSocket) {
+      try {
+        prevSocket.onopen = null;
+        prevSocket.onmessage = null;
+        prevSocket.onerror = null;
+        prevSocket.onclose = null;
+        if (prevSocket.readyState === 0 || prevSocket.readyState === 1) {
+          prevSocket.close(1000, 'client_close');
+        }
+      } catch {}
+    }
+    if (wasConnected) emitPresenceAndStatus();
+  }
+
+  function scheduleWsReconnect() {
+    if (!wsDesired || wsReconnectTimer) return;
+    const sess = loadStoredSession();
+    if (!sess || wsUnsupportedCode === sess.code) return;
+    const delay = Math.min(WS_RECONNECT_MAX_MS, WS_RECONNECT_BASE_MS * Math.pow(2, Math.min(wsReconnectAttempt, 5)));
+    wsReconnectAttempt++;
+    wsReconnectTimer = setTimeout(() => {
+      wsReconnectTimer = null;
+      if (!wsDesired) return;
+      openRealtimeSocket();
+    }, delay);
+  }
+
+  function handleWsMessage(rawData) {
+    if (typeof rawData !== 'string') return;
+    if (rawData === 'pong' || rawData === 'ping') return;
+    let msg = null;
+    try { msg = JSON.parse(rawData); } catch { return; }
+    if (!msg || typeof msg !== 'object') return;
+    const type = String(msg.type || '');
+    if (type === 'pong') return;
+
+    if (type === 'hello') {
+      const hostCnt = Math.max(1, Number(msg.peers?.host ?? msg.host ?? 1));
+      const padCnt = Math.max(0, Number(msg.peers?.pad ?? msg.pad ?? 0));
+      peerCounts = { host: hostCnt, pad: padCnt };
+      padOnline = padCnt > 0;
+      if (msg.inkByQKey && typeof msg.inkByQKey === 'object') {
+        strokesByQKey = hydrateInkStore(strokesByQKey, msg.inkByQKey);
+        try {
+          rtCallbacks.onInk?.({
+            type: 'hello',
+            qKey: '',
+            strokes: null,
+            strokesByQKey,
+            cursor: liveCursor,
+          });
+        } catch {}
+      }
+      emitPresenceAndStatus();
+      return;
+    }
+
+    if (type === 'presence') {
+      const hostCnt = Math.max(1, Number(msg.host ?? msg.peers?.host ?? 1));
+      const padCnt = Math.max(0, Number(msg.pad ?? msg.peers?.pad ?? 0));
+      peerCounts = { host: hostCnt, pad: padCnt };
+      padOnline = padCnt > 0;
+      emitPresenceAndStatus();
+      return;
+    }
+
+    if (
+      type === 'ink_start' || type === 'ink_pts' || type === 'ink_end' ||
+      type === 'ink_undo' || type === 'ink_redo' || type === 'ink_clear' || type === 'ink_sync'
+    ) {
+      if (!padOnline) {
+        padOnline = true;
+        peerCounts = { host: Math.max(1, peerCounts.host), pad: Math.max(1, peerCounts.pad) };
+        emitPresenceAndStatus();
+      }
+      strokesByQKey = applyInkEvent(strokesByQKey, msg);
+      const qKey = normalizeQKey(msg.qKey || msg.questionKey || msg.questionId || 'default');
+      const curStrokes = getLiveInkStrokes(qKey);
+      if (type === 'ink_start' || type === 'ink_pts') {
+        const ptsSrc = Array.isArray(msg.pts) ? msg.pts
+          : (Array.isArray(msg.stroke?.pts) ? msg.stroke.pts : (msg.pt ? [msg.pt] : []));
+        const lastRaw = ptsSrc.length ? ptsSrc[ptsSrc.length - 1] : null;
+        const lastPt = lastRaw ? sanitizeInkPoint(lastRaw) : null;
+        if (lastPt) {
+          liveCursor = {
+            qKey,
+            x: lastPt[0],
+            y: lastPt[1],
+            down: true,
+            tool: String(msg.tool || msg.stroke?.tool || 'pen'),
+            at: Date.now(),
+          };
+        }
+      } else if (type === 'ink_end' && liveCursor && liveCursor.qKey === qKey) {
+        liveCursor = { ...liveCursor, down: false, at: Date.now() };
+      } else if (type === 'ink_clear' && liveCursor && liveCursor.qKey === qKey) {
+        liveCursor = null;
+      }
+      try {
+        rtCallbacks.onInk?.({
+          type,
+          qKey,
+          strokes: curStrokes,
+          cursor: liveCursor && liveCursor.qKey === qKey ? { ...liveCursor } : null,
+          msg,
+        });
+      } catch {}
+      return;
+    }
+
+    if (type === 'cursor') {
+      const qKey = normalizeQKey(msg.qKey || msg.questionKey || msg.questionId || 'default');
+      if (msg.visible === false) {
+        if (!liveCursor || liveCursor.qKey === qKey) liveCursor = null;
+      } else {
+        const x = clampNum(Math.round(Number(msg.x) || 0), 0, INK_COORD_MAX);
+        const y = clampNum(Math.round(Number(msg.y) || 0), 0, INK_COORD_MAX);
+        liveCursor = {
+          qKey,
+          x,
+          y,
+          down: Boolean(msg.down),
+          tool: String(msg.tool || 'pen'),
+          at: Date.now(),
+        };
+      }
+      if (!padOnline) {
+        padOnline = true;
+        peerCounts = { host: Math.max(1, peerCounts.host), pad: Math.max(1, peerCounts.pad) };
+        emitPresenceAndStatus();
+      }
+      try {
+        rtCallbacks.onInk?.({
+          type: 'cursor',
+          qKey,
+          strokes: getLiveInkStrokes(qKey),
+          cursor: liveCursor ? { ...liveCursor } : null,
+        });
+      } catch {}
+      return;
+    }
+
+    if (type === 'action') {
+      const act = msg.action && typeof msg.action === 'object' ? msg.action : msg;
+      dispatchIncomingAction(act, Number(msg.actionSeq || act.seq || msg.seq || 0));
+      return;
+    }
+
+    if (type === 'snap') {
+      const rawSnap = msg.snap && typeof msg.snap === 'object'
+        ? { ...msg.snap, autoOcr: Boolean(msg.snap.autoOcr || msg.autoOcr) }
+        : { ...msg, autoOcr: Boolean(msg.autoOcr) };
+      dispatchIncomingSnap(rawSnap, Number(msg.snapSeq || rawSnap.seq || msg.seq || 0));
+    }
+  }
+
+  async function openRealtimeSocket() {
+    const sess = loadStoredSession();
+    if (!sess || !wsDesired) return false;
+    if (typeof WebSocket !== 'function') return false;
+    if (wsUnsupportedCode === sess.code) return false;
+    if (ws && wsCode === sess.code && (ws.readyState === 0 || ws.readyState === 1)) return true;
+    if (wsConnecting && wsCode === sess.code) return true;
+
+    if (ws && wsCode !== sess.code) {
+      closeRealtimeSocket({ keepDesired: true });
+    }
+
+    wsConnecting = true;
+    wsCode = sess.code;
+    try {
+      const ticketRes = await postRelay('/pad/ws-ticket', {
+        code: sess.code,
+        hostToken: sess.hostToken,
+      }, { includeAuth: true });
+      if (!wsDesired || loadStoredSession()?.code !== sess.code) {
+        wsConnecting = false;
+        return false;
+      }
+      if (!ticketRes || ticketRes.wsSupported === false || !ticketRes.ticket) {
+        wsUnsupportedCode = sess.code;
+        wsConnecting = false;
+        emitPresenceAndStatus();
+        return false;
+      }
+      const wsUrl = resolveWsUrl(ticketRes, sess);
+      if (!wsUrl) {
+        wsUnsupportedCode = sess.code;
+        wsConnecting = false;
+        return false;
+      }
+
+      const sock = new WebSocket(wsUrl);
+      ws = sock;
+
+      sock.onopen = () => {
+        if (ws !== sock) return;
+        wsConnecting = false;
+        wsConnected = true;
+        wsReconnectAttempt = 0;
+        peerCounts = { host: Math.max(1, peerCounts.host), pad: peerCounts.pad };
+        clearWsTimers();
+        wsPingTimer = setInterval(() => {
+          if (ws === sock && sock.readyState === 1) {
+            try { sock.send('ping'); } catch {}
+          }
+        }, WS_PING_MS);
+        // Push current active exercise context immediately over WS (< 30ms)
+        const snap = readLiveSnapshot();
+        if (snap) {
+          sendWsJson({
+            type: 'context',
+            activeTitle: snap.title || '',
+            activeCourse: snap.course || '',
+            activeState: snap,
+          });
+        }
+        emitPresenceAndStatus();
+      };
+
+      sock.onmessage = (ev) => {
+        if (ws !== sock) return;
+        handleWsMessage(ev?.data);
+      };
+
+      sock.onerror = () => {
+        // Close event handles cleanup & reconnect backoff
+      };
+
+      sock.onclose = (ev) => {
+        if (ws !== sock) return;
+        ws = null;
+        wsConnecting = false;
+        wsConnected = false;
+        padOnline = false;
+        peerCounts = { host: 0, pad: 0 };
+        clearWsTimers();
+        if (ev?.code === 4004 || ev?.code === 4404) {
+          disconnect();
+          return;
+        }
+        emitPresenceAndStatus();
+        if (wsDesired) {
+          scheduleWsReconnect();
+          if (pollTimer) pollOnce();
+        }
+      };
+
+      return true;
+    } catch (err) {
+      wsConnecting = false;
+      const msgStr = String(err?.message || '');
+      if (err?.status === 404 && /expired/i.test(msgStr)) {
+        disconnect();
+        return false;
+      }
+      if (err?.status === 404 || err?.status === 501 || /unknown pad relay/i.test(msgStr)) {
+        // Backend does not expose WS yet: gracefully remain on D1 polling without disconnecting
+        wsUnsupportedCode = sess.code;
+        emitPresenceAndStatus();
+        return false;
+      }
+      scheduleWsReconnect();
+      return false;
+    }
+  }
+
+  function ensureFallbackPollInterval(sess) {
+    if (!sess) return;
+    if (pollTimer && pollSessionCode === sess.code) return;
+    if (pollTimer) clearInterval(pollTimer);
+    pollSessionCode = sess.code;
+    pollTimer = setInterval(pollOnce, 1800);
+    if (!isRealtimeConnected()) pollOnce();
+  }
+
+  function connectRealtime({ onSnap, onAction, onInk, onPresence, onStatus } = {}) {
+    if (onSnap !== undefined) {
+      rtCallbacks.onSnap = onSnap;
+      onSnapCallback = onSnap;
+    }
+    if (onAction !== undefined) rtCallbacks.onAction = onAction;
+    if (onInk !== undefined) rtCallbacks.onInk = onInk;
+    if (onPresence !== undefined) rtCallbacks.onPresence = onPresence;
+    if (onStatus !== undefined) rtCallbacks.onStatus = onStatus;
+
+    const sess = loadStoredSession();
+    if (!sess) return false;
+
+    wsDesired = true;
+    ensureFallbackPollInterval(sess);
+    openRealtimeSocket();
+    return true;
+  }
+
   async function pollOnce() {
     const sess = loadStoredSession();
-    const runnerEl = document.getElementById('view-runner');
-    if (!sess || pollInFlight || document.hidden || (runnerEl && runnerEl.hidden)) return;
+    const runnerEl = typeof document !== 'undefined' ? document.getElementById('view-runner') : null;
+    if (
+      !sess ||
+      pollInFlight ||
+      isRealtimeConnected() ||
+      (typeof document !== 'undefined' && document.hidden) ||
+      (runnerEl && runnerEl.hidden)
+    ) {
+      return;
+    }
     pollInFlight = true;
     try {
       const res = await postRelay('/pad/pull', {
@@ -698,24 +1826,13 @@ window.StudyPadSnap = (() => {
         dirty = true;
       }
       if (res?.snap?.dataUrl && Number(res.snapSeq) > Number(sess.lastSeq || 0)) {
-        sess.lastSeq = Number(res.snapSeq);
-        dirty = true;
-        saveStoredSession(sess);
         dirty = false;
-        if (typeof onSnapCallback === 'function') {
-          onSnapCallback(res.snap);
-        }
+        dispatchIncomingSnap(res.snap, Number(res.snapSeq));
       }
       const incomingActionSeq = Number(res?.actionSeq || res?.action?.seq || 0);
       if (res?.action && incomingActionSeq > Number(sess.lastActionSeq || 0)) {
-        sess.lastActionSeq = incomingActionSeq;
-        saveStoredSession(sess);
         dirty = false;
-        try {
-          await window.StudyRunner?.applyPadAction?.(res.action);
-        } catch {}
-        syncActiveQuestion({ force: true });
-        setTimeout(() => { syncActiveQuestion(); }, 180);
+        await dispatchIncomingAction(res.action, incomingActionSeq);
       } else if (incomingActionSeq > Number(sess.lastActionSeq || 0) && !res?.action) {
         sess.lastActionSeq = incomingActionSeq;
         dirty = true;
@@ -732,14 +1849,15 @@ window.StudyPadSnap = (() => {
 
   let pollSessionCode = '';
   function startPolling(cb) {
-    onSnapCallback = cb;
+    if (typeof cb === 'function') {
+      onSnapCallback = cb;
+      rtCallbacks.onSnap = cb;
+    }
     const sess = loadStoredSession();
     if (!sess) return;
-    if (pollTimer && pollSessionCode === sess.code) return;
-    if (pollTimer) clearInterval(pollTimer);
-    pollSessionCode = sess.code;
-    pollTimer = setInterval(pollOnce, 1800);
-    pollOnce();
+    wsDesired = true;
+    ensureFallbackPollInterval(sess);
+    openRealtimeSocket();
   }
 
   function stopPolling() {
@@ -748,12 +1866,23 @@ window.StudyPadSnap = (() => {
       pollTimer = null;
     }
     pollSessionCode = '';
+    if (ctxHttpThrottleTimer) {
+      clearTimeout(ctxHttpThrottleTimer);
+      ctxHttpThrottleTimer = null;
+    }
+    pendingCtxHttpBody = null;
+    closeRealtimeSocket({ keepDesired: false });
   }
 
   function disconnect() {
     stopPolling();
     lastCtxSig = '';
+    wsUnsupportedCode = '';
+    strokesByQKey = {};
+    liveCursor = null;
+    recentActionKeys.clear();
     saveStoredSession(null);
+    emitPresenceAndStatus();
   }
 
   function getActiveSession() {
@@ -863,13 +1992,26 @@ window.StudyPadSnap = (() => {
 
   return {
     PAIR_TTL_MS,
+    INK_COORD_MAX,
     getApiBase,
+    getAuthHeaders,
     hexToBase64Url,
     base64UrlToHex,
     renderQrSvg,
     buildQrMatrix,
     processHandwritingImage,
+    applyInkEvent,
+    projectInkPoint,
+    renderLiveInkCanvas,
+    exportLiveInkPng,
+    getLiveInkStrokes,
+    getLiveCursor,
+    isPadOnline,
+    isRealtimeConnected,
+    getPeerStatus,
     ensureSession,
+    autoEnsureAccountSession,
+    connectRealtime,
     updateContext,
     syncActiveQuestion,
     startPolling,
