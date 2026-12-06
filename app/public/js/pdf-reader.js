@@ -21,13 +21,13 @@ window.StudyPdf = (() => {
   function readPreferredZoom() {
     try {
       const n = Number(localStorage.getItem(PDF_ZOOM_PREF_KEY));
-      if (Number.isFinite(n) && n >= 80 && n <= 220) return Math.round(n);
+      if (Number.isFinite(n) && n >= 60 && n <= 220) return Math.round(n);
     } catch {}
     return 100;
   }
 
   function savePreferredZoom(val) {
-    const clamped = Math.max(80, Math.min(220, Math.round(Number(val) || 100)));
+    const clamped = Math.max(60, Math.min(220, Math.round(Number(val) || 100)));
     try { localStorage.setItem(PDF_ZOOM_PREF_KEY, String(clamped)); } catch {}
   }
 
@@ -468,9 +468,13 @@ window.StudyPdf = (() => {
           box = cachedBoundsGetter ? cachedBoundsGetter(surface, width, height) : boundsOf(surface, width, height);
         } catch {}
       }
-      const scale = scroller.clientWidth / box.width * state.zoom / 100;
+      const isFullViewer = scroller.classList.contains('pdf-document-scroll');
+      const maxReadableWidth = isFullViewer ? 820 : (state.trim ? 640 : 700);
+      const baseWidth = Math.min(scroller.clientWidth, maxReadableWidth);
+      const scale = (baseWidth / box.width) * (state.zoom / 100);
       paper.style.width = `${box.width * scale}px`;
       paper.style.height = `${box.height * scale}px`;
+      paper.style.margin = '0 auto';
       if (textLayer) {
         textLayer.style.transform = `translate(${-box.x * scale}px, ${-(box.y + textOffsetY) * scale}px) scale(${scale})`;
       }
