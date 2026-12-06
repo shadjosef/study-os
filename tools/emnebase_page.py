@@ -214,10 +214,16 @@ def generate_emnebase_page(
 
     eb_css_v = _asset_version_hash(out_dir / "emnebase.css")
     eb_css_href = f"./emnebase.css?v={eb_css_v}" if eb_css_v else "./emnebase.css"
+    intl_css_v = _asset_version_hash(out_dir / "intl-grades.css")
+    intl_css_href = f"./intl-grades.css?v={intl_css_v}" if intl_css_v else "./intl-grades.css"
     i18n_js_v = _asset_version_hash(out_dir / "js" / "i18n.js")
     i18n_js_src = f"./js/i18n.js?v={i18n_js_v}" if i18n_js_v else "./js/i18n.js"
+    scales_js_v = _asset_version_hash(out_dir / "js" / "core" / "grade-scales.js")
+    scales_js_src = f"./js/core/grade-scales.js?v={scales_js_v}" if scales_js_v else "./js/core/grade-scales.js"
     eb_js_v = _asset_version_hash(out_dir / "js" / "emnebase.js")
     eb_js_src = f"./js/emnebase.js?v={eb_js_v}" if eb_js_v else "./js/emnebase.js"
+    intl_js_v = _asset_version_hash(out_dir / "js" / "intl-grades.js")
+    intl_js_src = f"./js/intl-grades.js?v={intl_js_v}" if intl_js_v else "./js/intl-grades.js"
 
     # Build clean SSR top-12 preview rows inside initial HTML so search engines index real stats immediately
     ssr_preview_parts = []
@@ -324,6 +330,7 @@ def generate_emnebase_page(
   <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <link rel="stylesheet" href="{escape(seo_css_root, quote=True)}">
   <link rel="stylesheet" href="{escape(eb_css_href, quote=True)}">
+  <link rel="stylesheet" href="{escape(intl_css_href, quote=True)}">
   {seo_theme_script}
   <script type="application/ld+json">{json_ld}</script>
 </head>
@@ -337,6 +344,8 @@ def generate_emnebase_page(
           <a class="ghost-btn" href="./tidligere-eksamener.html" {_bi_attrs("Tidligere eksamener", "Past Exams")}>Tidligere eksamener</a>
           <a class="ghost-btn" href="./norsk.html" {_bi_attrs("Norsk guide", "Norwegian Guide")}>Norsk guide</a>
           <a class="ghost-btn" href="./gpa-calculator.html" {_bi_attrs("Karaktersnitt", "GPA Calculator")}>Karaktersnitt</a>
+          <a class="ghost-btn" href="./exchange-gpa-converter.html" {_bi_attrs("Utveksling GPA", "Exchange GPA")}>Utveksling GPA</a>
+          <a class="ghost-btn" href="./grades/index.html" {_bi_attrs("Globale karakterer", "Global Grades")}>Globale karakterer</a>
           <a class="ghost-btn" href="./universities.html" {_bi_attrs("Universiteter", "Universities")}>Universiteter</a>
         </div>
         <div class="seo-nav-right">
@@ -357,11 +366,77 @@ def generate_emnebase_page(
           <span class="eb-hero-kpi"><strong {_bi_attrs(f"{total_courses_fmt} emner", f"{total_courses_en} courses")}>{escape(total_courses_fmt)} emner</strong></span>
           <span class="eb-hero-kpi"><strong {_bi_attrs(f"{total_unis} universiteter", f"{total_unis} universities")}>{total_unis} universiteter</strong></span>
           <span class="eb-hero-kpi"><strong {_bi_attrs(f"{year_span_cnt} år ({year_start}–{year_end})", f"{year_span_cnt} years ({year_start}–{year_end})")}>{year_span_cnt} år ({escape(year_start)}–{escape(year_end)})</strong></span>
-          <span class="eb-hero-kpi is-accent"><strong {_bi_attrs("Gratis øving & pensumsøk", "Free practice & reading list search")}>Gratis øving &amp; pensumsøk</strong></span>
+          <span class="eb-hero-kpi is-accent"><strong {_bi_attrs("5 land · Utveksling & Sommerskole", "5 countries · Exchange & Summer")}>5 land · Utveksling &amp; Sommerskole</strong></span>
         </div>
       </article>
 
-      <section class="panel seo-card eb-controls" aria-label="Søk og filtrer emner" {_bi_attr("aria-label", "Søk og filtrer emner", "Search and filter courses")}>
+      <nav class="intl-mode-bar" aria-label="Velg Emnebase-modus" {_bi_attr("aria-label", "Velg Emnebase-modus", "Select Emnebase mode")}>
+        <div class="intl-mode-tabs" role="group">
+          <button type="button" class="intl-mode-btn is-active" data-intl-mode="norway" aria-pressed="true" {_bi_attrs("Norge (HK-dir DBH)", "Norway (HK-dir DBH)")}>Norge (HK-dir DBH)</button>
+          <button type="button" class="intl-mode-btn" data-intl-mode="intl" aria-pressed="false">
+            <span {_bi_attrs("Utveksling & Sommerskole EV", "Exchange & Summer High-EV")}>Utveksling &amp; Sommerskole EV</span>
+            <span class="intl-pill-badge">5 land</span>
+          </button>
+          <button type="button" class="intl-mode-btn" data-intl-mode="compare" aria-pressed="false" {_bi_attrs("Sammenlign land & uni", "Country & Uni Comparator")}>Sammenlign land &amp; uni</button>
+        </div>
+        <div class="intl-mode-links">
+          <a class="ghost-btn" style="font-size:12.5px;padding:6px 11px" href="./exchange-gpa-converter.html" {_bi_attrs("Utvekslings-GPA kalkulator →", "Exchange GPA Converter →")}>Utvekslings-GPA kalkulator →</a>
+          <a class="ghost-btn" style="font-size:12.5px;padding:6px 11px" href="./grades/index.html" {_bi_attrs("Land- og uni-guider →", "Country & Uni Guides →")}>Land- og uni-guider →</a>
+        </div>
+      </nav>
+
+      <section id="intl-explorer-panel" class="intl-section" hidden aria-label="Internasjonal Emnebase og utvekslings-EV" {_bi_attr("aria-label", "Internasjonal Emnebase og utvekslings-EV", "International Course Directory & Exchange EV Finder")}>
+        <div class="panel seo-card intl-controls-card" style="margin-bottom:0">
+          <div class="eb-search-row">
+            <div class="eb-search-wrap">
+              <svg class="eb-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input type="search" id="intl-search" class="eb-search-input" autocomplete="off" aria-label="Søk i internasjonale utvekslingsemner" {_bi_attr("aria-label", "Søk i internasjonale utvekslingsemner", "Search international exchange courses")} placeholder="Søk emnekode, emnenavn eller universitet (f.eks. ECON, FIN, UBC, UIUC)…" {_bi_attr("placeholder", "Søk emnekode, emnenavn eller universitet (f.eks. ECON, FIN, UBC, UIUC)…", "Search course code, title, or university (e.g. ECON, FIN, UBC, UIUC)…")}>
+            </div>
+            <select id="intl-subject" class="eb-select" aria-label="Filtrer på fagområde" {_bi_attr("aria-label", "Filtrer på fagområde", "Filter by subject area")}>
+              <option value="all" {_bi_attrs("Alle fagområder", "All subjects")}>Alle fagområder</option>
+            </select>
+            <select id="intl-sort" class="eb-select" aria-label="Sorter internasjonale emner" {_bi_attr("aria-label", "Sorter internasjonale emner", "Sort international courses")}>
+              <option value="ev_desc" {_bi_attrs("Høyest Exchange EV-score", "Highest Exchange EV Score")}>Høyest Exchange EV-score</option>
+              <option value="top_desc" {_bi_attrs("Høyest A-andel (toppkarakter)", "Highest Top-Band (A) %")}>Høyest A-andel (toppkarakter)</option>
+              <option value="ects_desc" {_bi_attrs("Høyest normalisert ECTS-snitt", "Highest Normalized ECTS Avg")}>Høyest normalisert ECTS-snitt</option>
+              <option value="fail_asc" {_bi_attrs("Lavest strykprosent", "Lowest Fail Rate")}>Lavest strykprosent</option>
+              <option value="cands_desc" {_bi_attrs("Flest studenter / seksjoner", "Most Students / Sections")}>Flest studenter / seksjoner</option>
+            </select>
+            <label class="intl-toggle-label">
+              <input type="checkbox" id="intl-summer-only">
+              <span {_bi_attrs("Kun sommerskole", "Summer Term Only")}>Kun sommerskole</span>
+            </label>
+            <label class="intl-toggle-label">
+              <input type="checkbox" id="intl-courses-only">
+              <span {_bi_attrs("Skjul skalareferanser", "Hide Benchmarks")}>Skjul skalareferanser</span>
+            </label>
+          </div>
+          <div id="intl-country-chips" class="intl-chip-row" role="group" aria-label="Filtrer på land" {_bi_attr("aria-label", "Filtrer på land", "Filter by country")}></div>
+          <div id="intl-uni-chips" class="intl-chip-row" role="group" aria-label="Filtrer på universitet" {_bi_attr("aria-label", "Filtrer på universitet", "Filter by university")}></div>
+          <div id="intl-partner-chips" class="intl-chip-row" role="group" aria-label="Filtrer på norsk utvekslingspartner" {_bi_attr("aria-label", "Filtrer på norsk utvekslingspartner", "Filter by Nordic exchange partner")}></div>
+          <div id="intl-baseline-strip" class="intl-baseline-strip" aria-live="polite"></div>
+        </div>
+        <div id="intl-list" class="intl-list"></div>
+        <div style="text-align:center;margin:8px 0 12px">
+          <button type="button" class="ghost-btn" id="intl-load-more" hidden {_bi_attrs("Vis flere emner", "Show more courses")}>Vis flere emner</button>
+        </div>
+      </section>
+
+      <section id="intl-comparator-panel" class="intl-section" hidden aria-label="Sammenlign land og universiteter" {_bi_attr("aria-label", "Sammenlign land og universiteter", "Country & University Grade Comparator")}>
+        <div class="panel seo-card" style="margin-bottom:0">
+          <span class="eyebrow" {_bi_attrs("Normalisert karakterstrenghet · Utveksling & utfall", "Normalized Grading Strictness · Exchange & Outcomes")}>Normalisert karakterstrenghet · Utveksling &amp; utfall</span>
+          <h2 style="margin:4px 0 6px" {_bi_attrs("Sammenlign land og universiteter side-om-side", "Compare Countries & Universities Side-by-Side")}>Sammenlign land og universiteter side-om-side</h2>
+          <p class="muted" style="margin:0 0 12px;font-size:13.5px" {_bi_attrs("Velg 2–4 land eller universiteter for å sammenligne normalisert ECTS-snitt, A-andel, strykprosent, fagområde-forskjeller og offisielle karriere-/fullføringstall (HK-dir DBH, U.S. College Scorecard, UK HESA).", "Select 2–4 countries or universities to compare normalized ECTS averages, top-band (A) share, fail rates, subject-matched grading differences, and official completion/earnings outcomes (HK-dir DBH, U.S. College Scorecard, UK HESA).")}>Velg 2–4 land eller universiteter for å sammenligne normalisert ECTS-snitt, A-andel, strykprosent, fagområde-forskjeller og offisielle karriere-/fullføringstall (HK-dir DBH, U.S. College Scorecard, UK HESA).</p>
+          <div id="cmp-shard-selector" class="cmp-selector-grid" role="group" aria-label="Velg land og universiteter" {_bi_attr("aria-label", "Velg land og universiteter", "Select countries and universities")}></div>
+        </div>
+        <div id="cmp-cards-grid" class="cmp-cards-grid"></div>
+        <div class="panel seo-card" style="margin-bottom:0">
+          <h3 style="margin:0 0 8px" {_bi_attrs("Fagområde-matrise (normalisert ECTS · A-andel · stryk)", "Subject-Matched Matrix (Normalized ECTS · Top-Band A% · Fail %)")}>Fagområde-matrise (normalisert ECTS · A-andel · stryk)</h3>
+          <div id="cmp-subject-matrix" class="intl-table-wrap"></div>
+        </div>
+      </section>
+
+      <section id="eb-norway-controls" class="panel seo-card eb-controls" aria-label="Søk og filtrer emner" {_bi_attr("aria-label", "Søk og filtrer emner", "Search and filter courses")}>
         <div class="eb-search-row">
           <div class="eb-search-wrap">
             <svg class="eb-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -427,6 +502,8 @@ def generate_emnebase_page(
         <a href="./bi-oslo.html">BI Oslo</a>
         <a href="./universities.html" {_bi_attrs("Universiteter", "Universities")}>Universiteter</a>
         <a href="./gpa-calculator.html" {_bi_attrs("Karaktersnitt", "GPA Calculator")}>Karaktersnitt</a>
+        <a href="./exchange-gpa-converter.html" {_bi_attrs("Utveksling GPA", "Exchange GPA")}>Utveksling GPA</a>
+        <a href="./grades/index.html" {_bi_attrs("Globale karakterer", "Global Grades")}>Globale karakterer</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
         <a href="./notes.html" {_bi_attrs("Notater", "Notes")}>Notater</a>
         <a href="./privacy.html" {_bi_attrs("Personvern", "Privacy")}>Personvern</a>
@@ -435,7 +512,9 @@ def generate_emnebase_page(
     </footer>
   </div>
   <script src="{escape(i18n_js_src, quote=True)}" defer></script>
+  <script src="{escape(scales_js_src, quote=True)}" defer></script>
   <script src="{escape(eb_js_src, quote=True)}" defer></script>
+  <script src="{escape(intl_js_src, quote=True)}" defer></script>
 </body>
 </html>
 """

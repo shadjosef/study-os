@@ -2884,6 +2884,20 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     )
     sitemap_urls.append(past_exams_entry)
 
+    # 6B5. International Emnebase SEO Funnel (`/exchange-gpa-converter.html`, `/grades/index.html`, `/grades/<country>/<uni>.html`)
+    from intl_seo_pages import generate_intl_seo_pages
+    intl_entries = generate_intl_seo_pages(
+        out_dir=out_dir,
+        base=base,
+        seo_css_root=seo_css_root,
+        seo_css_sub=seo_css_sub,
+        i18n_js_root=i18n_js_root,
+        i18n_js_sub=i18n_js_sub,
+        seo_theme_script=SEO_THEME_SCRIPT,
+        today_iso=today_iso,
+    )
+    sitemap_urls.extend(intl_entries)
+
     # 6C. Ensure every generated university/tool SEO page has skip-to-content + top-level <header>/<main>/<footer/> landmarks
     _apply_static_a11y_landmarks(out_dir)
 
@@ -3297,7 +3311,7 @@ def finalize_site(
         ".nojekyll", "CNAME", "offline-worker.js", "robots.txt", "sitemap.xml", "llms.txt", "llms-full.txt",
         "og-image.png", "welcome.html", "velkommen.html", "showcase.css", "bi-oslo.html", "norsk.html",
         "wiseflow-practice.html", "bi-canvas-timeedit-sync.html", "notes.html",
-        "universities.html", "gpa-calculator.html", "compare.html",
+        "universities.html", "gpa-calculator.html", "exchange-gpa-converter.html", "compare.html",
         "7d4c9e2a8b1f4063a5e7c2d9f1b84e60.txt",
     }
     for path in sorted(out_dir.rglob("*")):
@@ -3309,6 +3323,8 @@ def finalize_site(
                 rel.startswith("downloads/")
                 or rel.startswith("courses/")
                 or rel.startswith("uni/")
+                or rel.startswith("grades/")
+                or rel.startswith("data/grades/")
                 or rel.startswith("pdfcraft/")
                 or rel.startswith("media/")
                 or rel == "js/showcase.js"

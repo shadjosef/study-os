@@ -1,0 +1,917 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-06T14:16:09Z",
+  "totalShards": 9,
+  "totalCourses": 3197,
+  "countries": [
+    "CA",
+    "DK",
+    "NO",
+    "UK",
+    "US"
+  ],
+  "baselines": {
+    "norway": {
+      "courseCount": 1299,
+      "totalCandidates": 1023850,
+      "summerCourses": 0,
+      "ectsNormalizedAvg": 2.91,
+      "topBandPct": 14.1,
+      "passRate": 90.3,
+      "failPct": 9.7,
+      "normDistPct": [
+        14.3,
+        24.8,
+        27.2,
+        15.2,
+        8.9,
+        9.6
+      ],
+      "bySubject": {
+        "econ": {
+          "courses": 135,
+          "ectsAvg": 2.73,
+          "topBandPct": 14.7,
+          "failPct": 13.6
+        },
+        "eng": {
+          "courses": 28,
+          "ectsAvg": 2.77,
+          "topBandPct": 11.1,
+          "failPct": 9.4
+        },
+        "law": {
+          "courses": 57,
+          "ectsAvg": 3.04,
+          "topBandPct": 10.0,
+          "failPct": 3.3
+        },
+        "math": {
+          "courses": 71,
+          "ectsAvg": 2.39,
+          "topBandPct": 11.6,
+          "failPct": 20.2
+        },
+        "mgmt": {
+          "courses": 73,
+          "ectsAvg": 3.03,
+          "topBandPct": 14.9,
+          "failPct": 5.8
+        },
+        "psych": {
+          "courses": 59,
+          "ectsAvg": 3.19,
+          "topBandPct": 14.2,
+          "failPct": 3.7
+        },
+        "soc": {
+          "courses": 753,
+          "ectsAvg": 3.01,
+          "topBandPct": 14.2,
+          "failPct": 8.0
+        },
+        "tech": {
+          "courses": 123,
+          "ectsAvg": 3.03,
+          "topBandPct": 17.3,
+          "failPct": 8.8
+        }
+      }
+    },
+    "biOslo": {
+      "courseCount": 196,
+      "totalCandidates": 366627,
+      "summerCourses": 0,
+      "ectsNormalizedAvg": 2.83,
+      "topBandPct": 15.2,
+      "passRate": 88.4,
+      "failPct": 11.6,
+      "normDistPct": [
+        15.6,
+        23.4,
+        23.8,
+        14.8,
+        11.0,
+        11.5
+      ],
+      "bySubject": {
+        "econ": {
+          "courses": 51,
+          "ectsAvg": 2.59,
+          "topBandPct": 13.7,
+          "failPct": 15.6
+        },
+        "law": {
+          "courses": 10,
+          "ectsAvg": 2.82,
+          "topBandPct": 8.3,
+          "failPct": 5.2
+        },
+        "math": {
+          "courses": 10,
+          "ectsAvg": 2.22,
+          "topBandPct": 10.1,
+          "failPct": 25.5
+        },
+        "mgmt": {
+          "courses": 26,
+          "ectsAvg": 2.87,
+          "topBandPct": 15.2,
+          "failPct": 7.5
+        },
+        "soc": {
+          "courses": 92,
+          "ectsAvg": 3.21,
+          "topBandPct": 18.0,
+          "failPct": 5.2
+        },
+        "tech": {
+          "courses": 7,
+          "ectsAvg": 3.13,
+          "topBandPct": 28.3,
+          "failPct": 12.2
+        }
+      }
+    }
+  },
+  "shards": [
+    {
+      "shardId": "no",
+      "file": "no.json",
+      "sizeKb": 657.5,
+      "country": "NO",
+      "countryName": "Norway",
+      "countryNameNb": "Norge",
+      "institution": "Norway (HK-dir DBH · 8 Universities)",
+      "shortName": "Norway (DBH)",
+      "city": "Oslo / National",
+      "scale": "NO_AF",
+      "granularity": "course",
+      "exchangePartnerOf": [
+        "BI Oslo",
+        "NHH",
+        "UiO",
+        "NTNU",
+        "UiB",
+        "UiA",
+        "OsloMet"
+      ],
+      "summerProgram": null,
+      "source": {
+        "name": "HK-dir DBH (Official Norwegian Higher-Ed Grade Database)",
+        "url": "https://dbh.hkdir.no/",
+        "license": "NLOD 2.0",
+        "years": "2021–2025"
+      },
+      "outcomes": {
+        "source": "HK-dir DBH National Benchmark (2021–2025)",
+        "biOsloEctsAvg": 2.83,
+        "biOsloTopBandPct": 15.2,
+        "biOsloFailPct": 11.6
+      },
+      "summary": {
+        "courseCount": 1299,
+        "totalCandidates": 1023850,
+        "summerCourses": 0,
+        "ectsNormalizedAvg": 2.91,
+        "topBandPct": 14.1,
+        "passRate": 90.3,
+        "failPct": 9.7,
+        "normDistPct": [
+          14.3,
+          24.8,
+          27.2,
+          15.2,
+          8.9,
+          9.6
+        ],
+        "bySubject": {
+          "econ": {
+            "courses": 135,
+            "ectsAvg": 2.73,
+            "topBandPct": 14.7,
+            "failPct": 13.6
+          },
+          "eng": {
+            "courses": 28,
+            "ectsAvg": 2.77,
+            "topBandPct": 11.1,
+            "failPct": 9.4
+          },
+          "law": {
+            "courses": 57,
+            "ectsAvg": 3.04,
+            "topBandPct": 10.0,
+            "failPct": 3.3
+          },
+          "math": {
+            "courses": 71,
+            "ectsAvg": 2.39,
+            "topBandPct": 11.6,
+            "failPct": 20.2
+          },
+          "mgmt": {
+            "courses": 73,
+            "ectsAvg": 3.03,
+            "topBandPct": 14.9,
+            "failPct": 5.8
+          },
+          "psych": {
+            "courses": 59,
+            "ectsAvg": 3.19,
+            "topBandPct": 14.2,
+            "failPct": 3.7
+          },
+          "soc": {
+            "courses": 753,
+            "ectsAvg": 3.01,
+            "topBandPct": 14.2,
+            "failPct": 8.0
+          },
+          "tech": {
+            "courses": 123,
+            "ectsAvg": 3.03,
+            "topBandPct": 17.3,
+            "failPct": 8.8
+          }
+        }
+      }
+    },
+    {
+      "shardId": "ca-ubc",
+      "file": "ca-ubc.json",
+      "sizeKb": 246.9,
+      "country": "CA",
+      "countryName": "Canada",
+      "countryNameNb": "Canada",
+      "institution": "University of British Columbia (UBC Vancouver)",
+      "shortName": "UBC (Canada)",
+      "city": "Vancouver, BC",
+      "scale": "CA_UBC",
+      "granularity": "course",
+      "exchangePartnerOf": [
+        "UiO",
+        "NTNU",
+        "NHH",
+        "UiB"
+      ],
+      "summerProgram": "UBC Vancouver Summer Program (VSP) & Summer Session (2025S)",
+      "source": {
+        "name": "UBCGrades API v3 (Official UBC PAIR Registrar Data)",
+        "url": "https://ubcgrades.com/",
+        "license": "Open public registrar grade statistics",
+        "years": "2024W–2025W (incl. 2025S Summer)"
+      },
+      "outcomes": {
+        "source": "UBC PAIR / Enrolment Statistics",
+        "notes": "Top Canadian research university (QS Top 40); 80%+ is A-range, 50% pass."
+      },
+      "summary": {
+        "courseCount": 450,
+        "totalCandidates": 299899,
+        "summerCourses": 143,
+        "ectsNormalizedAvg": 3.95,
+        "topBandPct": 46.0,
+        "passRate": 95.8,
+        "failPct": 4.2,
+        "normDistPct": [
+          46.0,
+          23.9,
+          14.8,
+          8.2,
+          2.9,
+          4.2
+        ],
+        "bySubject": {
+          "econ": {
+            "courses": 87,
+            "ectsAvg": 3.9,
+            "topBandPct": 39.6,
+            "failPct": 2.0
+          },
+          "eng": {
+            "courses": 84,
+            "ectsAvg": 4.05,
+            "topBandPct": 52.7,
+            "failPct": 5.7
+          },
+          "law": {
+            "courses": 22,
+            "ectsAvg": 3.78,
+            "topBandPct": 18.4,
+            "failPct": 0.7
+          },
+          "math": {
+            "courses": 45,
+            "ectsAvg": 3.28,
+            "topBandPct": 33.4,
+            "failPct": 8.7
+          },
+          "mgmt": {
+            "courses": 20,
+            "ectsAvg": 4.13,
+            "topBandPct": 44.6,
+            "failPct": 0.7
+          },
+          "psych": {
+            "courses": 42,
+            "ectsAvg": 3.99,
+            "topBandPct": 45.8,
+            "failPct": 2.6
+          },
+          "soc": {
+            "courses": 89,
+            "ectsAvg": 4.17,
+            "topBandPct": 51.3,
+            "failPct": 2.4
+          },
+          "tech": {
+            "courses": 61,
+            "ectsAvg": 4.27,
+            "topBandPct": 57.4,
+            "failPct": 4.9
+          }
+        }
+      }
+    },
+    {
+      "shardId": "us-uiuc",
+      "file": "us-uiuc.json",
+      "sizeKb": 283.8,
+      "country": "US",
+      "countryName": "United States",
+      "countryNameNb": "USA",
+      "institution": "University of Illinois Urbana-Champaign (UIUC)",
+      "shortName": "UIUC (USA)",
+      "city": "Urbana-Champaign, IL",
+      "scale": "US_4",
+      "granularity": "course",
+      "exchangePartnerOf": [
+        "BI Oslo",
+        "NTNU",
+        "UiO"
+      ],
+      "summerProgram": "UIUC Summer Session (open to visiting & exchange students)",
+      "source": {
+        "name": "UIUC FOIA Registrar GPA Dataset (Prof. Wade Fagen-Ulmschneider)",
+        "url": "https://github.com/wadefagen/datasets",
+        "license": "Public FOIA Open Data",
+        "years": "2022–2026 Spring"
+      },
+      "outcomes": {
+        "source": "U.S. Dept. of Education College Scorecard",
+        "graduationRatePct": 86.3,
+        "medianEarnings10YrUsd": 87599,
+        "admissionRatePct": 42.4,
+        "undergradSize": 36258
+      },
+      "summary": {
+        "courseCount": 450,
+        "totalCandidates": 781233,
+        "summerCourses": 103,
+        "ectsNormalizedAvg": 4.24,
+        "topBandPct": 66.2,
+        "passRate": 98.3,
+        "failPct": 1.7,
+        "normDistPct": [
+          66.2,
+          17.5,
+          7.5,
+          4.7,
+          2.4,
+          1.7
+        ],
+        "bySubject": {
+          "econ": {
+            "courses": 87,
+            "ectsAvg": 4.35,
+            "topBandPct": 68.3,
+            "failPct": 1.3
+          },
+          "eng": {
+            "courses": 41,
+            "ectsAvg": 3.8,
+            "topBandPct": 52.1,
+            "failPct": 1.8
+          },
+          "law": {
+            "courses": 24,
+            "ectsAvg": 4.09,
+            "topBandPct": 39.8,
+            "failPct": 0.2
+          },
+          "math": {
+            "courses": 46,
+            "ectsAvg": 3.86,
+            "topBandPct": 53.3,
+            "failPct": 3.0
+          },
+          "mgmt": {
+            "courses": 56,
+            "ectsAvg": 4.69,
+            "topBandPct": 84.2,
+            "failPct": 0.8
+          },
+          "psych": {
+            "courses": 41,
+            "ectsAvg": 4.14,
+            "topBandPct": 62.6,
+            "failPct": 2.1
+          },
+          "soc": {
+            "courses": 59,
+            "ectsAvg": 4.12,
+            "topBandPct": 60.6,
+            "failPct": 1.8
+          },
+          "tech": {
+            "courses": 96,
+            "ectsAvg": 4.44,
+            "topBandPct": 75.3,
+            "failPct": 1.7
+          }
+        }
+      }
+    },
+    {
+      "shardId": "us-purdue",
+      "file": "us-purdue.json",
+      "sizeKb": 201.8,
+      "country": "US",
+      "countryName": "United States",
+      "countryNameNb": "USA",
+      "institution": "Purdue University (West Lafayette)",
+      "shortName": "Purdue (USA)",
+      "city": "West Lafayette, IN",
+      "scale": "US_4",
+      "granularity": "course",
+      "exchangePartnerOf": [
+        "NTNU",
+        "UiO"
+      ],
+      "summerProgram": "Purdue Summer Session (incl. CS, Stat, Econ & Management)",
+      "source": {
+        "name": "BoilerGrades Public FOIA Registrar Dataset (% per section)",
+        "url": "https://github.com/eduxstad/boiler-grades",
+        "license": "Public FOIA Open Data",
+        "years": "2023 Summer – 2026 Spring"
+      },
+      "outcomes": {
+        "source": "U.S. Dept. of Education College Scorecard",
+        "graduationRatePct": 84.0,
+        "medianEarnings10YrUsd": 80082,
+        "admissionRatePct": 49.9,
+        "undergradSize": 44503
+      },
+      "summary": {
+        "courseCount": 350,
+        "totalCandidates": 0,
+        "summerCourses": 151,
+        "ectsNormalizedAvg": 3.92,
+        "topBandPct": 54.2,
+        "passRate": 97.5,
+        "failPct": 2.5,
+        "normDistPct": [
+          56.7,
+          23.4,
+          9.1,
+          6.6,
+          2.3,
+          2.0
+        ],
+        "bySubject": {
+          "econ": {
+            "courses": 14,
+            "ectsAvg": 3.72,
+            "topBandPct": 45.5,
+            "failPct": 2.4
+          },
+          "eng": {
+            "courses": 38,
+            "ectsAvg": 4.2,
+            "topBandPct": 62.6,
+            "failPct": 1.6
+          },
+          "law": {
+            "courses": 4,
+            "ectsAvg": 4.48,
+            "topBandPct": 77.0,
+            "failPct": 1.4
+          },
+          "math": {
+            "courses": 46,
+            "ectsAvg": 3.24,
+            "topBandPct": 35.3,
+            "failPct": 4.9
+          },
+          "mgmt": {
+            "courses": 86,
+            "ectsAvg": 4.1,
+            "topBandPct": 53.1,
+            "failPct": 0.9
+          },
+          "psych": {
+            "courses": 17,
+            "ectsAvg": 4.38,
+            "topBandPct": 71.5,
+            "failPct": 1.4
+          },
+          "soc": {
+            "courses": 73,
+            "ectsAvg": 4.38,
+            "topBandPct": 70.9,
+            "failPct": 1.7
+          },
+          "tech": {
+            "courses": 72,
+            "ectsAvg": 4.11,
+            "topBandPct": 62.3,
+            "failPct": 2.2
+          }
+        },
+        "totalSections": 5888
+      }
+    },
+    {
+      "shardId": "us-utexas",
+      "file": "us-utexas.json",
+      "sizeKb": 146.4,
+      "country": "US",
+      "countryName": "United States",
+      "countryNameNb": "USA",
+      "institution": "University of Texas at Austin (UT Austin)",
+      "shortName": "UT Austin (USA)",
+      "city": "Austin, TX",
+      "scale": "US_4",
+      "granularity": "course",
+      "exchangePartnerOf": [
+        "BI Oslo",
+        "NHH",
+        "UiO"
+      ],
+      "summerProgram": "UT Austin Summer Session",
+      "source": {
+        "name": "UT Austin Office of Institutional Reporting (FOIA CSV)",
+        "url": "https://github.com/DereC4/ut-grade-distribution-viewer",
+        "license": "Texas Public Information Act Open Data",
+        "years": "2022 Fall"
+      },
+      "outcomes": {
+        "source": "U.S. Dept. of Education College Scorecard",
+        "graduationRatePct": 89.2,
+        "medianEarnings10YrUsd": 81694,
+        "admissionRatePct": 26.6,
+        "undergradSize": 42855
+      },
+      "summary": {
+        "courseCount": 268,
+        "totalCandidates": 49031,
+        "summerCourses": 0,
+        "ectsNormalizedAvg": 4.08,
+        "topBandPct": 57.7,
+        "passRate": 98.3,
+        "failPct": 1.7,
+        "normDistPct": [
+          57.7,
+          23.9,
+          9.0,
+          5.3,
+          2.3,
+          1.7
+        ],
+        "bySubject": {
+          "econ": {
+            "courses": 72,
+            "ectsAvg": 4.02,
+            "topBandPct": 53.5,
+            "failPct": 1.4
+          },
+          "law": {
+            "courses": 10,
+            "ectsAvg": 3.95,
+            "topBandPct": 47.1,
+            "failPct": 0.9
+          },
+          "math": {
+            "courses": 28,
+            "ectsAvg": 3.93,
+            "topBandPct": 56.6,
+            "failPct": 3.3
+          },
+          "mgmt": {
+            "courses": 36,
+            "ectsAvg": 4.15,
+            "topBandPct": 53.4,
+            "failPct": 0.7
+          },
+          "psych": {
+            "courses": 30,
+            "ectsAvg": 4.15,
+            "topBandPct": 64.8,
+            "failPct": 2.0
+          },
+          "soc": {
+            "courses": 87,
+            "ectsAvg": 4.18,
+            "topBandPct": 62.9,
+            "failPct": 1.9
+          },
+          "tech": {
+            "courses": 5,
+            "ectsAvg": 4.18,
+            "topBandPct": 64.5,
+            "failPct": 1.5
+          }
+        }
+      }
+    },
+    {
+      "shardId": "us-ucsb",
+      "file": "us-ucsb.json",
+      "sizeKb": 177.5,
+      "country": "US",
+      "countryName": "United States",
+      "countryNameNb": "USA",
+      "institution": "University of California, Santa Barbara (UCSB)",
+      "shortName": "UC Santa Barbara (USA)",
+      "city": "Santa Barbara, CA",
+      "scale": "US_4",
+      "granularity": "course",
+      "exchangePartnerOf": [
+        "UiO",
+        "NTNU",
+        "UiB"
+      ],
+      "summerProgram": "UC Santa Barbara Summer Sessions (UCEAP & Visiting International)",
+      "source": {
+        "name": "Daily Nexus / UCSB Public Records Act Dataset",
+        "url": "https://github.com/dailynexusdata/grades-data",
+        "license": "California Public Records Act Open Data",
+        "years": "2021–2025 (incl. Summer)"
+      },
+      "outcomes": null,
+      "summary": {
+        "courseCount": 300,
+        "totalCandidates": 641644,
+        "summerCourses": 193,
+        "ectsNormalizedAvg": 3.77,
+        "topBandPct": 48.6,
+        "passRate": 97.0,
+        "failPct": 3.0,
+        "normDistPct": [
+          48.6,
+          24.6,
+          11.6,
+          9.0,
+          3.3,
+          3.0
+        ],
+        "bySubject": {
+          "econ": {
+            "courses": 72,
+            "ectsAvg": 3.67,
+            "topBandPct": 41.7,
+            "failPct": 2.4
+          },
+          "eng": {
+            "courses": 60,
+            "ectsAvg": 3.56,
+            "topBandPct": 42.4,
+            "failPct": 3.8
+          },
+          "math": {
+            "courses": 44,
+            "ectsAvg": 3.87,
+            "topBandPct": 52.2,
+            "failPct": 3.2
+          },
+          "psych": {
+            "courses": 35,
+            "ectsAvg": 4.07,
+            "topBandPct": 57.9,
+            "failPct": 2.3
+          },
+          "soc": {
+            "courses": 64,
+            "ectsAvg": 3.84,
+            "topBandPct": 51.6,
+            "failPct": 2.7
+          },
+          "tech": {
+            "courses": 25,
+            "ectsAvg": 4.08,
+            "topBandPct": 61.6,
+            "failPct": 3.2
+          }
+        }
+      }
+    },
+    {
+      "shardId": "us-umd",
+      "file": "us-umd.json",
+      "sizeKb": 38.8,
+      "country": "US",
+      "countryName": "United States",
+      "countryNameNb": "USA",
+      "institution": "University of Maryland, College Park (UMD)",
+      "shortName": "UMD (USA)",
+      "city": "College Park, MD",
+      "scale": "US_4",
+      "granularity": "course",
+      "exchangePartnerOf": [
+        "UiO",
+        "NTNU"
+      ],
+      "summerProgram": "UMD Summer Session",
+      "source": {
+        "name": "PlanetTerp Public API (UMD Registrar FOIA Data)",
+        "url": "https://planetterp.com/api/",
+        "license": "Public API / Maryland PIA Data",
+        "years": "2021–2025"
+      },
+      "outcomes": null,
+      "summary": {
+        "courseCount": 68,
+        "totalCandidates": 107257,
+        "summerCourses": 0,
+        "ectsNormalizedAvg": 3.6,
+        "topBandPct": 43.6,
+        "passRate": 96.3,
+        "failPct": 3.7,
+        "normDistPct": [
+          43.7,
+          25.2,
+          12.6,
+          10.7,
+          4.1,
+          3.7
+        ],
+        "bySubject": {
+          "econ": {
+            "courses": 6,
+            "ectsAvg": 3.2,
+            "topBandPct": 33.4,
+            "failPct": 4.5
+          },
+          "math": {
+            "courses": 23,
+            "ectsAvg": 3.28,
+            "topBandPct": 37.4,
+            "failPct": 6.8
+          },
+          "mgmt": {
+            "courses": 10,
+            "ectsAvg": 3.99,
+            "topBandPct": 46.7,
+            "failPct": 0.5
+          },
+          "psych": {
+            "courses": 7,
+            "ectsAvg": 4.57,
+            "topBandPct": 77.7,
+            "failPct": 0.3
+          },
+          "tech": {
+            "courses": 22,
+            "ectsAvg": 3.71,
+            "topBandPct": 46.3,
+            "failPct": 2.6
+          }
+        }
+      }
+    },
+    {
+      "shardId": "uk-programs",
+      "file": "uk-programs.json",
+      "sizeKb": 5.3,
+      "country": "UK",
+      "countryName": "United Kingdom",
+      "countryNameNb": "Storbritannia",
+      "institution": "United Kingdom (HESA 2024/25 & BI Partner Schools)",
+      "shortName": "UK (HESA)",
+      "city": "London / National",
+      "scale": "UK_HON",
+      "granularity": "benchmark",
+      "exchangePartnerOf": [
+        "BI Oslo",
+        "NHH",
+        "UiO",
+        "NTNU",
+        "UiB"
+      ],
+      "summerProgram": "LSE Summer School, UCL Summer School & Bath/Exeter International Summer",
+      "source": {
+        "name": "HESA (Jisc) 2024/25 Degree Classifications & 2023/24 Graduate Outcomes",
+        "url": "https://www.hesa.ac.uk/",
+        "license": "CC BY 4.0",
+        "years": "2024/25 (N = 445,720 classified degrees)"
+      },
+      "outcomes": {
+        "source": "HESA Graduate Outcomes (Published June 2026)",
+        "firstClassPct": 29.7,
+        "upperSecond21Pct": 48.8,
+        "combinedGoodHonoursPct": 78.5,
+        "medianSalaryGbp": 30000,
+        "workOrStudyPct": 87.0
+      },
+      "summary": {
+        "courseCount": 7,
+        "totalCandidates": 445720,
+        "summerCourses": 5,
+        "ectsNormalizedAvg": 4.04,
+        "topBandPct": 29.7,
+        "passRate": 97.1,
+        "failPct": 2.9,
+        "normDistPct": [
+          29.7,
+          48.8,
+          12.0,
+          6.6,
+          2.9,
+          0.0
+        ],
+        "bySubject": {
+          "econ": {
+            "courses": 4,
+            "ectsAvg": 4.04,
+            "topBandPct": 29.7,
+            "failPct": 2.9
+          },
+          "mgmt": {
+            "courses": 2,
+            "ectsAvg": 4.04,
+            "topBandPct": 29.7,
+            "failPct": 2.9
+          }
+        }
+      }
+    },
+    {
+      "shardId": "dk-programs",
+      "file": "dk-programs.json",
+      "sizeKb": 4.2,
+      "country": "DK",
+      "countryName": "Denmark",
+      "countryNameNb": "Danmark",
+      "institution": "Denmark (UFM 7-trinsskalaen & CBS / Aarhus / DTU)",
+      "shortName": "Denmark (7-trinns)",
+      "city": "Copenhagen / Aarhus",
+      "scale": "DK_7",
+      "granularity": "benchmark",
+      "exchangePartnerOf": [
+        "BI Oslo",
+        "NHH",
+        "UiO",
+        "NTNU"
+      ],
+      "summerProgram": "CBS ISUP (6-week Copenhagen Business Summer) & Aarhus Summer University",
+      "source": {
+        "name": "UFM (Danish Ministry of Higher Education) Official 7-Point Scale & ECTS Mapping",
+        "url": "https://ufm.dk/en/education/the-danish-education-system/grading-system",
+        "license": "Public Official Standard",
+        "years": "Official 1-to-1 Nordic ECTS Scale"
+      },
+      "outcomes": {
+        "source": "UFM Official ECTS Calibration",
+        "notes": "Direct legal 1-to-1 Nordic transfer: 12=A, 10=B, 7=C, 4=D, 02=E — zero grade-conversion loss."
+      },
+      "summary": {
+        "courseCount": 5,
+        "totalCandidates": 0,
+        "summerCourses": 5,
+        "ectsNormalizedAvg": 3.0,
+        "topBandPct": 10.0,
+        "passRate": 90.0,
+        "failPct": 10.0,
+        "normDistPct": [
+          10.0,
+          25.0,
+          30.0,
+          25.0,
+          10.0,
+          0.0
+        ],
+        "bySubject": {
+          "econ": {
+            "courses": 3,
+            "ectsAvg": 3.0,
+            "topBandPct": 10.0,
+            "failPct": 10.0
+          },
+          "mgmt": {
+            "courses": 1,
+            "ectsAvg": 3.0,
+            "topBandPct": 10.0,
+            "failPct": 10.0
+          },
+          "tech": {
+            "courses": 1,
+            "ectsAvg": 3.0,
+            "topBandPct": 10.0,
+            "failPct": 10.0
+          }
+        }
+      }
+    }
+  ]
+}

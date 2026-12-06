@@ -1325,6 +1325,8 @@ def generate_growth_seo_pages(
       <nav aria-label="Footer links">
         <a href="./">App</a>
         <a href="./emnebase.html" data-i18n-en="Course Grades" data-i18n-nb="Emnebase">Course Grades</a>
+        <a href="./grades/index.html" data-i18n-en="Global Grades" data-i18n-nb="Globale karakterer">Global Grades</a>
+        <a href="./exchange-gpa-converter.html" data-i18n-en="Exchange GPA" data-i18n-nb="Utveksling GPA">Exchange GPA</a>
         <a href="./bi-oslo.html">BI Oslo</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
@@ -1517,6 +1519,8 @@ def generate_growth_seo_pages(
       <div class="seo-cta-row" style="margin-top:10px">
         <a class="primary-btn" href="./" data-i18n="openApp" data-i18n-nb="Åpne Study-OS →" data-i18n-en="Open Study-OS →">Åpne Study-OS →</a>
         <a class="ghost-btn" href="./emnebase.html" data-i18n-nb="Emnebase (snitt &amp; stryk %)" data-i18n-en="Course Grades &amp; Fail %">Emnebase (snitt &amp; stryk %)</a>
+        <a class="ghost-btn" href="./exchange-gpa-converter.html" data-i18n-nb="Utvekslings-GPA kalkulator (US/UK/DK)" data-i18n-en="Exchange GPA Converter (US/UK/DK)">Utvekslings-GPA kalkulator (US/UK/DK)</a>
+        <a class="ghost-btn" href="./grades/index.html" data-i18n-nb="Globale karakterer (5 land)" data-i18n-en="Global Grades (5 Countries)">Globale karakterer (5 land)</a>
         <a class="ghost-btn" href="./tidligere-eksamener.html" data-i18n-nb="Tidligere eksamener" data-i18n-en="Past Exams">Tidligere eksamener</a>
         <a class="ghost-btn" href="./universities.html" data-i18n="pickUni" data-i18n-nb="Velg universitet" data-i18n-en="Choose university">Velg universitet</a>
         <a class="ghost-btn" href="./wiseflow-practice.html" data-i18n="wfBtn" data-i18n-nb="WISEflow Eksamen" data-i18n-en="WISEflow Exam Mode">WISEflow Eksamen</a>
@@ -1534,6 +1538,8 @@ def generate_growth_seo_pages(
       <nav aria-label="Bunnlenker">
         <a href="./">App</a>
         <a href="./emnebase.html" data-i18n-nb="Emnebase" data-i18n-en="Course Grades">Emnebase</a>
+        <a href="./exchange-gpa-converter.html" data-i18n-nb="Utveksling GPA" data-i18n-en="Exchange GPA">Utveksling GPA</a>
+        <a href="./grades/index.html" data-i18n-nb="Globale karakterer" data-i18n-en="Global Grades">Globale karakterer</a>
         <a href="./universities.html" data-i18n-nb="Universiteter" data-i18n-en="Universities">Universiteter</a>
         <a href="./bi-oslo.html">BI Oslo</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
@@ -1971,6 +1977,8 @@ def generate_growth_seo_pages(
       <nav aria-label="Footer links">
         <a href="./">App</a>
         <a href="./emnebase.html" data-i18n-en="Course Grades" data-i18n-nb="Emnebase">Course Grades</a>
+        <a href="./grades/index.html" data-i18n-en="Global Grades" data-i18n-nb="Globale karakterer">Global Grades</a>
+        <a href="./exchange-gpa-converter.html" data-i18n-en="Exchange GPA" data-i18n-nb="Utveksling GPA">Exchange GPA</a>
         <a href="./universities.html" data-i18n-en="Universities" data-i18n-nb="Universiteter">Universities</a>
         <a href="./gpa-calculator.html" data-i18n-en="GPA Calculator" data-i18n-nb="Karaktersnitt">GPA Calculator</a>
         <a href="./bi-oslo.html">BI Oslo</a>
