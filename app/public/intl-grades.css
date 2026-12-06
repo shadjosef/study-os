@@ -75,8 +75,13 @@ html[data-theme="dark"] .intl-mode-btn[aria-pressed="true"] {
 }
 
 .intl-mode-btn.is-active .intl-pill-badge {
-  background: rgba(255, 255, 255, 0.22);
-  color: inherit;
+  background: rgba(0, 0, 0, 0.26);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .intl-mode-btn.is-active .intl-pill-badge {
+  background: rgba(0, 0, 0, 0.22);
+  color: #071915;
 }
 
 /* International Explorer Controls */
@@ -563,6 +568,23 @@ html[data-theme="dark"] .intl-arb-pill.is-strict {
   gap: 8px;
   align-items: center;
   margin-bottom: 8px;
+}
+
+/* Prevent Cumulative Layout Shift (CLS) while deferred JS hydrates converter panels */
+#conv-presets {
+  min-height: 36px;
+}
+#conv-results {
+  min-height: 128px;
+}
+#conv-sim-rows {
+  min-height: 204px;
+}
+#conv-sim-summary {
+  min-height: 88px;
+}
+#conv-scale-table {
+  min-height: 310px;
 }
 
 /* Global Grades Hub Cards */

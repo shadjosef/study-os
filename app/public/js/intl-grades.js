@@ -384,7 +384,7 @@
             ${isBench ? `<span class="intl-benchmark-pill">${esc(t('Program-/skalareferanse', 'Programme Benchmark'))}</span>` : ''}
             ${partnerPills}
           </div>
-          <h3 class="intl-card-title">${esc(c.title)}</h3>
+          <h2 class="intl-card-title">${esc(c.title)}</h2>
           <p class="intl-card-meta">
             <span>${esc(subjName)}</span>
             <span>·</span>
