@@ -25469,6 +25469,9 @@ html[data-theme="dark"] .access-lock-overlay {
   #global-header .topbar-inner {
     gap: 6px;
   }
+  #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])) .brand > span {
+    display: none;
+  }
   #global-header .topbar-stats {
     gap: 5px;
   }
