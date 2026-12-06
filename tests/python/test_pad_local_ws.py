@@ -129,8 +129,8 @@ class TestPadLocalWs(unittest.TestCase):
                 self.assertTrue(hello_host["wired"])
                 self.assertEqual(hello_host["peers"]["host"], 1)
 
-            # 3. Connect trusted local Pad (USB-C `adb reverse` arrives from 127.0.0.1)
-            pad_sock, pad_resp = _ws_connect(port, "/pad/local-ws?role=pad", origin=f"http://127.0.0.1:{port}")
+            # 3. Connect trusted Pad from Study-OS Pad Workstation TWA origin (`https://studyos.no` over USB-C `adb reverse`)
+            pad_sock, pad_resp = _ws_connect(port, "/pad/local-ws?role=pad", origin="https://studyos.no")
             self.assertIn(b"101 Switching Protocols", pad_resp)
             _, pad_leftover = pad_resp.split(b"\r\n\r\n", 1)
             if not pad_leftover:

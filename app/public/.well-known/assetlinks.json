@@ -1,0 +1,22 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "no.studyos.app",
+      "sha256_cert_fingerprints": [
+        "11:F2:C7:F6:0D:1C:CE:68:77:90:EB:FC:3D:45:14:A6:02:68:A8:30:FA:88:7F:8F:3B:53:96:CE:CE:B0:BD:28"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "no.studyos.pad",
+      "sha256_cert_fingerprints": [
+        "11:F2:C7:F6:0D:1C:CE:68:77:90:EB:FC:3D:45:14:A6:02:68:A8:30:FA:88:7F:8F:3B:53:96:CE:CE:B0:BD:28"
+      ]
+    }
+  }
+]

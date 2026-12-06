@@ -1,0 +1,67 @@
+name: Build Android Tablet Workstation APKs (TWA)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android-twa/**'
+      - '.github/workflows/build-android-twa.yml'
+
+jobs:
+  build-apks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Prepare Study-OS launcher icons
+        run: |
+          mkdir -p android-twa/app/src/main/res/mipmap-xxxhdpi android-twa/app/src/main/res/mipmap-xxhdpi
+          cp app/public/pwa/icon-512-v2.png android-twa/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          cp app/public/pwa/icon-192-v2.png android-twa/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+
+      - name: Decode signing keystore
+        if: ${{ secrets.STUDYOS_ANDROID_KEYSTORE_B64 != '' }}
+        env:
+          KS_B64: ${{ secrets.STUDYOS_ANDROID_KEYSTORE_B64 }}
+        run: |
+          printf '%s' "$KS_B64" | base64 -d > /tmp/studyos-twa.p12
+          echo "STUDYOS_KEYSTORE_PATH=/tmp/studyos-twa.p12" >> "$GITHUB_ENV"
+
+      - name: Build Study-OS and Study-OS Pad release APKs
+        working-directory: android-twa
+        env:
+          STUDYOS_KEYSTORE_PASS: ${{ secrets.STUDYOS_ANDROID_KEYSTORE_PASS }}
+        run: |
+          gradle assembleStudyosRelease assemblePadRelease --no-daemon
+
+      - name: Collect and verify APKs
+        run: |
+          mkdir -p dist-apks
+          cp android-twa/app/build/outputs/apk/studyos/release/app-studyos-release*.apk dist-apks/Study-OS.apk
+          cp android-twa/app/build/outputs/apk/pad/release/app-pad-release*.apk dist-apks/Study-OS-Pad.apk
+          ls -lh dist-apks/
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ] && [ -n "${STUDYOS_KEYSTORE_PATH:-}" ]; then
+            "$APKSIGNER" verify --print-certs dist-apks/Study-OS.apk
+            "$APKSIGNER" verify --print-certs dist-apks/Study-OS-Pad.apk
+          fi
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: studyos-android-apks
+          path: dist-apks/*.apk
+          retention-days: 30

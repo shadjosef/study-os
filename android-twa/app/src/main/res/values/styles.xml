@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.StudyOsTwa" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/studyos_bg</item>
+        <item name="android:statusBarColor">@color/studyos_bg</item>
+        <item name="android:navigationBarColor">@color/studyos_bg</item>
+    </style>
+    <color name="studyos_bg">#090D0C</color>
+</resources>

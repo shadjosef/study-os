@@ -2834,8 +2834,12 @@
         let url = '';
         if (wiredMode) {
           wsSupported = true;
-          const localProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-          url = `${localProto}//${location.host}/pad/local-ws?role=pad`;
+          const isLocal = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+          const portParam = Number(new URLSearchParams(location.search || '').get('port') || 8765);
+          const safePort = Number.isInteger(portParam) && portParam > 0 && portParam <= 65535 ? portParam : 8765;
+          const localHost = isLocal ? location.host : `127.0.0.1:${safePort}`;
+          const localProto = isLocal && location.protocol === 'https:' ? 'wss:' : 'ws:';
+          url = `${localProto}//${localHost}/pad/local-ws?role=pad`;
         } else {
           const authToken = readProfileToken();
           let ticketRes = null;

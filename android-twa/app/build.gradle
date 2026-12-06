@@ -1,0 +1,72 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'no.studyos.twa'
+    compileSdk 35
+
+    defaultConfig {
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "1.5.0"
+    }
+
+    flavorDimensions += "variant"
+    productFlavors {
+        studyos {
+            dimension "variant"
+            applicationId "no.studyos.app"
+            resValue "string", "app_name", "Study-OS"
+            resValue "string", "launch_url", "https://studyos.no/"
+            manifestPlaceholders = [
+                pathPrefix: "/",
+                taskAffinityName: "no.studyos.app.task"
+            ]
+        }
+        pad {
+            dimension "variant"
+            applicationId "no.studyos.pad"
+            resValue "string", "app_name", "Study-OS Pad"
+            resValue "string", "launch_url", "https://studyos.no/snap.html"
+            manifestPlaceholders = [
+                pathPrefix: "/snap.html",
+                taskAffinityName: "no.studyos.pad.task"
+            ]
+        }
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("STUDYOS_KEYSTORE_PATH")
+            def ksPass = System.getenv("STUDYOS_KEYSTORE_PASS")
+            if (ksPath && ksPass) {
+                storeFile file(ksPath)
+                storePassword ksPass
+                keyAlias "studyos"
+                keyPassword ksPass
+                storeType "PKCS12"
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv("STUDYOS_KEYSTORE_PATH") && System.getenv("STUDYOS_KEYSTORE_PASS")) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.browser:browser:1.8.0'
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

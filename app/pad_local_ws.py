@@ -470,13 +470,28 @@ def connect_usb_wired_pad(port: int = 8765, launch: bool = True, hub: LocalPadHu
 
     wired_url = f"http://127.0.0.1:{port}/snap.html?wired=1"
     launched = False
+    launched_app = "browser"
     if launch:
-        l_rc, _, _ = _run_adb(
-            adb,
-            ["-s", serial, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", wired_url],
-            timeout=4.0,
-        )
-        launched = l_rc == 0
+        # Prefer the installed native Study-OS Pad Workstation TWA (`no.studyos.pad`) when present
+        pkg_rc, pkg_out, _ = _run_adb(adb, ["-s", serial, "shell", "pm", "path", "no.studyos.pad"], timeout=2.5)
+        if pkg_rc == 0 and "package:" in pkg_out:
+            twa_url = f"https://studyos.no/snap.html?wired=1{'' if port == 8765 else f'&port={port}'}"
+            l_rc, _, _ = _run_adb(
+                adb,
+                ["-s", serial, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", twa_url, "-p", "no.studyos.pad"],
+                timeout=4.0,
+            )
+            if l_rc == 0:
+                launched = True
+                launched_app = "no.studyos.pad"
+                wired_url = twa_url
+        if not launched:
+            l_rc, _, _ = _run_adb(
+                adb,
+                ["-s", serial, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", wired_url],
+                timeout=4.0,
+            )
+            launched = l_rc == 0
 
     return {
         "ok": True,
@@ -484,6 +499,7 @@ def connect_usb_wired_pad(port: int = 8765, launch: bool = True, hub: LocalPadHu
         "transport": target["transport"],
         "reversed": True,
         "launched": launched,
+        "launchedApp": launched_app,
         "wiredUrl": wired_url,
         "localPeers": hub.get_peers() if hub else {"host": 0, "pad": 0},
     }

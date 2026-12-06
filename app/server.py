@@ -1002,7 +1002,8 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
                 self.send_json({"error": "Wired local Live Pad WebSocket requires loopback / USB-C tunnel."}, status=403)
                 return
             origin = (self.headers.get("Origin") or "").strip()
-            if origin and origin not in self._trusted_local_origins():
+            allowed_ws_origins = self._trusted_local_origins() | self._trusted_tutor_web_origins()
+            if origin and origin not in allowed_ws_origins:
                 self.send_json({"error": "Untrusted Origin for local Live Pad WebSocket."}, status=403)
                 return
             role = (qs.get("role") or ["pad"])[0]
