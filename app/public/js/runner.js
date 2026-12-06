@@ -6573,6 +6573,40 @@ window.StudyRunner = (() => {
           attachImageBlobs(imgFiles);
         }
       });
+      draftEl.addEventListener('keydown', (ev) => {
+        if (!(ev.metaKey || ev.ctrlKey) || ev.altKey || ev.shiftKey) return;
+        const k = String(ev.key || '').toLowerCase();
+        if (k !== 'b' && k !== 'i') return;
+        ev.preventDefault();
+        const marker = k === 'b' ? '**' : '*';
+        const mLen = marker.length;
+        const val = String(draftEl.value || '');
+        const start = draftEl.selectionStart ?? val.length;
+        const end = draftEl.selectionEnd ?? start;
+        const selected = val.slice(start, end);
+        const before = val.slice(Math.max(0, start - mLen), start);
+        const after = val.slice(end, end + mLen);
+        let nextVal;
+        let nextStart;
+        let nextEnd;
+        if (before === marker && after === marker && (mLen === 2 || (val.slice(Math.max(0, start - 2), start) !== '**'))) {
+          nextVal = val.slice(0, start - mLen) + selected + val.slice(end + mLen);
+          nextStart = start - mLen;
+          nextEnd = end - mLen;
+        } else if (selected.length >= mLen * 2 && selected.startsWith(marker) && selected.endsWith(marker)) {
+          const inner = selected.slice(mLen, selected.length - mLen);
+          nextVal = val.slice(0, start) + inner + val.slice(end);
+          nextStart = start;
+          nextEnd = start + inner.length;
+        } else {
+          nextVal = val.slice(0, start) + marker + selected + marker + val.slice(end);
+          nextStart = start + mLen;
+          nextEnd = end + mLen;
+        }
+        draftEl.value = nextVal;
+        try { draftEl.setSelectionRange(nextStart, nextEnd); } catch {}
+        draftEl.dispatchEvent(new Event('input', { bubbles: true }));
+      });
     }
 
     // Lovdata statute lookup pills & Juridisk Metode 1-click heading templates

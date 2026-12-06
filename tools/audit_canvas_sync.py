@@ -140,45 +140,57 @@ def audit_course(
     unimported_exam_files: list[dict[str, Any]] = []
     needs_translation: list[dict[str, Any]] = []
     new_pages_or_announcements: list[dict[str, Any]] = []
+    archive_errors: list[str] = []
     archive_folder = archive_dir / COURSE_ARCHIVE_MAP.get(course_id, "")
-    archive_present = archive_folder.is_dir()
+    try:
+        archive_present = archive_folder.is_dir()
+    except PermissionError as exc:
+        archive_present = False
+        archive_errors.append(f"archive_dir: {exc}")
 
     if archive_present:
         files_dir = archive_folder / "Files"
-        if files_dir.is_dir():
-            for fp in sorted(files_dir.iterdir()):
-                if not fp.is_file() or fp.name.startswith("."):
-                    continue
-                if fp.suffix.lower() not in (".pdf", ".md", ".docx", ".pptx"):
-                    continue
-                m = FILE_ID_PREFIX_RE.match(fp.name)
-                file_id = m.group(1) if m else ""
-                clean_name = m.group(2) if m else fp.name
-                is_exam_related = bool(EXAM_FILE_RE.search(clean_name))
-                if not is_exam_related:
-                    continue
-                if (file_id and file_id in known_ids) or clean_name.lower() in known_names or fp.name.lower() in known_names:
-                    continue
-                # Skip textbook / syllabus files
-                if re.search(r"\b(syllabus|pensum|curriculum|reading\s+list)\b", clean_name, re.I):
-                    continue
-                mtime_iso = dt.datetime.fromtimestamp(fp.stat().st_mtime, tz=dt.timezone.utc).isoformat()
-                entry = {
-                    "fileId": file_id,
-                    "filename": clean_name,
-                    "path": str(fp),
-                    "mtime": mtime_iso,
-                    "likelyNorwegian": bool(NORWEGIAN_HINT_RE.search(clean_name)),
-                }
-                unimported_exam_files.append(entry)
-                if entry["likelyNorwegian"]:
-                    needs_translation.append(entry)
+        try:
+            file_entries = sorted(files_dir.iterdir()) if files_dir.is_dir() else []
+        except PermissionError as exc:
+            file_entries = []
+            archive_errors.append(f"Files: {exc}")
+        for fp in file_entries:
+            if not fp.is_file() or fp.name.startswith("."):
+                continue
+            if fp.suffix.lower() not in (".pdf", ".md", ".docx", ".pptx"):
+                continue
+            m = FILE_ID_PREFIX_RE.match(fp.name)
+            file_id = m.group(1) if m else ""
+            clean_name = m.group(2) if m else fp.name
+            is_exam_related = bool(EXAM_FILE_RE.search(clean_name))
+            if not is_exam_related:
+                continue
+            if (file_id and file_id in known_ids) or clean_name.lower() in known_names or fp.name.lower() in known_names:
+                continue
+            # Skip textbook / syllabus files
+            if re.search(r"\b(syllabus|pensum|curriculum|reading\s+list)\b", clean_name, re.I):
+                continue
+            mtime_iso = dt.datetime.fromtimestamp(fp.stat().st_mtime, tz=dt.timezone.utc).isoformat()
+            entry = {
+                "fileId": file_id,
+                "filename": clean_name,
+                "path": str(fp),
+                "mtime": mtime_iso,
+                "likelyNorwegian": bool(NORWEGIAN_HINT_RE.search(clean_name)),
+            }
+            unimported_exam_files.append(entry)
+            if entry["likelyNorwegian"]:
+                needs_translation.append(entry)
 
         for sub in ("Pages", "Announcements"):
             sub_dir = archive_folder / sub
-            if not sub_dir.is_dir():
+            try:
+                sub_entries = sorted(sub_dir.iterdir()) if sub_dir.is_dir() else []
+            except PermissionError as exc:
+                archive_errors.append(f"{sub}: {exc}")
                 continue
-            for fp in sorted(sub_dir.iterdir()):
+            for fp in sub_entries:
                 if not fp.is_file() or fp.name.startswith("."):
                     continue
                 if EXAM_FILE_RE.search(fp.name):
@@ -203,6 +215,7 @@ def audit_course(
         "unimportedExamFiles": unimported_exam_files,
         "needsTranslation": needs_translation,
         "examPagesAndAnnouncements": new_pages_or_announcements,
+        "archiveErrors": archive_errors,
         "qualityGaps": {
             "missingHints": len(missing_hints),
             "missingObsidianHeading": len(missing_obs),
