@@ -865,3 +865,106 @@ test('community/ai.mjs mode: ocr uses ultra-concise transcription prompt, minima
     globalThis.fetch = origFetch;
   }
 });
+
+// ---------------------------------------------------------------------------
+// 6. Pad v3 Reliability: SQLite-persisted WS tickets, HTTP->WS bridge, single account room & /pad/account-status
+// ---------------------------------------------------------------------------
+test('Pad v3: SQLite tickets survive DO hibernation, HTTP /pad/action & /pad/push bridge to WS host, single room reuse & read-only /pad/account-status', async () => {
+  const db = createSqliteD1();
+  const padRooms = createPadRoomsNamespace();
+  const env = { WEB_ORIGIN, DB: db, PAD_ROOMS: padRooms };
+
+  const aliceId = '44444444-4444-4444-8444-444444444444';
+  const alicePcToken = 'soc1_' + 'a'.repeat(64);
+  const alicePadToken = 'soc1_' + 'b'.repeat(64);
+  db.sqlite.prepare('INSERT INTO profiles(id, token_hash, nickname) VALUES (?, ?, ?)').run(
+    aliceId, await sha256Hex(alicePcToken), 'Shadlite'
+  );
+  db.sqlite.prepare('INSERT INTO profile_sessions(token_hash, profile_id, label, created_at, last_used_at) VALUES (?, ?, ?, ?, ?)').run(
+    await sha256Hex(alicePadToken), aliceId, 'XiaomiPad8', Date.now(), Date.now()
+  );
+
+  try {
+    // 1. PC creates initial account room
+    const s1 = await (await worker.fetch(makePost('/pad/session', {
+      activeTitle: 'Autumn 2025 Q9',
+      activeCourse: 'EXC 3420',
+      activeState: { questionId: 'econ:q9', title: 'Autumn 2025 Q9', course: 'EXC 3420', isBlindExam: true, index: 8, total: 12 },
+    }, alicePcToken), env)).json();
+    assert.equal(s1.accountPaired, true);
+
+    // 2. Tablet auto-pairs and gets pushKey
+    const paired = await (await worker.fetch(makePost('/pad/auto-pair', {}, alicePadToken), env)).json();
+    assert.equal(paired.code, s1.code);
+
+    // 3. PC reloads / switches origin with preservePushKey: true -> reuses SAME code & keeps tablet pushKey valid!
+    const s2 = await (await worker.fetch(makePost('/pad/session', {
+      preservePushKey: true,
+      activeTitle: 'Autumn 2025 Q10',
+      activeCourse: 'EXC 3420',
+    }, alicePcToken), env)).json();
+    assert.equal(s2.code, s1.code, 'Signed-in account must reuse single stable room code');
+    assert.equal(s2.reused, true);
+    assert.equal(s2.pushKeyPreserved, true);
+    assert.equal(s2.pushKey, '');
+
+    // Verify tablet's existing pushKey STILL works after PC re-attached!
+    const stillValidInfo = await worker.fetch(makePost('/pad/info', { code: paired.code, pushKey: paired.pushKey }), env);
+    assert.equal(stillValidInfo.status, 200);
+
+    // 4. Ticket survives simulated DO hibernation (memory Map cleared, SQLite pad_room_kv retained!)
+    const hostTk = await (await worker.fetch(makePost('/pad/ws-ticket', { code: s2.code, hostToken: s2.hostToken }), env)).json();
+    assert.equal(hostTk.wsSupported, true);
+    const harness = padRooms.rooms.get(s2.code);
+    harness.room.tickets.clear(); // Simulate Cloudflare DO hibernation/eviction!
+    const hostUpgrade = await worker.fetch(new Request(`${WORKER_URL}/pad/ws?code=${s2.code}&ticket=${hostTk.ticket}`, {
+      method: 'GET',
+      headers: { Origin: WEB_ORIGIN, Upgrade: 'websocket' },
+    }), env);
+    assert.equal(hostUpgrade.status, 101, 'Ticket persisted in SQLite must survive memory eviction');
+    const hostServerWs = hostUpgrade.webSocket._peer;
+    hostServerWs.sent.length = 0;
+
+    // 5. Read-only POST /pad/account-status reports hostOnline: true WITHOUT rotating tablet push_hash!
+    const acctStatus = await (await worker.fetch(makePost('/pad/account-status', {}, alicePadToken), env)).json();
+    assert.equal(acctStatus.ok, true);
+    assert.equal(acctStatus.hasActivePc, true);
+    assert.equal(acctStatus.hostOnline, true);
+    assert.equal(acctStatus.code, s2.code);
+    assert.equal(acctStatus.activeCourse, 'EXC 3420');
+    assert.equal(acctStatus.activeTitle, 'Autumn 2025 Q10');
+    // Tablet pushKey must STILL work after account-status check!
+    const afterStatusInfo = await worker.fetch(makePost('/pad/info', { code: paired.code, pushKey: paired.pushKey }), env);
+    assert.equal(afterStatusInfo.status, 200);
+
+    // 6. HTTP fallback POST /pad/action bridges immediately to WS-connected PC host (eliminating split-brain!)
+    const actRes = await worker.fetch(makePost('/pad/action', {
+      code: paired.code,
+      pushKey: paired.pushKey,
+      type: 'check_answer',
+      questionId: 'econ:q9',
+    }), env);
+    assert.equal(actRes.status, 200);
+    const wsActionFrames = hostServerWs.parsedMessages().filter((m) => m.type === 'action');
+    assert.equal(wsActionFrames.length, 1, 'HTTP /pad/action must bridge immediately into PadRoomDO WS host');
+    assert.equal(wsActionFrames[0].action.type, 'check_answer');
+    assert.equal(wsActionFrames[0].action.questionId, 'econ:q9');
+
+    // 7. HTTP fallback POST /pad/push bridges immediately to WS-connected PC host!
+    const goodJpg = 'data:image/jpeg;base64,' + 'B'.repeat(64);
+    const pushRes = await worker.fetch(makePost('/pad/push', {
+      code: paired.code,
+      pushKey: paired.pushKey,
+      image: goodJpg,
+      name: 'pad-fallback.jpg',
+      autoOcr: true,
+    }), env);
+    assert.equal(pushRes.status, 200);
+    const wsSnapFrames = hostServerWs.parsedMessages().filter((m) => m.type === 'snap');
+    assert.equal(wsSnapFrames.length, 1, 'HTTP /pad/push must bridge immediately into PadRoomDO WS host');
+    assert.equal(wsSnapFrames[0].dataUrl, goodJpg);
+    assert.equal(wsSnapFrames[0].autoOcr, true);
+  } finally {
+    padRooms.restoreAll();
+  }
+});

@@ -136,6 +136,7 @@ export function cleanActiveState(raw) {
     };
 
     if (raw.revealed !== undefined) state.revealed = Boolean(raw.revealed);
+    if (raw.isBlindExam !== undefined) state.isBlindExam = Boolean(raw.isBlindExam);
     if (raw.correctChoice !== undefined) state.correctChoice = cleanChoice(raw.correctChoice);
     if (raw.correctIndex !== undefined) state.correctIndex = cleanIndexOrNull(raw.correctIndex);
     if (raw.selectedIndex !== undefined) state.selectedIndex = cleanIndexOrNull(raw.selectedIndex);
@@ -199,7 +200,7 @@ export async function handlePadRelay({ path, request, db, env = null, profile = 
 
   await ensurePadColumns(db);
 
-  // 1. Host (laptop Study-OS) creates a fresh 30-day sliding pairing session
+  // 1. Host (laptop Study-OS) creates or reuses its single 30-day sliding pairing room per signed-in account
   if (path === '/pad/session') {
     const cleanedState = cleanActiveState(data.activeState);
     const activeTitle = cleanText(data.activeTitle || cleanedState?.state?.title, 140);
@@ -207,12 +208,57 @@ export async function handlePadRelay({ path, request, db, env = null, profile = 
     const activeStateJson = cleanedState ? cleanedState.json : '';
     const profileId = typeof profile?.id === 'string' ? profile.id.trim() : '';
     const hostToken = randomHex(32);
-    const pushKey = randomHex(16);
-    const [hostHash, pushHash] = await Promise.all([digest(hostToken), digest(pushKey)]);
+    const hostHash = await digest(hostToken);
     const expiresAt = now + PAD_TTL_MS;
 
     // Prune expired sessions opportunistically so table stays tiny
     await db.prepare('DELETE FROM pad_sessions WHERE expires_at <= ?').bind(now).run();
+
+    // Signed-in accounts reuse a single stable room code across reloads / :8765 <-> studyos.no switches
+    if (profileId && !data.forceNew) {
+      const existing = await db.prepare(`
+        SELECT code, push_hash FROM pad_sessions
+        WHERE profile_id = ? AND expires_at > ?
+        ORDER BY updated_at DESC, created_at DESC
+        LIMIT 1
+      `).bind(profileId, now).first();
+      if (existing?.code) {
+        const keepPushKey = Boolean(data.preservePushKey && existing.push_hash);
+        const pushKey = keepPushKey ? '' : randomHex(16);
+        const nextPushHash = keepPushKey ? String(existing.push_hash) : await digest(pushKey);
+        await db.prepare(`
+          UPDATE pad_sessions
+          SET host_hash = ?, push_hash = ?, active_title = ?, active_course = ?,
+              active_state_json = ?, expires_at = ?, updated_at = ?
+          WHERE code = ?
+        `).bind(hostHash, nextPushHash, activeTitle, activeCourse, activeStateJson, expiresAt, now, existing.code).run();
+
+        if (env?.PAD_ROOMS && cleanedState) {
+          try {
+            const stub = env.PAD_ROOMS.get(env.PAD_ROOMS.idFromName(String(existing.code)));
+            await stub.fetch('https://pad-room.internal/context', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ activeState: cleanedState.state }),
+            });
+          } catch {}
+        }
+
+        return reply({
+          ok: true,
+          code: String(existing.code),
+          hostToken,
+          pushKey,
+          reused: true,
+          pushKeyPreserved: keepPushKey,
+          expiresAt,
+          accountPaired: true,
+        }, 201);
+      }
+    }
+
+    const pushKey = randomHex(16);
+    const pushHash = await digest(pushKey);
 
     let code = '';
     for (let attempt = 0; attempt < 6; attempt++) {
@@ -238,6 +284,58 @@ export async function handlePadRelay({ path, request, db, env = null, profile = 
       expiresAt,
       accountPaired: Boolean(profileId),
     }, 201);
+  }
+
+  // 1a. Read-only account session status for PC -> Tablet Continuity Handoff (NEVER rotates push_hash!)
+  if (path === '/pad/account-status') {
+    if (!profile?.id) {
+      return reply({ error: 'Sign in to check active Live Pad sessions.' }, 401);
+    }
+    const match = await db.prepare(`
+      SELECT code, active_title, active_course, updated_at, expires_at
+      FROM pad_sessions
+      WHERE profile_id = ? AND expires_at > ?
+      ORDER BY updated_at DESC, created_at DESC
+      LIMIT 1
+    `).bind(profile.id, now).first();
+    if (!match) {
+      return reply({
+        ok: true,
+        hasActivePc: false,
+        hostOnline: false,
+        padOnline: false,
+        code: '',
+        activeTitle: '',
+        activeCourse: '',
+        updatedAt: 0,
+        nickname: String(profile.nickname || ''),
+      });
+    }
+    let hostOnline = false;
+    let padOnline = false;
+    if (env?.PAD_ROOMS) {
+      try {
+        const stub = env.PAD_ROOMS.get(env.PAD_ROOMS.idFromName(String(match.code)));
+        const presRes = await stub.fetch('https://pad-room.internal/presence', { method: 'GET' });
+        if (presRes && presRes.ok) {
+          const peers = await presRes.json().catch(() => null);
+          hostOnline = Number(peers?.host || 0) > 0;
+          padOnline = Number(peers?.pad || 0) > 0;
+        }
+      } catch {}
+    }
+    return reply({
+      ok: true,
+      hasActivePc: true,
+      hostOnline,
+      padOnline,
+      code: String(match.code),
+      activeTitle: String(match.active_title || ''),
+      activeCourse: String(match.active_course || ''),
+      updatedAt: Number(match.updated_at || 0),
+      expiresAt: Number(match.expires_at || 0),
+      nickname: String(profile.nickname || ''),
+    });
   }
 
   // 1b. Zero-QR same-account tablet auto-pair (requires authenticated Study-OS profile)
@@ -465,6 +563,30 @@ export async function handlePadRelay({ path, request, db, env = null, profile = 
       SET snap_seq = ?, snap_data = ?, snap_name = ?, snap_at = ?, expires_at = ?
       WHERE code = ?
     `).bind(nextSeq, image, name, now, nextExpires, code).run();
+    try {
+      await db.prepare('UPDATE pad_sessions SET updated_at = ? WHERE code = ?').bind(now, code).run();
+    } catch {}
+
+    // Real-time HTTP -> PadRoomDO bridge so WS-connected PCs receive HTTP-fallback snaps immediately (<20ms)
+    if (env?.PAD_ROOMS) {
+      try {
+        const stub = env.PAD_ROOMS.get(env.PAD_ROOMS.idFromName(code));
+        await stub.fetch('https://pad-room.internal/snap', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            dataUrl: image,
+            name,
+            autoOcr: Boolean(data.autoOcr),
+            questionId: cleanText(data.questionId, 120),
+            qKey: cleanText(data.qKey, 120),
+            at: now,
+            snapSeq: nextSeq,
+          }),
+        });
+      } catch {}
+    }
+
     return reply({ ok: true, snapSeq: nextSeq, expiresAt: nextExpires });
   }
 
@@ -499,6 +621,25 @@ export async function handlePadRelay({ path, request, db, env = null, profile = 
       SET action_seq = ?, action_json = ?, expires_at = ?
       WHERE code = ?
     `).bind(nextActionSeq, JSON.stringify(actionPayload), nextExpires, code).run();
+    try {
+      await db.prepare('UPDATE pad_sessions SET updated_at = ? WHERE code = ?').bind(now, code).run();
+    } catch {}
+
+    // Real-time HTTP -> PadRoomDO bridge so WS-connected PCs never miss HTTP-fallback Pad actions!
+    if (env?.PAD_ROOMS) {
+      try {
+        const stub = env.PAD_ROOMS.get(env.PAD_ROOMS.idFromName(code));
+        await stub.fetch('https://pad-room.internal/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: { ...actionPayload, seq: nextActionSeq },
+            actionSeq: nextActionSeq,
+          }),
+        });
+      } catch {}
+    }
+
     return reply({ ok: true, actionSeq: nextActionSeq, expiresAt: nextExpires });
   }
 

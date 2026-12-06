@@ -18,7 +18,7 @@ const MAX_INK_BYTES_PER_QUESTION = 200_000;
 const MAX_POINTS_PER_STROKE = 2_000;
 const MAX_REDO_PER_QUESTION = 50;
 
-const INK_TOOLS = new Set(['pen', 'highlighter', 'eraser']);
+const INK_TOOLS = new Set(['pen', 'fountain', 'ballpoint', 'pencil', 'highlighter', 'eraser', 'shape']);
 const INK_MSG_TYPES = new Set([
   'ink_start',
   'ink_pts',
@@ -201,6 +201,14 @@ export class PadRoomDO {
     return typeof cursor.toArray === 'function' ? cursor.toArray() : [...cursor];
   }
 
+  _kvListTicketRows() {
+    const cursor = this.ctx?.storage?.sql?.exec(
+      "SELECT key, value FROM pad_room_kv WHERE key LIKE 'ticket:%'"
+    );
+    if (!cursor) return [];
+    return typeof cursor.toArray === 'function' ? cursor.toArray() : [...cursor];
+  }
+
   _readActiveState() {
     return parseJsonObject(this._kvGet('active_state'));
   }
@@ -296,12 +304,36 @@ export class PadRoomDO {
 
   _pruneTickets(now = Date.now()) {
     for (const [k, v] of this.tickets.entries()) {
-      if (!v || v.expMs <= now) this.tickets.delete(k);
+      if (!v || v.expMs <= now) {
+        this.tickets.delete(k);
+        this._kvDelete(`ticket:${k}`);
+      }
     }
     while (this.tickets.size >= MAX_PENDING_TICKETS) {
       const oldestKey = this.tickets.keys().next().value;
       if (oldestKey === undefined) break;
       this.tickets.delete(oldestKey);
+      this._kvDelete(`ticket:${oldestKey}`);
+    }
+    const rows = this._kvListTicketRows();
+    if (rows.length > 0) {
+      const valid = [];
+      for (const row of rows) {
+        const key = String(row.key || '');
+        const parsed = parseJsonObject(row.value);
+        const expMs = Number(parsed?.expMs || 0);
+        if (!parsed || expMs <= now) {
+          this._kvDelete(key);
+        } else {
+          valid.push({ key, expMs });
+        }
+      }
+      if (valid.length > MAX_PENDING_TICKETS) {
+        valid.sort((a, b) => b.expMs - a.expMs);
+        for (const stale of valid.slice(MAX_PENDING_TICKETS)) {
+          this._kvDelete(stale.key);
+        }
+      }
     }
   }
 
@@ -358,7 +390,9 @@ export class PadRoomDO {
     }
     const now = Date.now();
     this._pruneTickets(now);
-    this.tickets.set(cleanTicket, { role, expMs: now + TICKET_TTL_MS });
+    const ticketRec = { role, expMs: now + TICKET_TTL_MS };
+    this.tickets.set(cleanTicket, ticketRec);
+    this._kvSet(`ticket:${cleanTicket}`, JSON.stringify(ticketRec));
     if (activeState !== undefined && activeState !== null) {
       this._writeActiveState(activeState);
     }
@@ -369,6 +403,60 @@ export class PadRoomDO {
     const saved = this._writeActiveState(activeState);
     this._broadcastToRole('pad', { type: 'context', activeState: saved });
     return { ok: true, activeState: saved };
+  }
+
+  async pushAction(rawAction, actionSeq = 0) {
+    const cleanAct = sanitizeAction(rawAction);
+    if (!cleanAct) return { ok: false, error: 'Invalid pad action.' };
+    const seq = Number(actionSeq || rawAction?.seq || 0);
+    if (Number.isSafeInteger(seq) && seq > 0) cleanAct.seq = seq;
+    const payload = {
+      type: 'action',
+      action: cleanAct,
+      ...(Number.isSafeInteger(seq) && seq > 0 ? { actionSeq: seq } : {}),
+    };
+    this._broadcastToRole('host', payload);
+    return { ok: true, delivered: this._getRoleSockets('host').length };
+  }
+
+  async pushSnap(rawSnap) {
+    const src = rawSnap && typeof rawSnap === 'object' && !Array.isArray(rawSnap) ? rawSnap : {};
+    const dataUrl = typeof (src.dataUrl ?? src.image) === 'string'
+      ? String(src.dataUrl ?? src.image).trim()
+      : '';
+    if (!PAD_IMAGE_RE.test(dataUrl)) return { ok: false, error: 'Invalid snap image.' };
+    const name = cleanText(src.name || 'live-pad-ink.jpg', 64) || 'live-pad-ink.jpg';
+    const autoOcr = Boolean(src.autoOcr);
+    const at = Number(src.at) || Date.now();
+    const seq = Number(src.snapSeq || src.seq || 0);
+    const snapObj = {
+      dataUrl,
+      name,
+      autoOcr,
+      at,
+      ...(Number.isSafeInteger(seq) && seq > 0 ? { seq } : {}),
+    };
+    const out = {
+      type: 'snap',
+      dataUrl,
+      name,
+      autoOcr,
+      at,
+      snap: snapObj,
+      ...(Number.isSafeInteger(seq) && seq > 0 ? { snapSeq: seq } : {}),
+    };
+    const questionId = cleanText(src.questionId, 120);
+    if (questionId) {
+      out.questionId = questionId;
+      snapObj.questionId = questionId;
+    }
+    if (src.qKey) {
+      const qKey = cleanQKey(src.qKey);
+      out.qKey = qKey;
+      snapObj.qKey = qKey;
+    }
+    this._broadcastToRole('host', out);
+    return { ok: true, delivered: this._getRoleSockets('host').length };
   }
 
   async getPresence() {
@@ -395,6 +483,16 @@ export class PadRoomDO {
         const res = await this.pushContext(body.activeState ?? null);
         return Response.json(res);
       }
+      if (url.pathname === '/action' && request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const res = await this.pushAction(body.action ?? body, body.actionSeq ?? 0);
+        return Response.json(res, { status: res.ok ? 200 : 400 });
+      }
+      if (url.pathname === '/snap' && request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const res = await this.pushSnap(body.snap ?? body);
+        return Response.json(res, { status: res.ok ? 200 : 400 });
+      }
       if (url.pathname === '/presence' && request.method === 'GET') {
         const peers = await this.getPresence();
         return Response.json(peers);
@@ -410,13 +508,20 @@ export class PadRoomDO {
     const ticket = String(url.searchParams.get('ticket') || '').trim();
     const now = Date.now();
     this._pruneTickets(now);
-    const entry = TICKET_RE.test(ticket) ? this.tickets.get(ticket) : null;
-    if (!entry || entry.expMs <= now) {
-      if (ticket) this.tickets.delete(ticket);
+    let entry = null;
+    if (TICKET_RE.test(ticket)) {
+      entry = this.tickets.get(ticket) || parseJsonObject(this._kvGet(`ticket:${ticket}`));
+    }
+    if (!entry || Number(entry.expMs || 0) <= now || (entry.role !== 'host' && entry.role !== 'pad')) {
+      if (ticket) {
+        this.tickets.delete(ticket);
+        this._kvDelete(`ticket:${ticket}`);
+      }
       return Response.json({ error: 'Invalid or expired WebSocket ticket.' }, { status: 401 });
     }
-    // Single-use atomic ticket consumption
+    // Single-use atomic ticket consumption (memory + SQLite)
     this.tickets.delete(ticket);
+    this._kvDelete(`ticket:${ticket}`);
 
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);

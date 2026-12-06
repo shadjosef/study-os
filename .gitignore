@@ -37,4 +37,6 @@ Desktop.ini
 .wrangler/
 .dev.vars
 community/wrangler.json
+community/.wrangler-deploy-tmp.json
+pad-ink-wasm/target/
 .curation-drafts/

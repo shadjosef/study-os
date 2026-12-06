@@ -10843,6 +10843,7 @@ window.StudyRunner = (() => {
       index,
       total,
       revealed,
+      isBlindExam: Boolean(isBlindUnfinished),
       correctChoice,
       hintText,
       solutionSummary,
@@ -10905,7 +10906,18 @@ window.StudyRunner = (() => {
       return { ok: true, type: 'select_mcq', displayIndex, choice: origIdx };
     }
     if (type === 'check_answer') {
-      if (isBlindUnfinished) return { ok: false, reason: 'blind_exam' };
+      if (isBlindUnfinished) {
+        // In a multi-question blind exam, "Save & Next" advances cleanly without spoiling answers;
+        // on the final question we refuse auto-submit so students never accidentally submit a blind paper!
+        if (activeRun.index < activeRun.questionIds.length - 1) {
+          const nextBtn = document.getElementById('btn-next-q');
+          if (nextBtn && !nextBtn.disabled) nextBtn.click();
+          else enterQuestion(activeRun.index + 1);
+          window.StudyPadSnap?.syncActiveQuestion?.({ force: true });
+          return { ok: true, type: 'check_answer', target: 'blind_next', index: activeRun.index };
+        }
+        return { ok: false, reason: 'blind_exam' };
+      }
       if (!curQ) return { ok: false, reason: 'no_question' };
       const st = itemState(curQ.id);
       const btnMcq = document.getElementById('btn-check-mcq');
@@ -10929,7 +10941,16 @@ window.StudyRunner = (() => {
         btnRev.click();
         return { ok: true, type: 'check_answer', target: 'reveal' };
       }
-      if (st.revealed) return { ok: true, type: 'check_answer', alreadyRevealed: true };
+      if (st.revealed) {
+        if (activeRun.index < activeRun.questionIds.length - 1) {
+          const nextBtn = document.getElementById('btn-next-q');
+          if (nextBtn && !nextBtn.disabled) nextBtn.click();
+          else enterQuestion(activeRun.index + 1);
+          window.StudyPadSnap?.syncActiveQuestion?.({ force: true });
+          return { ok: true, type: 'check_answer', target: 'next_after_reveal', index: activeRun.index };
+        }
+        return { ok: true, type: 'check_answer', alreadyRevealed: true };
+      }
       return { ok: false, reason: 'no_check_button' };
     }
     if (type === 'reveal_solution') {

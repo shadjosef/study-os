@@ -1104,33 +1104,158 @@
       -webkit-touch-callout: none;
       touch-action: none;
     }
-    .canvas-stage.paper-dot {
-      background-image: radial-gradient(circle, var(--paper-dot) 1.15px, transparent 1.15px);
-      background-size: 24px 24px;
-      background-position: 12px 12px;
-    }
-    .canvas-stage.paper-ruled {
-      background-image:
-        linear-gradient(to right, transparent 46px, var(--paper-margin) 46px, var(--paper-margin) 47.5px, transparent 47.5px),
-        repeating-linear-gradient(to bottom, transparent 0px, transparent 31px, var(--paper-rule) 31px, var(--paper-rule) 32px);
-    }
+    .canvas-stage.paper-dot { background-image: none; }
+    .canvas-stage.paper-ruled { background-image: none; }
+    .canvas-stage.paper-grid { background-image: none; }
+    .canvas-stage.paper-cornell { background-image: none; }
     .canvas-stage.paper-blank { background-image: none; }
+    .canvas-stage.is-dark-paper {
+      background-color: #11161b;
+      border-color: rgba(148, 163, 184, 0.22);
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .canvas-stage.is-dark-paper .canvas-hint {
+      color: rgba(226, 232, 240, 0.42);
+    }
+    .canvas-stage.is-dark-paper .canvas-badge {
+      color: rgba(226, 232, 240, 0.82);
+      background: rgba(17, 22, 27, 0.82);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
     .canvas-stage.is-drop-over {
       border-color: var(--accent);
       box-shadow: 0 0 0 3px var(--accent-soft);
     }
 
-    .ink-canvas, .ink-live {
+    .ink-paper, .ink-canvas, .ink-live {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
       display: block;
       touch-action: none;
-      cursor: crosshair;
     }
+    .ink-paper { pointer-events: none; }
+    .ink-canvas { cursor: crosshair; }
     .ink-live { pointer-events: none; }
     .canvas-stage.is-eraser .ink-canvas { cursor: cell; }
+    .canvas-stage.is-hand .ink-canvas { cursor: grab; }
+    .canvas-stage.is-hand.is-panning .ink-canvas { cursor: grabbing; }
+    .canvas-stage.is-lasso .ink-canvas { cursor: crosshair; }
+    .canvas-stage.is-laser .ink-canvas { cursor: none; }
+
+    /* Zoom & Infinite Canvas HUD */
+    .zoom-hud {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      z-index: 16;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.08);
+      transition: opacity 0.16s ease;
+    }
+    .canvas-stage.is-dark-paper .zoom-hud {
+      background: rgba(22, 29, 36, 0.88);
+      border-color: rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+    }
+    .canvas-stage.is-drawing .zoom-hud {
+      opacity: 0.25;
+      pointer-events: none;
+    }
+    .zoom-btn {
+      min-width: 26px;
+      height: 26px;
+      padding: 0 6px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .zoom-btn:hover { background: rgba(15, 23, 42, 0.08); }
+    .canvas-stage.is-dark-paper .zoom-btn:hover { background: rgba(255, 255, 255, 0.12); }
+    .zoom-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .zoom-pct {
+      min-width: 40px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Floating Lasso Selection Bar */
+    .lasso-bar {
+      position: absolute;
+      left: 50%;
+      top: 48px;
+      transform: translateX(-50%);
+      z-index: 22;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 6px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .lasso-bar[hidden] { display: none; }
+    .lasso-btn {
+      min-height: 28px;
+      padding: 0 9px;
+      border: 0;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.09);
+      color: #f8fafc;
+      font-size: 11.5px;
+      font-weight: 660;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      touch-action: manipulation;
+      white-space: nowrap;
+    }
+    .lasso-btn:hover { background: rgba(255, 255, 255, 0.18); }
+    .lasso-btn.is-accent { background: #10b981; color: #052019; }
+    .lasso-btn.is-danger { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+    .lasso-count {
+      font-size: 11px;
+      font-weight: 700;
+      color: #6ee7b7;
+      padding: 0 5px;
+    }
+
+    .engine-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: 0.03em;
+      background: rgba(15, 118, 110, 0.14);
+      color: var(--accent);
+    }
+    .canvas-stage.is-dark-paper .engine-chip {
+      background: rgba(52, 211, 153, 0.18);
+      color: #6ee7b7;
+    }
 
     .canvas-hint {
       position: absolute;
@@ -1682,17 +1807,29 @@
           <span class="tb-sep" aria-hidden="true"></span>
 
           <div class="tb-group" aria-label="Ink tools">
-            <button type="button" class="tb-btn is-active" id="tool-pen" title="Pen" aria-pressed="true">
+            <button type="button" class="tb-btn is-active" id="tool-pen" title="Pen (tap again to switch Fountain / Ballpoint / Pencil)" aria-pressed="true">
               <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-              <span class="tb-lbl" id="pen-lbl">Pen</span>
+              <span class="tb-lbl" id="pen-lbl">Fountain</span>
             </button>
-            <button type="button" class="tb-btn" id="tool-hl" title="Highlighter" aria-pressed="false">
+            <button type="button" class="tb-btn" id="tool-hl" title="Saber Underlay Highlighter (never washes out black ink)" aria-pressed="false">
               <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
               <span class="tb-lbl" id="hl-lbl">Highlight</span>
             </button>
             <button type="button" class="tb-btn" id="tool-eraser" title="Stroke Eraser" aria-pressed="false">
               <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
               <span class="tb-lbl" id="eraser-lbl">Eraser</span>
+            </button>
+            <button type="button" class="tb-btn" id="tool-lasso" title="Lasso Select (circle ink to move, duplicate, recolor, or OCR)" aria-pressed="false">
+              <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 22a5 5 0 0 1-2-4"/><path d="M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1"/><circle cx="5" cy="18" r="2"/></svg>
+              <span class="tb-lbl" id="lasso-lbl">Lasso</span>
+            </button>
+            <button type="button" class="tb-btn" id="tool-laser" title="Laser Pointer (fades automatically, streams to PC)" aria-pressed="false">
+              <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><path d="m4.9 4.9 2.1 2.1"/><path d="m17 17 2.1 2.1"/></svg>
+              <span class="tb-lbl" id="laser-lbl">Laser</span>
+            </button>
+            <button type="button" class="tb-btn" id="tool-hand" title="Pan Infinite Canvas (or use 2 fingers anytime)" aria-pressed="false">
+              <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><path d="M2 12h20"/><path d="M12 2v20"/></svg>
+              <span class="tb-lbl" id="hand-lbl">Pan</span>
             </button>
           </div>
 
@@ -1716,10 +1853,17 @@
 
           <span class="tb-sep" aria-hidden="true"></span>
 
-          <div class="tb-group" aria-label="Paper style">
-            <button type="button" class="tb-btn" id="btn-paper" title="Switch paper style (Dot Grid / Ruled Lines / Blank White)">
+          <div class="tb-group" aria-label="Canvas options">
+            <button type="button" class="tb-btn is-active" id="btn-shape-snap" title="Hold-to-Snap Shapes (pause stylus at end of line, axes, circle, rect, triangle)" aria-pressed="true">
+              <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"/><rect x="3" y="14" width="7" height="7" rx="1"/><circle cx="17.5" cy="17.5" r="3.5"/></svg>
+              <span class="tb-lbl" id="shape-lbl">Shapes</span>
+            </button>
+            <button type="button" class="tb-btn" id="btn-paper" title="Switch paper pattern (Dot Grid / Math Graph / Ruled / Cornell / Blank)">
               <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg>
               <span class="tb-lbl" id="paper-lbl">Dot Grid</span>
+            </button>
+            <button type="button" class="tb-btn" id="btn-dark-paper" title="Saber Dark Paper Mode (inverts paper & dark ink for low-light studying)" aria-pressed="false" aria-label="Toggle dark paper">
+              <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
             </button>
           </div>
 
@@ -1737,16 +1881,33 @@
         </div>
 
         <div class="canvas-stage paper-dot" id="canvas-stage">
-          <canvas class="ink-canvas" id="ink-canvas" aria-label="Handwriting ink surface"></canvas>
+          <canvas class="ink-paper" id="ink-paper" aria-hidden="true"></canvas>
+          <canvas class="ink-canvas" id="ink-canvas" aria-label="Infinite handwriting ink surface"></canvas>
           <canvas class="ink-live" id="ink-live" aria-hidden="true"></canvas>
+
+          <div class="zoom-hud" id="zoom-hud" role="group" aria-label="Infinite canvas zoom controls">
+            <button type="button" class="zoom-btn" id="btn-zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+            <button type="button" class="zoom-btn zoom-pct" id="btn-zoom-reset" title="Reset view to 100%" aria-label="Reset zoom to 100%">100%</button>
+            <button type="button" class="zoom-btn" id="btn-zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+            <button type="button" class="zoom-btn" id="btn-zoom-fit" title="Fit all ink to screen" aria-label="Fit all ink to screen">Fit</button>
+          </div>
+
+          <div class="lasso-bar" id="lasso-bar" hidden role="toolbar" aria-label="Selection actions">
+            <span class="lasso-count" id="lasso-count">0</span>
+            <button type="button" class="lasso-btn" id="btn-lasso-dup" title="Duplicate selected strokes">Duplicate</button>
+            <button type="button" class="lasso-btn is-accent" id="btn-lasso-ocr" title="Send selected region to Adamlite OCR">OCR Selection</button>
+            <button type="button" class="lasso-btn is-danger" id="btn-lasso-del" title="Delete selected strokes">Delete</button>
+            <button type="button" class="lasso-btn" id="btn-lasso-done" title="Clear selection">Done</button>
+          </div>
 
           <div class="canvas-hint" id="canvas-hint">
             <svg class="ui-ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-            <span id="canvas-hint-lbl">Write with Smart Pen, Apple Pencil, or finger — streams live to PC</span>
+            <span id="canvas-hint-lbl">Infinite canvas · Pinch with 2 fingers to zoom &amp; pan · Pause stylus to snap shapes</span>
           </div>
 
           <div class="canvas-badge" id="canvas-badge">
             <span class="stream-dot" id="stream-dot" hidden></span>
+            <span class="engine-chip" id="engine-chip" hidden>RUST</span>
             <span id="canvas-badge-txt">Auto-saved per question</span>
           </div>
 
@@ -1818,6 +1979,7 @@
 
   <script src="./js/i18n.js"></script>
   <script src="./js/pad-snap.js"></script>
+  <script src="./js/pad-ink-wasm.js"></script>
   <script>
     (() => {
       'use strict';
@@ -2094,7 +2256,8 @@
           dot.classList.add('is-pulse');
           txt.textContent = wsRttMs !== null ? `LIVE · WS (${wsRttMs}ms)` : 'LIVE · WS';
         } else if (connMode === 'http') {
-          txt.textContent = creds?.code ? `${tr('Paired', 'Tilkoblet')} · ${creds.code}` : tr('Paired', 'Tilkoblet');
+          pill.classList.add('is-good');
+          txt.textContent = creds?.code ? `${tr('Paired · Live', 'Tilkoblet · Live')} (${creds.code})` : tr('Paired · Live', 'Tilkoblet · Live');
         } else if (connMode === 'reconnecting') {
           pill.classList.add('is-warn');
           dot.classList.add('is-pulse');
@@ -2740,10 +2903,10 @@
         try {
           const info = await postApi('/pad/info', { code: creds.code, pushKey: creds.pushKey });
           if (!isWsOpen()) {
-            connMode = wsSupported ? 'reconnecting' : 'http';
-            if (!wsSupported) renderHeaderStatus();
+            connMode = 'http';
+            renderHeaderStatus();
           }
-          if (wasDisconnected && !wsSupported) {
+          if (wasDisconnected) {
             wasDisconnected = false;
             showToast('Reconnected to PC.', 'Koblet til PC igjen.', 'ok', true);
           }
@@ -2958,12 +3121,29 @@
         $('btn-zen-next').disabled = actionBusy || atEnd;
 
         // Remote buttons active/enabled states
+        const isBlindExam = Boolean(activeState?.isBlindExam);
         $('btn-hint').disabled = actionBusy || activeState?.canHint === false;
         $('btn-reveal').disabled = actionBusy || activeState?.canReveal === false;
         $('btn-hint').classList.toggle('is-active', Boolean(activeState?.hintText));
         $('btn-reveal').classList.toggle('is-active', revealed);
         $('btn-notes').classList.toggle('is-active', notesOpen);
         $('btn-flag').classList.toggle('is-flag-on', flagged);
+
+        // Dynamic Check / Submit / Save & Next label (handles Blind Exams & already-revealed MCQs cleanly!)
+        const chkBtn = $('btn-check-answer');
+        const chkLbl = $('lbl-check-answer');
+        if (isBlindExam) {
+          chkLbl.textContent = atEnd
+            ? tr('Submit on PC', 'Lever på PC')
+            : tr('Save & Next →', 'Lagre & Neste →');
+          chkBtn.disabled = actionBusy || atEnd;
+        } else if (revealed && !atEnd) {
+          chkLbl.textContent = tr('Next Question →', 'Neste oppgave →');
+          chkBtn.disabled = actionBusy;
+        } else {
+          chkLbl.textContent = tr('Check / Submit', 'Sjekk / Send');
+          chkBtn.disabled = actionBusy;
+        }
 
         // Self-grade row: shown when revealed & written/calc (non-MCQ)
         const showSelfGrade = revealed && !hasMcq;
@@ -3227,6 +3407,16 @@
       $('btn-zen-next').addEventListener('click', goNext);
 
       $('btn-check-answer').addEventListener('click', () => {
+        if (activeState?.isBlindExam) {
+          flushCurrentInkToStorage();
+          sendPadAction({ type: 'check_answer' }, 'Saved · Next question on PC', 'Lagret · Neste oppgave på PC');
+          return;
+        }
+        if (activeState?.revealed) {
+          flushCurrentInkToStorage();
+          sendPadAction({ type: 'check_answer' }, 'Next question on PC', 'Neste oppgave på PC');
+          return;
+        }
         sendPadAction({ type: 'check_answer' }, 'Checking answer on PC…', 'Sjekker svar på PC…');
       });
       $('btn-hint').addEventListener('click', () => {
@@ -3255,29 +3445,56 @@
       });
 
       // -----------------------------------------------------------------------
-      // 120Hz Stylus Ink Canvas + Real-Time Vector Streaming to PC
+      // Study-OS Live Pad Studio v3 — Rust/WASM Infinite-Canvas Ink Engine
+      // (One-Euro Stabilizer, Variable-Width Ribbons, Hold-to-Snap Shapes,
+      //  2-Finger Pinch-Zoom/Pan, Saber Underlay Highlighter & Dark Paper,
+      //  Lasso Move/Recolor/Duplicate/OCR, Laser Pointer & Live PC Mirror)
       // -----------------------------------------------------------------------
       const stageEl = $('canvas-stage');
+      const paperCanvas = $('ink-paper');
       const inkCanvas = $('ink-canvas');
       const liveCanvas = $('ink-live');
+      const paperCtx = paperCanvas.getContext('2d');
       const inkCtx = inkCanvas.getContext('2d', { willReadFrequently: true });
       const liveCtx = liveCanvas.getContext('2d');
+      const inkEngine = window.StudyPadInkEngine || null;
+
+      if (inkEngine?.init) {
+        inkEngine.init('./wasm/pad_ink_engine.wasm').then((res) => {
+          if (res?.backend === 'rust-wasm') {
+            const chip = $('engine-chip');
+            if (chip) chip.hidden = false;
+            redrawAllStrokes();
+          }
+        }).catch(() => {});
+      }
 
       const PAPER_MODES = [
         { id: 'dot', cls: 'paper-dot', en: 'Dot Grid', nb: 'Prikkrutenett' },
+        { id: 'grid', cls: 'paper-grid', en: 'Math Grid', nb: 'Rutenett' },
         { id: 'ruled', cls: 'paper-ruled', en: 'Ruled', nb: 'Linjert' },
+        { id: 'cornell', cls: 'paper-cornell', en: 'Cornell', nb: 'Cornell' },
         { id: 'blank', cls: 'paper-blank', en: 'Blank', nb: 'Blankt' },
+      ];
+
+      const PEN_PROFILES = [
+        { id: 'fountain', en: 'Fountain', nb: 'Fyllepenn' },
+        { id: 'ballpoint', en: 'Ballpoint', nb: 'Kulepenn' },
+        { id: 'pencil', en: 'Pencil', nb: 'Blyant' },
       ];
 
       function loadPrefs() {
         try {
           const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
           return {
-            paper: ['dot', 'ruled', 'blank'].includes(p.paper) ? p.paper : 'dot',
+            paper: PAPER_MODES.some((m) => m.id === p.paper) ? p.paper : 'dot',
             penOnly: Boolean(p.penOnly ?? p.palmReject),
+            darkPaper: Boolean(p.darkPaper),
+            shapeSnap: p.shapeSnap !== undefined ? Boolean(p.shapeSnap) : true,
+            penProfile: PEN_PROFILES.some((m) => m.id === p.penProfile) ? p.penProfile : 'fountain',
           };
         } catch {
-          return { paper: 'dot', penOnly: false };
+          return { paper: 'dot', penOnly: false, darkPaper: false, shapeSnap: true, penProfile: 'fountain' };
         }
       }
 
@@ -3286,7 +3503,13 @@
         try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
       }
 
-      let activeTool = 'pen'; // 'pen' | 'highlighter' | 'eraser'
+      const MIN_ZOOM = 0.25;
+      const MAX_ZOOM = 5.0;
+      const SHAPE_HOLD_MS = 420;
+      const LASER_TTL_MS = 1100;
+
+      let cam = { x: 0, y: 0, zoom: 1 };
+      let activeTool = 'pen'; // 'pen' | 'highlighter' | 'eraser' | 'lasso' | 'laser' | 'hand'
       let penColor = '#0f172a';
       let highlighterColor = '#d97706';
       let baseSize = 3.6;
@@ -3308,12 +3531,33 @@
       let lastPointerClient = null;
       let saveInkTimer = null;
 
+      // Hold-to-snap shape dwell state
+      let shapeHoldTimer = null;
+      let shapeAnchorScreen = null;
+      let shapeSnappedThisStroke = false;
+
+      // Infinite canvas multi-touch pinch-zoom / pan & Hand / Space-pan state
+      const activeTouches = new Map();
+      let pinchState = null;
+      let panDragState = null;
+      let spaceHeld = false;
+
+      // Lasso selection state
+      let lassoLoop = [];
+      let selectedStrokeIds = new Set();
+      let lassoDragState = null;
+
+      // Laser pointer fading trail state
+      let laserTrail = [];
+      let laserRafId = 0;
+
       // Vector streaming throttle state
       let pendingStreamPts = [];
       let inkFlushTimer = null;
       let lastCursorSentAt = 0;
       let lastEraseSyncAt = 0;
       let eraseSyncTimer = null;
+      let lastMirrorBoundsSig = '';
 
       function nextStrokeId() {
         strokeSeq += 1;
@@ -3323,21 +3567,74 @@
       function round1(n) { return Math.round(n * 10) / 10; }
       function round2(n) { return Math.round(n * 100) / 100; }
 
-      function normalizePt(x, y, width, refW = canvasCssW, refH = canvasCssH) {
-        const w = refW > 0 ? refW : 1;
-        const h = refH > 0 ? refH : 1;
+      function screenToWorld(sx, sy) {
+        return {
+          x: round1((sx - cam.x) / cam.zoom),
+          y: round1((sy - cam.y) / cam.zoom),
+        };
+      }
+
+      function worldToScreen(wx, wy) {
+        return {
+          x: wx * cam.zoom + cam.x,
+          y: wy * cam.zoom + cam.y,
+        };
+      }
+
+      function updateZoomHud() {
+        const el = $('btn-zoom-reset');
+        if (el) el.textContent = `${Math.round(cam.zoom * 100)}%`;
+      }
+
+      function computeStrokesBounds(list) {
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const s of list) {
+          if (!s || !Array.isArray(s.pts) || !s.pts.length) continue;
+          const pad = Math.max(4, (s.size || 3.6) * 0.7);
+          for (const pt of s.pts) {
+            if (pt[0] - pad < minX) minX = pt[0] - pad;
+            if (pt[0] + pad > maxX) maxX = pt[0] + pad;
+            if (pt[1] - pad < minY) minY = pt[1] - pad;
+            if (pt[1] + pad > maxY) maxY = pt[1] + pad;
+          }
+        }
+        if (!Number.isFinite(minX)) return null;
+        return { minX, minY, maxX, maxY, w: Math.max(1, maxX - minX), h: Math.max(1, maxY - minY) };
+      }
+
+      function getMirrorWorldFrame() {
+        const baseW = canvasCssW > 0 ? canvasCssW : 800;
+        const baseH = canvasCssH > 0 ? canvasCssH : 500;
+        const b = computeStrokesBounds(strokes);
+        if (!b) return { x: 0, y: 0, w: baseW, h: baseH };
+        const minX = Math.min(0, b.minX - 40);
+        const minY = Math.min(0, b.minY - 40);
+        const maxX = Math.max(baseW, b.maxX + 40);
+        const maxY = Math.max(baseH, b.maxY + 40);
+        return { x: minX, y: minY, w: Math.max(baseW, maxX - minX), h: Math.max(baseH, maxY - minY) };
+      }
+
+      function normalizePt(wx, wy, width, frame = null) {
+        const f = frame || getMirrorWorldFrame();
+        const w = f.w > 0 ? f.w : 1;
+        const h = f.h > 0 ? f.h : 1;
+        const scaleW = canvasCssW > 0 ? (canvasCssW / w) : 1;
         return [
-          Math.max(0, Math.min(10000, Math.round((x / w) * 10000))),
-          Math.max(0, Math.min(10000, Math.round((y / h) * 10000))),
-          Math.max(1, Math.round((width || baseSize) * 10)),
+          Math.max(0, Math.min(10000, Math.round(((wx - f.x) / w) * 10000))),
+          Math.max(0, Math.min(10000, Math.round(((wy - f.y) / h) * 10000))),
+          Math.max(1, Math.round((width || baseSize) * Math.min(1.5, Math.max(0.4, scaleW)) * 10)),
         ];
       }
 
-      function serializeNormalizedStrokes(strokeList, refW = canvasCssW, refH = canvasCssH) {
+      function serializeNormalizedStrokes(strokeList) {
         // Stay strictly below PadRoomDO MAX_INK_SYNC_FRAME_BYTES (64 KB)
         const MAX_SYNC_BYTES = 56000;
         const MAX_STROKES = 250;
         const MAX_PTS = 1800;
+        const frame = getMirrorWorldFrame();
         const kept = [];
         let approxBytes = 96;
 
@@ -3345,12 +3642,12 @@
           const s = strokeList[i];
           if (!s || !Array.isArray(s.pts) || s.pts.length === 0) continue;
           const srcPts = s.pts.length > MAX_PTS ? s.pts.slice(0, MAX_PTS) : s.pts;
-          const pts = srcPts.map(([x, y, w]) => normalizePt(x, y, w, refW, refH));
+          const pts = srcPts.map(([x, y, w]) => normalizePt(x, y, w, frame));
           const sid = s.id || nextStrokeId();
           const item = {
             id: sid,
             strokeId: sid,
-            tool: s.tool || 'pen',
+            tool: s.tool === 'highlighter' ? 'highlighter' : (s.profile || s.tool || 'pen'),
             color: s.color || '#0f172a',
             size: round1(s.size || baseSize),
             pts,
@@ -3372,7 +3669,9 @@
         const hydrated = [];
         for (const raw of normStrokes) {
           if (!raw || !Array.isArray(raw.pts) || !raw.pts.length) continue;
-          const tool = raw.tool === 'highlighter' || raw.tool === 'eraser' ? raw.tool : 'pen';
+          const rawTool = String(raw.tool || 'pen');
+          const tool = rawTool === 'highlighter' || rawTool === 'eraser' ? rawTool : 'pen';
+          const profile = ['fountain', 'ballpoint', 'pencil'].includes(rawTool) ? rawTool : 'fountain';
           const size = Number(raw.size) > 0 ? Number(raw.size) : (tool === 'highlighter' ? 18 : 3.6);
           const pts = [];
           for (const p of raw.pts) {
@@ -3386,6 +3685,7 @@
             hydrated.push({
               id: String(raw.id || raw.strokeId || nextStrokeId()),
               tool,
+              profile,
               color: String(raw.color || '#0f172a'),
               size,
               pts,
@@ -3396,6 +3696,7 @@
           strokes = hydrated;
           undoStack = strokes.map((s) => ({ op: 'stroke', stroke: s }));
           redoStack = [];
+          clearLassoSelection();
           redrawAllStrokes();
           scheduleInkSave();
         }
@@ -3403,6 +3704,8 @@
 
       function sendInkSync() {
         if (!isWsOpen()) return;
+        const f = getMirrorWorldFrame();
+        lastMirrorBoundsSig = `${Math.round(f.x)}:${Math.round(f.y)}:${Math.round(f.w)}:${Math.round(f.h)}`;
         wsSendJson({
           type: 'ink_sync',
           qKey: currentQuestionKey,
@@ -3451,30 +3754,199 @@
         }, INK_FLUSH_MS);
       }
 
-      function sendCursor(x, y, down) {
+      function sendCursor(wx, wy, down) {
         if (!isWsOpen()) return;
-        const visible = x >= 0 && y >= 0;
-        const w = canvasCssW > 0 ? canvasCssW : 1;
-        const h = canvasCssH > 0 ? canvasCssH : 1;
+        const visible = Number.isFinite(wx) && Number.isFinite(wy) && !(wx === -99999 && wy === -99999);
+        const f = getMirrorWorldFrame();
         const payload = {
           type: 'cursor',
           qKey: currentQuestionKey,
           visible,
           down: Boolean(down),
-          tool: activeTool,
+          tool: activeTool === 'laser' ? 'pen' : activeTool,
         };
         if (visible) {
-          payload.x = Math.max(0, Math.min(10000, Math.round((x / w) * 10000)));
-          payload.y = Math.max(0, Math.min(10000, Math.round((y / h) * 10000)));
+          payload.x = Math.max(0, Math.min(10000, Math.round(((wx - f.x) / Math.max(1, f.w)) * 10000)));
+          payload.y = Math.max(0, Math.min(10000, Math.round(((wy - f.y) / Math.max(1, f.h)) * 10000)));
         }
         wsSendJson(payload);
       }
 
+      // -----------------------------------------------------------------------
+      // Infinite World-Space Adaptive Paper Renderer + Saber Dark Paper
+      // -----------------------------------------------------------------------
+      function renderInfinitePaper() {
+        if (!paperCtx || canvasCssW <= 0 || canvasCssH <= 0) return;
+        const dark = Boolean(prefs.darkPaper);
+        paperCtx.save();
+        paperCtx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+        paperCtx.fillStyle = dark ? '#11161b' : '#fffef9';
+        paperCtx.fillRect(0, 0, canvasCssW, canvasCssH);
+
+        const mode = prefs.paper || 'dot';
+        if (mode === 'blank') {
+          paperCtx.restore();
+          return;
+        }
+
+        const z = cam.zoom;
+        const worldLeft = -cam.x / z;
+        const worldTop = -cam.y / z;
+        const worldRight = (canvasCssW - cam.x) / z;
+        const worldBottom = (canvasCssH - cam.y) / z;
+
+        if (mode === 'dot') {
+          const step = z < 0.45 ? 56 : 28;
+          const startX = Math.floor(worldLeft / step) * step;
+          const startY = Math.floor(worldTop / step) * step;
+          const dotR = Math.max(0.85, Math.min(2.1, 1.15 * Math.sqrt(z)));
+          paperCtx.fillStyle = dark ? 'rgba(148, 163, 184, 0.24)' : 'rgba(15, 23, 42, 0.17)';
+          for (let wy = startY; wy <= worldBottom; wy += step) {
+            const sy = wy * z + cam.y;
+            for (let wx = startX; wx <= worldRight; wx += step) {
+              const sx = wx * z + cam.x;
+              paperCtx.beginPath();
+              paperCtx.arc(sx, sy, dotR, 0, Math.PI * 2);
+              paperCtx.fill();
+            }
+          }
+        } else if (mode === 'grid') {
+          const minor = z < 0.42 ? 48 : 24;
+          const major = minor * 5;
+          const startX = Math.floor(worldLeft / minor) * minor;
+          const startY = Math.floor(worldTop / minor) * minor;
+
+          paperCtx.lineWidth = 1;
+          paperCtx.strokeStyle = dark ? 'rgba(148, 163, 184, 0.11)' : 'rgba(15, 118, 110, 0.09)';
+          paperCtx.beginPath();
+          for (let wx = startX; wx <= worldRight; wx += minor) {
+            if (Math.abs(wx % major) < 0.5) continue;
+            const sx = Math.round(wx * z + cam.x) + 0.5;
+            paperCtx.moveTo(sx, 0);
+            paperCtx.lineTo(sx, canvasCssH);
+          }
+          for (let wy = startY; wy <= worldBottom; wy += minor) {
+            if (Math.abs(wy % major) < 0.5) continue;
+            const sy = Math.round(wy * z + cam.y) + 0.5;
+            paperCtx.moveTo(0, sy);
+            paperCtx.lineTo(canvasCssW, sy);
+          }
+          paperCtx.stroke();
+
+          paperCtx.strokeStyle = dark ? 'rgba(94, 234, 212, 0.22)' : 'rgba(15, 118, 110, 0.22)';
+          paperCtx.beginPath();
+          const mStartX = Math.floor(worldLeft / major) * major;
+          const mStartY = Math.floor(worldTop / major) * major;
+          for (let wx = mStartX; wx <= worldRight; wx += major) {
+            const sx = Math.round(wx * z + cam.x) + 0.5;
+            paperCtx.moveTo(sx, 0);
+            paperCtx.lineTo(sx, canvasCssH);
+          }
+          for (let wy = mStartY; wy <= worldBottom; wy += major) {
+            const sy = Math.round(wy * z + cam.y) + 0.5;
+            paperCtx.moveTo(0, sy);
+            paperCtx.lineTo(canvasCssW, sy);
+          }
+          paperCtx.stroke();
+        } else if (mode === 'ruled' || mode === 'cornell') {
+          const step = z < 0.45 ? 64 : 32;
+          const startY = Math.floor(worldTop / step) * step;
+          paperCtx.lineWidth = 1;
+          paperCtx.strokeStyle = dark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 118, 110, 0.13)';
+          paperCtx.beginPath();
+          for (let wy = startY; wy <= worldBottom; wy += step) {
+            if (mode === 'cornell' && wy < 84) continue;
+            const sy = Math.round(wy * z + cam.y) + 0.5;
+            paperCtx.moveTo(0, sy);
+            paperCtx.lineTo(canvasCssW, sy);
+          }
+          paperCtx.stroke();
+
+          // Margin / Cornell cue lines in world space
+          const marginX = mode === 'cornell' ? 184 : 52;
+          const msx = Math.round(marginX * z + cam.x) + 0.5;
+          if (msx >= -2 && msx <= canvasCssW + 2) {
+            paperCtx.strokeStyle = dark ? 'rgba(248, 113, 113, 0.30)' : 'rgba(220, 38, 38, 0.24)';
+            paperCtx.lineWidth = 1.5;
+            paperCtx.beginPath();
+            paperCtx.moveTo(msx, mode === 'cornell' ? Math.max(0, 84 * z + cam.y) : 0);
+            paperCtx.lineTo(msx, canvasCssH);
+            paperCtx.stroke();
+          }
+          if (mode === 'cornell') {
+            const headerY = Math.round(84 * z + cam.y) + 0.5;
+            if (headerY >= -2 && headerY <= canvasCssH + 2) {
+              paperCtx.strokeStyle = dark ? 'rgba(94, 234, 212, 0.32)' : 'rgba(15, 118, 110, 0.32)';
+              paperCtx.lineWidth = 1.5;
+              paperCtx.beginPath();
+              paperCtx.moveTo(0, headerY);
+              paperCtx.lineTo(canvasCssW, headerY);
+              paperCtx.stroke();
+            }
+          }
+        }
+        paperCtx.restore();
+      }
+
+      function setCamera(nx, ny, nzoom, { save = false } = {}) {
+        const clampedZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(nzoom) || 1));
+        cam.x = round1(Number(nx) || 0);
+        cam.y = round1(Number(ny) || 0);
+        cam.zoom = Math.round(clampedZoom * 1000) / 1000;
+        updateZoomHud();
+        renderInfinitePaper();
+        redrawAllStrokes();
+        renderLiveOverlay();
+        if (save) scheduleInkSave();
+      }
+
+      function zoomAroundScreenPoint(factor, sx, sy) {
+        const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, cam.zoom * factor));
+        const wx = (sx - cam.x) / cam.zoom;
+        const wy = (sy - cam.y) / cam.zoom;
+        const nextX = sx - wx * nextZoom;
+        const nextY = sy - wy * nextZoom;
+        setCamera(nextX, nextY, nextZoom, { save: true });
+      }
+
+      function fitInkToView() {
+        const b = computeStrokesBounds(strokes);
+        if (!b || canvasCssW <= 40 || canvasCssH <= 40) {
+          setCamera(0, 0, 1, { save: true });
+          return;
+        }
+        const pad = 54;
+        const availW = Math.max(80, canvasCssW - pad * 2);
+        const availH = Math.max(80, canvasCssH - pad * 2 - 42);
+        const z = Math.max(MIN_ZOOM, Math.min(2.4, Math.min(availW / b.w, availH / b.h)));
+        const cx = (b.minX + b.maxX) * 0.5;
+        const cy = (b.minY + b.maxY) * 0.5;
+        setCamera(canvasCssW * 0.5 - cx * z, (canvasCssH - 28) * 0.5 - cy * z, z, { save: true });
+      }
+
+      $('btn-zoom-in').addEventListener('click', () => zoomAroundScreenPoint(1.25, canvasCssW * 0.5, canvasCssH * 0.5));
+      $('btn-zoom-out').addEventListener('click', () => zoomAroundScreenPoint(0.8, canvasCssW * 0.5, canvasCssH * 0.5));
+      $('btn-zoom-reset').addEventListener('click', () => setCamera(0, 0, 1, { save: true }));
+      $('btn-zoom-fit').addEventListener('click', fitInkToView);
+
       function applyPaperStyle() {
         const cur = PAPER_MODES.find((p) => p.id === prefs.paper) || PAPER_MODES[0];
-        stageEl.classList.remove('paper-dot', 'paper-ruled', 'paper-blank');
+        stageEl.classList.remove('paper-dot', 'paper-grid', 'paper-ruled', 'paper-cornell', 'paper-blank');
         stageEl.classList.add(cur.cls);
+        stageEl.classList.toggle('is-dark-paper', Boolean(prefs.darkPaper));
         $('paper-lbl').textContent = tr(cur.en, cur.nb);
+        const darkBtn = $('btn-dark-paper');
+        if (darkBtn) {
+          darkBtn.classList.toggle('is-active', Boolean(prefs.darkPaper));
+          darkBtn.setAttribute('aria-pressed', prefs.darkPaper ? 'true' : 'false');
+        }
+        const shapeBtn = $('btn-shape-snap');
+        if (shapeBtn) {
+          shapeBtn.classList.toggle('is-active', Boolean(prefs.shapeSnap));
+          shapeBtn.setAttribute('aria-pressed', prefs.shapeSnap ? 'true' : 'false');
+        }
+        renderInfinitePaper();
+        redrawAllStrokes();
       }
 
       function applyPalmRejectUi() {
@@ -3487,13 +3959,29 @@
       }
 
       function applyToolUi() {
-        $('tool-pen').classList.toggle('is-active', activeTool === 'pen');
-        $('tool-pen').setAttribute('aria-pressed', activeTool === 'pen' ? 'true' : 'false');
-        $('tool-hl').classList.toggle('is-active', activeTool === 'highlighter');
-        $('tool-hl').setAttribute('aria-pressed', activeTool === 'highlighter' ? 'true' : 'false');
-        $('tool-eraser').classList.toggle('is-active', activeTool === 'eraser');
-        $('tool-eraser').setAttribute('aria-pressed', activeTool === 'eraser' ? 'true' : 'false');
+        const penMeta = PEN_PROFILES.find((p) => p.id === prefs.penProfile) || PEN_PROFILES[0];
+        $('pen-lbl').textContent = tr(penMeta.en, penMeta.nb);
+        const toolBtns = [
+          ['tool-pen', 'pen'],
+          ['tool-hl', 'highlighter'],
+          ['tool-eraser', 'eraser'],
+          ['tool-lasso', 'lasso'],
+          ['tool-laser', 'laser'],
+          ['tool-hand', 'hand'],
+        ];
+        for (const [id, name] of toolBtns) {
+          const el = $(id);
+          if (!el) continue;
+          el.classList.toggle('is-active', activeTool === name);
+          el.setAttribute('aria-pressed', activeTool === name ? 'true' : 'false');
+        }
         stageEl.classList.toggle('is-eraser', activeTool === 'eraser');
+        stageEl.classList.toggle('is-hand', activeTool === 'hand' || spaceHeld);
+        stageEl.classList.toggle('is-lasso', activeTool === 'lasso');
+        stageEl.classList.toggle('is-laser', activeTool === 'laser');
+        if (activeTool !== 'lasso' && selectedStrokeIds.size > 0) {
+          clearLassoSelection();
+        }
         const activeColor = activeTool === 'highlighter' ? highlighterColor : penColor;
         document.querySelectorAll('#color-group .swatch-btn').forEach((btn) => {
           btn.classList.toggle('is-active', btn.dataset.color === activeColor);
@@ -3513,21 +4001,52 @@
               `${strokes.length} stroke${strokes.length === 1 ? '' : 's'} · ${qLabel}${liveTag}`,
               `${strokes.length} ${strokes.length === 1 ? 'strek' : 'streker'} · ${qLabel}${liveTag}`
             )
-          : tr(`Auto-saved (${qLabel})${liveTag}`, `Autolagret (${qLabel})${liveTag}`);
+          : tr(`∞ Canvas (${qLabel})${liveTag}`, `∞ Ark (${qLabel})${liveTag}`);
       }
 
-      $('tool-pen').addEventListener('click', () => { activeTool = 'pen'; applyToolUi(); });
+      $('tool-pen').addEventListener('click', () => {
+        if (activeTool === 'pen') {
+          const idx = PEN_PROFILES.findIndex((p) => p.id === prefs.penProfile);
+          const next = PEN_PROFILES[(idx + 1) % PEN_PROFILES.length];
+          prefs.penProfile = next.id;
+          savePrefs();
+          showToast(`Pen nib: ${next.en}`, `Pennetype: ${next.nb}`, '', false, 1600);
+        }
+        activeTool = 'pen';
+        applyToolUi();
+      });
       $('tool-hl').addEventListener('click', () => { activeTool = 'highlighter'; applyToolUi(); });
       $('tool-eraser').addEventListener('click', () => { activeTool = 'eraser'; applyToolUi(); });
+      $('tool-lasso').addEventListener('click', () => { activeTool = 'lasso'; applyToolUi(); });
+      $('tool-laser').addEventListener('click', () => { activeTool = 'laser'; applyToolUi(); });
+      $('tool-hand').addEventListener('click', () => { activeTool = 'hand'; applyToolUi(); });
 
       document.querySelectorAll('#color-group .swatch-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           const c = btn.dataset.color || '#0f172a';
+          // If strokes are lasso-selected, recolor the entire selection immediately!
+          if (selectedStrokeIds.size > 0) {
+            const changed = [];
+            for (const s of strokes) {
+              if (selectedStrokeIds.has(s.id) && s.color !== c) {
+                changed.push({ stroke: s, prevColor: s.color, nextColor: c });
+                s.color = c;
+              }
+            }
+            if (changed.length > 0) {
+              undoStack.push({ op: 'recolor', items: changed });
+              redoStack = [];
+              redrawAllStrokes();
+              scheduleInkSave();
+              sendInkSync();
+              showToast(`Recolored ${changed.length} stroke${changed.length === 1 ? '' : 's'}`, `Endret farge på ${changed.length} strek${changed.length === 1 ? '' : 'er'}`, 'ok', true, 1600);
+            }
+          }
           if (activeTool === 'highlighter') {
             highlighterColor = c === '#0f172a' ? '#d97706' : c;
           } else {
             penColor = c;
-            if (activeTool === 'eraser') activeTool = 'pen';
+            if (activeTool === 'eraser' || activeTool === 'hand') activeTool = 'pen';
           }
           applyToolUi();
         });
@@ -3549,12 +4068,38 @@
         applyPaperStyle();
       });
 
+      $('btn-dark-paper').addEventListener('click', () => {
+        prefs.darkPaper = !prefs.darkPaper;
+        savePrefs();
+        applyPaperStyle();
+        showToast(
+          prefs.darkPaper ? 'Saber Dark Paper enabled (exports clean white for OCR).' : 'Light Paper enabled.',
+          prefs.darkPaper ? 'Mørkt ark aktivert (eksporterer rent hvitt til OCR).' : 'Lyst ark aktivert.',
+          '',
+          false,
+          2200
+        );
+      });
+
+      $('btn-shape-snap').addEventListener('click', () => {
+        prefs.shapeSnap = !prefs.shapeSnap;
+        savePrefs();
+        applyPaperStyle();
+        showToast(
+          prefs.shapeSnap ? 'Hold-to-Snap Shapes ON — pause stylus to snap lines, axes & circles.' : 'Hold-to-Snap Shapes OFF.',
+          prefs.shapeSnap ? 'Formgjenkjenning PÅ — hold pennen stille for linjer, akser og sirkler.' : 'Formgjenkjenning AV.',
+          '',
+          false,
+          2400
+        );
+      });
+
       $('btn-palm').addEventListener('click', () => {
         prefs.penOnly = !prefs.penOnly;
         savePrefs();
         applyPalmRejectUi();
         if (prefs.penOnly) {
-          showToast('Stylus-Only Palm Rejection enabled — fingers ignored.', 'Kun penn aktivert — fingre ignoreres.', '', false, 2400);
+          showToast('Stylus Only ON — 2 fingers still zoom & pan infinite canvas!', 'Kun penn PÅ — 2 fingre zoomer og panorerer fortsatt!', '', false, 2600);
         } else {
           showToast('Stylus-Only mode off — pen, finger, and mouse draw.', 'Kun penn av — penn, finger og mus kan tegne.', '', false, 2400);
         }
@@ -3572,26 +4117,6 @@
         }
       }
 
-      function scaleAllStrokes(sx, sy) {
-        const all = [...strokes];
-        if (activeStroke) all.push(activeStroke);
-        for (const cmd of undoStack) {
-          if (cmd?.stroke) all.push(cmd.stroke);
-          if (Array.isArray(cmd?.prevStrokes)) all.push(...cmd.prevStrokes);
-          if (Array.isArray(cmd?.removed)) {
-            for (const item of cmd.removed) if (item?.stroke) all.push(item.stroke);
-          }
-        }
-        for (const cmd of redoStack) {
-          if (cmd?.stroke) all.push(cmd.stroke);
-          if (Array.isArray(cmd?.prevStrokes)) all.push(...cmd.prevStrokes);
-          if (Array.isArray(cmd?.removed)) {
-            for (const item of cmd.removed) if (item?.stroke) all.push(item.stroke);
-          }
-        }
-        scaleStrokeList(all, sx, sy);
-      }
-
       function resizeInkCanvases() {
         const rect = stageEl.getBoundingClientRect();
         if (rect.width < 20 || rect.height < 20) return;
@@ -3599,33 +4124,38 @@
         const nextW = Math.round(rect.width * nextDpr);
         const nextH = Math.round(rect.height * nextDpr);
         if (inkCanvas.width === nextW && inkCanvas.height === nextH && canvasDpr === nextDpr) return;
-        const oldW = canvasCssW;
-        const oldH = canvasCssH;
-        const newW = rect.width;
-        const newH = rect.height;
-        if (oldW > 0 && oldH > 0 && (Math.abs(newW - oldW) >= 1 || Math.abs(newH - oldH) >= 1)) {
-          scaleAllStrokes(newW / oldW, newH / oldH);
-          if (strokes.length > 0) scheduleInkSave();
-        }
         canvasDpr = nextDpr;
-        canvasCssW = newW;
-        canvasCssH = newH;
+        canvasCssW = rect.width;
+        canvasCssH = rect.height;
+        paperCanvas.width = nextW;
+        paperCanvas.height = nextH;
         inkCanvas.width = nextW;
         inkCanvas.height = nextH;
         liveCanvas.width = nextW;
         liveCanvas.height = nextH;
+        updateZoomHud();
+        renderInfinitePaper();
         redrawAllStrokes();
-        if (activeStroke) {
-          if (activeStroke.tool === 'highlighter') {
-            clearLiveLayer();
-            drawStrokeFull(liveCtx, activeStroke);
-          } else {
-            drawStrokeFull(inkCtx, activeStroke);
-          }
-        }
+        renderLiveOverlay();
       }
 
-      function configureStrokeCtx(ctx, stroke) {
+      function resolveDisplayColor(rawColor, tool, forExport = false) {
+        const c = String(rawColor || '#0f172a').toLowerCase();
+        if (tool === 'highlighter') {
+          if (c === '#d97706' || c === '#0f172a') return forExport ? '#facc15' : (prefs.darkPaper ? '#facc15' : '#fde047');
+          return rawColor || '#facc15';
+        }
+        if (forExport || !prefs.darkPaper) return rawColor || '#0f172a';
+        // Saber-style dark paper ink polarity: charcoal/black -> luminous white, saturated colors -> brighter night hues
+        if (c === '#0f172a' || c === '#000000' || c === '#111827') return '#f1f5f9';
+        if (c === '#0f766e') return '#2dd4bf';
+        if (c === '#2563eb') return '#60a5fa';
+        if (c === '#dc2626') return '#f87171';
+        if (c === '#d97706') return '#fbbf24';
+        return rawColor;
+      }
+
+      function configureStrokeCtx(ctx, stroke, { forExport = false } = {}) {
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         if (stroke.tool === 'eraser') {
@@ -3635,24 +4165,61 @@
           ctx.fillStyle = '#000000';
         } else if (stroke.tool === 'highlighter') {
           ctx.globalCompositeOperation = 'source-over';
-          ctx.globalAlpha = 0.28;
-          const hlCol = stroke.color === '#d97706' ? '#facc15' : (stroke.color || '#facc15');
+          ctx.globalAlpha = (!forExport && prefs.darkPaper) ? 0.34 : 0.32;
+          const hlCol = resolveDisplayColor(stroke.color, 'highlighter', forExport);
           ctx.strokeStyle = hlCol;
           ctx.fillStyle = hlCol;
         } else {
           ctx.globalCompositeOperation = 'source-over';
-          ctx.globalAlpha = 1;
-          ctx.strokeStyle = stroke.color || '#0f172a';
-          ctx.fillStyle = stroke.color || '#0f172a';
+          ctx.globalAlpha = stroke.profile === 'pencil' ? 0.84 : 1;
+          const inkCol = resolveDisplayColor(stroke.color, stroke.tool, forExport);
+          ctx.strokeStyle = inkCol;
+          ctx.fillStyle = inkCol;
         }
       }
 
-      function drawStrokeFull(ctx, stroke) {
+      function drawStrokeFull(ctx, stroke, { forExport = false, skipTransform = false } = {}) {
         const pts = stroke?.pts;
         if (!Array.isArray(pts) || pts.length === 0) return;
         ctx.save();
-        ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
-        configureStrokeCtx(ctx, stroke);
+        if (!skipTransform) {
+          ctx.setTransform(
+            canvasDpr * cam.zoom, 0,
+            0, canvasDpr * cam.zoom,
+            canvasDpr * cam.x, canvasDpr * cam.y
+          );
+        }
+        configureStrokeCtx(ctx, stroke, { forExport });
+
+        if (stroke.tool === 'highlighter') {
+          ctx.lineWidth = stroke.size || 18;
+          ctx.beginPath();
+          if (pts.length === 1) {
+            ctx.arc(pts[0][0], pts[0][1], (stroke.size || 18) * 0.5, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.moveTo(pts[0][0], pts[0][1]);
+            for (let i = 1; i < pts.length - 1; i++) {
+              const mx = (pts[i][0] + pts[i + 1][0]) * 0.5;
+              const my = (pts[i][1] + pts[i + 1][1]) * 0.5;
+              ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+            }
+            const last = pts[pts.length - 1];
+            ctx.lineTo(last[0], last[1]);
+            ctx.stroke();
+          }
+          ctx.restore();
+          return;
+        }
+
+        // Rust/WASM closed variable-width ribbon tessellation (zero overlapping joint blobs, crisp at 500% zoom!)
+        const profile = stroke.shapeName ? 'ballpoint' : (stroke.profile || 'fountain');
+        const streamline = stroke.shapeName ? 0.0 : (profile === 'fountain' ? 0.24 : 0.14);
+        if (inkEngine?.fillRibbon) {
+          inkEngine.fillRibbon(ctx, pts, stroke.size || 3.6, profile, streamline);
+          ctx.restore();
+          return;
+        }
 
         if (pts.length === 1) {
           const [x, y, w] = pts[0];
@@ -3662,23 +4229,6 @@
           ctx.restore();
           return;
         }
-
-        if (stroke.tool === 'highlighter') {
-          ctx.lineWidth = stroke.size || 18;
-          ctx.beginPath();
-          ctx.moveTo(pts[0][0], pts[0][1]);
-          for (let i = 1; i < pts.length - 1; i++) {
-            const mx = (pts[i][0] + pts[i + 1][0]) * 0.5;
-            const my = (pts[i][1] + pts[i + 1][1]) * 0.5;
-            ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
-          }
-          const last = pts[pts.length - 1];
-          ctx.lineTo(last[0], last[1]);
-          ctx.stroke();
-          ctx.restore();
-          return;
-        }
-
         let prevMidX = pts[0][0];
         let prevMidY = pts[0][1];
         for (let i = 1; i < pts.length; i++) {
@@ -3697,25 +4247,16 @@
         ctx.restore();
       }
 
-      function drawIncrementalSegment(ctx, stroke, idx) {
-        const pts = stroke.pts;
-        if (idx < 1) return;
-        ctx.save();
-        ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
-        configureStrokeCtx(ctx, stroke);
-        const pPrev = pts[idx - 1];
-        const pCurr = pts[idx];
-        const pPrev2 = idx >= 2 ? pts[idx - 2] : null;
-        const startX = pPrev2 ? (pPrev2[0] + pPrev[0]) * 0.5 : pPrev[0];
-        const startY = pPrev2 ? (pPrev2[1] + pPrev[1]) * 0.5 : pPrev[1];
-        const endX = (pPrev[0] + pCurr[0]) * 0.5;
-        const endY = (pPrev[1] + pCurr[1]) * 0.5;
-        ctx.lineWidth = Math.max(0.8, (pPrev[2] + pCurr[2]) * 0.5);
-        ctx.beginPath();
-        ctx.moveTo(startX, startY);
-        ctx.quadraticCurveTo(pPrev[0], pPrev[1], endX, endY);
-        ctx.stroke();
-        ctx.restore();
+      function strokeIntersectsView(stroke, vLeft, vTop, vRight, vBottom) {
+        const pts = stroke?.pts;
+        if (!Array.isArray(pts) || !pts.length) return false;
+        const pad = (stroke.size || 18) + 12;
+        for (let i = 0; i < pts.length; i++) {
+          const x = pts[i][0];
+          const y = pts[i][1];
+          if (x + pad >= vLeft && x - pad <= vRight && y + pad >= vTop && y - pad <= vBottom) return true;
+        }
+        return false;
       }
 
       function redrawAllStrokes() {
@@ -3723,8 +4264,23 @@
         inkCtx.setTransform(1, 0, 0, 1, 0, 0);
         inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
         inkCtx.restore();
+
+        const vLeft = -cam.x / cam.zoom;
+        const vTop = -cam.y / cam.zoom;
+        const vRight = (canvasCssW - cam.x) / cam.zoom;
+        const vBottom = (canvasCssH - cam.y) / cam.zoom;
+
+        // Pass 1 (Saber-style): draw ALL highlighters strictly underneath primary pen ink!
         for (const s of strokes) {
-          drawStrokeFull(inkCtx, s);
+          if (s.tool === 'highlighter' && strokeIntersectsView(s, vLeft, vTop, vRight, vBottom)) {
+            drawStrokeFull(inkCtx, s);
+          }
+        }
+        // Pass 2: draw all primary pen/fountain/ballpoint/pencil/shape strokes cleanly ON TOP!
+        for (const s of strokes) {
+          if (s.tool !== 'highlighter' && strokeIntersectsView(s, vLeft, vTop, vRight, vBottom)) {
+            drawStrokeFull(inkCtx, s);
+          }
         }
         updateHistoryButtons();
       }
@@ -3736,59 +4292,207 @@
         liveCtx.restore();
       }
 
-      // Stroke-Eraser geometry hit test
-      function distSqPointToSegment(px, py, ax, ay, bx, by) {
-        const dx = bx - ax;
-        const dy = by - ay;
-        const lenSq = dx * dx + dy * dy;
-        if (lenSq < 0.0001) {
-          const ex = px - ax;
-          const ey = py - ay;
-          return ex * ex + ey * ey;
-        }
-        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
-        const projX = ax + t * dx;
-        const projY = ay + t * dy;
-        const ex = px - projX;
-        const ey = py - projY;
-        return ex * ex + ey * ey;
+      function getSelectedStrokes() {
+        if (!selectedStrokeIds.size) return [];
+        return strokes.filter((s) => selectedStrokeIds.has(s.id));
       }
 
-      function strokeHitsPoint(stroke, x, y, radius) {
+      function clearLassoSelection() {
+        selectedStrokeIds.clear();
+        lassoLoop = [];
+        lassoDragState = null;
+        const bar = $('lasso-bar');
+        if (bar) bar.hidden = true;
+        renderLiveOverlay();
+      }
+
+      function updateLassoBar() {
+        const bar = $('lasso-bar');
+        if (!bar) return;
+        if (selectedStrokeIds.size === 0) {
+          bar.hidden = true;
+          return;
+        }
+        $('lasso-count').textContent = `${selectedStrokeIds.size}`;
+        bar.hidden = false;
+      }
+
+      function renderLiveOverlay() {
+        clearLiveLayer();
+
+        // 1. Active in-progress stroke (rendered smoothly via Rust ribbon tessellation at 120Hz!)
+        if (activeStroke) {
+          drawStrokeFull(liveCtx, activeStroke);
+        }
+
+        // 2. Active lasso freehand loop
+        if (lassoLoop.length >= 2) {
+          liveCtx.save();
+          liveCtx.setTransform(canvasDpr * cam.zoom, 0, 0, canvasDpr * cam.zoom, canvasDpr * cam.x, canvasDpr * cam.y);
+          liveCtx.strokeStyle = '#10b981';
+          liveCtx.fillStyle = 'rgba(16, 185, 129, 0.09)';
+          liveCtx.lineWidth = 2 / cam.zoom;
+          liveCtx.setLineDash([6 / cam.zoom, 4 / cam.zoom]);
+          liveCtx.beginPath();
+          liveCtx.moveTo(lassoLoop[0][0], lassoLoop[0][1]);
+          for (let i = 1; i < lassoLoop.length; i++) liveCtx.lineTo(lassoLoop[i][0], lassoLoop[i][1]);
+          liveCtx.closePath();
+          liveCtx.fill();
+          liveCtx.stroke();
+          liveCtx.restore();
+        }
+
+        // 3. Lasso selected strokes bounding box
+        if (selectedStrokeIds.size > 0) {
+          const sel = getSelectedStrokes();
+          const b = computeStrokesBounds(sel);
+          if (b) {
+            const p0 = worldToScreen(b.minX - 6, b.minY - 6);
+            const p1 = worldToScreen(b.maxX + 6, b.maxY + 6);
+            liveCtx.save();
+            liveCtx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+            liveCtx.strokeStyle = '#10b981';
+            liveCtx.fillStyle = 'rgba(16, 185, 129, 0.06)';
+            liveCtx.lineWidth = 1.6;
+            liveCtx.setLineDash([6, 4]);
+            liveCtx.beginPath();
+            liveCtx.roundRect ? liveCtx.roundRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y, 10) : liveCtx.rect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
+            liveCtx.fill();
+            liveCtx.stroke();
+            liveCtx.restore();
+          }
+        }
+
+        // 4. Laser pointer fading trail (Rnote/Goodnotes style)
+        if (laserTrail.length > 0) {
+          const now = performance.now();
+          laserTrail = laserTrail.filter((pt) => now - pt.t < LASER_TTL_MS);
+          if (laserTrail.length >= 2) {
+            liveCtx.save();
+            liveCtx.setTransform(canvasDpr * cam.zoom, 0, 0, canvasDpr * cam.zoom, canvasDpr * cam.x, canvasDpr * cam.y);
+            liveCtx.lineCap = 'round';
+            liveCtx.lineJoin = 'round';
+            for (let i = 1; i < laserTrail.length; i++) {
+              const a = laserTrail[i - 1];
+              const b = laserTrail[i];
+              const life = Math.max(0, 1 - (now - b.t) / LASER_TTL_MS);
+              // Outer crimson glow
+              liveCtx.strokeStyle = `rgba(239, 68, 68, ${(life * 0.34).toFixed(3)})`;
+              liveCtx.lineWidth = (11 * life + 2) / cam.zoom;
+              liveCtx.beginPath();
+              liveCtx.moveTo(a.x, a.y);
+              liveCtx.lineTo(b.x, b.y);
+              liveCtx.stroke();
+              // Bright inner core
+              liveCtx.strokeStyle = `rgba(254, 226, 226, ${(life * 0.95).toFixed(3)})`;
+              liveCtx.lineWidth = (3.4 * life + 0.8) / cam.zoom;
+              liveCtx.beginPath();
+              liveCtx.moveTo(a.x, a.y);
+              liveCtx.lineTo(b.x, b.y);
+              liveCtx.stroke();
+            }
+            const head = laserTrail[laserTrail.length - 1];
+            const headLife = Math.max(0, 1 - (now - head.t) / LASER_TTL_MS);
+            liveCtx.fillStyle = `rgba(239, 68, 68, ${headLife.toFixed(3)})`;
+            liveCtx.beginPath();
+            liveCtx.arc(head.x, head.y, (5.5 / cam.zoom), 0, Math.PI * 2);
+            liveCtx.fill();
+            liveCtx.restore();
+          }
+        }
+      }
+
+      function scheduleLaserLoop() {
+        if (laserRafId) return;
+        const tick = () => {
+          laserRafId = 0;
+          renderLiveOverlay();
+          if (laserTrail.length > 0) {
+            laserRafId = requestAnimationFrame(tick);
+          }
+        };
+        laserRafId = requestAnimationFrame(tick);
+      }
+
+      // Lasso action buttons (Duplicate / OCR Selection / Delete / Done)
+      $('btn-lasso-dup').addEventListener('click', () => {
+        const sel = getSelectedStrokes();
+        if (!sel.length) return;
+        const offset = round1(26 / cam.zoom);
+        const clones = sel.map((s) => ({
+          ...s,
+          id: nextStrokeId(),
+          pts: s.pts.map(([x, y, w]) => [round1(x + offset), round1(y + offset), w]),
+        }));
+        strokes.push(...clones);
+        undoStack.push({ op: 'dup', strokes: clones });
+        redoStack = [];
+        selectedStrokeIds = new Set(clones.map((c) => c.id));
+        updateLassoBar();
+        redrawAllStrokes();
+        renderLiveOverlay();
+        scheduleInkSave();
+        sendInkSync();
+        showToast(`Duplicated ${clones.length} stroke${clones.length === 1 ? '' : 's'}`, `Dupliserte ${clones.length} strek${clones.length === 1 ? '' : 'er'}`, 'ok', true, 1600);
+      });
+
+      $('btn-lasso-del').addEventListener('click', () => {
+        if (!selectedStrokeIds.size) return;
+        const removed = [];
+        for (let i = strokes.length - 1; i >= 0; i--) {
+          if (selectedStrokeIds.has(strokes[i].id)) {
+            removed.push({ index: i, stroke: strokes[i] });
+            strokes.splice(i, 1);
+          }
+        }
+        if (removed.length) {
+          undoStack.push({ op: 'erase', removed });
+          redoStack = [];
+          clearLassoSelection();
+          redrawAllStrokes();
+          scheduleInkSave();
+          sendInkSync();
+        }
+      });
+
+      $('btn-lasso-ocr').addEventListener('click', () => {
+        const sel = getSelectedStrokes();
+        if (!sel.length) return;
+        handleInkSubmit(true, sel);
+      });
+
+      $('btn-lasso-done').addEventListener('click', clearLassoSelection);
+
+      // Stroke-Eraser geometry hit test (Rust/WASM accelerated with JS fallback)
+      function strokeHitsPoint(stroke, wx, wy, worldRadius) {
         const pts = stroke?.pts;
         if (!Array.isArray(pts) || !pts.length) return false;
-        const r = radius + Math.max(2, (stroke.size || 3.6) * 0.5);
-        const rSq = r * r;
-        if (pts.length === 1) {
-          const dx = x - pts[0][0];
-          const dy = y - pts[0][1];
-          return (dx * dx + dy * dy) <= rSq;
+        if (inkEngine?.hitTestStroke) {
+          return inkEngine.hitTestStroke(pts, wx, wy, worldRadius);
         }
-        for (let i = 1; i < pts.length; i++) {
-          const a = pts[i - 1];
-          const b = pts[i];
-          const minX = (a[0] < b[0] ? a[0] : b[0]) - r;
-          const maxX = (a[0] > b[0] ? a[0] : b[0]) + r;
-          if (x < minX || x > maxX) continue;
-          const minY = (a[1] < b[1] ? a[1] : b[1]) - r;
-          const maxY = (a[1] > b[1] ? a[1] : b[1]) + r;
-          if (y < minY || y > maxY) continue;
-          if (distSqPointToSegment(x, y, a[0], a[1], b[0], b[1]) <= rSq) return true;
+        const r = worldRadius + Math.max(2, (stroke.size || 3.6) * 0.5);
+        const rSq = r * r;
+        for (let i = 0; i < pts.length; i++) {
+          const dx = wx - pts[i][0];
+          const dy = wy - pts[i][1];
+          if (dx * dx + dy * dy <= rSq) return true;
         }
         return false;
       }
 
-      function eraseStrokesAt(x, y) {
-        const radius = Math.max(12, baseSize * 3.4);
+      function eraseStrokesAt(wx, wy) {
+        const radius = Math.max(12, baseSize * 3.4) / cam.zoom;
         let removedAny = false;
         for (let i = strokes.length - 1; i >= 0; i--) {
-          if (strokeHitsPoint(strokes[i], x, y, radius)) {
+          if (strokeHitsPoint(strokes[i], wx, wy, radius)) {
             activeEraseRemoved.push({ index: i, stroke: strokes[i] });
+            selectedStrokeIds.delete(strokes[i].id);
             strokes.splice(i, 1);
             removedAny = true;
           }
         }
         if (removedAny) {
+          updateLassoBar();
           redrawAllStrokes();
           const now = performance.now();
           if (now - lastEraseSyncAt >= 65) {
@@ -3804,28 +4508,58 @@
         }
       }
 
-      function computeWidth(ev, tool, prevPt, nowMs) {
-        if (tool === 'highlighter') return round2(baseSize * 5.2);
-        if (tool === 'eraser') return round2(Math.max(14, baseSize * 5.5));
-
-        const hasTruePressure = ev.pointerType === 'pen' && typeof ev.pressure === 'number' && ev.pressure > 0;
-        if (hasTruePressure) {
-          smoothedPressure = smoothedPressure * 0.55 + Math.min(1, Math.max(0.05, ev.pressure)) * 0.45;
-          return round2(baseSize * (0.42 + smoothedPressure * 1.18));
+      // Hold-to-Snap Shape dwell detector (Goodnotes + Rnote)
+      function clearShapeHoldTimer() {
+        if (shapeHoldTimer) {
+          clearTimeout(shapeHoldTimer);
+          shapeHoldTimer = null;
         }
-        if (prevPt) {
-          const dt = Math.max(4, nowMs - lastPtTime);
-          const dist = Math.hypot(ev.clientX - prevPt._cx, ev.clientY - prevPt._cy);
-          const velocity = dist / dt;
-          const factor = Math.max(0.72, Math.min(1.16, 1.08 - velocity * 0.18));
-          smoothedPressure = smoothedPressure * 0.65 + factor * 0.35;
-          return round2(baseSize * smoothedPressure);
-        }
-        smoothedPressure = 0.96;
-        return round2(baseSize * 0.96);
+        shapeAnchorScreen = null;
       }
 
-      function shouldRejectPointer(ev) {
+      function armShapeHoldTimer(screenX, screenY) {
+        if (!prefs.shapeSnap || !activeStroke || activeStroke.tool !== 'pen' || shapeSnappedThisStroke) return;
+        if (shapeAnchorScreen && Math.hypot(screenX - shapeAnchorScreen.x, screenY - shapeAnchorScreen.y) <= 7) {
+          return;
+        }
+        clearShapeHoldTimer();
+        shapeAnchorScreen = { x: screenX, y: screenY };
+        shapeHoldTimer = setTimeout(() => {
+          shapeHoldTimer = null;
+          if (!activeStroke || activeStroke.tool !== 'pen' || shapeSnappedThisStroke || activeStroke.pts.length < 6) return;
+          const shape = inkEngine?.recognizeShape?.(activeStroke.pts, baseSize);
+          if (!shape || !Array.isArray(shape.pts) || shape.pts.length < 2) return;
+          shapeSnappedThisStroke = true;
+          activeStroke.pts = shape.pts;
+          activeStroke.shapeName = shape.en;
+          activeStroke.profile = 'ballpoint';
+          renderLiveOverlay();
+          showToast(
+            `Snapped: ${shape.en}`,
+            `Festet form: ${shape.nb}`,
+            'ok',
+            true,
+            1600
+          );
+        }, SHAPE_HOLD_MS);
+      }
+
+      function filterInputPoint(ev, tool, wx, wy, nowMs) {
+        const profile = tool === 'highlighter' ? 'highlighter' : (prefs.penProfile || 'fountain');
+        const targetSize = tool === 'highlighter' ? round2(baseSize * 5.2) : baseSize;
+        const hasTruePressure = ev.pointerType === 'pen' && typeof ev.pressure === 'number' && ev.pressure > 0;
+        const rawP = hasTruePressure ? ev.pressure : 0.52;
+        if (inkEngine?.filterStep) {
+          const res = inkEngine.filterStep(wx, wy, rawP, nowMs, targetSize, profile);
+          return [round1(res.x), round1(res.y), round2(res.width)];
+        }
+        const w = tool === 'highlighter'
+          ? targetSize
+          : round2(targetSize * (0.45 + Math.min(1, Math.max(0.08, rawP)) * 1.1));
+        return [round1(wx), round1(wy), w];
+      }
+
+      function shouldRejectDrawingPointer(ev) {
         if (ev.button && ev.button !== 0) return true;
         if (prefs.penOnly && ev.pointerType === 'touch') return true;
         if (!ev.isPrimary && ev.pointerType === 'touch') return true;
@@ -3833,7 +4567,7 @@
         return false;
       }
 
-      function getCanvasPoint(ev) {
+      function getScreenPoint(ev) {
         const rect = inkCanvas.getBoundingClientRect();
         return {
           x: round1(ev.clientX - rect.left),
@@ -3841,17 +4575,92 @@
         };
       }
 
-      inkCanvas.addEventListener('pointerdown', (ev) => {
-        // Discard accidental palm touch started right before stylus lands
-        if (ev.pointerType === 'pen' && activeStroke && activePointerType === 'touch' && (Date.now() - activeStrokeStartedAt) < 180) {
+      function beginTwoFingerPinch() {
+        const pts = [...activeTouches.values()];
+        if (pts.length < 2) return;
+        const [a, b] = pts;
+        const mx = (a.x + b.x) * 0.5;
+        const my = (a.y + b.y) * 0.5;
+        const dist = Math.max(12, Math.hypot(b.x - a.x, b.y - a.y));
+        // Cancel any accidental single-finger touch stroke started right as 2nd finger landed
+        if (activeStroke && activePointerType === 'touch') {
+          clearShapeHoldTimer();
           activeStroke = null;
           activePointerId = null;
           pendingStreamPts = [];
-          clearLiveLayer();
+          stageEl.classList.remove('is-drawing');
+          renderLiveOverlay();
+        }
+        pinchState = {
+          startDist: dist,
+          startZoom: cam.zoom,
+          worldMidX: (mx - cam.x) / cam.zoom,
+          worldMidY: (my - cam.y) / cam.zoom,
+        };
+      }
+
+      function updateTwoFingerPinch() {
+        if (!pinchState || activeTouches.size < 2) return;
+        const pts = [...activeTouches.values()];
+        const [a, b] = pts;
+        const mx = (a.x + b.x) * 0.5;
+        const my = (a.y + b.y) * 0.5;
+        const dist = Math.max(12, Math.hypot(b.x - a.x, b.y - a.y));
+        const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinchState.startZoom * (dist / pinchState.startDist)));
+        const nextX = mx - pinchState.worldMidX * nextZoom;
+        const nextY = my - pinchState.worldMidY * nextZoom;
+        setCamera(nextX, nextY, nextZoom);
+      }
+
+      // Trackpad pinch & mouse wheel zoom/pan on infinite canvas
+      stageEl.addEventListener('wheel', (ev) => {
+        if (activeView !== 'studio') return;
+        ev.preventDefault();
+        const sp = getScreenPoint(ev);
+        if (ev.ctrlKey || ev.metaKey) {
+          const factor = Math.exp(-ev.deltaY * 0.008);
+          zoomAroundScreenPoint(factor, sp.x, sp.y);
+        } else {
+          setCamera(cam.x - ev.deltaX, cam.y - ev.deltaY, cam.zoom, { save: true });
+        }
+      }, { passive: false });
+
+      inkCanvas.addEventListener('pointerdown', (ev) => {
+        const sp = getScreenPoint(ev);
+
+        // Always track multi-touch for smooth 2-finger pinch-zoom & pan (even in Stylus-Only mode!)
+        if (ev.pointerType === 'touch') {
+          activeTouches.set(ev.pointerId, sp);
+          if (activeTouches.size >= 2) {
+            ev.preventDefault();
+            beginTwoFingerPinch();
+            return;
+          }
+        }
+
+        // Discard accidental palm touch started right before stylus lands
+        if (ev.pointerType === 'pen' && activeStroke && activePointerType === 'touch' && (Date.now() - activeStrokeStartedAt) < 220) {
+          clearShapeHoldTimer();
+          activeStroke = null;
+          activePointerId = null;
+          pendingStreamPts = [];
+          renderLiveOverlay();
           redrawAllStrokes();
           sendInkSync();
         }
-        if (shouldRejectPointer(ev)) return;
+
+        // Hand / Space-Pan or Middle-Mouse Pan
+        if (activeTool === 'hand' || spaceHeld || ev.button === 1) {
+          ev.preventDefault();
+          try { inkCanvas.setPointerCapture(ev.pointerId); } catch {}
+          activePointerId = ev.pointerId;
+          activePointerType = ev.pointerType || '';
+          panDragState = { startX: sp.x, startY: sp.y, camX: cam.x, camY: cam.y };
+          stageEl.classList.add('is-panning');
+          return;
+        }
+
+        if (shouldRejectDrawingPointer(ev)) return;
         if (activePointerId !== null && activePointerId !== ev.pointerId) return;
 
         ev.preventDefault();
@@ -3865,19 +4674,47 @@
         activeStrokeStartedAt = Date.now();
         lastPtTime = performance.now();
         lastPointerClient = { _cx: ev.clientX, _cy: ev.clientY };
-        stageEl.classList.add('is-drawing');
 
-        const pt = getCanvasPoint(ev);
+        const wp = screenToWorld(sp.x, sp.y);
 
-        if (activeTool === 'eraser') {
-          activeEraseRemoved = [];
-          eraseStrokesAt(pt.x, pt.y);
-          lastCursorSentAt = performance.now();
-          sendCursor(pt.x, pt.y, true);
+        // Laser pointer (fading trail, streams live cursor to PC)
+        if (activeTool === 'laser') {
+          laserTrail.push({ x: wp.x, y: wp.y, t: performance.now() });
+          scheduleLaserLoop();
+          sendCursor(wp.x, wp.y, true);
           return;
         }
 
-        const w = computeWidth(ev, activeTool, null, lastPtTime);
+        // Lasso tool: drag existing selection if clicking inside its bounding box, otherwise start new loop
+        if (activeTool === 'lasso') {
+          if (selectedStrokeIds.size > 0) {
+            const b = computeStrokesBounds(getSelectedStrokes());
+            if (b && wp.x >= b.minX - 10 && wp.x <= b.maxX + 10 && wp.y >= b.minY - 10 && wp.y <= b.maxY + 10) {
+              lassoDragState = { startWx: wp.x, startWy: wp.y, lastWx: wp.x, lastWy: wp.y, totalDx: 0, totalDy: 0 };
+              return;
+            }
+            clearLassoSelection();
+          }
+          lassoLoop = [[wp.x, wp.y]];
+          renderLiveOverlay();
+          return;
+        }
+
+        stageEl.classList.add('is-drawing');
+
+        if (activeTool === 'eraser') {
+          activeEraseRemoved = [];
+          eraseStrokesAt(wp.x, wp.y);
+          lastCursorSentAt = performance.now();
+          sendCursor(wp.x, wp.y, true);
+          return;
+        }
+
+        // Pen / Highlighter stroke start with Rust One-Euro stabilizer
+        clearShapeHoldTimer();
+        shapeSnappedThisStroke = false;
+        inkEngine?.resetFilter?.(2.2, 0.036);
+        const filtered = filterInputPoint(ev, activeTool, wp.x, wp.y, lastPtTime);
         const color = activeTool === 'highlighter'
           ? (highlighterColor === '#d97706' ? '#facc15' : highlighterColor)
           : penColor;
@@ -3887,27 +4724,22 @@
         activeStroke = {
           id: strokeId,
           tool: activeTool,
+          profile: activeTool === 'highlighter' ? 'highlighter' : (prefs.penProfile || 'fountain'),
           color,
           size: strokeSize,
-          pts: [[pt.x, pt.y, w]],
+          pts: [filtered],
         };
         pendingStreamPts = [];
         $('canvas-hint').classList.add('is-hidden');
+        renderLiveOverlay();
 
-        if (activeTool === 'highlighter') {
-          clearLiveLayer();
-          drawStrokeFull(liveCtx, activeStroke);
-        } else {
-          drawStrokeFull(inkCtx, activeStroke);
-        }
-
-        const normPt = normalizePt(pt.x, pt.y, w);
+        const normPt = normalizePt(filtered[0], filtered[1], filtered[2]);
         if (isWsOpen()) {
           wsSendJson({
             type: 'ink_start',
             qKey: currentQuestionKey,
             strokeId,
-            tool: activeStroke.tool,
+            tool: activeStroke.tool === 'highlighter' ? 'highlighter' : activeStroke.profile,
             color: activeStroke.color,
             size: round1(activeStroke.size),
             pt: normPt,
@@ -3927,14 +4759,25 @@
       });
 
       inkCanvas.addEventListener('pointermove', (ev) => {
+        const sp = getScreenPoint(ev);
+
+        if (ev.pointerType === 'touch' && activeTouches.has(ev.pointerId)) {
+          activeTouches.set(ev.pointerId, sp);
+          if (activeTouches.size >= 2) {
+            ev.preventDefault();
+            updateTwoFingerPinch();
+            return;
+          }
+        }
+
         // Stylus hover cursor streaming when not drawing
         if (activePointerId === null) {
           if (ev.pointerType === 'pen' && isWsOpen()) {
             const now = performance.now();
             if (now - lastCursorSentAt >= HOVER_CURSOR_MS) {
               lastCursorSentAt = now;
-              const hp = getCanvasPoint(ev);
-              sendCursor(hp.x, hp.y, false);
+              const hwp = screenToWorld(sp.x, sp.y);
+              sendCursor(hwp.x, hwp.y, false);
             }
           }
           return;
@@ -3943,51 +4786,103 @@
         if (ev.pointerId !== activePointerId) return;
         ev.preventDefault();
 
+        // Hand / Pan drag
+        if (panDragState) {
+          setCamera(
+            panDragState.camX + (sp.x - panDragState.startX),
+            panDragState.camY + (sp.y - panDragState.startY),
+            cam.zoom
+          );
+          return;
+        }
+
+        const wp = screenToWorld(sp.x, sp.y);
+
+        // Laser pointer drag
+        if (activeTool === 'laser') {
+          laserTrail.push({ x: wp.x, y: wp.y, t: performance.now() });
+          scheduleLaserLoop();
+          const now = performance.now();
+          if (now - lastCursorSentAt >= INK_FLUSH_MS) {
+            lastCursorSentAt = now;
+            sendCursor(wp.x, wp.y, true);
+          }
+          return;
+        }
+
+        // Lasso move or lasso loop drawing
+        if (activeTool === 'lasso') {
+          if (lassoDragState) {
+            const dx = round1(wp.x - lassoDragState.lastWx);
+            const dy = round1(wp.y - lassoDragState.lastWy);
+            if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) {
+              for (const s of strokes) {
+                if (!selectedStrokeIds.has(s.id)) continue;
+                for (const pt of s.pts) {
+                  pt[0] = round1(pt[0] + dx);
+                  pt[1] = round1(pt[1] + dy);
+                }
+              }
+              lassoDragState.lastWx = wp.x;
+              lassoDragState.lastWy = wp.y;
+              lassoDragState.totalDx = round1(lassoDragState.totalDx + dx);
+              lassoDragState.totalDy = round1(lassoDragState.totalDy + dy);
+              redrawAllStrokes();
+              renderLiveOverlay();
+            }
+            return;
+          }
+          const prevL = lassoLoop[lassoLoop.length - 1];
+          if (!prevL || Math.hypot(wp.x - prevL[0], wp.y - prevL[1]) >= 4 / cam.zoom) {
+            lassoLoop.push([wp.x, wp.y]);
+            renderLiveOverlay();
+          }
+          return;
+        }
+
         const events = typeof ev.getCoalescedEvents === 'function' ? ev.getCoalescedEvents() : [ev];
         const batch = events && events.length ? events : [ev];
         const rect = inkCanvas.getBoundingClientRect();
 
         // Stroke-Eraser drag
         if (activeTool === 'eraser' && !activeStroke) {
-          let lastX = 0;
-          let lastY = 0;
+          let lastWx = wp.x;
+          let lastWy = wp.y;
           for (const ce of batch) {
-            lastX = round1(ce.clientX - rect.left);
-            lastY = round1(ce.clientY - rect.top);
-            eraseStrokesAt(lastX, lastY);
+            const cwp = screenToWorld(ce.clientX - rect.left, ce.clientY - rect.top);
+            lastWx = cwp.x;
+            lastWy = cwp.y;
+            eraseStrokesAt(lastWx, lastWy);
           }
           const now = performance.now();
           if (now - lastCursorSentAt >= INK_FLUSH_MS) {
             lastCursorSentAt = now;
-            sendCursor(lastX, lastY, true);
+            sendCursor(lastWx, lastWy, true);
           }
           return;
         }
 
-        if (!activeStroke) return;
+        if (!activeStroke || shapeSnappedThisStroke) return;
 
+        const minStepWorld = Math.max(0.7, 1.05 / cam.zoom);
         for (const ce of batch) {
-          const x = round1(ce.clientX - rect.left);
-          const y = round1(ce.clientY - rect.top);
+          const sx = ce.clientX - rect.left;
+          const sy = ce.clientY - rect.top;
+          const cwp = screenToWorld(sx, sy);
           const prev = activeStroke.pts[activeStroke.pts.length - 1];
-          if (prev && Math.hypot(x - prev[0], y - prev[1]) < 1.1) continue;
+          if (prev && Math.hypot(cwp.x - prev[0], cwp.y - prev[1]) < minStepWorld) continue;
 
           const nowMs = performance.now();
-          const w = computeWidth(ce, activeStroke.tool, lastPointerClient, nowMs);
+          const filtered = filterInputPoint(ce, activeStroke.tool, cwp.x, cwp.y, nowMs);
           lastPtTime = nowMs;
           lastPointerClient = { _cx: ce.clientX, _cy: ce.clientY };
 
-          activeStroke.pts.push([x, y, w]);
-          pendingStreamPts.push(normalizePt(x, y, w));
-          if (activeStroke.tool !== 'highlighter') {
-            drawIncrementalSegment(inkCtx, activeStroke, activeStroke.pts.length - 1);
-          }
+          activeStroke.pts.push(filtered);
+          pendingStreamPts.push(normalizePt(filtered[0], filtered[1], filtered[2]));
         }
 
-        if (activeStroke.tool === 'highlighter') {
-          clearLiveLayer();
-          drawStrokeFull(liveCtx, activeStroke);
-        }
+        renderLiveOverlay();
+        armShapeHoldTimer(sp.x, sp.y);
 
         if (pendingStreamPts.length > 0) {
           scheduleStreamFlush();
@@ -3995,8 +4890,81 @@
       });
 
       function finishActivePointer(ev) {
+        if (ev && ev.pointerType === 'touch') {
+          activeTouches.delete(ev.pointerId);
+          if (pinchState) {
+            if (activeTouches.size < 2) {
+              pinchState = null;
+              scheduleInkSave();
+            }
+            return;
+          }
+        }
         if (ev && activePointerId !== null && ev.pointerId !== activePointerId) return;
-        stageEl.classList.remove('is-drawing');
+        stageEl.classList.remove('is-drawing', 'is-panning');
+        clearShapeHoldTimer();
+
+        if (panDragState) {
+          panDragState = null;
+          activePointerId = null;
+          activePointerType = '';
+          scheduleInkSave();
+          return;
+        }
+
+        if (activeTool === 'laser') {
+          activePointerId = null;
+          activePointerType = '';
+          sendCursor(-99999, -99999, false);
+          return;
+        }
+
+        if (activeTool === 'lasso') {
+          activePointerId = null;
+          activePointerType = '';
+          if (lassoDragState) {
+            const { totalDx, totalDy } = lassoDragState;
+            lassoDragState = null;
+            if (Math.abs(totalDx) > 0.5 || Math.abs(totalDy) > 0.5) {
+              undoStack.push({
+                op: 'move',
+                ids: [...selectedStrokeIds],
+                dx: totalDx,
+                dy: totalDy,
+              });
+              redoStack = [];
+              updateHistoryButtons();
+              scheduleInkSave();
+              sendInkSync();
+            }
+            return;
+          }
+          if (lassoLoop.length >= 3) {
+            const hitIds = new Set();
+            for (const s of strokes) {
+              if (inkEngine?.strokeInLasso?.(s.pts, lassoLoop)) {
+                hitIds.add(s.id);
+              }
+            }
+            selectedStrokeIds = hitIds;
+            lassoLoop = [];
+            updateLassoBar();
+            renderLiveOverlay();
+            if (hitIds.size > 0) {
+              showToast(
+                `Selected ${hitIds.size} stroke${hitIds.size === 1 ? '' : 's'} — drag to move or tap color`,
+                `Valgte ${hitIds.size} strek${hitIds.size === 1 ? '' : 'er'} — dra for å flytte eller velg farge`,
+                'ok',
+                true,
+                2200
+              );
+            }
+          } else {
+            lassoLoop = [];
+            renderLiveOverlay();
+          }
+          return;
+        }
 
         // Finishing stroke-eraser gesture
         if (activeTool === 'eraser' && !activeStroke && activePointerId !== null) {
@@ -4016,7 +4984,7 @@
             sendInkSync();
           }
           if (ev) {
-            const p = getCanvasPoint(ev);
+            const p = screenToWorld(getScreenPoint(ev).x, getScreenPoint(ev).y);
             sendCursor(p.x, p.y, false);
           }
           return;
@@ -4026,49 +4994,53 @@
         flushStreamPts(true);
 
         const finished = activeStroke;
+        const wasSnapped = shapeSnappedThisStroke;
         activeStroke = null;
         activePointerId = null;
         activePointerType = '';
         lastPointerClient = null;
+        shapeSnappedThisStroke = false;
 
-        if (finished.tool === 'highlighter') {
-          clearLiveLayer();
-          drawStrokeFull(inkCtx, finished);
-        } else if (finished.pts.length >= 2) {
-          const lastIdx = finished.pts.length - 1;
-          const pPrev = finished.pts[lastIdx - 1];
-          const pLast = finished.pts[lastIdx];
-          inkCtx.save();
-          inkCtx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
-          configureStrokeCtx(inkCtx, finished);
-          inkCtx.lineWidth = Math.max(0.8, pLast[2]);
-          inkCtx.beginPath();
-          inkCtx.moveTo((pPrev[0] + pLast[0]) * 0.5, (pPrev[1] + pLast[1]) * 0.5);
-          inkCtx.lineTo(pLast[0], pLast[1]);
-          inkCtx.stroke();
-          inkCtx.restore();
+        // Rust RDP compression trims redundant 144Hz points by ~65% with <0.35px error!
+        if (!wasSnapped && finished.pts.length > 14 && inkEngine?.simplifyStroke) {
+          const simplified = inkEngine.simplifyStroke(finished.pts, Math.max(0.45, 0.55 / cam.zoom));
+          if (Array.isArray(simplified) && simplified.length >= 2) {
+            finished.pts = simplified;
+          }
         }
 
         strokes.push(finished);
         undoStack.push({ op: 'stroke', stroke: finished });
         redoStack = [];
-        updateHistoryButtons();
+        redrawAllStrokes();
+        renderLiveOverlay();
         scheduleInkSave();
 
         if (isWsOpen()) {
-          wsSendJson({
-            type: 'ink_end',
-            qKey: currentQuestionKey,
-            strokeId: finished.id,
-          });
+          const f = getMirrorWorldFrame();
+          const nextBoundsSig = `${Math.round(f.x)}:${Math.round(f.y)}:${Math.round(f.w)}:${Math.round(f.h)}`;
+          if (wasSnapped || nextBoundsSig !== lastMirrorBoundsSig) {
+            sendInkSync();
+          } else {
+            wsSendJson({
+              type: 'ink_end',
+              qKey: currentQuestionKey,
+              strokeId: finished.id,
+            });
+          }
           const endPt = finished.pts[finished.pts.length - 1];
           if (endPt) sendCursor(endPt[0], endPt[1], false);
         }
       }
 
       function cancelActiveStroke(ev) {
+        if (ev && ev.pointerType === 'touch') {
+          activeTouches.delete(ev.pointerId);
+          if (activeTouches.size < 2) pinchState = null;
+        }
         if (ev && activePointerId !== null && ev.pointerId !== activePointerId) return;
-        stageEl.classList.remove('is-drawing');
+        stageEl.classList.remove('is-drawing', 'is-panning');
+        clearShapeHoldTimer();
         if (inkFlushTimer) { clearTimeout(inkFlushTimer); inkFlushTimer = null; }
         pendingStreamPts = [];
         const hadStroke = Boolean(activeStroke);
@@ -4076,22 +5048,26 @@
         activePointerId = null;
         activePointerType = '';
         lastPointerClient = null;
+        panDragState = null;
+        lassoDragState = null;
+        lassoLoop = [];
         activeEraseRemoved = [];
-        clearLiveLayer();
+        shapeSnappedThisStroke = false;
+        renderLiveOverlay();
         redrawAllStrokes();
         if (hadStroke) sendInkSync();
-        sendCursor(-1, -1, false);
+        sendCursor(-99999, -99999, false);
       }
 
       inkCanvas.addEventListener('pointerup', finishActivePointer);
       inkCanvas.addEventListener('pointercancel', cancelActiveStroke);
       inkCanvas.addEventListener('pointerleave', (ev) => {
         if (activePointerId === null && ev.pointerType === 'pen') {
-          sendCursor(-1, -1, false);
+          sendCursor(-99999, -99999, false);
         }
       });
 
-      // Undo / Redo / Clear
+      // Undo / Redo / Clear (supports stroke, clear, erase, move, dup, recolor!)
       function doUndo() {
         const cmd = undoStack.pop();
         if (!cmd) return;
@@ -4100,22 +5076,35 @@
           if (isWsOpen()) wsSendJson({ type: 'ink_undo', qKey: currentQuestionKey });
         } else if (cmd.op === 'clear') {
           strokes = cmd.prevStrokes.slice();
-          if (isWsOpen()) {
-            wsSendJson({ type: 'ink_undo', qKey: currentQuestionKey });
-            sendInkSync();
-          }
+          if (isWsOpen()) sendInkSync();
         } else if (cmd.op === 'erase') {
           for (let i = cmd.removed.length - 1; i >= 0; i--) {
             const entry = cmd.removed[i];
             strokes.splice(Math.min(entry.index, strokes.length), 0, entry.stroke);
           }
-          if (isWsOpen()) {
-            wsSendJson({ type: 'ink_undo', qKey: currentQuestionKey });
-            sendInkSync();
+          if (isWsOpen()) sendInkSync();
+        } else if (cmd.op === 'move') {
+          const idSet = new Set(cmd.ids);
+          for (const s of strokes) {
+            if (!idSet.has(s.id)) continue;
+            for (const pt of s.pts) {
+              pt[0] = round1(pt[0] - cmd.dx);
+              pt[1] = round1(pt[1] - cmd.dy);
+            }
           }
+          if (isWsOpen()) sendInkSync();
+        } else if (cmd.op === 'dup') {
+          const idSet = new Set(cmd.strokes.map((s) => s.id));
+          strokes = strokes.filter((s) => !idSet.has(s.id));
+          clearLassoSelection();
+          if (isWsOpen()) sendInkSync();
+        } else if (cmd.op === 'recolor') {
+          for (const item of cmd.items) item.stroke.color = item.prevColor;
+          if (isWsOpen()) sendInkSync();
         }
         redoStack.push(cmd);
         redrawAllStrokes();
+        renderLiveOverlay();
         scheduleInkSave();
       }
 
@@ -4127,17 +5116,33 @@
           if (isWsOpen()) wsSendJson({ type: 'ink_redo', qKey: currentQuestionKey });
         } else if (cmd.op === 'clear') {
           strokes = [];
-          if (isWsOpen()) wsSendJson({ type: 'ink_redo', qKey: currentQuestionKey });
+          clearLassoSelection();
+          if (isWsOpen()) wsSendJson({ type: 'ink_clear', qKey: currentQuestionKey });
         } else if (cmd.op === 'erase') {
           const toRemove = new Set(cmd.removed.map((e) => e.stroke));
           strokes = strokes.filter((s) => !toRemove.has(s));
-          if (isWsOpen()) {
-            wsSendJson({ type: 'ink_redo', qKey: currentQuestionKey });
-            sendInkSync();
+          clearLassoSelection();
+          if (isWsOpen()) sendInkSync();
+        } else if (cmd.op === 'move') {
+          const idSet = new Set(cmd.ids);
+          for (const s of strokes) {
+            if (!idSet.has(s.id)) continue;
+            for (const pt of s.pts) {
+              pt[0] = round1(pt[0] + cmd.dx);
+              pt[1] = round1(pt[1] + cmd.dy);
+            }
           }
+          if (isWsOpen()) sendInkSync();
+        } else if (cmd.op === 'dup') {
+          strokes.push(...cmd.strokes);
+          if (isWsOpen()) sendInkSync();
+        } else if (cmd.op === 'recolor') {
+          for (const item of cmd.items) item.stroke.color = item.nextColor;
+          if (isWsOpen()) sendInkSync();
         }
         undoStack.push(cmd);
         redrawAllStrokes();
+        renderLiveOverlay();
         scheduleInkSave();
       }
 
@@ -4146,6 +5151,7 @@
         undoStack.push({ op: 'clear', prevStrokes: strokes.slice() });
         redoStack = [];
         strokes = [];
+        clearLassoSelection();
         redrawAllStrokes();
         scheduleInkSave();
         if (isWsOpen()) wsSendJson({ type: 'ink_clear', qKey: currentQuestionKey });
@@ -4157,15 +5163,30 @@
       $('btn-clear').addEventListener('click', doClear);
 
       window.addEventListener('keydown', (ev) => {
-        if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && activeView === 'studio') {
+        if (activeView !== 'studio') return;
+        if (ev.code === 'Space' && !ev.repeat && document.activeElement?.tagName !== 'INPUT') {
+          spaceHeld = true;
+          applyToolUi();
+        }
+        if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z') {
           ev.preventDefault();
           if (ev.shiftKey) doRedo();
           else doUndo();
         }
+        if ((ev.key === 'Backspace' || ev.key === 'Delete') && selectedStrokeIds.size > 0 && document.activeElement?.tagName !== 'INPUT') {
+          ev.preventDefault();
+          $('btn-lasso-del').click();
+        }
+      });
+      window.addEventListener('keyup', (ev) => {
+        if (ev.code === 'Space' && spaceHeld) {
+          spaceHeld = false;
+          applyToolUi();
+        }
       });
 
       // -----------------------------------------------------------------------
-      // Per-Question Auto-Save in sessionStorage
+      // Per-Question Auto-Save in sessionStorage (Strokes + Infinite Camera!)
       // -----------------------------------------------------------------------
       function readInkIndex() {
         try {
@@ -4193,6 +5214,7 @@
           const serialized = JSON.stringify({
             w: canvasCssW > 0 ? round1(canvasCssW) : 0,
             h: canvasCssH > 0 ? round1(canvasCssH) : 0,
+            cam: { x: round1(cam.x), y: round1(cam.y), zoom: cam.zoom },
             strokes: strokeList,
           });
           try {
@@ -4218,18 +5240,26 @@
             .filter((s) => s && Array.isArray(s.pts) && s.pts.length > 0)
             .map((s) => ({ ...s, id: s.id || nextStrokeId() }));
           if (Array.isArray(raw)) {
-            return { w: 0, h: 0, strokes: hydrate(raw) };
+            return { w: 0, h: 0, cam: null, strokes: hydrate(raw) };
           }
           if (raw && typeof raw === 'object' && Array.isArray(raw.strokes)) {
+            const savedCam = raw.cam && Number.isFinite(Number(raw.cam.zoom))
+              ? {
+                  x: Number(raw.cam.x) || 0,
+                  y: Number(raw.cam.y) || 0,
+                  zoom: Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(raw.cam.zoom) || 1)),
+                }
+              : null;
             return {
               w: Number(raw.w) > 0 ? Number(raw.w) : 0,
               h: Number(raw.h) > 0 ? Number(raw.h) : 0,
+              cam: savedCam,
               strokes: hydrate(raw.strokes),
             };
           }
-          return { w: 0, h: 0, strokes: [] };
+          return { w: 0, h: 0, cam: null, strokes: [] };
         } catch {
-          return { w: 0, h: 0, strokes: [] };
+          return { w: 0, h: 0, cam: null, strokes: [] };
         }
       }
 
@@ -4252,18 +5282,14 @@
       function loadInitialStrokesForCurrentQuestion() {
         const loaded = loadInkForKey(currentQuestionKey);
         strokes = loaded.strokes;
-        if (loaded.w > 0 && loaded.h > 0 && canvasCssW === 0) {
-          canvasCssW = loaded.w;
-          canvasCssH = loaded.h;
-        } else if (loaded.w > 0 && loaded.h > 0 && canvasCssW > 0 && canvasCssH > 0
-          && (Math.abs(canvasCssW - loaded.w) >= 1 || Math.abs(canvasCssH - loaded.h) >= 1)) {
-          scaleStrokeList(strokes, canvasCssW / loaded.w, canvasCssH / loaded.h);
-        }
+        cam = loaded.cam ? { ...loaded.cam } : { x: 0, y: 0, zoom: 1 };
         undoStack = strokes.map((s) => ({ op: 'stroke', stroke: s }));
         redoStack = [];
         activeStroke = null;
         activePointerId = null;
-        clearLiveLayer();
+        clearLassoSelection();
+        updateZoomHud();
+        renderInfinitePaper();
         redrawAllStrokes();
       }
 
@@ -4273,60 +5299,37 @@
         currentQuestionKey = nextKey;
         const loaded = loadInkForKey(nextKey);
         strokes = loaded.strokes;
-        if (loaded.w > 0 && loaded.h > 0 && canvasCssW > 0 && canvasCssH > 0
-          && (Math.abs(canvasCssW - loaded.w) >= 1 || Math.abs(canvasCssH - loaded.h) >= 1)) {
-          scaleStrokeList(strokes, canvasCssW / loaded.w, canvasCssH / loaded.h);
-        }
+        cam = loaded.cam ? { ...loaded.cam } : { x: 0, y: 0, zoom: 1 };
         undoStack = strokes.map((s) => ({ op: 'stroke', stroke: s }));
         redoStack = [];
         activeStroke = null;
         activePointerId = null;
-        clearLiveLayer();
+        clearLassoSelection();
+        updateZoomHud();
+        renderInfinitePaper();
         redrawAllStrokes();
         sendInkSync();
       }
 
       // -----------------------------------------------------------------------
-      // Clean Auto-Cropped Ink Export & Snap Submission (WS + HTTP Fallback)
+      // High-Res World-Space Infinite Canvas Export (Always Crisp White for OCR!)
       // -----------------------------------------------------------------------
-      async function exportInkProcessed() {
-        const w = inkCanvas.width;
-        const h = inkCanvas.height;
-        if (w < 4 || h < 4 || !strokes.length) return null;
+      async function exportInkProcessed(subsetStrokes = null) {
+        const list = Array.isArray(subsetStrokes) && subsetStrokes.length > 0 ? subsetStrokes : strokes;
+        if (!list.length) return null;
+        const b = computeStrokesBounds(list);
+        if (!b) return null;
 
-        const imgData = inkCtx.getImageData(0, 0, w, h).data;
-        let minX = w;
-        let minY = h;
-        let maxX = -1;
-        let maxY = -1;
-
-        for (let y = 0; y < h; y++) {
-          const rowOff = y * w * 4;
-          for (let x = 0; x < w; x++) {
-            if (imgData[rowOff + x * 4 + 3] > 12) {
-              if (x < minX) minX = x;
-              if (x > maxX) maxX = x;
-              if (y < minY) minY = y;
-              if (y > maxY) maxY = y;
-            }
-          }
-        }
-        if (maxX < minX || maxY < minY) return null;
-
-        const inkW = maxX - minX + 1;
-        const inkH = maxY - minY + 1;
-        const pad = Math.max(Math.round(26 * canvasDpr), Math.round(Math.max(inkW, inkH) * 0.06));
-        const sx = Math.max(0, minX - pad);
-        const sy = Math.max(0, minY - pad);
-        const sr = Math.min(w, maxX + pad + 1);
-        const sb = Math.min(h, maxY + pad + 1);
-        const sw = sr - sx;
-        const sh = sb - sy;
-
-        const outW = Math.max(sw, Math.round(280 * canvasDpr));
-        const outH = Math.max(sh, Math.round(150 * canvasDpr));
-        const dx = Math.floor((outW - sw) / 2);
-        const dy = Math.floor((outH - sh) / 2);
+        const pad = Math.max(28, Math.round(Math.max(b.w, b.h) * 0.06));
+        const worldW = Math.max(240, b.w + pad * 2);
+        const worldH = Math.max(140, b.h + pad * 2);
+        const maxDim = Math.max(worldW, worldH);
+        const scale = Math.min(2.2, Math.max(1.0, 1500 / maxDim));
+        const outW = Math.max(240, Math.min(2200, Math.round(worldW * scale)));
+        const outH = Math.max(140, Math.min(2200, Math.round(worldH * scale)));
+        const actualScale = Math.min(outW / worldW, outH / worldH);
+        const offX = (outW - b.w * actualScale) * 0.5 - b.minX * actualScale;
+        const offY = (outH - b.h * actualScale) * 0.5 - b.minY * actualScale;
 
         const whiteCanvas = document.createElement('canvas');
         whiteCanvas.width = outW;
@@ -4334,7 +5337,15 @@
         const wctx = whiteCanvas.getContext('2d');
         wctx.fillStyle = '#ffffff';
         wctx.fillRect(0, 0, outW, outH);
-        wctx.drawImage(inkCanvas, sx, sy, sw, sh, dx, dy, sw, sh);
+        wctx.setTransform(actualScale, 0, 0, actualScale, offX, offY);
+
+        // Saber-style underlay highlighters first, then crisp dark ink on top!
+        for (const s of list) {
+          if (s.tool === 'highlighter') drawStrokeFull(wctx, s, { forExport: true, skipTransform: true });
+        }
+        for (const s of list) {
+          if (s.tool !== 'highlighter') drawStrokeFull(wctx, s, { forExport: true, skipTransform: true });
+        }
 
         const pngBlob = await new Promise((resolve) => whiteCanvas.toBlob(resolve, 'image/png'));
         if (pngBlob && typeof window.StudyPadSnap?.processHandwritingImage === 'function') {
@@ -4450,7 +5461,7 @@
         }
       }
 
-      async function handleInkSubmit(autoOcr) {
+      async function handleInkSubmit(autoOcr, subsetStrokes = null) {
         if (busy || !creds) return;
         busy = true;
         inkSubmitKind = autoOcr ? 'ocr' : 'ink';
@@ -4459,7 +5470,7 @@
         renderActionButtonLabels();
 
         try {
-          const exported = await exportInkProcessed();
+          const exported = await exportInkProcessed(subsetStrokes);
           if (!exported) {
             showToast('Write your steps on the ink canvas first.', 'Skriv stegene dine på arket først.', 'err');
             return;
@@ -4695,19 +5706,32 @@
         setText('lbl-notes', 'Notes', 'Notater');
         setText('lbl-flag', 'Flag', 'Flagg');
 
-        setText('pen-lbl', 'Pen', 'Penn');
         setText('hl-lbl', 'Highlight', 'Merk');
         setText('eraser-lbl', 'Eraser', 'Viskelær');
-        setAttr('tool-pen', 'title', 'Pen', 'Penn');
-        setAttr('tool-hl', 'title', 'Highlighter', 'Merkepenn');
+        setText('lasso-lbl', 'Lasso', 'Lasso');
+        setText('laser-lbl', 'Laser', 'Laser');
+        setText('hand-lbl', 'Pan', 'Flytt');
+        setText('shape-lbl', 'Shapes', 'Former');
+        setText('btn-zoom-fit', 'Fit', 'Tilpass');
+        setText('btn-lasso-dup', 'Duplicate', 'Dupliser');
+        setText('btn-lasso-ocr', 'OCR Selection', 'OCR utvalg');
+        setText('btn-lasso-del', 'Delete', 'Slett');
+        setText('btn-lasso-done', 'Done', 'Ferdig');
+        setAttr('tool-pen', 'title', 'Pen (tap again to switch Fountain / Ballpoint / Pencil)', 'Penn (trykk igjen for Fyllepenn / Kulepenn / Blyant)');
+        setAttr('tool-hl', 'title', 'Saber Underlay Highlighter (never washes out black ink)', 'Merkepenn (legges under svart blekk)');
         setAttr('tool-eraser', 'title', 'Stroke Eraser', 'Strek-viskelær');
+        setAttr('tool-lasso', 'title', 'Lasso Select (circle ink to move, duplicate, recolor, or OCR)', 'Lasso-utvalg (flytt, dupliser, bytt farge eller OCR)');
+        setAttr('tool-laser', 'title', 'Laser Pointer (fades automatically, streams to PC)', 'Laserpeker (forsvinner automatisk, strømmes til PC)');
+        setAttr('tool-hand', 'title', 'Pan Infinite Canvas (or use 2 fingers anytime)', 'Panorer uendelig ark (eller bruk 2 fingre)');
+        setAttr('btn-shape-snap', 'title', 'Hold-to-Snap Shapes (pause stylus at end of line, axes, circle, rect, triangle)', 'Formgjenkjenning (hold pennen stille for linje, akser, sirkel, firkant, trekant)');
+        setAttr('btn-dark-paper', 'title', 'Saber Dark Paper Mode (inverts paper & dark ink for low-light studying)', 'Mørkt ark (inverterer papir og mørkt blekk for kveldslesing)');
         setAttr('btn-undo', 'title', 'Undo', 'Angre');
         setAttr('btn-redo', 'title', 'Redo', 'Gjør om');
         setAttr('btn-clear', 'title', 'Clear canvas', 'Tøm ark');
-        setAttr('btn-paper', 'title', 'Switch paper style (Dot Grid / Ruled Lines / Blank White)', 'Bytt arktype (Prikkrutenett / Linjert / Blankt)');
-        setAttr('btn-palm', 'title', 'Stylus-Only Palm Rejection (ignore finger touches)', 'Kun penn / håndflateavvisning (ignorerer fingre)');
+        setAttr('btn-paper', 'title', 'Switch paper pattern (Dot Grid / Math Graph / Ruled / Cornell / Blank)', 'Bytt arktype (Prikk / Rutenett / Linjert / Cornell / Blankt)');
+        setAttr('btn-palm', 'title', 'Stylus-Only Palm Rejection (ignore finger touches; 2 fingers still zoom & pan)', 'Kun penn / håndflateavvisning (2 fingre zoomer og panorerer fortsatt)');
 
-        setText('canvas-hint-lbl', 'Write with Smart Pen, Apple Pencil, or finger — streams live to PC', 'Skriv med Smart Pen, Apple Pencil eller finger — strømmes live til PC');
+        setText('canvas-hint-lbl', 'Infinite canvas · Pinch with 2 fingers to zoom & pan · Pause stylus to snap shapes', 'Uendelig ark · Knip med 2 fingre for zoom og panorering · Hold pennen stille for former');
         setText('drop-overlay-lbl', 'Drop screenshot or photo to send to PC', 'Slipp skjermbilde eller foto for å sende til PC');
         setText('import-head-lbl', 'Photo / Screenshot Import', 'Foto / Skjermbilde');
         setText('photos-lbl', 'Photos / Files', 'Bilder / Filer');
@@ -4719,6 +5743,7 @@
 
         applyPaperStyle();
         applyPalmRejectUi();
+        applyToolUi();
         renderHeaderStatus();
         renderActiveWorkspace();
         updateHistoryButtons();

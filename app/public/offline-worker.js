@@ -75,7 +75,7 @@ const NEVER_CACHE_PATH_RE =
   /(?:^|\/)(?:api|auth|oauth|oauth2|callback|login|logout|session|token|pdfcraft|downloads|member-library)(?:\/|$)/i;
 
 const STATIC_ASSET_EXT_RE =
-  /\.(?:css|js|mjs|json|png|jpg|jpeg|webp|svg|ico|woff2?|ttf|webmanifest)$/i;
+  /\.(?:css|js|mjs|json|png|jpg|jpeg|webp|svg|ico|woff2?|ttf|webmanifest|wasm)$/i;
 
 function shouldBypassCache(request, url) {
   if (request.method !== 'GET') return true;

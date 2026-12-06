@@ -602,9 +602,12 @@
     return out;
   }
 
+  const VALID_INK_TOOLS = new Set(['pen', 'fountain', 'ballpoint', 'pencil', 'highlighter', 'eraser', 'shape']);
+
   function sanitizeStroke(raw, fallbackId = '') {
     if (!raw || typeof raw !== 'object') return null;
-    const tool = raw.tool === 'highlighter' || raw.tool === 'eraser' ? raw.tool : 'pen';
+    const rawTool = typeof raw.tool === 'string' ? raw.tool.trim().toLowerCase() : 'pen';
+    const tool = VALID_INK_TOOLS.has(rawTool) ? rawTool : 'pen';
     const color = typeof raw.color === 'string' && raw.color.trim()
       ? raw.color.trim().slice(0, 32)
       : (tool === 'highlighter' ? '#facc15' : '#0f172a');
@@ -874,7 +877,7 @@
       ctx.fillStyle = stroke.color || '#facc15';
     } else {
       ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = stroke.tool === 'pencil' ? 0.84 : 1;
       ctx.strokeStyle = stroke.color || '#0f172a';
       ctx.fillStyle = stroke.color || '#0f172a';
     }
@@ -974,9 +977,17 @@
     }
     ctx.restore();
 
-    // 2. Render strokes onto a dedicated offscreen ink layer so `destination-out` erasers never punch through paper
+    // 2. Render strokes onto a dedicated offscreen ink layer (Saber-style: highlighters strictly underneath pen ink!)
     if (strokes.length > 0) {
-      if (!mirrorInkLayer && typeof document !== 'undefined') {
+      const renderOrdered = (targetCtx) => {
+        for (let i = 0; i < strokes.length; i++) {
+          if (strokes[i]?.tool === 'highlighter') drawNormalizedStroke(targetCtx, strokes[i], cssW, cssH);
+        }
+        for (let i = 0; i < strokes.length; i++) {
+          if (strokes[i]?.tool !== 'highlighter') drawNormalizedStroke(targetCtx, strokes[i], cssW, cssH);
+        }
+      };
+      if (!mirrorInkLayer && typeof document !== 'undefined' && typeof document.createElement === 'function') {
         mirrorInkLayer = document.createElement('canvas');
       }
       if (mirrorInkLayer) {
@@ -990,9 +1001,7 @@
           lctx.setTransform(1, 0, 0, 1, 0, 0);
           lctx.clearRect(0, 0, pxW, pxH);
           lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          for (let i = 0; i < strokes.length; i++) {
-            drawNormalizedStroke(lctx, strokes[i], cssW, cssH);
-          }
+          renderOrdered(lctx);
           lctx.restore();
 
           ctx.save();
@@ -1003,9 +1012,7 @@
       } else {
         ctx.save();
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        for (let i = 0; i < strokes.length; i++) {
-          drawNormalizedStroke(ctx, strokes[i], cssW, cssH);
-        }
+        renderOrdered(ctx);
         ctx.restore();
       }
     }
@@ -1125,7 +1132,7 @@
         }
       }
       const raw = JSON.parse(rawStr || 'null');
-      if (raw && raw.code && raw.hostToken && raw.pushKey && Number(raw.expiresAt) > Date.now() + 60_000) {
+      if (raw && raw.code && raw.hostToken && (raw.pushKey || raw.accountBound) && Number(raw.expiresAt) > Date.now() + 60_000) {
         if (!Number.isSafeInteger(Number(raw.lastSeq))) raw.lastSeq = 0;
         if (!Number.isSafeInteger(Number(raw.lastActionSeq))) raw.lastActionSeq = 0;
         session = raw;
@@ -1194,6 +1201,7 @@
   }
 
   function buildPairUrl(sess) {
+    if (!sess?.code || !sess?.pushKey) return `${getSnapPageOrigin()}/snap.html`;
     const compactKey = hexToBase64Url(sess.pushKey);
     // 50-byte URL fits QR Version 3 (29x29 fat modules — scans reliably even on older iPad cameras)
     return `${getSnapPageOrigin()}/s/#${sess.code}${compactKey}`;
@@ -1225,19 +1233,24 @@
   async function ensureSession({ activeTitle = '', activeCourse = '', activeState, forceNew = false } = {}) {
     const payload = buildContextPayload({ activeTitle, activeCourse, activeState });
     const existing = forceNew ? null : loadStoredSession();
-    if (existing) {
+    // If we already have a full QR-capable session (with pushKey), reuse immediately without network roundtrip
+    if (existing && existing.pushKey) {
       updateContext(payload, { force: true });
       return { ...existing, pairUrl: buildPairUrl(existing) };
     }
     const authTok = getAuthToken();
-    const created = await postRelay('/pad/session', payload, { includeAuth: true });
+    const created = await postRelay('/pad/session', {
+      ...payload,
+      ...(forceNew ? { forceNew: true } : {}),
+    }, { includeAuth: true });
+    const sameCode = Boolean(existing && existing.code === created.code);
     const next = {
       code: created.code,
       hostToken: created.hostToken,
-      pushKey: created.pushKey,
+      pushKey: created.pushKey || (sameCode ? existing.pushKey : '') || '',
       expiresAt: Number(created.expiresAt) || (Date.now() + PAIR_TTL_MS),
-      lastSeq: 0,
-      lastActionSeq: 0,
+      lastSeq: sameCode ? Number(existing.lastSeq || 0) : 0,
+      lastActionSeq: sameCode ? Number(existing.lastActionSeq || 0) : 0,
       accountSig: authTok ? tokenFingerprint(authTok) : '',
       accountBound: Boolean(authTok),
     };
@@ -1262,15 +1275,19 @@
     autoEnsurePromise = (async () => {
       try {
         const payload = buildContextPayload(opts);
-        const created = await postRelay('/pad/session', payload, { includeAuth: true });
-        if (!created?.code || !created?.hostToken || !created?.pushKey) {
+        // Preserve any already-paired tablet's pushKey when re-attaching a signed-in PC to its single account room!
+        const created = await postRelay('/pad/session', {
+          ...payload,
+          preservePushKey: true,
+        }, { includeAuth: true });
+        if (!created?.code || !created?.hostToken) {
           return existing ? { ...existing, pairUrl: buildPairUrl(existing) } : null;
         }
         const sameCode = Boolean(existing && existing.code === created.code);
         const next = {
           code: created.code,
           hostToken: created.hostToken,
-          pushKey: created.pushKey,
+          pushKey: created.pushKey || (sameCode ? existing.pushKey : '') || '',
           expiresAt: Number(created.expiresAt) || (Date.now() + PAIR_TTL_MS),
           lastSeq: sameCode ? Number(existing.lastSeq || 0) : 0,
           lastActionSeq: sameCode ? Number(existing.lastActionSeq || 0) : 0,
@@ -1990,6 +2007,190 @@
     };
   }
 
+  // ---------------------------------------------------------------------------
+  // 5. PC -> TABLET CONTINUITY HANDOFF POPUP (Zero-QR Account Auto-Sync)
+  //    Read-only /pad/account-status check: when signed in on tablet/secondary
+  //    device and PC is active on a task, offers a 1-tap jump straight to /snap.html.
+  // ---------------------------------------------------------------------------
+  const HANDOFF_DISMISS_KEY = 'study-os-pad-handoff-dismissed';
+  let handoffLastCheckAt = 0;
+  let handoffInFlight = false;
+  let handoffEl = null;
+
+  async function checkAccountStatus() {
+    if (!getAuthToken()) return null;
+    try {
+      return await postRelay('/pad/account-status', {}, { includeAuth: true });
+    } catch {
+      return null;
+    }
+  }
+
+  function removeContinuityBanner() {
+    if (handoffEl && handoffEl.parentNode) {
+      try {
+        if (typeof handoffEl.hidePopover === 'function' && handoffEl.matches?.(':popover-open')) {
+          handoffEl.hidePopover();
+        }
+      } catch {}
+      handoffEl.parentNode.removeChild(handoffEl);
+    }
+    handoffEl = null;
+  }
+
+  function showContinuityBanner(status) {
+    if (typeof document === 'undefined' || !document.body || typeof document.createElement !== 'function') return;
+    const runnerEl = document.getElementById('view-runner');
+    if (runnerEl && !runnerEl.hidden) {
+      removeContinuityBanner();
+      return;
+    }
+    const code = String(status?.code || '').trim();
+    if (!code) return;
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(HANDOFF_DISMISS_KEY) === code) return;
+    } catch {}
+
+    removeContinuityBanner();
+    const isNb = String(document.documentElement?.lang || '').toLowerCase().startsWith('nb')
+      || String(document.documentElement?.lang || '').toLowerCase().startsWith('no');
+    const course = String(status.activeCourse || '').trim();
+    const title = String(status.activeTitle || '').trim();
+    const subtitle = [course, title].filter(Boolean).join(' · ') || (isNb ? 'Aktiv oppgave på PC' : 'Active exercise on PC');
+
+    if (!document.getElementById('study-pad-handoff-style') && document.head) {
+      const style = document.createElement('style');
+      style.id = 'study-pad-handoff-style';
+      style.textContent = `
+        .study-pad-handoff{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,18px));transform:translateX(-50%);z-index:9400;display:flex;align-items:center;gap:12px;max-width:min(94vw,540px);padding:10px 12px 10px 14px;border-radius:999px;background:rgba(15,23,21,0.92);color:#f3faf7;border:1px solid rgba(52,211,153,0.38);box-shadow:0 16px 40px rgba(0,0,0,0.32),inset 0 1px 0 rgba(255,255,255,0.08);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font:500 13px/1.35 -apple-system,BlinkMacSystemFont,"Inter",sans-serif;margin:0;inset:auto auto max(18px,env(safe-area-inset-bottom,18px)) 50%}
+        .study-pad-handoff-dot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,0.2);flex-shrink:0}
+        .study-pad-handoff-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}
+        .study-pad-handoff-kicker{font-size:11px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;color:#6ee7b7}
+        .study-pad-handoff-sub{font-size:12.5px;color:#e5f3ee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+        .study-pad-handoff-cta{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;background:#10b981;color:#052019;font-size:12.5px;font-weight:700;text-decoration:none;white-space:nowrap;flex-shrink:0;transition:transform 140ms ease-out,background-color 140ms ease-out}
+        .study-pad-handoff-cta:hover{background:#34d399}
+        .study-pad-handoff-cta:active{transform:scale(0.97)}
+        .study-pad-handoff-cta:focus-visible,.study-pad-handoff-close:focus-visible{outline:2px solid #6ee7b7;outline-offset:2px}
+        .study-pad-handoff-close{width:28px;height:28px;border-radius:999px;border:0;background:rgba(255,255,255,0.08);color:#cbd5e1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+        .study-pad-handoff-close:hover{background:rgba(255,255,255,0.16);color:#ffffff}
+        @media (prefers-reduced-motion:reduce){.study-pad-handoff-cta{transition:none}}
+      `;
+      document.head.appendChild(style);
+    }
+
+    const bar = document.createElement('div');
+    bar.id = 'study-pad-handoff-pill';
+    bar.className = 'study-pad-handoff';
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', isNb ? 'Live Pad klar på PC' : 'Live Pad active on PC');
+    if (typeof HTMLElement !== 'undefined' && Object.prototype.hasOwnProperty.call(HTMLElement.prototype, 'popover')) {
+      bar.setAttribute('popover', 'manual');
+    }
+
+    const dot = document.createElement('span');
+    dot.className = 'study-pad-handoff-dot';
+    dot.setAttribute('aria-hidden', 'true');
+
+    const copy = document.createElement('div');
+    copy.className = 'study-pad-handoff-copy';
+    const kicker = document.createElement('span');
+    kicker.className = 'study-pad-handoff-kicker';
+    kicker.textContent = status.hostOnline
+      ? (isNb ? 'Live på PC nå' : 'Live on PC now')
+      : (isNb ? 'Nylig aktiv på PC' : 'Active on PC');
+    const sub = document.createElement('span');
+    sub.className = 'study-pad-handoff-sub';
+    sub.textContent = subtitle;
+    copy.appendChild(kicker);
+    copy.appendChild(sub);
+
+    const cta = document.createElement('a');
+    cta.className = 'study-pad-handoff-cta';
+    cta.href = '/snap.html';
+    cta.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg><span>${isNb ? 'Åpne Live Pad →' : 'Open Live Pad →'}</span>`;
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'study-pad-handoff-close';
+    closeBtn.setAttribute('aria-label', isNb ? 'Lukk varsel' : 'Dismiss');
+    closeBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+    closeBtn.addEventListener('click', () => {
+      try {
+        if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(HANDOFF_DISMISS_KEY, code);
+      } catch {}
+      removeContinuityBanner();
+    });
+
+    bar.appendChild(dot);
+    bar.appendChild(copy);
+    bar.appendChild(cta);
+    bar.appendChild(closeBtn);
+    document.body.appendChild(bar);
+    handoffEl = bar;
+    try {
+      if (typeof bar.showPopover === 'function') bar.showPopover();
+    } catch {}
+  }
+
+  async function maybeShowContinuityHandoff({ force = false } = {}) {
+    if (typeof location !== 'undefined' && /\/(?:snap\.html|s\/?)$/i.test(String(location.pathname || ''))) return null;
+    if (typeof document !== 'undefined') {
+      const runnerEl = document.getElementById('view-runner');
+      if (runnerEl && !runnerEl.hidden) {
+        removeContinuityBanner();
+        return null;
+      }
+      if (document.hidden) return null;
+    }
+    if (!getAuthToken()) return null;
+    if (handoffInFlight) return null;
+    if (!force && Date.now() - handoffLastCheckAt < 12_000) return null;
+    handoffInFlight = true;
+    handoffLastCheckAt = Date.now();
+    try {
+      const status = await checkAccountStatus();
+      if (!status?.ok || !status.hasActivePc || !status.code) {
+        removeContinuityBanner();
+        return status;
+      }
+      // Never show the PC->Tablet handoff pill on the exact same PC browser that already hosts this room!
+      const localHost = loadStoredSession();
+      if (localHost && localHost.code === status.code) {
+        removeContinuityBanner();
+        return status;
+      }
+      const freshMs = Date.now() - Number(status.updatedAt || 0);
+      if (status.hostOnline || (status.updatedAt > 0 && freshMs >= 0 && freshMs < 15 * 60_000)) {
+        showContinuityBanner(status);
+      } else {
+        removeContinuityBanner();
+      }
+      return status;
+    } finally {
+      handoffInFlight = false;
+    }
+  }
+
+  let handoffInitialized = false;
+  function initContinuityHandoff() {
+    if (handoffInitialized) return;
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    if (typeof location !== 'undefined' && /\/(?:snap\.html|s\/?)$/i.test(String(location.pathname || ''))) return;
+    handoffInitialized = true;
+    const run = () => { maybeShowContinuityHandoff(); };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => setTimeout(run, 900), { once: true });
+    } else {
+      setTimeout(run, 900);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) maybeShowContinuityHandoff();
+    });
+  }
+
+  // Automatically arm PC -> Tablet Continuity Handoff on the main web app
+  initContinuityHandoff();
+
   return {
     PAIR_TTL_MS,
     INK_COORD_MAX,
@@ -2011,6 +2212,8 @@
     getPeerStatus,
     ensureSession,
     autoEnsureAccountSession,
+    checkAccountStatus,
+    maybeShowContinuityHandoff,
     connectRealtime,
     updateContext,
     syncActiveQuestion,

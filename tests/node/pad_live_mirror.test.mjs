@@ -921,3 +921,76 @@ test('applyPadAction check_answer and submit_ink_ocr dispatch cleanly', async ()
   assert.equal(btnReveal.clicked, true);
 });
 
+test('multi-question blind exam check_answer advances cleanly (Save & Next) without leaking spoilers, and Rust WASM ink engine loads & runs', async () => {
+  const q1 = {
+    id: 'ex:b1',
+    courseId: 'c1',
+    title: 'Blind Q1',
+    kind: 'mcq',
+    promptMarkdown: 'Pick one',
+    options: ['Alpha', 'Beta'],
+    answerIndex: 0,
+    solutionMarkdown: '**Correct Answer: A**',
+    pacing: { learning: { target: 2 }, exam: { target: 2 } },
+  };
+  const q2 = {
+    id: 'ex:b2',
+    courseId: 'c1',
+    title: 'Blind Q2',
+    kind: 'mcq',
+    promptMarkdown: 'Pick two',
+    options: ['Gamma', 'Delta'],
+    answerIndex: 1,
+    solutionMarkdown: '**Correct Answer: B**',
+    pacing: { learning: { target: 2 }, exam: { target: 2 } },
+  };
+  const courseMeta = { courseId: 'c1', code: 'EXC 3420', title: 'Econ' };
+  const { runner } = createRunnerHarness({ catalog: [courseMeta] });
+  runner.startRun({
+    courseMeta,
+    bank: { questions: [q1, q2], sources: {} },
+    questionIds: ['ex:b1', 'ex:b2'],
+    mode: 'exam',
+    examStyle: 'blind',
+    durationMinutes: 60,
+  });
+
+  const snap1 = runner.getPadQuestionSnapshot();
+  assert.equal(snap1.isBlindExam, true);
+  assert.equal(snap1.hasNext, true);
+  // On Q1 of 2 in blind exam, check_answer advances smoothly to Q2 without revealing Q1!
+  const adv = runner.applyPadAction({ type: 'check_answer' });
+  assert.equal(adv.ok, true);
+  assert.equal(adv.target, 'blind_next');
+  assert.equal(runner.getPadQuestionSnapshot().questionId, 'ex:b2');
+  // On final Q2 of 2, check_answer still refuses to auto-submit blind paper
+  assert.equal(runner.applyPadAction({ type: 'check_answer' }).ok, false);
+
+  // Verify compiled Rust/WASM ink engine (pad_ink_engine.wasm) via pad-ink-wasm.js bridge
+  const wasmJs = fs.readFileSync(new URL('../../app/public/js/pad-ink-wasm.js', import.meta.url), 'utf8');
+  const wasmBytes = fs.readFileSync(new URL('../../app/public/wasm/pad_ink_engine.wasm', import.meta.url));
+  const wCtx = { window: {}, WebAssembly, Float32Array, Math, Object, String, Number, Array };
+  wCtx.globalThis = wCtx;
+  vm.runInNewContext(wasmJs, wCtx);
+  const eng = wCtx.window.StudyPadInkEngine;
+  const initRes = await eng.initFromBytes(wasmBytes);
+  assert.equal(initRes.backend, 'rust-wasm');
+  assert.equal(eng.isWasmReady(), true);
+
+  // Ribbon tessellation, shape recognition, hit-test & lasso ray-casting
+  const poly = eng.tessellateRibbon([[0, 0, 3.6], [40, 12, 4.4], [90, 30, 3.8]], 3.6, 'fountain', 0.22);
+  assert.ok(poly && poly.length >= 24, 'Rust WASM ribbon tessellation must output closed polygon');
+
+  const circlePts = Array.from({ length: 40 }, (_, i) => {
+    const a = (i / 39) * Math.PI * 2;
+    return [120 + Math.cos(a) * 50, 120 + Math.sin(a) * 50, 3.6];
+  });
+  const shape = eng.recognizeShape(circlePts, 3.6);
+  assert.equal(shape?.id, 'circle');
+  assert.equal(eng.hitTestStroke([[0, 0, 4], [100, 0, 4]], 50, 4, 10), true);
+  assert.equal(eng.hitTestStroke([[0, 0, 4], [100, 0, 4]], 50, 40, 10), false);
+  const squareLasso = [[0, 0], [100, 0], [100, 100], [0, 100]];
+  assert.equal(eng.strokeInLasso([[20, 20, 3], [80, 80, 3]], squareLasso), true);
+  assert.equal(eng.strokeInLasso([[180, 180, 3], [220, 220, 3]], squareLasso), false);
+});
+
