@@ -1291,42 +1291,59 @@ test('verifyMicrosoftIdToken validates RS256 JWKS signature, tenant issuer, audi
 // ---------------------------------------------------------------------------
 // 19. Ephemeral iPad / Goodnotes Pad Relay (/pad/*)
 // ---------------------------------------------------------------------------
-test('Pad Relay: session hash-only secrets, strict capability auth, SVG rejection, and ephemeral clear on pull', async () => {
+test('Pad Relay: 30-day TTL, hash-only secrets, activeState round-trip, /pad/action auth, SVG rejection, and ephemeral clear on pull', async () => {
   const rows = new Map();
+  let alterCount = 0;
   const db = makeMockDb({
     async run(sql, bound) {
+      if (sql.startsWith('ALTER TABLE pad_sessions ADD COLUMN')) {
+        alterCount++;
+        return { meta: { changes: 0 } };
+      }
       if (sql.includes('DELETE FROM pad_sessions')) {
         for (const [k, v] of rows.entries()) if (v.expires_at <= bound[0]) rows.delete(k);
         return { meta: { changes: 0 } };
       }
       if (sql.includes('INSERT OR IGNORE INTO pad_sessions')) {
-        const [code, host_hash, push_hash, active_title, active_course, created_at, expires_at] = bound;
+        const [code, host_hash, push_hash, active_title, active_course, active_state_json, created_at, expires_at] = bound;
         if (rows.has(code)) return { meta: { changes: 0 } };
         rows.set(code, {
-          code, host_hash, push_hash, active_title, active_course,
-          snap_seq: 0, snap_data: '', snap_name: '', snap_at: 0, created_at, expires_at,
+          code, host_hash, push_hash, active_title, active_course, active_state_json,
+          snap_seq: 0, snap_data: '', snap_name: '', snap_at: 0,
+          action_seq: 0, action_json: '', created_at, expires_at,
         });
         return { meta: { changes: 1 } };
       }
-      if (sql.includes('SET active_title = ?, active_course = ?')) {
-        const [active_title, active_course, expires_at, code] = bound.length === 4 ? bound : [bound[0], bound[1], null, bound[2]];
+      if (sql.includes('SET active_title = ?, active_course = ?, active_state_json = ?, expires_at = ?')) {
+        const [active_title, active_course, active_state_json, expires_at, code] = bound;
         const r = rows.get(code);
         if (r) {
           r.active_title = active_title;
           r.active_course = active_course;
-          if (expires_at) r.expires_at = expires_at;
+          r.active_state_json = active_state_json;
+          r.expires_at = expires_at;
         }
         return { meta: { changes: r ? 1 : 0 } };
       }
-      if (sql.includes('SET snap_seq = ?, snap_data = ?, snap_name = ?, snap_at = ?')) {
-        const [snap_seq, snap_data, snap_name, snap_at, expires_at, code] = bound.length === 6 ? bound : [bound[0], bound[1], bound[2], bound[3], null, bound[4]];
+      if (sql.includes('SET snap_seq = ?, snap_data = ?, snap_name = ?, snap_at = ?, expires_at = ?')) {
+        const [snap_seq, snap_data, snap_name, snap_at, expires_at, code] = bound;
         const r = rows.get(code);
         if (r) {
           r.snap_seq = snap_seq;
           r.snap_data = snap_data;
           r.snap_name = snap_name;
           r.snap_at = snap_at;
-          if (expires_at) r.expires_at = expires_at;
+          r.expires_at = expires_at;
+        }
+        return { meta: { changes: r ? 1 : 0 } };
+      }
+      if (sql.includes('SET action_seq = ?, action_json = ?, expires_at = ?')) {
+        const [action_seq, action_json, expires_at, code] = bound;
+        const r = rows.get(code);
+        if (r) {
+          r.action_seq = action_seq;
+          r.action_json = action_json;
+          r.expires_at = expires_at;
         }
         return { meta: { changes: r ? 1 : 0 } };
       }
@@ -1340,6 +1357,12 @@ test('Pad Relay: session hash-only secrets, strict capability auth, SVG rejectio
         const [code, seq] = bound;
         const r = rows.get(code);
         if (r && r.snap_seq === seq) r.snap_data = '';
+        return { meta: { changes: 1 } };
+      }
+      if (sql.includes("SET action_json = ''")) {
+        const [code, seq] = bound;
+        const r = rows.get(code);
+        if (r && r.action_seq === seq) r.action_json = '';
         return { meta: { changes: 1 } };
       }
       return { meta: { changes: 0 } };
@@ -1360,30 +1383,35 @@ test('Pad Relay: session hash-only secrets, strict capability auth, SVG rejectio
     body: JSON.stringify(body),
   });
 
-  // 1. Create pairing session
+  // 1. Create pairing session -> 30-day sliding TTL + WeakSet idempotent migration
   const sessRes = await worker.fetch(padReq('/pad/session', { activeTitle: 'Problem 1', activeCourse: 'EBA 1181' }), env);
   assert.equal(sessRes.status, 201);
   const sess = await sessRes.json();
   assert.match(sess.code, /^[A-HJ-NP-Z2-9]{6}$/);
   assert.match(sess.hostToken, /^[0-9a-f]{64}$/);
   assert.match(sess.pushKey, /^[0-9a-f]{32}$/);
-  // Persistent 7-day pair-once TTL (at least 6.9 days from now)
-  assert.ok(Number(sess.expiresAt) - Date.now() > 6.9 * 24 * 3600_000, 'pad session should persist for 7 days');
+  assert.equal(alterCount, 3, 'ensurePadColumns should run 3 ALTER TABLE migrations once per DB');
+  assert.ok(Number(sess.expiresAt) - Date.now() > 29.9 * 24 * 3600_000, 'pad session should persist for 30 days');
 
   // Stored row must hold SHA-256 hashes only, never plaintext secrets
   const stored = rows.get(sess.code);
   assert.notEqual(stored.host_hash, sess.hostToken);
   assert.notEqual(stored.push_hash, sess.pushKey);
 
-  // 2. Wrong pushKey rejected on /pad/info & /pad/push
+  // 2. Wrong pushKey rejected on /pad/info, /pad/push, and /pad/action
   const badInfo = await worker.fetch(padReq('/pad/info', { code: sess.code, pushKey: '0'.repeat(32) }), env);
   assert.equal(badInfo.status, 403);
+  const badActionAuth = await worker.fetch(padReq('/pad/action', { code: sess.code, pushKey: '0'.repeat(32), type: 'next' }), env);
+  assert.equal(badActionAuth.status, 403);
+  assert.equal(alterCount, 3, 'ensurePadColumns must stay cached in WeakSet across requests');
 
-  // 3. Valid /pad/info returns active laptop exercise
+  // 3. Valid /pad/info returns active laptop exercise & expiresAt
   const okInfo = await worker.fetch(padReq('/pad/info', { code: sess.code, pushKey: sess.pushKey }), env);
   assert.equal(okInfo.status, 200);
   const infoJson = await okInfo.json();
   assert.equal(infoJson.activeTitle, 'Problem 1');
+  assert.equal(infoJson.activeState, null);
+  assert.ok(Number(infoJson.expiresAt) - Date.now() > 29.9 * 24 * 3600_000);
 
   // 4. Reject SVG / XSS payload on /pad/push
   const badImg = await worker.fetch(padReq('/pad/push', {
@@ -1391,10 +1419,10 @@ test('Pad Relay: session hash-only secrets, strict capability auth, SVG rejectio
   }), env);
   assert.equal(badImg.status, 400);
 
-  // 5. Push valid JPEG snap from iPad / Goodnotes
+  // 5. Push valid JPEG snap from Live Pad / Goodnotes
   const sampleJpg = 'data:image/jpeg;base64,' + 'A'.repeat(64);
   const pushRes = await worker.fetch(padReq('/pad/push', {
-    code: sess.code, pushKey: sess.pushKey, image: sampleJpg, name: 'goodnotes-p1.jpg',
+    code: sess.code, pushKey: sess.pushKey, image: sampleJpg, name: 'live-pad-ink.jpg',
   }), env);
   assert.equal(pushRes.status, 200);
   assert.equal((await pushRes.json()).snapSeq, 1);
@@ -1404,19 +1432,112 @@ test('Pad Relay: session hash-only secrets, strict capability auth, SVG rejectio
   assert.equal(badPull.status, 403);
 
   // 7. Valid host pull delivers snap and ephemerally wipes snap_data from D1
-  const pullRes = await worker.fetch(padReq('/pad/pull', { code: sess.code, hostToken: sess.hostToken, after: 0 }), env);
+  const pullRes = await worker.fetch(padReq('/pad/pull', { code: sess.code, hostToken: sess.hostToken, after: 0, afterAction: 0 }), env);
   assert.equal(pullRes.status, 200);
   const pullJson = await pullRes.json();
   assert.equal(pullJson.snap.dataUrl, sampleJpg);
-  assert.equal(pullJson.snap.name, 'goodnotes-p1.jpg');
+  assert.equal(pullJson.snap.name, 'live-pad-ink.jpg');
+  assert.equal(pullJson.action, null);
   assert.equal(rows.get(sess.code).snap_data, '');
 
-  // 8. Host updates active exercise title for next question
+  // 8. Host updates activeState via /pad/context & /pad/info returns sanitized round-trip
+  const activeState = {
+    questionId: 'eba1181-q3',
+    title: 'Derivative of ln(x^2 + 1)\u0007',
+    course: 'EBA 1181',
+    kind: 'mcq',
+    promptSnippet: 'Compute f\'(x) for f(x) = ln(x^2 + 1).\nChoose one option.',
+    options: ['2x / (x^2 + 1)', '1 / (x^2 + 1)', '2x', 'ln(2x)'],
+    selectedChoice: 0,
+    index: 2,
+    total: 12,
+  };
   const ctxRes = await worker.fetch(padReq('/pad/context', {
-    code: sess.code, hostToken: sess.hostToken, activeTitle: 'Problem 2', activeCourse: 'EBA 1181',
+    code: sess.code, hostToken: sess.hostToken, activeTitle: 'Problem 3', activeCourse: 'EBA 1181', activeState,
   }), env);
   assert.equal(ctxRes.status, 200);
-  assert.equal(rows.get(sess.code).active_title, 'Problem 2');
+  assert.equal(rows.get(sess.code).active_title, 'Problem 3');
+  assert.ok(new TextEncoder().encode(rows.get(sess.code).active_state_json).length <= 8192);
+
+  const infoWithState = await (await worker.fetch(padReq('/pad/info', { code: sess.code, pushKey: sess.pushKey }), env)).json();
+  assert.equal(infoWithState.activeState.questionId, 'eba1181-q3');
+  assert.equal(infoWithState.activeState.title, 'Derivative of ln(x^2 + 1)');
+  assert.equal(infoWithState.activeState.kind, 'mcq');
+  assert.deepEqual(infoWithState.activeState.options, ['2x / (x^2 + 1)', '1 / (x^2 + 1)', '2x', 'ln(2x)']);
+  assert.equal(infoWithState.activeState.selectedChoice, 0);
+  assert.equal(infoWithState.activeState.index, 2);
+  assert.equal(infoWithState.activeState.total, 12);
+
+  // Oversized activeState is capped cleanly under 8 KB
+  const hugeCtxRes = await worker.fetch(padReq('/pad/context', {
+    code: sess.code,
+    hostToken: sess.hostToken,
+    activeTitle: 'Huge Prompt',
+    activeCourse: 'EBA 1181',
+    activeState: {
+      questionId: 'huge-1',
+      title: 'Huge Prompt',
+      course: 'EBA 1181',
+      kind: 'mcq',
+      promptSnippet: 'X'.repeat(12000),
+      options: Array.from({ length: 12 }, (_, i) => `Opt ${i} ` + 'Y'.repeat(1000)),
+      selectedChoice: 1,
+      index: 0,
+      total: 1,
+    },
+  }), env);
+  assert.equal(hugeCtxRes.status, 200);
+  assert.ok(new TextEncoder().encode(rows.get(sess.code).active_state_json).length <= 8192, 'active_state_json must stay <= 8 KB');
+
+  // 9. /pad/action rejects invalid types and out-of-range displayIndex
+  for (const badPayload of [
+    { type: 'eval' },
+    { type: '' },
+    { type: 'submit_exam' },
+    { type: 'select_mcq' },
+    { type: 'select_mcq', displayIndex: -1 },
+    { type: 'select_mcq', displayIndex: 10 },
+    { type: 'select_mcq', displayIndex: '1' },
+  ]) {
+    const badAct = await worker.fetch(padReq('/pad/action', { code: sess.code, pushKey: sess.pushKey, ...badPayload }), env);
+    assert.equal(badAct.status, 400, `Expected 400 for invalid action ${JSON.stringify(badPayload)}`);
+  }
+
+  // 10. Valid /pad/action (select_mcq) increments action_seq, renews 30-day TTL, delivers & ephemerally clears on /pad/pull
+  rows.get(sess.code).expires_at = Date.now() + 3600_000;
+  const actRes = await worker.fetch(padReq('/pad/action', {
+    code: sess.code, pushKey: sess.pushKey, type: 'select_mcq', displayIndex: 2, questionId: 'eba1181-q3',
+  }), env);
+  assert.equal(actRes.status, 200);
+  const actJson = await actRes.json();
+  assert.equal(actJson.actionSeq, 1);
+  assert.ok(Number(actJson.expiresAt) - Date.now() > 29.9 * 24 * 3600_000, '/pad/action should renew 30-day sliding TTL');
+
+  const pullActRes = await worker.fetch(padReq('/pad/pull', {
+    code: sess.code, hostToken: sess.hostToken, after: 1, afterAction: 0,
+  }), env);
+  assert.equal(pullActRes.status, 200);
+  const pullActJson = await pullActRes.json();
+  assert.equal(pullActJson.actionSeq, 1);
+  assert.equal(pullActJson.action.type, 'select_mcq');
+  assert.equal(pullActJson.action.displayIndex, 2);
+  assert.equal(pullActJson.action.questionId, 'eba1181-q3');
+  assert.equal(rows.get(sess.code).action_json, '', 'action_json must be ephemerally cleared on /pad/pull');
+
+  // Re-polling with afterAction=1 returns null action
+  const pullActAgain = await (await worker.fetch(padReq('/pad/pull', {
+    code: sess.code, hostToken: sess.hostToken, after: 1, afterAction: 1,
+  }), env)).json();
+  assert.equal(pullActAgain.action, null);
+
+  // 11. Valid prev / next actions deliver cleanly
+  const nextAct = await (await worker.fetch(padReq('/pad/action', { code: sess.code, pushKey: sess.pushKey, type: 'next' }), env)).json();
+  assert.equal(nextAct.actionSeq, 2);
+  const pullNext = await (await worker.fetch(padReq('/pad/pull', {
+    code: sess.code, hostToken: sess.hostToken, after: 1, afterAction: 1,
+  }), env)).json();
+  assert.equal(pullNext.action.type, 'next');
+  assert.equal(rows.get(sess.code).action_json, '');
 });
 
 test('Expanded Duel pools (makeDuel) generate 6 distinct valid problems across all 4 tracks', async () => {

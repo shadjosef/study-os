@@ -1216,6 +1216,200 @@ window.StudyRunner = (() => {
   }
 
   // ---------------------------------------------------------------------------
+  // MCQ RANDOMIZATION & SHARED CASE CONTEXT HELPERS
+  // ---------------------------------------------------------------------------
+  const MCQ_CROSS_REF_RE = /\b(?:both|neither|either)\s+\(?[a-f]\)?\s+(?:and|or|nor)\s+\(?[a-f]\)?|\b(?:options?|alternatives?)\s+\(?[a-f]\)?\b/i;
+  const MCQ_META_TRAILING_RE = /\b(?:all\s+of\s+the\s+above|none\s+of\s+the\s+above|all\s+of\s+these|none\s+of\s+these|alle\s+alternativene|ingen\s+av\s+alternativene)\b/i;
+
+  function buildMcqOptionOrder(q, avoidOrder = null) {
+    if (!q || q.kind !== 'mcq' || !Array.isArray(q.options) || q.options.length < 2) return null;
+    const opts = q.options.map((o) => String(o ?? '').trim());
+    const identity = opts.map((_, i) => i);
+    if (opts.some((o) => MCQ_CROSS_REF_RE.test(o))) return identity;
+
+    // Anchor trailing meta-options ("All of the above", "None of the above", etc.) at the end
+    const anchored = [];
+    const shufflePool = [];
+    for (let i = 0; i < opts.length; i++) {
+      if (MCQ_META_TRAILING_RE.test(opts[i])) anchored.push(i);
+      else shufflePool.push(i);
+    }
+    if (shufflePool.length < 2) return identity;
+
+    const randInt = (maxExclusive) => {
+      if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+        const buf = new Uint32Array(1);
+        crypto.getRandomValues(buf);
+        return buf[0] % maxExclusive;
+      }
+      return Math.floor(Math.random() * maxExclusive);
+    };
+    const shuffleOnce = () => {
+      const pool = [...shufflePool];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = randInt(i + 1);
+        const tmp = pool[i];
+        pool[i] = pool[j];
+        pool[j] = tmp;
+      }
+      return [...pool, ...anchored];
+    };
+
+    let order = shuffleOnce();
+    if (
+      Array.isArray(avoidOrder) &&
+      avoidOrder.length === order.length &&
+      shufflePool.length >= 3
+    ) {
+      for (let tries = 0; tries < 4; tries++) {
+        if (order.some((v, idx) => v !== avoidOrder[idx])) break;
+        order = shuffleOnce();
+      }
+    }
+    return order;
+  }
+
+  function isValidOptionOrder(ord, optionCount) {
+    if (!Array.isArray(ord) || ord.length !== optionCount || optionCount < 2) return false;
+    const seen = new Set();
+    for (const v of ord) {
+      if (!Number.isInteger(v) || v < 0 || v >= optionCount || seen.has(v)) return false;
+      seen.add(v);
+    }
+    return seen.size === optionCount;
+  }
+
+  function getMcqOptionOrder(q, st) {
+    const n = Array.isArray(q?.options) ? q.options.length : 0;
+    if (!n) return [];
+    if (n === 1) return [0];
+    if (isValidOptionOrder(st?.optionOrder, n)) return st.optionOrder;
+    const generated = buildMcqOptionOrder(q) || q.options.map((_, i) => i);
+    if (st) st.optionOrder = generated;
+    return generated;
+  }
+
+  function normalizeCompareText(raw) {
+    return String(raw || '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[*_`#]/g, '')
+      .replace(/[“”]/g, '"')
+      .replace(/[‘’]/g, "'")
+      .replace(/[–—]/g, '-')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+
+  function dedupeContextMarkdown(contextMd, promptMd, title = '') {
+    let ctx = String(contextMd || '').replace(/\r\n?/g, '\n').trim();
+    if (!ctx) return '';
+
+    // Drop a redundant short leading section label (e.g. "Part 3") already shown in the question title
+    const firstNl = ctx.indexOf('\n');
+    if (firstNl > 0 && title) {
+      const firstLine = ctx.slice(0, firstNl).trim();
+      const cleanFirst = firstLine.replace(/^#+\s*/, '').replace(/^\*\*|\*\*$/g, '').trim();
+      const normTitle = normalizeCompareText(title);
+      const normFirst = normalizeCompareText(cleanFirst);
+      if (cleanFirst.length >= 4 && cleanFirst.length <= 42 && normFirst && normTitle.includes(normFirst)) {
+        ctx = ctx.slice(firstNl + 1).trim();
+      }
+    }
+    if (!ctx) return '';
+
+    const normPrompt = normalizeCompareText(promptMd);
+    if (!normPrompt) return ctx;
+    const normCtx = normalizeCompareText(ctx);
+    if (!normCtx || normPrompt.includes(normCtx)) return '';
+
+    const blocks = ctx.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+    const keptBlocks = blocks.filter((blk) => {
+      const nb = normalizeCompareText(blk);
+      return !(nb.length >= 28 && normPrompt.includes(nb));
+    });
+    if (!keptBlocks.length) return '';
+
+    // Also filter duplicated individual lines/sentences if the context was a single multi-line block
+    if (keptBlocks.length === 1) {
+      const sentences = keptBlocks[0].split(/(?<=[.!?])\s+(?=[A-Z0-9“"'(])/);
+      if (sentences.length >= 2) {
+        const keptSentences = sentences.filter((s) => {
+          const ns = normalizeCompareText(s);
+          return !(ns.length >= 48 && normPrompt.includes(ns));
+        });
+        if (!keptSentences.length) return '';
+        if (keptSentences.length < sentences.length) return keptSentences.join(' ').trim();
+      }
+    }
+    return keptBlocks.join('\n\n').trim();
+  }
+
+  function contextSignature(q) {
+    return normalizeCompareText(q?.contextMarkdown || '');
+  }
+
+  function isSameCaseContextAsPrevious(q, run) {
+    if (!run || !q || (Number(run.index) || 0) <= 0) return false;
+    const sig = contextSignature(q);
+    if (!sig) return false;
+    for (let i = run.index - 1; i >= 0; i--) {
+      const prevQ = run.questionsById?.[run.questionIds[i]];
+      if (prevQ && contextSignature(prevQ) === sig) return true;
+    }
+    return false;
+  }
+
+  function questionFigureAssetKeys(q) {
+    const keys = [];
+    for (const a of q?.contextAssets || []) {
+      if (typeof a === 'string') keys.push(`src:${a}`);
+      else if (a?.src) keys.push(`src:${a.src}`);
+      else if (a?.sourceId) keys.push(`sid:${a.sourceId}:${a.page || 1}`);
+    }
+    for (const a of q?.promptAssets || []) {
+      if (typeof a === 'string') keys.push(`src:${a}`);
+      else if (a?.src) keys.push(`src:${a.src}`);
+      else if (a?.sourceId) keys.push(`sid:${a.sourceId}:${a.page || 1}`);
+    }
+    return keys;
+  }
+
+  function isSameFigureAssetAsPrevious(q, run) {
+    if (!run || !q || (Number(run.index) || 0) <= 0) return false;
+    const curKeys = questionFigureAssetKeys(q);
+    if (!curKeys.length) return false;
+    const prevQ = run.questionsById?.[run.questionIds[run.index - 1]];
+    if (!prevQ) return false;
+    const prevSet = new Set(questionFigureAssetKeys(prevQ));
+    return curKeys.some((k) => prevSet.has(k));
+  }
+
+  function selectMcqChoice(q, st, origIdx, { forceCheck = false } = {}) {
+    if (!activeRun || !q || !st || st.revealed) return;
+    if (!Array.isArray(q.options) || !Number.isInteger(origIdx) || origIdx < 0 || origIdx >= q.options.length) return;
+    const isBlindUnfinished = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
+    st.choice = origIdx;
+    if (!activeRun.freshExamSit) {
+      window.StudyApp.saveDraft(q.id, { choice: st.choice, activeElapsedSec: itemActiveSec(st), profile: activeRun.profile });
+    }
+    persistActiveRun(true);
+    window.StudyPadSnap?.syncActiveQuestion?.();
+    if (!isBlindUnfinished && (forceCheck || isInstantMcqEnabled())) {
+      pauseCurrentTimer();
+      st.revealed = true;
+      renderRunner();
+      const correct = st.choice === q.answerIndex ? 1.0 : 0.0;
+      Promise.resolve(submitVerifiedAttempt(q, st, correct)).then(() => {
+        renderRunner();
+        window.StudyPadSnap?.syncActiveQuestion?.();
+      });
+      return;
+    }
+    renderRunner();
+  }
+
+  // ---------------------------------------------------------------------------
   // ITEM & RUN STATE
   // ---------------------------------------------------------------------------
   function itemState(qid) {
@@ -1250,6 +1444,8 @@ window.StudyRunner = (() => {
         refSec: 0,
         refLastTickMs: null,
         choice: resumeStructured ? (rec.savedChoice ?? savedWork.choice ?? null) : null,
+        optionOrder: buildMcqOptionOrder(q),
+        contextCardOpen: null,
         draft: canRestoreWork ? (rec.savedDraft || savedWork.draft || '') : '',
         draftImages: canRestoreWork && Array.isArray(rec.savedDraftImages) ? [...rec.savedDraftImages] : [],
         wiseflow: resumeStructured ? { ...(savedWork.wiseflow || {}), ...(rec.savedWiseflow || {}) } : {},
@@ -1325,6 +1521,7 @@ window.StudyRunner = (() => {
         refOpenCount: Number(st.refOpenCount) || 0,
         refSec: Math.round(Number(st.refSec) || 0),
         choice: st.choice ?? null,
+        optionOrder: Array.isArray(st.optionOrder) ? [...st.optionOrder] : null,
         draft: typeof st.draft === 'string' ? st.draft : '',
         examSubmittedDraft: st.examSubmittedDraft ?? null,
         examWritingGrade: st.examWritingGrade || null,
@@ -1541,6 +1738,8 @@ window.StudyRunner = (() => {
       if (typeof rawSt.draft === 'string') st.draft = rawSt.draft;
       if (typeof rawSt.examSubmittedDraft === 'string') st.examSubmittedDraft = rawSt.examSubmittedDraft;
       if (rawSt.examWritingGrade) st.examWritingGrade = rawSt.examWritingGrade;
+      const optLen = Array.isArray(questionsById[qid]?.options) ? questionsById[qid].options.length : 0;
+      if (isValidOptionOrder(rawSt.optionOrder, optLen)) st.optionOrder = [...rawSt.optionOrder];
       if (Array.isArray(rawSt.draftImages) && rawSt.draftImages.length) st.draftImages = rawSt.draftImages;
       if (rawSt.wiseflow && typeof rawSt.wiseflow === 'object' && Object.keys(rawSt.wiseflow).length) {
         st.wiseflow = { ...st.wiseflow, ...rawSt.wiseflow };
@@ -1930,6 +2129,7 @@ window.StudyRunner = (() => {
     resumeCurrentTimer();
     renderRunner();
     persistActiveRun(true);
+    window.StudyPadSnap?.syncActiveQuestion?.();
     const curQ = currentQuestion();
     if (curQ) {
       window.StudyRooms?.reportCurrentQuestion?.(curQ, activeRun);
@@ -3475,8 +3675,9 @@ window.StudyRunner = (() => {
 
     // Question Body / Left Reader Content
     const contextAssetsHtml = renderAssets(q.contextAssets, q.courseId, sourcesMap, isBlindUnfinished);
+    const dedupedContextMd = dedupeContextMarkdown(q.contextMarkdown, q.promptMarkdown, q.title);
     const contextHtml =
-      (q.contextMarkdown ? `<div class="markdown-body">${renderMarkdownWithMath(q.contextMarkdown)}</div>` : '') +
+      (dedupedContextMd ? `<div class="markdown-body">${renderMarkdownWithMath(dedupedContextMd)}</div>` : '') +
       contextAssetsHtml;
 
     const croppedArchivePdfs = sourcePdfs.filter(source => source.memberAsset && !source.isSolution &&
@@ -3576,13 +3777,67 @@ window.StudyRunner = (() => {
              <div class="orig-sheet-body">${rawScanHtml}</div>
            </details>`
         : '';
+
+      const hasRepeatedContext = isSameCaseContextAsPrevious(q, activeRun);
+      const hasRepeatedFigure = isSameFigureAssetAsPrevious(q, activeRun);
+      const hasFigureOrDiagramInContext = Boolean(
+        contextAssetsHtml ||
+        /!\[[^\]]*\]\(|<img\b|<svg\b|\b(?:figure|diagram|graph|ws[–-]ps)\b/i.test(dedupedContextMd)
+      );
+      const embedScanInContextCard = Boolean(rawScanHtml && !hasFullTranscribedPrompt && rawPromptStr.length >= 60);
+      const usePromptFirstCaseLayout = Boolean(
+        promptMdHtml && (
+          dedupedContextMd.length > 280 ||
+          hasFigureOrDiagramInContext ||
+          hasRepeatedContext ||
+          embedScanInContextCard
+        )
+      );
+
+      let taskContentHtml = '';
+      if (usePromptFirstCaseLayout) {
+        const contextBodyParts = [
+          contextHtml,
+          embedScanInContextCard ? `<div class="runner-context-figures">${rawScanHtml}</div>` : '',
+        ].filter(Boolean);
+        const contextCardOpen = typeof st.contextCardOpen === 'boolean'
+          ? st.contextCardOpen
+          : !(hasRepeatedContext || hasRepeatedFigure);
+        const hasAnyVisualFigure = Boolean(
+          contextAssetsHtml ||
+          embedScanInContextCard ||
+          /!\[[^\]]*\]\(|<img\b|<svg\b|\b(?:figure|diagram|graph)\b/i.test(dedupedContextMd)
+        );
+        const cardLabel = hasAnyVisualFigure ? 'Shared Case Context & Figure' : 'Shared Case Context';
+        const cardPill = (hasRepeatedContext || hasRepeatedFigure)
+          ? '<span class="runner-context-pill">Same setup as previous part</span>'
+          : (contextAssetsHtml || embedScanInContextCard || /!\[[^\]]*\]\(|<img\b/i.test(dedupedContextMd))
+          ? '<span class="runner-context-pill">Click figure to zoom</span>'
+          : '';
+        const contextCardHtml = contextBodyParts.length
+          ? `<details class="runner-context-card${(hasRepeatedContext || hasRepeatedFigure) ? ' is-repeated' : ''}"${contextCardOpen ? ' open' : ''}>
+               <summary class="runner-context-summary">
+                 <span class="runner-context-summary-left">
+                   ${icon(hasAnyVisualFigure ? 'image' : 'book', { size: 14, cls: 'runner-context-ico' })}
+                   <span>${cardLabel}</span>
+                   ${cardPill}
+                 </span>
+                 ${icon('chevron-down', { size: 14, cls: 'runner-context-chev' })}
+               </summary>
+               <div class="runner-context-body">${contextBodyParts.join('')}</div>
+             </details>`
+          : '';
+        taskContentHtml = `${promptMdHtml}${svgHtml}${contextCardHtml}${!embedScanInContextCard ? collapsedScanHtml : ''}`;
+      } else {
+        taskContentHtml = `${contextHtml}${hasFullTranscribedPrompt
+          ? `${svgHtml}${promptMdHtml}${collapsedScanHtml}`
+          : `${rawScanHtml}${svgHtml}${promptMdHtml}`}`;
+      }
+
       readerBodyHtml = `
         <div class="${isExamSheet ? 'exam-paper-sheet' : ''}">
           ${headerHtml}
-          ${contextHtml}
-          ${hasFullTranscribedPrompt
-            ? `${svgHtml}${promptMdHtml}${collapsedScanHtml}`
-            : `${rawScanHtml}${svgHtml}${promptMdHtml}`}
+          ${taskContentHtml}
           ${(isStandaloneMcq || hasCompleteMcqDiagram) && taskGateHtml
             ? `<details class="orig-sheet-details"><summary>Question source</summary>${taskGateHtml}</details>`
             : taskGateHtml}
@@ -3743,17 +3998,19 @@ window.StudyRunner = (() => {
       const lawMcqStripHtml = isLawMode
         ? renderLovdataStripHtml(activeRun.courseMeta, q, { compact: true, includeLookupBtn: true })
         : '';
+      const optionOrder = getMcqOptionOrder(q, st);
       workspaceHtml =
         lawMcqStripHtml +
         `<div class="mcq-options ${useCompactMcqGrid ? 'mcq-grid-2x2' : ''}">` +
-        q.options
-          .map((opt, idx) => {
-            const letter = 'ABCDEF'[idx] || String(idx + 1);
-            const isPicked = st.choice === idx;
+        optionOrder
+          .map((origIdx, displayIdx) => {
+            const opt = q.options[origIdx];
+            const letter = 'ABCDEFGHI'[displayIdx] || String(displayIdx + 1);
+            const isPicked = st.choice === origIdx;
             let cls = 'mcq-option';
             let copyTag = '';
             if (st.revealed) {
-              if (idx === q.answerIndex) {
+              if (origIdx === q.answerIndex) {
                 cls += ' correct';
                 copyTag = isPicked ? 'Selected · Correct' : 'Correct Answer';
               } else if (isPicked) {
@@ -3765,7 +4022,7 @@ window.StudyRunner = (() => {
               copyTag = 'Selected';
             }
             const copyHtml = copyTag ? `<span class="copy-only"> [${copyTag}]</span>` : '';
-            return `<div class="${cls}" data-mcq-idx="${idx}" role="button" tabindex="0" aria-pressed="${isPicked ? 'true' : 'false'}">
+            return `<div class="${cls}" data-mcq-idx="${origIdx}" data-mcq-display-idx="${displayIdx}" role="button" tabindex="0" aria-pressed="${isPicked ? 'true' : 'false'}">
               <span class="mcq-key">${letter}${copyHtml}</span>
               <div class="markdown-body" style="flex:1">${renderMarkdownWithMath(opt)}</div>
             </div>`;
@@ -4584,6 +4841,26 @@ window.StudyRunner = (() => {
       });
     });
 
+    // Persist shared case context card open/closed toggle & support click-to-expand lightbox on constrained figures
+    const ctxCard = card.querySelector('.runner-context-card');
+    if (ctxCard) {
+      ctxCard.addEventListener('toggle', () => {
+        st.contextCardOpen = ctxCard.open;
+      });
+      ctxCard.querySelectorAll('.pdf-figure img').forEach((img) => {
+        img.addEventListener('click', (ev) => {
+          if (!img.src || ev.target?.closest?.('.pdf-zoom-tools')) return;
+          ev.stopPropagation();
+          window.StudyUI?.openLightbox?.(img.src, img.alt || 'Shared case figure', { isPdf: true });
+        });
+      });
+      ctxCard.querySelectorAll('.diagram-wrap svg').forEach((svg) => {
+        svg.addEventListener('click', () => {
+          svg.closest('.diagram-wrap')?.classList.toggle('is-expanded');
+        });
+      });
+    }
+
     // Quick figure "In-App PDF" button -> jumps directly to that PDF & page in Left Pane!
     document.querySelectorAll('[data-open-inline-pdf]').forEach((btn) => {
       btn.addEventListener('click', (ev) => {
@@ -5048,25 +5325,23 @@ window.StudyRunner = (() => {
       const correct = st.choice === q.answerIndex ? 1.0 : 0.0;
       await submitVerifiedAttempt(q, st, correct);
       renderRunner();
+      window.StudyPadSnap?.syncActiveQuestion?.();
     };
 
     document.querySelectorAll('[data-mcq-idx]').forEach((el) => {
-      el.addEventListener('click', async () => {
+      el.addEventListener('click', () => {
         if (st.revealed) return;
-        st.choice = Number(el.dataset.mcqIdx);
-        if (!activeRun.freshExamSit) {
-          window.StudyApp.saveDraft(q.id, { choice: st.choice, activeElapsedSec: itemActiveSec(st), profile: activeRun.profile });
-        }
-        if (!isBlindUnfinished && isInstantMcqEnabled()) {
-          await runMcqCheckNow();
-          return;
-        }
-        renderRunner();
+        selectMcqChoice(q, st, Number(el.dataset.mcqIdx));
       });
-      el.addEventListener('dblclick', async () => {
+      el.addEventListener('dblclick', () => {
         if (!isBlindUnfinished && !st.revealed) {
-          st.choice = Number(el.dataset.mcqIdx);
-          await runMcqCheckNow();
+          selectMcqChoice(q, st, Number(el.dataset.mcqIdx), { forceCheck: true });
+        }
+      });
+      el.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          el.click();
         }
       });
     });
@@ -6503,17 +6778,22 @@ window.StudyRunner = (() => {
     document.getElementById('btn-retry-fresh')?.addEventListener('click', async () => {
       pauseCurrentTimer();
       const wasDone = (window.StudyApp.getProgressRecord(q.id)?.status || '') === 'done';
+      const prevOrder = activeRun.items[q.id]?.optionOrder || null;
       delete activeRun.items[q.id];
       delete activeRun.completedAttempts[q.id];
       if (wasDone) {
         activeRun.replayMastered = true;
-        enterQuestion(activeRun.index);
-        toast('Fresh replay started — your ✓ Done progress is kept!');
       } else {
         await window.StudyApp.setQuestionStatus([q.id], 'in_progress', true);
-        enterQuestion(activeRun.index);
-        toast('Attempt reset — fresh timer started.');
       }
+      if (q.kind === 'mcq' && Array.isArray(q.options) && q.options.length >= 2) {
+        const freshSt = itemState(q.id);
+        freshSt.optionOrder = buildMcqOptionOrder(q, prevOrder);
+      }
+      enterQuestion(activeRun.index);
+      toast(wasDone
+        ? 'Fresh replay started — your ✓ Done progress is kept!'
+        : 'Attempt reset — fresh timer started.');
     });
 
     // Prev / Next / Submit Paper / End / Reference
@@ -7443,8 +7723,10 @@ window.StudyRunner = (() => {
 
       const key = e.key.toLowerCase();
       const letterIdx = 'abcdef'.indexOf(key);
-      const mcqIdx = letterIdx >= 0 ? letterIdx : /^[1-6]$/.test(key) ? Number(key) - 1 : -1;
-      const mcqOpt = mcqIdx >= 0 ? document.querySelector(`[data-mcq-idx="${mcqIdx}"]`) : null;
+      const mcqDisplayIdx = letterIdx >= 0 ? letterIdx : /^[1-9]$/.test(key) ? Number(key) - 1 : -1;
+      const mcqOpt = mcqDisplayIdx >= 0
+        ? (document.querySelector(`[data-mcq-display-idx="${mcqDisplayIdx}"]`) || document.querySelector(`[data-mcq-idx="${mcqDisplayIdx}"]`))
+        : null;
       if (mcqOpt) {
         mcqOpt.click();
         e.preventDefault();
@@ -7672,6 +7954,94 @@ window.StudyRunner = (() => {
     return { ok: true, questionId: q.id, chars: nextDraft.length };
   }
 
+  function getPadQuestionSnapshot() {
+    const view = document.getElementById('view-runner');
+    if (!activeRun || !view || view.hidden) return null;
+    const q = currentQuestion();
+    if (!q) return null;
+    const st = itemState(q.id);
+    const course = String(activeRun.courseMeta?.code || activeRun.courseMeta?.shortTitle || activeRun.courseMeta?.title || '');
+    const title = String(q.title || q.id || '');
+    const kind = String(q.kind || '');
+    const rawPrompt = String(q.promptMarkdown || q.contextMarkdown || q.title || '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]+\)/g, ' ')
+      .replace(/[*_`#>]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const promptSnippet = rawPrompt.length > 280 ? `${rawPrompt.slice(0, 277).replace(/\s+\S*$/, '')}…` : rawPrompt;
+    let options = [];
+    let selectedChoice = null;
+    if (q.kind === 'mcq' && Array.isArray(q.options) && q.options.length) {
+      const order = getMcqOptionOrder(q, st);
+      options = order.map((origIdx) => String(q.options[origIdx] ?? ''));
+      if (st.choice !== null && st.choice !== undefined) {
+        const dispIdx = order.indexOf(Number(st.choice));
+        selectedChoice = dispIdx >= 0 ? dispIdx : null;
+      }
+    }
+    return {
+      questionId: String(q.id || ''),
+      title,
+      course,
+      kind,
+      promptSnippet,
+      options,
+      selectedChoice,
+      index: Number(activeRun.index) || 0,
+      total: Array.isArray(activeRun.questionIds) ? activeRun.questionIds.length : 0,
+    };
+  }
+
+  function applyPadAction(action) {
+    if (!activeRun || !action || typeof action !== 'object') {
+      return { ok: false, reason: 'no_active_run' };
+    }
+    const view = document.getElementById('view-runner');
+    if (!view || view.hidden) {
+      return { ok: false, reason: 'runner_hidden' };
+    }
+    const type = String(action.type || '');
+    const curQ = currentQuestion();
+    const expectedQid = String(action.questionId || '').trim();
+    if (expectedQid && curQ && expectedQid !== String(curQ.id || '')) {
+      return { ok: false, reason: 'question_mismatch' };
+    }
+    if (type === 'prev') {
+      if (activeRun.index > 0) {
+        enterQuestion(activeRun.index - 1);
+        return { ok: true, type: 'prev', index: activeRun.index };
+      }
+      return { ok: false, reason: 'at_start', index: activeRun.index };
+    }
+    if (type === 'next') {
+      if (activeRun.index < activeRun.questionIds.length - 1) {
+        enterQuestion(activeRun.index + 1);
+        return { ok: true, type: 'next', index: activeRun.index };
+      }
+      return { ok: false, reason: 'at_end', index: activeRun.index };
+    }
+    if (type === 'select_mcq') {
+      const q = curQ;
+      if (!q || q.kind !== 'mcq' || !Array.isArray(q.options) || !q.options.length) {
+        return { ok: false, reason: 'not_mcq' };
+      }
+      const st = itemState(q.id);
+      if (st.revealed) {
+        return { ok: false, reason: 'already_revealed' };
+      }
+      const displayIndex = Number(action.displayIndex);
+      const order = getMcqOptionOrder(q, st);
+      if (!Number.isInteger(displayIndex) || displayIndex < 0 || displayIndex >= order.length) {
+        return { ok: false, reason: 'invalid_index' };
+      }
+      const origIdx = order[displayIndex];
+      selectMcqChoice(q, st, origIdx);
+      return { ok: true, type: 'select_mcq', displayIndex, choice: origIdx };
+    }
+    return { ok: false, reason: 'unknown_action' };
+  }
+
   return {
     getRun,
     getShareSpec: currentRunShareSpec,
@@ -7684,6 +8054,8 @@ window.StudyRunner = (() => {
     isIdeCodingFocusExempt,
     markCurrentQuestionAiAssisted,
     applyTranscribedDraft,
+    getPadQuestionSnapshot,
+    applyPadAction,
     openExerciseInRun,
     getActiveRunContext,
     getCurrentDraftImagesAsync,

@@ -48,8 +48,18 @@ window.StudyQuestionCopy = (() => {
     }
 
     const options = question.kind === 'mcq' ? question.options : null;
+    let displayOrder = null;
     if (options?.length) {
-      blocks.push(options.map((option, index) => `${String.fromCharCode(65 + index)}. ${option}`).join('\n'));
+      const rawOrder = state?.optionOrder;
+      const validOrder = Array.isArray(rawOrder)
+        && rawOrder.length === options.length
+        && new Set(rawOrder.filter((n) => Number.isInteger(n) && n >= 0 && n < options.length)).size === options.length;
+      displayOrder = validOrder ? rawOrder : options.map((_, i) => i);
+      blocks.push(
+        displayOrder
+          .map((origIdx, dispIdx) => `${String.fromCharCode(65 + dispIdx)}. ${options[origIdx]}`)
+          .join('\n')
+      );
     }
 
     const fields = question.wiseflowFields || [];
@@ -67,8 +77,15 @@ window.StudyQuestionCopy = (() => {
       response.push(`- ${field.label}${unit}.${allowed} Your answer: ${selected}.${showAnswerKey ? ` Expected: ${correct}.` : ''}`);
     }
     if (options?.length) {
-      response.push(`Your choice: ${answer(state.choice, options)}`);
-      if (showAnswerKey) response.push(`Correct choice: ${answer(question.answerIndex, options)}`);
+      const formatMcqChoice = (origVal) => {
+        if (origVal == null || String(origVal).trim() === '') return '(blank)';
+        const origIdx = Number(origVal);
+        const dispIdx = Array.isArray(displayOrder) ? displayOrder.indexOf(origIdx) : origIdx;
+        const label = dispIdx >= 0 ? `${String.fromCharCode(65 + dispIdx)}. ` : '';
+        return `${label}${String(options[origIdx] ?? origVal)}`;
+      };
+      response.push(`Your choice: ${formatMcqChoice(state.choice)}`);
+      if (showAnswerKey) response.push(`Correct choice: ${formatMcqChoice(question.answerIndex)}`);
     }
     if (question.numericCheck) {
       const unit = question.numericCheck.unit ? ` (${question.numericCheck.unit})` : '';

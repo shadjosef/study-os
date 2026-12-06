@@ -166,6 +166,53 @@
     color: var(--accent);
     font-weight: 600;
   }
+  .logistics-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    margin-bottom: 10px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--chip-bg);
+    box-shadow: inset 0 1px 0 var(--highlight);
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 11.5px;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+  .logistics-bar:hover {
+    border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+  }
+  .logistics-bar.is-live {
+    border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
+    background: color-mix(in srgb, var(--accent) 10%, var(--card));
+  }
+  .logistics-bar.is-stale {
+    border-color: color-mix(in srgb, #d97706 42%, var(--line));
+  }
+  .logistics-bar-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    min-width: 0;
+  }
+  .logistics-bar-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .logistics-bar.is-fresh .logistics-bar-right { color: var(--good); }
+  .logistics-bar.is-stale .logistics-bar-right { color: #b45309; }
+  @media (prefers-color-scheme: dark) {
+    .logistics-bar.is-stale .logistics-bar-right { color: #fbbf24; }
+  }
   .inline-ico {
     width: 11px;
     height: 11px;
@@ -312,6 +359,17 @@
       <span class="tab-chip-sub">Open tab</span>
     </a>
   </div>
+
+  <a class="logistics-bar" id="exam-logistics-bar" href="https://europe.wiseflow.net/" target="_blank" rel="noopener" hidden>
+    <span class="logistics-bar-left">
+      <svg class="inline-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8 14s4.5-4.1 4.5-7.5a4.5 4.5 0 1 0-9 0C3.5 9.9 8 14 8 14Z"></path>
+        <circle cx="8" cy="6.5" r="1.5"></circle>
+      </svg>
+      <span id="exam-logistics-title">WISEflow Room &amp; Seat</span>
+    </span>
+    <span class="logistics-bar-right" id="exam-logistics-sub">Check tab</span>
+  </a>
 
   <div class="card">
     <p id="status" role="status">Checking your open tabs…</p>

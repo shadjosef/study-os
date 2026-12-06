@@ -382,10 +382,13 @@ CREATE TABLE IF NOT EXISTS pad_sessions (
   push_hash TEXT NOT NULL,
   active_title TEXT NOT NULL DEFAULT '',
   active_course TEXT NOT NULL DEFAULT '',
+  active_state_json TEXT NOT NULL DEFAULT '',
   snap_seq INTEGER NOT NULL DEFAULT 0,
   snap_data TEXT NOT NULL DEFAULT '',
   snap_name TEXT NOT NULL DEFAULT '',
   snap_at INTEGER NOT NULL DEFAULT 0,
+  action_seq INTEGER NOT NULL DEFAULT 0,
+  action_json TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL
 );

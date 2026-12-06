@@ -1,4 +1,4 @@
-/* Study-OS iPad / Goodnotes Snap Relay, Client-Side Ink Auto-Crop & Pure-JS SVG QR Code
+/* Study-OS Live Pad / Goodnotes Snap Relay, Client-Side Ink Auto-Crop & Pure-JS SVG QR Code
  * Zero external dependencies — works on both https://studyos.no/ and Desktop Edition (127.0.0.1:8765).
  */
 'use strict';
@@ -6,7 +6,8 @@
 window.StudyPadSnap = (() => {
   const DEFAULT_API = 'https://shadjosef-study-os.shadjosef-study-os.workers.dev';
   const SESSION_KEY = 'study-os-pad-relay-v1';
-  const MAX_RELAY_B64_LEN = 360_000;
+  const PAIR_TTL_MS = 30 * 24 * 3600_000;
+  const MAX_RELAY_B64_LEN = 340_000;
 
   function getApiBase() {
     const raw = String(document.documentElement?.dataset?.communityApi || '').trim();
@@ -537,6 +538,8 @@ window.StudyPadSnap = (() => {
       }
       const raw = JSON.parse(rawStr || 'null');
       if (raw && raw.code && raw.hostToken && raw.pushKey && Number(raw.expiresAt) > Date.now() + 60_000) {
+        if (!Number.isSafeInteger(Number(raw.lastSeq))) raw.lastSeq = 0;
+        if (!Number.isSafeInteger(Number(raw.lastActionSeq))) raw.lastActionSeq = 0;
         session = raw;
         return session;
       }
@@ -599,42 +602,82 @@ window.StudyPadSnap = (() => {
     return `${getSnapPageOrigin()}/s/#${sess.code}${compactKey}`;
   }
 
-  async function ensureSession({ activeTitle = '', activeCourse = '', forceNew = false } = {}) {
+  function readLiveSnapshot() {
+    try {
+      const snap = window.StudyRunner?.getPadQuestionSnapshot?.();
+      return snap && typeof snap === 'object' ? snap : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function buildContextPayload(opts = {}) {
+    const snap = opts.activeState !== undefined ? opts.activeState : readLiveSnapshot();
+    const activeTitle = String(opts.activeTitle || snap?.title || '').trim();
+    const activeCourse = String(opts.activeCourse || snap?.course || '').trim();
+    const payload = { activeTitle, activeCourse };
+    if (snap !== null && snap !== undefined) {
+      payload.activeState = snap;
+    } else if (opts.activeState === null) {
+      payload.activeState = null;
+    }
+    return payload;
+  }
+
+  async function ensureSession({ activeTitle = '', activeCourse = '', activeState, forceNew = false } = {}) {
+    const payload = buildContextPayload({ activeTitle, activeCourse, activeState });
     const existing = forceNew ? null : loadStoredSession();
     if (existing) {
-      updateContext({ activeTitle, activeCourse });
+      updateContext(payload, { force: true });
       return { ...existing, pairUrl: buildPairUrl(existing) };
     }
-    const created = await postRelay('/pad/session', { activeTitle, activeCourse });
+    const created = await postRelay('/pad/session', payload);
     const next = {
       code: created.code,
       hostToken: created.hostToken,
       pushKey: created.pushKey,
-      expiresAt: created.expiresAt,
+      expiresAt: Number(created.expiresAt) || (Date.now() + PAIR_TTL_MS),
       lastSeq: 0,
+      lastActionSeq: 0,
     };
     saveStoredSession(next);
     return { ...next, pairUrl: buildPairUrl(next) };
   }
 
   let lastCtxSig = '';
-  function updateContext({ activeTitle = '', activeCourse = '' } = {}) {
+  function updateContext(opts = {}, { force = false } = {}) {
     const sess = loadStoredSession();
     if (!sess) return;
-    const sig = `${sess.code}|${activeCourse}|${activeTitle}`;
-    if (sig === lastCtxSig) return;
+    const payload = buildContextPayload(opts);
+    let stateSig = '';
+    if (payload.activeState !== undefined) {
+      try { stateSig = JSON.stringify(payload.activeState); } catch {}
+    }
+    const sig = `${sess.code}|${payload.activeCourse}|${payload.activeTitle}|${stateSig}`;
+    if (!force && sig === lastCtxSig) return;
     lastCtxSig = sig;
     postRelay('/pad/context', {
       code: sess.code,
       hostToken: sess.hostToken,
-      activeTitle,
-      activeCourse,
+      ...payload,
     }).then((res) => {
       if (res?.expiresAt && Number(res.expiresAt) > Number(sess.expiresAt || 0)) {
         sess.expiresAt = Number(res.expiresAt);
         saveStoredSession(sess);
       }
     }).catch(() => {});
+  }
+
+  function syncActiveQuestion({ force = false } = {}) {
+    const sess = loadStoredSession();
+    if (!sess) return;
+    const snap = readLiveSnapshot();
+    if (!snap) return;
+    updateContext({
+      activeTitle: snap.title || '',
+      activeCourse: snap.course || '',
+      activeState: snap,
+    }, { force });
   }
 
   async function pollOnce() {
@@ -647,18 +690,37 @@ window.StudyPadSnap = (() => {
         code: sess.code,
         hostToken: sess.hostToken,
         after: Number(sess.lastSeq || 0),
+        afterAction: Number(sess.lastActionSeq || 0),
       });
+      let dirty = false;
       if (res?.expiresAt && Number(res.expiresAt) > Number(sess.expiresAt || 0)) {
         sess.expiresAt = Number(res.expiresAt);
-        saveStoredSession(sess);
+        dirty = true;
       }
       if (res?.snap?.dataUrl && Number(res.snapSeq) > Number(sess.lastSeq || 0)) {
         sess.lastSeq = Number(res.snapSeq);
+        dirty = true;
         saveStoredSession(sess);
+        dirty = false;
         if (typeof onSnapCallback === 'function') {
           onSnapCallback(res.snap);
         }
       }
+      const incomingActionSeq = Number(res?.actionSeq || res?.action?.seq || 0);
+      if (res?.action && incomingActionSeq > Number(sess.lastActionSeq || 0)) {
+        sess.lastActionSeq = incomingActionSeq;
+        saveStoredSession(sess);
+        dirty = false;
+        try {
+          await window.StudyRunner?.applyPadAction?.(res.action);
+        } catch {}
+        syncActiveQuestion({ force: true });
+        setTimeout(() => { syncActiveQuestion(); }, 180);
+      } else if (incomingActionSeq > Number(sess.lastActionSeq || 0) && !res?.action) {
+        sess.lastActionSeq = incomingActionSeq;
+        dirty = true;
+      }
+      if (dirty) saveStoredSession(sess);
     } catch (err) {
       if (/expired|404/i.test(String(err?.message || ''))) {
         disconnect();
@@ -676,7 +738,7 @@ window.StudyPadSnap = (() => {
     if (pollTimer && pollSessionCode === sess.code) return;
     if (pollTimer) clearInterval(pollTimer);
     pollSessionCode = sess.code;
-    pollTimer = setInterval(pollOnce, 2200);
+    pollTimer = setInterval(pollOnce, 1800);
     pollOnce();
   }
 
@@ -800,6 +862,7 @@ window.StudyPadSnap = (() => {
   }
 
   return {
+    PAIR_TTL_MS,
     getApiBase,
     hexToBase64Url,
     base64UrlToHex,
@@ -808,6 +871,7 @@ window.StudyPadSnap = (() => {
     processHandwritingImage,
     ensureSession,
     updateContext,
+    syncActiveQuestion,
     startPolling,
     stopPolling,
     disconnect,

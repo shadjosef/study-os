@@ -1,9 +1,29 @@
-// Persistent Tablet / iPad / Goodnotes Snap Relay (7-day sliding TTL, capability-hashed, zero plaintext secrets)
+// Persistent Tablet / iPad / Live Pad Relay (30-day sliding TTL, capability-hashed, zero plaintext secrets)
 const PAD_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PAD_CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
 const PAD_HEX_KEY_RE = /^[0-9a-f]{32,64}$/;
-const PAD_IMAGE_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]{16,380000}$/;
-const PAD_TTL_MS = 7 * 24 * 3600_000;
+const PAD_IMAGE_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]{16,465000}$/;
+const PAD_TTL_MS = 30 * 24 * 3600_000;
+const PAD_ACTIVE_STATE_MAX_BYTES = 8_192;
+const PAD_ACTION_TYPES = new Set(['select_mcq', 'prev', 'next']);
+const utf8Encoder = new TextEncoder();
+
+const migratedPadDbs = new WeakSet();
+
+export async function ensurePadColumns(db) {
+  if (!db || typeof db.prepare !== 'function') return;
+  if (typeof db === 'object' && migratedPadDbs.has(db)) return;
+  try {
+    await db.prepare("ALTER TABLE pad_sessions ADD COLUMN active_state_json TEXT NOT NULL DEFAULT ''").run();
+  } catch {}
+  try {
+    await db.prepare('ALTER TABLE pad_sessions ADD COLUMN action_seq INTEGER NOT NULL DEFAULT 0').run();
+  } catch {}
+  try {
+    await db.prepare("ALTER TABLE pad_sessions ADD COLUMN action_json TEXT NOT NULL DEFAULT ''").run();
+  } catch {}
+  if (typeof db === 'object') migratedPadDbs.add(db);
+}
 
 function randomHex(byteLen) {
   const bytes = new Uint8Array(byteLen);
@@ -28,15 +48,113 @@ function cleanText(raw, maxLen) {
   return String(raw || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, maxLen);
 }
 
+function cleanSnippet(raw, maxLen) {
+  return String(raw || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function cleanInt(raw, min, max, fallback = 0) {
+  if (raw === null || raw === undefined || raw === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isSafeInteger(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function cleanOptionEntry(item, maxTextLen) {
+  if (typeof item === 'string') {
+    return cleanText(item, maxTextLen);
+  }
+  if (item && typeof item === 'object' && !Array.isArray(item)) {
+    const text = cleanText(item.text ?? item.value ?? '', maxTextLen);
+    const label = cleanText(item.label ?? '', 12);
+    return label ? { label, text } : text;
+  }
+  return '';
+}
+
+function cleanActiveState(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+
+  const build = (snippetMax, optionMax) => {
+    const options = Array.isArray(raw.options)
+      ? raw.options.slice(0, 10).map((item) => cleanOptionEntry(item, optionMax))
+      : [];
+
+    let selectedChoice = null;
+    if (typeof raw.selectedChoice === 'number' && Number.isSafeInteger(raw.selectedChoice) && raw.selectedChoice >= 0 && raw.selectedChoice <= 9) {
+      selectedChoice = raw.selectedChoice;
+    } else if (typeof raw.selectedChoice === 'string') {
+      const trimmed = cleanText(raw.selectedChoice, 32);
+      if (trimmed) selectedChoice = trimmed;
+    }
+
+    return {
+      questionId: cleanText(raw.questionId, 120),
+      title: cleanText(raw.title, 180),
+      course: cleanText(raw.course, 64),
+      kind: cleanText(raw.kind, 24).toLowerCase().replace(/[^a-z0-9_-]/g, ''),
+      promptSnippet: snippetMax > 0 ? cleanSnippet(raw.promptSnippet, snippetMax) : '',
+      options,
+      selectedChoice,
+      index: cleanInt(raw.index, 0, 9999, 0),
+      total: cleanInt(raw.total, 0, 9999, 0),
+    };
+  };
+
+  const budgets = [
+    [1400, 360],
+    [600, 220],
+    [240, 120],
+    [0, 80],
+  ];
+  for (const [snippetMax, optionMax] of budgets) {
+    const state = build(snippetMax, optionMax);
+    const json = JSON.stringify(state);
+    if (utf8Encoder.encode(json).length <= PAD_ACTIVE_STATE_MAX_BYTES) {
+      return { state, json };
+    }
+  }
+  const minimal = {
+    questionId: cleanText(raw.questionId, 120),
+    title: cleanText(raw.title, 140),
+    course: cleanText(raw.course, 48),
+    kind: cleanText(raw.kind, 24).toLowerCase().replace(/[^a-z0-9_-]/g, ''),
+    promptSnippet: '',
+    options: [],
+    selectedChoice: null,
+    index: cleanInt(raw.index, 0, 9999, 0),
+    total: cleanInt(raw.total, 0, 9999, 0),
+  };
+  return { state: minimal, json: JSON.stringify(minimal) };
+}
+
+function parseJsonSafe(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function handlePadRelay({ path, request, db, now, data, digest, equalProof, reply }) {
   if (request.method !== 'POST') {
     return reply({ error: 'Method not allowed.' }, 405);
   }
 
-  // 1. Host (laptop Study-OS) creates a fresh 4-hour pairing session
+  await ensurePadColumns(db);
+
+  // 1. Host (laptop Study-OS) creates a fresh 30-day sliding pairing session
   if (path === '/pad/session') {
-    const activeTitle = cleanText(data.activeTitle, 140);
-    const activeCourse = cleanText(data.activeCourse, 48);
+    const cleanedState = cleanActiveState(data.activeState);
+    const activeTitle = cleanText(data.activeTitle || cleanedState?.state?.title, 140);
+    const activeCourse = cleanText(data.activeCourse || cleanedState?.state?.course, 48);
+    const activeStateJson = cleanedState ? cleanedState.json : '';
     const hostToken = randomHex(32);
     const pushKey = randomHex(16);
     const [hostHash, pushHash] = await Promise.all([digest(hostToken), digest(pushKey)]);
@@ -50,10 +168,10 @@ export async function handlePadRelay({ path, request, db, now, data, digest, equ
       const candidate = randomPadCode();
       const res = await db.prepare(`
         INSERT OR IGNORE INTO pad_sessions (
-          code, host_hash, push_hash, active_title, active_course,
-          snap_seq, snap_data, snap_name, snap_at, created_at, expires_at
-        ) VALUES (?, ?, ?, ?, ?, 0, '', '', 0, ?, ?)
-      `).bind(candidate, hostHash, pushHash, activeTitle, activeCourse, now, expiresAt).run();
+          code, host_hash, push_hash, active_title, active_course, active_state_json,
+          snap_seq, snap_data, snap_name, snap_at, action_seq, action_json, created_at, expires_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 0, '', '', 0, 0, '', ?, ?)
+      `).bind(candidate, hostHash, pushHash, activeTitle, activeCourse, activeStateJson, now, expiresAt).run();
       if (res.meta?.changes) {
         code = candidate;
         break;
@@ -67,62 +185,78 @@ export async function handlePadRelay({ path, request, db, now, data, digest, equ
   if (!code) return reply({ error: 'Invalid pairing code.' }, 400);
 
   const row = await db.prepare(`
-    SELECT code, host_hash, push_hash, active_title, active_course,
-           snap_seq, snap_data, snap_name, snap_at, expires_at
+    SELECT code, host_hash, push_hash, active_title, active_course, active_state_json,
+           snap_seq, snap_data, snap_name, snap_at, action_seq, action_json, expires_at
     FROM pad_sessions WHERE code = ? AND expires_at > ?
   `).bind(code, now).first();
   if (!row) return reply({ error: 'Pairing session expired. Generate a new QR code on your laptop.' }, 404);
 
-  // 2. Host updates the active exercise title displayed on the paired tablet (sliding 7-day TTL)
+  // 2. Host updates the active exercise state displayed on the paired tablet (sliding 30-day TTL)
   if (path === '/pad/context') {
     const hostToken = typeof data.hostToken === 'string' ? data.hostToken.trim() : '';
     if (!PAD_HEX_KEY_RE.test(hostToken) || !equalProof(row.host_hash, await digest(hostToken))) {
       return reply({ error: 'Unauthorized host session.' }, 403);
     }
-    const activeTitle = cleanText(data.activeTitle, 140);
-    const activeCourse = cleanText(data.activeCourse, 48);
+    let activeStateJson = String(row.active_state_json || '');
+    let cleanedState = null;
+    if (data.activeState === null) {
+      activeStateJson = '';
+    } else if (data.activeState !== undefined) {
+      cleanedState = cleanActiveState(data.activeState);
+      activeStateJson = cleanedState ? cleanedState.json : '';
+    }
+    const activeTitle = cleanText(data.activeTitle || cleanedState?.state?.title, 140);
+    const activeCourse = cleanText(data.activeCourse || cleanedState?.state?.course, 48);
     const nextExpires = now + PAD_TTL_MS;
     await db.prepare(`
-      UPDATE pad_sessions SET active_title = ?, active_course = ?, expires_at = ? WHERE code = ?
-    `).bind(activeTitle, activeCourse, nextExpires, code).run();
+      UPDATE pad_sessions SET active_title = ?, active_course = ?, active_state_json = ?, expires_at = ? WHERE code = ?
+    `).bind(activeTitle, activeCourse, activeStateJson, nextExpires, code).run();
     return reply({ ok: true, expiresAt: nextExpires });
   }
 
-  // 3. Host polls for the newest snap pushed from iPad / Goodnotes (ephemeral: clears image on delivery)
+  // 3. Host polls for newest snap and/or pad action (both ephemerally cleared on delivery)
   if (path === '/pad/pull') {
     const hostToken = typeof data.hostToken === 'string' ? data.hostToken.trim() : '';
     if (!PAD_HEX_KEY_RE.test(hostToken) || !equalProof(row.host_hash, await digest(hostToken))) {
       return reply({ error: 'Unauthorized host session.' }, 403);
     }
-    const after = Number.isSafeInteger(Number(data.after)) && Number(data.after) >= 0 ? Number(data.after) : 0;
-    const seq = Number(row.snap_seq || 0);
-    if (seq > after && row.snap_data) {
+    const after = cleanInt(data.after, 0, Number.MAX_SAFE_INTEGER, 0);
+    const afterAction = cleanInt(data.afterAction, 0, Number.MAX_SAFE_INTEGER, 0);
+    const snapSeq = Number(row.snap_seq || 0);
+    const actionSeq = Number(row.action_seq || 0);
+
+    const hasSnap = snapSeq > after && Boolean(row.snap_data);
+    const hasAction = actionSeq > afterAction && Boolean(row.action_json);
+    const parsedAction = hasAction ? parseJsonSafe(row.action_json) : null;
+
+    if (hasSnap) {
       await db.prepare(`
         UPDATE pad_sessions SET snap_data = '' WHERE code = ? AND snap_seq = ?
-      `).bind(code, seq).run();
-      return reply({
-        ok: true,
-        active: true,
-        snapSeq: seq,
-        expiresAt: Number(row.expires_at),
-        snap: {
-          seq,
-          dataUrl: String(row.snap_data),
-          name: String(row.snap_name || 'ipad-goodnotes.jpg'),
-          at: Number(row.snap_at || now),
-        },
-      });
+      `).bind(code, snapSeq).run();
     }
+    if (hasAction) {
+      await db.prepare(`
+        UPDATE pad_sessions SET action_json = '' WHERE code = ? AND action_seq = ?
+      `).bind(code, actionSeq).run();
+    }
+
     return reply({
       ok: true,
       active: true,
-      snapSeq: seq,
+      snapSeq,
+      actionSeq,
       expiresAt: Number(row.expires_at),
-      snap: null,
+      snap: hasSnap ? {
+        seq: snapSeq,
+        dataUrl: String(row.snap_data),
+        name: String(row.snap_name || 'ipad-goodnotes.jpg'),
+        at: Number(row.snap_at || now),
+      } : null,
+      action: parsedAction ? { ...parsedAction, seq: actionSeq } : null,
     });
   }
 
-  // 4. Paired tablet checks session status & active laptop question title (sliding 7-day TTL)
+  // 4. Paired tablet checks session status & active laptop question state (sliding 30-day TTL)
   if (path === '/pad/info') {
     const pushKey = typeof data.pushKey === 'string' ? data.pushKey.trim() : '';
     if (!PAD_HEX_KEY_RE.test(pushKey) || !equalProof(row.push_hash, await digest(pushKey))) {
@@ -137,12 +271,14 @@ export async function handlePadRelay({ path, request, db, now, data, digest, equ
       code: row.code,
       activeTitle: String(row.active_title || ''),
       activeCourse: String(row.active_course || ''),
+      activeState: parseJsonSafe(row.active_state_json),
       snapSeq: Number(row.snap_seq || 0),
+      actionSeq: Number(row.action_seq || 0),
       expiresAt: nextExpires,
     });
   }
 
-  // 5. Paired tablet pushes an auto-cropped Goodnotes / StarNote / paper image snap (extends 7-day TTL)
+  // 5. Paired tablet pushes an auto-cropped ink / Goodnotes / StarNote image snap (extends 30-day TTL)
   if (path === '/pad/push') {
     const pushKey = typeof data.pushKey === 'string' ? data.pushKey.trim() : '';
     if (!PAD_HEX_KEY_RE.test(pushKey) || !equalProof(row.push_hash, await digest(pushKey))) {
@@ -150,7 +286,7 @@ export async function handlePadRelay({ path, request, db, now, data, digest, equ
     }
     const image = typeof data.image === 'string' ? data.image.trim() : '';
     if (!PAD_IMAGE_RE.test(image)) {
-      return reply({ error: 'Image must be a compressed JPEG, PNG, or WebP under 280 KB.' }, 400);
+      return reply({ error: 'Image must be a compressed JPEG, PNG, or WebP under 340 KB.' }, 400);
     }
     const name = cleanText(data.name || 'ipad-goodnotes.jpg', 64) || 'ipad-goodnotes.jpg';
     const nextSeq = Number(row.snap_seq || 0) + 1;
@@ -161,6 +297,36 @@ export async function handlePadRelay({ path, request, db, now, data, digest, equ
       WHERE code = ?
     `).bind(nextSeq, image, name, now, nextExpires, code).run();
     return reply({ ok: true, snapSeq: nextSeq, expiresAt: nextExpires });
+  }
+
+  // 6. Paired tablet sends bidirectional command to laptop (select_mcq, prev, next; extends 30-day TTL)
+  if (path === '/pad/action') {
+    const pushKey = typeof data.pushKey === 'string' ? data.pushKey.trim() : '';
+    if (!PAD_HEX_KEY_RE.test(pushKey) || !equalProof(row.push_hash, await digest(pushKey))) {
+      return reply({ error: 'Invalid pairing link. Re-scan the QR code on your laptop.' }, 403);
+    }
+    const type = typeof data.type === 'string' ? data.type.trim() : '';
+    if (!PAD_ACTION_TYPES.has(type)) {
+      return reply({ error: 'Invalid pad action type.' }, 400);
+    }
+    const actionPayload = { type, at: now };
+    if (type === 'select_mcq') {
+      if (typeof data.displayIndex !== 'number' || !Number.isSafeInteger(data.displayIndex) || data.displayIndex < 0 || data.displayIndex > 9) {
+        return reply({ error: 'Invalid MCQ option index.' }, 400);
+      }
+      actionPayload.displayIndex = data.displayIndex;
+    }
+    const questionId = cleanText(data.questionId, 120);
+    if (questionId) actionPayload.questionId = questionId;
+
+    const nextActionSeq = Number(row.action_seq || 0) + 1;
+    const nextExpires = now + PAD_TTL_MS;
+    await db.prepare(`
+      UPDATE pad_sessions
+      SET action_seq = ?, action_json = ?, expires_at = ?
+      WHERE code = ?
+    `).bind(nextActionSeq, JSON.stringify(actionPayload), nextExpires, code).run();
+    return reply({ ok: true, actionSeq: nextActionSeq, expiresAt: nextExpires });
   }
 
   return reply({ error: 'Unknown pad relay endpoint.' }, 404);

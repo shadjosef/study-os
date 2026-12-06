@@ -56,6 +56,22 @@ function portalTitleForOrigin(originStr, school) {
   if (originStr === 'https://portal.bi.no' || school === 'BI Oslo') return 'BI Portal';
   return 'Studentweb';
 }
+
+function examPortalUrlForSchool(school) {
+  const insperaMap = {
+    UiO: 'https://uio.inspera.no/',
+    NTNU: 'https://ntnu.inspera.no/',
+    UiB: 'https://uib.inspera.no/',
+    NHH: 'https://nhh.inspera.no/',
+    UiS: 'https://uis.inspera.no/',
+    UiT: 'https://uit.inspera.no/',
+    NMBU: 'https://nmbu.inspera.no/',
+    USN: 'https://usn.inspera.no/',
+    HVL: 'https://hvl.inspera.no/',
+  };
+  if (Object.hasOwn(insperaMap, school)) return insperaMap[school];
+  return 'https://europe.wiseflow.net/';
+}
 const ED_ORIGINS = new Set(['https://edstem.org', 'https://eu.edstem.org', 'https://us.edstem.org', 'https://au.edstem.org']);
 const CLOUD_API = 'https://shadjosef-study-os.shadjosef-study-os.workers.dev';
 const DESKTOP = 'http://127.0.0.1:8765';
@@ -1476,6 +1492,12 @@ function collectStudentweb() {
   const coursesMap = new Map();
   const deadlines = [];
   const seenDead = new Set();
+  const examLogistics = [];
+  const seenLog = new Set();
+  const TIME_RE = /\b(\d{1,2}[:.]\d{2}\s*[-–—]\s*\d{1,2}[:.]\d{2}|\bkl\.?\s*\d{1,2}[:.]\d{2}|\d{1,2}:\d{2})\b/i;
+  const LOC_RE = /(?:sted|rom|sal|bygg|lokale|eksamenssted|eksamenslokale|campus|location|room|hall|venue|building)\s*[: ]+\s*([^\n|;,]{2,90})/i;
+  const SEAT_RE = /(?:plass(?:nr)?|bord|pult|sete|seat(?:\s*(?:no|#|number))?|desk|table)\s*[:# ]+\s*([A-Za-z0-9ÆØÅæøå._ -]{1,36})/i;
+  const CAND_RE = /(?:kandidat(?:nr|nummer)|candidate(?:\s*(?:no|number|id|#))?)\s*[:# ]+\s*([A-Za-z0-9-]{2,24})/i;
 
   const rows = [...document.querySelectorAll('table tr, .ui-datatable tr, .panel, [class*="emne"], [class*="course"], [class*="vurdering"], [class*="resultat"], li')];
   for (const row of rows) {
@@ -1504,8 +1526,12 @@ function collectStudentweb() {
       ...(gradeMatch || prev?.grade ? { grade: gradeMatch || prev?.grade } : {}),
     });
 
-    // Extract upcoming exam date/time/room as a private deadline
+    // Extract upcoming exam date/time/room/seat as private deadline + examLogistics
     const dm = txt.match(DATE_RE);
+    const locM = txt.match(LOC_RE);
+    const seatM = txt.match(SEAT_RE);
+    const candM = txt.match(CAND_RE);
+    const timeM = txt.match(TIME_RE);
     if (dm && /(?:eksamen|vurdering|prøve|exam|assessment|skoleeksamen|hjemmeeksamen|mappe|muntlig|wiseflow|inspera)/i.test(txt)) {
       const dateText = dm[1];
       const key = `${code}|${dateText}`;
@@ -1519,11 +1545,26 @@ function collectStudentweb() {
         });
       }
     }
+    if ((locM || seatM || candM || (dm && timeM)) && !seenLog.has(code)) {
+      seenLog.add(code);
+      examLogistics.push({
+        courseCode: code,
+        title: name.slice(0, 120),
+        platform: examPlatform || 'Studentweb',
+        dateText: dm ? dm[1].slice(0, 60) : '',
+        timeText: timeM ? norm(timeM[1]).slice(0, 40) : '',
+        location: locM ? norm(locM[1]).slice(0, 110) : '',
+        seat: seatM ? norm(seatM[1]).slice(0, 40) : '',
+        candidateNo: candM ? norm(candM[1]).slice(0, 28) : '',
+        url: location.href.slice(0, 420),
+        syncedAt: capturedAt,
+      });
+    }
     if (coursesMap.size >= 40) break;
   }
 
   const courses = [...coursesMap.values()];
-  if (!courses.length && !deadlines.length) {
+  if (!courses.length && !deadlines.length && !examLogistics.length) {
     return { error: 'Open Studentweb -> Aktive emner (or Resultater / Vurderinger) while signed in, then click Sync.' };
   }
   return {
@@ -1536,6 +1577,7 @@ function collectStudentweb() {
     deadlines: deadlines.slice(0, 20),
     events: [],
     pastExamLinks: [],
+    examLogistics: examLogistics.slice(0, 15),
   };
 }
 
@@ -1570,17 +1612,77 @@ function collectExamPortal() {
   const coursesMap = new Map();
   const deadlines = [];
   const pastExamLinks = [];
+  const examLogistics = [];
   const seenDead = new Set();
   const seenLink = new Set();
+  const seenLog = new Set();
 
+  const TIME_RE = /\b(\d{1,2}[:.]\d{2}\s*[-–—]\s*\d{1,2}[:.]\d{2}|\bkl\.?\s*\d{1,2}[:.]\d{2}|\d{1,2}:\d{2})\b/i;
+  const LOC_RE = /(?:location|venue|room|hall|building|campus|sted|rom|sal|bygg|lokale|eksamenssted|eksamenslokale)\s*[: ]+\s*([^\n|;]{2,110})/i;
+  const VENUE_FALLBACK_RE = /\b((?:Silurveien|Nydalen|Sluppen|Gløshaugen|Dragvoll|Blindern|Pilestredet|Kronstad|Gimlemoen|Ullandhaug|Aud(?:itorium)?\.?\s*[A-Z0-9-]+|Sal\s+[A-Z0-9-]+|Rom\s+[A-Z0-9-]+)[^\n|;]{0,60})/i;
+  const SEAT_RE = /(?:seat(?:\s*(?:no|#|number))?|desk|table|place|plass(?:nr)?|bord|pult|sete)\s*[:# ]+\s*([A-Za-z0-9ÆØÅæøå._ -]{1,36})/i;
+  const CAND_RE = /(?:candidate(?:\s*(?:no|number|id|#))?|kandidat(?:nr|nummer))\s*[:# ]+\s*([A-Za-z0-9-]{2,24})/i;
+  const AIDS_RE = /(?:allowed\s+aids|aids|hjelpemidler|tillatte\s+hjelpemidler)\s*[: ]+\s*([^\n|;]{2,100})/i;
+
+  const extractLogisticsFromText = (rawText, fallbackCode, fallbackTitle, fallbackFlow, href) => {
+    const raw = String(rawText || '');
+    const t = norm(raw);
+    const m = t.match(CODE_RE);
+    const code = fallbackCode || (m ? (m[1] + m[2]).toUpperCase() : '');
+    if (!code) return null;
+    const locM = raw.match(LOC_RE) || t.match(VENUE_FALLBACK_RE);
+    const seatM = raw.match(SEAT_RE);
+    const candM = raw.match(CAND_RE);
+    const aidsM = raw.match(AIDS_RE);
+    const dm = t.match(DATE_RE);
+    const tm = t.match(TIME_RE);
+    const flowM = t.match(/\b(FLOWlock|FLOWmulti|FLOWassign|FLOWoral|FLOWflo)\b/i);
+    if (!locM && !seatM && !candM && !(dm && tm)) return null;
+    return {
+      courseCode: code,
+      title: (fallbackTitle || code).slice(0, 120),
+      platform: platformName,
+      flowType: (flowM?.[1] || fallbackFlow || '').slice(0, 24),
+      dateText: dm ? dm[1].slice(0, 60) : '',
+      timeText: tm ? norm(tm[1]).slice(0, 40) : '',
+      location: locM ? norm(locM[1]).slice(0, 110) : '',
+      seat: seatM ? norm(seatM[1]).slice(0, 40) : '',
+      candidateNo: candM ? norm(candM[1]).slice(0, 28) : '',
+      aids: aidsM ? norm(aidsM[1]).slice(0, 100) : '',
+      url: href,
+      syncedAt: capturedAt,
+    };
+  };
+
+  // 1. Check if the student is currently inside a single WISEflow / Inspera exam detail page!
+  const pageRawText = String(document.body?.innerText || '');
+  const h1Text = norm(document.querySelector('h1, h2, [class*="flow-title"], [class*="exam-title"]')?.innerText || document.title || '');
+  const h1CodeM = (h1Text + ' ' + pageRawText.slice(0, 600)).match(CODE_RE);
+  if (h1CodeM) {
+    const pageCode = (h1CodeM[1] + h1CodeM[2]).toUpperCase();
+    const detailLog = extractLogisticsFromText(pageRawText.slice(0, 6000), pageCode, h1Text || pageCode, '', location.href.slice(0, 420));
+    if (detailLog && (detailLog.location || detailLog.seat || detailLog.candidateNo)) {
+      seenLog.add(pageCode);
+      examLogistics.push(detailLog);
+      coursesMap.set(pageCode, {
+        code: pageCode,
+        name: (h1Text || pageCode).slice(0, 140),
+        examPlatform: platformName,
+        portalExamUrl: location.href.slice(0, 420),
+      });
+    }
+  }
+
+  // 2. Scan dashboard / flow / archive cards & rows
   const cards = [...document.querySelectorAll('article, tr, [class*="flow"], [class*="test"], [class*="exam"], [class*="card"], [role="row"], li')];
   for (const el of cards) {
-    const txt = norm(el.innerText || '');
-    if (txt.length < 8 || txt.length > 480) continue;
+    const rawElText = String(el.innerText || '');
+    const txt = norm(rawElText);
+    if (txt.length < 8 || txt.length > 620) continue;
     const m = txt.match(CODE_RE);
     if (!m) continue;
     const code = (m[1] + m[2]).toUpperCase();
-    const lines = String(el.innerText || '').split('\n').map(norm).filter(Boolean);
+    const lines = rawElText.split('\n').map(norm).filter(Boolean);
     const titleLine = lines.find((l) => l.length >= 4 && !/^(?:FLOW\w+|open|closed|archived|completed|submitted|aktiv|fullført|levert)$/i.test(l)) || code;
     const flowType = (txt.match(/\b(FLOWlock|FLOWmulti|FLOWassign|FLOWoral|FLOWflo)\b/i)?.[1] || '');
     const isArchive = /(?:archive|arkiv|tidligere|completed|levert|sensur|graded|feedback|begrunnelse)/i.test(txt + ' ' + location.pathname);
@@ -1594,6 +1696,13 @@ function collectExamPortal() {
         examPlatform: platformName,
         portalExamUrl: href,
       });
+    }
+    if (!isArchive && !seenLog.has(code)) {
+      const cardLog = extractLogisticsFromText(rawElText, code, titleLine, flowType, href);
+      if (cardLog) {
+        seenLog.add(code);
+        examLogistics.push(cardLog);
+      }
     }
     const dm = txt.match(DATE_RE);
     if (dm && !isArchive) {
@@ -1627,8 +1736,8 @@ function collectExamPortal() {
   }
 
   const courses = [...coursesMap.values()];
-  if (!courses.length && !deadlines.length && !pastExamLinks.length) {
-    return { error: `Open your signed-in ${platformName} dashboard or Archive/Tidligere prøver tab, then click Sync.` };
+  if (!courses.length && !deadlines.length && !pastExamLinks.length && !examLogistics.length) {
+    return { error: `Open your signed-in ${platformName} dashboard or exam detail page, then click Sync.` };
   }
   return {
     capturedAt,
@@ -1640,6 +1749,7 @@ function collectExamPortal() {
     deadlines: deadlines.slice(0, 20),
     events: [],
     pastExamLinks: pastExamLinks.slice(0, 40),
+    examLogistics: examLogistics.slice(0, 15),
   };
 }
 
@@ -1750,8 +1860,16 @@ async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken
       deadlines: result.deadlines || [],
       events: result.events || [],
       pastExamLinks: result.pastExamLinks || [],
+      examLogistics: Array.isArray(result.examLogistics) ? result.examLogistics : [],
     }, cloudToken);
-    await chrome.storage.local.set({ lastPortalOrigin: tabOrigin, lastPortalLabel: portalLabel }).catch(() => {});
+    const logCount = pushed.logisticsCount ?? (Array.isArray(result.examLogistics) ? result.examLogistics.length : 0);
+    const saveMeta = { lastPortalOrigin: tabOrigin, lastPortalLabel: portalLabel };
+    if (logCount > 0 || isExamPortalOrigin(tabOrigin)) {
+      saveMeta.lastExamLogisticsAt = Date.now();
+      saveMeta.lastExamLogisticsCount = logCount;
+      saveMeta.lastExamLogisticsPlatform = portalLabel;
+    }
+    await chrome.storage.local.set(saveMeta).catch(() => {});
     return {
       site: 'portal',
       portalLabel,
@@ -1760,6 +1878,7 @@ async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken
       deadlines: pushed.deadlineCount ?? (result.deadlines?.length || 0),
       events: pushed.eventCount ?? (result.events?.length || 0),
       examLinks: pushed.examLinkCount ?? (result.pastExamLinks?.length || 0),
+      logisticsCount: logCount,
       createdCount: pushed.createdCount || 0,
       updatedCount: pushed.updatedCount || 0,
       sharedPublic: Boolean(pushed.sharedPublic),
@@ -2087,6 +2206,9 @@ async function handle(message) {
       'lastCanvasSchool',
       'lastPortalOrigin',
       'lastPortalLabel',
+      'lastExamLogisticsAt',
+      'lastExamLogisticsCount',
+      'lastExamLogisticsPlatform',
       'lastTimeEditUrl',
       'focusTelemetryEnabled',
     ]);
@@ -2105,6 +2227,9 @@ async function handle(message) {
       ? portalTitleForOrigin(activePortalOrigin, canvasSchool)
       : (canvasSchool === 'BI Oslo' ? 'BI Portal' : (stored.lastPortalLabel || 'Studentweb'));
     const portalUrl = openTabs.portal?.url || portalUrlForSchool(canvasSchool);
+    const examPortalUrl = isExamPortalOrigin(activePortalOrigin)
+      ? openTabs.portal.url
+      : examPortalUrlForSchool(canvasSchool);
     const defaultTimetableUrl = Object.hasOwn(TIMETABLE_URL_BY_SCHOOL, canvasSchool)
       ? TIMETABLE_URL_BY_SCHOOL[canvasSchool]
       : 'https://cloud.timeedit.net/';
@@ -2119,6 +2244,11 @@ async function handle(message) {
       canvasSchool,
       portalLabel,
       portalUrl,
+      examPortalUrl,
+      lastExamLogisticsAt: Number(stored.lastExamLogisticsAt || 0),
+      lastExamLogisticsCount: Number(stored.lastExamLogisticsCount || 0),
+      lastExamLogisticsPlatform: stored.lastExamLogisticsPlatform || (/inspera/i.test(examPortalUrl) ? 'Inspera' : 'WISEflow'),
+      examPortalTabOpen: isExamPortalOrigin(activePortalOrigin),
       timeeditUrl: openTabs.timeedit?.url || stored.lastTimeEditUrl || defaultTimetableUrl,
       focusTelemetryEnabled: Boolean(stored.focusTelemetryEnabled),
       openSites: {

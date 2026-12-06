@@ -446,7 +446,28 @@ def cmd_publish_sheet(args: argparse.Namespace) -> int:
     if not ok:
         print(f"Validation failed: {errs}", file=sys.stderr)
         return 1
-    topics = [t.strip() for t in (args.topics or "").split(",") if t.strip()] or stats.get("sections", [])
+    topics = [t.strip() for t in (args.topics or "").split(",") if t.strip()]
+    if not topics:
+        # Put synced Canvas module topics first so they stay inside the server's topic cap,
+        # then append any extra H2 sections from the Reference Sheet.
+        try:
+            all_courses = api_request("/courses", api_base=args.api).get("courses") or []
+            want_k = re.sub(r"[^A-Z0-9_-]", "", args.key.upper())
+            for c in all_courses:
+                ck = str(c.get("courseKey") or c.get("id") or "").upper()
+                if ck == want_k:
+                    for t in (c.get("topics") or []):
+                        ts = str(t or "").strip()
+                        if ts and ts not in topics:
+                            topics.append(ts)
+                    break
+        except Exception:
+            pass
+        for sec in stats.get("sections", []):
+            s = str(sec or "").strip()
+            if s and s not in topics:
+                topics.append(s)
+    topics = topics[:40]
     res = api_request(
         "/admin/reference-sheets",
         method="POST",

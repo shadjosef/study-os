@@ -863,16 +863,119 @@ export function cleanBiPortalUrl(rawUrl, fallback = 'https://portal.bi.no/') {
 const UNIVERSAL_PORTAL_HOST_RE = /^(?:(?:[a-z0-9-]+\.)?(?:bi|uio|ntnu|uib|uia|nhh|oslomet|uit|uis|nmbu|usn|hvl|kristiania|nord|inn|hiof|mf|vid|aho|nih|khio|fsweb|inspera)\.no|(?:[a-z0-9-]+\.)?wiseflow\.net|(?:[a-z0-9-]+\.)?instructure\.com)$/i;
 
 export function cleanPortalUrl(rawUrl, fallback = 'https://portal.bi.no/') {
-  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return fallback;
+  if (typeof rawUrl !== 'string') return fallback;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 420 || /[\u0000-\u001f\u007f\s]/.test(trimmed)) return fallback;
   try {
-    const u = new URL(rawUrl.trim());
-    if (u.protocol !== 'https:' || u.username || u.password) return fallback;
+    const u = new URL(trimmed);
+    if (u.protocol !== 'https:' || u.username || u.password || u.port) return fallback;
     const host = u.hostname.toLowerCase();
     if (UNIVERSAL_PORTAL_HOST_RE.test(host)) {
       return u.toString().slice(0, 420);
     }
   } catch {}
   return fallback;
+}
+
+const EXAM_LOGISTICS_PLATFORMS = Object.assign(Object.create(null), {
+  wiseflow: 'WISEflow',
+  inspera: 'Inspera',
+  studentweb: 'Studentweb',
+  'bi portal': 'BI Portal',
+  biportal: 'BI Portal',
+  manual: 'Manual',
+});
+
+function normalizeLogisticsPlatform(rawPlatform, cleanedUrl = '') {
+  const raw = cleanText(String(rawPlatform || ''), 24).toLowerCase();
+  if (raw && Object.hasOwn(EXAM_LOGISTICS_PLATFORMS, raw)) {
+    return EXAM_LOGISTICS_PLATFORMS[raw];
+  }
+  if (cleanedUrl) {
+    if (/wiseflow\.net/i.test(cleanedUrl)) return 'WISEflow';
+    if (/inspera\.no/i.test(cleanedUrl)) return 'Inspera';
+    if (/(?:fsweb\.no|studentweb\.)/i.test(cleanedUrl)) return 'Studentweb';
+    if (/portal\.bi\.no/i.test(cleanedUrl)) return 'BI Portal';
+  }
+  return 'Manual';
+}
+
+function examLogisticsKey(item) {
+  const normCode = normalizeCourseCode(item?.courseCode || '', item?.title || '')
+    || cleanText(item?.courseCode || '', 32).toUpperCase().replace(/[^A-Z0-9ÆØÅ]/g, '');
+  if (normCode) return `code:${normCode}`;
+  const normTitle = cleanText(item?.title || '', 120).toLowerCase().replace(/[^a-z0-9æøå]+/g, ' ').trim();
+  return normTitle ? `title:${normTitle}` : '';
+}
+
+function cleanExamLogisticsItem(item, fallbackSyncedAt) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+  const rawTitle = cleanText(item.title || item.courseName || '', 120);
+  const rawCode = cleanText(item.courseCode || item.code || '', 32);
+  const courseCode = normalizeCourseCode(rawCode, rawTitle)
+    || rawCode.toUpperCase().replace(/[^A-Z0-9ÆØÅ-]/g, '').slice(0, 24);
+  const title = rawTitle ? cleanDisplayCourseTitle(rawTitle, courseCode).slice(0, 120) : '';
+  if (!courseCode && !title) return null;
+
+  const location = cleanText(item.location || '', 120);
+  const seat = cleanText(item.seat || '', 40);
+  const candidateNo = cleanText(item.candidateNo || '', 28);
+  const timeText = cleanText(item.timeText || '', 40);
+  const dateText = cleanText(item.dateText || item.date || '', 60);
+  if (!location && !seat && !candidateNo && !timeText && !dateText) return null;
+
+  const url = cleanPortalUrl(item.url, '');
+  const platform = normalizeLogisticsPlatform(item.platform, url);
+  const flowType = cleanText(item.flowType || '', 24);
+  const aids = cleanText(item.aids || '', 120);
+  const rawSyncedMs = typeof item.syncedAt === 'string' ? Date.parse(item.syncedAt) : NaN;
+  const syncedAt = Number.isFinite(rawSyncedMs)
+    ? new Date(rawSyncedMs).toISOString()
+    : fallbackSyncedAt;
+
+  return {
+    courseCode,
+    title,
+    platform,
+    flowType,
+    dateText,
+    timeText,
+    location,
+    seat,
+    candidateNo,
+    aids,
+    url,
+    syncedAt,
+  };
+}
+
+function mergeExamLogisticsEntry(existing, incoming) {
+  if (!existing) return incoming;
+  if (!incoming) return existing;
+  const exMs = Date.parse(existing.syncedAt) || 0;
+  const inMs = Date.parse(incoming.syncedAt) || 0;
+  const newer = inMs >= exMs ? incoming : existing;
+  const older = inMs >= exMs ? existing : incoming;
+  const pickTitle = (newer.title && newer.title !== newer.courseCode)
+    ? newer.title
+    : (older.title || newer.title);
+  const pickPlatform = (newer.platform === 'Manual' && older.platform && older.platform !== 'Manual' && inMs === exMs)
+    ? older.platform
+    : (newer.platform || older.platform || 'Manual');
+  return {
+    courseCode: newer.courseCode || older.courseCode,
+    title: pickTitle,
+    platform: pickPlatform,
+    flowType: newer.flowType || older.flowType,
+    dateText: newer.dateText || older.dateText,
+    timeText: newer.timeText || older.timeText,
+    location: newer.location || older.location,
+    seat: newer.seat || older.seat,
+    candidateNo: newer.candidateNo || older.candidateNo,
+    aids: newer.aids || older.aids,
+    url: newer.url || older.url,
+    syncedAt: newer.syncedAt,
+  };
 }
 
 export function cleanPortalSnapshot(raw, prevSnapshot = null) {
@@ -1013,7 +1116,36 @@ export function cleanPortalSnapshot(raw, prevSnapshot = null) {
   const mergedEvents = events.length ? events : (Array.isArray(prev?.events) ? prev.events.slice(0, 25) : []);
   const mergedExamLinks = pastExamLinks.length ? pastExamLinks : (Array.isArray(prev?.pastExamLinks) ? prev.pastExamLinks.slice(0, 80) : []);
 
-  if (!mergedCourses.length && !mergedDeadlines.length && !mergedEvents.length && !mergedExamLinks.length) {
+  // Private per-student exam-day logistics (room, seat, candidate #, platform, aids) — NEVER shared publicly!
+  const prevFallbackSyncedAt = (prev && typeof prev.syncedAt === 'string' && Number.isFinite(Date.parse(prev.syncedAt)))
+    ? new Date(prev.syncedAt).toISOString()
+    : syncedAt;
+  const mergedLogisticsMap = new Map();
+  for (const prevItem of (Array.isArray(prev?.examLogistics) ? prev.examLogistics : []).slice(0, 30)) {
+    const cleaned = cleanExamLogisticsItem(prevItem, prevFallbackSyncedAt);
+    if (!cleaned) continue;
+    const key = examLogisticsKey(cleaned);
+    if (!key) continue;
+    mergedLogisticsMap.set(key, mergeExamLogisticsEntry(mergedLogisticsMap.get(key), cleaned));
+  }
+  for (const rawItem of (Array.isArray(raw.examLogistics) ? raw.examLogistics : []).slice(0, 40)) {
+    const cleaned = cleanExamLogisticsItem(rawItem, syncedAt);
+    if (!cleaned) continue;
+    const key = examLogisticsKey(cleaned);
+    if (!key) continue;
+    mergedLogisticsMap.set(key, mergeExamLogisticsEntry(mergedLogisticsMap.get(key), cleaned));
+  }
+  const mergedLogistics = [...mergedLogisticsMap.values()]
+    .sort((a, b) => (Date.parse(b.syncedAt) || 0) - (Date.parse(a.syncedAt) || 0))
+    .slice(0, 15);
+  let maxLogisticsMs = 0;
+  for (const item of mergedLogistics) {
+    const ms = Date.parse(item.syncedAt);
+    if (Number.isFinite(ms) && ms > maxLogisticsMs) maxLogisticsMs = ms;
+  }
+  const logisticsSyncedAt = maxLogisticsMs > 0 ? new Date(maxLogisticsMs).toISOString() : '';
+
+  if (!mergedCourses.length && !mergedDeadlines.length && !mergedEvents.length && !mergedExamLinks.length && !mergedLogistics.length) {
     return null;
   }
   return {
@@ -1024,6 +1156,8 @@ export function cleanPortalSnapshot(raw, prevSnapshot = null) {
     deadlines: mergedDeadlines,
     events: mergedEvents,
     pastExamLinks: mergedExamLinks,
+    examLogistics: mergedLogistics,
+    logisticsSyncedAt,
   };
 }
 
@@ -1039,7 +1173,7 @@ async function mergePersonalPortalBackup(db, profileId, rawPortal, syncedAtIso, 
     existingPayload?.portalSnapshot || null
   );
   if (!snapshot) {
-    return { syncedCourses: 0, deadlineCount: 0, eventCount: 0, examLinkCount: 0, overflow: false };
+    return { syncedCourses: 0, deadlineCount: 0, eventCount: 0, examLinkCount: 0, logisticsCount: 0, overflow: false };
   }
   if (row) {
     const payload = (existingPayload && typeof existingPayload === 'object')
@@ -1048,7 +1182,7 @@ async function mergePersonalPortalBackup(db, profileId, rawPortal, syncedAtIso, 
     payload.portalSnapshot = snapshot;
     const serialized = JSON.stringify(payload);
     if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) {
-      return { syncedCourses: 0, deadlineCount: 0, eventCount: 0, examLinkCount: 0, overflow: true };
+      return { syncedCourses: 0, deadlineCount: 0, eventCount: 0, examLinkCount: 0, logisticsCount: 0, overflow: true };
     }
     await db.prepare('UPDATE study_backups SET payload = ?, updated_at = ? WHERE profile_id = ?')
       .bind(serialized, now, profileId).run();
@@ -1064,7 +1198,7 @@ async function mergePersonalPortalBackup(db, profileId, rawPortal, syncedAtIso, 
     };
     const serialized = JSON.stringify(payload);
     if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) {
-      return { syncedCourses: 0, deadlineCount: 0, eventCount: 0, examLinkCount: 0, overflow: true };
+      return { syncedCourses: 0, deadlineCount: 0, eventCount: 0, examLinkCount: 0, logisticsCount: 0, overflow: true };
     }
     await db.prepare(`
       INSERT INTO study_backups(profile_id, payload, updated_at, record_count, attempt_count, session_count)
@@ -1076,6 +1210,7 @@ async function mergePersonalPortalBackup(db, profileId, rawPortal, syncedAtIso, 
     deadlineCount: snapshot.deadlines.length,
     eventCount: snapshot.events.length,
     examLinkCount: snapshot.pastExamLinks.length,
+    logisticsCount: snapshot.examLogistics.length,
     overflow: false,
   };
 }
@@ -1889,9 +2024,9 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
       ? new Date(data.capturedAt).toISOString()
       : new Date(now).toISOString();
 
-    let personal = { syncedCourses: 0, deadlineCount: 0, threadCount: 0, eventCount: 0, examLinkCount: 0, detectedMajor: '', overflow: false };
+    let personal = { syncedCourses: 0, deadlineCount: 0, threadCount: 0, eventCount: 0, examLinkCount: 0, logisticsCount: 0, detectedMajor: '', overflow: false };
     if (source === 'canvas') {
-      personal = { ...(await mergePersonalCanvasBackup(db, me.id, data.courses, syncedAtIso, now, canvasOrigin)), threadCount: 0, eventCount: 0 };
+      personal = { ...(await mergePersonalCanvasBackup(db, me.id, data.courses, syncedAtIso, now, canvasOrigin)), threadCount: 0, eventCount: 0, logisticsCount: 0 };
       if (personal.overflow) return reply({ error: 'Synced backup exceeds storage limit.' }, 413);
       // Auto-populate profile school & Canvas origin if not chosen yet
       if (!me.school && school) {
@@ -1913,6 +2048,7 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
         deadlines: Array.isArray(data.deadlines) ? data.deadlines : [],
         events: Array.isArray(data.events) ? data.events : [],
         pastExamLinks: Array.isArray(data.pastExamLinks) ? data.pastExamLinks : [],
+        examLogistics: Array.isArray(data.examLogistics) ? data.examLogistics : [],
       }, syncedAtIso, now);
       if (pRes.overflow) return reply({ error: 'Synced backup exceeds storage limit.' }, 413);
       personal = { ...pRes, threadCount: 0 };
@@ -1925,7 +2061,7 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
     } else if (source === 'ed') {
       const edRes = await mergePersonalEdBackup(db, me.id, data.courses, Array.isArray(data.threads) ? data.threads : [], syncedAtIso, now);
       if (edRes.overflow) return reply({ error: 'Synced backup exceeds storage limit.' }, 413);
-      personal = { syncedCourses: edRes.syncedCourses, deadlineCount: 0, threadCount: edRes.threadCount, eventCount: 0, examLinkCount: 0, overflow: false };
+      personal = { syncedCourses: edRes.syncedCourses, deadlineCount: 0, threadCount: edRes.threadCount, eventCount: 0, examLinkCount: 0, logisticsCount: 0, overflow: false };
     }
 
     let deduped = new Map();
@@ -2037,6 +2173,7 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
       deadlineCount: personal.deadlineCount,
       eventCount: personal.eventCount || 0,
       examLinkCount: personal.examLinkCount || 0,
+      logisticsCount: personal.logisticsCount || 0,
       newCount: personal.newCount || 0,
       lockedCount: personal.lockedCount || 0,
       threadCount: personal.threadCount || 0,

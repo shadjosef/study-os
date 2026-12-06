@@ -1051,3 +1051,232 @@ test('Universal Norwegian portal sync: Studentweb, WISEflow & Inspera URLs pass 
   assert.equal(snap.courses[0].grade, 'A');
   assert.equal(snap.pastExamLinks[0].url, 'https://europe.wiseflow.net/participant/flow/42');
 });
+
+test('examLogistics: strict sanitization, newest-wins merging, URL validation, cap at 15, and strictly private storage (zero leak to community_courses)', async () => {
+  const { cleanPortalSnapshot } = await import('../../community/courses.mjs');
+
+  // 1) Sanitization: rejects incomplete rows, rejects untrusted URLs, accepts valid logistics-only snapshot
+  const firstSnap = cleanPortalSnapshot({
+    syncedAt: '2026-12-06T09:00:00.000Z',
+    school: 'BI Oslo',
+    portalOrigin: 'https://europe.wiseflow.net/',
+    courses: [],
+    deadlines: [],
+    events: [],
+    pastExamLinks: [],
+    examLogistics: [
+      // Valid WISEflow row with trusted URL
+      {
+        courseCode: 'EXC 3420',
+        title: 'EXC 3420 Economics I',
+        platform: 'wiseflow',
+        flowType: 'FLOWlock',
+        dateText: '08.12.2026',
+        timeText: '09:00-12:00',
+        location: 'Silurveien 2 · Hall 3A',
+        seat: 'B-14',
+        candidateNo: '4821',
+        aids: 'Non-programmable calculator',
+        url: 'https://europe.wiseflow.net/participant/flow/9988',
+        syncedAt: '2026-12-06T09:00:00.000Z',
+      },
+      // Valid title-only row with untrusted phishing URL -> URL must be stripped to ''
+      {
+        courseCode: '',
+        title: 'Final Written Exam',
+        platform: 'Inspera',
+        location: 'Blindern · Silurveien',
+        url: 'https://evil.example/europe.wiseflow.net/phish',
+        syncedAt: '2026-12-06T08:30:00.000Z',
+      },
+      // Valid course with javascript: URL -> URL must be stripped to ''
+      {
+        courseCode: 'EXC 3460',
+        title: 'Organizational Behavior',
+        platform: 'WISEflow',
+        dateText: '14.12.2026',
+        url: 'javascript:alert(1)',
+        syncedAt: '2026-12-06T08:00:00.000Z',
+      },
+      // Invalid: missing both courseCode and title -> dropped
+      {
+        courseCode: '',
+        title: '',
+        location: 'Room 101',
+        seat: 'A1',
+      },
+      // Invalid: has courseCode & title but NONE of location/seat/candidateNo/timeText/dateText -> dropped
+      {
+        courseCode: 'EBA 1181',
+        title: 'Mathematics for Data Science',
+        platform: 'WISEflow',
+        aids: 'Calculator',
+      },
+    ],
+  });
+
+  assert.ok(firstSnap, 'Logistics-only portalSnapshot must not be dropped as null');
+  assert.equal(firstSnap.examLogistics.length, 3);
+  assert.equal(firstSnap.logisticsSyncedAt, '2026-12-06T09:00:00.000Z');
+
+  const exc3420 = firstSnap.examLogistics.find((x) => x.courseCode === 'EXC3420');
+  assert.ok(exc3420);
+  assert.equal(exc3420.platform, 'WISEflow');
+  assert.equal(exc3420.title, 'Economics I');
+  assert.equal(exc3420.location, 'Silurveien 2 · Hall 3A');
+  assert.equal(exc3420.seat, 'B-14');
+  assert.equal(exc3420.candidateNo, '4821');
+  assert.equal(exc3420.aids, 'Non-programmable calculator');
+  assert.equal(exc3420.url, 'https://europe.wiseflow.net/participant/flow/9988');
+
+  const finalWritten = firstSnap.examLogistics.find((x) => x.title === 'Final Written Exam');
+  assert.ok(finalWritten);
+  assert.equal(finalWritten.url, '', 'Untrusted host URL must be stripped');
+
+  const exc3460 = firstSnap.examLogistics.find((x) => x.courseCode === 'EXC3460');
+  assert.ok(exc3460);
+  assert.equal(exc3460.url, '', 'javascript: URL must be stripped');
+
+  // 2) Newest-wins merging with prevSnapshot: newer location updates while preserving non-empty seat/candidateNo/aids;
+  //    stale older sync must NOT overwrite newer room/seat!
+  const mergedSnap = cleanPortalSnapshot({
+    syncedAt: '2026-12-06T12:00:00.000Z',
+    school: 'BI Oslo',
+    portalOrigin: 'https://fsweb.no/studentweb/',
+    examLogistics: [
+      // Newer Studentweb sync updates EXC3420 location & time, omits seat/candidateNo/aids -> old non-empty fields preserved!
+      {
+        courseCode: 'EXC3420',
+        title: 'EXC 3420 Economics I',
+        platform: 'Studentweb',
+        location: 'Silurveien 2 · Hall 3B (Updated)',
+        timeText: '09:00-12:30',
+        url: 'https://evil.example/hijack',
+        syncedAt: '2026-12-06T12:00:00.000Z',
+      },
+      // Older stale sync for EXC3460 must NOT overwrite newer dateText/syncedAt, but CAN backfill empty seat
+      {
+        courseCode: 'EXC 3460',
+        platform: 'Manual',
+        dateText: '01.01.2020',
+        seat: 'C-09',
+        url: 'https://europe.wiseflow.net/participant/flow/3460',
+        syncedAt: '2026-12-05T10:00:00.000Z',
+      },
+    ],
+  }, firstSnap);
+
+  assert.equal(mergedSnap.logisticsSyncedAt, '2026-12-06T12:00:00.000Z');
+  const merged3420 = mergedSnap.examLogistics.find((x) => x.courseCode === 'EXC3420');
+  assert.equal(merged3420.location, 'Silurveien 2 · Hall 3B (Updated)', 'Newer syncedAt location must win');
+  assert.equal(merged3420.timeText, '09:00-12:30', 'Newer timeText must win');
+  assert.equal(merged3420.seat, 'B-14', 'Previous non-empty seat must be preserved');
+  assert.equal(merged3420.candidateNo, '4821', 'Previous non-empty candidateNo must be preserved');
+  assert.equal(merged3420.aids, 'Non-programmable calculator', 'Previous non-empty aids must be preserved');
+  assert.equal(merged3420.flowType, 'FLOWlock', 'Previous non-empty flowType must be preserved');
+  assert.equal(merged3420.url, 'https://europe.wiseflow.net/participant/flow/9988', 'Previous trusted URL must survive rejected untrusted incoming URL');
+  assert.equal(merged3420.syncedAt, '2026-12-06T12:00:00.000Z');
+
+  const merged3460 = mergedSnap.examLogistics.find((x) => x.courseCode === 'EXC3460');
+  assert.equal(merged3460.dateText, '14.12.2026', 'Older sync must not overwrite newer dateText');
+  assert.equal(merged3460.syncedAt, '2026-12-06T08:00:00.000Z', 'Newer syncedAt must be kept');
+  assert.equal(merged3460.seat, 'C-09', 'Empty field on newer record can be backfilled from older record');
+  assert.equal(merged3460.url, 'https://europe.wiseflow.net/participant/flow/3460');
+
+  // 3) Cap at 15 entries
+  const capSnap = cleanPortalSnapshot({
+    syncedAt: '2026-12-06T13:00:00.000Z',
+    school: 'BI Oslo',
+    examLogistics: Array.from({ length: 20 }, (_, i) => ({
+      courseCode: `TST${1000 + i}`,
+      location: `Hall ${i + 1}`,
+      syncedAt: new Date(Date.parse('2026-12-06T10:00:00.000Z') + i * 60_000).toISOString(),
+    })),
+  });
+  assert.equal(capSnap.examLogistics.length, 15, 'examLogistics must cap at 15 items');
+
+  // 4) End-to-end POST /courses/sync (exam_portal + studentweb): stores privately in study_backups,
+  //    returns logisticsCount, and NEVER leaks location/seat/candidateNo into public community_courses!
+  const db = createSqliteD1();
+  const env = makeEnv(db);
+  const tok = 'soc1_' + '7'.repeat(64);
+  await seedProfile(db, {
+    id: '77777777-7777-4777-8777-777777777777',
+    token: tok,
+    nickname: 'ExamStudent',
+    school: 'BI Oslo',
+  });
+
+  const syncRes = await worker.fetch(new Request(`${WORKER_URL}/courses/sync`, {
+    method: 'POST',
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      source: 'exam_portal',
+      sharePublic: true,
+      school: 'BI Oslo',
+      portalOrigin: 'https://europe.wiseflow.net/',
+      capturedAt: '2026-12-06T10:00:00.000Z',
+      courses: [{ code: 'EXC 3420', name: 'EXC 3420 Economics I', examPlatform: 'WISEflow' }],
+      examLogistics: [
+        {
+          courseCode: 'EXC 3420',
+          title: 'Economics I',
+          platform: 'WISEflow',
+          flowType: 'FLOWlock',
+          dateText: '08.12.2026',
+          timeText: '09:00-12:00',
+          location: 'SECRET_HALL_SILURVEIEN_3B',
+          seat: 'SECRET_SEAT_B14',
+          candidateNo: 'SECRET_CAND_994821',
+          aids: 'Simple calculator',
+          url: 'https://europe.wiseflow.net/participant/flow/3420',
+          syncedAt: '2026-12-06T10:00:00.000Z',
+        },
+        {
+          courseCode: 'EXC 3460',
+          title: 'Organizational Behavior',
+          platform: 'WISEflow',
+          location: 'SECRET_HALL_NYDALEN_A1',
+          seat: 'SECRET_SEAT_C08',
+          url: 'https://evil.example/steal-seat',
+          syncedAt: '2026-12-06T09:50:00.000Z',
+        },
+      ],
+    }),
+  }), env);
+
+  assert.equal(syncRes.status, 200);
+  const syncJson = await syncRes.json();
+  assert.equal(syncJson.ok, true);
+  assert.equal(syncJson.logisticsCount, 2);
+
+  // Private backup contains full sanitized examLogistics with untrusted URL stripped
+  const backupRow = db.sqlite.prepare('SELECT payload FROM study_backups WHERE profile_id = ?')
+    .get('77777777-7777-4777-8777-777777777777');
+  assert.ok(backupRow, 'Expected private study_backups row');
+  const backupPayload = JSON.parse(backupRow.payload);
+  assert.equal(backupPayload.portalSnapshot.examLogistics.length, 2);
+  assert.equal(backupPayload.portalSnapshot.logisticsSyncedAt, '2026-12-06T10:00:00.000Z');
+  const saved3420 = backupPayload.portalSnapshot.examLogistics.find((x) => x.courseCode === 'EXC3420');
+  assert.equal(saved3420.seat, 'SECRET_SEAT_B14');
+  assert.equal(saved3420.candidateNo, 'SECRET_CAND_994821');
+  const saved3460 = backupPayload.portalSnapshot.examLogistics.find((x) => x.courseCode === 'EXC3460');
+  assert.equal(saved3460.url, '', 'Untrusted URL must not be saved in study_backups');
+
+  // Public community_courses & GET /courses must NEVER contain private exam logistics!
+  const publicRows = db.sqlite.prepare('SELECT * FROM community_courses').all();
+  const publicDbDump = JSON.stringify(publicRows);
+  for (const secret of ['SECRET_HALL_SILURVEIEN_3B', 'SECRET_SEAT_B14', 'SECRET_CAND_994821', 'SECRET_HALL_NYDALEN_A1', 'SECRET_SEAT_C08', 'examLogistics', 'candidateNo']) {
+    assert.equal(publicDbDump.includes(secret), false, `Public community_courses must NEVER contain ${secret}`);
+  }
+
+  const publicGetRes = await worker.fetch(new Request(`${WORKER_URL}/courses?school=BI`, {
+    method: 'GET',
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), env);
+  assert.equal(publicGetRes.status, 200);
+  const publicGetDump = JSON.stringify(await publicGetRes.json());
+  for (const secret of ['SECRET_HALL_SILURVEIEN_3B', 'SECRET_SEAT_B14', 'SECRET_CAND_994821', 'SECRET_HALL_NYDALEN_A1', 'SECRET_SEAT_C08']) {
+    assert.equal(publicGetDump.includes(secret), false, `GET /courses must NEVER leak ${secret}`);
+  }
+});

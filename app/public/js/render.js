@@ -115,6 +115,427 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
   const MD_CACHE_MAX = 400;
   const mdRenderCache = new Map();
 
+  // Zero-dependency native HTML/SVG Mermaid flowchart renderer (flowchart/graph TD|TB|LR|RL|BT)
+  function renderMermaidFlowchartHtml(src) {
+    const raw = String(src || '').replace(/\r\n?/g, '\n').trim();
+    if (!raw) return '';
+
+    const rawLines = raw.split('\n');
+    let dir = '';
+    let startIdx = 0;
+    for (let i = 0; i < rawLines.length; i++) {
+      const trimmed = rawLines[i].trim();
+      if (!trimmed || trimmed.startsWith('%%')) continue;
+      const hm = trimmed.match(/^(?:flowchart|graph)(?:\s+(TD|TB|LR|RL|BT))?\s*;?\s*$/i);
+      if (!hm) return '';
+      dir = (hm[1] || 'TD').toUpperCase();
+      if (dir === 'TB') dir = 'TD';
+      startIdx = i + 1;
+      break;
+    }
+    if (!dir) return '';
+
+    const splitStatements = (line) => {
+      const parts = [];
+      let cur = '';
+      let inQuote = false;
+      let depthSq = 0;
+      let depthPar = 0;
+      let depthCur = 0;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"' && line[i - 1] !== '\\') {
+          inQuote = !inQuote;
+          cur += ch;
+          continue;
+        }
+        if (!inQuote) {
+          if (ch === '[') depthSq++;
+          else if (ch === ']' && depthSq > 0) depthSq--;
+          else if (ch === '(') depthPar++;
+          else if (ch === ')' && depthPar > 0) depthPar--;
+          else if (ch === '{') depthCur++;
+          else if (ch === '}' && depthCur > 0) depthCur--;
+          else if (ch === ';' && depthSq === 0 && depthPar === 0 && depthCur === 0) {
+            if (cur.trim()) parts.push(cur.trim());
+            cur = '';
+            continue;
+          }
+        }
+        cur += ch;
+      }
+      if (cur.trim()) parts.push(cur.trim());
+      return parts;
+    };
+
+    const readDelimited = (str, start, openCh, closeStr) => {
+      let i = start;
+      while (i < str.length && /\s/.test(str[i])) i++;
+      if (str[i] === '"') {
+        i++;
+        let out = '';
+        while (i < str.length) {
+          if (str[i] === '\\' && i + 1 < str.length && str[i + 1] === '"') {
+            out += '"';
+            i += 2;
+            continue;
+          }
+          if (str[i] === '"') {
+            i++;
+            break;
+          }
+          out += str[i++];
+        }
+        while (i < str.length && /\s/.test(str[i])) i++;
+        if (str.startsWith(closeStr, i)) {
+          return { text: out, nextPos: i + closeStr.length };
+        }
+        const closeAt = str.indexOf(closeStr, i);
+        if (closeAt >= 0) return { text: out, nextPos: closeAt + closeStr.length };
+        return null;
+      }
+      let out = '';
+      let nest = 0;
+      const closeCh = closeStr[0];
+      while (i < str.length) {
+        if (nest === 0 && str.startsWith(closeStr, i)) {
+          return { text: out.trim(), nextPos: i + closeStr.length };
+        }
+        if (str[i] === openCh) nest++;
+        else if (str[i] === closeCh && nest > 0) nest--;
+        out += str[i++];
+      }
+      return null;
+    };
+
+    const scanNodeAt = (str, pos) => {
+      let i = pos;
+      while (i < str.length && /\s/.test(str[i])) i++;
+      const idMatch = str.slice(i).match(/^[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*/);
+      if (!idMatch) return null;
+      const id = idMatch[0];
+      i += id.length;
+
+      let shape = 'rect';
+      let label = id;
+      let hasExplicitLabel = false;
+      const delimiters = [
+        { open: '([', close: '])', openCh: '[', shape: 'stadium' },
+        { open: '((', close: '))', openCh: '(', shape: 'circle' },
+        { open: '[[', close: ']]', openCh: '[', shape: 'rect' },
+        { open: '[', close: ']', openCh: '[', shape: 'rect' },
+        { open: '(', close: ')', openCh: '(', shape: 'round' },
+        { open: '{', close: '}', openCh: '{', shape: 'diamond' },
+      ];
+      for (const d of delimiters) {
+        if (str.startsWith(d.open, i)) {
+          const parsed = readDelimited(str, i + d.open.length, d.openCh, d.close);
+          if (parsed) {
+            shape = d.shape;
+            label = parsed.text;
+            hasExplicitLabel = true;
+            i = parsed.nextPos;
+          }
+          break;
+        }
+      }
+      // Skip optional :::className suffix
+      const clsMatch = str.slice(i).match(/^:::[A-Za-z0-9_-]+/);
+      if (clsMatch) i += clsMatch[0].length;
+      return { id, label, shape, hasExplicitLabel, nextPos: i };
+    };
+
+    const scanEdgeAt = (str, pos) => {
+      let i = pos;
+      while (i < str.length && /\s/.test(str[i])) i++;
+      const rest = str.slice(i);
+      let style = 'solid';
+      let directed = true;
+      let label = '';
+      let consumed = 0;
+
+      // Inline-labeled edge forms: -- text -->, -. text .->, == text ==>
+      const inlineMatch =
+        rest.match(/^-\.\s+(.+?)\s+\.->/) ||
+        rest.match(/^==\s+(.+?)\s+==>/) ||
+        rest.match(/^--\s+(.+?)\s+-->/) ||
+        rest.match(/^--\s+(.+?)\s+---/);
+      if (inlineMatch) {
+        label = inlineMatch[1].trim().replace(/^"(.*)"$/, '$1');
+        consumed = inlineMatch[0].length;
+        if (inlineMatch[0].startsWith('-.')) style = 'dashed';
+        else if (inlineMatch[0].startsWith('==')) style = 'thick';
+        directed = inlineMatch[0].endsWith('>');
+        return { style, directed, label, nextPos: i + consumed };
+      }
+
+      const opMatch = rest.match(/^(?:<-->|-+\.+->|==+>|--+>|-\.-+|===+|---+)/);
+      if (!opMatch) return null;
+      const op = opMatch[0];
+      consumed = op.length;
+      if (op.includes('.')) style = 'dashed';
+      else if (op.includes('=')) style = 'thick';
+      directed = op.includes('>') || op.includes('<');
+
+      let j = i + consumed;
+      while (j < str.length && /\s/.test(str[j])) j++;
+      if (str[j] === '|') {
+        const endPipe = str.indexOf('|', j + 1);
+        if (endPipe > j) {
+          label = str.slice(j + 1, endPipe).trim().replace(/^"(.*)"$/, '$1');
+          j = endPipe + 1;
+        }
+      }
+      return { style, directed, label, nextPos: j };
+    };
+
+    const nodes = new Map();
+    const edges = [];
+    const registerNode = (n) => {
+      const existing = nodes.get(n.id);
+      if (!existing) {
+        nodes.set(n.id, { id: n.id, label: n.label, shape: n.shape });
+      } else if (n.hasExplicitLabel) {
+        existing.label = n.label;
+        existing.shape = n.shape;
+      }
+    };
+
+    for (let i = startIdx; i < rawLines.length; i++) {
+      const rawLine = rawLines[i].trim();
+      if (!rawLine || rawLine.startsWith('%%')) continue;
+      const cleanLine = rawLine;
+      for (const stmt of splitStatements(cleanLine)) {
+        if (/^(?:subgraph\b|end\b|classDef\b|class\b|style\b|linkStyle\b|click\b|direction\b)/i.test(stmt)) {
+          continue;
+        }
+        let pos = 0;
+        const first = scanNodeAt(stmt, pos);
+        if (!first) continue;
+        registerNode(first);
+        let leftGroup = [first.id];
+        pos = first.nextPos;
+
+        // Support `A & B --> C`
+        while (pos < stmt.length) {
+          const amp = stmt.slice(pos).match(/^\s*&\s*/);
+          if (!amp) break;
+          const extra = scanNodeAt(stmt, pos + amp[0].length);
+          if (!extra) break;
+          registerNode(extra);
+          leftGroup.push(extra.id);
+          pos = extra.nextPos;
+        }
+
+        while (pos < stmt.length) {
+          const edge = scanEdgeAt(stmt, pos);
+          if (!edge) break;
+          const right = scanNodeAt(stmt, edge.nextPos);
+          if (!right) break;
+          registerNode(right);
+          const rightGroup = [right.id];
+          pos = right.nextPos;
+          while (pos < stmt.length) {
+            const amp = stmt.slice(pos).match(/^\s*&\s*/);
+            if (!amp) break;
+            const extra = scanNodeAt(stmt, pos + amp[0].length);
+            if (!extra) break;
+            registerNode(extra);
+            rightGroup.push(extra.id);
+            pos = extra.nextPos;
+          }
+          for (const fromId of leftGroup) {
+            for (const toId of rightGroup) {
+              edges.push({
+                from: fromId,
+                to: toId,
+                label: edge.label,
+                style: edge.style,
+                directed: edge.directed,
+              });
+            }
+          }
+          leftGroup = rightGroup;
+        }
+      }
+    }
+
+    if (!nodes.size) return '';
+
+    const nodeList = [...nodes.values()];
+    const outEdges = new Map(nodeList.map((n) => [n.id, []]));
+    const inDegree = new Map(nodeList.map((n) => [n.id, 0]));
+    for (const e of edges) {
+      if (!outEdges.has(e.from) || !nodes.has(e.to)) continue;
+      outEdges.get(e.from).push(e);
+      inDegree.set(e.to, (inDegree.get(e.to) || 0) + 1);
+    }
+
+    const formatNodeInner = (node) => {
+      const normalized = String(node.label || node.id).replace(/<br\s*\/?>/gi, '\n');
+      const lines = normalized.split('\n').map((l) => l.trim()).filter(Boolean);
+      if (!lines.length) return `<div class="mf-node-title">${esc(node.id)}</div>`;
+      const head = `<div class="mf-node-title">${esc(lines[0])}</div>`;
+      const body = lines.slice(1).map((l) => `<div class="mf-node-sub">${esc(l)}</div>`).join('');
+      return `${head}${body}`;
+    };
+
+    const shortNodeTitle = (id) => {
+      const n = nodes.get(id);
+      if (!n) return id;
+      const firstLine = String(n.label || id).replace(/<br\s*\/?>/gi, '\n').split('\n')[0].trim();
+      return firstLine.length > 36 ? `${firstLine.slice(0, 35)}…` : firstLine;
+    };
+
+    const arrowSvg = (orientation, style = 'solid', directed = true) => {
+      const dash = style === 'dashed' ? ' stroke-dasharray="3.5 2.5"' : '';
+      const sw = style === 'thick' ? '2.4' : '1.75';
+      if (orientation === 'right') {
+        const head = directed ? '<path d="M21 5l6 4-6 4"/>' : '';
+        return `<svg class="mf-svg mf-arrow-svg mf-arrow-right" viewBox="0 0 30 18" width="28" height="16" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="9" x2="${directed ? 26 : 28}" y2="9"${dash}/>${head}</svg>`;
+      }
+      const head = directed ? '<path d="M5 17l4 6 4-6"/>' : '';
+      return `<svg class="mf-svg mf-arrow-svg mf-arrow-down" viewBox="0 0 18 26" width="16" height="22" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="9" y1="2" x2="9" y2="${directed ? 22 : 24}"${dash}/>${head}</svg>`;
+    };
+
+    // Detect clean pure tree / forest (every node has inDegree <= 1 and acyclic)
+    const roots = nodeList.filter((n) => (inDegree.get(n.id) || 0) === 0);
+    const maxIn = Math.max(0, ...nodeList.map((n) => inDegree.get(n.id) || 0));
+    let isPureTree = edges.length > 0 && maxIn <= 1 && roots.length > 0 && dir === 'TD';
+    if (isPureTree) {
+      const seen = new Set();
+      const visit = (id) => {
+        if (seen.has(id)) return false;
+        seen.add(id);
+        for (const e of outEdges.get(id) || []) {
+          if (!visit(e.to)) return false;
+        }
+        return true;
+      };
+      for (const r of roots) {
+        if (!visit(r.id)) {
+          isPureTree = false;
+          break;
+        }
+      }
+      if (seen.size !== nodeList.length) isPureTree = false;
+    }
+
+    let bodyHtml = '';
+    if (isPureTree) {
+      const renderTreeBranch = (nodeId, depth, incomingEdge = null) => {
+        const node = nodes.get(nodeId);
+        const kids = outEdges.get(nodeId) || [];
+        const depthCls = `mf-depth-${Math.min(depth, 3)}`;
+        const shapeCls = `mf-shape-${node.shape || 'rect'}`;
+        const connHtml = incomingEdge
+          ? `<div class="mf-tree-conn mf-edge-${incomingEdge.style}">
+               ${incomingEdge.label ? `<span class="mf-edge-pill">${esc(incomingEdge.label)}</span>` : ''}
+               ${arrowSvg('down', incomingEdge.style, incomingEdge.directed)}
+             </div>`
+          : '';
+        const childrenHtml = kids.length
+          ? `<div class="mf-tree-children${kids.length === 1 ? ' is-single' : ''}" data-count="${kids.length}">
+               ${kids.map((e) => `<div class="mf-tree-branch">${renderTreeBranch(e.to, depth + 1, e)}</div>`).join('')}
+             </div>`
+          : '';
+        return `${connHtml}<div class="mf-node ${depthCls} ${shapeCls}">${formatNodeInner(node)}</div>${childrenHtml}`;
+      };
+      bodyHtml = `<div class="mf-tree">${roots.map((r) => `<div class="mf-tree-root">${renderTreeBranch(r.id, 0, null)}</div>`).join('')}</div>`;
+    } else {
+      // Layered DAG layout (works cleanly for LR, RL, BT, diamond/converging TD, and cyclic graphs)
+      const layerOf = new Map();
+      const seedRoots = roots.length ? roots : [nodeList[0]];
+      for (const n of nodeList) layerOf.set(n.id, 0);
+      for (const r of seedRoots) layerOf.set(r.id, 0);
+
+      const maxLayerCap = Math.max(1, nodeList.length - 1);
+      for (let pass = 0; pass < nodeList.length; pass++) {
+        let changed = false;
+        for (const e of edges) {
+          if (e.from === e.to) continue;
+          const srcL = layerOf.get(e.from) ?? 0;
+          const dstL = layerOf.get(e.to) ?? 0;
+          const nextL = Math.min(maxLayerCap, srcL + 1);
+          if (nextL > dstL) {
+            layerOf.set(e.to, nextL);
+            changed = true;
+          }
+        }
+        if (!changed) break;
+      }
+
+      const layerMap = new Map();
+      for (const n of nodeList) {
+        const l = layerOf.get(n.id) ?? 0;
+        if (!layerMap.has(l)) layerMap.set(l, []);
+        layerMap.get(l).push(n);
+      }
+      let orderedLayers = [...layerMap.keys()].sort((a, b) => a - b).map((k) => ({ idx: k, nodes: layerMap.get(k) }));
+      const reversed = dir === 'RL' || dir === 'BT';
+      if (reversed) orderedLayers = orderedLayers.reverse();
+
+      const extraEdgesByFrom = new Map();
+      for (const e of edges) {
+        const lFrom = layerOf.get(e.from) ?? 0;
+        const lTo = layerOf.get(e.to) ?? 0;
+        if (lTo !== lFrom + 1) {
+          if (!extraEdgesByFrom.has(e.from)) extraEdgesByFrom.set(e.from, []);
+          extraEdgesByFrom.get(e.from).push(e);
+        }
+      }
+
+      const isHorizontal = dir === 'LR' || dir === 'RL';
+      const layerHtmlParts = [];
+      for (let li = 0; li < orderedLayers.length; li++) {
+        const layerObj = orderedLayers[li];
+        const depthCls = `mf-depth-${Math.min(layerObj.idx, 3)}`;
+        const cardsHtml = layerObj.nodes
+          .map((n) => {
+            const extras = extraEdgesByFrom.get(n.id) || [];
+            const extraHtml = extras.length
+              ? `<div class="mf-node-extra">${extras
+                  .map((e) => `<span class="mf-extra-chip">${e.label ? `${esc(e.label)} → ` : '→ '}${esc(shortNodeTitle(e.to))}</span>`)
+                  .join('')}</div>`
+              : '';
+            return `<div class="mf-node ${depthCls} mf-shape-${n.shape || 'rect'}">${formatNodeInner(n)}${extraHtml}</div>`;
+          })
+          .join('');
+        layerHtmlParts.push(`<div class="mf-layer" data-count="${layerObj.nodes.length}">${cardsHtml}</div>`);
+
+        if (li < orderedLayers.length - 1) {
+          const curIdx = layerObj.idx;
+          const nextIdx = orderedLayers[li + 1].idx;
+          const stepEdges = edges.filter((e) => {
+            const lf = layerOf.get(e.from);
+            const lt = layerOf.get(e.to);
+            return reversed ? (lf === nextIdx && lt === curIdx) : (lf === curIdx && lt === nextIdx);
+          });
+          const primaryStyle = stepEdges.some((e) => e.style === 'thick')
+            ? 'thick'
+            : stepEdges.length && stepEdges.every((e) => e.style === 'dashed')
+            ? 'dashed'
+            : 'solid';
+          const isDir = !stepEdges.length || stepEdges.some((e) => e.directed);
+          const edgeLabels = [...new Set(stepEdges.map((e) => e.label).filter(Boolean))];
+          const labelsHtml = edgeLabels.length
+            ? `<div class="mf-edge-pills">${edgeLabels.map((lbl) => `<span class="mf-edge-pill">${esc(lbl)}</span>`).join('')}</div>`
+            : '';
+          layerHtmlParts.push(
+            `<div class="mf-step-conn mf-edge-${primaryStyle}${reversed ? ' is-rev' : ''}" aria-hidden="true">
+               ${labelsHtml}
+               ${arrowSvg(isHorizontal ? 'right' : 'down', primaryStyle, isDir)}
+             </div>`
+          );
+        }
+      }
+      bodyHtml = `<div class="mf-layers ${isHorizontal ? 'mf-dir-lr' : 'mf-dir-td'}${reversed ? ' is-rev' : ''}">${layerHtmlParts.join('')}</div>`;
+    }
+
+    const dirLabel = dir === 'LR' ? 'Left-to-right flow' : dir === 'RL' ? 'Right-to-left flow' : dir === 'BT' ? 'Bottom-to-top flow' : 'Flowchart';
+    return `<figure class="mf-figure" data-mf-dir="${esc(dir)}" aria-label="${esc(dirLabel)} diagram">${bodyHtml}</figure>`;
+  }
+
   function renderMarkdownWithMath(rawMd) {
     const text = String(rawMd || '').trim();
     if (!text) return '';
@@ -134,9 +555,21 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       return val;
     };
 
-    // 1. Protect fenced code blocks first so callout/math/highlight regexes never touch code
+    // 1. Protect fenced code blocks first so callout/math/highlight regexes never touch code;
+    //    intercept ```mermaid flowcharts for zero-dependency native HTML/SVG rendering.
     const codeTokens = [];
+    const mermaidTokens = [];
+    const mfNonce = Math.random().toString(36).slice(2, 10);
     let safe = text.replace(/```[\s\S]*?```/g, (block) => {
+      const mMatch = block.match(/^```[ \t]*mermaid[ \t]*\r?\n([\s\S]*?)```$/i);
+      if (mMatch) {
+        const chartHtml = renderMermaidFlowchartHtml(mMatch[1]);
+        if (chartHtml) {
+          const mIdx = mermaidTokens.length;
+          mermaidTokens.push(chartHtml);
+          return `\n@@MF_SLOT_${mfNonce}_${mIdx}@@\n`;
+        }
+      }
       const idx = codeTokens.length;
       codeTokens.push(block);
       return `@@CODE_BLOCK_${idx}@@`;
@@ -219,6 +652,12 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       return calloutTokens[Number(a ?? b)] || '';
     });
 
+    // Mark mermaid flowchart slots with per-render nonce (hydrated AFTER DOM hardening so untrusted SVG is always stripped)
+    if (mermaidTokens.length) {
+      const mfSlotRe = new RegExp(`<p>@@MF_SLOT_${mfNonce}_(\\d+)@@<\\/p>|@@MF_SLOT_${mfNonce}_(\\d+)@@`, 'g');
+      html = html.replace(mfSlotRe, (_, a, b) => `<div data-mf-nonce="${mfNonce}" data-mf-slot="${Number(a ?? b)}"></div>`);
+    }
+
     // 5. Render stashed math via KaTeX
     html = html.replace(/@@MATH_TOKEN_(\d+)@@/g, (_, idxStr) => {
       const item = mathTokens[Number(idxStr)];
@@ -280,6 +719,21 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
             if (hasUnsafeSrcset) {
               el.removeAttribute(attr.name);
             }
+          }
+        }
+      }
+
+      // Hydrate trusted Mermaid flowchart diagrams after untrusted SVG/script hardening
+      if (mermaidTokens.length) {
+        for (const slotEl of content.content.querySelectorAll(`[data-mf-nonce="${mfNonce}"]`)) {
+          const idx = Number(slotEl.getAttribute('data-mf-slot'));
+          const chartHtml = mermaidTokens[idx] || '';
+          if (chartHtml) {
+            const tpl = document.createElement('template');
+            tpl.innerHTML = chartHtml;
+            slotEl.replaceWith(tpl.content);
+          } else {
+            slotEl.remove();
           }
         }
       }
@@ -4616,6 +5070,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     headingSlug,
     cleanOutlineTitle,
     renderInlineMath,
+    renderMermaidFlowchartHtml,
     renderMarkdownWithMath,
     renderNoteProgressive,
     findRelevantReferenceHeadings,

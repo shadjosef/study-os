@@ -12,6 +12,9 @@ const telemetryWrap = document.getElementById('telemetry-wrap');
 const telemetryCheckbox = document.getElementById('focus-telemetry');
 const syncBtn = document.getElementById('sync-btn');
 const disconnectBtn = document.getElementById('disconnect-btn');
+const logisticsBar = document.getElementById('exam-logistics-bar');
+const logisticsTitle = document.getElementById('exam-logistics-title');
+const logisticsSub = document.getElementById('exam-logistics-sub');
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -135,6 +138,37 @@ function updateTabChips(openSites = {}, lastSiteSyncAt = {}, meta = {}) {
       }
     }
   }
+  if (logisticsBar) {
+    const month = new Date().getMonth() + 1;
+    const isExamSeason = month === 5 || month === 6 || month === 11 || month === 12;
+    const logAt = Number(meta.lastExamLogisticsAt || 0);
+    const showBar = Boolean(meta.examPortalTabOpen) || logAt > 0 || isExamSeason;
+    logisticsBar.hidden = !showBar;
+    if (showBar) {
+      const plat = meta.lastExamLogisticsPlatform || (/inspera/i.test(meta.examPortalUrl || '') ? 'Inspera' : 'WISEflow');
+      if (logisticsTitle) logisticsTitle.textContent = `${plat} Room & Seat`;
+      if (meta.examPortalUrl && /^https:\/\//i.test(meta.examPortalUrl)) logisticsBar.href = meta.examPortalUrl;
+      const ageHrs = logAt > 0 ? (Date.now() - logAt) / 3600000 : Infinity;
+      const isFresh = logAt > 0 && ageHrs < 6;
+      const isStale = logAt > 0 && ageHrs >= 6;
+      logisticsBar.classList.toggle('is-live', Boolean(meta.examPortalTabOpen));
+      logisticsBar.classList.toggle('is-fresh', isFresh);
+      logisticsBar.classList.toggle('is-stale', isStale);
+      if (logisticsSub) {
+        logisticsSub.replaceChildren();
+        if (meta.examPortalTabOpen) {
+          logisticsSub.appendChild(createLiveDot());
+          logisticsSub.appendChild(document.createTextNode(logAt > 0 ? `Ready · ${formatAge(logAt)}` : 'Tab ready'));
+        } else if (logAt > 0) {
+          const ageTxt = formatAge(logAt);
+          logisticsSub.textContent = isStale ? `Checked ${ageTxt} · re-check` : `Checked ${ageTxt}`;
+        } else {
+          logisticsSub.appendChild(document.createTextNode('Log location'));
+          logisticsSub.appendChild(createSvgIcon('arrow'));
+        }
+      }
+    }
+  }
   setPillStatus(openCount);
 }
 
@@ -157,6 +191,7 @@ function formatResultLine(item) {
   }
   if (item.site === 'portal') {
     const bits = [];
+    if (s.logisticsCount) bits.push(`${s.logisticsCount} exam room${s.logisticsCount === 1 ? '' : 's'}/seat${s.logisticsCount === 1 ? '' : 's'}`);
     if (s.courses) bits.push(`${s.courses} course${s.courses === 1 ? '' : 's'}`);
     if (s.events) bits.push(`${s.events} event${s.events === 1 ? '' : 's'}`);
     if (s.deadlines) bits.push(`${s.deadlines} deadline${s.deadlines === 1 ? '' : 's'}`);
@@ -187,6 +222,11 @@ async function refreshState(autoSync = false) {
     canvasOrigin: info.canvasOrigin || '',
     portalLabel: info.portalLabel || '',
     portalUrl: info.portalUrl || '',
+    examPortalUrl: info.examPortalUrl || '',
+    lastExamLogisticsAt: info.lastExamLogisticsAt || 0,
+    lastExamLogisticsCount: info.lastExamLogisticsCount || 0,
+    lastExamLogisticsPlatform: info.lastExamLogisticsPlatform || '',
+    examPortalTabOpen: Boolean(info.examPortalTabOpen),
     timeeditUrl: info.timeeditUrl || '',
   });
   autoSyncCheckbox.checked = info.autoSyncEnabled !== false;
@@ -321,6 +361,10 @@ CHIP_MAP.portal?.addEventListener('click', () => {
   if (/fsweb\.no|studentweb\.uio\.no|wiseflow\.net|inspera/i.test(href)) {
     chrome.permissions?.request?.({ origins: OPTIONAL_PORTAL_ORIGINS }).catch(() => {});
   }
+});
+
+logisticsBar?.addEventListener('click', () => {
+  chrome.permissions?.request?.({ origins: OPTIONAL_PORTAL_ORIGINS }).catch(() => {});
 });
 
 syncBtn.addEventListener('click', async () => {

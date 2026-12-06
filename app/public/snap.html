@@ -2,13 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Study-OS Snap">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Study-OS Pad">
   <meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0b100e" media="(prefers-color-scheme: dark)">
-  <title>Study-OS · Tablet &amp; Phone Snap</title>
+  <title>Study-OS Live Pad</title>
   <link rel="shortcut icon" href="/favicon.ico?v=3">
   <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
   <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
@@ -17,35 +19,47 @@
   <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
   <style>
     :root {
-      --bg: #f3f5f7;
+      --bg: #f2f5f6;
       --panel: #ffffff;
       --panel-alt: #f6f8fa;
-      --glass-bg: rgba(255, 255, 255, 0.82);
-      --glass-edge: rgba(15, 23, 42, 0.09);
-      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      --glass-bg: rgba(255, 255, 255, 0.86);
+      --glass-edge: rgba(15, 23, 42, 0.1);
+      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.94);
       --ink: #0f172a;
       --muted: #526071;
       --line: rgba(15, 23, 42, 0.11);
       --accent: #0f766e;
+      --accent-strong: #0d625b;
       --accent-soft: rgba(15, 118, 110, 0.11);
       --good: #059669;
       --bad: #dc2626;
+      --paper-bg: #ffffff;
+      --paper-edge: rgba(15, 23, 42, 0.12);
+      --paper-dot: rgba(15, 23, 42, 0.16);
+      --paper-rule: rgba(37, 99, 235, 0.12);
+      --paper-margin: rgba(220, 38, 38, 0.14);
     }
     @media (prefers-color-scheme: dark) {
       :root {
         --bg: #090d0c;
         --panel: #131a18;
         --panel-alt: #18221f;
-        --glass-bg: rgba(21, 30, 27, 0.84);
+        --glass-bg: rgba(20, 29, 26, 0.88);
         --glass-edge: rgba(255, 255, 255, 0.11);
-        --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+        --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
         --ink: #eef4f2;
         --muted: #9aaea7;
         --line: rgba(255, 255, 255, 0.11);
         --accent: #34d399;
-        --accent-soft: rgba(52, 211, 153, 0.14);
+        --accent-strong: #10b981;
+        --accent-soft: rgba(52, 211, 153, 0.15);
         --good: #34d399;
         --bad: #f87171;
+        --paper-bg: #fbfcfd;
+        --paper-edge: rgba(255, 255, 255, 0.18);
+        --paper-dot: rgba(15, 23, 42, 0.17);
+        --paper-rule: rgba(37, 99, 235, 0.12);
+        --paper-margin: rgba(220, 38, 38, 0.15);
       }
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -55,9 +69,13 @@
       flex-shrink: 0;
       pointer-events: none;
     }
-    body {
+    html, body {
       margin: 0;
+      padding: 0;
       min-height: 100dvh;
+      overscroll-behavior: none;
+    }
+    body {
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
       background-color: var(--bg);
       background-image:
@@ -66,7 +84,7 @@
       color: var(--ink);
       display: flex;
       flex-direction: column;
-      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
     }
     @media (prefers-color-scheme: dark) {
       body {
@@ -77,20 +95,23 @@
     }
     .wrap {
       width: 100%;
-      max-width: 520px;
+      max-width: 1040px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
       flex: 1;
     }
+
+    /* Top bar */
     header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 10px 14px;
-      border-radius: 999px;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      padding: 8px 12px;
+      border-radius: 20px;
       background: var(--glass-bg);
       backdrop-filter: blur(20px) saturate(180%);
       -webkit-backdrop-filter: blur(20px) saturate(180%);
@@ -101,8 +122,46 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      font-weight: 700;
-      font-size: 15px;
+      font-weight: 720;
+      font-size: 14.5px;
+      letter-spacing: -0.01em;
+    }
+    .brand img { border-radius: 6px; }
+    .mode-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--panel-alt) 85%, transparent);
+      border: 1px solid var(--glass-edge);
+    }
+    .mode-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 32px;
+      padding: 5px 12px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 650;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .mode-tab.is-active {
+      background: var(--panel);
+      color: var(--ink);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+    }
+    @media (prefers-color-scheme: dark) {
+      .mode-tab.is-active {
+        background: rgba(255, 255, 255, 0.12);
+        color: #f4fbf8;
+      }
     }
     .pill {
       display: inline-flex;
@@ -124,38 +183,469 @@
       background: currentColor;
       box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent);
     }
+
+    /* Glass card container */
     .card {
       background: var(--glass-bg);
       backdrop-filter: blur(20px) saturate(180%);
       -webkit-backdrop-filter: blur(20px) saturate(180%);
       border: 1px solid var(--glass-edge);
       box-shadow: var(--glass-highlight), 0 6px 24px rgba(15, 23, 21, 0.06);
-      border-radius: 22px;
-      padding: 16px;
+      border-radius: 20px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Live Synced Question Banner */
+    .q-banner {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 11px 13px;
+      border-radius: 15px;
+      background: color-mix(in srgb, var(--panel-alt) 85%, transparent);
+      border: 1px solid var(--glass-edge);
+    }
+    .q-banner-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .q-info {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .q-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .q-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 720;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .q-counter {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: color-mix(in srgb, var(--ink) 8%, transparent);
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .q-kind {
+      font-size: 11px;
+      font-weight: 650;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .q-title {
+      font-size: 14.5px;
+      font-weight: 680;
+      line-height: 1.3;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+    .q-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .nav-btn {
+      min-height: 38px;
+      min-width: 38px;
+      padding: 0 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-edge);
+      background: color-mix(in srgb, var(--panel) 92%, transparent);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 650;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.1s ease, background-color 0.14s ease, opacity 0.14s ease;
+    }
+    .nav-btn:active:not(:disabled) { transform: scale(0.95); }
+    .nav-btn:disabled { opacity: 0.4; cursor: default; }
+    @media (prefers-color-scheme: dark) {
+      .nav-btn { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.13); }
+    }
+    .q-snippet-wrap {
+      border-top: 1px solid var(--line);
+      padding-top: 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .q-snippet-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .q-snippet-preview {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .q-snippet-chev {
+      transition: transform 0.16s ease;
+    }
+    .q-snippet-toggle[aria-expanded="true"] .q-snippet-chev {
+      transform: rotate(180deg);
+    }
+    .q-snippet-body {
+      font-size: 13px;
+      line-height: 1.48;
+      color: var(--ink);
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 180px;
+      overflow-y: auto;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--panel) 78%, transparent);
+      border: 1px solid var(--line);
+    }
+
+    /* Direct MCQ Panel */
+    .mcq-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mcq-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 680;
+      color: var(--muted);
+      padding: 0 2px;
+    }
+    .mcq-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    @media (min-width: 680px) {
+      .mcq-grid.is-two-col {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    .mcq-card {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 13px;
+      border-radius: 14px;
+      border: 1.5px solid var(--glass-edge);
+      background: color-mix(in srgb, var(--panel) 92%, transparent);
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.1s ease, box-shadow 0.14s ease;
+    }
+    .mcq-card:active { transform: scale(0.985); }
+    .mcq-card.is-selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+    }
+    .mcq-letter {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 13px;
+      font-weight: 760;
+      background: color-mix(in srgb, var(--ink) 8%, transparent);
+      color: var(--ink);
+    }
+    .mcq-card.is-selected .mcq-letter {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      .mcq-card { background: rgba(255, 255, 255, 0.055); }
+      .mcq-card.is-selected .mcq-letter { color: #052019; }
+    }
+    .mcq-text {
+      flex: 1;
+      min-width: 0;
+      font-size: 13.5px;
+      line-height: 1.38;
+      font-weight: 520;
+      word-break: break-word;
+    }
+    .mcq-check {
+      flex-shrink: 0;
+      color: var(--accent);
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+    .mcq-card.is-selected .mcq-check { opacity: 1; }
+
+    /* Ink Canvas Workspace */
+    .ink-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+    .ink-toolbar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 7px 9px;
+      border-radius: 15px;
+      background: color-mix(in srgb, var(--panel-alt) 90%, transparent);
+      border: 1px solid var(--glass-edge);
+    }
+    .tb-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .tb-sep {
+      width: 1px;
+      height: 22px;
+      background: var(--line);
+      margin: 0 3px;
+    }
+    .tb-btn {
+      min-height: 34px;
+      min-width: 34px;
+      padding: 0 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 630;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+    }
+    .tb-btn:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--ink) 7%, transparent);
+    }
+    .tb-btn.is-active {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+      color: var(--accent);
+    }
+    .tb-btn:disabled { opacity: 0.35; cursor: default; }
+    .swatch-btn {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .swatch-btn:active { transform: scale(0.92); }
+    .swatch-btn.is-active {
+      border-color: var(--accent);
+    }
+    .swatch-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.18);
+    }
+    .size-btn {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      color: var(--ink);
+    }
+    .size-btn.is-active {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+      color: var(--accent);
+    }
+    .size-dot {
+      border-radius: 50%;
+      background: currentColor;
+      display: block;
+    }
+
+    /* Paper Canvas Stage */
+    .canvas-stage {
+      position: relative;
+      width: 100%;
+      height: clamp(360px, 55dvh, 700px);
+      border-radius: 16px;
+      overflow: hidden;
+      background-color: var(--paper-bg);
+      border: 1.5px solid var(--paper-edge);
+      box-shadow: 0 3px 16px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .canvas-stage.paper-dot {
+      background-image: radial-gradient(circle, var(--paper-dot) 1.15px, transparent 1.15px);
+      background-size: 24px 24px;
+      background-position: 12px 12px;
+    }
+    .canvas-stage.paper-ruled {
+      background-image:
+        linear-gradient(to right, transparent 46px, var(--paper-margin) 46px, var(--paper-margin) 47.5px, transparent 47.5px),
+        repeating-linear-gradient(to bottom, transparent 0px, transparent 31px, var(--paper-rule) 31px, var(--paper-rule) 32px);
+    }
+    .canvas-stage.paper-blank {
+      background-image: none;
+    }
+    .ink-canvas, .ink-live {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .ink-live {
+      pointer-events: none;
+    }
+    .canvas-stage.is-eraser .ink-canvas {
+      cursor: cell;
+    }
+    .canvas-hint {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      pointer-events: none;
+      color: rgba(15, 23, 42, 0.34);
+      font-size: 13.5px;
+      font-weight: 600;
+      text-align: center;
+      padding: 20px;
+      transition: opacity 0.18s ease;
+    }
+    .canvas-hint.is-hidden { opacity: 0; }
+    .canvas-badge {
+      position: absolute;
+      right: 10px;
+      bottom: 8px;
+      pointer-events: none;
+      font-size: 11px;
+      font-weight: 650;
+      color: rgba(15, 23, 42, 0.45);
+      background: rgba(255, 255, 255, 0.78);
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+    }
+
+    .ink-actions-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .primary-btn {
+      width: 100%;
+      min-height: 48px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid color-mix(in srgb, var(--accent) 85%, transparent);
+      border-radius: 999px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 680;
+      padding: 11px 20px;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 28%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.15s ease, opacity 0.15s ease;
+    }
+    .primary-btn:active:not(:disabled) { transform: scale(0.98); }
+    @media (prefers-color-scheme: dark) {
+      .primary-btn { color: #052019; }
+    }
+    .primary-btn:disabled { opacity: 0.52; cursor: default; }
+
+    /* Snap / Upload Section */
+    .snap-section {
       display: flex;
       flex-direction: column;
       gap: 12px;
-    }
-    .active-ex {
-      padding: 10px 13px;
-      border-radius: 14px;
-      background: color-mix(in srgb, var(--panel-alt) 82%, transparent);
-      border: 1px solid var(--glass-edge);
-      font-size: 13px;
-    }
-    .active-ex small {
-      display: block;
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-      font-weight: 700;
-    }
-    .active-ex strong {
-      display: block;
-      margin-top: 2px;
-      font-size: 14.5px;
-      line-height: 1.3;
     }
     .drop-zone {
       border: 1.5px dashed color-mix(in srgb, var(--accent) 42%, var(--line));
@@ -174,30 +664,6 @@
       background: var(--accent-soft);
       transform: scale(0.99);
     }
-    .primary-btn {
-      width: 100%;
-      min-height: 50px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      border: 1px solid color-mix(in srgb, var(--accent) 85%, transparent);
-      border-radius: 999px;
-      background: var(--accent);
-      color: #ffffff;
-      font-size: 15.5px;
-      font-weight: 680;
-      padding: 12px 20px;
-      cursor: pointer;
-      touch-action: manipulation;
-      box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-      transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.15s ease, opacity 0.15s ease;
-    }
-    .primary-btn:active:not(:disabled) { transform: scale(0.975); }
-    @media (prefers-color-scheme: dark) {
-      .primary-btn { color: #052019; }
-    }
-    .primary-btn:disabled { opacity: 0.55; cursor: default; }
     .btn-row {
       width: 100%;
       display: grid;
@@ -212,7 +678,7 @@
       gap: 7px;
       border-radius: 999px;
       border: 1px solid var(--glass-edge);
-      background: color-mix(in srgb, var(--panel) 84%, transparent);
+      background: color-mix(in srgb, var(--panel) 86%, transparent);
       color: var(--ink);
       font-size: 13.5px;
       font-weight: 600;
@@ -235,19 +701,21 @@
       justify-content: space-between;
       gap: 10px;
       font-size: 13.5px;
-      padding-top: 4px;
+      padding: 2px 4px;
     }
     .toggle-row input[type="checkbox"] {
       width: 20px;
       height: 20px;
       accent-color: var(--accent);
     }
+
+    /* Status & Preview */
     .status-line {
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 600;
       min-height: 20px;
       text-align: center;
@@ -264,7 +732,7 @@
     }
     .preview-box img {
       max-width: 100%;
-      max-height: 240px;
+      max-height: 210px;
       border-radius: 8px;
       display: block;
       margin: 0 auto;
@@ -275,18 +743,26 @@
       color: var(--muted);
     }
     .tips {
-      font-size: 12.5px;
+      font-size: 12px;
       line-height: 1.48;
       color: var(--muted);
-      padding: 0 4px;
+      padding: 0 6px;
     }
     .tips strong { color: var(--ink); }
     .unpaired-card {
       text-align: center;
-      padding: 28px 18px;
+      padding: 30px 18px;
+      max-width: 520px;
+      margin: 24px auto 0;
     }
     .unpaired-card h1 { margin: 0 0 8px; font-size: 20px; }
     .unpaired-card p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
+
+    @media (max-width: 560px) {
+      .nav-btn .nav-lbl { display: none; }
+      .tb-btn .tb-lbl { display: none; }
+      .canvas-stage { height: clamp(320px, 50dvh, 520px); }
+    }
   </style>
 </head>
 <body>
@@ -294,45 +770,177 @@
     <header>
       <span class="brand">
         <img src="./pwa/icon-48-v2.png" width="22" height="22" alt="">
-        <span>Study-OS Snap</span>
+        <span>Study-OS Live Pad</span>
       </span>
+
+      <div class="mode-switch" id="mode-switch" role="tablist" aria-label="Pad mode">
+        <button type="button" class="mode-tab is-active" id="tab-ink" role="tab" aria-selected="true">
+          <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+          <span>Ink Canvas</span>
+        </button>
+        <button type="button" class="mode-tab" id="tab-snap" role="tab" aria-selected="false">
+          <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+          <span>Snap / Upload</span>
+        </button>
+      </div>
+
       <span class="pill" id="conn-pill"><span class="dot"></span><span id="conn-txt">Connecting…</span></span>
     </header>
 
     <main class="card" id="main-card">
-      <div class="active-ex" id="active-ex">
-        <small id="ex-course">Paired with your laptop</small>
-        <strong id="ex-title">Open any Math or Accounting task on your laptop</strong>
-      </div>
-
-      <div class="drop-zone" id="drop-zone">
-        <button type="button" class="primary-btn" id="btn-paste-send">
-          <svg class="ui-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-          <span class="btn-lbl">Paste Screenshot &amp; Send</span>
-        </button>
-        <div class="btn-row">
-          <label class="ghost-btn">
-            <svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
-            <span>Photos / Files</span>
-            <input type="file" id="inp-photo" accept="image/*" hidden>
-          </label>
-          <label class="ghost-btn">
-            <svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-            <span>Camera</span>
-            <input type="file" id="inp-camera" accept="image/*" capture="environment" hidden>
-          </label>
+      <!-- Live Synced Question Banner -->
+      <section class="q-banner" id="active-ex" aria-label="Active laptop question">
+        <div class="q-banner-top">
+          <div class="q-info">
+            <div class="q-meta">
+              <span class="q-badge" id="ex-course">Paired</span>
+              <span class="q-counter" id="ex-counter" hidden>Q 1 / 1</span>
+              <span class="q-kind" id="ex-kind" hidden></span>
+            </div>
+            <div class="q-title" id="ex-title">Open any Math, Accounting, or MCQ exercise on your laptop</div>
+          </div>
+          <div class="q-nav">
+            <button type="button" class="nav-btn" id="btn-prev-q" title="Previous question on laptop" aria-label="Previous question">
+              <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+              <span class="nav-lbl">Prev</span>
+            </button>
+            <button type="button" class="nav-btn" id="btn-next-q" title="Next question on laptop" aria-label="Next question">
+              <span class="nav-lbl">Next</span>
+              <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
         </div>
-        <div style="font-size:12.5px;color:var(--muted)">
-          Works with <strong>Goodnotes</strong>, <strong>StarNote</strong>, <strong>Notein</strong>, Notability &amp; paper photos
+        <div class="q-snippet-wrap" id="q-snippet-wrap" hidden>
+          <button type="button" class="q-snippet-toggle" id="btn-snippet-toggle" aria-expanded="false">
+            <span class="q-snippet-preview" id="q-snippet-preview"></span>
+            <svg class="ui-ico q-snippet-chev" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="q-snippet-body" id="q-snippet-body" hidden></div>
         </div>
-      </div>
+      </section>
 
-      <label class="toggle-row">
-        <span>Auto-crop blank margins &amp; toolbars</span>
-        <input type="checkbox" id="chk-autocrop" checked>
-      </label>
+      <!-- Direct MCQ Options (shown when active laptop question is MCQ) -->
+      <section class="mcq-panel" id="mcq-panel" hidden aria-label="Multiple choice options">
+        <div class="mcq-head">
+          <span>Multiple Choice · Tap to answer on laptop</span>
+          <span id="mcq-sync-label"></span>
+        </div>
+        <div class="mcq-grid" id="mcq-grid"></div>
+      </section>
 
-      <div class="status-line" id="status-line" role="status">Ready — stays paired for 7 days (scan once, keep in Slide Over or Home Screen).</div>
+      <!-- Built-in Smooth Ink Canvas -->
+      <section class="ink-section" id="ink-section" aria-label="Handwriting ink canvas">
+        <div class="ink-toolbar" role="toolbar" aria-label="Drawing tools">
+          <div class="tb-group" aria-label="Tools">
+            <button type="button" class="tb-btn is-active" id="tool-pen" title="Pen">
+              <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+              <span class="tb-lbl">Pen</span>
+            </button>
+            <button type="button" class="tb-btn" id="tool-hl" title="Highlighter">
+              <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
+              <span class="tb-lbl">Highlight</span>
+            </button>
+            <button type="button" class="tb-btn" id="tool-eraser" title="Eraser">
+              <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+              <span class="tb-lbl">Eraser</span>
+            </button>
+          </div>
+
+          <span class="tb-sep" aria-hidden="true"></span>
+
+          <div class="tb-group" id="color-group" aria-label="Ink colors">
+            <button type="button" class="swatch-btn is-active" data-color="#0f172a" title="Ink Slate" aria-label="Ink Slate"><span class="swatch-dot" style="background:#0f172a"></span></button>
+            <button type="button" class="swatch-btn" data-color="#059669" title="Emerald" aria-label="Emerald"><span class="swatch-dot" style="background:#059669"></span></button>
+            <button type="button" class="swatch-btn" data-color="#2563eb" title="Blue" aria-label="Blue"><span class="swatch-dot" style="background:#2563eb"></span></button>
+            <button type="button" class="swatch-btn" data-color="#dc2626" title="Red" aria-label="Red"><span class="swatch-dot" style="background:#dc2626"></span></button>
+            <button type="button" class="swatch-btn" data-color="#facc15" title="Amber" aria-label="Amber"><span class="swatch-dot" style="background:#facc15"></span></button>
+          </div>
+
+          <span class="tb-sep" aria-hidden="true"></span>
+
+          <div class="tb-group" id="size-group" aria-label="Stroke width">
+            <button type="button" class="size-btn" data-size="2.2" title="Fine" aria-label="Fine stroke"><span class="size-dot" style="width:5px;height:5px"></span></button>
+            <button type="button" class="size-btn is-active" data-size="3.6" title="Medium" aria-label="Medium stroke"><span class="size-dot" style="width:8px;height:8px"></span></button>
+            <button type="button" class="size-btn" data-size="5.6" title="Bold" aria-label="Bold stroke"><span class="size-dot" style="width:12px;height:12px"></span></button>
+          </div>
+
+          <span class="tb-sep" aria-hidden="true"></span>
+
+          <div class="tb-group" aria-label="History">
+            <button type="button" class="tb-btn" id="btn-undo" title="Undo" aria-label="Undo" disabled>
+              <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+            </button>
+            <button type="button" class="tb-btn" id="btn-redo" title="Redo" aria-label="Redo" disabled>
+              <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+            </button>
+            <button type="button" class="tb-btn" id="btn-clear" title="Clear canvas" aria-label="Clear canvas" disabled>
+              <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+            </button>
+          </div>
+
+          <span class="tb-sep" aria-hidden="true"></span>
+
+          <div class="tb-group" style="margin-left:auto" aria-label="Paper and palm rejection">
+            <button type="button" class="tb-btn" id="btn-paper" title="Switch paper style (Dot Grid / Ruled / Blank)">
+              <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg>
+              <span id="paper-lbl">Dot Grid</span>
+            </button>
+            <button type="button" class="tb-btn" id="btn-palm" title="Stylus-only palm rejection (ignore finger/palm touches)" aria-pressed="false">
+              <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+              <span id="palm-lbl">Stylus Only</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="canvas-stage paper-dot" id="canvas-stage">
+          <canvas class="ink-canvas" id="ink-canvas"></canvas>
+          <canvas class="ink-live" id="ink-live"></canvas>
+          <div class="canvas-hint" id="canvas-hint">
+            <svg class="ui-ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+            <span>Write with Apple Pencil, Smart Pen, or finger</span>
+          </div>
+          <div class="canvas-badge" id="canvas-badge">Auto-saved per question</div>
+        </div>
+
+        <div class="ink-actions-bar">
+          <button type="button" class="primary-btn" id="btn-submit-ink">
+            <span class="btn-lbl">Submit Ink to Laptop</span>
+            <svg class="ui-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- Snap / Upload Flow (Goodnotes, StarNote, Photos, Camera) -->
+      <section class="snap-section" id="snap-section" hidden aria-label="Screenshot and photo upload">
+        <div class="drop-zone" id="drop-zone">
+          <button type="button" class="primary-btn" id="btn-paste-send">
+            <svg class="ui-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+            <span class="btn-lbl">Paste Screenshot &amp; Send</span>
+          </button>
+          <div class="btn-row">
+            <label class="ghost-btn">
+              <svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+              <span>Photos / Files</span>
+              <input type="file" id="inp-photo" accept="image/*" hidden>
+            </label>
+            <label class="ghost-btn">
+              <svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+              <span>Camera</span>
+              <input type="file" id="inp-camera" accept="image/*" capture="environment" hidden>
+            </label>
+          </div>
+          <div style="font-size:12.5px;color:var(--muted)">
+            Works with <strong>Goodnotes</strong>, <strong>StarNote</strong>, <strong>Notein</strong>, Notability &amp; paper photos
+          </div>
+        </div>
+
+        <label class="toggle-row">
+          <span>Auto-crop blank margins &amp; toolbars</span>
+          <input type="checkbox" id="chk-autocrop" checked>
+        </label>
+      </section>
+
+      <div class="status-line" id="status-line" role="status">Bookmark or Add to Home Screen — stays paired for 30 days.</div>
 
       <div class="preview-box" id="preview-box" hidden>
         <img id="preview-img" alt="Last sent handwritten work">
@@ -342,13 +950,11 @@
 
     <section class="card unpaired-card" id="unpaired-card" hidden>
       <h1>Scan the QR code in Study-OS</h1>
-      <p>Open any exercise on your laptop, tap <strong>Tablet / Phone QR</strong>, and scan the QR code with your iPad, Android tablet, or phone camera to link automatically.</p>
+      <p>Open any exercise on your laptop, tap <strong>Tablet / Phone QR</strong>, and scan the QR code with your iPad, Android tablet, or phone camera to link automatically for 30 days.</p>
     </section>
 
-    <div class="tips">
-      <strong>Fastest workflows:</strong><br>
-      • <strong>iPad (Goodnotes):</strong> Open in Slide Over → <em>Lasso → Take Screenshot → Copy</em> (or drag in), then tap <strong>Paste Screenshot &amp; Send</strong>.<br>
-      • <strong>Android (StarNote / Notein):</strong> Open in floating window or split screen → screenshot/copy your steps → tap <strong>Paste Screenshot &amp; Send</strong> or pick from <strong>Photos / Camera</strong>.
+    <div class="tips" id="tips-box">
+      <strong>Bookmarkable Live Pad (30-day pairing):</strong> Add this page to your iPad or Xiaomi Pad Home Screen to reconnect immediately whenever you study. Drawings save automatically per question; switch to <strong>Snap / Upload</strong> anytime for Goodnotes, StarNote, or camera photos.
     </div>
   </div>
 
@@ -356,14 +962,22 @@
   <script>
     (() => {
       const STORAGE_KEY = 'study-os-snap-client-v2';
-      const PAIR_TTL_MS = 7 * 24 * 3600 * 1000;
+      const PREFS_KEY = 'study-os-pad-prefs-v1';
+      const INK_STORE_PREFIX = 'study-os-pad-ink-v1:';
+      const INK_INDEX_KEY = 'study-os-pad-ink-v1:__index';
+      const PAIR_TTL_MS = window.StudyPadSnap?.PAIR_TTL_MS || (30 * 24 * 3600 * 1000);
+      const MAX_INK_EXPORT_CHARS = 340_000;
+      const MAX_STORED_QUESTIONS = 28;
+      const LETTERS = 'ABCDEFGHIJ';
       const $ = (id) => document.getElementById(id);
+
+      const CHECK_SVG = '<svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+      const MCQ_CHECK_SVG = '<svg class="ui-ico mcq-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 
       function parseHashCreds() {
         const rawHash = (location.hash || '').replace(/^#/, '');
         let code = '';
         let pushKey = '';
-        // New compact QR format: #<6-char-code><22-char-base64url-key>
         const compactMatch = rawHash.match(/^([A-Za-z0-9]{6})([A-Za-z0-9_-]{20,44})$/);
         if (compactMatch && window.StudyPadSnap?.base64UrlToHex) {
           code = compactMatch[1].toUpperCase();
@@ -390,6 +1004,8 @@
       const creds = parseHashCreds();
       if (!creds) {
         $('main-card').hidden = true;
+        $('mode-switch').hidden = true;
+        $('tips-box').hidden = true;
         $('unpaired-card').hidden = false;
         $('conn-pill').classList.add('is-err');
         $('conn-txt').textContent = 'Not paired';
@@ -398,8 +1014,22 @@
 
       const apiBase = window.StudyPadSnap.getApiBase();
       let busy = false;
+      let actionBusy = false;
+      let activeState = null;
+      let lastActiveTitle = '';
+      let lastActiveCourse = '';
+      let currentQuestionKey = 'default';
+      let pendingMcq = null; // { questionKey, displayIndex, until }
+      let snippetExpanded = false;
+      let mode = 'ink';
 
-      const CHECK_SVG = '<svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+      function persistCredsExpiry(expiresAt) {
+        const next = Number(expiresAt || 0);
+        if (next > Number(creds.expiresAt || 0)) {
+          creds.expiresAt = next;
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(creds)); } catch {}
+        }
+      }
 
       function setStatus(msg, cls = '', withCheck = false) {
         const el = $('status-line');
@@ -423,27 +1053,878 @@
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`);
+        if (json?.expiresAt) persistCredsExpiry(json.expiresAt);
         return json;
       }
 
-      async function refreshInfo() {
-        try {
-          const info = await postApi('/pad/info', { code: creds.code, pushKey: creds.pushKey });
-          if (info?.expiresAt && Number(info.expiresAt) > Number(creds.expiresAt || 0)) {
-            creds.expiresAt = Number(info.expiresAt);
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(creds)); } catch {}
+      // -----------------------------------------------------------------------
+      // Mode Switch (Ink Canvas vs Snap / Upload)
+      // -----------------------------------------------------------------------
+      function setMode(nextMode) {
+        mode = nextMode === 'snap' ? 'snap' : 'ink';
+        const isInk = mode === 'ink';
+        $('tab-ink').classList.toggle('is-active', isInk);
+        $('tab-ink').setAttribute('aria-selected', isInk ? 'true' : 'false');
+        $('tab-snap').classList.toggle('is-active', !isInk);
+        $('tab-snap').setAttribute('aria-selected', !isInk ? 'true' : 'false');
+        $('ink-section').hidden = !isInk;
+        $('snap-section').hidden = isInk;
+        if (isInk) {
+          requestAnimationFrame(() => resizeInkCanvases());
+        }
+      }
+      $('tab-ink').addEventListener('click', () => setMode('ink'));
+      $('tab-snap').addEventListener('click', () => setMode('snap'));
+
+      // -----------------------------------------------------------------------
+      // Live Question Banner + Direct MCQ + Prev / Next Sync
+      // -----------------------------------------------------------------------
+      function resolveQuestionKey(state, fallbackTitle) {
+        const qid = String(state?.questionId || '').trim();
+        if (qid) return qid.slice(0, 96);
+        const t = String(state?.title || fallbackTitle || '').trim();
+        return t ? `title:${t.slice(0, 80)}` : 'default';
+      }
+
+      function normalizeSelectedIndex(selectedChoice, optCount) {
+        if (selectedChoice === null || selectedChoice === undefined || selectedChoice === '') return -1;
+        if (typeof selectedChoice === 'number' && Number.isSafeInteger(selectedChoice)) {
+          return selectedChoice >= 0 && selectedChoice < optCount ? selectedChoice : -1;
+        }
+        if (typeof selectedChoice === 'string') {
+          const trimmed = selectedChoice.trim().toUpperCase();
+          if (/^[0-9]$/.test(trimmed)) {
+            const idx = Number(trimmed);
+            return idx >= 0 && idx < optCount ? idx : -1;
           }
-          $('conn-pill').classList.remove('is-err');
-          $('conn-txt').textContent = `Paired · ${info.code}`;
-          $('ex-course').textContent = info.activeCourse ? `Active on laptop · ${info.activeCourse}` : 'Active on your laptop';
-          $('ex-title').textContent = info.activeTitle || 'Open any Math or Accounting task on your laptop';
+          const letterIdx = LETTERS.indexOf(trimmed);
+          if (letterIdx >= 0 && letterIdx < optCount) return letterIdx;
+        }
+        return -1;
+      }
+
+      function renderActiveBanner() {
+        const courseText = String(activeState?.course || lastActiveCourse || '').trim();
+        const titleText = String(activeState?.title || lastActiveTitle || '').trim();
+        const total = Number(activeState?.total || 0);
+        const index = Number(activeState?.index || 0);
+        const kind = String(activeState?.kind || '').trim();
+        const snippet = String(activeState?.promptSnippet || '').trim();
+
+        $('ex-course').textContent = courseText || 'Paired';
+        $('ex-title').textContent = titleText || 'Open any Math, Accounting, or MCQ exercise on your laptop';
+
+        const counterEl = $('ex-counter');
+        if (total > 0) {
+          const displayNum = Math.min(Math.max(0, index) + 1, total);
+          counterEl.textContent = `Q ${displayNum} / ${total}`;
+          counterEl.hidden = false;
+        } else {
+          counterEl.hidden = true;
+        }
+
+        const kindEl = $('ex-kind');
+        if (kind) {
+          kindEl.textContent = kind.toUpperCase();
+          kindEl.hidden = false;
+        } else {
+          kindEl.hidden = true;
+        }
+
+        const prevBtn = $('btn-prev-q');
+        const nextBtn = $('btn-next-q');
+        prevBtn.disabled = actionBusy || (total > 0 && index <= 0);
+        nextBtn.disabled = actionBusy || (total > 0 && index >= total - 1);
+
+        const snippetWrap = $('q-snippet-wrap');
+        if (snippet) {
+          snippetWrap.hidden = false;
+          const firstLine = snippet.replace(/\s+/g, ' ').slice(0, 140);
+          $('q-snippet-preview').textContent = snippetExpanded ? 'Hide prompt' : firstLine;
+          $('q-snippet-body').textContent = snippet;
+          $('q-snippet-body').hidden = !snippetExpanded;
+          $('btn-snippet-toggle').setAttribute('aria-expanded', snippetExpanded ? 'true' : 'false');
+        } else {
+          snippetWrap.hidden = true;
+          snippetExpanded = false;
+        }
+
+        renderMcqPanel();
+      }
+
+      function renderMcqPanel() {
+        const panel = $('mcq-panel');
+        const grid = $('mcq-grid');
+        const options = Array.isArray(activeState?.options) ? activeState.options : [];
+        const isMcq = activeState?.kind === 'mcq' && options.length > 0;
+        if (!isMcq) {
+          panel.hidden = true;
+          grid.textContent = '';
+          return;
+        }
+
+        panel.hidden = false;
+        let selectedIdx = normalizeSelectedIndex(activeState?.selectedChoice, options.length);
+        if (pendingMcq && pendingMcq.questionKey === currentQuestionKey && Date.now() < pendingMcq.until) {
+          selectedIdx = pendingMcq.displayIndex;
+        }
+
+        const compactTwoCol = options.length >= 2 && options.length <= 4 && options.every((opt) => {
+          const txt = typeof opt === 'string' ? opt : String(opt?.text || '');
+          return txt.length <= 72;
+        });
+        grid.className = 'mcq-grid' + (compactTwoCol ? ' is-two-col' : '');
+        grid.textContent = '';
+
+        options.forEach((opt, idx) => {
+          const letter = (typeof opt === 'object' && opt?.label) ? String(opt.label) : (LETTERS[idx] || String(idx + 1));
+          const text = typeof opt === 'string' ? opt : String(opt?.text ?? opt?.value ?? '');
+          const isSelected = idx === selectedIdx;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'mcq-card' + (isSelected ? ' is-selected' : '');
+          btn.dataset.displayIdx = String(idx);
+          btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+
+          const badge = document.createElement('span');
+          badge.className = 'mcq-letter';
+          badge.textContent = letter;
+
+          const textSpan = document.createElement('span');
+          textSpan.className = 'mcq-text';
+          textSpan.textContent = text;
+
+          btn.appendChild(badge);
+          btn.appendChild(textSpan);
+          btn.insertAdjacentHTML('beforeend', MCQ_CHECK_SVG);
+          btn.addEventListener('click', () => handleSelectMcq(idx, letter));
+          grid.appendChild(btn);
+        });
+      }
+
+      $('btn-snippet-toggle').addEventListener('click', () => {
+        snippetExpanded = !snippetExpanded;
+        renderActiveBanner();
+      });
+
+      function scheduleFastRefresh() {
+        setTimeout(() => { if (!document.hidden) refreshInfo(); }, 340);
+        setTimeout(() => { if (!document.hidden) refreshInfo(); }, 1100);
+      }
+
+      async function sendPadAction(payload, statusLabel) {
+        if (actionBusy) return;
+        actionBusy = true;
+        renderActiveBanner();
+        try {
+          await postApi('/pad/action', {
+            code: creds.code,
+            pushKey: creds.pushKey,
+            ...payload,
+          });
+          if (statusLabel) setStatus(statusLabel, 'ok', true);
+          scheduleFastRefresh();
         } catch (err) {
-          $('conn-pill').classList.add('is-err');
-          $('conn-txt').textContent = 'Expired';
-          setStatus(err?.message || 'Pairing expired — scan a fresh QR code on your laptop.', 'err');
+          setStatus(err?.message || 'Could not sync action to laptop.', 'err');
+        } finally {
+          actionBusy = false;
+          renderActiveBanner();
         }
       }
 
+      function handleSelectMcq(displayIndex, letter) {
+        pendingMcq = { questionKey: currentQuestionKey, displayIndex, until: Date.now() + 2600 };
+        if (activeState) activeState.selectedChoice = displayIndex;
+        $('mcq-sync-label').textContent = `Synced ${letter}`;
+        renderMcqPanel();
+        sendPadAction({
+          type: 'select_mcq',
+          displayIndex,
+          questionId: activeState?.questionId || '',
+        }, `Selected option ${letter} on laptop`);
+      }
+
+      $('btn-prev-q').addEventListener('click', () => {
+        flushCurrentInkToStorage();
+        sendPadAction({ type: 'prev', questionId: activeState?.questionId || '' }, 'Moving to previous question on laptop…');
+      });
+      $('btn-next-q').addEventListener('click', () => {
+        flushCurrentInkToStorage();
+        sendPadAction({ type: 'next', questionId: activeState?.questionId || '' }, 'Moving to next question on laptop…');
+      });
+
+      // -----------------------------------------------------------------------
+      // Built-in Smooth Ink Canvas (Pointer Events, Bézier, Pressure, HiDPI)
+      // -----------------------------------------------------------------------
+      const stageEl = $('canvas-stage');
+      const inkCanvas = $('ink-canvas');
+      const liveCanvas = $('ink-live');
+      const inkCtx = inkCanvas.getContext('2d', { willReadFrequently: true });
+      const liveCtx = liveCanvas.getContext('2d');
+
+      const PAPER_MODES = [
+        { id: 'dot', cls: 'paper-dot', label: 'Dot Grid' },
+        { id: 'ruled', cls: 'paper-ruled', label: 'Ruled' },
+        { id: 'blank', cls: 'paper-blank', label: 'Blank' },
+      ];
+
+      function loadPrefs() {
+        try {
+          const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+          return {
+            paper: ['dot', 'ruled', 'blank'].includes(p.paper) ? p.paper : 'dot',
+            palmReject: Boolean(p.palmReject),
+          };
+        } catch {
+          return { paper: 'dot', palmReject: false };
+        }
+      }
+
+      const prefs = loadPrefs();
+      function savePrefs() {
+        try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
+      }
+
+      let activeTool = 'pen'; // 'pen' | 'highlighter' | 'eraser'
+      let penColor = '#0f172a';
+      let highlighterColor = '#facc15';
+      let baseSize = 3.6;
+      let canvasDpr = 1;
+      let canvasCssW = 600;
+      let canvasCssH = 420;
+
+      // Stroke history for current question
+      let strokes = [];
+      let undoStack = [];
+      let redoStack = [];
+      let activeStroke = null;
+      let activePointerId = null;
+      let activePointerType = '';
+      let activeStrokeStartedAt = 0;
+      let smoothedPressure = 0.5;
+      let lastPtTime = 0;
+      let saveInkTimer = null;
+
+      function round1(n) { return Math.round(n * 10) / 10; }
+      function round2(n) { return Math.round(n * 100) / 100; }
+
+      function applyPaperStyle() {
+        const cur = PAPER_MODES.find((p) => p.id === prefs.paper) || PAPER_MODES[0];
+        stageEl.classList.remove('paper-dot', 'paper-ruled', 'paper-blank');
+        stageEl.classList.add(cur.cls);
+        $('paper-lbl').textContent = cur.label;
+      }
+
+      function applyPalmRejectUi() {
+        const btn = $('btn-palm');
+        btn.classList.toggle('is-active', prefs.palmReject);
+        btn.setAttribute('aria-pressed', prefs.palmReject ? 'true' : 'false');
+        $('palm-lbl').textContent = prefs.palmReject ? 'Stylus Only: On' : 'Stylus Only';
+      }
+
+      function applyToolUi() {
+        $('tool-pen').classList.toggle('is-active', activeTool === 'pen');
+        $('tool-hl').classList.toggle('is-active', activeTool === 'highlighter');
+        $('tool-eraser').classList.toggle('is-active', activeTool === 'eraser');
+        stageEl.classList.toggle('is-eraser', activeTool === 'eraser');
+        const activeColor = activeTool === 'highlighter' ? highlighterColor : penColor;
+        document.querySelectorAll('#color-group .swatch-btn').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.dataset.color === activeColor);
+        });
+      }
+
+      function updateHistoryButtons() {
+        $('btn-undo').disabled = undoStack.length === 0;
+        $('btn-redo').disabled = redoStack.length === 0;
+        $('btn-clear').disabled = strokes.length === 0;
+        $('canvas-hint').classList.toggle('is-hidden', strokes.length > 0 || Boolean(activeStroke));
+        const qLabel = activeState?.total > 0
+          ? `Q${Math.min(Number(activeState.index || 0) + 1, activeState.total)}`
+          : 'Canvas';
+        $('canvas-badge').textContent = strokes.length > 0
+          ? `${strokes.length} stroke${strokes.length === 1 ? '' : 's'} · Saved (${qLabel})`
+          : `Auto-saved per question (${qLabel})`;
+      }
+
+      applyPaperStyle();
+      applyPalmRejectUi();
+      applyToolUi();
+
+      $('tool-pen').addEventListener('click', () => { activeTool = 'pen'; applyToolUi(); });
+      $('tool-hl').addEventListener('click', () => { activeTool = 'highlighter'; applyToolUi(); });
+      $('tool-eraser').addEventListener('click', () => { activeTool = 'eraser'; applyToolUi(); });
+
+      document.querySelectorAll('#color-group .swatch-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const c = btn.dataset.color || '#0f172a';
+          if (activeTool === 'highlighter') {
+            highlighterColor = c === '#0f172a' ? '#facc15' : c;
+          } else {
+            penColor = c;
+            if (activeTool === 'eraser') activeTool = 'pen';
+          }
+          applyToolUi();
+        });
+      });
+
+      document.querySelectorAll('#size-group .size-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          baseSize = Number(btn.dataset.size) || 3.6;
+          document.querySelectorAll('#size-group .size-btn').forEach((b) => {
+            b.classList.toggle('is-active', b === btn);
+          });
+        });
+      });
+
+      $('btn-paper').addEventListener('click', () => {
+        const idx = PAPER_MODES.findIndex((p) => p.id === prefs.paper);
+        prefs.paper = PAPER_MODES[(idx + 1) % PAPER_MODES.length].id;
+        savePrefs();
+        applyPaperStyle();
+      });
+
+      $('btn-palm').addEventListener('click', () => {
+        prefs.palmReject = !prefs.palmReject;
+        savePrefs();
+        applyPalmRejectUi();
+        setStatus(prefs.palmReject
+          ? 'Stylus-Only Palm Rejection enabled — fingers and palms are ignored.'
+          : 'Stylus-Only mode off — pen, finger, and mouse all draw.');
+      });
+
+      function resizeInkCanvases() {
+        const rect = stageEl.getBoundingClientRect();
+        if (rect.width < 20 || rect.height < 20) return;
+        const nextDpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const nextW = Math.round(rect.width * nextDpr);
+        const nextH = Math.round(rect.height * nextDpr);
+        if (inkCanvas.width === nextW && inkCanvas.height === nextH && canvasDpr === nextDpr) return;
+        canvasDpr = nextDpr;
+        canvasCssW = rect.width;
+        canvasCssH = rect.height;
+        inkCanvas.width = nextW;
+        inkCanvas.height = nextH;
+        liveCanvas.width = nextW;
+        liveCanvas.height = nextH;
+        redrawAllStrokes();
+      }
+
+      function configureStrokeCtx(ctx, stroke) {
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (stroke.tool === 'eraser') {
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = '#000000';
+          ctx.fillStyle = '#000000';
+        } else if (stroke.tool === 'highlighter') {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = 0.3;
+          ctx.strokeStyle = stroke.color || '#facc15';
+          ctx.fillStyle = stroke.color || '#facc15';
+        } else {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = stroke.color || '#0f172a';
+          ctx.fillStyle = stroke.color || '#0f172a';
+        }
+      }
+
+      function drawStrokeFull(ctx, stroke) {
+        const pts = stroke?.pts;
+        if (!Array.isArray(pts) || pts.length === 0) return;
+        ctx.save();
+        ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+        configureStrokeCtx(ctx, stroke);
+
+        if (pts.length === 1) {
+          const [x, y, w] = pts[0];
+          ctx.beginPath();
+          ctx.arc(x, y, Math.max(0.8, (w || stroke.size || 3) / 2), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          return;
+        }
+
+        // Highlighter uses a single smooth continuous path so overlapping segments never blotch
+        if (stroke.tool === 'highlighter') {
+          ctx.lineWidth = stroke.size || 18;
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length - 1; i++) {
+            const mx = (pts[i][0] + pts[i + 1][0]) * 0.5;
+            const my = (pts[i][1] + pts[i + 1][1]) * 0.5;
+            ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+          }
+          const last = pts[pts.length - 1];
+          ctx.lineTo(last[0], last[1]);
+          ctx.stroke();
+          ctx.restore();
+          return;
+        }
+
+        // Pen & Eraser: smooth pressure-varied quadratic Bézier segments
+        let prevMidX = pts[0][0];
+        let prevMidY = pts[0][1];
+        for (let i = 1; i < pts.length; i++) {
+          const curr = pts[i];
+          const next = pts[i + 1];
+          const midX = next ? (curr[0] + next[0]) * 0.5 : curr[0];
+          const midY = next ? (curr[1] + next[1]) * 0.5 : curr[1];
+          ctx.lineWidth = Math.max(0.8, curr[2] || stroke.size || 3);
+          ctx.beginPath();
+          ctx.moveTo(prevMidX, prevMidY);
+          ctx.quadraticCurveTo(curr[0], curr[1], midX, midY);
+          ctx.stroke();
+          prevMidX = midX;
+          prevMidY = midY;
+        }
+        ctx.restore();
+      }
+
+      function drawIncrementalSegment(ctx, stroke, idx) {
+        const pts = stroke.pts;
+        if (idx < 1) return;
+        ctx.save();
+        ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+        configureStrokeCtx(ctx, stroke);
+        const pPrev = pts[idx - 1];
+        const pCurr = pts[idx];
+        const pPrev2 = idx >= 2 ? pts[idx - 2] : null;
+        const startX = pPrev2 ? (pPrev2[0] + pPrev[0]) * 0.5 : pPrev[0];
+        const startY = pPrev2 ? (pPrev2[1] + pPrev[1]) * 0.5 : pPrev[1];
+        const endX = (pPrev[0] + pCurr[0]) * 0.5;
+        const endY = (pPrev[1] + pCurr[1]) * 0.5;
+        ctx.lineWidth = Math.max(0.8, (pPrev[2] + pCurr[2]) * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.quadraticCurveTo(pPrev[0], pPrev[1], endX, endY);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function redrawAllStrokes() {
+        inkCtx.save();
+        inkCtx.setTransform(1, 0, 0, 1, 0, 0);
+        inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
+        inkCtx.restore();
+        for (const s of strokes) {
+          drawStrokeFull(inkCtx, s);
+        }
+        updateHistoryButtons();
+      }
+
+      function clearLiveLayer() {
+        liveCtx.save();
+        liveCtx.setTransform(1, 0, 0, 1, 0, 0);
+        liveCtx.clearRect(0, 0, liveCanvas.width, liveCanvas.height);
+        liveCtx.restore();
+      }
+
+      function computeWidth(ev, tool, prevPt, nowMs) {
+        if (tool === 'highlighter') return round2(baseSize * 5.2);
+        if (tool === 'eraser') return round2(Math.max(14, baseSize * 5.5));
+
+        const hasTruePressure = ev.pointerType === 'pen' && typeof ev.pressure === 'number' && ev.pressure > 0;
+        if (hasTruePressure) {
+          smoothedPressure = smoothedPressure * 0.55 + Math.min(1, Math.max(0.05, ev.pressure)) * 0.45;
+          return round2(baseSize * (0.42 + smoothedPressure * 1.18));
+        }
+        // Subtle velocity-sensitive width for touch/mouse so strokes feel organic
+        if (prevPt) {
+          const dt = Math.max(4, nowMs - lastPtTime);
+          const dist = Math.hypot(ev.clientX - prevPt._cx, ev.clientY - prevPt._cy);
+          const velocity = dist / dt; // px/ms
+          const factor = Math.max(0.72, Math.min(1.16, 1.08 - velocity * 0.18));
+          smoothedPressure = smoothedPressure * 0.65 + factor * 0.35;
+          return round2(baseSize * smoothedPressure);
+        }
+        smoothedPressure = 0.96;
+        return round2(baseSize * 0.96);
+      }
+
+      function shouldRejectPointer(ev) {
+        if (ev.button && ev.button !== 0) return true;
+        if (prefs.palmReject && ev.pointerType !== 'pen') return true;
+        if (!ev.isPrimary && ev.pointerType === 'touch') return true;
+        // Reject broad palm touches even when Stylus-Only mode is off
+        if (ev.pointerType === 'touch' && ((ev.width || 0) > 42 || (ev.height || 0) > 42)) return true;
+        return false;
+      }
+
+      function getCanvasPoint(ev) {
+        const rect = inkCanvas.getBoundingClientRect();
+        return {
+          x: round1(ev.clientX - rect.left),
+          y: round1(ev.clientY - rect.top),
+        };
+      }
+
+      let lastPointerClient = null;
+
+      inkCanvas.addEventListener('pointerdown', (ev) => {
+        // If stylus lands just after an accidental palm touch started, discard the palm touch!
+        if (ev.pointerType === 'pen' && activeStroke && activePointerType === 'touch' && (Date.now() - activeStrokeStartedAt) < 180) {
+          activeStroke = null;
+          activePointerId = null;
+          clearLiveLayer();
+          redrawAllStrokes();
+        }
+        if (shouldRejectPointer(ev)) return;
+        if (activePointerId !== null && activePointerId !== ev.pointerId) return;
+
+        ev.preventDefault();
+        try { inkCanvas.setPointerCapture(ev.pointerId); } catch {}
+        resizeInkCanvases();
+
+        activePointerId = ev.pointerId;
+        activePointerType = ev.pointerType || '';
+        activeStrokeStartedAt = Date.now();
+        lastPtTime = performance.now();
+        lastPointerClient = { _cx: ev.clientX, _cy: ev.clientY };
+
+        const pt = getCanvasPoint(ev);
+        const w = computeWidth(ev, activeTool, null, lastPtTime);
+        const color = activeTool === 'highlighter' ? highlighterColor : penColor;
+        activeStroke = {
+          tool: activeTool,
+          color,
+          size: activeTool === 'highlighter' ? round2(baseSize * 5.2) : baseSize,
+          pts: [[pt.x, pt.y, w]],
+        };
+        $('canvas-hint').classList.add('is-hidden');
+
+        if (activeTool === 'highlighter') {
+          clearLiveLayer();
+          drawStrokeFull(liveCtx, activeStroke);
+        } else {
+          drawStrokeFull(inkCtx, activeStroke);
+        }
+      });
+
+      inkCanvas.addEventListener('pointermove', (ev) => {
+        if (!activeStroke || ev.pointerId !== activePointerId) return;
+        ev.preventDefault();
+        const events = typeof ev.getCoalescedEvents === 'function' ? ev.getCoalescedEvents() : [ev];
+        const batch = events && events.length ? events : [ev];
+        const rect = inkCanvas.getBoundingClientRect();
+
+        for (const ce of batch) {
+          const x = round1(ce.clientX - rect.left);
+          const y = round1(ce.clientY - rect.top);
+          const prev = activeStroke.pts[activeStroke.pts.length - 1];
+          if (prev && Math.hypot(x - prev[0], y - prev[1]) < 1.2) continue;
+
+          const nowMs = performance.now();
+          const w = computeWidth(ce, activeStroke.tool, lastPointerClient, nowMs);
+          lastPtTime = nowMs;
+          lastPointerClient = { _cx: ce.clientX, _cy: ce.clientY };
+
+          activeStroke.pts.push([x, y, w]);
+          if (activeStroke.tool !== 'highlighter') {
+            drawIncrementalSegment(inkCtx, activeStroke, activeStroke.pts.length - 1);
+          }
+        }
+        if (activeStroke.tool === 'highlighter') {
+          clearLiveLayer();
+          drawStrokeFull(liveCtx, activeStroke);
+        }
+      });
+
+      function finishActiveStroke(ev) {
+        if (!activeStroke || (ev && ev.pointerId !== activePointerId)) return;
+        const finished = activeStroke;
+        activeStroke = null;
+        activePointerId = null;
+        activePointerType = '';
+        lastPointerClient = null;
+
+        if (finished.tool === 'highlighter') {
+          clearLiveLayer();
+          drawStrokeFull(inkCtx, finished);
+        } else if (finished.pts.length >= 2) {
+          // Draw final tail to exact end point
+          const lastIdx = finished.pts.length - 1;
+          const pPrev = finished.pts[lastIdx - 1];
+          const pLast = finished.pts[lastIdx];
+          inkCtx.save();
+          inkCtx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+          configureStrokeCtx(inkCtx, finished);
+          inkCtx.lineWidth = Math.max(0.8, pLast[2]);
+          inkCtx.beginPath();
+          inkCtx.moveTo((pPrev[0] + pLast[0]) * 0.5, (pPrev[1] + pLast[1]) * 0.5);
+          inkCtx.lineTo(pLast[0], pLast[1]);
+          inkCtx.stroke();
+          inkCtx.restore();
+        }
+
+        strokes.push(finished);
+        undoStack.push({ op: 'stroke', stroke: finished });
+        redoStack = [];
+        updateHistoryButtons();
+        scheduleInkSave();
+      }
+
+      inkCanvas.addEventListener('pointerup', finishActiveStroke);
+      inkCanvas.addEventListener('pointercancel', finishActiveStroke);
+
+      // Undo / Redo / Clear
+      function doUndo() {
+        const cmd = undoStack.pop();
+        if (!cmd) return;
+        if (cmd.op === 'stroke') {
+          strokes.pop();
+        } else if (cmd.op === 'clear') {
+          strokes = cmd.prevStrokes.slice();
+        }
+        redoStack.push(cmd);
+        redrawAllStrokes();
+        scheduleInkSave();
+      }
+
+      function doRedo() {
+        const cmd = redoStack.pop();
+        if (!cmd) return;
+        if (cmd.op === 'stroke') {
+          strokes.push(cmd.stroke);
+        } else if (cmd.op === 'clear') {
+          strokes = [];
+        }
+        undoStack.push(cmd);
+        redrawAllStrokes();
+        scheduleInkSave();
+      }
+
+      function doClear() {
+        if (!strokes.length) return;
+        undoStack.push({ op: 'clear', prevStrokes: strokes.slice() });
+        redoStack = [];
+        strokes = [];
+        redrawAllStrokes();
+        scheduleInkSave();
+        setStatus('Canvas cleared — tap Undo to restore.');
+      }
+
+      $('btn-undo').addEventListener('click', doUndo);
+      $('btn-redo').addEventListener('click', doRedo);
+      $('btn-clear').addEventListener('click', doClear);
+
+      window.addEventListener('keydown', (ev) => {
+        if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z') {
+          ev.preventDefault();
+          if (ev.shiftKey) doRedo();
+          else doUndo();
+        }
+      });
+
+      // -----------------------------------------------------------------------
+      // Per-Question Auto-Save in sessionStorage
+      // -----------------------------------------------------------------------
+      function readInkIndex() {
+        try {
+          const arr = JSON.parse(sessionStorage.getItem(INK_INDEX_KEY) || '[]');
+          return Array.isArray(arr) ? arr : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function saveInkForKey(key, strokeList) {
+        const storageKey = INK_STORE_PREFIX + key;
+        try {
+          let idx = readInkIndex().filter((k) => k !== key);
+          if (!strokeList.length) {
+            sessionStorage.removeItem(storageKey);
+            sessionStorage.setItem(INK_INDEX_KEY, JSON.stringify(idx));
+            return;
+          }
+          idx.push(key);
+          while (idx.length > MAX_STORED_QUESTIONS) {
+            const oldest = idx.shift();
+            if (oldest) sessionStorage.removeItem(INK_STORE_PREFIX + oldest);
+          }
+          const serialized = JSON.stringify(strokeList);
+          try {
+            sessionStorage.setItem(storageKey, serialized);
+          } catch {
+            // Evict oldest questions on QuotaExceededError and retry once
+            while (idx.length > 1) {
+              const oldest = idx.shift();
+              if (oldest) sessionStorage.removeItem(INK_STORE_PREFIX + oldest);
+              try {
+                sessionStorage.setItem(storageKey, serialized);
+                break;
+              } catch {}
+            }
+          }
+          sessionStorage.setItem(INK_INDEX_KEY, JSON.stringify(idx));
+        } catch {}
+      }
+
+      function loadInkForKey(key) {
+        try {
+          const raw = JSON.parse(sessionStorage.getItem(INK_STORE_PREFIX + key) || '[]');
+          if (!Array.isArray(raw)) return [];
+          return raw.filter((s) => s && Array.isArray(s.pts) && s.pts.length > 0);
+        } catch {
+          return [];
+        }
+      }
+
+      function scheduleInkSave() {
+        if (saveInkTimer) clearTimeout(saveInkTimer);
+        saveInkTimer = setTimeout(() => {
+          saveInkTimer = null;
+          saveInkForKey(currentQuestionKey, strokes);
+        }, 240);
+      }
+
+      function flushCurrentInkToStorage() {
+        if (saveInkTimer) {
+          clearTimeout(saveInkTimer);
+          saveInkTimer = null;
+        }
+        saveInkForKey(currentQuestionKey, strokes);
+      }
+
+      function switchCanvasQuestion(nextKey) {
+        if (nextKey === currentQuestionKey) return;
+        flushCurrentInkToStorage();
+        currentQuestionKey = nextKey;
+        strokes = loadInkForKey(nextKey);
+        undoStack = strokes.map((s) => ({ op: 'stroke', stroke: s }));
+        redoStack = [];
+        activeStroke = null;
+        activePointerId = null;
+        clearLiveLayer();
+        redrawAllStrokes();
+      }
+
+      // -----------------------------------------------------------------------
+      // Tight Auto-Cropped Ink Export (White Background JPEG <= 340 KB)
+      // -----------------------------------------------------------------------
+      function exportInkToJpeg() {
+        const w = inkCanvas.width;
+        const h = inkCanvas.height;
+        if (w < 4 || h < 4 || !strokes.length) return null;
+
+        const imgData = inkCtx.getImageData(0, 0, w, h).data;
+        let minX = w;
+        let minY = h;
+        let maxX = -1;
+        let maxY = -1;
+
+        for (let y = 0; y < h; y++) {
+          const rowOff = y * w * 4;
+          for (let x = 0; x < w; x++) {
+            if (imgData[rowOff + x * 4 + 3] > 12) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX < minX || maxY < minY) return null;
+
+        const inkW = maxX - minX + 1;
+        const inkH = maxY - minY + 1;
+        const pad = Math.max(Math.round(24 * canvasDpr), Math.round(Math.max(inkW, inkH) * 0.06));
+        const sx = Math.max(0, minX - pad);
+        const sy = Math.max(0, minY - pad);
+        const sr = Math.min(w, maxX + pad + 1);
+        const sb = Math.min(h, maxY + pad + 1);
+        const sw = sr - sx;
+        const sh = sb - sy;
+
+        const minOutW = Math.max(sw, Math.round(260 * canvasDpr));
+        const minOutH = Math.max(sh, Math.round(140 * canvasDpr));
+        const maxEdge = 1400;
+        const scale = Math.min(1, maxEdge / Math.max(minOutW, minOutH));
+        const outW = Math.max(1, Math.round(minOutW * scale));
+        const outH = Math.max(1, Math.round(minOutH * scale));
+        const drawW = Math.max(1, Math.round(sw * scale));
+        const drawH = Math.max(1, Math.round(sh * scale));
+        const dx = Math.floor((outW - drawW) / 2);
+        const dy = Math.floor((outH - drawH) / 2);
+
+        let finalCanvas = document.createElement('canvas');
+        finalCanvas.width = outW;
+        finalCanvas.height = outH;
+        const fctx = finalCanvas.getContext('2d');
+        fctx.fillStyle = '#ffffff';
+        fctx.fillRect(0, 0, outW, outH);
+        fctx.drawImage(inkCanvas, sx, sy, sw, sh, dx, dy, drawW, drawH);
+
+        let q = 0.86;
+        let dataUrl = finalCanvas.toDataURL('image/jpeg', q);
+        while (dataUrl.length > MAX_INK_EXPORT_CHARS && q > 0.48) {
+          q -= 0.09;
+          dataUrl = finalCanvas.toDataURL('image/jpeg', q);
+        }
+        let pass = 0;
+        while (dataUrl.length > MAX_INK_EXPORT_CHARS && pass < 3) {
+          pass++;
+          const smaller = document.createElement('canvas');
+          smaller.width = Math.max(240, Math.round(finalCanvas.width * 0.76));
+          smaller.height = Math.max(160, Math.round(finalCanvas.height * 0.76));
+          const sctx = smaller.getContext('2d');
+          sctx.fillStyle = '#ffffff';
+          sctx.fillRect(0, 0, smaller.width, smaller.height);
+          sctx.drawImage(finalCanvas, 0, 0, smaller.width, smaller.height);
+          finalCanvas = smaller;
+          dataUrl = finalCanvas.toDataURL('image/jpeg', Math.max(0.46, q - pass * 0.07));
+        }
+
+        return {
+          dataUrl,
+          width: finalCanvas.width,
+          height: finalCanvas.height,
+          bytes: Math.round((dataUrl.length * 3) / 4),
+          cropped: true,
+        };
+      }
+
+      $('btn-submit-ink').addEventListener('click', async () => {
+        if (busy) return;
+        const exported = exportInkToJpeg();
+        if (!exported) {
+          setStatus('Write your steps on the ink canvas first.', 'err');
+          return;
+        }
+        busy = true;
+        const btn = $('btn-submit-ink');
+        const lbl = btn.querySelector('.btn-lbl');
+        const prevTxt = lbl.textContent;
+        btn.disabled = true;
+        lbl.textContent = 'Sending ink to laptop…';
+        setStatus('Cropping & sending your ink to laptop…');
+        try {
+          flushCurrentInkToStorage();
+          const res = await postApi('/pad/push', {
+            code: creds.code,
+            pushKey: creds.pushKey,
+            image: exported.dataUrl,
+            name: 'live-pad-ink.jpg',
+          });
+          const kb = Math.max(1, Math.round(exported.bytes / 1024));
+          $('preview-img').src = exported.dataUrl;
+          $('preview-meta').textContent = `Ink #${res.snapSeq} · ${exported.width}×${exported.height} · ${kb} KB (auto-cropped)`;
+          $('preview-box').hidden = false;
+          setStatus(`Submitted ink to laptop (${kb} KB) — attached to active exercise!`, 'ok', true);
+        } catch (err) {
+          setStatus(err?.message || 'Could not submit ink.', 'err');
+        } finally {
+          busy = false;
+          btn.disabled = false;
+          lbl.textContent = prevTxt;
+        }
+      });
+
+      // -----------------------------------------------------------------------
+      // Snap / Upload Flow (Goodnotes / StarNote / Photos / Camera / Paste)
+      // -----------------------------------------------------------------------
       async function sendBlob(blob, label = 'goodnotes.jpg') {
         if (busy || !blob) return;
         busy = true;
@@ -526,8 +2007,61 @@
         if (f) sendBlob(f, f.name || 'goodnotes-drop.jpg');
       });
 
+      // -----------------------------------------------------------------------
+      // Live Polling (/pad/info every 2.5s + immediate on focus/visibility)
+      // -----------------------------------------------------------------------
+      let infoInFlight = false;
+      async function refreshInfo() {
+        if (infoInFlight) return;
+        infoInFlight = true;
+        try {
+          const info = await postApi('/pad/info', { code: creds.code, pushKey: creds.pushKey });
+          $('conn-pill').classList.remove('is-err');
+          $('conn-txt').textContent = `Paired · ${info.code}`;
+
+          lastActiveTitle = String(info.activeTitle || '');
+          lastActiveCourse = String(info.activeCourse || '');
+          activeState = (info.activeState && typeof info.activeState === 'object') ? info.activeState : null;
+
+          const nextKey = resolveQuestionKey(activeState, lastActiveTitle);
+          if (nextKey !== currentQuestionKey) {
+            pendingMcq = null;
+            snippetExpanded = false;
+            $('mcq-sync-label').textContent = '';
+            switchCanvasQuestion(nextKey);
+          }
+          renderActiveBanner();
+          updateHistoryButtons();
+        } catch (err) {
+          $('conn-pill').classList.add('is-err');
+          $('conn-txt').textContent = 'Expired';
+          setStatus(err?.message || 'Pairing expired — scan a fresh QR code on your laptop.', 'err');
+        } finally {
+          infoInFlight = false;
+        }
+      }
+
+      if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(() => {
+          if (mode === 'ink') resizeInkCanvases();
+        }).observe(stageEl);
+      }
+      window.addEventListener('resize', () => {
+        if (mode === 'ink') resizeInkCanvases();
+      });
+      window.addEventListener('focus', () => refreshInfo());
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshInfo();
+        else flushCurrentInkToStorage();
+      });
+      window.addEventListener('pagehide', () => flushCurrentInkToStorage());
+
+      // Initialize default canvas strokes and begin live sync
+      strokes = loadInkForKey(currentQuestionKey);
+      undoStack = strokes.map((s) => ({ op: 'stroke', stroke: s }));
+      resizeInkCanvases();
       refreshInfo();
-      setInterval(() => { if (!document.hidden) refreshInfo(); }, 4500);
+      setInterval(() => { if (!document.hidden) refreshInfo(); }, 2500);
     })();
   </script>
 </body>

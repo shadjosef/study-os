@@ -933,7 +933,8 @@ window.StudyApp = (() => {
     const portalSnap = data.portalSnapshot;
     const portalChanged = portalSnap && (
       Array.isArray(portalSnap.courses) || Array.isArray(portalSnap.events) ||
-      Array.isArray(portalSnap.deadlines) || Array.isArray(portalSnap.pastExamLinks)
+      Array.isArray(portalSnap.deadlines) || Array.isArray(portalSnap.pastExamLinks) ||
+      Array.isArray(portalSnap.examLogistics)
     ) && backupTime(portalSnap.syncedAt) > backupTime(ws.portalSnapshot?.syncedAt);
     if (portalChanged) ws.portalSnapshot = portalSnap;
     const addedSets = Array.isArray(data.customSets)
@@ -3553,6 +3554,7 @@ window.StudyApp = (() => {
       const next = formatExamCountdown(targetMs, mode, nowMs);
       if (el.textContent !== next) el.textContent = next;
     });
+    refreshExamLogisticsFreshnessPills(nowMs);
   }
   function ensureExamCountdownTicker() {
     if (examTickerStarted) return;
@@ -5129,6 +5131,1215 @@ window.StudyApp = (() => {
     return el;
   }
 
+  // ---------------------------------------------------------------------------
+  // EXAM-DAY LOGISTICS STRIP (Private Room / Seat / Candidate # / Live Freshness)
+  // Auto-surfaces ONLY within 14 days of an upcoming exam or when logistics exist.
+  // ---------------------------------------------------------------------------
+  const EXAM_LOGISTICS_KEY = 'study-os-exam-logistics-v1';
+  const EXAM_LOGISTICS_WINDOW_DAYS = 14;
+  const EXAM_LOGISTICS_PORTAL_HOST_RE = /^(?:(?:[a-z0-9-]+\.)?(?:bi|uio|ntnu|uib|uia|nhh|oslomet|uit|uis|nmbu|usn|hvl|kristiania|nord|inn|hiof|mf|vid|aho|nih|khio|fsweb|inspera)\.no|(?:[a-z0-9-]+\.)?wiseflow\.net|(?:[a-z0-9-]+\.)?instructure\.com)$/i;
+  const EXAM_LOGISTICS_PLATFORMS = Object.assign(Object.create(null), {
+    wiseflow: 'WISEflow',
+    inspera: 'Inspera',
+    studentweb: 'Studentweb',
+    'bi portal': 'BI Portal',
+    biportal: 'BI Portal',
+    manual: 'Manual',
+  });
+  const INSPERA_URL_BY_SCHOOL = Object.assign(Object.create(null), {
+    UiO: 'https://uio.inspera.no/',
+    NTNU: 'https://ntnu.inspera.no/',
+    UiB: 'https://uib.inspera.no/',
+    NHH: 'https://nhh.inspera.no/',
+    OsloMet: 'https://inspera.oslomet.no/',
+    UiT: 'https://uit.inspera.no/',
+    UiS: 'https://uis.inspera.no/',
+    NMBU: 'https://nmbu.inspera.no/',
+    USN: 'https://usn.inspera.no/',
+    HVL: 'https://hvl.inspera.no/',
+  });
+
+  function ensureExamLogisticsStyles() {
+    if (document.getElementById('exam-logistics-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'exam-logistics-styles';
+    style.textContent = `
+      .exam-logistics-strip {
+        margin: 0 0 18px;
+        padding: 14px 16px;
+        border-radius: var(--radius, 18px);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        box-shadow: var(--shadow);
+      }
+      .el-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .el-head-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        min-width: 0;
+      }
+      .el-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11.5px;
+        font-weight: 750;
+        letter-spacing: 0.055em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+      .el-privacy-note {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .el-add-btn {
+        padding: 5px 11px;
+        font-size: 12px;
+        font-weight: 650;
+      }
+      .el-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 10px;
+      }
+      .el-card {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px 14px;
+        border-radius: 13px;
+        background: var(--panel-alt);
+        border: 1px solid var(--line);
+        border-left: 3px solid var(--el-accent, var(--accent));
+        min-width: 0;
+      }
+      .el-card-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .el-course-id {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+        min-width: 0;
+      }
+      .el-code-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 750;
+        letter-spacing: 0.02em;
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .el-date-meta {
+        font-size: 12.5px;
+        font-weight: 650;
+        color: var(--ink);
+      }
+      .el-countdown {
+        font-size: 11.5px;
+        font-weight: 650;
+        color: var(--warn);
+        font-variant-numeric: tabular-nums;
+      }
+      .el-fresh-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 650;
+        white-space: nowrap;
+        max-width: 100%;
+      }
+      .el-fresh-pill.is-fresh {
+        background: var(--good-soft);
+        color: var(--good);
+      }
+      .el-fresh-pill.is-aging {
+        background: var(--warn-soft);
+        color: var(--warn);
+      }
+      .el-fresh-pill.is-stale {
+        background: var(--bad-soft, var(--warn-soft));
+        color: var(--bad, var(--warn));
+      }
+      .el-fresh-pill.is-missing {
+        background: var(--panel);
+        color: var(--muted);
+        border: 1px solid var(--line);
+      }
+      .el-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        background: currentColor;
+      }
+      .el-title {
+        margin: -2px 0 0;
+        font-size: 12.5px;
+        color: var(--muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .el-facts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: stretch;
+        font-size: 12.5px;
+      }
+      .el-fact {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 5px;
+        padding: 4px 9px;
+        border-radius: 9px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        max-width: 100%;
+        line-height: 1.35;
+      }
+      .el-fact-label {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        flex-shrink: 0;
+      }
+      .el-fact-val {
+        font-weight: 650;
+        color: var(--ink);
+        overflow-wrap: anywhere;
+      }
+      .el-fact.is-seat .el-fact-val {
+        color: var(--accent);
+      }
+      .el-empty-prompt {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 12.5px;
+        color: var(--muted);
+        padding: 7px 10px;
+        border-radius: 10px;
+        background: var(--panel);
+        border: 1px dashed var(--line);
+      }
+      .el-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: auto;
+        padding-top: 2px;
+      }
+      .el-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 650;
+        border-radius: 9px;
+        cursor: pointer;
+        text-decoration: none;
+        line-height: 1.25;
+        transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+      }
+      .el-btn-verify {
+        background: var(--panel);
+        color: var(--ink);
+        border: 1px solid var(--line);
+      }
+      .el-btn-verify:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+        text-decoration: none;
+      }
+      .el-btn-edit {
+        background: var(--accent-soft);
+        color: var(--accent);
+        border: 1px solid transparent;
+      }
+      .el-btn-edit:hover {
+        background: var(--accent);
+        color: #ffffff;
+      }
+      html[data-theme="dark"] .el-btn-edit:hover {
+        color: #091512;
+      }
+      .exam-logistics-dialog {
+        width: min(560px, calc(100vw - 24px));
+        max-width: 100%;
+        padding: 18px 20px;
+      }
+      .el-modal-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .el-modal-head h2 {
+        margin: 2px 0 3px;
+        font-size: 19px;
+      }
+      .el-paste-wrap {
+        background: var(--panel-alt);
+        border: 1px dashed var(--accent);
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin-bottom: 12px;
+      }
+      .el-paste-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--accent);
+      }
+      .el-paste-head span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .el-paste-wrap textarea {
+        width: 100%;
+        resize: vertical;
+        min-height: 62px;
+        font-size: 12.5px;
+        line-height: 1.45;
+      }
+      .el-paste-status {
+        margin-top: 5px;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--good);
+        min-height: 16px;
+      }
+      .el-form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px 10px;
+      }
+      .el-form-grid .el-span-2 {
+        grid-column: 1 / -1;
+      }
+      .el-form-grid .field-label {
+        margin: 0;
+        font-size: 12.5px;
+      }
+      .el-form-err {
+        margin: 8px 0 0;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--bad, var(--warn));
+      }
+      .el-modal-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+      }
+      .el-btn-delete {
+        color: var(--bad, var(--warn));
+      }
+      @media (max-width: 600px) {
+        .exam-logistics-strip { padding: 12px; }
+        .el-grid { grid-template-columns: 1fr; }
+        .el-form-grid { grid-template-columns: 1fr; }
+        .el-form-grid .el-span-2 { grid-column: auto; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function cleanLogisticsText(value, maxLen = 120) {
+    if (typeof value !== 'string') return '';
+    return value.trim().replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').slice(0, maxLen);
+  }
+
+  function normalizeLogisticsCourseCode(rawCode, rawTitle = '') {
+    const codeRe = /(?:^|[^A-Za-z0-9ÆØÅæøå])([A-Za-zÆØÅæøå]{2,6})(?:\s*[-_]\s*|\s?)(\d{3,6})(?!\d)/;
+    for (const cand of [rawCode, rawTitle]) {
+      if (typeof cand !== 'string') continue;
+      const m = cand.match(codeRe);
+      if (m) return `${m[1].toUpperCase()}${m[2]}`;
+    }
+    return cleanLogisticsText(String(rawCode || ''), 32).toUpperCase().replace(/[^A-Z0-9ÆØÅ-]/g, '').slice(0, 24);
+  }
+
+  function examLogisticsKey(itemOrCode) {
+    if (typeof itemOrCode === 'string') {
+      const s = itemOrCode.trim();
+      if (/^(?:code|title):/.test(s)) return s;
+      const norm = normalizeLogisticsCourseCode(s, '');
+      if (norm) return `code:${norm.replace(/-/g, '')}`;
+      const low = cleanLogisticsText(s, 120).toLowerCase().replace(/[^a-z0-9æøå]+/g, ' ').trim();
+      return low ? `title:${low}` : '';
+    }
+    const normCode = normalizeLogisticsCourseCode(itemOrCode?.courseCode || itemOrCode?.code || '', itemOrCode?.title || '');
+    if (normCode) return `code:${normCode.replace(/-/g, '')}`;
+    const normTitle = cleanLogisticsText(itemOrCode?.title || '', 120).toLowerCase().replace(/[^a-z0-9æøå]+/g, ' ').trim();
+    return normTitle ? `title:${normTitle}` : '';
+  }
+
+  function sanitizeExamPortalUrl(rawUrl) {
+    if (typeof rawUrl !== 'string') return '';
+    const trimmed = rawUrl.trim();
+    if (!trimmed || trimmed.length > 420 || /[\u0000-\u001f\u007f\s]/.test(trimmed)) return '';
+    try {
+      const u = new URL(trimmed);
+      if (u.protocol !== 'https:' || u.username || u.password || u.port) return '';
+      if (EXAM_LOGISTICS_PORTAL_HOST_RE.test(u.hostname.toLowerCase())) {
+        return u.toString().slice(0, 420);
+      }
+    } catch {}
+    return '';
+  }
+
+  function normalizeLogisticsPlatformClient(rawPlatform, cleanedUrl = '') {
+    const raw = cleanLogisticsText(String(rawPlatform || ''), 24).toLowerCase();
+    if (raw && Object.hasOwn(EXAM_LOGISTICS_PLATFORMS, raw)) {
+      return EXAM_LOGISTICS_PLATFORMS[raw];
+    }
+    if (cleanedUrl) {
+      if (/wiseflow\.net/i.test(cleanedUrl)) return 'WISEflow';
+      if (/inspera\.no/i.test(cleanedUrl)) return 'Inspera';
+      if (/(?:fsweb\.no|studentweb\.)/i.test(cleanedUrl)) return 'Studentweb';
+      if (/portal\.bi\.no/i.test(cleanedUrl)) return 'BI Portal';
+    }
+    return 'Manual';
+  }
+
+  function sanitizeExamLogisticsEntry(raw, fallbackSyncedAt = '') {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const rawTitle = cleanLogisticsText(String(raw.title || raw.courseName || ''), 120);
+    const rawCode = cleanLogisticsText(String(raw.courseCode || raw.code || ''), 32);
+    const courseCode = normalizeLogisticsCourseCode(rawCode, rawTitle);
+    const title = rawTitle;
+    if (!courseCode && !title) return null;
+
+    const location = cleanLogisticsText(String(raw.location || ''), 120);
+    const seat = cleanLogisticsText(String(raw.seat || ''), 40);
+    const candidateNo = cleanLogisticsText(String(raw.candidateNo || ''), 28);
+    const timeText = cleanLogisticsText(String(raw.timeText || ''), 40);
+    const dateText = cleanLogisticsText(String(raw.dateText || raw.date || ''), 60);
+    if (!location && !seat && !candidateNo && !timeText && !dateText) return null;
+
+    const url = sanitizeExamPortalUrl(raw.url || '');
+    const platform = normalizeLogisticsPlatformClient(raw.platform, url);
+    const flowType = cleanLogisticsText(String(raw.flowType || ''), 24);
+    const aids = cleanLogisticsText(String(raw.aids || ''), 120);
+    const rawMs = typeof raw.syncedAt === 'string' ? Date.parse(raw.syncedAt) : NaN;
+    const fbMs = typeof fallbackSyncedAt === 'string' ? Date.parse(fallbackSyncedAt) : NaN;
+    const syncedAt = Number.isFinite(rawMs)
+      ? new Date(rawMs).toISOString()
+      : Number.isFinite(fbMs)
+      ? new Date(fbMs).toISOString()
+      : new Date().toISOString();
+
+    return {
+      courseCode,
+      title,
+      platform,
+      flowType,
+      dateText,
+      timeText,
+      location,
+      seat,
+      candidateNo,
+      aids,
+      url,
+      syncedAt,
+    };
+  }
+
+  function mergeLogisticsEntryClient(existing, incoming) {
+    if (!existing) return incoming;
+    if (!incoming) return existing;
+    const exMs = Date.parse(existing.syncedAt) || 0;
+    const inMs = Date.parse(incoming.syncedAt) || 0;
+    const newer = inMs >= exMs ? incoming : existing;
+    const older = inMs >= exMs ? existing : incoming;
+    return {
+      courseCode: newer.courseCode || older.courseCode,
+      title: (newer.title && newer.title !== newer.courseCode) ? newer.title : (older.title || newer.title),
+      platform: (newer.platform === 'Manual' && older.platform && older.platform !== 'Manual' && inMs === exMs)
+        ? older.platform
+        : (newer.platform || older.platform || 'Manual'),
+      flowType: newer.flowType || older.flowType,
+      dateText: newer.dateText || older.dateText,
+      timeText: newer.timeText || older.timeText,
+      location: newer.location || older.location,
+      seat: newer.seat || older.seat,
+      candidateNo: newer.candidateNo || older.candidateNo,
+      aids: newer.aids || older.aids,
+      url: newer.url || older.url,
+      syncedAt: newer.syncedAt,
+    };
+  }
+
+  function readManualExamLogisticsRaw() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(EXAM_LOGISTICS_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeManualExamLogisticsRaw(list) {
+    try {
+      localStorage.setItem(EXAM_LOGISTICS_KEY, JSON.stringify((Array.isArray(list) ? list : []).slice(0, 15)));
+    } catch {}
+  }
+
+  function loadExamLogistics() {
+    const ws = loadWebState();
+    const portalSnap = ws.portalSnapshot || null;
+    const portalFallbackIso = portalSnap?.logisticsSyncedAt || portalSnap?.syncedAt || '';
+    const map = new Map();
+
+    for (const item of (Array.isArray(portalSnap?.examLogistics) ? portalSnap.examLogistics : [])) {
+      const cleaned = sanitizeExamLogisticsEntry(item, portalFallbackIso);
+      if (!cleaned) continue;
+      const key = examLogisticsKey(cleaned);
+      if (!key) continue;
+      map.set(key, mergeLogisticsEntryClient(map.get(key), cleaned));
+    }
+
+    for (const item of readManualExamLogisticsRaw()) {
+      const cleaned = sanitizeExamLogisticsEntry(item, '');
+      if (!cleaned) continue;
+      const key = examLogisticsKey(cleaned);
+      if (!key) continue;
+      map.set(key, mergeLogisticsEntryClient(map.get(key), cleaned));
+    }
+
+    return [...map.values()]
+      .sort((a, b) => (Date.parse(b.syncedAt) || 0) - (Date.parse(a.syncedAt) || 0))
+      .slice(0, 15);
+  }
+
+  function saveManualExamLogistics(entry) {
+    const nowIso = new Date().toISOString();
+    const cleaned = sanitizeExamLogisticsEntry({ ...entry, syncedAt: entry?.syncedAt || nowIso }, nowIso);
+    if (!cleaned) return null;
+    const key = examLogisticsKey(cleaned);
+    if (!key) return null;
+
+    // 1. Save into localStorage (exact overwrite for this key so user edits stick)
+    const manualList = readManualExamLogisticsRaw()
+      .map((item) => sanitizeExamLogisticsEntry(item, ''))
+      .filter((item) => item && examLogisticsKey(item) !== key);
+    manualList.unshift(cleaned);
+    writeManualExamLogisticsRaw(manualList.slice(0, 15));
+
+    // 2. Sync cleanly inside ws.portalSnapshot.examLogistics so it backs up to cloud
+    const ws = loadWebState();
+    const cfg = getUserSchoolConfig();
+    const prevSnap = isRecord(ws.portalSnapshot) ? ws.portalSnapshot : null;
+    const existingList = (Array.isArray(prevSnap?.examLogistics) ? prevSnap.examLogistics : [])
+      .map((item) => sanitizeExamLogisticsEntry(item, prevSnap?.syncedAt || nowIso))
+      .filter((item) => item && examLogisticsKey(item) !== key);
+    existingList.unshift(cleaned);
+    const nextLogistics = existingList
+      .sort((a, b) => (Date.parse(b.syncedAt) || 0) - (Date.parse(a.syncedAt) || 0))
+      .slice(0, 15);
+    const maxLogMs = nextLogistics.reduce((mx, x) => Math.max(mx, Date.parse(x.syncedAt) || 0), 0);
+    const defaultPortalOrigin = prevSnap?.portalOrigin
+      || (cfg?.name && Object.hasOwn(INSPERA_URL_BY_SCHOOL, cfg.name) ? INSPERA_URL_BY_SCHOOL[cfg.name] : 'https://portal.bi.no/');
+
+    ws.portalSnapshot = {
+      syncedAt: nowIso,
+      school: prevSnap?.school || cfg?.name || 'BI Oslo',
+      portalOrigin: defaultPortalOrigin,
+      courses: Array.isArray(prevSnap?.courses) ? prevSnap.courses : [],
+      deadlines: Array.isArray(prevSnap?.deadlines) ? prevSnap.deadlines : [],
+      events: Array.isArray(prevSnap?.events) ? prevSnap.events : [],
+      pastExamLinks: Array.isArray(prevSnap?.pastExamLinks) ? prevSnap.pastExamLinks : [],
+      examLogistics: nextLogistics,
+      logisticsSyncedAt: maxLogMs > 0 ? new Date(maxLogMs).toISOString() : nowIso,
+    };
+    saveWebState(ws);
+    queueCloudSync();
+    return cleaned;
+  }
+
+  function deleteManualExamLogistics(keyOrCode) {
+    const targetKey = examLogisticsKey(keyOrCode);
+    if (!targetKey) return false;
+
+    const manualNext = readManualExamLogisticsRaw()
+      .map((item) => sanitizeExamLogisticsEntry(item, ''))
+      .filter((item) => item && examLogisticsKey(item) !== targetKey);
+    writeManualExamLogisticsRaw(manualNext);
+
+    const ws = loadWebState();
+    if (isRecord(ws.portalSnapshot)) {
+      const nowIso = new Date().toISOString();
+      const filtered = (Array.isArray(ws.portalSnapshot.examLogistics) ? ws.portalSnapshot.examLogistics : [])
+        .map((item) => sanitizeExamLogisticsEntry(item, ws.portalSnapshot.syncedAt || nowIso))
+        .filter((item) => item && examLogisticsKey(item) !== targetKey);
+      const maxLogMs = filtered.reduce((mx, x) => Math.max(mx, Date.parse(x.syncedAt) || 0), 0);
+      ws.portalSnapshot = {
+        ...ws.portalSnapshot,
+        syncedAt: nowIso,
+        examLogistics: filtered,
+        logisticsSyncedAt: maxLogMs > 0 ? new Date(maxLogMs).toISOString() : '',
+      };
+      saveWebState(ws);
+      queueCloudSync();
+    }
+    return true;
+  }
+
+  function defaultExamPortalForSchool(schoolName = '') {
+    const name = String(schoolName || getUserSchoolConfig()?.name || '').trim();
+    if (name && Object.hasOwn(INSPERA_URL_BY_SCHOOL, name)) {
+      return { url: INSPERA_URL_BY_SCHOOL[name], label: 'Inspera', platform: 'Inspera' };
+    }
+    return { url: 'https://europe.wiseflow.net/', label: 'WISEflow', platform: 'WISEflow' };
+  }
+
+  function resolveVerifyPortalLink(entry, course = null) {
+    const cleanUrl = sanitizeExamPortalUrl(entry?.url || '');
+    if (cleanUrl) {
+      let label = entry?.platform && entry.platform !== 'Manual' ? entry.platform : '';
+      if (!label) {
+        if (/wiseflow\.net/i.test(cleanUrl)) label = 'WISEflow';
+        else if (/inspera\.no/i.test(cleanUrl)) label = 'Inspera';
+        else if (/(?:fsweb\.no|studentweb\.)/i.test(cleanUrl)) label = 'Studentweb';
+        else if (/portal\.bi\.no/i.test(cleanUrl)) label = 'BI Portal';
+        else label = 'WISEflow';
+      }
+      return { url: cleanUrl, label };
+    }
+    const plat = String(entry?.platform || '').trim();
+    if (plat === 'WISEflow') return { url: 'https://europe.wiseflow.net/', label: 'WISEflow' };
+    if (plat === 'Inspera') {
+      const cfgName = getUserSchoolConfig()?.name || '';
+      const insUrl = (cfgName && Object.hasOwn(INSPERA_URL_BY_SCHOOL, cfgName))
+        ? INSPERA_URL_BY_SCHOOL[cfgName]
+        : 'https://uio.inspera.no/';
+      return { url: insUrl, label: 'Inspera' };
+    }
+    if (plat === 'Studentweb') return { url: 'https://fsweb.no/studentweb/', label: 'Studentweb' };
+    if (plat === 'BI Portal') return { url: 'https://portal.bi.no/', label: 'BI Portal' };
+    if (course && /wiseflow|flow/i.test(String(course.examInfo?.format || ''))) {
+      return { url: 'https://europe.wiseflow.net/', label: 'WISEflow' };
+    }
+    const def = defaultExamPortalForSchool();
+    return { url: def.url, label: def.label };
+  }
+
+  function formatLogisticsFreshness(syncedAt, verifyLabel = 'WISEflow', nowMs = Date.now()) {
+    const ms = typeof syncedAt === 'number' ? syncedAt : Date.parse(String(syncedAt || ''));
+    if (!Number.isFinite(ms) || ms <= 0) {
+      return { cls: 'is-missing', text: 'Not checked yet', tip: 'Log or sync your exam room and seat before exam day' };
+    }
+    const ageMs = Math.max(0, nowMs - ms);
+    const mins = Math.floor(ageMs / 60_000);
+    const hrs = Math.floor(ageMs / 3_600_000);
+    const days = Math.max(1, Math.floor(ageMs / 86_400_000));
+    const plat = verifyLabel || 'WISEflow';
+    let exactStamp = '';
+    try {
+      exactStamp = new Intl.DateTimeFormat('en-GB', {
+        day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).format(new Date(ms));
+    } catch {}
+    if (ageMs < 6 * 3_600_000) {
+      const ago = mins < 1 ? 'just now' : mins < 60 ? `${mins}m ago` : `${hrs}h ago`;
+      return {
+        cls: 'is-fresh',
+        text: `Checked ${ago}`,
+        tip: exactStamp ? `Verified ${exactStamp} · freshly checked (< 6h)` : 'Freshly checked (< 6h)',
+      };
+    }
+    if (ageMs < 24 * 3_600_000) {
+      return {
+        cls: 'is-aging',
+        text: `Checked ${hrs}h ago · re-check?`,
+        tip: exactStamp ? `Last verified ${exactStamp} · rooms occasionally change before exam day` : 'Last verified 6–24h ago',
+      };
+    }
+    return {
+      cls: 'is-stale',
+      text: `Checked ${days}d ago — verify in ${plat}`,
+      tip: exactStamp ? `Last verified ${exactStamp} · double-check room & seat in ${plat}` : `Last verified over 24h ago — verify in ${plat}`,
+    };
+  }
+
+  function refreshExamLogisticsFreshnessPills(nowMs = Date.now()) {
+    document.querySelectorAll('[data-el-freshness-ms]').forEach((pill) => {
+      const ms = Number(pill.dataset.elFreshnessMs);
+      if (!Number.isFinite(ms) || ms <= 0) return;
+      const plat = pill.dataset.elVerifyLabel || 'WISEflow';
+      const fresh = formatLogisticsFreshness(ms, plat, nowMs);
+      const nextCls = `el-fresh-pill ${fresh.cls}`;
+      if (pill.className !== nextCls) pill.className = nextCls;
+      const txtEl = pill.querySelector('.el-fresh-text');
+      if (txtEl && txtEl.textContent !== fresh.text) txtEl.textContent = fresh.text;
+    });
+  }
+
+  function formatDisplayLogisticsCode(code) {
+    const raw = String(code || '').trim();
+    const m = raw.match(/^([A-ZÆØÅ]{2,6})(\d{3,6})$/);
+    return m ? `${m[1]} ${m[2]}` : raw;
+  }
+
+  function defaultCourseExamTimeRange(examInfo) {
+    if (!examInfo) return '';
+    const fromNotes = String(examInfo.notes || '').match(/\b(\d{1,2}:\d{2}\s*[–-]\s*\d{1,2}:\d{2})\b/);
+    if (fromNotes) return fromNotes[1].replace(/\s*-\s*/, '–');
+    if (examInfo.startTime && /^\d{1,2}:\d{2}$/.test(examInfo.startTime)) {
+      const [h, m] = examInfo.startTime.split(':').map(Number);
+      const dur = Math.max(30, Number(examInfo.durationMinutes || 180));
+      const endMin = (h * 60 + m + dur) % (24 * 60);
+      const eh = String(Math.floor(endMin / 60)).padStart(2, '0');
+      const em = String(endMin % 60).padStart(2, '0');
+      return `${examInfo.startTime}–${eh}:${em}`;
+    }
+    return '';
+  }
+
+  function parseExamLogisticsPaste(rawText) {
+    const raw = String(rawText || '').replace(/\r\n?/g, '\n').trim();
+    if (!raw) return {};
+    const flat = raw.replace(/\s+/g, ' ').trim();
+    const out = {};
+
+    const urlMatch = raw.match(/https:\/\/[^\s<>"')]+/i);
+    if (urlMatch) {
+      const cleanUrl = sanitizeExamPortalUrl(urlMatch[0].replace(/[.,;]+$/, ''));
+      if (cleanUrl) out.url = cleanUrl;
+    }
+
+    const codeMatches = [...flat.matchAll(/\b([A-ZÆØÅ]{2,6})\s*[-]?\s*(\d{3,6})\b/g)];
+    for (const m of codeMatches) {
+      const pfx = m[1].toUpperCase();
+      if (/^(?:FS|ID|NO|KL|ST|SP|ECTS|SAL|ROM|AUD|ROOM|HALL|DESK|SEAT|SETE|BORD|PULT|PLASS|CAND|KAND)$/.test(pfx)) continue;
+      out.courseCode = `${pfx} ${m[2]}`;
+      break;
+    }
+
+    if (/wiseflow|flowlock|flowmulti|flowassign|floworal|flowflo/i.test(flat) || /wiseflow\.net/i.test(out.url || '')) {
+      out.platform = 'WISEflow';
+    } else if (/inspera/i.test(flat) || /inspera\.no/i.test(out.url || '')) {
+      out.platform = 'Inspera';
+    } else if (/studentweb|fsweb/i.test(flat) || /(?:fsweb\.no|studentweb\.)/i.test(out.url || '')) {
+      out.platform = 'Studentweb';
+    } else if (/portal\.bi\.no|\bbi\s+portal\b/i.test(flat)) {
+      out.platform = 'BI Portal';
+    }
+
+    const flowM = flat.match(/\b(FLOWlock|FLOWmulti|FLOWassign|FLOWoral|FLOWflo)\b/i);
+    if (flowM) {
+      const low = flowM[1].toLowerCase();
+      out.flowType = 'FLOW' + low.slice(4);
+    } else {
+      const examKindM = flat.match(/\b(Skoleeksamen|Hjemmeeksamen|School\s+Exam|Home\s+Exam|Written\s+Exam|Oral\s+Exam|Muntlig\s+eksamen)\b/i);
+      if (examKindM) out.flowType = cleanLogisticsText(examKindM[1], 24);
+    }
+
+    const dateM = flat.match(/\b(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}\.?\s+(?:jan|feb|mar|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|des|dec)[a-z]*(?:\s+\d{4})?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:,?\s+\d{4})?)\b/i);
+    if (dateM) out.dateText = cleanLogisticsText(dateM[1], 60);
+
+    const timeRangeM = flat.match(/\b(\d{1,2}[:.]\d{2}\s*[-–—]\s*\d{1,2}[:.]\d{2})\b/);
+    if (timeRangeM) {
+      out.timeText = cleanLogisticsText(timeRangeM[1].replace(/\./g, ':').replace(/\s*[-–—]\s*/, '–'), 40);
+    } else {
+      const startEndTimes = [...raw.matchAll(/(?:start|begins?|starter|from|fra|end|slutt|til|to)[^\n\d]{0,24}(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\s+)?(\d{1,2}:\d{2})\b/gi)]
+        .map((m) => m[1]);
+      if (startEndTimes.length >= 2 && startEndTimes[0] !== startEndTimes[1]) {
+        out.timeText = `${startEndTimes[0]}–${startEndTimes[1]}`;
+      } else {
+        const singleTimeM = flat.match(/\b(?:kl\.?\s*)?(\d{1,2}:\d{2})\b/i);
+        if (singleTimeM) out.timeText = singleTimeM[1];
+      }
+    }
+
+    const trimFieldStop = (s) => cleanLogisticsText(
+      String(s || '').split(/\s*(?:\||;|·|\b(?:seat(?:\s*(?:no|#|number))?|desk|plass(?:nr)?|bord|pult|candidate(?:\s*(?:no|#|number|id))?|cand\.?\s*#|kandidat(?:nr|nummer)?|allowed\s+aids|hjelpemidler)\s*[:#])/i)[0],
+      120
+    );
+
+    const locM = raw.match(/(?:^|[\n|;·])\s*(?:eksamenssted|eksamenslokale|location|venue|room|hall|building|campus|sted|lokale|rom|sal|bygg)\s*(?::[ \t]*|[ \t]*\n[ \t]*)([^\n|;·]{2,115})/i);
+    if (locM) {
+      const val = trimFieldStop(locM[1]);
+      if (val && !/^(?:seat|desk|candidate|kandidat|plass|aids|hjelpemidler)\b/i.test(val)) out.location = val;
+    } else {
+      const venueFallbackM = flat.match(/\b((?:Silurveien|Nydalen|Sluppen(?:vegen)?|Gløshaugen|Dragvoll|Blindern|Pilestredet|Kronstad|Gimlemoen|Ullandhaug|Aud(?:itorium)?\.?\s*[A-Z0-9-]+|Sal\s+[A-Z0-9-]+|Hall\s+[A-Z0-9-]+|Rom\s+[A-Z0-9-]+|Room\s+[A-Z0-9-]+)[^\n|;·]{0,65})/i);
+      if (venueFallbackM) out.location = trimFieldStop(venueFallbackM[1]);
+    }
+
+    const seatM = raw.match(/(?:^|[\n|;·,])\s*(?:seat(?:\s*(?:no\.?|number|#|nr\.?))?|desk(?:\s*(?:no\.?|#))?|table|plass(?:nr\.?|nummer)?|bord(?:nr\.?)?|pult(?:nr\.?)?|sete)\s*(?:[:#][ \t]*|[ \t]*\n[ \t]*|[ \t]+#?)([A-Za-z0-9ÆØÅæøå._-]{1,20}(?:[ \t]+[A-Za-z0-9ÆØÅæøå._-]{1,10})?)/i);
+    if (seatM) {
+      const val = trimFieldStop(seatM[1]).slice(0, 40);
+      if (val && !/^(?:candidate|kandidat|location|room|hall|aids|time|date|no|number)$/i.test(val)) out.seat = val;
+    }
+
+    const candM = raw.match(/(?:^|[\n|;·,])\s*(?:candidate(?:\s*(?:no\.?|number|id|#))?|cand\.?\s*#?|kandidat(?:nr\.?|nummer)?)\s*(?:[:#][ \t]*|[ \t]*\n[ \t]*|[ \t]+#?)([A-Za-z0-9-]{2,24})/i);
+    if (candM) {
+      const val = cleanLogisticsText(candM[1], 28);
+      if (val && !/^(?:number|no|id|nr)$/i.test(val)) out.candidateNo = val;
+    }
+
+    const aidsM = raw.match(/(?:^|[\n|;·])\s*(?:allowed\s+aids|permitted\s+aids|examination\s+aids|aids|tillatte\s+hjelpemidler|hjelpemidler)\s*(?::[ \t]*|[ \t]*\n[ \t]*)([^\n|;]{2,115})/i);
+    if (aidsM) {
+      out.aids = cleanLogisticsText(aidsM[1], 120);
+    }
+
+    return out;
+  }
+
+  function renderExamLogisticsStrip(targetContainer, upcomingCourses = []) {
+    if (!targetContainer) return;
+    ensureExamLogisticsStyles();
+    const nowMs = Date.now();
+    const savedList = loadExamLogistics();
+    const savedByKey = new Map();
+    for (const item of savedList) {
+      const key = examLogisticsKey(item);
+      if (key) savedByKey.set(key, item);
+    }
+
+    const courseList = Array.isArray(upcomingCourses) ? upcomingCourses : [];
+    const soonCourses = [];
+    const courseByKey = new Map();
+    for (const c of courseList) {
+      if (!c) continue;
+      const key = examLogisticsKey({ courseCode: c.code, title: c.title });
+      if (key && !courseByKey.has(key)) courseByKey.set(key, c);
+      if (!c.examInfo?.date) continue;
+      const lc = getExamLifecycle(c.examInfo, nowMs);
+      const daysLeft = daysUntilDateStr(c.examInfo.date);
+      if (lc.status === 'in_progress' || (lc.status === 'upcoming' && daysLeft !== null && daysLeft >= 0 && daysLeft <= EXAM_LOGISTICS_WINDOW_DAYS)) {
+        soonCourses.push({ c, key, lc, daysLeft });
+      }
+    }
+    soonCourses.sort((a, b) => (a.lc.startMs || 0) - (b.lc.startMs || 0));
+
+    // Zero clutter outside exam period: hide completely unless an exam is within 14 days OR saved logistics exist
+    if (!soonCourses.length && !savedList.length) {
+      targetContainer.hidden = true;
+      targetContainer.innerHTML = '';
+      return;
+    }
+
+    const cardSpecs = [];
+    const coveredKeys = new Set();
+    for (const sc of soonCourses) {
+      if (sc.key) coveredKeys.add(sc.key);
+      const saved = sc.key ? (savedByKey.get(sc.key) || null) : null;
+      cardSpecs.push({
+        key: sc.key || `course:${sc.c.courseId}`,
+        course: sc.c,
+        lc: sc.lc,
+        daysLeft: sc.daysLeft,
+        entry: saved,
+      });
+    }
+    for (const entry of savedList) {
+      const key = examLogisticsKey(entry);
+      if (!key || coveredKeys.has(key)) continue;
+      coveredKeys.add(key);
+      const matchedCourse = courseByKey.get(key) || (boot.catalog || []).find((c) => examLogisticsKey({ courseCode: c.code, title: c.title }) === key) || null;
+      const lc = matchedCourse?.examInfo?.date ? getExamLifecycle(matchedCourse.examInfo, nowMs) : null;
+      const daysLeft = matchedCourse?.examInfo?.date ? daysUntilDateStr(matchedCourse.examInfo.date) : null;
+      cardSpecs.push({
+        key,
+        course: matchedCourse,
+        lc,
+        daysLeft,
+        entry,
+      });
+    }
+
+    const cardsHtml = cardSpecs.map((spec, idx) => {
+      const { course, lc, daysLeft, entry } = spec;
+      const displayCode = course?.code
+        || (entry?.courseCode ? formatDisplayLogisticsCode(entry.courseCode) : '')
+        || 'Exam';
+      const displayTitle = entry?.title || course?.title || '';
+      const accentColor = course?.color || 'var(--accent)';
+      const dateLabel = lc?.dateLabel || entry?.dateText || course?.examInfo?.date || '';
+      const countdownHtml = (lc && lc.status !== 'completed' && Number.isFinite(lc.startMs))
+        ? `<span class="el-countdown exam-countdown-live" data-exam-target-ms="${lc.startMs}" data-exam-countdown-mode="hero">${esc(formatExamCountdown(lc.startMs, 'hero', nowMs))}</span>`
+        : (daysLeft !== null && daysLeft >= 0 && daysLeft <= EXAM_LOGISTICS_WINDOW_DAYS)
+        ? `<span class="el-countdown">${daysLeft === 0 ? 'Today' : `${daysLeft}d left`}</span>`
+        : '';
+
+      const verify = resolveVerifyPortalLink(entry, course);
+      const fresh = formatLogisticsFreshness(entry?.syncedAt || '', verify.label, nowMs);
+      const syncedMs = entry?.syncedAt ? (Date.parse(entry.syncedAt) || 0) : 0;
+
+      const facts = [];
+      if (entry) {
+        if (entry.location) {
+          facts.push(`<span class="el-fact"><span class="el-fact-label">Room</span><span class="el-fact-val">${esc(entry.location)}</span></span>`);
+        }
+        if (entry.seat) {
+          facts.push(`<span class="el-fact is-seat"><span class="el-fact-label">Seat</span><span class="el-fact-val">${esc(entry.seat)}</span></span>`);
+        }
+        if (entry.candidateNo) {
+          facts.push(`<span class="el-fact"><span class="el-fact-label">Cand #</span><span class="el-fact-val">${esc(entry.candidateNo)}</span></span>`);
+        }
+        const platBits = [
+          entry.timeText || (course ? defaultCourseExamTimeRange(course.examInfo) : ''),
+          entry.platform && entry.platform !== 'Manual' ? entry.platform : '',
+          entry.flowType || '',
+        ].filter(Boolean);
+        if (platBits.length) {
+          facts.push(`<span class="el-fact"><span class="el-fact-label">Exam</span><span class="el-fact-val">${esc(platBits.join(' · '))}</span></span>`);
+        }
+        if (entry.aids) {
+          facts.push(`<span class="el-fact"><span class="el-fact-label">Aids</span><span class="el-fact-val">${esc(entry.aids)}</span></span>`);
+        }
+      }
+
+      const courseTimeHint = !entry && course
+        ? [defaultCourseExamTimeRange(course.examInfo), course.examInfo?.format || ''].filter(Boolean).join(' · ')
+        : '';
+      const bodyHtml = facts.length
+        ? `<div class="el-facts">${facts.join('')}</div>`
+        : `<div class="el-empty-prompt">${uiIco('alert', { size: 13 })}<span>Room &amp; seat not logged yet${courseTimeHint ? ` · ${esc(courseTimeHint)}` : ''}</span></div>`;
+
+      return `
+        <article class="el-card" style="--el-accent:${esc(accentColor)}">
+          <div class="el-card-top">
+            <div class="el-course-id">
+              <span class="el-code-pill">${esc(displayCode)}</span>
+              ${dateLabel ? `<span class="el-date-meta">${esc(dateLabel)}</span>` : ''}
+              ${countdownHtml}
+            </div>
+            <span class="el-fresh-pill ${fresh.cls}" title="${esc(fresh.tip)}"${syncedMs > 0 ? ` data-el-freshness-ms="${syncedMs}" data-el-verify-label="${esc(verify.label)}"` : ''}>
+              <span class="el-dot" aria-hidden="true"></span>
+              <span class="el-fresh-text">${esc(fresh.text)}</span>
+            </span>
+          </div>
+          ${displayTitle && displayTitle !== displayCode ? `<p class="el-title">${esc(displayTitle)}</p>` : ''}
+          ${bodyHtml}
+          <div class="el-actions">
+            <a class="el-btn el-btn-verify" href="${esc(verify.url)}" target="_blank" rel="noopener noreferrer">Verify in ${esc(verify.label)} ${uiIco('external', { size: 12 })}</a>
+            <button type="button" class="el-btn el-btn-edit" data-el-edit-idx="${idx}">${uiIco('pen', { size: 12 })} ${entry ? 'Edit Seat' : 'Log Seat'}</button>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    targetContainer.hidden = false;
+    targetContainer.innerHTML = `
+      <div class="el-head">
+        <div class="el-head-left">
+          <span class="el-eyebrow">${uiIco('clock', { size: 13 })} Exam-Day Logistics</span>
+          <span class="el-privacy-note">${uiIco('lock', { size: 11 })} Private to your account · auto-shows within 14d of exam</span>
+        </div>
+        <button type="button" class="ghost-btn el-add-btn" data-el-add-new="1">${uiIco('pen', { size: 12 })} Log Exam Seat</button>
+      </div>
+      <div class="el-grid">${cardsHtml}</div>
+    `;
+
+    targetContainer.querySelector('[data-el-add-new]')?.addEventListener('click', () => {
+      openExamLogisticsDialog({});
+    });
+    targetContainer.querySelectorAll('[data-el-edit-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const spec = cardSpecs[Number(btn.dataset.elEditIdx)];
+        if (!spec) return;
+        const { course, lc, entry } = spec;
+        const defPortal = defaultExamPortalForSchool();
+        const defaultFlow = course?.examInfo?.format && /FLOW\w+/i.test(course.examInfo.format)
+          ? (course.examInfo.format.match(/\b(FLOW\w+)\b/i)?.[1] || '')
+          : '';
+        openExamLogisticsDialog({
+          ...(entry || {}),
+          courseCode: entry?.courseCode ? formatDisplayLogisticsCode(entry.courseCode) : (course?.code || ''),
+          title: entry?.title || course?.title || '',
+          platform: entry?.platform || (defaultFlow ? 'WISEflow' : defPortal.platform),
+          flowType: entry?.flowType || defaultFlow,
+          dateText: entry?.dateText || lc?.dateLabel || course?.examInfo?.date || '',
+          timeText: entry?.timeText || (course ? defaultCourseExamTimeRange(course.examInfo) : ''),
+          existingKey: entry ? examLogisticsKey(entry) : '',
+        });
+      });
+    });
+  }
+
+  function openExamLogisticsDialog(prefill = {}) {
+    ensureExamLogisticsStyles();
+    let dlg = document.getElementById('exam-logistics-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'exam-logistics-dialog';
+      dlg.className = 'member-dialog exam-logistics-dialog';
+      dlg.setAttribute('aria-labelledby', 'el-dialog-title');
+      dlg.addEventListener('click', (ev) => {
+        if (ev.target === dlg) dlg.close();
+      });
+      document.body.appendChild(dlg);
+    }
+
+    const defPortal = defaultExamPortalForSchool();
+    const existingKey = prefill.existingKey || '';
+    const initPlatform = prefill.platform || defPortal.platform || 'WISEflow';
+    const platformOpts = ['WISEflow', 'Inspera', 'Studentweb', 'BI Portal', 'Manual'];
+
+    dlg.innerHTML = `
+      <form id="exam-logistics-form" novalidate>
+        <div class="el-modal-head">
+          <div>
+            <span class="eyebrow">${uiIco('lock', { size: 11 })} Private Exam-Day Card</span>
+            <h2 id="el-dialog-title">${existingKey ? 'Edit Exam Room &amp; Seat' : 'Log Exam Room &amp; Seat'}</h2>
+            <p class="muted" style="margin:0;font-size:12.5px">Saved privately in your browser &amp; personal cloud backup — never shared publicly.</p>
+          </div>
+          <button type="button" class="mini-tool-btn" id="el-close-x" aria-label="Close">${uiIco('x', { size: 14 })}</button>
+        </div>
+
+        <div class="el-paste-wrap">
+          <div class="el-paste-head">
+            <span>${uiIco('clipboard', { size: 13 })} Paste from WISEflow / Inspera / Studentweb (auto-fills below)</span>
+            <button type="button" class="mini-tool-btn" id="el-parse-btn">Auto-fill</button>
+          </div>
+          <textarea id="el-paste-box" rows="3" placeholder="Paste exam details directly from WISEflow, Inspera, or Studentweb (Location, Seat, Candidate #, Date, Time, Flow type, Aids)…"></textarea>
+          <div class="el-paste-status" id="el-paste-status" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="el-form-grid">
+          <label class="field-label">Course code
+            <input type="text" id="el-code" name="courseCode" maxlength="24" value="${esc(prefill.courseCode || '')}" placeholder="e.g. EXC 3420">
+          </label>
+          <label class="field-label">Platform
+            <select id="el-platform" name="platform">
+              ${platformOpts.map((p) => `<option value="${esc(p)}" ${initPlatform === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+            </select>
+          </label>
+          <label class="field-label">Location / Room
+            <input type="text" id="el-location" name="location" maxlength="120" value="${esc(prefill.location || '')}" placeholder="e.g. Silurveien 2 · Hall 3B">
+          </label>
+          <label class="field-label">Seat / Desk
+            <input type="text" id="el-seat" name="seat" maxlength="40" value="${esc(prefill.seat || '')}" placeholder="e.g. B-14">
+          </label>
+          <label class="field-label">Candidate #
+            <input type="text" id="el-cand" name="candidateNo" maxlength="28" value="${esc(prefill.candidateNo || '')}" placeholder="e.g. 4821">
+          </label>
+          <label class="field-label">Flow / Exam type
+            <input type="text" id="el-flow" name="flowType" maxlength="24" value="${esc(prefill.flowType || '')}" placeholder="e.g. FLOWlock, FLOWmulti">
+          </label>
+          <label class="field-label">Date
+            <input type="text" id="el-date" name="dateText" maxlength="60" value="${esc(prefill.dateText || '')}" placeholder="e.g. Dec 8 / 08.12.2026">
+          </label>
+          <label class="field-label">Time
+            <input type="text" id="el-time" name="timeText" maxlength="40" value="${esc(prefill.timeText || '')}" placeholder="e.g. 09:00–12:00">
+          </label>
+          <label class="field-label el-span-2">Allowed aids
+            <input type="text" id="el-aids" name="aids" maxlength="120" value="${esc(prefill.aids || '')}" placeholder="e.g. Non-programmable calculator, bilingual dictionary">
+          </label>
+          <label class="field-label el-span-2">Direct WISEflow / Inspera URL <small class="muted">(optional — HTTPS university/exam portal)</small>
+            <input type="url" id="el-url" name="url" maxlength="420" value="${esc(prefill.url || '')}" placeholder="https://europe.wiseflow.net/participant/flow/…">
+          </label>
+          <input type="hidden" id="el-title-hidden" value="${esc(prefill.title || '')}">
+        </div>
+
+        <p class="el-form-err" id="el-form-err" role="alert" hidden></p>
+
+        <div class="el-modal-foot">
+          <div>
+            ${existingKey ? `<button type="button" class="ghost-btn el-btn-delete" id="el-delete-btn">Delete</button>` : ''}
+          </div>
+          <div class="row-actions" style="gap:8px">
+            <button type="button" class="ghost-btn" id="el-cancel-btn">Cancel</button>
+            <button type="submit" class="primary-btn" id="el-save-btn">${uiIco('check', { size: 13 })} Mark Verified Now</button>
+          </div>
+        </div>
+      </form>
+    `;
+
+    const form = dlg.querySelector('#exam-logistics-form');
+    const pasteBox = dlg.querySelector('#el-paste-box');
+    const pasteStatus = dlg.querySelector('#el-paste-status');
+    const errEl = dlg.querySelector('#el-form-err');
+    const fields = {
+      courseCode: dlg.querySelector('#el-code'),
+      platform: dlg.querySelector('#el-platform'),
+      location: dlg.querySelector('#el-location'),
+      seat: dlg.querySelector('#el-seat'),
+      candidateNo: dlg.querySelector('#el-cand'),
+      flowType: dlg.querySelector('#el-flow'),
+      dateText: dlg.querySelector('#el-date'),
+      timeText: dlg.querySelector('#el-time'),
+      aids: dlg.querySelector('#el-aids'),
+      url: dlg.querySelector('#el-url'),
+      title: dlg.querySelector('#el-title-hidden'),
+    };
+
+    const runAutoFill = (rawInput) => {
+      const parsed = parseExamLogisticsPaste(rawInput);
+      const labelMap = {
+        courseCode: 'Course',
+        platform: 'Platform',
+        location: 'Room',
+        seat: 'Seat',
+        candidateNo: 'Candidate #',
+        flowType: 'Flow',
+        dateText: 'Date',
+        timeText: 'Time',
+        aids: 'Aids',
+        url: 'Link',
+      };
+      const filledLabels = [];
+      for (const [k, label] of Object.entries(labelMap)) {
+        if (!parsed[k]) continue;
+        // Preserve pre-selected course code if already filled unless empty
+        if (k === 'courseCode' && fields.courseCode.value.trim()) continue;
+        fields[k].value = parsed[k];
+        filledLabels.push(label);
+      }
+      if (filledLabels.length) {
+        pasteStatus.textContent = `Auto-filled ${filledLabels.length} field${filledLabels.length === 1 ? '' : 's'}: ${filledLabels.join(', ')}`;
+      } else if (String(rawInput || '').trim().length >= 8) {
+        pasteStatus.textContent = 'No labeled room/seat fields detected yet — edit fields below directly.';
+      } else {
+        pasteStatus.textContent = '';
+      }
+    };
+
+    pasteBox?.addEventListener('paste', (ev) => {
+      const clip = ev.clipboardData?.getData('text') || '';
+      if (clip) {
+        setTimeout(() => runAutoFill(pasteBox.value || clip), 0);
+      }
+    });
+    pasteBox?.addEventListener('input', () => {
+      if (pasteBox.value.trim().length >= 8) runAutoFill(pasteBox.value);
+      else pasteStatus.textContent = '';
+    });
+    dlg.querySelector('#el-parse-btn')?.addEventListener('click', () => {
+      runAutoFill(pasteBox.value);
+    });
+
+    const refreshCurrentStrips = () => {
+      if (currentView === 'home') renderHome();
+      else if (currentView === 'exams') renderExamsHub();
+    };
+
+    dlg.querySelector('#el-close-x')?.addEventListener('click', () => dlg.close());
+    dlg.querySelector('#el-cancel-btn')?.addEventListener('click', () => dlg.close());
+    dlg.querySelector('#el-delete-btn')?.addEventListener('click', () => {
+      if (existingKey) {
+        deleteManualExamLogistics(existingKey);
+        dlg.close();
+        refreshCurrentStrips();
+        toast('Exam logistics removed.');
+      }
+    });
+
+    form?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      errEl.hidden = true;
+      const rawUrl = fields.url.value.trim();
+      const cleanedUrl = rawUrl ? sanitizeExamPortalUrl(rawUrl) : '';
+      if (rawUrl && !cleanedUrl) {
+        errEl.textContent = 'Direct URL must be an HTTPS WISEflow, Inspera, Studentweb, or university portal link.';
+        errEl.hidden = false;
+        fields.url.focus();
+        return;
+      }
+      const codeVal = fields.courseCode.value.trim();
+      const titleVal = fields.title.value.trim();
+      if (!codeVal && !titleVal) {
+        errEl.textContent = 'Enter a course code (e.g. EXC 3420).';
+        errEl.hidden = false;
+        fields.courseCode.focus();
+        return;
+      }
+      const hasLogisticsDetail = Boolean(
+        fields.location.value.trim()
+        || fields.seat.value.trim()
+        || fields.candidateNo.value.trim()
+        || fields.timeText.value.trim()
+        || fields.dateText.value.trim()
+      );
+      if (!hasLogisticsDetail) {
+        errEl.textContent = 'Add at least one exam detail (location/room, seat, candidate #, date, or time).';
+        errEl.hidden = false;
+        fields.location.focus();
+        return;
+      }
+      const nextEntry = {
+        courseCode: codeVal,
+        title: titleVal,
+        platform: fields.platform.value,
+        flowType: fields.flowType.value.trim(),
+        dateText: fields.dateText.value.trim(),
+        timeText: fields.timeText.value.trim(),
+        location: fields.location.value.trim(),
+        seat: fields.seat.value.trim(),
+        candidateNo: fields.candidateNo.value.trim(),
+        aids: fields.aids.value.trim(),
+        url: cleanedUrl,
+        syncedAt: new Date().toISOString(),
+      };
+      const newKey = examLogisticsKey(nextEntry);
+      if (existingKey && newKey && existingKey !== newKey) {
+        deleteManualExamLogistics(existingKey);
+      }
+      const saved = saveManualExamLogistics(nextEntry);
+      if (!saved) {
+        errEl.textContent = 'Could not save exam logistics. Check your fields and try again.';
+        errEl.hidden = false;
+        return;
+      }
+      dlg.close();
+      refreshCurrentStrips();
+      toast('Exam logistics saved & marked verified just now.');
+    });
+
+    if (typeof dlg.showModal === 'function') {
+      if (!dlg.open) dlg.showModal();
+    } else {
+      dlg.setAttribute('open', '');
+    }
+    setTimeout(() => {
+      if (!existingKey && pasteBox) pasteBox.focus();
+      else fields.location?.focus();
+    }, 20);
+  }
+
   function renderHome() {
     ensureExamCountdownTicker();
     ensureHomeDbhReady();
@@ -5607,6 +6818,21 @@ window.StudyApp = (() => {
     const activeVisibleCourses = completedVisibleCourses.length && hideCompletedHomeCourses && !allVisibleExamsDone
       ? visibleCourses.filter((c) => getExamLifecycle(c.examInfo, nowHomeMs).status !== 'completed')
       : visibleCourses;
+
+    // 3D. Exam-Day Logistics Strip (auto-surfaces right below Home hero metrics strip only within 14d of exam or if logged)
+    const metricsStripEl = document.getElementById('home-metrics-strip');
+    let homeLogisticsEl = document.getElementById('home-exam-logistics-strip');
+    if (!homeLogisticsEl && metricsStripEl) {
+      homeLogisticsEl = document.createElement('section');
+      homeLogisticsEl.id = 'home-exam-logistics-strip';
+      homeLogisticsEl.className = 'exam-logistics-strip';
+      homeLogisticsEl.hidden = true;
+      homeLogisticsEl.setAttribute('aria-label', 'Exam-Day Logistics');
+      metricsStripEl.after(homeLogisticsEl);
+    }
+    if (homeLogisticsEl) {
+      renderExamLogisticsStrip(homeLogisticsEl, isNonBiTrack ? [] : visibleCourses);
+    }
 
     const headingEl = document.getElementById('home-courses-heading-title');
     const headingRow = headingEl?.closest('.home-courses-heading');
@@ -8433,8 +9659,11 @@ window.StudyApp = (() => {
           </div>
         </div>
       </div>
+      <section id="exams-exam-logistics-strip" class="exam-logistics-strip" hidden aria-label="Exam-Day Logistics"></section>
       ${cardsHtml || emptyFilterHtml}
     `;
+
+    renderExamLogisticsStrip(root.querySelector('#exams-exam-logistics-strip'), sortedCourses);
 
     root.querySelector('#btn-exams-resume-paused')?.addEventListener('click', () => {
       window.StudyRunner.resumePausedRun();
@@ -17929,5 +19158,9 @@ window.StudyApp = (() => {
     logSession,
     resolveExamFormatPill,
     renderExamFormatPillHtml,
+    loadExamLogistics,
+    saveManualExamLogistics,
+    deleteManualExamLogistics,
+    openExamLogisticsDialog,
   };
 })();

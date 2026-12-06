@@ -1186,8 +1186,16 @@ html[data-theme="dark"][data-pdf-dark="1"] .pdf-figure img {
 .ref-drawer-body .katex-display {
   overflow-x: auto;
   overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
   max-width: 100%;
-  padding: 2px 0;
+  padding: 6px 4px 10px;
+  scrollbar-width: thin;
+  text-align: center;
+}
+.ref-drawer-body .katex-display > .katex {
+  display: inline-block;
+  min-width: max-content;
+  text-align: left;
 }
 .ref-drawer-body table {
   display: block;
@@ -13069,8 +13077,16 @@ html[data-theme="dark"] .obs-prose mark.md-highlight {
 .obs-prose .katex-display {
   overflow-x: auto;
   overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
   max-width: 100%;
-  padding: 4px 0;
+  padding: 6px 4px 10px;
+  scrollbar-width: thin;
+  text-align: center;
+}
+.obs-prose .katex-display > .katex {
+  display: inline-block;
+  min-width: max-content;
+  text-align: left;
 }
 
 /* Obsidian-Grade Colored Tables (NO 1-char column crushes!) */
@@ -23680,5 +23696,412 @@ html[data-theme="dark"] .lovdata-action-pill.is-external {
     select {
       font-size: 16px;
     }
+  }
+}
+
+/* ============================================================================
+ * NATIVE ZERO-DEPENDENCY MERMAID FLOWCHART RENDERER (Reference & Notes)
+ * ========================================================================== */
+.mf-figure {
+  margin: 16px 0 20px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel-alt) 62%, var(--panel));
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: mf-box;
+}
+html[data-theme="dark"] .mf-figure {
+  background: color-mix(in srgb, var(--panel-alt) 78%, var(--panel));
+}
+
+.mf-node {
+  position: relative;
+  min-width: 0;
+  padding: 10px 13px;
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--line));
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(15, 23, 21, 0.04);
+  overflow-wrap: anywhere;
+  word-break: normal;
+  text-align: left;
+}
+html[data-theme="dark"] .mf-node {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+}
+.mf-node.mf-depth-0 {
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--line));
+  background: color-mix(in srgb, var(--accent-soft) 52%, var(--panel));
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.mf-node.mf-depth-1 {
+  border-left: 3px solid color-mix(in srgb, var(--accent) 58%, transparent);
+}
+.mf-node.mf-depth-2,
+.mf-node.mf-depth-3 {
+  border-left: 3px solid color-mix(in srgb, var(--muted) 42%, transparent);
+}
+.mf-node.mf-shape-round {
+  border-radius: 18px;
+}
+.mf-node.mf-shape-stadium,
+.mf-node.mf-shape-circle {
+  border-radius: 999px;
+  padding-inline: 18px;
+  text-align: center;
+}
+.mf-node.mf-shape-diamond {
+  border-style: dashed;
+  border-width: 1.5px;
+  border-color: color-mix(in srgb, var(--warn) 55%, var(--line));
+  background: color-mix(in srgb, var(--warn-soft) 45%, var(--panel));
+}
+
+.mf-node-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.mf-node-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.44;
+  color: var(--muted);
+}
+.mf-node-extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
+.mf-extra-chip {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.mf-svg {
+  display: block;
+  flex-shrink: 0;
+  color: color-mix(in srgb, var(--accent) 72%, var(--muted));
+}
+.mf-edge-dashed .mf-svg {
+  color: var(--muted);
+}
+.mf-edge-thick .mf-svg {
+  color: var(--accent);
+}
+.mf-edge-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+.mf-edge-pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.25;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  background: var(--panel);
+  color: var(--accent);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Tree / Hierarchy Flowcharts (e.g. flowchart TD Working-Age Population -> Labour Force) */
+.mf-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.mf-tree-root {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+.mf-tree-root > .mf-node {
+  align-self: center;
+  width: min(100%, 440px);
+  text-align: center;
+}
+.mf-tree-children {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  min-width: 0;
+}
+.mf-tree-children::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16%;
+  right: 16%;
+  height: 1.5px;
+  background: color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius: 2px;
+}
+.mf-tree-children.is-single {
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 0;
+  margin-top: 2px;
+}
+.mf-tree-children.is-single::before {
+  display: none;
+}
+.mf-tree-branch {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mf-tree-conn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  margin-bottom: 4px;
+}
+
+/* Layered DAG Flowcharts (e.g. flowchart LR Wage Increase -> Income/Substitution -> Net Change) */
+.mf-layers {
+  display: flex;
+  min-width: 0;
+  gap: 8px;
+}
+.mf-layers.mf-dir-td {
+  flex-direction: column;
+  align-items: stretch;
+}
+.mf-layers.mf-dir-lr {
+  flex-direction: row;
+  align-items: center;
+}
+.mf-layers.mf-dir-lr > .mf-layer {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mf-layers.mf-dir-td > .mf-layer {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+.mf-layers.mf-dir-td > .mf-layer[data-count="1"] > .mf-node {
+  max-width: 480px;
+  width: 100%;
+  margin-inline: auto;
+}
+.mf-step-conn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 2px 0;
+}
+.mf-step-conn.is-rev .mf-arrow-right,
+.mf-step-conn.is-rev .mf-arrow-down {
+  transform: rotate(180deg);
+}
+
+/* Narrow Reference Drawer / Tri-pane Responsive Fallback: zero horizontal clipping ever! */
+@container mf-box (max-width: 619px) {
+  .mf-layers.mf-dir-lr {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .mf-layers.mf-dir-lr > .mf-layer {
+    flex: none;
+  }
+  .mf-layers.mf-dir-lr > .mf-step-conn .mf-arrow-right {
+    transform: rotate(90deg);
+  }
+  .mf-layers.mf-dir-lr > .mf-step-conn.is-rev .mf-arrow-right {
+    transform: rotate(-90deg);
+  }
+}
+
+@container mf-box (max-width: 519px) {
+  .mf-tree-root > .mf-node {
+    align-self: stretch;
+    width: 100%;
+    text-align: left;
+  }
+  .mf-tree-children {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 6px;
+    padding-top: 2px;
+    padding-left: 14px;
+    gap: 8px;
+    border-left: 2px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  }
+  .mf-tree-children::before {
+    display: none;
+  }
+  .mf-tree-children.is-single {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .mf-tree-conn {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 2px;
+  }
+  .mf-tree-conn .mf-arrow-down {
+    width: 14px;
+    height: 16px;
+  }
+}
+
+/* ============================================================================
+ * SLEEK COLLAPSIBLE SHARED CASE CONTEXT & FIGURE CARD (Runner)
+ * ========================================================================== */
+.runner-context-card {
+  margin: 14px 0 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--panel-alt) 58%, var(--panel));
+  overflow: hidden;
+}
+html[data-theme="dark"] .runner-context-card {
+  background: color-mix(in srgb, var(--panel-alt) 72%, var(--panel));
+}
+.runner-context-card.is-repeated {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--panel-alt) 42%, var(--panel));
+}
+.runner-context-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 13px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+  user-select: none;
+}
+.runner-context-summary::-webkit-details-marker {
+  display: none;
+}
+.runner-context-summary:hover {
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+}
+.runner-context-summary-left {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+.runner-context-ico {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.runner-context-chev {
+  color: var(--muted);
+  flex-shrink: 0;
+  transition: transform 0.18s ease;
+}
+.runner-context-card[open] > .runner-context-summary .runner-context-chev {
+  transform: rotate(180deg);
+}
+.runner-context-card[open] > .runner-context-summary {
+  border-bottom: 1px solid var(--line);
+}
+.runner-context-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1.5px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.runner-context-card.is-repeated .runner-context-pill {
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+  color: var(--muted);
+}
+.runner-context-body {
+  padding: 11px 14px 13px;
+  font-size: 14px;
+  line-height: 1.56;
+  color: var(--ink);
+}
+.runner-context-body .markdown-body > :first-child {
+  margin-top: 0;
+}
+.runner-context-body .markdown-body > :last-child {
+  margin-bottom: 0;
+}
+.runner-context-figures {
+  margin-top: 10px;
+}
+.runner-context-card img,
+.runner-context-card .pdf-figure img {
+  max-height: 260px;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+  cursor: zoom-in;
+  border-radius: 8px;
+}
+.runner-context-card .pdf-figure {
+  margin: 8px 0 0;
+}
+.runner-context-card .pdf-figure .pdf-zoom-scroll {
+  max-height: 274px;
+  overflow: auto;
+}
+.runner-context-card .pdf-figure-inline-local .pdf-zoom-page canvas {
+  max-height: 260px;
+  width: auto !important;
+  max-width: 100%;
+  margin: 0 auto;
+  display: block;
+  cursor: zoom-in;
+}
+.runner-context-card .diagram-wrap svg {
+  max-height: 260px;
+  width: auto;
+  max-width: 100%;
+  cursor: zoom-in;
+}
+.runner-context-card .diagram-wrap.is-expanded svg {
+  max-height: none;
+  width: 100%;
+  cursor: zoom-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .runner-context-chev {
+    transition: none;
   }
 }
