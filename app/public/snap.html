@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#0f766e" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#090d0c" media="(prefers-color-scheme: dark)">
   <title>Study-OS Live Pad Studio</title>
-  <link rel="manifest" href="/pad-manifest.json">
+  <link rel="manifest" href="./pad.webmanifest?v=1">
   <link rel="shortcut icon" href="/favicon.ico?v=3">
   <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
   <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
@@ -1826,6 +1826,9 @@
       const PROFILE_TOKEN_KEY = 'study-os-community-profile';
       const PREFS_KEY = 'study-os-pad-prefs-v1';
       const INK_STORE_PREFIX = 'study-os-pad-ink-v1:';
+      if (location.protocol === 'https:' && navigator.serviceWorker) {
+        navigator.serviceWorker.register('./offline-worker.js').catch(() => {});
+      }
       const INK_INDEX_KEY = 'study-os-pad-ink-v1:__index';
       const PAIR_TTL_MS = window.StudyPadSnap?.PAIR_TTL_MS || (30 * 24 * 3600 * 1000);
       const MAX_STORED_QUESTIONS = 28;
