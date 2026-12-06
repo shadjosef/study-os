@@ -2055,32 +2055,46 @@ window.StudyRunner = (() => {
     if (!q) return;
     const st = itemState(q.id);
     const isBlindUnfinished = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
-    if (st.revealed && !isBlindUnfinished) return;
+    const wcState = workClock?.getState?.();
+    const wcPaused = Boolean(wcState?.mode === 'working' && wcState?.wavePausedSinceMs);
+    const anyItemPaused = Boolean(
+      st.pauseActive ||
+      Object.values(activeRun.items || {}).some((it) => Boolean(it?.pauseActive))
+    );
 
-    if (st.pauseActive) {
-      const durSec = closePauseRecord(st, 0.5);
+    if (anyItemPaused || wcPaused) {
+      let durSec = st.pauseActive ? closePauseRecord(st, 0.5) : 0;
+      for (const it of Object.values(activeRun.items || {})) {
+        if (it && it !== st && it.pauseActive) {
+          durSec = Math.max(durSec, closePauseRecord(it, 0.5));
+        }
+      }
       workClock?.setPaused?.(false);
-      resumeCurrentTimer();
+      if (!st.revealed || isBlindUnfinished) {
+        resumeCurrentTimer();
+      }
       renderRunnerNotice(isBlindUnfinished);
       tickLiveClocks();
       toast(durSec >= 1
         ? uiT(`Resumed (${clockSec(durSec)} pause logged)`, `Gjenopptatt (${clockSec(durSec)} pause logget)`)
         : uiT('Timer resumed', 'Klokken gjenopptatt'));
-    } else {
-      pauseCurrentTimer();
-      st.pauseActive = {
-        reason: 'manual_pause',
-        startedAtMs: Date.now(),
-        startedAtIso: new Date().toISOString(),
-      };
-      workClock?.setPaused?.(true, 'manual');
-      renderRunnerNotice(isBlindUnfinished);
-      tickLiveClocks();
-      toast(uiT(
-        'Timer paused · Resume when back from interruption (reading notes & AI discussion count as focus)',
-        'Klokken er satt på pause · Fortsett når du er tilbake (notatlesing og KI-hjelp teller som fokus)'
-      ));
+      return;
     }
+
+    if (st.revealed && !isBlindUnfinished) return;
+    pauseCurrentTimer();
+    st.pauseActive = {
+      reason: 'manual_pause',
+      startedAtMs: Date.now(),
+      startedAtIso: new Date().toISOString(),
+    };
+    workClock?.setPaused?.(true, 'manual');
+    renderRunnerNotice(isBlindUnfinished);
+    tickLiveClocks();
+    toast(uiT(
+      'Timer paused · Resume when back from interruption (reading notes & AI discussion count as focus)',
+      'Klokken er satt på pause · Fortsett når du er tilbake (notatlesing og KI-hjelp teller som fokus)'
+    ));
   }
 
   function triggerFocusAutoPause(reason = 'window_blur') {
@@ -8745,8 +8759,14 @@ window.StudyRunner = (() => {
     document.addEventListener('keydown', (e) => {
       if (document.querySelector('dialog[open]')) return;
       if (!activeRun || document.getElementById('view-runner').hidden || !document.getElementById('checkin-modal').hidden) return;
-      if (e.target?.closest?.('.pdf-zoom-scroll, .pdf-reader-bar, .pdf-zoom-tools, #ai-tutor-pane, #quick-fix-popover, #runner-tools-popover')) return;
+      if (e.target?.closest?.('#ai-tutor-pane, #quick-fix-popover, #runner-tools-popover')) return;
       if (!document.getElementById('img-lightbox')?.hidden) return;
+      // Inside PDF viewer / toolbar, reserve arrow & zoom keys for PDF navigation,
+      // but still allow letter shortcuts (like P to pause/unpause, O for Ref, N for Next)!
+      if (e.target?.closest?.('.pdf-zoom-scroll, .pdf-reader-bar, .pdf-zoom-tools')) {
+        const pdfReserved = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '+', '-', '=', '0', ' '];
+        if (pdfReserved.includes(e.key)) return;
+      }
 
       // Cmd/Ctrl + Enter works even while typing inside the answer textarea:
       // 1st press -> Reveal Solution / Check Answer; 2nd press -> Got It Right & Next Question!
