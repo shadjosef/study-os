@@ -20,19 +20,23 @@ class InternationalGradesTests(unittest.TestCase):
         idx_path = gdir / "index.json"
         self.assertTrue(idx_path.is_file(), "index.json must exist")
         idx = json.loads(idx_path.read_text(encoding="utf-8"))
-        self.assertGreaterEqual(idx["totalShards"], 9)
+        self.assertGreaterEqual(idx["totalShards"], 12)
         self.assertGreaterEqual(idx["totalCourses"], 2500)
         self.assertIn("norway", idx["baselines"])
         self.assertIn("biOslo", idx["baselines"])
+        self.assertIn("uia", idx["baselines"])
 
         shard_ids = {s["shardId"] for s in idx["shards"]}
-        for required in ("no", "ca-ubc", "us-uiuc", "us-utexas", "us-purdue", "us-ucsb", "us-umd", "uk-programs", "dk-programs"):
+        for required in (
+            "no", "ca-ubc", "us-uiuc", "us-utexas", "us-purdue", "us-ucsb", "us-umd",
+            "uk-programs", "dk-programs", "de-programs", "nl-programs", "au-programs",
+        ):
             self.assertIn(required, shard_ids)
             sp = gdir / f"{required}.json"
             self.assertTrue(sp.is_file(), f"Missing shard file {sp}")
             data = json.loads(sp.read_text(encoding="utf-8"))
             self.assertGreater(len(data["courses"]), 0, f"Empty shard {required}")
-            if required in ("uk-programs", "dk-programs"):
+            if required in ("uk-programs", "dk-programs", "de-programs", "nl-programs", "au-programs"):
                 self.assertEqual(data["granularity"], "benchmark")
             else:
                 self.assertEqual(data["granularity"], "course")
@@ -64,11 +68,11 @@ class InternationalGradesTests(unittest.TestCase):
                 today_iso="2026-12-06",
                 grades_dir=gdir,
             )
-            self.assertEqual(len(entries), 11)
+            self.assertEqual(len(entries), 15)
             html_files = sorted(out.rglob("*.html"))
-            self.assertEqual(len(html_files), 11)
+            self.assertEqual(len(html_files), 15)
             md_files = sorted(out.rglob("*.md"))
-            self.assertEqual(len(md_files), 11)
+            self.assertEqual(len(md_files), 15)
 
             for hf in html_files:
                 txt = hf.read_text(encoding="utf-8")

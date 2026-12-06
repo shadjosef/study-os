@@ -823,3 +823,169 @@ def perform_self_update(
     result["latestVersion"] = status.get("latestVersion")
     result["releaseUrl"] = status.get("releaseUrl")
     return result
+
+
+# ---------------------------------------------------------------------------
+# 4. Local Focus Accountability Coach (ActivityWatch + ScreenTime + Attempts)
+# ---------------------------------------------------------------------------
+def build_accountability_coach(
+    *,
+    aw_summary: dict[str, Any] | None,
+    st_summary: dict[str, Any] | None,
+    attempts_path: Path | None,
+    desktop_today: dict[str, Any] | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Reconcile real OS screen time (AW/Desktop/ScreenTime) against actual Study-OS exam output."""
+    ref_now = (now or datetime.now(OSLO_TZ)).astimezone(OSLO_TZ)
+    today_key = ref_now.strftime("%Y-%m-%d")
+    cutoff_7d = ref_now - timedelta(days=7)
+
+    # 1. Pick freshest OS activity source for today (ActivityWatch > DesktopTracker)
+    os_source = "none"
+    active_sec = 0.0
+    deep_sec = 0.0
+    distraction_sec = 0.0
+    top_distraction_app = ""
+
+    aw_today = (aw_summary or {}).get("today") if isinstance(aw_summary, dict) and aw_summary.get("available") else None
+    if isinstance(aw_today, dict) and float(aw_today.get("activeSec") or 0.0) > 0:
+        os_source = "activitywatch"
+        active_sec = float(aw_today.get("activeSec") or 0.0)
+        cats = aw_today.get("byCategory") or {}
+        deep_sec = float(cats.get("deep_study") or 0.0) + float(cats.get("reading_notes") or 0.0)
+        distraction_sec = float(cats.get("distraction") or 0.0)
+        for item in aw_today.get("topApps") or []:
+            if item.get("category") == "distraction":
+                top_distraction_app = str(item.get("app") or "")
+                break
+    elif isinstance(desktop_today, dict) and float(desktop_today.get("activeSec") or 0.0) > 0:
+        os_source = "desktop_tracker"
+        active_sec = float(desktop_today.get("activeSec") or 0.0)
+        cats = desktop_today.get("byCategory") or {}
+        deep_sec = float(cats.get("deep_study") or 0.0) + float(cats.get("reading_notes") or 0.0)
+        distraction_sec = float(cats.get("distraction") or 0.0)
+        for item in desktop_today.get("topApps") or []:
+            if item.get("category") == "distraction":
+                top_distraction_app = str(item.get("app") or "")
+                break
+
+    deep_pct = round((deep_sec / active_sec) * 100.0, 1) if active_sec > 0 else None
+    distraction_min = round(distraction_sec / 60.0, 1)
+
+    # 2. Read Study-OS attempts (today + 7-day weak topic signal)
+    today_attempts = 0
+    today_acc_sum = 0.0
+    today_beat_ai = 0
+    today_study_sec = 0.0
+    topic_stats: dict[str, dict[str, Any]] = {}
+
+    if attempts_path is not None and attempts_path.is_file():
+        try:
+            with attempts_path.open("r", encoding="utf-8") as fh:
+                for raw_line in fh:
+                    line = raw_line.strip()
+                    if not line:
+                        continue
+                    try:
+                        row = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(row, dict):
+                        continue
+                    ts = _parse_iso_dt(row.get("timestamp") or row.get("ts") or row.get("createdAt"))
+                    if ts is None:
+                        continue
+                    ts_oslo = ts.astimezone(OSLO_TZ)
+                    acc = row.get("accuracy")
+                    acc_val = float(acc) if isinstance(acc, (int, float)) else None
+                    if ts_oslo.strftime("%Y-%m-%d") == today_key:
+                        today_attempts += 1
+                        if acc_val is not None:
+                            today_acc_sum += acc_val
+                        if row.get("beatAi") or row.get("beat_ai"):
+                            today_beat_ai += 1
+                        dur_s = float(row.get("elapsedSec") or row.get("activeSec") or row.get("durationSec") or 0.0)
+                        if 0 < dur_s < 7200:
+                            today_study_sec += dur_s
+                    if ts_oslo >= cutoff_7d and acc_val is not None:
+                        cid = str(row.get("courseId") or "")
+                        tid = str(row.get("topicId") or "")
+                        if cid and tid:
+                            tkey = f"{cid}:{tid}"
+                            st = topic_stats.setdefault(tkey, {"courseId": cid, "topicId": tid, "n": 0, "accSum": 0.0})
+                            st["n"] += 1
+                            st["accSum"] += acc_val
+        except OSError:
+            pass
+
+    today_acc_pct = round((today_acc_sum / today_attempts) * 100.0, 1) if today_attempts > 0 else None
+    today_beat_ai_pct = round((today_beat_ai / today_attempts) * 100.0, 1) if today_attempts > 0 else None
+    today_study_min = round(today_study_sec / 60.0, 1)
+
+    weak_topics = sorted(
+        (
+            {
+                "courseId": v["courseId"],
+                "topicId": v["topicId"],
+                "attempts7d": v["n"],
+                "accuracyPct": round((v["accSum"] / v["n"]) * 100.0, 1),
+            }
+            for v in topic_stats.values()
+            if v["n"] >= 2
+        ),
+        key=lambda x: (x["accuracyPct"], -x["attempts7d"]),
+    )[:3]
+
+    # 3. ScreenTime 14-day daily average context
+    avg_daily_hours_14d = None
+    if isinstance(st_summary, dict) and st_summary.get("available"):
+        days = st_summary.get("last14Days") or []
+        if days:
+            avg_daily_hours_14d = round(sum(float(d.get("hours") or 0.0) for d in days) / len(days), 1)
+
+    # 4. Synthesize verdict & concrete next actions
+    if os_source == "none" and today_attempts == 0:
+        verdict = "no_data"
+        headline = "Start a study block or enable ActivityWatch to reconcile focus hours against exam accuracy."
+    elif (deep_pct is not None and deep_pct >= 65.0 and distraction_min <= 10.0) and (today_acc_pct is None or today_acc_pct >= 72.0):
+        verdict = "locked_in"
+        headline = f"Locked in: {deep_pct:.0f}% deep-study screen ratio with {distraction_min:.0f}m distraction leak."
+    elif distraction_min >= 20.0 or (deep_pct is not None and deep_pct < 45.0):
+        verdict = "leaking"
+        headline = f"Focus leak detected: {distraction_min:.0f}m in distraction apps ({top_distraction_app or 'mixed'}) · {deep_pct if deep_pct is not None else 0:.0f}% deep study."
+    else:
+        verdict = "solid"
+        headline = f"Solid pace: {deep_pct if deep_pct is not None else 0:.0f}% deep study · {today_attempts} attempts today ({today_acc_pct if today_acc_pct is not None else 0:.0f}% acc)."
+
+    actions: list[str] = []
+    if distraction_min >= 10.0 and top_distraction_app:
+        actions.append(f"Arm Focus Shield on {top_distraction_app} ({distraction_min:.0f}m leak today) during your next 50m study wave.")
+    if weak_topics:
+        wt = weak_topics[0]
+        actions.append(f"Highest-EV drill next: {wt['courseId']} Topic {wt['topicId']} ({wt['accuracyPct']:.0f}% acc across {wt['attempts7d']} attempts in 7d).")
+    if today_beat_ai_pct is not None and today_beat_ai_pct < 40.0 and today_attempts >= 5:
+        actions.append(f"Today's Beat-AI pace is {today_beat_ai_pct:.0f}% — switch to timed 15m sprints on familiar items to sharpen exam speed.")
+    if avg_daily_hours_14d is not None:
+        actions.append(f"14-day ScreenTime baseline: {avg_daily_hours_14d:.1f}h/day across archived Mac/iOS sessions.")
+    if not actions:
+        actions.append("Run a 50/10 timed block and keep deep-study ratio above 70%.")
+
+    return {
+        "day": today_key,
+        "osSource": os_source,
+        "verdict": verdict,
+        "headline": headline,
+        "deepFocusPct": deep_pct,
+        "activeOsMin": round(active_sec / 60.0, 1),
+        "deepOsMin": round(deep_sec / 60.0, 1),
+        "distractionMin": distraction_min,
+        "topDistractionApp": top_distraction_app or None,
+        "todayAttempts": today_attempts,
+        "todayAccuracyPct": today_acc_pct,
+        "todayBeatAiPct": today_beat_ai_pct,
+        "todayStudyMin": today_study_min,
+        "avgDailyHours14d": avg_daily_hours_14d,
+        "weakTopics7d": weak_topics,
+        "nextActions": actions[:3],
+    }

@@ -101,9 +101,13 @@ def run_qa(site: str, worker: str, sample_per_inst: int) -> tuple[list[str], lis
         "/norsk.html",
         "/gpa-calculator.html",
         "/exchange-gpa-converter.html",
+        "/python-sandbox.html",
         "/grades/index.html",
         "/grades/ca/ubc.html",
         "/grades/us/uiuc.html",
+        "/grades/de/index.html",
+        "/grades/nl/index.html",
+        "/grades/au/index.html",
     ]
     for path in core_pages:
         code, _, raw = fetch(f"{site}{path}")

@@ -587,6 +587,133 @@ html[data-theme="dark"] .intl-arb-pill.is-strict {
   min-height: 310px;
 }
 
+/* In-Browser Python Catch-Up Sandbox (BI EBA 3400 & UiA DAT-100 / IKT-103) */
+.py-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.py-ex-list {
+  display: grid;
+  gap: 6px;
+  min-height: 460px;
+}
+
+.py-ex-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel-alt);
+  color: var(--ink);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.py-ex-item:hover {
+  border-color: var(--accent);
+}
+
+.py-ex-item.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+html[data-theme="dark"] .py-ex-item.is-active {
+  color: #071915;
+}
+
+.py-ex-item.is-done:not(.is-active) {
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
+.py-ex-mod {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.py-ex-name {
+  font-size: 13px;
+  font-weight: 620;
+}
+
+.py-editor {
+  width: 100%;
+  min-height: 220px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel-alt);
+  color: var(--ink);
+  font: 500 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  resize: vertical;
+  tab-size: 4;
+}
+
+.py-output {
+  min-height: 92px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel-alt);
+  font-size: 13px;
+}
+
+.py-test-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 8px;
+  margin-bottom: 5px;
+}
+
+.py-test-row.is-pass {
+  background: rgba(16, 185, 129, 0.14);
+  color: #065f46;
+}
+
+.py-test-row.is-fail {
+  background: rgba(239, 68, 68, 0.13);
+  color: #b91c1c;
+}
+
+html[data-theme="dark"] .py-test-row.is-pass {
+  color: #6ee7b7;
+}
+
+html[data-theme="dark"] .py-test-row.is-fail {
+  color: #fca5a5;
+}
+
+.py-stdout pre,
+.py-err pre,
+.py-code-box {
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  font: 500 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 820px) {
+  .py-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Global Grades Hub Cards */
 .grades-hub-grid {
   display: grid;

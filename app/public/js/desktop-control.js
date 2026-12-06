@@ -1309,6 +1309,7 @@ window.StudyDesktopControl = (() => {
     const ext = state.extTelemetry || {};
     const aw = ext.activityWatch || null;
     const stArch = ext.screenTimeArchive || null;
+    const coach = ext.accountabilityCoach || null;
     const upd = state.updateStatus || null;
 
     let extSourcesHtml = '';
@@ -1372,7 +1373,32 @@ window.StudyDesktopControl = (() => {
           }
         </div>
       `;
-      extSourcesHtml = `<div class="dc-ext-grid">${awCard}${stCard}</div>`;
+      const coachHtml = coach
+        ? (() => {
+            const vCls = coach.verdict === 'locked_in' ? 'is-live' : coach.verdict === 'leaking' ? 'is-paused' : 'is-off';
+            const vLbl = coach.verdict === 'locked_in' ? 'Locked In' : coach.verdict === 'leaking' ? 'Focus Leak' : coach.verdict === 'solid' ? 'Solid Pace' : 'Standby';
+            const acts = Array.isArray(coach.nextActions) && coach.nextActions.length
+              ? `<ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:3px;color:var(--muted,#4e5c59)">${coach.nextActions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>`
+              : '';
+            return `
+              <div class="dc-ext-box" style="grid-column:1 / -1">
+                <div class="dc-ext-head">
+                  <strong>Focus Accountability Coach (OS Screen Time vs Grade Output)</strong>
+                  <span class="dc-pill ${vCls}">${esc(vLbl)}</span>
+                </div>
+                <div style="font-weight:600;color:var(--text,var(--ink,#111615))">${esc(coach.headline || '')}</div>
+                <div style="display:flex;flex-wrap:wrap;gap:12px;color:var(--muted,#4e5c59);font-variant-numeric:tabular-nums">
+                  ${coach.deepFocusPct != null ? `<span>Deep Study Ratio: <strong>${esc(Number(coach.deepFocusPct).toFixed(0))}%</strong></span>` : ''}
+                  <span>Distraction Leak: <strong>${esc(Number(coach.distractionMin || 0).toFixed(0))}m</strong></span>
+                  <span>Today Attempts: <strong>${esc(coach.todayAttempts || 0)}</strong>${coach.todayAccuracyPct != null ? ` (${esc(Number(coach.todayAccuracyPct).toFixed(0))}% acc)` : ''}</span>
+                  ${coach.avgDailyHours14d != null ? `<span>14d Screen Avg: <strong>${esc(Number(coach.avgDailyHours14d).toFixed(1))}h/day</strong></span>` : ''}
+                </div>
+                ${acts}
+              </div>
+            `;
+          })()
+        : '';
+      extSourcesHtml = `<div class="dc-ext-grid">${awCard}${stCard}${coachHtml}</div>`;
     }
 
     let updateBarHtml = '';

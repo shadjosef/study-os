@@ -98,20 +98,47 @@ SHARD_PAGE_CONFIG: dict[str, dict[str, str]] = {
     "dk-programs": {
         "rel_path": "grades/dk/index.html",
         "title": "Denmark 7-Point Scale (CBS, DTU) to ECTS | Study-OS",
-        "desc": "Official Danish UFM 7-trinsskalaen (12=A, 10=B, 7=C) conversion guide for CBS ISUP Summer, Aarhus, SDU, and DTU exchange students.",
-        "h1_en": "Denmark 7-Point Scale (7-trinsskalaen) & CBS Exchange Guide",
-        "h1_nb": "Danmark 7-trinsskalaen (CBS, Aarhus, DTU) & ECTS-guide",
+        "desc": "Official Danish UFM 7-trinsskalaen (12=A, 10=B, 7=C) conversion guide for CBS ISUP Summer, Aarhus, Aalborg, SDU, and DTU students.",
+        "h1_en": "Denmark 7-Point Scale (7-trinsskalaen) & BI / UiA Guide",
+        "h1_nb": "Danmark 7-trinsskalaen (CBS, Aarhus, AAU, DTU) & ECTS",
         "eyebrow_en": "Denmark · Official UFM 1-to-1 Nordic ECTS Scale Benchmark",
         "eyebrow_nb": "Danmark · Offisiell UFM 1-til-1 nordisk ECTS-skala",
+    },
+    "de-programs": {
+        "rel_path": "grades/de/index.html",
+        "title": "Germany 1.0-5.0 Grades (Mannheim, TUM) to ECTS | Study-OS",
+        "desc": "Convert German inverted 1.0-5.0 grades to Norwegian ECTS for BI Oslo & UiA partners Mannheim, Konstanz, WHU, TUM, and FH Kiel.",
+        "h1_en": "Germany 1.0–5.0 Grading (Mannheim, Konstanz, WHU & TUM)",
+        "h1_nb": "Tyskland 1,0–5,0 karakterskala (Mannheim, Konstanz, WHU)",
+        "eyebrow_en": "Germany · Official KMK 1.0–5.0 Inverted Scale · BI & UiA Partners",
+        "eyebrow_nb": "Tyskland · Offisiell KMK 1,0–5,0-skala · BI & UiA-partnere",
+    },
+    "nl-programs": {
+        "rel_path": "grades/nl/index.html",
+        "title": "Netherlands 1-10 Grades (RSM, Groningen) ECTS | Study-OS",
+        "desc": "Official Dutch Nuffic 1-10 grading guide & ECTS conversion for BI Oslo and UiA exchange partners RSM Erasmus, Groningen & Twente.",
+        "h1_en": "Netherlands 1–10 Grading (RSM, Groningen, Twente & Tilburg)",
+        "h1_nb": "Nederland 1–10 karakterskala (RSM, Groningen, Twente)",
+        "eyebrow_en": "Netherlands · Official Nuffic 1–10 Scale · BI & UiA Partners",
+        "eyebrow_nb": "Nederland · Offisiell Nuffic 1–10-skala · BI & UiA-partnere",
+    },
+    "au-programs": {
+        "rel_path": "grades/au/index.html",
+        "title": "Australia Grades (USyd, UNSW, Bond) to ECTS | Study-OS",
+        "desc": "Official Australian HD/D/C/P to Norwegian ECTS guide for BI Oslo and UiA exchange partners USyd, UNSW, UTS, Adelaide, and Bond.",
+        "h1_en": "Australia HD/D/C/P Grading (USyd, UNSW, UTS & Bond)",
+        "h1_nb": "Australia HD/D/C/P karakterskala (USyd, UNSW, UTS, Bond)",
+        "eyebrow_en": "Australia · Official AQF Grading Standard · BI & UiA Partners",
+        "eyebrow_nb": "Australia · Offisiell AQF-skala · BI & UiA-partnere",
     },
     "no": {
         "rel_path": "grades/no/index.html",
         "title": "Norway University Grades (HK-dir DBH) Overview | Study-OS",
-        "desc": "Official HK-dir DBH grade baseline across 1,299 Norwegian A–F courses (BI, NTNU, UiO, NHH, UiB): 2.91 avg ECTS, 14.1% A-rate.",
-        "h1_en": "Norway University Grade Baseline (HK-dir DBH · 1,299 Courses)",
+        "desc": "Official HK-dir DBH baseline across 1,299 Norwegian A-F courses (BI 2.83, UiA 2.88, National 2.91 avg ECTS, 14.1% A-rate).",
+        "h1_en": "Norway University Grade Baseline (HK-dir DBH · BI & UiA)",
         "h1_nb": "Norsk karakterstatistikk — nasjonal referanse (HK-dir DBH)",
-        "eyebrow_en": "Norway · HK-dir DBH National Baseline (1,023,850 Candidates)",
-        "eyebrow_nb": "Norge · HK-dir DBH nasjonal referanse (1 023 850 kandidater)",
+        "eyebrow_en": "Norway · HK-dir DBH National, BI Oslo & UiA Baselines",
+        "eyebrow_nb": "Norge · HK-dir DBH nasjonal, BI Oslo & UiA-referanse",
     },
 }
 
@@ -244,6 +271,7 @@ def _nav_html(prefix: str, badge_en: str, badge_nb: str) -> str:
           <a class="ghost-btn" href="{prefix}emnebase.html?mode=intl" {_bi_attrs("Exchange EV Finder", "Utveksling EV")}>Exchange EV Finder</a>
           <a class="ghost-btn" href="{prefix}emnebase.html?mode=compare" {_bi_attrs("Country Comparator", "Sammenlign land")}>Country Comparator</a>
           <a class="ghost-btn" href="{prefix}exchange-gpa-converter.html" {_bi_attrs("Exchange GPA Converter", "Utveksling GPA")}>Exchange GPA Converter</a>
+          <a class="ghost-btn" href="{prefix}python-sandbox.html" {_bi_attrs("Python Sandbox", "Python-øving")}>Python Sandbox</a>
           <a class="ghost-btn" href="{prefix}grades/index.html" {_bi_attrs("All Universities", "Alle universiteter")}>All Universities</a>
         </div>
         <div class="seo-nav-right">
@@ -262,6 +290,7 @@ def _footer_html(prefix: str) -> str:
         <a href="{prefix}emnebase.html" {_bi_attrs("Emnebase", "Emnebase")}>Emnebase</a>
         <a href="{prefix}grades/index.html" {_bi_attrs("Global Grades", "Globale karakterer")}>Global Grades</a>
         <a href="{prefix}exchange-gpa-converter.html" {_bi_attrs("Exchange Converter", "Utvekslingskalkulator")}>Exchange Converter</a>
+        <a href="{prefix}python-sandbox.html" {_bi_attrs("Python Sandbox", "Python-øving")}>Python Sandbox</a>
         <a href="{prefix}gpa-calculator.html" {_bi_attrs("Norwegian GPA", "Karaktersnitt")}>Norwegian GPA</a>
         <a href="{prefix}universities.html" {_bi_attrs("Universities", "Universiteter")}>Universities</a>
         <a href="{prefix}privacy.html" {_bi_attrs("Privacy", "Personvern")}>Privacy</a>
@@ -454,7 +483,7 @@ def _generate_grades_hub(
     today_iso: str,
 ) -> tuple[str, str, str]:
     title = "Global University Grade Explorer & Comparator | Study-OS"
-    desc = "Compare normalized university grade distributions, A-rates, fail rates & summer exchange EV across Norway, USA, Canada, UK, and Denmark."
+    desc = "Compare normalized university grades, A-rates, fail rates & BI/UiA exchange EV across Norway, USA, Canada, UK, Denmark, Germany, NL & AU."
     canonical = f"{base}/grades/index.html"
     md_url = f"{base}/grades/index.md"
     shards = manifest.get("shards") or []
@@ -554,14 +583,15 @@ def _generate_grades_hub(
 <body>
   <a class="skip-link" href="#main-content" {_bi_attrs("Skip to main content", "Hopp til hovedinnhold")}>Skip to main content</a>
   <div class="seo-shell">
-{_nav_html("../", f"5 Countries · {total_records:,} Records", f"5 land · {total_records:,} oppføringer")}
+{_nav_html("../", f"8 Countries · {total_records:,} Records", f"8 land · {total_records:,} oppføringer")}
     <main id="main-content" tabindex="-1">
       <article class="panel seo-hero" style="margin-bottom:16px">
-        <span class="eyebrow" {_bi_attrs("International Emnebase · Exchange & Summer School EV", "Internasjonal Emnebase · Utveksling & sommerskole EV")}>International Emnebase · Exchange &amp; Summer School EV</span>
+        <span class="eyebrow" {_bi_attrs("International Emnebase · BI Oslo & UiA Exchange EV", "Internasjonal Emnebase · BI Oslo & UiA Utveksling EV")}>International Emnebase · BI Oslo &amp; UiA Exchange EV</span>
         <h1 {_bi_attrs("Global University Grade Distributions &amp; Exchange Comparator", "Internasjonale karakterfordelinger &amp; utvekslings-comparator")}>Global University Grade Distributions &amp; Exchange Comparator</h1>
-        <p class="seo-lead" {_bi_attrs("All public registrar datasets (HK-dir DBH Norway, UBC API, UIUC FOIA, UT Austin FOIA, Purdue BoilerGrades, UCSB PRA, UMD PlanetTerp, UK HESA, Denmark UFM) normalized to one 0–5 ECTS scale so you can spot grade conversion arbitrage and high-EV exchange or summer electives.", "Alle åpne universitetsdata (HK-dir DBH Norge, UBC, UIUC, UT Austin, Purdue, UCSB, UMD, UK HESA og Danmark UFM) normalisert til én 0–5 ECTS-skala slik at du enkelt finner beste utvekslings- og sommerskoleemner.")}>All public registrar datasets (HK-dir DBH Norway, UBC API, UIUC FOIA, UT Austin FOIA, Purdue BoilerGrades, UCSB PRA, UMD PlanetTerp, UK HESA, Denmark UFM) normalized to one 0–5 ECTS scale so you can spot grade conversion arbitrage and high-EV exchange or summer electives.</p>
+        <p class="seo-lead" {_bi_attrs("Official registrar datasets and national scales across 8 countries (Norway HK-dir DBH, Canada UBC, USA UIUC/UT Austin/Purdue/UCSB/UMD, UK HESA, Denmark UFM, Germany KMK, Netherlands Nuffic, Australia AQF) normalized to one 0–5 ECTS scale for BI Oslo, UiA, and Nordic students.", "Offisielle universitetsdata og nasjonale skalaer på tvers av 8 land (Norge, Canada, USA, UK, Danmark, Tyskland, Nederland og Australia) normalisert til én 0–5 ECTS-skala for BI Oslo, UiA og nordiske studenter.")}>Official registrar datasets and national scales across 8 countries (Norway HK-dir DBH, Canada UBC, USA UIUC/UT Austin/Purdue/UCSB/UMD, UK HESA, Denmark UFM, Germany KMK, Netherlands Nuffic, Australia AQF) normalized to one 0–5 ECTS scale for BI Oslo, UiA, and Nordic students.</p>
         <div class="seo-cta-row">
-          <a class="primary-btn" href="../emnebase.html?mode=intl" {_bi_attrs("Launch Interactive Exchange EV Finder →", "Åpne interaktiv utvekslings-EV utforsker →")}>Launch Interactive Exchange EV Finder →</a>
+          <a class="primary-btn" href="../emnebase.html?mode=intl&amp;partner=BI%20Oslo" {_bi_attrs("BI Oslo Exchange Finder →", "BI Oslo utvekslings-EV →")}>BI Oslo Exchange Finder →</a>
+          <a class="ghost-btn" href="../emnebase.html?mode=intl&amp;partner=UiA" {_bi_attrs("UiA Exchange Finder →", "UiA utvekslings-EV →")}>UiA Exchange Finder →</a>
           <a class="ghost-btn" href="../emnebase.html?mode=compare" {_bi_attrs("Side-by-Side Country Comparator", "Sammenlign land side-om-side")}>Side-by-Side Country Comparator</a>
           <a class="ghost-btn" href="../exchange-gpa-converter.html" {_bi_attrs("8-Scale Exchange GPA Converter", "8-skala utvekslingskalkulator")}>8-Scale Exchange GPA Converter</a>
         </div>
@@ -680,6 +710,8 @@ def _generate_shard_page(
         outcomes_lines.append(f"In Work or Further Study (HESA): <strong>{outcomes['workOrStudyPct']}%</strong>")
     if outcomes.get("biOsloEctsAvg") is not None:
         outcomes_lines.append(f"BI Oslo Baseline (196 A–F courses): <strong>{outcomes['biOsloEctsAvg']} ECTS · {outcomes['biOsloTopBandPct']}% A · {outcomes['biOsloFailPct']}% fail</strong>")
+    if outcomes.get("uiaEctsAvg") is not None:
+        outcomes_lines.append(f"UiA Baseline (161 A–F courses): <strong>{outcomes['uiaEctsAvg']} ECTS · {outcomes['uiaTopBandPct']}% A · {outcomes['uiaFailPct']}% fail</strong>")
     if outcomes.get("notes"):
         outcomes_lines.append(escape(str(outcomes["notes"])))
 
@@ -893,6 +925,177 @@ def _generate_shard_page(
     return (canonical, "0.85", "weekly")
 
 
+def _generate_python_sandbox_page(
+    *,
+    out_dir: Path,
+    base: str,
+    seo_css_root: str,
+    intl_css_root: str,
+    i18n_js_root: str,
+    py_js_root: str,
+    seo_theme_script: str,
+    today_iso: str,
+) -> tuple[str, str, str]:
+    title = "Python Practice Sandbox (BI EBA 3400 & UiA) | Study-OS"
+    desc = "Free in-browser Python 3.12 sandbox with 12 auto-graded exercises from Loops to NPV, CSV parsing & exam debugging for BI Oslo & UiA."
+    canonical = f"{base}/python-sandbox.html"
+    md_url = f"{base}/python-sandbox.md"
+
+    py_faqs = [
+        (
+            "Does this Python sandbox run real Python without installing anything?",
+            "Kjører denne Python-sandkassen ekte Python uten installasjon?",
+            "Yes. When you click Run, Study-OS lazily loads Pyodide (Python 3.12 compiled to WebAssembly) directly inside your browser tab — zero server uploads, zero account required, works on Mac, Windows, Chromebook, and iPad.",
+            "Ja. Når du klikker Kjør laster Study-OS inn Pyodide (Python 3.12 i WebAssembly) direkte i nettleseren din — ingen opplasting, ingen innlogging, virker på Mac, Windows, Chromebook og iPad.",
+        ),
+        (
+            "Which BI Oslo and UiA courses does this Python catch-up track match?",
+            "Hvilke BI Oslo- og UiA-emner passer dette Python-opplegget til?",
+            "The 12 progressive exercises start right at the Loops chapter (for/while) and build through list comprehensions, functions (NPV & weighted ECTS GPA), dictionaries, CSV parsing, moving averages, and classic exam debugging — directly aligned with BI Oslo EBA 3400 (Programming & Data Analytics) and UiA DAT-100 / IKT-103 / ME-100.",
+            "De 12 øvingsoppgavene starter rett på løkker (for/while) og bygger videre til list comprehensions, funksjoner (NPV & vektet ECTS), ordbøker, CSV-parsing, glidende gjennomsnitt og typiske eksamensfeil — direkte tilpasset BI Oslo EBA 3400 og UiA DAT-100 / IKT-103 / ME-100.",
+        ),
+    ]
+
+    json_ld = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "WebApplication",
+                "@id": f"{canonical}#app",
+                "name": "Study-OS In-Browser Python Catch-Up Sandbox (BI Oslo & UiA)",
+                "url": canonical,
+                "description": desc,
+                "applicationCategory": "EducationalApplication",
+                "operatingSystem": "All",
+                "isAccessibleForFree": True,
+                "offers": {"@type": "Offer", "price": "0", "priceCurrency": "NOK"},
+                "dateModified": today_iso,
+            },
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {"@type": "ListItem", "position": 1, "name": "Study-OS", "item": f"{base}/"},
+                    {"@type": "ListItem", "position": 2, "name": "Python Sandbox", "item": canonical},
+                ],
+            },
+            {
+                "@type": "FAQPage",
+                "mainEntity": [
+                    {"@type": "Question", "name": q_en, "acceptedAnswer": {"@type": "Answer", "text": a_en}}
+                    for q_en, _q_nb, a_en, _a_nb in py_faqs
+                ],
+            },
+        ],
+    }
+
+    head = _head_html(
+        title=title,
+        desc=desc,
+        canonical=canonical,
+        md_url=md_url,
+        base=base,
+        prefix="./",
+        seo_css_href=seo_css_root,
+        intl_css_href=intl_css_root,
+        i18n_js_src=i18n_js_root,
+        seo_theme_script=seo_theme_script,
+        json_ld=json_ld,
+    )
+
+    faq_html = "".join(
+        f'          <details class="seo-faq-item"><summary {_bi_attrs(q_en, q_nb)}>{escape(q_en)}</summary><p {_bi_attrs(a_en, a_nb)}>{escape(a_en)}</p></details>\n'
+        for q_en, q_nb, a_en, a_nb in py_faqs
+    )
+
+    html = f"""{head}
+<body>
+  <a class="skip-link" href="#main-content" {_bi_attrs("Skip to main content", "Hopp til hovedinnhold")}>Skip to main content</a>
+  <div class="seo-shell">
+{_nav_html("./", "Python 3.12 WASM · BI & UiA", "Python 3.12 WASM · BI & UiA")}
+    <main id="main-content" tabindex="-1">
+      <article class="panel seo-hero" style="margin-bottom:16px">
+        <span class="eyebrow" {_bi_attrs("Interactive Catch-Up Track · BI EBA 3400 & UiA DAT-100 / IKT-103", "Interaktivt opplegg · BI EBA 3400 & UiA DAT-100 / IKT-103")}>Interactive Catch-Up Track · BI EBA 3400 &amp; UiA DAT-100 / IKT-103</span>
+        <h1 {_bi_attrs("In-Browser Python Catch-Up Sandbox (Loops to Exam Mastery)", "Python-sandkasse i nettleseren (Fra løkker til eksamensnivå)")}>In-Browser Python Catch-Up Sandbox (Loops to Exam Mastery)</h1>
+        <p class="seo-lead" {_bi_attrs("Master Python from the Loops chapter up to next-semester exam speed with 12 auto-graded BI & UiA problems running real Python 3.12 locally in your browser (Pyodide WASM).", "Mestre Python fra løkke-kapittelet og helt opp til eksamensnivå med 12 automatisk rettede BI- og UiA-oppgaver som kjører ekte Python 3.12 lokalt i nettleseren.")}>Master Python from the Loops chapter up to next-semester exam speed with 12 auto-graded BI &amp; UiA problems running real Python 3.12 locally in your browser (Pyodide WASM).</p>
+        <div class="seo-cta-row" style="margin-top:10px">
+          <span id="py-progress-badge" class="badge">0 / 12 mastered</span>
+          <a class="ghost-btn" href="./courses/prog-3021.html" {_bi_attrs("EBA 3400 Course Guide", "EBA 3400 Emneguide")}>EBA 3400 Course Guide</a>
+          <a class="ghost-btn" href="./uni/uia.html" {_bi_attrs("UiA Study Hub", "UiA-guide")}>UiA Study Hub</a>
+        </div>
+      </article>
+
+      <section class="py-layout" style="margin-bottom:16px" aria-label="Python interactive workspace">
+        <aside class="panel seo-card" style="padding:12px">
+          <h2 style="margin:0 0 8px;font-size:15px" {_bi_attrs("12-Step Catch-Up Curriculum", "12-stegs pensumstige")}>12-Step Catch-Up Curriculum</h2>
+          <div id="py-ex-list" class="py-ex-list"></div>
+        </aside>
+
+        <div class="panel seo-card" style="display:grid;gap:10px">
+          <div>
+            <span id="py-active-mod" class="eyebrow">1 · Loops · BI EBA 3400 · UiA DAT-100</span>
+            <h2 id="py-active-title" style="margin:3px 0 6px">Running Revenue Total (for loop)</h2>
+            <p id="py-active-prompt" style="margin:0;line-height:1.55;font-size:14.5px">Write a function `positive_total(nums)` that sums strictly positive values.</p>
+          </div>
+
+          <label for="py-editor" class="muted" style="font-size:12px;font-weight:600" {_bi_attrs("Python 3.12 Editor (Tab = 4 spaces · Cmd/Ctrl + Enter = Run)", "Python 3.12-editor (Tab = 4 mellomrom · Cmd/Ctrl + Enter = Kjør)")}>Python 3.12 Editor (Tab = 4 spaces · Cmd/Ctrl + Enter = Run)</label>
+          <textarea id="py-editor" class="py-editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+
+          <div class="seo-cta-row" style="margin:0">
+            <button type="button" id="py-run-btn" class="primary-btn" {_bi_attrs("Run & Check Tests (⌘/Ctrl+Enter)", "Kjør & test (⌘/Ctrl+Enter)")}>Run &amp; Check Tests (⌘/Ctrl+Enter)</button>
+            <button type="button" id="py-hint-btn" class="ghost-btn" {_bi_attrs("Hint", "Hint")}>Hint</button>
+            <button type="button" id="py-sol-btn" class="ghost-btn" {_bi_attrs("Worked Solution", "Løsningsforslag")}>Worked Solution</button>
+            <button type="button" id="py-reset-btn" class="ghost-btn" {_bi_attrs("Reset", "Tilbakestill")}>Reset</button>
+            <button type="button" id="py-next-btn" class="ghost-btn" {_bi_attrs("Next Exercise →", "Neste oppgave →")}>Next Exercise →</button>
+          </div>
+
+          <div id="py-hint-box" class="intl-baseline-strip" hidden></div>
+          <pre id="py-solution-box" class="py-code-box" hidden></pre>
+
+          <div>
+            <strong style="font-size:12.5px;display:block;margin-bottom:5px" {_bi_attrs("Test Results & Output", "Testresultater & utdata")}>Test Results &amp; Output</strong>
+            <div id="py-output" class="py-output" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <section style="margin-bottom:16px">
+        <h2 style="margin:0 0 8px" {_bi_attrs("Python Sandbox FAQ", "Ofte stilte spørsmål")}>Python Sandbox FAQ</h2>
+        <div class="seo-faq">
+{faq_html}        </div>
+      </section>
+    </main>
+{_footer_html("./")}
+  </div>
+  <script src="{escape(py_js_root, quote=True)}" defer></script>
+</body>
+</html>
+"""
+    (out_dir / "python-sandbox.html").write_text(html, encoding="utf-8")
+
+    faq_md = "\n\n".join(f"### {q}\n{a}" for q, _qn, a, _an in py_faqs)
+    md = f"""# Study-OS In-Browser Python Catch-Up Sandbox (BI Oslo EBA 3400 & UiA DAT-100 / IKT-103)
+
+- **Canonical page:** {canonical}
+- **Markdown mirror:** {md_url}
+- **Updated:** {today_iso}
+- **Runtime:** Python 3.12 via Pyodide WebAssembly (lazy-loaded on click, 100% private in browser)
+
+## 12-Step Catch-Up Curriculum
+1. **Loops (`for`, `while`):** Running Revenue Total, Compound Interest Years to Target
+2. **Lists & Comprehensions:** Filter High-Margin Products, Clean & Deduplicate Course Codes
+3. **Functions:** Net Present Value (NPV), Weighted Norwegian ECTS GPA
+4. **Dictionaries & Grouping:** Grade Frequency Counter, Top Sales Region Aggregator
+5. **Data Parsing & Analytics:** Clean CSV Mean with NA handling, Rolling Moving Average
+6. **Exam Sprint & Debugging:** Classic Mutable Default + Off-By-One Bug Fix, Portfolio Return Summary
+
+## Frequently Asked Questions
+
+{faq_md}
+"""
+    (out_dir / "python-sandbox.md").write_text(md, encoding="utf-8")
+    return (canonical, "0.85", "weekly")
+
+
 def generate_intl_seo_pages(
     *,
     out_dir: Path,
@@ -905,7 +1108,7 @@ def generate_intl_seo_pages(
     today_iso: str,
     grades_dir: Path | None = None,
 ) -> list[tuple[str, str, str]]:
-    """Generate `/exchange-gpa-converter.html`, `/grades/index.html`, and all `/grades/<country>/<uni>.html` pages."""
+    """Generate `/exchange-gpa-converter.html`, `/python-sandbox.html`, `/grades/index.html`, and all `/grades/<country>/<uni>.html` pages."""
     gdir = grades_dir or (out_dir / "data" / "grades")
     idx_path = gdir / "index.json"
     if not idx_path.is_file():
@@ -926,6 +1129,8 @@ def generate_intl_seo_pages(
     scales_js_root = f"./js/core/grade-scales.js?v={scales_v}" if scales_v else "./js/core/grade-scales.js"
     conv_v = _asset_hash(out_dir / "js" / "exchange-converter.js")
     conv_js_root = f"./js/exchange-converter.js?v={conv_v}" if conv_v else "./js/exchange-converter.js"
+    py_v = _asset_hash(out_dir / "js" / "python-sandbox.js")
+    py_js_root = f"./js/python-sandbox.js?v={py_v}" if py_v else "./js/python-sandbox.js"
 
     sitemap_entries: list[tuple[str, str, str]] = []
 
@@ -938,6 +1143,19 @@ def generate_intl_seo_pages(
             i18n_js_root=i18n_js_root,
             scales_js_root=scales_js_root,
             conv_js_root=conv_js_root,
+            seo_theme_script=seo_theme_script,
+            today_iso=today_iso,
+        )
+    )
+
+    sitemap_entries.append(
+        _generate_python_sandbox_page(
+            out_dir=out_dir,
+            base=base,
+            seo_css_root=seo_css_root,
+            intl_css_root=intl_css_root,
+            i18n_js_root=i18n_js_root,
+            py_js_root=py_js_root,
             seo_theme_script=seo_theme_script,
             today_iso=today_iso,
         )

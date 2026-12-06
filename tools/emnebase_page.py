@@ -366,7 +366,7 @@ def generate_emnebase_page(
           <span class="eb-hero-kpi"><strong {_bi_attrs(f"{total_courses_fmt} emner", f"{total_courses_en} courses")}>{escape(total_courses_fmt)} emner</strong></span>
           <span class="eb-hero-kpi"><strong {_bi_attrs(f"{total_unis} universiteter", f"{total_unis} universities")}>{total_unis} universiteter</strong></span>
           <span class="eb-hero-kpi"><strong {_bi_attrs(f"{year_span_cnt} år ({year_start}–{year_end})", f"{year_span_cnt} years ({year_start}–{year_end})")}>{year_span_cnt} år ({escape(year_start)}–{escape(year_end)})</strong></span>
-          <span class="eb-hero-kpi is-accent"><strong {_bi_attrs("5 land · Utveksling & Sommerskole", "5 countries · Exchange & Summer")}>5 land · Utveksling &amp; Sommerskole</strong></span>
+          <span class="eb-hero-kpi is-accent"><strong {_bi_attrs("8 land · Utveksling & Sommerskole", "8 countries · Exchange & Summer")}>8 land · Utveksling &amp; Sommerskole</strong></span>
         </div>
       </article>
 
@@ -375,7 +375,7 @@ def generate_emnebase_page(
           <button type="button" class="intl-mode-btn is-active" data-intl-mode="norway" aria-pressed="true" {_bi_attrs("Norge (HK-dir DBH)", "Norway (HK-dir DBH)")}>Norge (HK-dir DBH)</button>
           <button type="button" class="intl-mode-btn" data-intl-mode="intl" aria-pressed="false">
             <span {_bi_attrs("Utveksling & Sommerskole EV", "Exchange & Summer High-EV")}>Utveksling &amp; Sommerskole EV</span>
-            <span class="intl-pill-badge">5 land</span>
+            <span class="intl-pill-badge">8 land</span>
           </button>
           <button type="button" class="intl-mode-btn" data-intl-mode="compare" aria-pressed="false" {_bi_attrs("Sammenlign land & uni", "Country & Uni Comparator")}>Sammenlign land &amp; uni</button>
         </div>

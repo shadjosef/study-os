@@ -62,6 +62,7 @@ from canvas_bridge import (  # noqa: E402
 from canvas_browser import CanvasBrowser, MAX_SNAPSHOT_BYTES, extension_origin  # noqa: E402
 from desktop_integrations import (  # noqa: E402
     ActivityWatchAdapter,
+    build_accountability_coach,
     get_update_status,
     perform_self_update,
     read_app_version,
@@ -996,10 +997,20 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
             cats = cfg.get("categories") if isinstance(cfg, dict) else None
             aw_adapter = getattr(self.server, "activity_watch", None) or self._store().get_activity_watch()
             st_db_override = getattr(self.server, "screentime_db_path", None)
+            aw_sum = aw_adapter.get_today_summary(categories=cats)
+            st_sum = read_screentime_archive(st_db_override, categories=cats)
+            dt_status = self._desktop_tracker().status()
+            coach = build_accountability_coach(
+                aw_summary=aw_sum,
+                st_summary=st_sum,
+                attempts_path=self._store().attempts_path,
+                desktop_today=dt_status.get("today") if isinstance(dt_status, dict) else None,
+            )
             self.send_json({
                 "ok": True,
-                "activityWatch": aw_adapter.get_today_summary(categories=cats),
-                "screenTimeArchive": read_screentime_archive(st_db_override, categories=cats),
+                "activityWatch": aw_sum,
+                "screenTimeArchive": st_sum,
+                "accountabilityCoach": coach,
             })
             return
 

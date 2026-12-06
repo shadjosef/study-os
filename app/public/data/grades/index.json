@@ -1,11 +1,14 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-06T14:16:09Z",
-  "totalShards": 9,
-  "totalCourses": 3197,
+  "generatedAt": "2026-12-06T15:52:36Z",
+  "totalShards": 12,
+  "totalCourses": 3214,
   "countries": [
+    "AU",
     "CA",
+    "DE",
     "DK",
+    "NL",
     "NO",
     "UK",
     "US"
@@ -132,13 +135,80 @@
           "failPct": 12.2
         }
       }
+    },
+    "uia": {
+      "courseCount": 161,
+      "totalCandidates": 70840,
+      "summerCourses": 0,
+      "ectsNormalizedAvg": 2.88,
+      "topBandPct": 12.1,
+      "passRate": 90.9,
+      "failPct": 9.1,
+      "normDistPct": [
+        12.2,
+        23.7,
+        30.4,
+        16.7,
+        8.0,
+        9.1
+      ],
+      "bySubject": {
+        "econ": {
+          "courses": 1,
+          "ectsAvg": 3.25,
+          "topBandPct": 6.7,
+          "failPct": 1.0
+        },
+        "eng": {
+          "courses": 7,
+          "ectsAvg": 2.93,
+          "topBandPct": 9.4,
+          "failPct": 3.2
+        },
+        "law": {
+          "courses": 3,
+          "ectsAvg": 3.13,
+          "topBandPct": 7.2,
+          "failPct": 2.8
+        },
+        "math": {
+          "courses": 11,
+          "ectsAvg": 2.48,
+          "topBandPct": 14.3,
+          "failPct": 22.1
+        },
+        "mgmt": {
+          "courses": 9,
+          "ectsAvg": 3.02,
+          "topBandPct": 11.3,
+          "failPct": 3.7
+        },
+        "psych": {
+          "courses": 10,
+          "ectsAvg": 3.08,
+          "topBandPct": 11.2,
+          "failPct": 3.3
+        },
+        "soc": {
+          "courses": 100,
+          "ectsAvg": 2.84,
+          "topBandPct": 10.8,
+          "failPct": 9.1
+        },
+        "tech": {
+          "courses": 20,
+          "ectsAvg": 3.17,
+          "topBandPct": 20.0,
+          "failPct": 7.1
+        }
+      }
     }
   },
   "shards": [
     {
       "shardId": "no",
       "file": "no.json",
-      "sizeKb": 657.5,
+      "sizeKb": 658.3,
       "country": "NO",
       "countryName": "Norway",
       "countryNameNb": "Norge",
@@ -149,11 +219,11 @@
       "granularity": "course",
       "exchangePartnerOf": [
         "BI Oslo",
+        "UiA",
         "NHH",
         "UiO",
         "NTNU",
         "UiB",
-        "UiA",
         "OsloMet"
       ],
       "summerProgram": null,
@@ -167,7 +237,10 @@
         "source": "HK-dir DBH National Benchmark (2021–2025)",
         "biOsloEctsAvg": 2.83,
         "biOsloTopBandPct": 15.2,
-        "biOsloFailPct": 11.6
+        "biOsloFailPct": 11.6,
+        "uiaEctsAvg": 2.88,
+        "uiaTopBandPct": 12.1,
+        "uiaFailPct": 9.1
       },
       "summary": {
         "courseCount": 1299,
@@ -783,17 +856,18 @@
     {
       "shardId": "uk-programs",
       "file": "uk-programs.json",
-      "sizeKb": 5.3,
+      "sizeKb": 6.0,
       "country": "UK",
       "countryName": "United Kingdom",
       "countryNameNb": "Storbritannia",
-      "institution": "United Kingdom (HESA 2024/25 & BI Partner Schools)",
+      "institution": "United Kingdom (HESA 2024/25 & BI / UiA Partner Schools)",
       "shortName": "UK (HESA)",
       "city": "London / National",
       "scale": "UK_HON",
       "granularity": "benchmark",
       "exchangePartnerOf": [
         "BI Oslo",
+        "UiA",
         "NHH",
         "UiO",
         "NTNU",
@@ -815,7 +889,7 @@
         "workOrStudyPct": 87.0
       },
       "summary": {
-        "courseCount": 7,
+        "courseCount": 8,
         "totalCandidates": 445720,
         "summerCourses": 5,
         "ectsNormalizedAvg": 4.04,
@@ -849,7 +923,7 @@
     {
       "shardId": "dk-programs",
       "file": "dk-programs.json",
-      "sizeKb": 4.2,
+      "sizeKb": 4.8,
       "country": "DK",
       "countryName": "Denmark",
       "countryNameNb": "Danmark",
@@ -860,6 +934,7 @@
       "granularity": "benchmark",
       "exchangePartnerOf": [
         "BI Oslo",
+        "UiA",
         "NHH",
         "UiO",
         "NTNU"
@@ -876,9 +951,9 @@
         "notes": "Direct legal 1-to-1 Nordic transfer: 12=A, 10=B, 7=C, 4=D, 02=E — zero grade-conversion loss."
       },
       "summary": {
-        "courseCount": 5,
+        "courseCount": 6,
         "totalCandidates": 0,
-        "summerCourses": 5,
+        "summerCourses": 6,
         "ectsNormalizedAvg": 3.0,
         "topBandPct": 10.0,
         "passRate": 90.0,
@@ -909,6 +984,204 @@
             "ectsAvg": 3.0,
             "topBandPct": 10.0,
             "failPct": 10.0
+          }
+        }
+      }
+    },
+    {
+      "shardId": "de-programs",
+      "file": "de-programs.json",
+      "sizeKb": 4.0,
+      "country": "DE",
+      "countryName": "Germany",
+      "countryNameNb": "Tyskland",
+      "institution": "Germany (KMK 1.0–5.0 · Mannheim, Konstanz, WHU, TUM)",
+      "shortName": "Germany (DE 1–5)",
+      "city": "Mannheim / Munich / Konstanz",
+      "scale": "DE_5",
+      "granularity": "benchmark",
+      "exchangePartnerOf": [
+        "BI Oslo",
+        "UiA",
+        "NHH",
+        "NTNU",
+        "UiO"
+      ],
+      "summerProgram": "Mannheim Summer School & WHU European Summer Program",
+      "source": {
+        "name": "German KMK / HRK Official Inverted 1.0–5.0 ECTS Grading Framework",
+        "url": "https://www.kmk.org/",
+        "license": "Public Official Standard",
+        "years": "Official German ECTS Benchmark"
+      },
+      "outcomes": {
+        "source": "KMK / DAAD Higher Education Standard",
+        "notes": "Inverted scale: 1.0–1.5 (Sehr gut) = A, 1.6–2.5 (Gut) = B, 4.0 = min pass; tuition-free public unis."
+      },
+      "summary": {
+        "courseCount": 5,
+        "totalCandidates": 0,
+        "summerCourses": 3,
+        "ectsNormalizedAvg": 3.82,
+        "topBandPct": 22.0,
+        "passRate": 92.0,
+        "failPct": 8.0,
+        "normDistPct": [
+          22.0,
+          46.0,
+          18.0,
+          6.0,
+          4.0,
+          4.0
+        ],
+        "bySubject": {
+          "econ": {
+            "courses": 2,
+            "ectsAvg": 3.82,
+            "topBandPct": 22.0,
+            "failPct": 8.0
+          },
+          "mgmt": {
+            "courses": 2,
+            "ectsAvg": 3.82,
+            "topBandPct": 22.0,
+            "failPct": 8.0
+          },
+          "tech": {
+            "courses": 1,
+            "ectsAvg": 3.82,
+            "topBandPct": 22.0,
+            "failPct": 8.0
+          }
+        }
+      }
+    },
+    {
+      "shardId": "nl-programs",
+      "file": "nl-programs.json",
+      "sizeKb": 4.1,
+      "country": "NL",
+      "countryName": "Netherlands",
+      "countryNameNb": "Nederland",
+      "institution": "Netherlands (Nuffic 1–10 · RSM, Groningen, Twente, Tilburg)",
+      "shortName": "Netherlands (NL 1–10)",
+      "city": "Rotterdam / Groningen / Enschede",
+      "scale": "NL_10",
+      "granularity": "benchmark",
+      "exchangePartnerOf": [
+        "BI Oslo",
+        "UiA",
+        "NHH",
+        "NTNU",
+        "UiO"
+      ],
+      "summerProgram": "Utrecht / Groningen / Rotterdam Summer Schools (English-taught)",
+      "source": {
+        "name": "Nuffic Official Dutch Higher Education Grading System (1–10)",
+        "url": "https://www.nuffic.nl/en/education-systems/netherlands/grading-systems",
+        "license": "Public Official Standard",
+        "years": "Official Dutch Nuffic Benchmark"
+      },
+      "outcomes": {
+        "source": "Nuffic Grading Calibration",
+        "notes": "Strict top band: 8.0+ = Cum Laude / A (rare); 7.0–7.9 = strong B/C; 5.5 = minimum pass."
+      },
+      "summary": {
+        "courseCount": 5,
+        "totalCandidates": 0,
+        "summerCourses": 5,
+        "ectsNormalizedAvg": 3.5,
+        "topBandPct": 14.0,
+        "passRate": 91.0,
+        "failPct": 9.0,
+        "normDistPct": [
+          14.0,
+          24.0,
+          34.0,
+          14.0,
+          5.0,
+          9.0
+        ],
+        "bySubject": {
+          "econ": {
+            "courses": 3,
+            "ectsAvg": 3.5,
+            "topBandPct": 14.0,
+            "failPct": 9.0
+          },
+          "mgmt": {
+            "courses": 1,
+            "ectsAvg": 3.5,
+            "topBandPct": 14.0,
+            "failPct": 9.0
+          },
+          "tech": {
+            "courses": 1,
+            "ectsAvg": 3.5,
+            "topBandPct": 14.0,
+            "failPct": 9.0
+          }
+        }
+      }
+    },
+    {
+      "shardId": "au-programs",
+      "file": "au-programs.json",
+      "sizeKb": 4.0,
+      "country": "AU",
+      "countryName": "Australia",
+      "countryNameNb": "Australia",
+      "institution": "Australia (AQF HD/D/C/P · USyd, UNSW, UTS, Adelaide, Bond)",
+      "shortName": "Australia (AU %)",
+      "city": "Sydney / Adelaide / Gold Coast",
+      "scale": "AU_7",
+      "granularity": "benchmark",
+      "exchangePartnerOf": [
+        "BI Oslo",
+        "UiA",
+        "NHH",
+        "UiO",
+        "NTNU"
+      ],
+      "summerProgram": "USyd / UNSW Summer Term & Bond 3-Semester Calendar",
+      "source": {
+        "name": "Australian Qualifications Framework (AQF) / Group of Eight Grading Standard",
+        "url": "https://www.aqf.edu.au/",
+        "license": "Public Official Standard",
+        "years": "Official Australian Grading Benchmark"
+      },
+      "outcomes": {
+        "source": "AQF / Go8 Grading Calibration",
+        "notes": "85%+ HD = A, 75–84% D = B, 65–74% C = C, 50%+ Pass. Top BI & UiA exchange destination."
+      },
+      "summary": {
+        "courseCount": 5,
+        "totalCandidates": 0,
+        "summerCourses": 5,
+        "ectsNormalizedAvg": 3.85,
+        "topBandPct": 18.0,
+        "passRate": 95.0,
+        "failPct": 5.0,
+        "normDistPct": [
+          18.0,
+          32.0,
+          30.0,
+          10.0,
+          5.0,
+          5.0
+        ],
+        "bySubject": {
+          "econ": {
+            "courses": 3,
+            "ectsAvg": 3.85,
+            "topBandPct": 18.0,
+            "failPct": 5.0
+          },
+          "mgmt": {
+            "courses": 2,
+            "ectsAvg": 3.85,
+            "topBandPct": 18.0,
+            "failPct": 5.0
           }
         }
       }

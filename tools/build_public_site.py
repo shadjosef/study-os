@@ -1775,6 +1775,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         <a href="./norsk.html" lang="nb">Norsk</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
         <a href="./gpa-calculator.html" data-i18n-en="GPA Calculator" data-i18n-nb="Karaktersnitt">GPA Calculator</a>
+        <a href="./emnebase.html?mode=intl&amp;partner=BI%20Oslo" data-i18n-en="BI Exchange EV" data-i18n-nb="BI Utveksling EV">BI Exchange EV</a>
+        <a href="./exchange-gpa-converter.html" data-i18n-en="Exchange GPA" data-i18n-nb="Utveksling GPA">Exchange GPA</a>
+        <a href="./python-sandbox.html" data-i18n-en="Python Sandbox" data-i18n-nb="Python-øving">Python Sandbox</a>
+        <a href="./grades/index.html" data-i18n-en="Global Grades" data-i18n-nb="Globale karakterer">Global Grades</a>
         <a href="./bi-canvas-timeedit-sync.html">BI Sync</a>
         <a href="./notes.html" data-i18n-en="Notes" data-i18n-nb="Notater">Notes</a>
         <a href="./compare.html" data-i18n-en="Compare" data-i18n-nb="Sammenlign">Compare</a>
@@ -1936,6 +1940,8 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
           <a class="primary-btn btn-lg" href="./" data-i18n-nb="Start øving i Study-OS →" data-i18n-en="Start practicing in Study-OS →">Start øving i Study-OS →</a>
           <a class="ghost-btn btn-lg" href="./tidligere-eksamener.html" data-i18n-nb="Tidligere eksamensoppgaver" data-i18n-en="Past Exam Papers">Tidligere eksamensoppgaver</a>
           <a class="ghost-btn btn-lg" href="./emnebase.html" data-i18n-nb="Emnebase (1 600 emner)" data-i18n-en="Course Grades (1,600 Courses)">Emnebase (1 600 emner)</a>
+          <a class="ghost-btn btn-lg" href="./grades/index.html" data-i18n-nb="Utveksling (8 land)" data-i18n-en="Exchange Grades (8 Countries)">Utveksling (8 land)</a>
+          <a class="ghost-btn btn-lg" href="./python-sandbox.html" data-i18n-nb="Python-sandkasse" data-i18n-en="Python Sandbox">Python-sandkasse</a>
           <a class="ghost-btn btn-lg" href="./gpa-calculator.html" data-i18n-nb="Karaktersnittkalkulator" data-i18n-en="GPA Calculator">Karaktersnittkalkulator</a>
         </div>
         <div class="seo-stats">
@@ -2289,6 +2295,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         <a href="./universities.html" data-i18n-en="Universities" data-i18n-nb="Universiteter">Universities</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
         <a href="./gpa-calculator.html" data-i18n-en="GPA Calculator" data-i18n-nb="Karaktersnitt">GPA Calculator</a>
+        <a href="./emnebase.html?mode=intl&amp;partner=BI%20Oslo" data-i18n-en="BI Exchange EV" data-i18n-nb="BI Utveksling EV">BI Exchange EV</a>
+        <a href="./exchange-gpa-converter.html" data-i18n-en="Exchange GPA" data-i18n-nb="Utveksling GPA">Exchange GPA</a>
+        <a href="./python-sandbox.html" data-i18n-en="Python Sandbox" data-i18n-nb="Python-øving">Python Sandbox</a>
+        <a href="./grades/index.html" data-i18n-en="Global Grades" data-i18n-nb="Globale karakterer">Global Grades</a>
         <a href="./bi-canvas-timeedit-sync.html">Canvas Sync</a>
         <a href="./notes.html" data-i18n-en="Notes" data-i18n-nb="Notater">Notes</a>
         <a href="./compare.html" data-i18n-en="Compare" data-i18n-nb="Sammenlign">Compare</a>
@@ -2626,6 +2636,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         <a href="./">App</a>
         <a href="./universities.html" data-i18n-en="Universities" data-i18n-nb="Universiteter">Universities</a>
         <a href="./gpa-calculator.html" data-i18n-en="GPA Calculator" data-i18n-nb="Karaktersnitt">GPA Calculator</a>
+        <a href="./emnebase.html?mode=intl&amp;partner=BI%20Oslo" data-i18n-en="BI Exchange EV" data-i18n-nb="BI Utveksling EV">BI Exchange EV</a>
+        <a href="./exchange-gpa-converter.html" data-i18n-en="Exchange GPA" data-i18n-nb="Utveksling GPA">Exchange GPA</a>
+        <a href="./python-sandbox.html" data-i18n-en="Python Sandbox" data-i18n-nb="Python-øving">Python Sandbox</a>
+        <a href="./grades/index.html" data-i18n-en="Global Grades" data-i18n-nb="Globale karakterer">Global Grades</a>
         <a href="./compare.html" data-i18n-en="Compare" data-i18n-nb="Sammenlign">Compare</a>
         <a href="./bi-oslo.html">BI Oslo</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
@@ -2817,6 +2831,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         <a href="./norsk.html" lang="nb">Norsk</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
         <a href="./gpa-calculator.html" data-i18n-en="GPA Calculator" data-i18n-nb="Karaktersnitt">GPA Calculator</a>
+        <a href="./emnebase.html?mode=intl&amp;partner=BI%20Oslo" data-i18n-en="BI Exchange EV" data-i18n-nb="BI Utveksling EV">BI Exchange EV</a>
+        <a href="./exchange-gpa-converter.html" data-i18n-en="Exchange GPA" data-i18n-nb="Utveksling GPA">Exchange GPA</a>
+        <a href="./python-sandbox.html" data-i18n-en="Python Sandbox" data-i18n-nb="Python-øving">Python Sandbox</a>
+        <a href="./grades/index.html" data-i18n-en="Global Grades" data-i18n-nb="Globale karakterer">Global Grades</a>
         <a href="./bi-canvas-timeedit-sync.html">Canvas Sync</a>
         <a href="./compare.html" data-i18n-en="Compare" data-i18n-nb="Sammenlign">Compare</a>
         <a href="./privacy.html" data-i18n-en="Privacy" data-i18n-nb="Personvern">Privacy</a>
@@ -3311,7 +3329,7 @@ def finalize_site(
         ".nojekyll", "CNAME", "offline-worker.js", "robots.txt", "sitemap.xml", "llms.txt", "llms-full.txt",
         "og-image.png", "welcome.html", "velkommen.html", "showcase.css", "bi-oslo.html", "norsk.html",
         "wiseflow-practice.html", "bi-canvas-timeedit-sync.html", "notes.html",
-        "universities.html", "gpa-calculator.html", "exchange-gpa-converter.html", "compare.html",
+        "universities.html", "gpa-calculator.html", "exchange-gpa-converter.html", "python-sandbox.html", "compare.html",
         "7d4c9e2a8b1f4063a5e7c2d9f1b84e60.txt",
     }
     for path in sorted(out_dir.rglob("*")):

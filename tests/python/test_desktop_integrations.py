@@ -232,6 +232,37 @@ class TestDesktopIntegrations(unittest.TestCase):
                 self.assertTrue(payload["ok"])
                 self.assertFalse(payload["activityWatch"]["available"])
                 self.assertFalse(payload["screenTimeArchive"]["available"])
+                self.assertIn("accountabilityCoach", payload)
+                self.assertEqual(payload["accountabilityCoach"]["verdict"], "no_data")
+
+                # Unit check build_accountability_coach with real AW + attempts JSONL
+                att_file = data_dir / "logs" / "attempts.jsonl"
+                att_file.parent.mkdir(parents=True, exist_ok=True)
+                now_iso = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+                att_file.write_text(
+                    "\n".join([
+                        json.dumps({"timestamp": now_iso, "courseId": "econ-2522", "topicId": "5", "accuracy": 0.5, "beatAi": False, "elapsedSec": 180}),
+                        json.dumps({"timestamp": now_iso, "courseId": "econ-2522", "topicId": "5", "accuracy": 0.6, "beatAi": True, "elapsedSec": 150}),
+                    ]) + "\n",
+                    encoding="utf-8",
+                )
+                coach = di.build_accountability_coach(
+                    aw_summary={
+                        "available": True,
+                        "today": {
+                            "activeSec": 3600.0,
+                            "byCategory": {"deep_study": 2400.0, "reading_notes": 400.0, "distraction": 900.0},
+                            "topApps": [{"app": "Discord", "category": "distraction", "sec": 900.0}],
+                        },
+                    },
+                    st_summary={"available": True, "last14Days": [{"day": "2026-12-06", "hours": 6.0}]},
+                    attempts_path=att_file,
+                )
+                self.assertEqual(coach["todayAttempts"], 2)
+                self.assertEqual(coach["distractionMin"], 15.0)
+                self.assertEqual(coach["topDistractionApp"], "Discord")
+                self.assertEqual(coach["weakTopics7d"][0]["topicId"], "5")
+                self.assertTrue(any("Discord" in a for a in coach["nextActions"]))
 
                 # Cross-origin evil site must be blocked (403)
                 conn.request("GET", "/api/desktop/external-telemetry", headers={"Origin": "https://evil.example"})

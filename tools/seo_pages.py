@@ -1063,6 +1063,9 @@ def generate_growth_seo_pages(
         <a class="ghost-btn" href="../bi-oslo.html">BI Oslo</a>
         {sibling_links}
         <a class="ghost-btn" href="../emnebase.html" data-i18n-nb="Emnebase (1 600+ emner og eksamener)" data-i18n-en="Course Grades (1,600+ Courses &amp; Past Exams)">{'Emnebase (1 600+ emner og eksamener)' if is_nb else 'Course Grades (1,600+ Courses &amp; Past Exams)'}</a>
+        <a class="ghost-btn" href="../emnebase.html?mode=intl&amp;partner={escape(uni['short'], quote=True)}" data-i18n-nb="Utveksling &amp; Sommerskole EV ({escape(uni['short'])})" data-i18n-en="Exchange &amp; Summer EV ({escape(uni['short'])})">{f'Utveksling & Sommerskole EV ({uni["short"]})' if is_nb else f'Exchange & Summer EV ({uni["short"]})'}</a>
+        <a class="ghost-btn" href="../python-sandbox.html" data-i18n-nb="Python-øving i nettleseren" data-i18n-en="In-Browser Python Sandbox">{'Python-øving i nettleseren' if is_nb else 'In-Browser Python Sandbox'}</a>
+        <a class="ghost-btn" href="../exchange-gpa-converter.html" data-i18n-nb="Utvekslings-GPA kalkulator" data-i18n-en="Exchange GPA Converter">{'Utvekslings-GPA kalkulator' if is_nb else 'Exchange GPA Converter'}</a>
         <a class="ghost-btn" href="../tidligere-eksamener.html" data-i18n-nb="Tidligere eksamensoppgaver" data-i18n-en="Past Exam Archives">{'Tidligere eksamensoppgaver' if is_nb else 'Past Exam Archives'}</a>
         <a class="ghost-btn" href="../wiseflow-practice.html" data-i18n-nb="WISEflow-eksamener" data-i18n-en="WISEflow Exams">{'WISEflow-eksamener' if is_nb else 'WISEflow Exams'}</a>
         <a class="ghost-btn" href="../compare.html">Study-OS vs Notion &amp; Anki</a>

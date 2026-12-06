@@ -17,7 +17,7 @@
     soc: { nb: 'Samfunn, Språk & Kultur', en: 'Society, Language & Culture' },
   };
 
-  const PARTNERS = ['all', 'BI Oslo', 'NHH', 'UiO', 'NTNU', 'UiB'];
+  const PARTNERS = ['all', 'BI Oslo', 'UiA', 'NHH', 'UiO', 'NTNU', 'UiB'];
 
   const SHARD_GUIDE_LINKS = {
     no: './grades/no/index.html',
@@ -29,6 +29,9 @@
     'us-umd': './grades/us/umd.html',
     'uk-programs': './grades/uk/index.html',
     'dk-programs': './grades/dk/index.html',
+    'de-programs': './grades/de/index.html',
+    'nl-programs': './grades/nl/index.html',
+    'au-programs': './grades/au/index.html',
   };
 
   let mode = 'norway'; // 'norway' | 'intl' | 'compare'
@@ -95,12 +98,22 @@
 
   function getBaseline() {
     const noEntry = (manifest?.shards || []).find((s) => s.shardId === 'no');
-    if (baselineMode === 'bi' && noEntry?.outcomes?.biOsloEctsAvg) {
+    if (baselineMode === 'bi' && (manifest?.baselines?.biOslo || noEntry?.outcomes?.biOsloEctsAvg)) {
+      const b = manifest?.baselines?.biOslo;
       return {
         label: t('BI Oslo-snitt (HK-dir DBH)', 'BI Oslo avg (HK-dir DBH)'),
-        ectsNormalizedAvg: Number(noEntry.outcomes.biOsloEctsAvg),
-        topBandPct: Number(noEntry.outcomes.biOsloTopBandPct),
-        failPct: Number(noEntry.outcomes.biOsloFailPct),
+        ectsNormalizedAvg: Number(b?.ectsNormalizedAvg ?? noEntry?.outcomes?.biOsloEctsAvg ?? 2.83),
+        topBandPct: Number(b?.topBandPct ?? noEntry?.outcomes?.biOsloTopBandPct ?? 15.2),
+        failPct: Number(b?.failPct ?? noEntry?.outcomes?.biOsloFailPct ?? 11.6),
+      };
+    }
+    if (baselineMode === 'uia' && (manifest?.baselines?.uia || noEntry?.outcomes?.uiaEctsAvg)) {
+      const u = manifest?.baselines?.uia;
+      return {
+        label: t('UiA-snitt (HK-dir DBH)', 'UiA avg (HK-dir DBH)'),
+        ectsNormalizedAvg: Number(u?.ectsNormalizedAvg ?? noEntry?.outcomes?.uiaEctsAvg ?? 2.95),
+        topBandPct: Number(u?.topBandPct ?? noEntry?.outcomes?.uiaTopBandPct ?? 14.0),
+        failPct: Number(u?.failPct ?? noEntry?.outcomes?.uiaFailPct ?? 10.0),
       };
     }
     const sum = noEntry?.summary;
@@ -275,8 +288,8 @@
         : 'is-neutral';
     const signA = delta.topDeltaPp >= 0 ? '+' : '';
     const signE = delta.ectsDelta >= 0 ? '+' : '';
-    const baseTag = baselineMode === 'bi' ? 'BI' : 'NO';
-    return `<span class="intl-arb-pill ${cls}" title="${esc(t('Karakter-arbitrasje mot norsk/BI-snitt', 'Grade conversion arbitrage vs Norwegian/BI baseline'))}">${signA}${delta.topDeltaPp.toFixed(1)} pp A · ${signE}${delta.ectsDelta.toFixed(2)} ECTS vs ${baseTag}</span>`;
+    const baseTag = baselineMode === 'bi' ? 'BI' : baselineMode === 'uia' ? 'UiA' : 'NO';
+    return `<span class="intl-arb-pill ${cls}" title="${esc(t('Karakter-arbitrasje mot norsk/BI/UiA-snitt', 'Grade conversion arbitrage vs Norwegian/BI/UiA baseline'))}">${signA}${delta.topDeltaPp.toFixed(1)} pp A · ${signE}${delta.ectsDelta.toFixed(2)} ECTS vs ${baseTag}</span>`;
   }
 
   function renderIntlFilters() {
@@ -287,13 +300,16 @@
     if (!manifest || !countryRow || !uniRow || !partnerRow) return;
 
     const shards = manifest.shards || [];
-    const countries = ['all', 'US', 'CA', 'UK', 'DK', 'NO'];
+    const countries = ['all', 'US', 'CA', 'UK', 'DK', 'DE', 'NL', 'AU', 'NO'];
     const cNames = {
       all: t('Alle internasjonale', 'All international'),
       US: 'USA',
       CA: 'Canada',
       UK: t('Storbritannia (UK)', 'United Kingdom (UK)'),
       DK: t('Danmark (DK)', 'Denmark (DK)'),
+      DE: t('Tyskland (DE)', 'Germany (DE)'),
+      NL: t('Nederland (NL)', 'Netherlands (NL)'),
+      AU: 'Australia (AU)',
       NO: t('Norge (Baseline)', 'Norway (Baseline)'),
     };
 
@@ -348,6 +364,7 @@
       </div>
       <div class="intl-chip-row">
         <button type="button" class="intl-chip${baselineMode === 'bi' ? ' is-active' : ''}" data-intl-baseline="bi" aria-pressed="${baselineMode === 'bi' ? 'true' : 'false'}">vs BI Oslo</button>
+        <button type="button" class="intl-chip${baselineMode === 'uia' ? ' is-active' : ''}" data-intl-baseline="uia" aria-pressed="${baselineMode === 'uia' ? 'true' : 'false'}">vs UiA</button>
         <button type="button" class="intl-chip${baselineMode === 'no' ? ' is-active' : ''}" data-intl-baseline="no" aria-pressed="${baselineMode === 'no' ? 'true' : 'false'}">${esc(t('vs Norge-snitt', 'vs Norway avg'))}</button>
         <span class="muted" style="font-size:12px">${fmtInt(filteredCount)} ${esc(t('emner', 'courses'))} · ${loadedShardsCount} ${esc(t('datakilder lastet', 'shards loaded'))}</span>
       </div>
@@ -559,6 +576,7 @@
         if (empPct != null) lines.push(`${t('I jobb / videre studier:', 'In work / further study:')} <strong>${empPct}%</strong>`);
         if (out.combinedGoodHonoursPct != null) lines.push(`${t('First + 2:1 (HESA):', 'First + 2:1 (HESA):')} <strong>${out.combinedGoodHonoursPct}%</strong>`);
         if (out.biOsloEctsAvg != null) lines.push(`${t('BI Oslo snitt:', 'BI Oslo avg:')} <strong>${out.biOsloEctsAvg} ECTS (${out.biOsloTopBandPct}% A)</strong>`);
+        if (out.uiaEctsAvg != null) lines.push(`${t('UiA snitt:', 'UiA avg:')} <strong>${out.uiaEctsAvg} ECTS (${out.uiaTopBandPct}% A)</strong>`);
         if (out.notes && !lines.length) lines.push(esc(out.notes));
         if (lines.length) {
           outcomesHtml = `<div class="cmp-outcomes-box">${lines.join('<br>')}</div>`;
@@ -672,7 +690,8 @@
 
       const baseBtn = target.closest('[data-intl-baseline]');
       if (baseBtn) {
-        baselineMode = baseBtn.getAttribute('data-intl-baseline') === 'no' ? 'no' : 'bi';
+        const b = baseBtn.getAttribute('data-intl-baseline');
+        baselineMode = b === 'no' ? 'no' : b === 'uia' ? 'uia' : 'bi';
         void renderIntlView();
         return;
       }
