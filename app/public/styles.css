@@ -24959,6 +24959,23 @@ html.has-resume-banner #resume-banner[hidden] {
     }
   }
 
+  @container topbar (max-width: 440px) {
+    #global-header .topbar-stats {
+      gap: 4px;
+    }
+    #global-header .topbar-stats .hdr-resume-btn,
+    #global-header .topbar-stats #hdr-resume-run-btn,
+    #global-header .topbar-stats #btn-resume-run {
+      max-width: 94px;
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+    #global-header .topbar-stats .topbar-signin-btn {
+      padding: 4px 9px;
+      font-size: 11.5px;
+    }
+  }
+
   /* Wrap cleanly into a concentric 2-row Liquid Glass capsule whenever container <= 1020px
      OR <= 1120px while Resume button + Community tab are both active simultaneously */
   @container topbar (max-width: 1120px) {

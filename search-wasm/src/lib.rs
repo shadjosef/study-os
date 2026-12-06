@@ -510,11 +510,9 @@ fn best_fuzzy_word_dist(haystack: &[u8], token: &[u8], max_dist: usize) -> Optio
         }
         if word.len() > token.len() + 1 && token.len() >= 4 {
             let dp = bounded_damerau(&word[..token.len()], token, 1);
-            if dp < best {
+            if dp <= 1 && dp < best {
                 best = dp;
-                if best <= 1 {
-                    return Some(best);
-                }
+                return Some(best);
             }
         }
     }
@@ -601,7 +599,7 @@ fn score_doc(
         score += 30;
     }
     score += (tri_hits as u32).min(18) * 2;
-    score += (doc.boost as u32) / 4;
+    score += (doc.boost as u32) / 16;
 
     Some(score)
 }
@@ -732,6 +730,16 @@ mod tests {
         // 1-edit typo on long term: "partielderiverte" -> matches "partiellderiverte"
         let res2 = run_query(&mut eng, "partielderiverte", 10);
         assert_eq!(res2[0].0, 11);
+
+        // Regression guard: unrelated long words ("programming", "extraction", "visualisation")
+        // must NEVER produce a false-positive prefix fuzzy match for "lagrange".
+        eng.add_doc(13, 1, 140, b"EBA 3400 Programming Data Extraction Visualisation", b"Python");
+        let res3 = run_query(&mut eng, "lagrange", 10);
+        assert!(
+            !res3.iter().any(|(id, _)| *id == 13),
+            "Unrelated course should not fuzzy-match 'lagrange': {:?}",
+            res3
+        );
     }
 
     #[test]

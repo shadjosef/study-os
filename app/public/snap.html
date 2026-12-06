@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#0f6e57" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#090d0c" media="(prefers-color-scheme: dark)">
   <script>
-    (function(){try{var t=localStorage.getItem('study-os-theme-v2');if(t!=='dark'&&t!=='light'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.dataset.theme=t;}catch(e){}})();
+    (function(){try{var raw=localStorage.getItem('study-os-theme-v2');var mode='system';if(raw==='dark'||raw==='light'){mode=raw;}else if(raw){var parsed=JSON.parse(raw);if(parsed&&(parsed.theme==='dark'||parsed.theme==='light'))mode=parsed.theme;}var sysDark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=mode==='system'?(sysDark?'dark':'light'):mode;}catch(e){}})();
   </script>
   <title>Study-OS Live Pad Studio</title>
   <link rel="manifest" href="./pad.webmanifest?v=1">
@@ -1060,7 +1060,8 @@
       gap: 6px;
     }
     .remote-row.cols-2 { grid-template-columns: 1fr 1fr; }
-    .remote-row.cols-3 { grid-template-columns: 0.9fr 1.35fr 0.9fr; }
+    .remote-row.cols-3 { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .remote-row.cols-3 .rm-btn { padding: 0 8px; font-size: 11.5px; }
     .remote-row.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
     .rm-btn {
@@ -4261,15 +4262,14 @@
               const tctx = tile.getContext('2d');
               tctx.fillStyle = dotCol;
               tctx.beginPath();
-              tctx.arc(0, 0, rQuant, 0, Math.PI * 2);
-              tctx.arc(S, 0, rQuant, 0, Math.PI * 2);
-              tctx.arc(0, S, rQuant, 0, Math.PI * 2);
-              tctx.arc(S, S, rQuant, 0, Math.PI * 2);
+              tctx.arc(S * 0.5, S * 0.5, rQuant, 0, Math.PI * 2);
               tctx.fill();
               paperDotTileCache = { key: tileKey, pattern: paperCtx.createPattern(tile, 'repeat') };
             }
             if (paperDotTileCache.pattern && typeof paperDotTileCache.pattern.setTransform === 'function') {
-              const m = new DOMMatrix().translate(cam.x, cam.y).scale(spacing / S, spacing / S);
+              const m = new DOMMatrix()
+                .translate(cam.x - spacing * 0.5, cam.y - spacing * 0.5)
+                .scale(spacing / S, spacing / S);
               paperDotTileCache.pattern.setTransform(m);
               paperCtx.fillStyle = paperDotTileCache.pattern;
               paperCtx.fillRect(0, 0, canvasCssW, canvasCssH);

@@ -17145,6 +17145,9 @@ window.StudyApp = (() => {
       } else if (ev.key === 'Enter') {
         ev.preventDefault();
         runItem(selectedIdx);
+      } else if (ev.key === 'Escape') {
+        ev.preventDefault();
+        dialog.close();
       }
     });
     dialog.addEventListener('click', (ev) => {
