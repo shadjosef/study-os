@@ -30,6 +30,7 @@ pub const MAX_INPUT_PTS: usize = 4096;
 pub const MAX_OUT_VERTS: usize = 24576;
 pub const MAX_SHAPE_PTS: usize = 128;
 pub const MAX_LASSO_PTS: usize = 1024;
+pub const MAX_QUERY_OUT: usize = 4096;
 
 // Shape recognition result codes
 pub const SHAPE_NONE: i32 = 0;
@@ -51,9 +52,11 @@ pub const PEN_HIGHLIGHTER: u32 = 3;
 static INPUT_BUF: WasmCell<[f32; MAX_INPUT_PTS * 3]> = WasmCell::new([0.0; MAX_INPUT_PTS * 3]);
 static OUTPUT_BUF: WasmCell<[f32; MAX_OUT_VERTS * 2]> = WasmCell::new([0.0; MAX_OUT_VERTS * 2]);
 static SHAPE_BUF: WasmCell<[f32; MAX_SHAPE_PTS * 3]> = WasmCell::new([0.0; MAX_SHAPE_PTS * 3]);
+static RDP_BUF: WasmCell<[f32; MAX_INPUT_PTS * 3]> = WasmCell::new([0.0; MAX_INPUT_PTS * 3]);
 static SHAPE_LEN: WasmCell<usize> = WasmCell::new(0);
 static LASSO_BUF: WasmCell<[f32; MAX_LASSO_PTS * 2]> = WasmCell::new([0.0; MAX_LASSO_PTS * 2]);
 static FILTERED_OUT: WasmCell<[f32; 4]> = WasmCell::new([0.0; 4]);
+static QUERY_OUT_BUF: WasmCell<[u32; MAX_QUERY_OUT]> = WasmCell::new([0; MAX_QUERY_OUT]);
 
 #[derive(Clone, Copy, Debug)]
 struct LowPass {
@@ -229,6 +232,21 @@ pub extern "C" fn ink_shape_out_ptr() -> *const f32 {
 }
 
 #[no_mangle]
+pub extern "C" fn ink_rdp_out_ptr() -> *const f32 {
+    RDP_BUF.get() as *const f32
+}
+
+#[no_mangle]
+pub extern "C" fn ink_query_out_ptr() -> *const u32 {
+    QUERY_OUT_BUF.get() as *const u32
+}
+
+#[no_mangle]
+pub extern "C" fn ink_max_query_out() -> usize {
+    MAX_QUERY_OUT
+}
+
+#[no_mangle]
 pub extern "C" fn ink_shape_out_count() -> usize {
     unsafe { *SHAPE_LEN.get() }
 }
@@ -286,20 +304,44 @@ struct Pt3 {
     w: f32,
 }
 
+struct TessScratch {
+    pts: Vec<Pt3>,
+    dense: Vec<Pt3>,
+    cum_len: Vec<f32>,
+    left: Vec<(f32, f32)>,
+    right: Vec<(f32, f32)>,
+    radii: Vec<f32>,
+}
+
+impl TessScratch {
+    const fn new() -> Self {
+        Self {
+            pts: Vec::new(),
+            dense: Vec::new(),
+            cum_len: Vec::new(),
+            left: Vec::new(),
+            right: Vec::new(),
+            radii: Vec::new(),
+        }
+    }
+}
+
+static TESS_SCRATCH: WasmCell<TessScratch> = WasmCell::new(TessScratch::new());
+
 #[inline]
 fn hypot2(dx: f32, dy: f32) -> f32 {
     (dx * dx + dy * dy).sqrt()
 }
 
-/// Core pure-Rust ribbon tessellation: takes `[x, y, width]` samples and fills `out` with
-/// closed polygon vertices `[x0, y0, x1, y1, ...]`, returning the vertex count.
-pub fn tessellate_ribbon_slice(
+/// Core pure-Rust ribbon tessellation reusing caller-owned `TessScratch` buffers (zero per-call allocs!).
+fn tessellate_ribbon_with_scratch(
     input: &[f32],
     point_count: usize,
     base_size: f32,
     profile: u32,
     streamline: f32,
     out: &mut [f32],
+    sc: &mut TessScratch,
 ) -> usize {
     let n = point_count.min(input.len() / 3);
     let max_verts = out.len() / 2;
@@ -309,7 +351,7 @@ pub fn tessellate_ribbon_slice(
 
     // Collect & streamline input samples while dropping micro-duplicates
     let sl = streamline.clamp(0.0, 0.85);
-    let mut pts: Vec<Pt3> = Vec::with_capacity(n.min(2048));
+    sc.pts.clear();
     for i in 0..n {
         let x = input[i * 3];
         let y = input[i * 3 + 1];
@@ -318,33 +360,33 @@ pub fn tessellate_ribbon_slice(
             continue;
         }
         let clean_w = if w.is_finite() && w > 0.2 { w } else { base_size.max(0.8) };
-        if let Some(prev) = pts.last().copied() {
+        if let Some(prev) = sc.pts.last().copied() {
             let d = hypot2(x - prev.x, y - prev.y);
             if d < 0.35 && i + 1 < n {
                 continue;
             }
             if sl > 0.01 && i + 1 < n {
                 let keep = 1.0 - sl;
-                pts.push(Pt3 {
+                sc.pts.push(Pt3 {
                     x: prev.x + (x - prev.x) * keep,
                     y: prev.y + (y - prev.y) * keep,
                     w: prev.w * 0.35 + clean_w * 0.65,
                 });
             } else {
-                pts.push(Pt3 { x, y, w: clean_w });
+                sc.pts.push(Pt3 { x, y, w: clean_w });
             }
         } else {
-            pts.push(Pt3 { x, y, w: clean_w });
+            sc.pts.push(Pt3 { x, y, w: clean_w });
         }
     }
 
-    if pts.is_empty() {
+    if sc.pts.is_empty() {
         return 0;
     }
 
     // Single dot / tap -> crisp 14-vertex circle
-    if pts.len() == 1 || (pts.len() == 2 && hypot2(pts[1].x - pts[0].x, pts[1].y - pts[0].y) < 0.4) {
-        let c = pts[0];
+    if sc.pts.len() == 1 || (sc.pts.len() == 2 && hypot2(sc.pts[1].x - sc.pts[0].x, sc.pts[1].y - sc.pts[0].y) < 0.4) {
+        let c = sc.pts[0];
         let r = (c.w * 0.5).max(0.5);
         let segs = 14usize.min(max_verts);
         for i in 0..segs {
@@ -356,57 +398,58 @@ pub fn tessellate_ribbon_slice(
     }
 
     // Midpoint quadratic subdivision for razor-sharp curves at 500% zoom
-    let mut dense: Vec<Pt3> = Vec::with_capacity((pts.len() * 2).min(4096));
-    dense.push(pts[0]);
-    for i in 1..pts.len().saturating_sub(1) {
-        let p0 = pts[i - 1];
-        let p1 = pts[i];
-        let p2 = pts[i + 1];
+    sc.dense.clear();
+    sc.dense.push(sc.pts[0]);
+    for i in 1..sc.pts.len().saturating_sub(1) {
+        let p0 = sc.pts[i - 1];
+        let p1 = sc.pts[i];
+        let p2 = sc.pts[i + 1];
         let m1x = (p0.x + p1.x) * 0.5;
         let m1y = (p0.y + p1.y) * 0.5;
         let m2x = (p1.x + p2.x) * 0.5;
         let m2y = (p1.y + p2.y) * 0.5;
         let seg_len = hypot2(p1.x - p0.x, p1.y - p0.y) + hypot2(p2.x - p1.x, p2.y - p1.y);
-        if seg_len > 3.5 && dense.len() + 3 < 3600 {
-            // Evaluate quadratic Bezier at t = 0.5 (smooth midpoint)
+        if seg_len > 3.5 && sc.dense.len() + 3 < 3600 {
             let qx = 0.25 * m1x + 0.5 * p1.x + 0.25 * m2x;
             let qy = 0.25 * m1y + 0.5 * p1.y + 0.25 * m2y;
-            dense.push(Pt3 { x: m1x, y: m1y, w: (p0.w + p1.w) * 0.5 });
-            dense.push(Pt3 { x: qx, y: qy, w: p1.w });
+            sc.dense.push(Pt3 { x: m1x, y: m1y, w: (p0.w + p1.w) * 0.5 });
+            sc.dense.push(Pt3 { x: qx, y: qy, w: p1.w });
         } else {
-            dense.push(p1);
+            sc.dense.push(p1);
         }
     }
-    dense.push(*pts.last().unwrap());
+    sc.dense.push(*sc.pts.last().unwrap());
 
     // Cumulative arc length for natural fountain/pencil end tapering
-    let m = dense.len();
-    let mut cum_len = vec![0.0f32; m];
+    let m = sc.dense.len();
+    sc.cum_len.clear();
+    sc.cum_len.push(0.0);
     for i in 1..m {
-        cum_len[i] = cum_len[i - 1] + hypot2(dense[i].x - dense[i - 1].x, dense[i].y - dense[i - 1].y);
+        let prev = sc.cum_len[i - 1];
+        sc.cum_len.push(prev + hypot2(sc.dense[i].x - sc.dense[i - 1].x, sc.dense[i].y - sc.dense[i - 1].y));
     }
-    let total_len = cum_len[m - 1].max(0.001);
+    let total_len = sc.cum_len[m - 1].max(0.001);
 
     let (taper_start, taper_end) = match profile {
         PEN_FOUNTAIN => ((base_size * 2.4).min(total_len * 0.22), (base_size * 3.0).min(total_len * 0.26)),
         PEN_PENCIL => ((base_size * 1.4).min(total_len * 0.16), (base_size * 2.0).min(total_len * 0.20)),
         PEN_BALLPOINT => ((base_size * 0.7).min(total_len * 0.08), (base_size * 0.9).min(total_len * 0.10)),
-        _ => (0.0, 0.0), // Highlighter: crisp uniform chisel-like end
+        _ => (0.0, 0.0),
     };
 
-    let mut left: Vec<(f32, f32)> = Vec::with_capacity(m);
-    let mut right: Vec<(f32, f32)> = Vec::with_capacity(m);
-    let mut radii: Vec<f32> = Vec::with_capacity(m);
+    sc.left.clear();
+    sc.right.clear();
+    sc.radii.clear();
     let mut prev_tx = 1.0f32;
     let mut prev_ty = 0.0f32;
 
     for i in 0..m {
         let (dx, dy) = if i == 0 {
-            (dense[1].x - dense[0].x, dense[1].y - dense[0].y)
+            (sc.dense[1].x - sc.dense[0].x, sc.dense[1].y - sc.dense[0].y)
         } else if i + 1 == m {
-            (dense[m - 1].x - dense[m - 2].x, dense[m - 1].y - dense[m - 2].y)
+            (sc.dense[m - 1].x - sc.dense[m - 2].x, sc.dense[m - 1].y - sc.dense[m - 2].y)
         } else {
-            (dense[i + 1].x - dense[i - 1].x, dense[i + 1].y - dense[i - 1].y)
+            (sc.dense[i + 1].x - sc.dense[i - 1].x, sc.dense[i + 1].y - sc.dense[i - 1].y)
         };
         let len = hypot2(dx, dy);
         let (tx, ty) = if len > 1e-4 {
@@ -418,25 +461,24 @@ pub fn tessellate_ribbon_slice(
             (prev_tx, prev_ty)
         };
 
-        // Left normal (-ty, tx)
         let nx = -ty;
         let ny = tx;
 
-        let mut r = (dense[i].w * 0.5).max(0.35);
-        if taper_start > 0.01 && cum_len[i] < taper_start {
-            let t = (cum_len[i] / taper_start).clamp(0.0, 1.0);
+        let mut r = (sc.dense[i].w * 0.5).max(0.35);
+        if taper_start > 0.01 && sc.cum_len[i] < taper_start {
+            let t = (sc.cum_len[i] / taper_start).clamp(0.0, 1.0);
             let ease = 0.42 + 0.58 * (t * (2.0 - t));
             r *= ease;
         }
-        let dist_end = total_len - cum_len[i];
+        let dist_end = total_len - sc.cum_len[i];
         if taper_end > 0.01 && dist_end < taper_end {
             let t = (dist_end / taper_end).clamp(0.0, 1.0);
             let ease = 0.32 + 0.68 * (t * (2.0 - t));
             r *= ease;
         }
-        radii.push(r);
-        left.push((dense[i].x + nx * r, dense[i].y + ny * r));
-        right.push((dense[i].x - nx * r, dense[i].y - ny * r));
+        sc.radii.push(r);
+        sc.left.push((sc.dense[i].x + nx * r, sc.dense[i].y + ny * r));
+        sc.right.push((sc.dense[i].x - nx * r, sc.dense[i].y - ny * r));
     }
 
     // Assemble closed outline: start cap -> left edge -> end cap -> reversed right edge
@@ -449,10 +491,9 @@ pub fn tessellate_ribbon_slice(
         }
     };
 
-    // Start semicircle cap (6 steps from right[0] around back to left[0])
-    let p0 = dense[0];
-    let r0 = radii[0];
-    let start_ang = (dense[1].y - dense[0].y).atan2(dense[1].x - dense[0].x);
+    let p0 = sc.dense[0];
+    let r0 = sc.radii[0];
+    let start_ang = (sc.dense[1].y - sc.dense[0].y).atan2(sc.dense[1].x - sc.dense[0].x);
     let cap_steps = 6usize;
     for s in 1..cap_steps {
         let frac = (s as f32) / (cap_steps as f32);
@@ -460,25 +501,37 @@ pub fn tessellate_ribbon_slice(
         push_vert(p0.x + ang.cos() * r0, p0.y + ang.sin() * r0);
     }
 
-    for &(lx, ly) in &left {
+    for &(lx, ly) in &sc.left {
         push_vert(lx, ly);
     }
 
-    // End semicircle cap (6 steps from left[last] around front to right[last])
-    let plast = dense[m - 1];
-    let rlast = radii[m - 1];
-    let end_ang = (dense[m - 1].y - dense[m - 2].y).atan2(dense[m - 1].x - dense[m - 2].x);
+    let plast = sc.dense[m - 1];
+    let rlast = sc.radii[m - 1];
+    let end_ang = (sc.dense[m - 1].y - sc.dense[m - 2].y).atan2(sc.dense[m - 1].x - sc.dense[m - 2].x);
     for s in 1..cap_steps {
         let frac = (s as f32) / (cap_steps as f32);
         let ang = end_ang + PI * 0.5 - frac * PI;
         push_vert(plast.x + ang.cos() * rlast, plast.y + ang.sin() * rlast);
     }
 
-    for &(rx, ry) in right.iter().rev() {
+    for &(rx, ry) in sc.right.iter().rev() {
         push_vert(rx, ry);
     }
 
     v
+}
+
+/// Core pure-Rust ribbon tessellation (public helper for unit tests).
+pub fn tessellate_ribbon_slice(
+    input: &[f32],
+    point_count: usize,
+    base_size: f32,
+    profile: u32,
+    streamline: f32,
+    out: &mut [f32],
+) -> usize {
+    let mut sc = TessScratch::new();
+    tessellate_ribbon_with_scratch(input, point_count, base_size, profile, streamline, out, &mut sc)
 }
 
 #[no_mangle]
@@ -491,7 +544,8 @@ pub extern "C" fn ink_tessellate_ribbon(
     unsafe {
         let input = &*INPUT_BUF.get();
         let output = &mut *OUTPUT_BUF.get();
-        tessellate_ribbon_slice(input, point_count, base_size, profile, streamline, output)
+        let sc = &mut *TESS_SCRATCH.get();
+        tessellate_ribbon_with_scratch(input, point_count, base_size, profile, streamline, output, sc)
     }
 }
 
@@ -558,34 +612,47 @@ fn rdp_indices(pts: &[(f32, f32)], eps: f32) -> Vec<usize> {
     out
 }
 
-/// Simplifies `[x, y, w]` in `INPUT_BUF` into `OUTPUT_BUF` (as `[x, y, w]` stride 3? Wait: writes into `SHAPE_BUF` stride 3!)
-/// Returns simplified point count written to `ink_shape_out_ptr()`.
+/// Simplifies `[x, y, w]` in `INPUT_BUF` into dedicated `RDP_BUF` (up to `MAX_INPUT_PTS = 4096` — zero 128-pt truncation!).
+/// Returns simplified point count written to `ink_rdp_out_ptr()`.
 #[no_mangle]
 pub extern "C" fn ink_simplify_rdp(point_count: usize, epsilon: f32) -> usize {
     unsafe {
         let input = &*INPUT_BUF.get();
+        let rdp = &mut *RDP_BUF.get();
         let shape = &mut *SHAPE_BUF.get();
         let n = point_count.min(MAX_INPUT_PTS);
         if n <= 2 {
-            let c = n.min(MAX_SHAPE_PTS);
-            for i in 0..c {
-                shape[i * 3] = input[i * 3];
-                shape[i * 3 + 1] = input[i * 3 + 1];
-                shape[i * 3 + 2] = input[i * 3 + 2];
+            for i in 0..n {
+                rdp[i * 3] = input[i * 3];
+                rdp[i * 3 + 1] = input[i * 3 + 1];
+                rdp[i * 3 + 2] = input[i * 3 + 2];
+                if i < MAX_SHAPE_PTS {
+                    shape[i * 3] = input[i * 3];
+                    shape[i * 3 + 1] = input[i * 3 + 1];
+                    shape[i * 3 + 2] = input[i * 3 + 2];
+                }
             }
-            *SHAPE_LEN.get() = c;
-            return c;
+            *SHAPE_LEN.get() = n;
+            return n;
         }
         let mut xy = Vec::with_capacity(n);
         for i in 0..n {
             xy.push((input[i * 3], input[i * 3 + 1]));
         }
         let idxs = rdp_indices(&xy, epsilon.max(0.15));
-        let c = idxs.len().min(MAX_SHAPE_PTS);
+        let c = idxs.len().min(MAX_INPUT_PTS);
         for (out_i, &src_i) in idxs.iter().take(c).enumerate() {
-            shape[out_i * 3] = input[src_i * 3];
-            shape[out_i * 3 + 1] = input[src_i * 3 + 1];
-            shape[out_i * 3 + 2] = input[src_i * 3 + 2];
+            let x = input[src_i * 3];
+            let y = input[src_i * 3 + 1];
+            let w = input[src_i * 3 + 2];
+            rdp[out_i * 3] = x;
+            rdp[out_i * 3 + 1] = y;
+            rdp[out_i * 3 + 2] = w;
+            if out_i < MAX_SHAPE_PTS {
+                shape[out_i * 3] = x;
+                shape[out_i * 3 + 1] = y;
+                shape[out_i * 3 + 2] = w;
+            }
         }
         *SHAPE_LEN.get() = c;
         c
@@ -976,6 +1043,254 @@ pub extern "C" fn ink_stroke_in_lasso(stroke_pt_count: usize, lasso_pt_count: us
 }
 
 // ---------------------------------------------------------------------------
+// 6. Stateful Linear-Memory Ink Scene & Spatial AABB Index (v2 120fps Engine)
+// ---------------------------------------------------------------------------
+
+struct SceneStroke {
+    id: u32,
+    min_x: f32,
+    min_y: f32,
+    max_x: f32,
+    max_y: f32,
+    pts: Vec<f32>, // flat [x0, y0, w0, ...]
+}
+
+struct InkScene {
+    strokes: Vec<SceneStroke>,
+}
+
+impl InkScene {
+    const fn new() -> Self {
+        Self { strokes: Vec::new() }
+    }
+
+    fn clear(&mut self) {
+        self.strokes.clear();
+    }
+
+    fn upsert(&mut self, id: u32, raw: &[f32], point_count: usize) -> usize {
+        let n = point_count.min(raw.len() / 3);
+        if n == 0 {
+            self.remove(id);
+            return self.strokes.len();
+        }
+        let mut min_x = f32::INFINITY;
+        let mut min_y = f32::INFINITY;
+        let mut max_x = f32::NEG_INFINITY;
+        let mut max_y = f32::NEG_INFINITY;
+        let mut max_w = 1.0f32;
+        let mut pts = Vec::with_capacity(n * 3);
+        for i in 0..n {
+            let x = raw[i * 3];
+            let y = raw[i * 3 + 1];
+            let w = raw[i * 3 + 2].max(0.5);
+            if !x.is_finite() || !y.is_finite() {
+                continue;
+            }
+            if x < min_x { min_x = x; }
+            if y < min_y { min_y = y; }
+            if x > max_x { max_x = x; }
+            if y > max_y { max_y = y; }
+            if w > max_w { max_w = w; }
+            pts.push(x);
+            pts.push(y);
+            pts.push(w);
+        }
+        if pts.is_empty() {
+            self.remove(id);
+            return self.strokes.len();
+        }
+        let pad = max_w * 0.6 + 2.0;
+        let item = SceneStroke {
+            id,
+            min_x: min_x - pad,
+            min_y: min_y - pad,
+            max_x: max_x + pad,
+            max_y: max_y + pad,
+            pts,
+        };
+        if let Some(slot) = self.strokes.iter_mut().find(|s| s.id == id) {
+            *slot = item;
+        } else {
+            self.strokes.push(item);
+        }
+        self.strokes.len()
+    }
+
+    fn remove(&mut self, id: u32) -> usize {
+        if let Some(idx) = self.strokes.iter().position(|s| s.id == id) {
+            self.strokes.remove(idx);
+        }
+        self.strokes.len()
+    }
+
+    fn query_viewport(&self, vl: f32, vt: f32, vr: f32, vb: f32, out: &mut [u32]) -> usize {
+        let mut count = 0usize;
+        let cap = out.len();
+        for s in &self.strokes {
+            if s.max_x < vl || s.min_x > vr || s.max_y < vt || s.min_y > vb {
+                continue;
+            }
+            if count < cap {
+                out[count] = s.id;
+                count += 1;
+            }
+        }
+        count
+    }
+
+    fn hit_circle(&self, qx: f32, qy: f32, radius: f32, out: &mut [u32]) -> usize {
+        let r_base = radius.max(1.0);
+        let mut count = 0usize;
+        let cap = out.len();
+        for s in &self.strokes {
+            if qx < s.min_x - r_base || qx > s.max_x + r_base || qy < s.min_y - r_base || qy > s.max_y + r_base {
+                continue;
+            }
+            let n = s.pts.len() / 3;
+            let mut hit = false;
+            if n == 1 {
+                let r = r_base + s.pts[2] * 0.5;
+                let dx = qx - s.pts[0];
+                let dy = qy - s.pts[1];
+                hit = dx * dx + dy * dy <= r * r;
+            } else {
+                for i in 0..(n - 1) {
+                    let ax = s.pts[i * 3];
+                    let ay = s.pts[i * 3 + 1];
+                    let aw = s.pts[i * 3 + 2];
+                    let bx = s.pts[(i + 1) * 3];
+                    let by = s.pts[(i + 1) * 3 + 1];
+                    let bw = s.pts[(i + 1) * 3 + 2];
+                    let r = r_base + aw.max(bw) * 0.5;
+                    if qx < ax.min(bx) - r || qx > ax.max(bx) + r || qy < ay.min(by) - r || qy > ay.max(by) + r {
+                        continue;
+                    }
+                    if dist_sq_point_to_seg(qx, qy, ax, ay, bx, by) <= r * r {
+                        hit = true;
+                        break;
+                    }
+                }
+            }
+            if hit && count < cap {
+                out[count] = s.id;
+                count += 1;
+            }
+        }
+        count
+    }
+
+    fn query_lasso(&self, poly: &[(f32, f32)], out: &mut [u32]) -> usize {
+        if poly.len() < 3 {
+            return 0;
+        }
+        let mut lmin_x = f32::INFINITY;
+        let mut lmax_x = f32::NEG_INFINITY;
+        let mut lmin_y = f32::INFINITY;
+        let mut lmax_y = f32::NEG_INFINITY;
+        for &(x, y) in poly {
+            if x < lmin_x { lmin_x = x; }
+            if x > lmax_x { lmax_x = x; }
+            if y < lmin_y { lmin_y = y; }
+            if y > lmax_y { lmax_y = y; }
+        }
+        let mut count = 0usize;
+        let cap = out.len();
+        for s in &self.strokes {
+            if s.max_x < lmin_x || s.min_x > lmax_x || s.max_y < lmin_y || s.min_y > lmax_y {
+                continue;
+            }
+            let sn = s.pts.len() / 3;
+            let step = (sn / 48).max(1);
+            let mut inside = 0usize;
+            let mut sampled = 0usize;
+            let mut cx = 0.0f32;
+            let mut cy = 0.0f32;
+            let mut i = 0usize;
+            while i < sn {
+                let x = s.pts[i * 3];
+                let y = s.pts[i * 3 + 1];
+                cx += x;
+                cy += y;
+                sampled += 1;
+                if x >= lmin_x && x <= lmax_x && y >= lmin_y && y <= lmax_y && point_in_polygon(x, y, poly) {
+                    inside += 1;
+                }
+                i += step;
+            }
+            if sampled == 0 {
+                continue;
+            }
+            let selected = (inside * 100 >= sampled * 45)
+                || point_in_polygon(cx / (sampled as f32), cy / (sampled as f32), poly);
+            if selected && count < cap {
+                out[count] = s.id;
+                count += 1;
+            }
+        }
+        count
+    }
+}
+
+static INK_SCENE: WasmCell<InkScene> = WasmCell::new(InkScene::new());
+
+#[no_mangle]
+pub extern "C" fn ink_scene_clear() {
+    unsafe { (*INK_SCENE.get()).clear(); }
+}
+
+#[no_mangle]
+pub extern "C" fn ink_scene_count() -> usize {
+    unsafe { (*INK_SCENE.get()).strokes.len() }
+}
+
+#[no_mangle]
+pub extern "C" fn ink_scene_upsert(stroke_id: u32, point_count: usize) -> usize {
+    unsafe {
+        let input = &*INPUT_BUF.get();
+        (*INK_SCENE.get()).upsert(stroke_id, input, point_count.min(MAX_INPUT_PTS))
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn ink_scene_remove(stroke_id: u32) -> usize {
+    unsafe { (*INK_SCENE.get()).remove(stroke_id) }
+}
+
+#[no_mangle]
+pub extern "C" fn ink_scene_query_viewport(vl: f32, vt: f32, vr: f32, vb: f32) -> usize {
+    unsafe {
+        let out = &mut *QUERY_OUT_BUF.get();
+        (*INK_SCENE.get()).query_viewport(vl, vt, vr, vb, out)
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn ink_scene_hit_circle(qx: f32, qy: f32, radius: f32) -> usize {
+    unsafe {
+        let out = &mut *QUERY_OUT_BUF.get();
+        (*INK_SCENE.get()).hit_circle(qx, qy, radius, out)
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn ink_scene_query_lasso(lasso_pt_count: usize) -> usize {
+    unsafe {
+        let lasso = &*LASSO_BUF.get();
+        let ln = lasso_pt_count.min(MAX_LASSO_PTS);
+        if ln < 3 {
+            return 0;
+        }
+        let mut poly = Vec::with_capacity(ln);
+        for i in 0..ln {
+            poly.push((lasso[i * 2], lasso[i * 2 + 1]));
+        }
+        let out = &mut *QUERY_OUT_BUF.get();
+        (*INK_SCENE.get()).query_lasso(&poly, out)
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Native Rust Unit Tests (`cargo test`)
 // ---------------------------------------------------------------------------
 
@@ -1074,5 +1389,50 @@ mod tests {
         assert!(point_in_polygon(50.0, 50.0, &sq));
         assert!(!point_in_polygon(150.0, 50.0, &sq));
         assert!(!point_in_polygon(-10.0, 50.0, &sq));
+    }
+
+    #[test]
+    fn test_stateful_scene_viewport_eraser_and_lasso_1000_strokes() {
+        let mut scene = InkScene::new();
+        for i in 0..1000u32 {
+            let x0 = (i % 50) as f32 * 100.0;
+            let y0 = (i / 50) as f32 * 100.0;
+            let pts = [x0, y0, 3.6, x0 + 40.0, y0 + 20.0, 4.0, x0 + 80.0, y0 + 10.0, 3.2];
+            scene.upsert(i + 1, &pts, 3);
+        }
+        assert_eq!(scene.strokes.len(), 1000);
+
+        let mut out = [0u32; 256];
+        let vis = scene.query_viewport(0.0, 0.0, 220.0, 120.0, &mut out);
+        assert!(vis >= 4 && vis <= 12, "viewport query should cull 99% of strokes, got {vis}");
+
+        let hits = scene.hit_circle(40.0, 20.0, 10.0, &mut out);
+        assert_eq!(hits, 1);
+        assert_eq!(out[0], 1);
+
+        let lasso = [(-10.0, -10.0), (190.0, -10.0), (190.0, 60.0), (-10.0, 60.0)];
+        let lhits = scene.query_lasso(&lasso, &mut out);
+        assert_eq!(lhits, 2);
+
+        scene.remove(1);
+        assert_eq!(scene.strokes.len(), 999);
+        assert_eq!(scene.hit_circle(40.0, 20.0, 10.0, &mut out), 0);
+    }
+
+    #[test]
+    fn test_rdp_preserves_over_128_vertices() {
+        // Zig-zag curve with 220 sharp peaks must NOT be truncated at 128 vertices!
+        let mut raw = vec![0.0f32; 220 * 3];
+        for i in 0..220 {
+            raw[i * 3] = i as f32 * 12.0;
+            raw[i * 3 + 1] = if i % 2 == 0 { 0.0 } else { 50.0 };
+            raw[i * 3 + 2] = 3.5;
+        }
+        unsafe {
+            let input = &mut *INPUT_BUF.get();
+            input[..raw.len()].copy_from_slice(&raw);
+        }
+        let kept = ink_simplify_rdp(220, 0.5);
+        assert_eq!(kept, 220, "RDP must not truncate strokes above 128 vertices");
     }
 }

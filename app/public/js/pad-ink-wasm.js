@@ -35,8 +35,14 @@
   let inputView = null;
   let outputView = null;
   let shapeOutView = null;
+  let rdpOutView = null;
   let lassoView = null;
   let filteredView = null;
+  let queryOutView = null;
+  let maxQueryOut = 4096;
+
+  // JS-fallback AABB mirror (only used if WASM is still loading)
+  const jsSceneMap = new Map();
 
   function refreshViews() {
     if (!wasmExports || !wasmMemory) return false;
@@ -46,13 +52,21 @@
     const inPtr = wasmExports.ink_input_ptr();
     const outPtr = wasmExports.ink_output_ptr();
     const shapePtr = wasmExports.ink_shape_out_ptr();
+    const rdpPtr = typeof wasmExports.ink_rdp_out_ptr === 'function' ? wasmExports.ink_rdp_out_ptr() : shapePtr;
     const lassoPtr = wasmExports.ink_lasso_ptr();
     const filtPtr = wasmExports.ink_filtered_ptr();
     inputView = new Float32Array(buf, inPtr, maxInputPts * 3);
     outputView = new Float32Array(buf, outPtr, 24576 * 2);
     shapeOutView = new Float32Array(buf, shapePtr, 128 * 3);
+    rdpOutView = new Float32Array(buf, rdpPtr, (rdpPtr === shapePtr ? 128 : maxInputPts) * 3);
     lassoView = new Float32Array(buf, lassoPtr, 1024 * 2);
     filteredView = new Float32Array(buf, filtPtr, 4);
+    if (typeof wasmExports.ink_query_out_ptr === 'function') {
+      maxQueryOut = typeof wasmExports.ink_max_query_out === 'function' ? wasmExports.ink_max_query_out() : 4096;
+      queryOutView = new Uint32Array(buf, wasmExports.ink_query_out_ptr(), maxQueryOut);
+    } else {
+      queryOutView = null;
+    }
     return true;
   }
 
@@ -179,6 +193,19 @@
     return null;
   }
 
+  function buildRibbonPath2D(pts, baseSize = 3.6, toolOrProfile = 'fountain', streamline = 0.22) {
+    if (typeof Path2D !== 'function' || !Array.isArray(pts) || pts.length === 0) return null;
+    const poly = tessellateRibbon(pts, baseSize, toolOrProfile, streamline);
+    if (!poly || poly.length < 6) return null;
+    const path = new Path2D();
+    path.moveTo(poly[0], poly[1]);
+    for (let i = 2; i < poly.length; i += 2) {
+      path.lineTo(poly[i], poly[i + 1]);
+    }
+    path.closePath();
+    return path;
+  }
+
   function fillRibbon(ctx, pts, baseSize = 3.6, toolOrProfile = 'fountain', streamline = 0.22) {
     if (!ctx || !Array.isArray(pts) || pts.length === 0) return false;
     const poly = tessellateRibbon(pts, baseSize, toolOrProfile, streamline);
@@ -250,18 +277,122 @@
       const count = wasmExports.ink_simplify_rdp(n, epsilon);
       if (count >= 2 && count < pts.length) {
         refreshViews();
+        const src = rdpOutView || shapeOutView;
+        const limit = Math.min(count, Math.floor(src.length / 3));
         const out = [];
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < limit; i++) {
           out.push([
-            Math.round(shapeOutView[i * 3] * 10) / 10,
-            Math.round(shapeOutView[i * 3 + 1] * 10) / 10,
-            Math.round(shapeOutView[i * 3 + 2] * 100) / 100,
+            Math.round(src[i * 3] * 10) / 10,
+            Math.round(src[i * 3 + 1] * 10) / 10,
+            Math.round(src[i * 3 + 2] * 100) / 100,
           ]);
         }
         return out;
       }
     }
     return pts;
+  }
+
+  // -------------------------------------------------------------------------
+  // Stateful Rust Linear-Memory Scene Engine (v2 120fps Viewport/Eraser/Lasso)
+  // -------------------------------------------------------------------------
+  function computeJsAabb(pts, pad = 6) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const x = pts[i][0], y = pts[i][1];
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+    return { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad, pts };
+  }
+
+  function sceneClear() {
+    jsSceneMap.clear();
+    if (wasmExports && typeof wasmExports.ink_scene_clear === 'function') {
+      wasmExports.ink_scene_clear();
+    }
+  }
+
+  function sceneUpsert(strokeNumId, pts, defaultWidth = 3.6) {
+    const id = strokeNumId >>> 0;
+    if (!id || !Array.isArray(pts) || !pts.length) {
+      sceneRemove(id);
+      return;
+    }
+    jsSceneMap.set(id, computeJsAabb(pts, (defaultWidth || 3.6) + 2));
+    if (wasmExports && typeof wasmExports.ink_scene_upsert === 'function' && refreshViews()) {
+      const n = writeInputPoints(pts, defaultWidth);
+      wasmExports.ink_scene_upsert(id, n);
+    }
+  }
+
+  function sceneRemove(strokeNumId) {
+    const id = strokeNumId >>> 0;
+    jsSceneMap.delete(id);
+    if (wasmExports && typeof wasmExports.ink_scene_remove === 'function') {
+      wasmExports.ink_scene_remove(id);
+    }
+  }
+
+  function sceneRebuild(items) {
+    sceneClear();
+    if (!Array.isArray(items)) return;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item && item.numId && Array.isArray(item.pts) && item.pts.length) {
+        sceneUpsert(item.numId, item.pts, item.size || 3.6);
+      }
+    }
+  }
+
+  function sceneQueryViewport(vLeft, vTop, vRight, vBottom) {
+    if (wasmExports && typeof wasmExports.ink_scene_query_viewport === 'function' && refreshViews() && queryOutView) {
+      const count = wasmExports.ink_scene_query_viewport(vLeft, vTop, vRight, vBottom);
+      refreshViews();
+      return queryOutView.subarray(0, count);
+    }
+    const out = [];
+    for (const [id, box] of jsSceneMap.entries()) {
+      if (box.maxX >= vLeft && box.minX <= vRight && box.maxY >= vTop && box.minY <= vBottom) {
+        out.push(id);
+      }
+    }
+    return out;
+  }
+
+  function sceneHitCircle(qx, qy, radius = 14) {
+    if (wasmExports && typeof wasmExports.ink_scene_hit_circle === 'function' && refreshViews() && queryOutView) {
+      const count = wasmExports.ink_scene_hit_circle(qx, qy, radius);
+      refreshViews();
+      return Array.from(queryOutView.subarray(0, count));
+    }
+    const out = [];
+    for (const [id, box] of jsSceneMap.entries()) {
+      if (qx < box.minX - radius || qx > box.maxX + radius || qy < box.minY - radius || qy > box.maxY + radius) continue;
+      if (hitTestStroke(box.pts, qx, qy, radius)) out.push(id);
+    }
+    return out;
+  }
+
+  function sceneQueryLasso(lassoPts) {
+    if (!Array.isArray(lassoPts) || lassoPts.length < 3) return [];
+    if (wasmExports && typeof wasmExports.ink_scene_query_lasso === 'function' && refreshViews() && queryOutView) {
+      const ln = Math.min(lassoPts.length, 1024);
+      for (let i = 0; i < ln; i++) {
+        lassoView[i * 2] = lassoPts[i][0];
+        lassoView[i * 2 + 1] = lassoPts[i][1];
+      }
+      const count = wasmExports.ink_scene_query_lasso(ln);
+      refreshViews();
+      return Array.from(queryOutView.subarray(0, count));
+    }
+    const out = [];
+    for (const [id, box] of jsSceneMap.entries()) {
+      if (strokeInLasso(box.pts, lassoPts)) out.push(id);
+    }
+    return out;
   }
 
   function hitTestStroke(pts, qx, qy, radius = 14) {
@@ -321,10 +452,18 @@
     resetFilter,
     filterStep,
     tessellateRibbon,
+    buildRibbonPath2D,
     fillRibbon,
     recognizeShape,
     simplifyStroke,
     hitTestStroke,
     strokeInLasso,
+    sceneClear,
+    sceneUpsert,
+    sceneRemove,
+    sceneRebuild,
+    sceneQueryViewport,
+    sceneHitCircle,
+    sceneQueryLasso,
   };
 })();

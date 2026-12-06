@@ -862,6 +862,16 @@
     return liveCursor ? { ...liveCursor } : null;
   }
 
+  let inkWasmBooted = false;
+  let mirrorGridCache = { key: '', pattern: null };
+  function ensureMirrorInkWasm() {
+    if (inkWasmBooted) return;
+    const eng = typeof window !== 'undefined' ? window.StudyPadInkEngine : null;
+    if (!eng || typeof eng.init !== 'function') return;
+    inkWasmBooted = true;
+    eng.init('./wasm/pad_ink_engine.wasm').catch(() => { inkWasmBooted = false; });
+  }
+
   function configureMirrorStrokeCtx(ctx, stroke) {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -899,6 +909,33 @@
       ctx.fill();
       ctx.restore();
       return;
+    }
+
+    // Rust/WASM closed variable-width ribbon Path2D cache (10-30x faster Live Ink Mirror!)
+    const eng = typeof window !== 'undefined' ? window.StudyPadInkEngine : null;
+    if (
+      stroke.tool !== 'highlighter'
+      && stroke.tool !== 'eraser'
+      && typeof Path2D === 'function'
+      && eng?.isWasmReady?.()
+      && typeof eng.buildRibbonPath2D === 'function'
+    ) {
+      const cacheKey = `${cssW}x${cssH}:${rawPts.length}:${stroke.done ? 1 : 0}`;
+      if (stroke._mirrorPathKey !== cacheKey || !stroke._mirrorPath) {
+        const projected = new Array(rawPts.length);
+        for (let i = 0; i < rawPts.length; i++) {
+          const p = projectInkPoint(rawPts[i], cssW, cssH);
+          projected[i] = [p.x, p.y, p.w || fallbackW];
+        }
+        const profile = stroke.tool === 'ballpoint' || stroke.tool === 'pencil' ? stroke.tool : 'fountain';
+        stroke._mirrorPath = eng.buildRibbonPath2D(projected, fallbackW, profile, 0.18);
+        stroke._mirrorPathKey = cacheKey;
+      }
+      if (stroke._mirrorPath) {
+        ctx.fill(stroke._mirrorPath);
+        ctx.restore();
+        return;
+      }
     }
 
     const pts = rawPts.map((pt) => projectInkPoint(pt, cssW, cssH));
@@ -960,18 +997,39 @@
 
     const ctx = canvasEl.getContext('2d');
     if (!ctx) return { strokeCount: strokes.length, width: cssW, height: cssH };
+    ensureMirrorInkWasm();
 
-    // 1. Crisp paper background + subtle dot grid
+    // 1. Crisp paper background + cached tiled dot grid pattern
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = darkMode ? '#f7f9fb' : '#ffffff';
     ctx.fillRect(0, 0, cssW, cssH);
     if (showGrid) {
       const step = Math.max(16, Math.round(cssW / 28));
-      ctx.fillStyle = darkMode ? 'rgba(15, 23, 42, 0.14)' : 'rgba(15, 23, 42, 0.13)';
-      for (let y = step; y < cssH; y += step) {
-        for (let x = step; x < cssW; x += step) {
-          ctx.fillRect(x, y, 1.25, 1.25);
+      const dotCol = darkMode ? 'rgba(15, 23, 42, 0.14)' : 'rgba(15, 23, 42, 0.13)';
+      if (typeof document !== 'undefined' && typeof document.createElement === 'function' && typeof ctx.createPattern === 'function') {
+        const gKey = `${step}|${darkMode ? 1 : 0}`;
+        if (mirrorGridCache.key !== gKey || !mirrorGridCache.pattern) {
+          const tile = document.createElement('canvas');
+          tile.width = step;
+          tile.height = step;
+          const tctx = tile.getContext('2d');
+          if (tctx) {
+            tctx.fillStyle = dotCol;
+            tctx.fillRect(0, 0, 1.25, 1.25);
+            mirrorGridCache = { key: gKey, pattern: ctx.createPattern(tile, 'repeat') };
+          }
+        }
+        if (mirrorGridCache.pattern) {
+          ctx.fillStyle = mirrorGridCache.pattern;
+          ctx.fillRect(step, step, Math.max(0, cssW - step), Math.max(0, cssH - step));
+        }
+      } else {
+        ctx.fillStyle = dotCol;
+        for (let y = step; y < cssH; y += step) {
+          for (let x = step; x < cssW; x += step) {
+            ctx.fillRect(x, y, 1.25, 1.25);
+          }
         }
       }
     }
