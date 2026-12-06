@@ -3101,12 +3101,21 @@ def finalize_site(
                     }
                 raw_learn_min = float((q.get("pacing") or {}).get("learning", {}).get("target") or (2.0 if q.get("kind") == "mcq" else 6.0))
                 if q.get("kind") == "mcq":
-                    text_len = len(q.get("contextMarkdown") or "") + len(q.get("promptMarkdown") or "") + sum(len(str(o)) for o in (q.get("options") or []))
-                    extra_cap = 25 if t_clamped == 1 else (35 if t_clamped == 2 else 45)
-                    extra_s = min(extra_cap, round(max(0, text_len - 160) / 14))
-                    base_s = 50 if t_clamped == 1 else (80 if t_clamped == 2 else 120)
-                    max_s = 85 if t_clamped == 1 else (135 if t_clamped == 2 else 190)
-                    par_min = min(raw_learn_min * 60.0, max_s, base_s + extra_s) / 60.0
+                    opts_list = q.get("options") or []
+                    prompt_s = str(q.get("promptMarkdown") or "")
+                    ctx_s = str(q.get("contextMarkdown") or "")
+                    text_len = len(ctx_s) + len(prompt_s) + sum(len(str(o)) for o in opts_list)
+                    is_pdf_ptr = (
+                        len(opts_list) >= 2 and all(len(str(o).strip()) == 1 and str(o).strip().upper() in "ABCDEF" for o in opts_list)
+                    ) or ("open the original paper" in prompt_s.lower())
+                    eff_tier = max(t_clamped, 2) if is_pdf_ptr else t_clamped
+                    eff_len = max(text_len, 520) if is_pdf_ptr else text_len
+                    extra_cap = 35 if eff_tier == 1 else (45 if eff_tier == 2 else 55)
+                    extra_s = min(extra_cap, round(max(0, eff_len - 140) / 14)) + (20 if (is_pdf_ptr or q.get("svgDiagram")) else 0)
+                    base_s = 75 if eff_tier == 1 else (105 if eff_tier == 2 else 145)
+                    max_s = 125 if eff_tier == 1 else (175 if eff_tier == 2 else 230)
+                    learn_cap = max(raw_learn_min * 60.0, 150.0) if is_pdf_ptr else max(raw_learn_min * 60.0, float(base_s))
+                    par_min = min(learn_cap, max_s, base_s + extra_s) / 60.0
                 else:
                     par_min = max(1.0, raw_learn_min)
                 tm = topic_map[tid]

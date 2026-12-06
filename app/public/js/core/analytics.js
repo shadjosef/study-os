@@ -472,7 +472,8 @@
 
   /**
    * Compute calibrated AI-Par target duration in seconds for a question in `learning` or `exam` mode.
-   * Extracted faithfully from `app.js#calibratedParSec`.
+   * Calibrated for realistic-but-optimal A-student exam pacing (~20–30% faster than raw exam budget,
+   * accounting for PDF pointer scans, diagrams, math/code complexity, and written target length).
    * @param {QuestionPacingLike | null | undefined} q
    * @param {'learning' | 'exam' | string} [profile='learning']
    * @returns {number}
@@ -480,32 +481,62 @@
   function calibratedParSec(q, profile = 'learning') {
     if (!q) return 90;
     const prof = profile === 'exam' ? 'exam' : 'learning';
-    const rawLearnSec = Math.max(20, Math.round((Number(q.pacing?.learning?.target) || (q.kind === 'mcq' ? 2 : 6)) * 60));
-    const rawExamSec = q.pacing?.exam?.target ? Math.max(20, Math.round(Number(q.pacing.exam.target) * 60)) : 0;
+    const rawLearnSec = Math.max(30, Math.round((Number(q.pacing?.learning?.target) || (q.kind === 'mcq' ? 2.5 : 6)) * 60));
+    const rawExamSec = q.pacing?.exam?.target ? Math.max(30, Math.round(Number(q.pacing.exam.target) * 60)) : 0;
 
     if (q.kind === 'mcq') {
       const tier = resolveIntrinsicTier(q);
-      const textLen =
-        (q.contextMarkdown?.length || 0) +
-        (q.promptMarkdown?.length || 0) +
-        (Array.isArray(q.options) ? q.options.join(' ').length : 0);
-      const extraCap = tier === 1 ? 25 : tier === 2 ? 35 : 45;
-      const extra = Math.min(extraCap, Math.round(Math.max(0, textLen - 160) / 14));
-      const baseLearn = tier === 1 ? 50 : tier === 2 ? 80 : 120;
-      const maxLearn = tier === 1 ? 85 : tier === 2 ? 135 : 190;
-      const learnSec = Math.min(rawLearnSec, maxLearn, baseLearn + extra);
+      const opts = Array.isArray(q.options) ? q.options : [];
+      const promptStr = String(q.promptMarkdown || '');
+      const ctxStr = String(q.contextMarkdown || '');
+      const textLen = ctxStr.length + promptStr.length + opts.join(' ').length;
+      const isPdfPointer =
+        (opts.length >= 2 && opts.every((o) => /^[A-F]$/i.test(String(o || '').trim()))) ||
+        /open the original paper/i.test(promptStr);
+      const hasVisual = Boolean(
+        q.svgDiagram ||
+        (Array.isArray(q.promptAssets) && q.promptAssets.length) ||
+        (Array.isArray(q.contextAssets) && q.contextAssets.length) ||
+        isPdfPointer
+      );
+      const hasMathOrCode = /\$[^$]+\$|\\frac|\\sum|```|\bdef\s+\w+|\bfor\s+\w+\s+in\b/.test(promptStr + ' ' + ctxStr);
+
+      const effectiveTier = isPdfPointer ? Math.max(tier, 2) : tier;
+      const effectiveTextLen = isPdfPointer ? Math.max(textLen, 520) : textLen;
+      const baseLearn = effectiveTier === 1 ? 75 : effectiveTier === 2 ? 105 : 145;
+      const extraCap = effectiveTier === 1 ? 35 : effectiveTier === 2 ? 45 : 55;
+      const textExtra = Math.min(extraCap, Math.round(Math.max(0, effectiveTextLen - 140) / 14));
+      const complexityExtra = (hasVisual ? 20 : 0) + (hasMathOrCode ? 15 : 0);
+      const maxLearn = effectiveTier === 1 ? 125 : effectiveTier === 2 ? 175 : 230;
+      const learnCap = isPdfPointer ? Math.max(rawLearnSec, 150) : Math.max(rawLearnSec, baseLearn);
+      const learnSec = Math.min(learnCap, maxLearn, baseLearn + textExtra + complexityExtra);
       if (prof === 'exam') {
-        const examTarget = Math.max(30, Math.round(learnSec * 0.72));
-        return rawExamSec ? Math.min(rawExamSec, examTarget) : examTarget;
+        const examTarget = Math.max(60, Math.round(learnSec * 0.82));
+        if (isPdfPointer) return Math.max(105, examTarget);
+        return rawExamSec >= 60 ? Math.min(rawExamSec, examTarget) : examTarget;
       }
       return learnSec;
     }
 
+    // Written / calculation / coding tasks: honor realistic word-count / complexity floors
+    const solWords = Number(q.solutionWordCount) > 0
+      ? Number(q.solutionWordCount)
+      : (q.kind === 'written' && q.solutionMarkdown
+          ? String(q.solutionMarkdown).trim().split(/\s+/).filter(Boolean).length
+          : 0);
+    // Realistic optimal written exam typing + structuring speed (~26 words/min, floor 150s, cap 720s floor)
+    const writtenWordFloorExam = q.kind === 'written' && solWords >= 35
+      ? Math.min(720, Math.max(150, Math.round((Math.min(solWords, 320) / 26) * 60)))
+      : 0;
+    const writtenWordFloorLearn = writtenWordFloorExam ? Math.round(writtenWordFloorExam * 1.2) : 0;
+
     if (prof === 'exam') {
-      if (rawExamSec && rawExamSec < rawLearnSec * 0.92) return rawExamSec;
-      return Math.max(45, Math.round(rawLearnSec * 0.78));
+      const baseExam = (rawExamSec && rawExamSec < rawLearnSec * 0.92)
+        ? rawExamSec
+        : Math.max(90, Math.round(rawLearnSec * 0.78));
+      return Math.max(90, baseExam, writtenWordFloorExam);
     }
-    return rawLearnSec;
+    return Math.max(120, rawLearnSec, writtenWordFloorLearn);
   }
 
   /**

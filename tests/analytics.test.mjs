@@ -26,40 +26,59 @@ test('analytics.js populates globalThis.StudyCore and exports identical function
 // =============================================================================
 // 2. Calibrated AI-Par Seconds & Attempt Classification
 // =============================================================================
-test('calibratedParSec scales MCQ targets by tier, text length, and exam profile', () => {
+test('calibratedParSec scales MCQ targets by tier, text length, PDF pointers, and exam profile', () => {
   assert.equal(analytics.calibratedParSec(null), 90);
 
+  // Short definition MCQ with real full-text options (not bare A/B/C/D PDF pointer)
   const shortEasyMcq = {
     kind: 'mcq',
     difficulty: 1,
     promptMarkdown: 'Define marginal cost.',
-    options: ['A', 'B', 'C', 'D'],
+    options: ['Extra cost per unit', 'Total fixed cost', 'Average variable cost', 'Sunk cost'],
     pacing: { learning: { target: 3 } },
   };
   const learnSec = analytics.calibratedParSec(shortEasyMcq, 'learning');
   const examSec = analytics.calibratedParSec(shortEasyMcq, 'exam');
-  assert.equal(learnSec, 50); // baseLearn tier 1 = 50, textLen < 160 -> extra 0
-  assert.equal(examSec, Math.round(50 * 0.72)); // 36s
+  assert.equal(learnSec, 75); // baseLearn tier 1 = 75, textLen <= 140 -> extra 0
+  assert.equal(examSec, Math.max(60, Math.round(75 * 0.82))); // 62s realistic minimum
+
+  // Thomas PDF pointer MCQ (bare A/B/C/D options + short pointer prompt -> realistic PDF reading + diagram pace!)
+  const pdfPointerMcq = {
+    kind: 'mcq',
+    difficulty: 2,
+    dlpfcBase: 1,
+    promptMarkdown: 'Open the original paper and answer **Part 1, Question 10**. Select the matching option letter (A–D).',
+    options: ['A', 'B', 'C', 'D'],
+    pacing: { learning: { target: 2 }, exam: { target: 2 } },
+  };
+  const pdfLearn = analytics.calibratedParSec(pdfPointerMcq, 'learning');
+  const pdfExam = analytics.calibratedParSec(pdfPointerMcq, 'exam');
+  assert.ok(pdfLearn >= 120 && pdfLearn <= 175, `PDF pointer MCQ learnSec=${pdfLearn} should be 120..175s`);
+  assert.ok(pdfExam >= 100 && pdfExam <= 150, `PDF pointer MCQ examSec=${pdfExam} should be 100..150s`);
 
   const longHardMcq = {
     kind: 'mcq',
     dlpfcBase: 3,
     contextMarkdown: 'A'.repeat(400),
     promptMarkdown: 'B'.repeat(300),
-    options: ['C'.repeat(100), 'D'.repeat(100)],
+    options: ['C'.repeat(120), 'D'.repeat(120)],
     pacing: { learning: { target: 5 } },
   };
-  // tier 3: base 120 + capped extra 45 = 165 <= maxLearn 190
-  assert.equal(analytics.calibratedParSec(longHardMcq, 'learning'), 165);
-  assert.equal(analytics.calibratedParSec(longHardMcq, 'exam'), Math.round(165 * 0.72));
+  // tier 3: base 145 + capped extra 55 = 200 <= maxLearn 230
+  assert.equal(analytics.calibratedParSec(longHardMcq, 'learning'), 200);
+  assert.equal(analytics.calibratedParSec(longHardMcq, 'exam'), Math.round(200 * 0.82));
 
-  // Written/WISEflow question honours explicit faster exam target or 0.78× fallback
+  // Written/WISEflow question honours explicit faster exam target or 0.78× fallback + realistic word-count floor
   const writtenQ = { kind: 'written', pacing: { learning: { target: 10 }, exam: { target: 7 } } };
   assert.equal(analytics.calibratedParSec(writtenQ, 'learning'), 600);
   assert.equal(analytics.calibratedParSec(writtenQ, 'exam'), 420);
 
   const writtenNoExam = { kind: 'written', pacing: { learning: { target: 10 } } };
   assert.equal(analytics.calibratedParSec(writtenNoExam, 'exam'), 468);
+
+  // Written question with 110-word solution never gets squeezed to an unrealistic 150s exam target
+  const writtenWordFloor = { kind: 'written', solutionWordCount: 110, pacing: { learning: { target: 6 }, exam: { target: 2.5 } } };
+  assert.ok(analytics.calibratedParSec(writtenWordFloor, 'exam') >= 240);
 });
 
 test('isAutoGradedAttempt respects explicit flag and falls back to question kind', () => {
