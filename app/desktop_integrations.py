@@ -875,6 +875,7 @@ def build_accountability_coach(
 
     # 2. Read Study-OS attempts (today + 7-day weak topic signal)
     today_attempts = 0
+    today_acc_n = 0
     today_acc_sum = 0.0
     today_beat_ai = 0
     today_study_sec = 0.0
@@ -897,11 +898,14 @@ def build_accountability_coach(
                     if ts is None:
                         continue
                     ts_oslo = ts.astimezone(OSLO_TZ)
-                    acc = row.get("accuracy")
-                    acc_val = float(acc) if isinstance(acc, (int, float)) else None
+                    acc = row.get("qualityAccuracy")
+                    if acc is None:
+                        acc = row.get("accuracy")
+                    acc_val = float(acc) if (isinstance(acc, (int, float)) and not isinstance(acc, bool)) else None
                     if ts_oslo.strftime("%Y-%m-%d") == today_key:
                         today_attempts += 1
                         if acc_val is not None:
+                            today_acc_n += 1
                             today_acc_sum += acc_val
                         if row.get("beatAi") or row.get("beat_ai"):
                             today_beat_ai += 1
@@ -919,7 +923,7 @@ def build_accountability_coach(
         except OSError:
             pass
 
-    today_acc_pct = round((today_acc_sum / today_attempts) * 100.0, 1) if today_attempts > 0 else None
+    today_acc_pct = round((today_acc_sum / today_acc_n) * 100.0, 1) if today_acc_n > 0 else None
     today_beat_ai_pct = round((today_beat_ai / today_attempts) * 100.0, 1) if today_attempts > 0 else None
     today_study_min = round(today_study_sec / 60.0, 1)
 
