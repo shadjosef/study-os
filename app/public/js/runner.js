@@ -1047,16 +1047,18 @@ window.StudyRunner = (() => {
     }
     const wsBadge = document.getElementById('pc-live-pad-ws-badge');
     if (wsBadge) {
-      wsBadge.textContent = peer.wsConnected ? 'WS' : 'Poll';
-      wsBadge.classList.toggle('is-ws', Boolean(peer.wsConnected));
+      wsBadge.textContent = peer.wired ? 'USB · 0ms' : (peer.wsConnected ? 'WS' : 'Poll');
+      wsBadge.classList.toggle('is-ws', Boolean(peer.wsConnected || peer.wired));
     }
     const pairWsBadge = document.getElementById('ipad-pair-ws-badge');
     if (pairWsBadge) {
-      pairWsBadge.textContent = peer.wsConnected
-        ? (peer.padOnline ? 'WS · Connected' : 'WS · Waiting')
-        : 'Poll · Waiting';
-      pairWsBadge.classList.toggle('is-ws', Boolean(peer.wsConnected));
-      pairWsBadge.classList.toggle('is-online', Boolean(peer.padOnline));
+      pairWsBadge.textContent = peer.wired
+        ? 'USB · 0ms'
+        : peer.wsConnected
+          ? (peer.padOnline ? 'WS · Connected' : 'WS · Waiting')
+          : 'Poll · Waiting';
+      pairWsBadge.classList.toggle('is-ws', Boolean(peer.wsConnected || peer.wired));
+      pairWsBadge.classList.toggle('is-online', Boolean(peer.padOnline || peer.wired));
     }
     const togglePill = document.getElementById('btn-live-pad-toggle');
     if (togglePill) {
@@ -1276,10 +1278,10 @@ window.StudyRunner = (() => {
 
   function connectPadRealtimeForRunner() {
     if (!activeRun || !window.StudyPadSnap) return;
-    const isBlind = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
-    if (isBlind) return;
     const sess = window.StudyPadSnap.getActiveSession?.();
-    if (!sess) return;
+    const hasLocalWired = typeof window.StudyPadSnap.canUseLocalWired === 'function'
+      && window.StudyPadSnap.canUseLocalWired();
+    if (!sess && !hasLocalWired) return;
     const handlers = {
       onSnap: (snap) => { handlePadIncomingSnap(snap); },
       onAction: (action) => applyPadAction(action),
@@ -1345,10 +1347,10 @@ window.StudyRunner = (() => {
 
   function maybeAutoEnsurePadSession(q = currentQuestion()) {
     if (!activeRun || !window.StudyPadSnap) return;
-    const isBlind = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
-    if (isBlind) return;
     const existing = window.StudyPadSnap.getActiveSession?.();
-    if (existing) {
+    const canWired = typeof window.StudyPadSnap.canUseLocalWired === 'function'
+      && window.StudyPadSnap.canUseLocalWired();
+    if (existing || canWired) {
       connectPadRealtimeForRunner();
       window.StudyPadSnap.syncActiveQuestion?.();
     }
@@ -6002,8 +6004,11 @@ window.StudyRunner = (() => {
     const ipadBtnLabel = ipadSess
       ? `<span class="live-dot" aria-hidden="true"></span><span class="btn-lbl">Paired (${esc(ipadSess.code.slice(0, 3))}-${esc(ipadSess.code.slice(3))})</span>`
       : `${icon('tablet', { size: 14 })}<span class="btn-lbl">Tablet QR</span>`;
+    const usbWiredBtnHtml = (!isPhoneTouch && window.StudyPadSnap?.canUseLocalWired?.())
+      ? `<button type="button" class="mini-tool-btn${padPeer.wired ? ' is-live' : ''}" id="btn-pad-usb-wired" title="1-click 0ms USB-C direct connection to Xiaomi Pad 8 / Android tablet (via adb reverse — zero Wi-Fi lag)">${icon('zap', { size: 13 })}<span class="btn-lbl">${padPeer.wired ? 'USB · 0ms' : 'USB-C 0ms'}</span></button>`
+      : '';
     const ipadPairBtnHtml = (!isPhoneTouch && window.StudyPadSnap)
-      ? `<button type="button" class="mini-tool-btn ipad-pair-btn${ipadSess ? ' is-live' : ''}" id="btn-ipad-pair" title="Pair any iPad (Goodnotes / Notability), Android tablet (StarNote / Notein), or phone via fat-square QR code">${ipadBtnLabel}</button>`
+      ? `${usbWiredBtnHtml}<button type="button" class="mini-tool-btn ipad-pair-btn${ipadSess ? ' is-live' : ''}" id="btn-ipad-pair" title="Pair any iPad (Goodnotes / Notability), Android tablet (StarNote / Notein), or phone via fat-square QR code">${ipadBtnLabel}</button>`
       : '';
     const pasteDraftBtnHtml = !isPhoneTouch
       ? `<button type="button" class="mini-tool-btn paste-draft-btn" id="btn-paste-draft-img" title="1-tap paste copied Goodnotes / StarNote / screenshot (auto-crops margins)">${icon('clipboard', { size: 14 })}<span class="btn-lbl">Paste</span></button>`
@@ -6040,6 +6045,7 @@ window.StudyRunner = (() => {
                   Or scan this QR <b>once</b> — stays paired for <b>30 days</b> across questions &amp; reloads. Mirrors handwritten ink live on your PC screen, syncs MCQs &amp; controls, and transcribes notes into your answer box.
                 </p>
                 <div class="row-actions" style="gap:6px;flex-wrap:wrap">
+                  ${window.StudyPadSnap?.canUseLocalWired?.() ? '<button type="button" class="mini-tool-btn" id="btn-ipad-usb-connect">Connect USB-C (0ms)</button>' : ''}
                   <button type="button" class="mini-tool-btn" id="btn-ipad-copy-url">Copy link</button>
                   <button type="button" class="mini-tool-btn" id="btn-ipad-disconnect">Disconnect</button>
                   <button type="button" class="mini-tool-btn" id="btn-ipad-hide">Hide QR</button>
@@ -8168,15 +8174,18 @@ window.StudyRunner = (() => {
       renderRunner();
     });
 
-    // Sync active exercise state to paired tablet (/snap.html) & maintain real-time WebSocket mirror!
+    // Sync active exercise state to paired tablet (/snap.html) & maintain real-time WebSocket mirror (Cloud + 0ms USB-C)!
     if (window.StudyPadSnap) {
-      if (window.StudyPadSnap.getActiveSession?.()) {
+      const canWired = typeof window.StudyPadSnap.canUseLocalWired === 'function'
+        && window.StudyPadSnap.canUseLocalWired();
+      if (window.StudyPadSnap.getActiveSession?.() || canWired) {
+        connectPadRealtimeForRunner();
         window.StudyPadSnap.updateContext({
           activeTitle: String(q.title || q.id || ''),
           activeCourse: String(activeRun.courseMeta?.code || activeRun.courseMeta?.shortTitle || ''),
         });
-        connectPadRealtimeForRunner();
-      } else {
+      }
+      if (!window.StudyPadSnap.getActiveSession?.()) {
         maybeAutoEnsurePadSession(q);
       }
     }
@@ -8243,6 +8252,26 @@ window.StudyRunner = (() => {
         }
       }
     });
+
+    const handleUsbWiredConnect = async (btn) => {
+      if (!window.StudyPadSnap?.connectUsbWired || btn.disabled) return;
+      btn.disabled = true;
+      const orig = btn.innerHTML;
+      btn.textContent = 'Connecting USB-C…';
+      try {
+        const res = await window.StudyPadSnap.connectUsbWired({ launch: true });
+        connectPadRealtimeForRunner();
+        const devName = res?.device?.model || 'tablet';
+        toast(`USB-C 0ms wired tunnel active on ${devName}!`);
+      } catch (err) {
+        toast(err?.message || 'Plug in your Xiaomi Pad 8 via USB-C and try again.');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+      }
+    };
+    document.getElementById('btn-pad-usb-wired')?.addEventListener('click', (ev) => handleUsbWiredConnect(ev.currentTarget));
+    document.getElementById('btn-ipad-usb-connect')?.addEventListener('click', (ev) => handleUsbWiredConnect(ev.currentTarget));
 
     const ipadPairBtn = document.getElementById('btn-ipad-pair');
     if (ipadPairBtn && window.StudyPadSnap) {
@@ -10781,13 +10810,8 @@ window.StudyRunner = (() => {
     const course = String(activeRun.courseMeta?.code || activeRun.courseMeta?.shortTitle || activeRun.courseMeta?.title || '');
     const title = String(q.title || q.id || '');
     const kind = String(q.kind || '');
-    const rawPrompt = String(q.promptMarkdown || q.contextMarkdown || q.title || '')
-      .replace(/```[\s\S]*?```/g, ' ')
-      .replace(/!\[[^\]]*\]\([^)]+\)/g, ' ')
-      .replace(/[*_`#>]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    const promptSnippet = rawPrompt.length > 280 ? `${rawPrompt.slice(0, 277).replace(/\s+\S*$/, '')}…` : rawPrompt;
+    const rawPrompt = cleanPadMarkdownText(q.promptMarkdown || q.contextMarkdown || q.title || '', 1350);
+    const promptSnippet = rawPrompt;
     let options = [];
     let selectedChoice = null;
     let correctChoice = null;
@@ -10832,6 +10856,55 @@ window.StudyRunner = (() => {
     const canHint = !st.revealed && !isBlindUnfinished && Array.isArray(q.hints) && st.hintsUsed < q.hints.length;
     const ocrStatus = ['running', 'done', 'error'].includes(st.padOcrStatus) ? st.padOcrStatus : '';
     const ocrText = String(st.padOcrText || '').slice(0, 700);
+
+    // Laptop-parity compact question navigator map + live run stats (strict anti-spoiler in blind exam!)
+    const questionMap = [];
+    const runStats = {
+      answered: 0,
+      passed: 0,
+      failed: 0,
+      aiCount: 0,
+      flagged: 0,
+      mode: String(activeRun.mode || 'practice'),
+    };
+    const qIds = Array.isArray(activeRun.questionIds) ? activeRun.questionIds : [];
+    const mapAttempts = !isBlindUnfinished ? latestAttemptsMap(readStoredAttempts(), activeRun) : null;
+    const mapFreshSit = Boolean(activeRun.freshExamSit && !activeRun.retryFailedOnly);
+    for (let i = 0; i < qIds.length && i < 80; i++) {
+      const qid = qIds[i];
+      const it = activeRun.items?.[qid];
+      const qi = activeRun.questionsById?.[qid];
+      const qRec = window.StudyApp?.getProgressRecord?.(qid) || {};
+      const qFlag = Boolean(it?.flagged || (!isBlindUnfinished && qRec.status === 'revisit' && !it?.revealed));
+      if (it?.flagged) runStats.flagged++;
+      let code = 'u';
+      if (isBlindUnfinished) {
+        if (it && hasAnyAnswerEntered(qi, it)) {
+          code = 'b';
+          runStats.answered++;
+        }
+      } else {
+        const out = classifyQuestionOutcome(qid, qi, it, qRec, mapAttempts?.get(qid) || null, {
+          isFreshSit: mapFreshSit,
+          courseMeta: activeRun.courseMeta,
+        });
+        if (out.isFailed) {
+          code = out.isAiAssisted ? 'a' : 'r';
+          runStats.failed++;
+          runStats.answered++;
+          if (out.isAiAssisted) runStats.aiCount++;
+        } else if (out.status === 'passed') {
+          code = 'g';
+          runStats.passed++;
+          runStats.answered++;
+        } else if (it && hasAnyAnswerEntered(qi, it)) {
+          code = 'b';
+          runStats.answered++;
+        }
+      }
+      questionMap.push(it?.flagged ? `${code}f` : code);
+    }
+
     return {
       questionId: String(q.id || ''),
       title,
@@ -10854,6 +10927,8 @@ window.StudyRunner = (() => {
       canHint,
       ocrStatus,
       ocrText,
+      questionMap,
+      runStats,
     };
   }
 
@@ -10886,6 +10961,15 @@ window.StudyRunner = (() => {
         return { ok: true, type: 'next', index: activeRun.index };
       }
       return { ok: false, reason: 'at_end', index: activeRun.index };
+    }
+    if (type === 'jump_to') {
+      const targetIdx = Number(action.index);
+      if (Number.isInteger(targetIdx) && targetIdx >= 0 && targetIdx < activeRun.questionIds.length) {
+        if (targetIdx !== activeRun.index) enterQuestion(targetIdx);
+        else window.StudyPadSnap?.syncActiveQuestion?.({ force: true });
+        return { ok: true, type: 'jump_to', index: activeRun.index };
+      }
+      return { ok: false, reason: 'invalid_index', index: activeRun.index };
     }
     if (type === 'select_mcq') {
       const q = curQ;

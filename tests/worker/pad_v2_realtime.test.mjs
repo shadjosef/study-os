@@ -650,20 +650,24 @@ test('PadRoomDO: real-time ink/cursor/context/action/snap relay, SQLite caps, hi
     assert.equal(capped250.strokes[0].id, 'm-20');
     assert.equal(capped250.strokes[249].id, 'm-269');
 
-    // E. All 11 PAD_ACTION_TYPES validated & forwarded immediately
-    const all11 = [
+    // E. All 12 PAD_ACTION_TYPES validated & forwarded immediately
+    const all12 = [
       'select_mcq', 'check_answer', 'reveal_solution', 'show_hint',
-      'got_it', 'revisit', 'flag_question', 'prev', 'next',
+      'got_it', 'revisit', 'flag_question', 'prev', 'next', 'jump_to',
       'toggle_notes', 'submit_ink_ocr',
     ];
-    assert.equal(PAD_ACTION_TYPES.size, 11);
+    assert.equal(PAD_ACTION_TYPES.size, 12);
     hostServerWs.sent.length = 0;
-    for (const actType of all11) {
-      const action = actType === 'select_mcq' ? { type: actType, displayIndex: 1, questionId: 'q3' } : { type: actType, questionId: 'q3' };
+    for (const actType of all12) {
+      const action = actType === 'select_mcq'
+        ? { type: actType, displayIndex: 1, questionId: 'q3' }
+        : actType === 'jump_to'
+          ? { type: actType, index: 2, questionId: 'q3' }
+          : { type: actType, questionId: 'q3' };
       await room.webSocketMessage(padServerWs, JSON.stringify({ type: 'action', action }));
     }
     const relayedActions = hostServerWs.parsedMessages().filter((m) => m.type === 'action').map((m) => m.action.type);
-    assert.deepEqual(relayedActions, all11);
+    assert.deepEqual(relayedActions, all12);
 
     // Invalid action ignored cleanly
     hostServerWs.sent.length = 0;

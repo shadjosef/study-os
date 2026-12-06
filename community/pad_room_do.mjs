@@ -125,6 +125,17 @@ function sanitizeAction(raw) {
     }
     out.displayIndex = raw.displayIndex;
   }
+  if (type === 'jump_to') {
+    if (
+      typeof raw.index !== 'number'
+      || !Number.isSafeInteger(raw.index)
+      || raw.index < 0
+      || raw.index > 999
+    ) {
+      return null;
+    }
+    out.index = raw.index;
+  }
   const questionId = cleanText(raw.questionId, 120);
   if (questionId) out.questionId = questionId;
   const qKey = raw.qKey ? cleanQKey(raw.qKey) : '';

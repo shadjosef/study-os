@@ -60,6 +60,11 @@ from canvas_bridge import (  # noqa: E402
     save_settings,
 )
 from canvas_browser import CanvasBrowser, MAX_SNAPSHOT_BYTES, extension_origin  # noqa: E402
+from pad_local_ws import (  # noqa: E402
+    LocalPadHub,
+    connect_usb_wired_pad,
+    get_usb_bridge_status,
+)
 from desktop_integrations import (  # noqa: E402
     ActivityWatchAdapter,
     build_accountability_coach,
@@ -686,6 +691,7 @@ class StudyStore:
 
 STORE = StudyStore(ROOT_DIR)
 LIVE_TUTOR = LiveTutor()
+LOCAL_PAD_HUB = LocalPadHub()
 CANVAS_BROWSER = CanvasBrowser(STORE.data_dir / "state" / "canvas-browser.json", atomic_write_json)
 CANVAS_BROWSER_API = "/api/canvas/browser/"
 CANVAS_EXTENSION_ROUTES = {CANVAS_BROWSER_API + "link", CANVAS_BROWSER_API + "snapshot"}
@@ -714,6 +720,12 @@ def read_source_links(data_dir: Path | None = None) -> dict:
 
 
 class StudyOSHandler(SimpleHTTPRequestHandler):
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".wasm": "application/wasm",
+        ".mjs": "text/javascript",
+    }
+
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         srv = kwargs.get("server") or (args[2] if len(args) >= 3 else None)
         pub_dir = getattr(srv, "public_dir", PUBLIC_DIR)
@@ -727,6 +739,9 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
 
     def _live_tutor(self) -> LiveTutor:
         return getattr(self.server, "live_tutor", LIVE_TUTOR)
+
+    def _local_pad_hub(self) -> LocalPadHub:
+        return getattr(self.server, "local_pad_hub", LOCAL_PAD_HUB)
 
     def _canvas_browser(self) -> CanvasBrowser:
         return getattr(self.server, "canvas_browser", CANVAS_BROWSER)
@@ -980,6 +995,26 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
 
         if route == "/api/ping":
             self.send_json({"ok": True, "service": "study-os", "version": read_app_version()})
+            return
+
+        if route == "/pad/local-ws":
+            if not self.is_loopback_request():
+                self.send_json({"error": "Wired local Live Pad WebSocket requires loopback / USB-C tunnel."}, status=403)
+                return
+            origin = (self.headers.get("Origin") or "").strip()
+            if origin and origin not in self._trusted_local_origins():
+                self.send_json({"error": "Untrusted Origin for local Live Pad WebSocket."}, status=403)
+                return
+            role = (qs.get("role") or ["pad"])[0]
+            self._local_pad_hub().handle_upgrade(self, role=role)
+            return
+
+        if route == "/api/pad/usb-status":
+            if not self.is_desktop_bridge_request(require_origin=False):
+                self.send_json({"error": "USB-C Pad status is available from local Study-OS only."}, status=403)
+                return
+            port = int(getattr(self.server, "server_port", 8765) or 8765)
+            self.send_json(get_usb_bridge_status(port=port, hub=self._local_pad_hub()))
             return
 
         if route == "/api/desktop/status":
@@ -1910,6 +1945,17 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
 
         if route == "/api/pad/snap":
             self.handle_pad_snap()
+            return
+
+        if route == "/api/pad/usb-connect":
+            if not self.is_desktop_bridge_request(require_origin=True):
+                self.send_json({"error": "USB-C wired bridge can only be triggered from local Study-OS."}, status=403)
+                return
+            body = self.read_json_body(max_bytes=8_192)
+            port = int(getattr(self.server, "server_port", 8765) or 8765)
+            launch = bool(body.get("launch", True))
+            res = connect_usb_wired_pad(port=port, launch=launch, hub=self._local_pad_hub())
+            self.send_json(res, status=200 if res.get("ok") else 400)
             return
 
         if route == "/api/pad/goodnotes/config":

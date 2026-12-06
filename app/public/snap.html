@@ -116,10 +116,10 @@
       flex-direction: column;
       overflow-x: clip;
       padding:
-        max(8px, env(safe-area-inset-top))
-        max(10px, env(safe-area-inset-right))
-        max(10px, env(safe-area-inset-bottom))
-        max(10px, env(safe-area-inset-left));
+        max(5px, env(safe-area-inset-top))
+        max(7px, env(safe-area-inset-right))
+        max(6px, env(safe-area-inset-bottom))
+        max(7px, env(safe-area-inset-left));
     }
 
     @media (prefers-color-scheme: dark) {
@@ -136,7 +136,7 @@
       min-height: 0;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 5px;
     }
 
     /* ---------------- Top Studio Bar ---------------- */
@@ -147,9 +147,9 @@
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 6px 10px;
-      padding: 6px 10px;
-      border-radius: 16px;
+      gap: 4px 8px;
+      padding: 4px 8px;
+      border-radius: 13px;
       background: var(--glass-bg);
       backdrop-filter: blur(20px) saturate(180%);
       -webkit-backdrop-filter: blur(20px) saturate(180%);
@@ -696,13 +696,108 @@
     }
     .q-snippet-chev { transition: transform 0.16s ease; }
     .q-snippet-toggle[aria-expanded="true"] .q-snippet-chev { transform: rotate(180deg); }
+    /* Laptop-Parity Question Navigator Strip & Live Run Stats */
+    .q-nav-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+    .q-nav-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .q-stats-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 720;
+    }
+    .qs-good { color: var(--good); }
+    .qs-bad { color: var(--bad); }
+    .qs-warn { color: var(--warn); }
+    .qs-accent { color: var(--accent); }
+    .q-nav-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      max-height: 92px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 1px;
+    }
+    .q-pill {
+      position: relative;
+      min-width: 28px;
+      height: 26px;
+      padding: 0 6px;
+      border-radius: 8px;
+      border: 1.5px solid var(--line);
+      background: color-mix(in srgb, var(--panel) 94%, transparent);
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.1s ease, border-color 0.12s ease, background-color 0.12s ease;
+    }
+    .q-pill:active { transform: scale(0.93); }
+    .q-pill.is-green {
+      background: var(--good-soft);
+      border-color: color-mix(in srgb, var(--good) 52%, transparent);
+      color: var(--good);
+    }
+    .q-pill.is-red, .q-pill.is-ai {
+      background: var(--bad-soft);
+      border-color: color-mix(in srgb, var(--bad) 52%, transparent);
+      color: var(--bad);
+    }
+    .q-pill.is-answered {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 46%, transparent);
+      color: var(--accent);
+    }
+    .q-pill.is-current {
+      box-shadow: 0 0 0 2px var(--accent);
+      border-color: var(--accent);
+      z-index: 1;
+    }
+    .q-pill-ai {
+      font-size: 8.5px;
+      font-weight: 800;
+      padding: 0 2px;
+      border-radius: 3px;
+      background: color-mix(in srgb, var(--bad) 20%, transparent);
+    }
+    .q-pill-flag {
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--warn);
+      box-shadow: 0 0 0 1.5px var(--panel);
+    }
+
     .q-snippet-body {
       font-size: 13px;
       line-height: 1.5;
       color: var(--ink);
       white-space: pre-wrap;
       word-break: break-word;
-      max-height: 200px;
+      max-height: 290px;
       overflow-y: auto;
       overscroll-behavior: contain;
       padding: 9px 11px;
@@ -985,17 +1080,20 @@
       min-height: 0;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 5px;
       position: relative;
     }
 
     .ink-toolbar {
       display: flex;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 5px;
-      padding: 6px 8px;
-      border-radius: 15px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      gap: 4px;
+      padding: 4px 7px;
+      border-radius: 13px;
       background: var(--glass-bg);
       backdrop-filter: blur(20px) saturate(180%);
       -webkit-backdrop-filter: blur(20px) saturate(180%);
@@ -1003,21 +1101,26 @@
       box-shadow: var(--glass-highlight), var(--shadow-sm);
       flex-shrink: 0;
     }
+    .ink-toolbar::-webkit-scrollbar { display: none; }
     .tb-group {
       display: inline-flex;
       align-items: center;
-      gap: 3px;
+      gap: 2px;
+      flex-shrink: 0;
     }
     .tb-sep {
       width: 1px;
-      height: 20px;
+      height: 18px;
       background: var(--line);
       margin: 0 2px;
+      flex-shrink: 0;
     }
     .tb-btn {
-      min-height: 32px;
-      min-width: 32px;
-      padding: 0 8px;
+      min-height: 30px;
+      min-width: 30px;
+      padding: 0 7px;
+      white-space: nowrap;
+      flex-shrink: 0;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -1454,8 +1557,8 @@
       }
       .studio-grid {
         display: grid;
-        grid-template-columns: minmax(300px, 36%) minmax(0, 1fr);
-        gap: 10px;
+        grid-template-columns: minmax(285px, 34%) minmax(0, 1fr);
+        gap: 7px;
       }
       .studio-grid.is-zen {
         grid-template-columns: minmax(0, 1fr);
@@ -1507,9 +1610,14 @@
           <span>Study-OS <span class="brand-full">Live </span>Pad</span>
         </span>
 
-        <button type="button" class="hdr-chip-btn" id="btn-zen" aria-pressed="false" title="Toggle fullscreen Zen Canvas" hidden>
+        <button type="button" class="hdr-chip-btn" id="btn-zen" aria-pressed="false" title="Toggle Zen Canvas (hide left panel)" hidden>
           <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
           <span id="zen-lbl">Zen Canvas</span>
+        </button>
+
+        <button type="button" class="hdr-chip-btn" id="btn-fullscreen" aria-pressed="false" title="Enter Fullscreen (hide browser bars for maximum writing space)">
+          <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+          <span id="fs-lbl">Fullscreen</span>
         </button>
 
         <div class="zen-mini-nav" id="zen-mini-nav" hidden>
@@ -1666,6 +1774,15 @@
       <!-- Left Pane: Active Question, Interactive MCQ, Feedback Drawer, 11-Action Remote -->
       <aside class="left-pane" id="left-pane" aria-label="Active exercise and remote control">
         <div class="left-scroll">
+          <!-- Laptop-Parity Question Navigator Strip (Green / Red / AI / Saved / Flagged + Tap to Jump) -->
+          <section class="q-nav-wrap" id="q-nav-wrap" hidden aria-label="Question navigator">
+            <div class="q-nav-head">
+              <span id="q-nav-title">Questions</span>
+              <span class="q-stats-bar" id="q-stats-bar"></span>
+            </div>
+            <div class="q-nav-grid" id="q-nav-grid"></div>
+          </section>
+
           <section class="q-header" id="active-ex" aria-label="Active question">
             <div class="q-meta">
               <span class="q-badge" id="ex-course">Paired</span>
@@ -2015,7 +2132,8 @@
       // -----------------------------------------------------------------------
       // Core Session & UI State
       // -----------------------------------------------------------------------
-      let creds = null; // { code, pushKey, expiresAt, viaAccount?, nickname? }
+      let creds = null; // { code, pushKey, expiresAt, viaAccount?, nickname?, wired? }
+      let wiredMode = false;
       let accountSynced = false;
       let accountNickname = '';
       let connMode = 'connecting'; // 'connecting' | 'ws' | 'http' | 'reconnecting' | 'waiting' | 'unpaired' | 'expired'
@@ -2254,7 +2372,12 @@
         if (connMode === 'ws') {
           pill.classList.add('is-good');
           dot.classList.add('is-pulse');
-          txt.textContent = wsRttMs !== null ? `LIVE · WS (${wsRttMs}ms)` : 'LIVE · WS';
+          if (wiredMode) {
+            const rttLbl = wsRttMs === null ? '0ms' : (wsRttMs <= 1 ? '<1ms' : `${wsRttMs}ms`);
+            txt.textContent = `USB · ${rttLbl}`;
+          } else {
+            txt.textContent = wsRttMs !== null ? `LIVE · WS (${wsRttMs}ms)` : 'LIVE · WS';
+          }
         } else if (connMode === 'http') {
           pill.classList.add('is-good');
           txt.textContent = creds?.code ? `${tr('Paired · Live', 'Tilkoblet · Live')} (${creds.code})` : tr('Paired · Live', 'Tilkoblet · Live');
@@ -2306,10 +2429,14 @@
           ? `${tr('Account', 'Konto')}: ${accountNickname}`
           : (creds?.code ? `${tr('Session', 'Økt')} ${creds.code}` : 'Study-OS Live Pad');
         if (creds?.code) {
-          const transport = connMode === 'ws'
-            ? `WebSocket${wsRttMs !== null ? ` (${wsRttMs}ms)` : ''}`
-            : tr('HTTP fallback', 'HTTP-reserve');
-          $('menu-info-sub').textContent = `${tr('Code', 'Kode')} ${creds.code} · ${transport}`;
+          const transport = wiredMode
+            ? `USB-C Direct (${wsRttMs !== null && wsRttMs > 1 ? `${wsRttMs}ms` : '<1ms'})`
+            : connMode === 'ws'
+              ? `WebSocket${wsRttMs !== null ? ` (${wsRttMs}ms)` : ''}`
+              : tr('HTTP fallback', 'HTTP-reserve');
+          $('menu-info-sub').textContent = wiredMode
+            ? `${tr('Wired', 'Kablet')} · ${transport}`
+            : `${tr('Code', 'Kode')} ${creds.code} · ${transport}`;
         } else if (hasToken) {
           $('menu-info-sub').textContent = tr('Signed in · waiting for PC', 'Innlogget · venter på PC');
         } else {
@@ -2341,6 +2468,38 @@
         el.className = 'pair-msg' + (cls ? ' ' + cls : '');
         el.textContent = tr(en, nb || en);
       }
+
+      // Fullscreen toggle (reclaims Brave/Chrome address & tab bar for maximum vertical canvas space!)
+      function updateFullscreenBtn() {
+        const btn = $('btn-fullscreen');
+        if (!btn) return;
+        const canFs = Boolean(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+        btn.hidden = !canFs;
+        const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        btn.classList.toggle('is-active', isFs);
+        btn.setAttribute('aria-pressed', isFs ? 'true' : 'false');
+        const lbl = $('fs-lbl');
+        if (lbl) lbl.textContent = isFs ? tr('Exit Full', 'Avslutt') : tr('Fullscreen', 'Fullskjerm');
+      }
+      $('btn-fullscreen')?.addEventListener('click', () => {
+        const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        try {
+          if (isFs) {
+            (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+          } else {
+            (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)?.call(document.documentElement);
+          }
+        } catch {}
+      });
+      document.addEventListener('fullscreenchange', () => {
+        updateFullscreenBtn();
+        requestAnimationFrame(() => resizeInkCanvases());
+      });
+      document.addEventListener('webkitfullscreenchange', () => {
+        updateFullscreenBtn();
+        requestAnimationFrame(() => resizeInkCanvases());
+      });
+      updateFullscreenBtn();
 
       // -----------------------------------------------------------------------
       // Zen Canvas Toggle
@@ -2671,24 +2830,45 @@
         if (!creds || pairingExpired) return;
         closeWebSocket();
         const myGen = ++wsConnGen;
-        const authToken = readProfileToken();
 
-        let ticketRes = null;
-        try {
-          ticketRes = await postApi('/pad/ws-ticket', {
-            code: creds.code,
-            pushKey: creds.pushKey,
-          }, { authToken });
-        } catch (err) {
-          if (myGen !== wsConnGen) return;
-          const status = Number(err?.status || 0);
-          const msg = String(err?.message || '');
-          if ((status === 403 || (status === 404 && /expired|pairing|session/i.test(msg))) && !/unknown|not found/i.test(msg)) {
-            handlePermanentExpiry();
+        let url = '';
+        if (wiredMode) {
+          wsSupported = true;
+          const localProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+          url = `${localProto}//${location.host}/pad/local-ws?role=pad`;
+        } else {
+          const authToken = readProfileToken();
+          let ticketRes = null;
+          try {
+            ticketRes = await postApi('/pad/ws-ticket', {
+              code: creds.code,
+              pushKey: creds.pushKey,
+            }, { authToken });
+          } catch (err) {
+            if (myGen !== wsConnGen) return;
+            const status = Number(err?.status || 0);
+            const msg = String(err?.message || '');
+            if ((status === 403 || (status === 404 && /expired|pairing|session/i.test(msg))) && !/unknown|not found/i.test(msg)) {
+              handlePermanentExpiry();
+              return;
+            }
+            if (status === 404 || status === 501) {
+              wsSupported = false;
+              connMode = 'http';
+              renderHeaderStatus();
+              startFallbackPoll();
+              refreshInfo();
+              return;
+            }
+            connMode = 'reconnecting';
+            renderHeaderStatus();
+            startFallbackPoll();
+            scheduleWsReconnect();
             return;
           }
-          // If ws-ticket isn't deployed or temporarily unavailable, stay cleanly on HTTP fallback
-          if (status === 404 || status === 501) {
+
+          if (myGen !== wsConnGen || !creds) return;
+          if (!ticketRes?.wsSupported || !ticketRes?.ticket) {
             wsSupported = false;
             connMode = 'http';
             renderHeaderStatus();
@@ -2696,25 +2876,10 @@
             refreshInfo();
             return;
           }
-          connMode = 'reconnecting';
-          renderHeaderStatus();
-          startFallbackPoll();
-          scheduleWsReconnect();
-          return;
-        }
 
-        if (myGen !== wsConnGen || !creds) return;
-        if (!ticketRes?.wsSupported || !ticketRes?.ticket) {
-          wsSupported = false;
-          connMode = 'http';
-          renderHeaderStatus();
-          startFallbackPoll();
-          refreshInfo();
-          return;
+          wsSupported = true;
+          url = `${wsBase}/pad/ws?code=${encodeURIComponent(creds.code)}&ticket=${encodeURIComponent(ticketRes.ticket)}`;
         }
-
-        wsSupported = true;
-        const url = `${wsBase}/pad/ws?code=${encodeURIComponent(creds.code)}&ticket=${encodeURIComponent(ticketRes.ticket)}`;
         let sock;
         try {
           sock = new WebSocket(url);
@@ -2750,7 +2915,8 @@
           const raw = ev.data;
           if (raw === 'pong') {
             if (pingSentAt > 0) {
-              wsRttMs = Math.max(1, Math.round(performance.now() - pingSentAt));
+              const dt = performance.now() - pingSentAt;
+              wsRttMs = wiredMode ? Math.max(0, Math.round(dt)) : Math.max(1, Math.round(dt));
               pingSentAt = 0;
               renderHeaderStatus();
             }
@@ -2868,7 +3034,7 @@
           wasDisconnected = true;
           renderHeaderStatus();
           updateHistoryButtons();
-          startFallbackPoll();
+          if (!wiredMode) startFallbackPoll();
           scheduleWsReconnect();
         };
       }
@@ -2898,7 +3064,7 @@
       }
 
       async function refreshInfo() {
-        if (!creds || infoInFlight || pairingExpired || isWsOpen()) return;
+        if (!creds || infoInFlight || pairingExpired || isWsOpen() || wiredMode) return;
         infoInFlight = true;
         try {
           const info = await postApi('/pad/info', { code: creds.code, pushKey: creds.pushKey });
@@ -3168,8 +3334,98 @@
           snippetExpanded = false;
         }
 
+        renderQuestionNavigator();
         renderMcqPanel();
         renderFeedbackDrawer();
+      }
+
+      function renderQuestionNavigator() {
+        const wrap = $('q-nav-wrap');
+        const grid = $('q-nav-grid');
+        const statsEl = $('q-stats-bar');
+        const titleEl = $('q-nav-title');
+        if (!wrap || !grid) return;
+
+        const qMap = Array.isArray(activeState?.questionMap) ? activeState.questionMap : [];
+        const total = Math.max(qMap.length, Number(activeState?.total || 0));
+        const curIdx = Number(activeState?.index || 0);
+        if (total <= 1) {
+          wrap.hidden = true;
+          grid.textContent = '';
+          return;
+        }
+        wrap.hidden = false;
+        titleEl.textContent = tr(`Questions (${Math.min(curIdx + 1, total)}/${total})`, `Oppgaver (${Math.min(curIdx + 1, total)}/${total})`);
+
+        const st = activeState?.runStats || {};
+        statsEl.textContent = '';
+        if (activeState?.isBlindExam) {
+          const sp = document.createElement('span');
+          sp.className = 'qs-accent';
+          sp.textContent = tr(`${st.answered || 0}/${total} saved`, `${st.answered || 0}/${total} lagret`);
+          statsEl.appendChild(sp);
+        } else {
+          if ((st.passed || 0) > 0) {
+            const g = document.createElement('span');
+            g.className = 'qs-good';
+            g.textContent = `${st.passed}✓`;
+            statsEl.appendChild(g);
+          }
+          if ((st.failed || 0) > 0) {
+            const r = document.createElement('span');
+            r.className = 'qs-bad';
+            r.textContent = `${st.failed}✗`;
+            statsEl.appendChild(r);
+          }
+          if ((st.flagged || 0) > 0) {
+            const f = document.createElement('span');
+            f.className = 'qs-warn';
+            f.textContent = `${st.flagged}⚑`;
+            statsEl.appendChild(f);
+          }
+        }
+
+        grid.textContent = '';
+        const count = Math.min(total, 80);
+        for (let i = 0; i < count; i++) {
+          const code = String(qMap[i] || 'u').toLowerCase();
+          const base = code[0] || 'u';
+          const isFlagged = code.includes('f');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          let cls = 'q-pill';
+          if (base === 'g') cls += ' is-green';
+          else if (base === 'a') cls += ' is-ai';
+          else if (base === 'r') cls += ' is-red';
+          else if (base === 'b') cls += ' is-answered';
+          if (i === curIdx) cls += ' is-current';
+          btn.className = cls;
+          btn.setAttribute('aria-label', tr(`Jump to question ${i + 1}`, `Gå til oppgave ${i + 1}`));
+          if (i === curIdx) btn.setAttribute('aria-current', 'step');
+
+          const num = document.createElement('span');
+          num.textContent = String(i + 1);
+          btn.appendChild(num);
+
+          if (base === 'a') {
+            const ai = document.createElement('span');
+            ai.className = 'q-pill-ai';
+            ai.textContent = 'AI';
+            btn.appendChild(ai);
+          }
+          if (isFlagged) {
+            const fl = document.createElement('span');
+            fl.className = 'q-pill-flag';
+            fl.setAttribute('aria-hidden', 'true');
+            btn.appendChild(fl);
+          }
+          btn.addEventListener('click', () => {
+            if (i === curIdx) return;
+            flushCurrentInkToStorage();
+            sendPadAction({ type: 'jump_to', index: i }, `Jumped to Q${i + 1}`, `Hoppet til oppg. ${i + 1}`);
+          });
+          grid.appendChild(btn);
+        }
       }
 
       function renderMcqPanel() {
@@ -3346,13 +3602,17 @@
           at: Date.now(),
         };
 
-        // Real-time WebSocket path when PC host is online (< 30ms)
-        if (isWsOpen() && peers.host > 0) {
+        // Real-time WebSocket path when PC host is online (< 1ms wired USB-C, < 30ms cloud WS)
+        if (isWsOpen() && (peers.host > 0 || wiredMode)) {
           const sent = wsSendJson({ type: 'action', action: actionObj });
           if (sent) {
-            if (statusEn) showToast(statusEn, statusNb || statusEn, 'ok', true, 2200);
+            if (statusEn) showToast(statusEn, statusNb || statusEn, 'ok', true, 1900);
             return;
           }
+        }
+        if (wiredMode) {
+          showToast('Waiting for PC Study-OS tab on 127.0.0.1:8765…', 'Venter på Study-OS på PC (127.0.0.1:8765)…', 'err', false, 2400);
+          return;
         }
 
         // Durable HTTP fallback (/pad/action) when WS is offline or PC is polling D1
@@ -5544,7 +5804,7 @@
         const now = Date.now();
         let viaWs = false;
 
-        if (isWsOpen() && peers.host > 0) {
+        if (isWsOpen() && (peers.host > 0 || wiredMode)) {
           viaWs = wsSendJson({
             type: 'snap',
             dataUrl,
@@ -5571,6 +5831,9 @@
         }
 
         if (!viaWs) {
+          if (wiredMode) {
+            throw new Error(tr('Waiting for PC Study-OS tab on 127.0.0.1:8765.', 'Venter på Study-OS-fanen på PC (127.0.0.1:8765).'));
+          }
           await postApi('/pad/push', {
             code: creds.code,
             pushKey: creds.pushKey,
@@ -5968,6 +6231,21 @@
 
       (async function bootstrap() {
         const freshHash = parseFreshUrlCreds();
+        const urlParams = new URLSearchParams(location.search || '');
+        const isLocalHost = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+        const wantWired = urlParams.get('wired') === '1' || (isLocalHost && !freshHash);
+
+        if (wantWired) {
+          wiredMode = true;
+          activateSession({
+            code: 'USB0MS',
+            pushKey: '',
+            expiresAt: Date.now() + PAIR_TTL_MS,
+            wired: true,
+          }, { viaAccount: false });
+          return;
+        }
+
         if (freshHash) {
           saveCreds(freshHash);
           activateSession(freshHash, { viaAccount: false });

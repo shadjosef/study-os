@@ -958,6 +958,12 @@ test('multi-question blind exam check_answer advances cleanly (Save & Next) with
   const snap1 = runner.getPadQuestionSnapshot();
   assert.equal(snap1.isBlindExam, true);
   assert.equal(snap1.hasNext, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(snap1.questionMap)), ['u', 'u']);
+  // Jump directly via jump_to action
+  assert.equal(runner.applyPadAction({ type: 'jump_to', index: 1 }).ok, true);
+  assert.equal(runner.getPadQuestionSnapshot().questionId, 'ex:b2');
+  assert.equal(runner.applyPadAction({ type: 'jump_to', index: 0 }).ok, true);
+  assert.equal(runner.getPadQuestionSnapshot().questionId, 'ex:b1');
   // On Q1 of 2 in blind exam, check_answer advances smoothly to Q2 without revealing Q1!
   const adv = runner.applyPadAction({ type: 'check_answer' });
   assert.equal(adv.ok, true);

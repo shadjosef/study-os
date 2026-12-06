@@ -15,6 +15,7 @@ export const PAD_ACTION_TYPES = new Set([
   'flag_question',
   'prev',
   'next',
+  'jump_to',
   'toggle_notes',
   'submit_ink_ocr',
 ]);
@@ -151,6 +152,21 @@ export function cleanActiveState(raw) {
       state.ocrStatus = cleanText(raw.ocrStatus, 24).toLowerCase().replace(/[^a-z0-9_-]/g, '');
     }
     if (raw.ocrText !== undefined) state.ocrText = ocrMax > 0 ? cleanSnippet(raw.ocrText, ocrMax) : '';
+    if (Array.isArray(raw.questionMap) && raw.questionMap.length) {
+      state.questionMap = raw.questionMap
+        .slice(0, 80)
+        .map((code) => cleanText(code, 4).toLowerCase().replace(/[^grabuf]/g, '') || 'u');
+    }
+    if (raw.runStats && typeof raw.runStats === 'object' && !Array.isArray(raw.runStats)) {
+      state.runStats = {
+        answered: cleanInt(raw.runStats.answered, 0, 999, 0),
+        passed: cleanInt(raw.runStats.passed, 0, 999, 0),
+        failed: cleanInt(raw.runStats.failed, 0, 999, 0),
+        aiCount: cleanInt(raw.runStats.aiCount, 0, 999, 0),
+        flagged: cleanInt(raw.runStats.flagged, 0, 999, 0),
+        mode: cleanText(raw.runStats.mode, 24).toLowerCase().replace(/[^a-z0-9_-]/g, ''),
+      };
+    }
 
     return state;
   };
@@ -606,6 +622,12 @@ export async function handlePadRelay({ path, request, db, env = null, profile = 
         return reply({ error: 'Invalid MCQ option index.' }, 400);
       }
       actionPayload.displayIndex = data.displayIndex;
+    }
+    if (type === 'jump_to') {
+      if (typeof data.index !== 'number' || !Number.isSafeInteger(data.index) || data.index < 0 || data.index > 999) {
+        return reply({ error: 'Invalid question jump index.' }, 400);
+      }
+      actionPayload.index = data.index;
     }
     const questionId = cleanText(data.questionId, 120);
     if (questionId) actionPayload.questionId = questionId;

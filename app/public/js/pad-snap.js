@@ -1103,6 +1103,135 @@
   let wsUnsupportedCode = '';
   let padOnline = false;
   let peerCounts = { host: 0, pad: 0 };
+
+  // Parallel 0ms Wired USB-C Direct Local WebSocket (Desktop 127.0.0.1:8765 <-> Xiaomi Pad 8 via adb reverse)
+  let localWs = null;
+  let localWsConnected = false;
+  let localWsConnecting = false;
+  let localWsPingTimer = null;
+  let localWsReconnectTimer = null;
+  let localPadOnline = false;
+  let localPeerCounts = { host: 0, pad: 0 };
+
+  function canUseLocalWired() {
+    if (typeof location === 'undefined' || typeof WebSocket !== 'function') return false;
+    const host = String(location.hostname || '');
+    if (host !== '127.0.0.1' && host !== 'localhost') return false;
+    if (/\/(?:snap\.html|s\/?)$/i.test(String(location.pathname || ''))) return false;
+    return true;
+  }
+
+  function closeLocalWiredSocket() {
+    if (localWsPingTimer) { clearInterval(localWsPingTimer); localWsPingTimer = null; }
+    if (localWsReconnectTimer) { clearTimeout(localWsReconnectTimer); localWsReconnectTimer = null; }
+    localWsConnecting = false;
+    const prev = localWs;
+    localWs = null;
+    const wasOn = localWsConnected || localPadOnline;
+    localWsConnected = false;
+    localPadOnline = false;
+    localPeerCounts = { host: 0, pad: 0 };
+    if (prev) {
+      try {
+        prev.onopen = null;
+        prev.onmessage = null;
+        prev.onerror = null;
+        prev.onclose = null;
+        if (prev.readyState === 0 || prev.readyState === 1) prev.close(1000, 'local_close');
+      } catch {}
+    }
+    if (wasOn) emitPresenceAndStatus();
+  }
+
+  function openLocalWiredSocket() {
+    if (!canUseLocalWired() || !wsDesired) return false;
+    if (localWs && (localWs.readyState === 0 || localWs.readyState === 1)) return true;
+    if (localWsConnecting) return true;
+    localWsConnecting = true;
+    try {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const sock = new WebSocket(`${proto}//${location.host}/pad/local-ws?role=host`);
+      localWs = sock;
+      sock.onopen = () => {
+        if (localWs !== sock) return;
+        localWsConnecting = false;
+        localWsConnected = true;
+        localPeerCounts = { host: Math.max(1, localPeerCounts.host), pad: localPeerCounts.pad };
+        if (localWsPingTimer) clearInterval(localWsPingTimer);
+        localWsPingTimer = setInterval(() => {
+          if (localWs === sock && sock.readyState === 1) {
+            try { sock.send('ping'); } catch {}
+          }
+        }, WS_PING_MS);
+        const snap = readLiveSnapshot();
+        if (snap) {
+          try {
+            sock.send(JSON.stringify({
+              type: 'context',
+              activeTitle: snap.title || '',
+              activeCourse: snap.course || '',
+              activeState: snap,
+            }));
+          } catch {}
+        }
+        emitPresenceAndStatus();
+      };
+      sock.onmessage = (ev) => {
+        if (localWs !== sock) return;
+        handleWsMessage(ev?.data, { fromLocalWired: true });
+      };
+      sock.onerror = () => {};
+      sock.onclose = () => {
+        if (localWs !== sock) return;
+        localWs = null;
+        localWsConnecting = false;
+        localWsConnected = false;
+        localPadOnline = false;
+        localPeerCounts = { host: 0, pad: 0 };
+        if (localWsPingTimer) { clearInterval(localWsPingTimer); localWsPingTimer = null; }
+        emitPresenceAndStatus();
+        if (wsDesired && canUseLocalWired() && !localWsReconnectTimer) {
+          localWsReconnectTimer = setTimeout(() => {
+            localWsReconnectTimer = null;
+            openLocalWiredSocket();
+          }, 2500);
+        }
+      };
+      return true;
+    } catch {
+      localWsConnecting = false;
+      return false;
+    }
+  }
+
+  async function getUsbStatus() {
+    if (!canUseLocalWired() || typeof fetch !== 'function') return { ok: false, adbAvailable: false, devices: [] };
+    try {
+      const res = await fetch('/api/pad/usb-status', { credentials: 'same-origin' });
+      return await res.json().catch(() => ({ ok: false }));
+    } catch {
+      return { ok: false, adbAvailable: false, devices: [] };
+    }
+  }
+
+  async function connectUsbWired({ launch = true } = {}) {
+    if (!canUseLocalWired() || typeof fetch !== 'function') {
+      throw new Error('USB-C 0ms mode requires Study-OS Desktop on http://127.0.0.1:8765.');
+    }
+    const res = await fetch('/api/pad/usb-connect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ launch: Boolean(launch) }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json?.ok) {
+      throw new Error(json?.error || `USB-C bridge error (HTTP ${res.status})`);
+    }
+    wsDesired = true;
+    openLocalWiredSocket();
+    setTimeout(() => { syncActiveQuestion({ force: true }); }, 150);
+    return json;
+  }
   let rtCallbacks = {
     onSnap: null,
     onAction: null,
@@ -1339,48 +1468,59 @@
   }
 
   function sendWsJson(obj) {
-    if (!wsConnected || !ws || ws.readyState !== 1) return false;
-    try {
-      ws.send(JSON.stringify(obj));
-      return true;
-    } catch {
-      return false;
+    const encoded = JSON.stringify(obj);
+    let sent = false;
+    if (localWsConnected && localWs && localWs.readyState === 1) {
+      try { localWs.send(encoded); sent = true; } catch {}
     }
+    if (wsConnected && ws && ws.readyState === 1) {
+      try { ws.send(encoded); sent = true; } catch {}
+    }
+    return sent;
   }
 
   let lastCtxSig = '';
   function updateContext(opts = {}, { force = false } = {}) {
     const sess = loadStoredSession();
-    if (!sess) return;
+    const hasLocal = Boolean(localWsConnected && localWs && localWs.readyState === 1);
+    if (!sess && !hasLocal) return;
     const payload = buildContextPayload(opts);
     let stateSig = '';
     if (payload.activeState !== undefined) {
       try { stateSig = JSON.stringify(payload.activeState); } catch {}
     }
-    const sig = `${sess.code}|${payload.activeCourse}|${payload.activeTitle}|${stateSig}`;
+    const sig = `${sess?.code || 'local'}|${payload.activeCourse}|${payload.activeTitle}|${stateSig}`;
     if (!force && sig === lastCtxSig) return;
     lastCtxSig = sig;
-    const httpBody = {
-      code: sess.code,
-      hostToken: sess.hostToken,
-      ...payload,
-    };
-    if (wsConnected && ws && ws.readyState === 1) {
+    if (hasLocal || (wsConnected && ws && ws.readyState === 1)) {
       sendWsJson({
         type: 'context',
         activeTitle: payload.activeTitle,
         activeCourse: payload.activeCourse,
         activeState: payload.activeState ?? null,
       });
-      scheduleThrottledHttpContext(httpBody, sess);
+      if (sess) {
+        scheduleThrottledHttpContext({
+          code: sess.code,
+          hostToken: sess.hostToken,
+          ...payload,
+        }, sess);
+      }
       return;
     }
-    flushHttpContext(httpBody, sess);
+    if (sess) {
+      flushHttpContext({
+        code: sess.code,
+        hostToken: sess.hostToken,
+        ...payload,
+      }, sess);
+    }
   }
 
   function syncActiveQuestion({ force = false } = {}) {
     const sess = loadStoredSession();
-    if (!sess) return;
+    const hasLocal = Boolean(localWsConnected && localWs && localWs.readyState === 1);
+    if (!sess && !hasLocal) return;
     const snap = readLiveSnapshot();
     if (!snap) return;
     updateContext({
@@ -1391,24 +1531,29 @@
   }
 
   function isPadOnline() {
-    return Boolean(padOnline);
+    return Boolean(padOnline || localPadOnline);
   }
 
   function isRealtimeConnected() {
-    return Boolean(wsConnected && ws && ws.readyState === 1);
+    return Boolean((wsConnected && ws && ws.readyState === 1) || (localWsConnected && localWs && localWs.readyState === 1));
   }
 
   function getPeerStatus() {
     const sess = loadStoredSession();
+    const wiredLive = Boolean(localWsConnected && localPadOnline);
+    const anyPad = Boolean(padOnline || localPadOnline);
+    const anyWs = isRealtimeConnected();
     return {
-      paired: Boolean(sess),
-      code: sess?.code || '',
+      paired: Boolean(sess || wiredLive),
+      wired: wiredLive,
+      localReady: Boolean(localWsConnected),
+      code: sess?.code || (wiredLive ? 'USB0MS' : ''),
       accountBound: Boolean(sess?.accountBound),
-      wsConnected: isRealtimeConnected(),
-      padOnline: Boolean(padOnline),
-      host: peerCounts.host || (isRealtimeConnected() ? 1 : 0),
-      pad: peerCounts.pad || 0,
-      mode: isRealtimeConnected() ? 'ws' : (sess ? 'poll' : 'off'),
+      wsConnected: anyWs,
+      padOnline: anyPad,
+      host: Math.max(peerCounts.host, localPeerCounts.host, anyWs ? 1 : 0),
+      pad: (peerCounts.pad || 0) + (localPeerCounts.pad || 0),
+      mode: wiredLive ? 'usb' : (anyWs ? 'ws' : (sess ? 'poll' : 'off')),
     };
   }
 
@@ -1549,7 +1694,7 @@
     }, delay);
   }
 
-  function handleWsMessage(rawData) {
+  function handleWsMessage(rawData, { fromLocalWired = false } = {}) {
     if (typeof rawData !== 'string') return;
     if (rawData === 'pong' || rawData === 'ping') return;
     let msg = null;
@@ -1561,8 +1706,13 @@
     if (type === 'hello') {
       const hostCnt = Math.max(1, Number(msg.peers?.host ?? msg.host ?? 1));
       const padCnt = Math.max(0, Number(msg.peers?.pad ?? msg.pad ?? 0));
-      peerCounts = { host: hostCnt, pad: padCnt };
-      padOnline = padCnt > 0;
+      if (fromLocalWired) {
+        localPeerCounts = { host: hostCnt, pad: padCnt };
+        localPadOnline = padCnt > 0;
+      } else {
+        peerCounts = { host: hostCnt, pad: padCnt };
+        padOnline = padCnt > 0;
+      }
       if (msg.inkByQKey && typeof msg.inkByQKey === 'object') {
         strokesByQKey = hydrateInkStore(strokesByQKey, msg.inkByQKey);
         try {
@@ -1582,8 +1732,17 @@
     if (type === 'presence') {
       const hostCnt = Math.max(1, Number(msg.host ?? msg.peers?.host ?? 1));
       const padCnt = Math.max(0, Number(msg.pad ?? msg.peers?.pad ?? 0));
-      peerCounts = { host: hostCnt, pad: padCnt };
-      padOnline = padCnt > 0;
+      if (fromLocalWired) {
+        const wasOffline = !localPadOnline;
+        localPeerCounts = { host: hostCnt, pad: padCnt };
+        localPadOnline = padCnt > 0;
+        if (wasOffline && localPadOnline) {
+          syncActiveQuestion({ force: true });
+        }
+      } else {
+        peerCounts = { host: hostCnt, pad: padCnt };
+        padOnline = padCnt > 0;
+      }
       emitPresenceAndStatus();
       return;
     }
@@ -1592,7 +1751,11 @@
       type === 'ink_start' || type === 'ink_pts' || type === 'ink_end' ||
       type === 'ink_undo' || type === 'ink_redo' || type === 'ink_clear' || type === 'ink_sync'
     ) {
-      if (!padOnline) {
+      if (fromLocalWired && !localPadOnline) {
+        localPadOnline = true;
+        localPeerCounts = { host: Math.max(1, localPeerCounts.host), pad: Math.max(1, localPeerCounts.pad) };
+        emitPresenceAndStatus();
+      } else if (!fromLocalWired && !padOnline) {
         padOnline = true;
         peerCounts = { host: Math.max(1, peerCounts.host), pad: Math.max(1, peerCounts.pad) };
         emitPresenceAndStatus();
@@ -1809,11 +1972,15 @@
     if (onStatus !== undefined) rtCallbacks.onStatus = onStatus;
 
     const sess = loadStoredSession();
-    if (!sess) return false;
+    const canLocal = canUseLocalWired();
+    if (!sess && !canLocal) return false;
 
     wsDesired = true;
-    ensureFallbackPollInterval(sess);
-    openRealtimeSocket();
+    if (canLocal) openLocalWiredSocket();
+    if (sess) {
+      ensureFallbackPollInterval(sess);
+      openRealtimeSocket();
+    }
     return true;
   }
 
@@ -1889,6 +2056,7 @@
     }
     pendingCtxHttpBody = null;
     closeRealtimeSocket({ keepDesired: false });
+    closeLocalWiredSocket();
   }
 
   function disconnect() {
@@ -2210,6 +2378,9 @@
     isPadOnline,
     isRealtimeConnected,
     getPeerStatus,
+    canUseLocalWired,
+    getUsbStatus,
+    connectUsbWired,
     ensureSession,
     autoEnsureAccountSession,
     checkAccountStatus,
