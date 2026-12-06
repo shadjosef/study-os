@@ -266,16 +266,18 @@ impl SearchEngine {
 
         self.scored.clear();
 
-        // Fallback to full scan for short (<3 char) queries or sparse trigram hits (e.g. 2-char course codes / heavy typos)
-        let use_full_scan = total_query_tris == 0 || self.touched.len() < 12;
+        // Fallback to full scan ONLY when no trigrams exist (1-2 char queries) or zero trigram hits occurred.
+        // Never waste a full 3,000-doc fuzzy body scan when trigram candidates already exist!
+        let use_full_scan = total_query_tris == 0 || self.touched.is_empty();
 
         if use_full_scan {
+            let allow_body_fuzzy = false;
             for (idx, doc) in self.docs.iter().enumerate() {
                 if kind_filter >= 0 && (doc.kind as i32) != kind_filter {
                     continue;
                 }
                 let tri_hits = self.cand_hits[idx];
-                if let Some(sc) = score_doc(doc, &self.arena, &q_full, &tokens[..tok_count], tri_hits) {
+                if let Some(sc) = score_doc(doc, &self.arena, &q_full, &tokens[..tok_count], tri_hits, allow_body_fuzzy) {
                     self.scored.push((sc, doc.doc_id));
                 }
             }
@@ -288,7 +290,7 @@ impl SearchEngine {
                     continue;
                 }
                 let tri_hits = self.cand_hits[idx];
-                if let Some(sc) = score_doc(doc, &self.arena, &q_full, &tokens[..tok_count], tri_hits) {
+                if let Some(sc) = score_doc(doc, &self.arena, &q_full, &tokens[..tok_count], tri_hits, true) {
                     self.scored.push((sc, doc.doc_id));
                 }
             }
@@ -525,6 +527,7 @@ fn score_doc(
     q_full: &[u8],
     tokens: &[&[u8]],
     tri_hits: u16,
+    allow_body_fuzzy: bool,
 ) -> Option<u32> {
     let title = &arena[doc.title_off as usize..(doc.title_off + doc.title_len) as usize];
     let body = &arena[doc.body_off as usize..(doc.body_off + doc.body_len) as usize];
@@ -568,7 +571,7 @@ fn score_doc(
             let max_d = if tok.len() >= 7 { 2 } else { 1 };
             if let Some(d) = best_fuzzy_word_dist(title, tok, max_d) {
                 tok_score = if d == 1 { 42 } else { 24 };
-            } else if tri_hits > 0 || tokens.len() == 1 {
+            } else if allow_body_fuzzy && tri_hits > 0 {
                 if let Some(d) = best_fuzzy_word_dist(body, tok, max_d) {
                     tok_score = if d == 1 { 18 } else { 10 };
                 }
