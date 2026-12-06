@@ -33,12 +33,13 @@ jobs:
           cp app/public/pwa/icon-192-v2.png android-twa/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
 
       - name: Decode signing keystore
-        if: ${{ secrets.STUDYOS_ANDROID_KEYSTORE_B64 != '' }}
         env:
           KS_B64: ${{ secrets.STUDYOS_ANDROID_KEYSTORE_B64 }}
         run: |
-          printf '%s' "$KS_B64" | base64 -d > /tmp/studyos-twa.p12
-          echo "STUDYOS_KEYSTORE_PATH=/tmp/studyos-twa.p12" >> "$GITHUB_ENV"
+          if [ -n "${KS_B64:-}" ]; then
+            printf '%s' "$KS_B64" | base64 -d > /tmp/studyos-twa.p12
+            echo "STUDYOS_KEYSTORE_PATH=/tmp/studyos-twa.p12" >> "$GITHUB_ENV"
+          fi
 
       - name: Build Study-OS and Study-OS Pad release APKs
         working-directory: android-twa
