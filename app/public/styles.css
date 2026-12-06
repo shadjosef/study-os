@@ -24776,7 +24776,7 @@ html.has-resume-banner #resume-banner[hidden] {
   }
   #global-header .topbar-inner {
     width: 100%;
-    max-width: min(1200px, 100%);
+    max-width: min(1240px, 100%);
     min-width: 0;
     display: flex;
     align-items: center;
@@ -24826,28 +24826,29 @@ html.has-resume-banner #resume-banner[hidden] {
   #global-header .topbar-stats #btn-resume-run {
     flex: 0 1 auto;
     min-width: 0;
-    max-width: 192px;
+    max-width: 184px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  @container topbar (max-width: 1320px) {
+  /* Compact desktop tier (<= 1340px container): hide text labels on icon buttons & work pill */
+  @container topbar (max-width: 1340px) {
     #global-header .topbar-inner {
-      padding: 6px 12px 6px 14px;
+      padding: 6px 12px;
       gap: 6px;
     }
     #global-header .brand { gap: 7px; }
     #global-header .brand strong { font-size: 14.5px; }
     #global-header .main-tabs { gap: 2px; padding: 2px; }
     #global-header .main-tabs .tab-btn {
-      padding: 5px 8.5px;
+      padding: 5px 8px;
       font-size: 12.5px;
     }
-    #global-header .topbar-stats { gap: 5px; }
+    #global-header .topbar-stats { gap: 4.5px; }
     #global-header .topbar-stats .topbar-action-btn,
     #global-header .topbar-stats #hdr-signin-btn {
-      padding: 5px 10px;
+      padding: 5px 9px;
       font-size: 12px;
       white-space: nowrap;
     }
@@ -24856,10 +24857,10 @@ html.has-resume-banner #resume-banner[hidden] {
     #global-header .topbar-stats #btn-resume-run {
       padding: 5px 10px;
       font-size: 12px;
-      max-width: 162px;
+      max-width: 148px;
     }
     #global-header .topbar-stats #hdr-lang-btn {
-      padding: 5px 7.5px;
+      padding: 5px 7px;
       font-size: 11px;
     }
     #global-header .settings-trigger-label,
@@ -24879,12 +24880,16 @@ html.has-resume-banner #resume-banner[hidden] {
     }
   }
 
-  @container topbar (max-width: 1060px) {
-    #global-header .topbar-inner {
-      padding: 5px 10px;
-      gap: 5px;
-    }
+  /* Narrow / split-screen desktop (<= 1220px container): keep ALL 7 nav tabs 100% visible unclipped! */
+  @container topbar (max-width: 1220px) {
     #global-header .brand > span { display: none; }
+    #global-header #evening-break-tools-btn { display: none !important; }
+    #global-header .topbar-stats #hdr-lang-btn > span:not(.is-on) { display: none; }
+    #global-header .topbar-stats #hdr-lang-btn {
+      min-width: 30px;
+      height: 32px;
+      padding: 0 7px;
+    }
     #global-header .main-tabs .tab-btn {
       padding: 5px 7px;
       font-size: 12px;
@@ -24897,36 +24902,58 @@ html.has-resume-banner #resume-banner[hidden] {
     #global-header .topbar-stats .hdr-resume-btn,
     #global-header .topbar-stats #hdr-resume-run-btn,
     #global-header .topbar-stats #btn-resume-run {
-      max-width: 138px;
+      max-width: 126px;
+    }
+    #global-header .settings-trigger-btn,
+    #global-header .chat-hdr-btn,
+    #global-header .adamlite-hdr-btn {
+      width: 32px;
+      height: 32px;
     }
   }
 
-  @container topbar (max-width: 840px) {
-    #global-header .main-tabs {
-      flex: 1 1 auto;
+  /* Collapsed half-screen desktop (<= 960px container): clean 2-row topbar so ZERO tabs ever clip */
+  @container topbar (max-width: 960px) {
+    #global-header .topbar-inner {
+      flex-wrap: wrap;
+      row-gap: 6px;
+      padding: 6px 10px;
+      border-radius: 18px;
     }
-    #global-header #global-work-action-btn {
-      display: none;
+    #global-header .brand > span { display: block; }
+    #global-header .topbar-stats {
+      margin-left: auto;
+    }
+    #global-header .main-tabs {
+      order: 3;
+      flex: 1 0 100%;
+      justify-content: center;
+      overflow-x: auto;
+      padding: 2px 3px;
+    }
+    #global-header .main-tabs .tab-btn {
+      padding: 5px 8.5px;
+      font-size: 12px;
     }
   }
 }
 
-@media (min-width: 821px) and (max-width: 1320px) {
+@media (min-width: 821px) and (max-width: 1340px) {
   #global-header .topbar-inner {
-    padding: 6px 12px 6px 14px;
+    padding: 6px 12px;
     gap: 6px;
   }
   #global-header .brand { gap: 7px; }
   #global-header .brand strong { font-size: 14.5px; }
   #global-header .main-tabs { gap: 2px; padding: 2px; }
   #global-header .main-tabs .tab-btn {
-    padding: 5px 8.5px;
+    padding: 5px 8px;
     font-size: 12.5px;
   }
-  #global-header .topbar-stats { gap: 5px; }
+  #global-header .topbar-stats { gap: 4.5px; }
   #global-header .topbar-stats .topbar-action-btn,
   #global-header .topbar-stats #hdr-signin-btn {
-    padding: 5px 10px;
+    padding: 5px 9px;
     font-size: 12px;
     white-space: nowrap;
   }
@@ -24935,10 +24962,10 @@ html.has-resume-banner #resume-banner[hidden] {
   #global-header .topbar-stats #btn-resume-run {
     padding: 5px 10px;
     font-size: 12px;
-    max-width: 162px;
+    max-width: 148px;
   }
   #global-header .topbar-stats #hdr-lang-btn {
-    padding: 5px 7.5px;
+    padding: 5px 7px;
     font-size: 11px;
   }
   #global-header .settings-trigger-label,
@@ -24958,8 +24985,15 @@ html.has-resume-banner #resume-banner[hidden] {
   }
 }
 
-@media (min-width: 821px) and (max-width: 1080px) {
+@media (min-width: 821px) and (max-width: 1240px) {
   #global-header .brand > span { display: none; }
+  #global-header #evening-break-tools-btn { display: none !important; }
+  #global-header .topbar-stats #hdr-lang-btn > span:not(.is-on) { display: none; }
+  #global-header .topbar-stats #hdr-lang-btn {
+    min-width: 30px;
+    height: 32px;
+    padding: 0 7px;
+  }
   #global-header .main-tabs .tab-btn {
     padding: 5px 7px;
     font-size: 12px;
@@ -24972,7 +25006,37 @@ html.has-resume-banner #resume-banner[hidden] {
   #global-header .topbar-stats .hdr-resume-btn,
   #global-header .topbar-stats #hdr-resume-run-btn,
   #global-header .topbar-stats #btn-resume-run {
-    max-width: 138px;
+    max-width: 126px;
+  }
+  #global-header .settings-trigger-btn,
+  #global-header .chat-hdr-btn,
+  #global-header .adamlite-hdr-btn {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (min-width: 821px) and (max-width: 980px) {
+  #global-header .topbar-inner {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding: 6px 10px;
+    border-radius: 18px;
+  }
+  #global-header .brand > span { display: block; }
+  #global-header .topbar-stats {
+    margin-left: auto;
+  }
+  #global-header .main-tabs {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: center;
+    overflow-x: auto;
+    padding: 2px 3px;
+  }
+  #global-header .main-tabs .tab-btn {
+    padding: 5px 8.5px;
+    font-size: 12px;
   }
 }
 
