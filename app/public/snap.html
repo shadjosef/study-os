@@ -3486,15 +3486,20 @@
       function loadPrefs() {
         try {
           const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+          const mode = ['auto', 'stylus', 'finger'].includes(p.inputMode)
+            ? p.inputMode
+            : (p.penOnly || p.palmReject ? 'stylus' : 'auto');
           return {
             paper: PAPER_MODES.some((m) => m.id === p.paper) ? p.paper : 'dot',
-            penOnly: Boolean(p.penOnly ?? p.palmReject),
+            penOnly: mode === 'stylus',
+            inputMode: mode,
+            stylusSeen: Boolean(p.stylusSeen),
             darkPaper: Boolean(p.darkPaper),
             shapeSnap: p.shapeSnap !== undefined ? Boolean(p.shapeSnap) : true,
             penProfile: PEN_PROFILES.some((m) => m.id === p.penProfile) ? p.penProfile : 'fountain',
           };
         } catch {
-          return { paper: 'dot', penOnly: false, darkPaper: false, shapeSnap: true, penProfile: 'fountain' };
+          return { paper: 'dot', penOnly: false, inputMode: 'auto', stylusSeen: false, darkPaper: false, shapeSnap: true, penProfile: 'fountain' };
         }
       }
 
@@ -3536,11 +3541,40 @@
       let shapeAnchorScreen = null;
       let shapeSnappedThisStroke = false;
 
-      // Infinite canvas multi-touch pinch-zoom / pan & Hand / Space-pan state
+      // Infinite canvas multi-touch pinch-zoom / pan, Auto-Stylus & 2/3-finger tap Undo/Redo
       const activeTouches = new Map();
       let pinchState = null;
       let panDragState = null;
       let spaceHeld = false;
+      let stylusDetected = Boolean(prefs.stylusSeen);
+      let lastPenSeenAt = 0;
+      let stylusNoticeShown = false;
+      let tempBarrelEraser = false;
+      let multiTapTracker = { maxFingers: 0, startAt: 0, moved: false, starts: new Map() };
+
+      function isSmartStylusActive() {
+        return prefs.inputMode === 'stylus' || (prefs.inputMode === 'auto' && stylusDetected);
+      }
+
+      function markPenDetected() {
+        lastPenSeenAt = performance.now();
+        if (!stylusDetected) {
+          stylusDetected = true;
+          prefs.stylusSeen = true;
+          savePrefs();
+          applyPalmRejectUi();
+          if (prefs.inputMode === 'auto' && !stylusNoticeShown) {
+            stylusNoticeShown = true;
+            showToast(
+              'Stylus detected — pen draws, 1 finger pans, 2 fingers zoom & tap to undo!',
+              'Penn oppdaget — penn tegner, 1 finger flytter arket, 2 fingre zoomer!',
+              'ok',
+              true,
+              3200
+            );
+          }
+        }
+      }
 
       // Lasso selection state
       let lassoLoop = [];
@@ -3951,11 +3985,16 @@
 
       function applyPalmRejectUi() {
         const btn = $('btn-palm');
-        btn.classList.toggle('is-active', prefs.penOnly);
-        btn.setAttribute('aria-pressed', prefs.penOnly ? 'true' : 'false');
-        $('palm-lbl').textContent = prefs.penOnly
-          ? tr('Stylus Only: On', 'Kun penn: På')
-          : tr('Stylus Only', 'Kun penn');
+        const smartOn = isSmartStylusActive();
+        btn.classList.toggle('is-active', smartOn);
+        btn.setAttribute('aria-pressed', smartOn ? 'true' : 'false');
+        if (prefs.inputMode === 'finger') {
+          $('palm-lbl').textContent = tr('Finger Draw', 'Finger tegner');
+        } else if (smartOn) {
+          $('palm-lbl').textContent = tr('Smart Stylus', 'Smart penn');
+        } else {
+          $('palm-lbl').textContent = tr('Auto Stylus', 'Auto-penn');
+        }
       }
 
       function applyToolUi() {
@@ -4095,13 +4134,31 @@
       });
 
       $('btn-palm').addEventListener('click', () => {
-        prefs.penOnly = !prefs.penOnly;
+        if (isSmartStylusActive()) {
+          prefs.inputMode = 'finger';
+          prefs.penOnly = false;
+        } else {
+          prefs.inputMode = 'stylus';
+          prefs.penOnly = true;
+        }
         savePrefs();
         applyPalmRejectUi();
-        if (prefs.penOnly) {
-          showToast('Stylus Only ON — 2 fingers still zoom & pan infinite canvas!', 'Kun penn PÅ — 2 fingre zoomer og panorerer fortsatt!', '', false, 2600);
+        if (isSmartStylusActive()) {
+          showToast(
+            'Smart Stylus ON — pen draws, palm ignored, 1 finger pans & 2 fingers zoom.',
+            'Smart penn PÅ — penn tegner, håndflate ignoreres, 1 finger flytter og 2 zoomer.',
+            'ok',
+            true,
+            2800
+          );
         } else {
-          showToast('Stylus-Only mode off — pen, finger, and mouse draw.', 'Kun penn av — penn, finger og mus kan tegne.', '', false, 2400);
+          showToast(
+            'Finger Draw ON — draw with finger, pen, or mouse (2 fingers still zoom).',
+            'Fingertegning PÅ — tegn med finger, penn eller mus (2 fingre zoomer fortsatt).',
+            '',
+            false,
+            2400
+          );
         }
       });
 
@@ -4559,11 +4616,29 @@
         return [round1(wx), round1(wy), w];
       }
 
+      function isLikelyPalmTouch(ev) {
+        if (ev.pointerType !== 'touch') return false;
+        if ((ev.width || 0) > 36 || (ev.height || 0) > 36) return true;
+        // Pen hover/writing proximity palm lock (450ms window prevents resting hand from jiggling canvas)
+        if (lastPenSeenAt > 0 && (performance.now() - lastPenSeenAt) < 450) return true;
+        return false;
+      }
+
+      function isStylusEraserButton(ev) {
+        if (ev.pointerType !== 'pen') return false;
+        return ev.button === 5 || ev.button === 2 || Boolean(ev.buttons & 32) || Boolean(ev.buttons & 2);
+      }
+
       function shouldRejectDrawingPointer(ev) {
+        if (ev.pointerType === 'pen') {
+          // Allow primary nib (0) and stylus barrel/eraser buttons (2, 5)
+          if (ev.button && ev.button !== 0 && ev.button !== 2 && ev.button !== 5) return true;
+          return false;
+        }
         if (ev.button && ev.button !== 0) return true;
-        if (prefs.penOnly && ev.pointerType === 'touch') return true;
+        if (isSmartStylusActive() && ev.pointerType === 'touch') return true;
         if (!ev.isPrimary && ev.pointerType === 'touch') return true;
-        if (ev.pointerType === 'touch' && ((ev.width || 0) > 42 || (ev.height || 0) > 42)) return true;
+        if (isLikelyPalmTouch(ev)) return true;
         return false;
       }
 
@@ -4625,28 +4700,77 @@
         }
       }, { passive: false });
 
+      // Suppress browser right-click menu on canvas so stylus barrel side-button erases cleanly!
+      inkCanvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+
+      inkCanvas.addEventListener('pointerenter', (ev) => {
+        if (ev.pointerType === 'pen') markPenDetected();
+      });
+
       inkCanvas.addEventListener('pointerdown', (ev) => {
         const sp = getScreenPoint(ev);
 
-        // Always track multi-touch for smooth 2-finger pinch-zoom & pan (even in Stylus-Only mode!)
-        if (ev.pointerType === 'touch') {
-          activeTouches.set(ev.pointerId, sp);
-          if (activeTouches.size >= 2) {
-            ev.preventDefault();
-            beginTwoFingerPinch();
-            return;
+        if (ev.pointerType === 'pen') {
+          markPenDetected();
+          // Cancel any in-progress touch pan/stroke immediately when the stylus touches down
+          if (panDragState && activePointerType === 'touch') {
+            panDragState = null;
+            activePointerId = null;
+            stageEl.classList.remove('is-panning');
+          }
+          if (activeStroke && activePointerType === 'touch' && (Date.now() - activeStrokeStartedAt) < 260) {
+            clearShapeHoldTimer();
+            activeStroke = null;
+            activePointerId = null;
+            pendingStreamPts = [];
+            renderLiveOverlay();
+            redrawAllStrokes();
+            sendInkSync();
           }
         }
 
-        // Discard accidental palm touch started right before stylus lands
-        if (ev.pointerType === 'pen' && activeStroke && activePointerType === 'touch' && (Date.now() - activeStrokeStartedAt) < 220) {
-          clearShapeHoldTimer();
-          activeStroke = null;
-          activePointerId = null;
-          pendingStreamPts = [];
-          renderLiveOverlay();
-          redrawAllStrokes();
-          sendInkSync();
+        // Touch handling: Palm Rejection -> 2/3-finger gestures -> 1-finger seamless Pan (when Smart Stylus active!)
+        if (ev.pointerType === 'touch') {
+          if (isLikelyPalmTouch(ev)) {
+            ev.preventDefault();
+            return;
+          }
+          activeTouches.set(ev.pointerId, sp);
+          if (activeTouches.size === 1) {
+            multiTapTracker = {
+              maxFingers: 1,
+              startAt: performance.now(),
+              moved: false,
+              starts: new Map([[ev.pointerId, sp]]),
+            };
+          } else {
+            multiTapTracker.maxFingers = Math.max(multiTapTracker.maxFingers, activeTouches.size);
+            multiTapTracker.starts.set(ev.pointerId, sp);
+          }
+
+          if (activeTouches.size >= 2) {
+            ev.preventDefault();
+            if (panDragState && activePointerType === 'touch') {
+              panDragState = null;
+              activePointerId = null;
+              stageEl.classList.remove('is-panning');
+            }
+            beginTwoFingerPinch();
+            return;
+          }
+
+          // Smart Stylus Mode (Goodnotes-exact!): 1 finger smoothly pans the infinite canvas!
+          if (isSmartStylusActive()) {
+            ev.preventDefault();
+            closeImportSheet();
+            closeConnMenu();
+            try { inkCanvas.setPointerCapture(ev.pointerId); } catch {}
+            activePointerId = ev.pointerId;
+            activePointerType = 'touch';
+            panDragState = { startX: sp.x, startY: sp.y, camX: cam.x, camY: cam.y };
+            stageEl.classList.add('is-panning');
+            return;
+          }
         }
 
         // Hand / Space-Pan or Middle-Mouse Pan
@@ -4674,8 +4798,19 @@
         activeStrokeStartedAt = Date.now();
         lastPtTime = performance.now();
         lastPointerClient = { _cx: ev.clientX, _cy: ev.clientY };
+        tempBarrelEraser = isStylusEraserButton(ev);
 
         const wp = screenToWorld(sp.x, sp.y);
+
+        // Stylus barrel / eraser button held -> instant temporary Stroke Eraser!
+        if (tempBarrelEraser || activeTool === 'eraser') {
+          stageEl.classList.add('is-drawing');
+          activeEraseRemoved = [];
+          eraseStrokesAt(wp.x, wp.y);
+          lastCursorSentAt = performance.now();
+          sendCursor(wp.x, wp.y, true);
+          return;
+        }
 
         // Laser pointer (fading trail, streams live cursor to PC)
         if (activeTool === 'laser') {
@@ -4701,14 +4836,6 @@
         }
 
         stageEl.classList.add('is-drawing');
-
-        if (activeTool === 'eraser') {
-          activeEraseRemoved = [];
-          eraseStrokesAt(wp.x, wp.y);
-          lastCursorSentAt = performance.now();
-          sendCursor(wp.x, wp.y, true);
-          return;
-        }
 
         // Pen / Highlighter stroke start with Rust One-Euro stabilizer
         clearShapeHoldTimer();
@@ -4761,8 +4888,16 @@
       inkCanvas.addEventListener('pointermove', (ev) => {
         const sp = getScreenPoint(ev);
 
+        if (ev.pointerType === 'pen') {
+          markPenDetected();
+        }
+
         if (ev.pointerType === 'touch' && activeTouches.has(ev.pointerId)) {
           activeTouches.set(ev.pointerId, sp);
+          const stPt = multiTapTracker.starts.get(ev.pointerId);
+          if (stPt && Math.hypot(sp.x - stPt.x, sp.y - stPt.y) > 14) {
+            multiTapTracker.moved = true;
+          }
           if (activeTouches.size >= 2) {
             ev.preventDefault();
             updateTwoFingerPinch();
@@ -4844,8 +4979,8 @@
         const batch = events && events.length ? events : [ev];
         const rect = inkCanvas.getBoundingClientRect();
 
-        // Stroke-Eraser drag
-        if (activeTool === 'eraser' && !activeStroke) {
+        // Stroke-Eraser drag (explicit tool OR stylus barrel/eraser button held)
+        if ((tempBarrelEraser || activeTool === 'eraser') && !activeStroke) {
           let lastWx = wp.x;
           let lastWy = wp.y;
           for (const ce of batch) {
@@ -4890,8 +5025,27 @@
       });
 
       function finishActivePointer(ev) {
+        if (ev && ev.pointerType === 'pen') {
+          lastPenSeenAt = performance.now();
+        }
         if (ev && ev.pointerType === 'touch') {
           activeTouches.delete(ev.pointerId);
+          if (activeTouches.size === 0 && multiTapTracker.maxFingers >= 2 && !multiTapTracker.moved && (performance.now() - multiTapTracker.startAt) < 280) {
+            const fingers = multiTapTracker.maxFingers;
+            multiTapTracker.maxFingers = 0;
+            pinchState = null;
+            panDragState = null;
+            activePointerId = null;
+            stageEl.classList.remove('is-drawing', 'is-panning');
+            if (fingers === 2 && undoStack.length > 0) {
+              doUndo();
+              showToast('Undo (2-finger tap)', 'Angre (2-finger-trykk)', '', false, 1200);
+            } else if (fingers >= 3 && redoStack.length > 0) {
+              doRedo();
+              showToast('Redo (3-finger tap)', 'Gjør om (3-finger-trykk)', '', false, 1200);
+            }
+            return;
+          }
           if (pinchState) {
             if (activeTouches.size < 2) {
               pinchState = null;
@@ -4966,8 +5120,9 @@
           return;
         }
 
-        // Finishing stroke-eraser gesture
-        if (activeTool === 'eraser' && !activeStroke && activePointerId !== null) {
+        // Finishing stroke-eraser gesture (tool or temporary stylus barrel eraser)
+        if ((tempBarrelEraser || activeTool === 'eraser') && !activeStroke && activePointerId !== null) {
+          tempBarrelEraser = false;
           activePointerId = null;
           activePointerType = '';
           lastPointerClient = null;
@@ -5052,6 +5207,7 @@
         lassoDragState = null;
         lassoLoop = [];
         activeEraseRemoved = [];
+        tempBarrelEraser = false;
         shapeSnappedThisStroke = false;
         renderLiveOverlay();
         redrawAllStrokes();
@@ -5729,7 +5885,7 @@
         setAttr('btn-redo', 'title', 'Redo', 'Gjør om');
         setAttr('btn-clear', 'title', 'Clear canvas', 'Tøm ark');
         setAttr('btn-paper', 'title', 'Switch paper pattern (Dot Grid / Math Graph / Ruled / Cornell / Blank)', 'Bytt arktype (Prikk / Rutenett / Linjert / Cornell / Blankt)');
-        setAttr('btn-palm', 'title', 'Stylus-Only Palm Rejection (ignore finger touches; 2 fingers still zoom & pan)', 'Kun penn / håndflateavvisning (2 fingre zoomer og panorerer fortsatt)');
+        setAttr('btn-palm', 'title', 'Auto-detects Stylus (pen draws, palm ignored, 1 finger pans, 2 fingers zoom). Tap to allow finger drawing.', 'Oppdager penn automatisk (penn tegner, håndflate ignoreres, 1 finger flytter, 2 zoomer). Trykk for fingertegning.');
 
         setText('canvas-hint-lbl', 'Infinite canvas · Pinch with 2 fingers to zoom & pan · Pause stylus to snap shapes', 'Uendelig ark · Knip med 2 fingre for zoom og panorering · Hold pennen stille for former');
         setText('drop-overlay-lbl', 'Drop screenshot or photo to send to PC', 'Slipp skjermbilde eller foto for å sende til PC');
