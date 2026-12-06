@@ -37,8 +37,8 @@ jobs:
       - name: Verify Python bytecode, Linux launcher & desktop tracker tests
         run: |
           bash -n OPEN_STUDY_OS.sh
-          python3 -Werror -m py_compile app/*.py tests/python/test_desktop_tracker.py
-          python3 -m unittest discover -s tests/python -p "test_desktop_tracker.py" -v
+          python3 -Werror -m py_compile app/*.py tests/python/test_desktop_tracker.py tests/python/test_desktop_integrations.py
+          python3 -m unittest discover -s tests/python -p "test_desktop_*.py" -v
 
       - name: Build deterministic copyright-safe macOS, Windows & Linux Desktop archives
         run: |
@@ -58,13 +58,16 @@ jobs:
               "study_os_mcp.py",
               "study-os-vscode",
           }
-          EXCLUDED_DIRS = {".git", "__pycache__", "data", "community", "pdfcraft", ".pytest_cache"}
+          EXCLUDED_DIRS = {".git", "__pycache__", "community", "pdfcraft", ".pytest_cache"}
           EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".DS_Store"}
 
           FIXED_ZIP_TIME = (2026, 1, 1, 0, 0, 0)
 
           def should_skip(rel_path: Path, *, platform_kind: str) -> bool:
               parts = rel_path.parts
+              # Strictly exclude root personal `data/`, while allowing public open `app/public/data/grades/`
+              if parts and parts[0] == "data":
+                  return True
               if any(p in EXCLUDED_DIRS for p in parts):
                   return True
               if any(p.startswith(".") for p in parts):
@@ -133,14 +136,16 @@ jobs:
                   names = zf.namelist()
                   assert names, f"Archive {zpath.name} is empty"
                   for n in names:
-                      assert "/data/" not in f"/{n}", f"Forbidden data/ entry in {zpath.name}: {n}"
+                      assert not n.startswith("Study-OS-Desktop/data/"), f"Forbidden root data/ entry in {zpath.name}: {n}"
                       assert not n.endswith("member-archive.json"), f"Forbidden member-archive.json in {zpath.name}: {n}"
                       assert "__pycache__" not in n and not n.endswith(".pyc"), f"Bytecode leaked into {zpath.name}: {n}"
                       parts = Path(n).parts
                       if len(parts) >= 3 and parts[1] == "tools":
                           assert parts[2] in ALLOWED_TOOLS, f"Disallowed tools/ entry in {zpath.name}: {n}"
                   assert any(n.endswith("/app/tz.py") for n in names), f"Missing tz.py in {zpath.name}"
+                  assert any(n.endswith("/app/VERSION") for n in names), f"Missing VERSION in {zpath.name}"
                   assert any(n.endswith("/app/desktop_tracker.py") for n in names), f"Missing desktop_tracker.py in {zpath.name}"
+                  assert any(n.endswith("/app/desktop_integrations.py") for n in names), f"Missing desktop_integrations.py in {zpath.name}"
                   assert any(n.endswith("/tools/cli.py") for n in names), f"Missing tools/cli.py in {zpath.name}"
                   assert any(n.endswith("/tools/study_os_mcp.py") for n in names), f"Missing tools/study_os_mcp.py in {zpath.name}"
                   assert any(n.endswith("/site-pack/static-data/courses/acct-2527.json") for n in names), f"Missing bundled public courses in {zpath.name}"

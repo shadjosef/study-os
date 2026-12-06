@@ -101,6 +101,10 @@ window.StudyDesktopControl = (() => {
     bridgeNotice: '',
     pwaHint: '',
     status: null,
+    extTelemetry: null,
+    updateStatus: null,
+    updating: false,
+    updateNotice: '',
     busy: false,
     error: '',
     container: null,
@@ -624,6 +628,55 @@ window.StudyDesktopControl = (() => {
         color: var(--bad, #b91c34);
         font-weight: 600;
       }
+      .dc-ext-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .dc-ext-box {
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: var(--panel-alt, #eef2f5);
+        border: 1px solid var(--border, var(--line, rgba(17, 22, 21, 0.1)));
+        display: grid;
+        gap: 8px;
+        font-size: 12.5px;
+      }
+      .dc-ext-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .dc-spark-row {
+        display: flex;
+        align-items: flex-end;
+        gap: 3px;
+        height: 36px;
+        padding-top: 4px;
+      }
+      .dc-spark-bar {
+        flex: 1 1 0;
+        min-height: 2px;
+        border-radius: 3px 3px 0 0;
+        background: var(--accent, #0f766e);
+        opacity: 0.85;
+      }
+      .dc-update-bar {
+        margin-top: 12px;
+        padding: 10px 14px;
+        border-radius: 12px;
+        background: var(--panel-alt, #eef2f5);
+        border: 1px solid var(--border, var(--line, rgba(17, 22, 21, 0.1)));
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        font-size: 12.5px;
+      }
       @media (max-width: 520px) {
         .dc-card {
           padding: 14px;
@@ -810,6 +863,90 @@ window.StudyDesktopControl = (() => {
     }
     renderCurrent();
     window.StudyUI?.toast?.('Disconnected local companion auto-connect.');
+  }
+
+  async function fetchExternalTelemetry() {
+    const base = getApiBase();
+    if (base === null || state.mode !== 'local') return null;
+    try {
+      const res = await fetch(`${base}/api/desktop/external-telemetry`, {
+        method: 'GET',
+        mode: state.viaBridge ? 'cors' : 'same-origin',
+        cache: 'no-store',
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && data.ok) {
+        state.extTelemetry = data;
+        return data;
+      }
+    } catch {
+      // Optional integration endpoint may be absent on older companion builds.
+    }
+    return null;
+  }
+
+  async function fetchUpdateStatus({ force = false } = {}) {
+    const base = getApiBase();
+    if (base === null || state.mode !== 'local') return null;
+    try {
+      const qs = force ? '?force=1' : '';
+      const res = await fetch(`${base}/api/desktop/update-status${qs}`, {
+        method: 'GET',
+        mode: state.viaBridge ? 'cors' : 'same-origin',
+        cache: 'no-store',
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && typeof data === 'object') {
+        state.updateStatus = data;
+        return data;
+      }
+    } catch {
+      // Offline or older companion build.
+    }
+    return null;
+  }
+
+  async function triggerSelfUpdate() {
+    const base = getApiBase();
+    if (base === null || state.mode !== 'local' || state.updating) return;
+    state.updating = true;
+    state.updateNotice = 'Downloading SHA-256 verified Study-OS Desktop release…';
+    state.error = '';
+    renderCurrent();
+    try {
+      const res = await fetch(`${base}/api/desktop/self-update`, {
+        method: 'POST',
+        mode: state.viaBridge ? 'cors' : 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: '{}',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        state.updateNotice = '';
+        state.error = data.error || `Desktop update failed (HTTP ${res.status}).`;
+      } else {
+        state.updateNotice = `Updated to v${data.updatedVersion || data.latestVersion || 'latest'} (${data.filesUpdated || 0} files updated, data/ untouched). Restart Study-OS Desktop to apply.`;
+        if (state.updateStatus) {
+          state.updateStatus = {
+            ...state.updateStatus,
+            currentVersion: data.updatedVersion || state.updateStatus.latestVersion,
+            updateAvailable: false,
+          };
+        }
+        window.StudyUI?.toast?.('Study-OS Desktop updated! Restart Desktop to apply.');
+      }
+    } catch {
+      state.updateNotice = '';
+      state.error = 'Could not reach local Study-OS Desktop updater.';
+    } finally {
+      state.updating = false;
+      renderCurrent();
+    }
   }
 
   async function downloadAuditJson() {
@@ -1169,6 +1306,107 @@ window.StudyDesktopControl = (() => {
       : `<a class="dc-action-btn is-primary" href="/api/desktop/export" download="study-os-desktop-telemetry.json">${ICONS.download}Download Verifiable Audit JSON</a>`;
     const bridgePwaStrip = state.viaBridge && !isStandalonePwa() ? renderPwaCalloutHtml() : '';
 
+    const ext = state.extTelemetry || {};
+    const aw = ext.activityWatch || null;
+    const stArch = ext.screenTimeArchive || null;
+    const upd = state.updateStatus || null;
+
+    let extSourcesHtml = '';
+    if (aw || stArch) {
+      const awPill = aw?.available
+        ? '<span class="dc-pill is-live"><span class="dc-dot" aria-hidden="true"></span>ActivityWatch Live</span>'
+        : '<span class="dc-pill is-off">Fallback (Native OS)</span>';
+      const awToday = aw?.today || null;
+      const awTopHtml = awToday && Array.isArray(awToday.topApps) && awToday.topApps.length
+        ? `<div class="dc-apps-list" style="margin-top:4px">${awToday.topApps.slice(0, 5).map((a) => {
+            const mx = Math.max(Number(awToday.topApps[0]?.sec) || 1, 1);
+            const pct = Math.max(4, Math.min(100, Math.round(((Number(a.sec) || 0) / mx) * 100)));
+            const col = CATEGORY_COLORS[a.category] || '#64748b';
+            return `<div class="dc-app-row"><span class="dc-app-name">${esc(a.app)}</span><div class="dc-app-bar-wrap"><div class="dc-app-bar-fill" style="width:${pct}%;background:${esc(col)}"></div></div><span class="dc-app-time">${esc(fmtDuration(a.sec))}</span></div>`;
+          }).join('')}</div>`
+        : '';
+      const awCard = `
+        <div class="dc-ext-box">
+          <div class="dc-ext-head">
+            <strong>ActivityWatch Local Engine</strong>
+            ${awPill}
+          </div>
+          ${aw?.available
+            ? `<div style="color:var(--muted,#4e5c59)">Zero <code>osascript</code> polling · Active today: <strong>${esc(fmtDuration(awToday?.activeSec || 0))}</strong> · AFK: <strong>${esc(fmtDuration(awToday?.afkSec || 0))}</strong></div>${awTopHtml}`
+            : `<div style="color:var(--muted,#4e5c59)">Install/start local ActivityWatch on <code>127.0.0.1:5600</code> for zero-overhead Rust window &amp; AFK tracking (optional).</div>`
+          }
+        </div>
+      `;
+
+      const stPill = stArch?.available
+        ? `<span class="dc-pill is-live">${esc(Number(stArch.totalHours || 0).toFixed(1))}h archived</span>`
+        : '<span class="dc-pill is-off">Not detected</span>';
+      const stDays = Array.isArray(stArch?.last14Days) ? stArch.last14Days : [];
+      const maxDayHrs = stDays.length ? Math.max(...stDays.map((d) => Number(d.hours) || 0), 0.5) : 1;
+      const sparkHtml = stDays.length
+        ? `<div class="dc-spark-row" role="img" aria-label="Last 14 days Screen Time hours">${stDays.map((d) => {
+            const hPct = Math.max(8, Math.round(((Number(d.hours) || 0) / maxDayHrs) * 100));
+            return `<span class="dc-spark-bar" style="height:${hPct}%" title="${esc(d.day)}: ${esc(Number(d.hours || 0).toFixed(1))}h"></span>`;
+          }).join('')}</div>`
+        : '';
+      const stDevs = Array.isArray(stArch?.devices) && stArch.devices.length
+        ? stArch.devices.map((d) => `${esc(d.device)} (${Number(d.hours || 0).toFixed(1)}h)`).join(' · ')
+        : '';
+      const stTopHtml = Array.isArray(stArch?.topApps) && stArch.topApps.length
+        ? `<details style="margin-top:2px"><summary style="cursor:pointer;font-weight:600;color:var(--muted,#4e5c59)">All-time top apps (${stArch.topApps.length})</summary><div class="dc-apps-list" style="margin-top:6px">${stArch.topApps.slice(0, 6).map((a) => {
+            const mx = Math.max(Number(stArch.topApps[0]?.hours) || 0.1, 0.1);
+            const pct = Math.max(4, Math.min(100, Math.round(((Number(a.hours) || 0) / mx) * 100)));
+            const col = CATEGORY_COLORS[a.category] || '#64748b';
+            return `<div class="dc-app-row"><span class="dc-app-name">${esc(a.app)}</span><div class="dc-app-bar-wrap"><div class="dc-app-bar-fill" style="width:${pct}%;background:${esc(col)}"></div></div><span class="dc-app-time">${esc(Number(a.hours || 0).toFixed(1))}h</span></div>`;
+          }).join('')}</div></details>`
+        : '';
+      const stCard = `
+        <div class="dc-ext-box">
+          <div class="dc-ext-head">
+            <strong>ScreenTime Archive (Read-Only)</strong>
+            ${stPill}
+          </div>
+          ${stArch?.available
+            ? `<div style="color:var(--muted,#4e5c59)"><strong>${esc(Number(stArch.totalSessions || 0).toLocaleString())}</strong> sessions (${esc(stArch.firstDate || '')} → ${esc(stArch.lastDate || '')}) · ${stDevs}</div>${sparkHtml}${stTopHtml}`
+            : `<div style="color:var(--muted,#4e5c59)">Optional local macOS archive at <code>~/Documents/ScreenTimeArchive/</code> for multi-month history.</div>`
+          }
+        </div>
+      `;
+      extSourcesHtml = `<div class="dc-ext-grid">${awCard}${stCard}</div>`;
+    }
+
+    let updateBarHtml = '';
+    if (upd) {
+      const curV = esc(upd.currentVersion || '1.3.0');
+      const latV = upd.latestVersion ? esc(upd.latestVersion) : '';
+      const updBadge = upd.updateAvailable
+        ? `<span class="dc-pill is-paused">Update v${latV} available</span>`
+        : upd.ok
+        ? `<span class="dc-pill is-live">Up to date (v${curV})</span>`
+        : `<span class="dc-pill">Desktop v${curV}</span>`;
+      const actionBtn = upd.updateAvailable && !upd.isGitCheckout
+        ? `<button type="button" class="dc-action-btn is-primary" id="dc-run-self-update" ${state.updating ? 'disabled' : ''}>${ICONS.download}${state.updating ? 'Updating…' : '1-Click Update (preserves data/)'}</button>`
+        : '';
+      const gitNote = upd.isGitCheckout
+        ? '<span style="color:var(--muted,#4e5c59)">Git checkout mode — sync via <code>git pull</code> / <code>tools/sync_desktop.py</code></span>'
+        : '';
+      updateBarHtml = `
+        <div class="dc-update-bar">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <strong>Study-OS Desktop</strong>
+            ${updBadge}
+            ${gitNote}
+            ${state.updateNotice ? `<span style="color:var(--accent,#0f766e);font-weight:600">${esc(state.updateNotice)}</span>` : ''}
+          </div>
+          <div class="dc-actions">
+            ${actionBtn}
+            <button type="button" class="dc-action-btn" id="dc-check-updates" ${state.updating ? 'disabled' : ''}>Check updates</button>
+            <a class="dc-action-btn" href="${esc(upd.releaseUrl || RELEASES_URL)}" target="_blank" rel="noopener">Releases ${ICONS.external}</a>
+          </div>
+        </div>
+      `;
+    }
+
     container.innerHTML = `
       <section class="dc-card" aria-labelledby="dc-local-heading">
         <div class="dc-head">
@@ -1238,6 +1476,10 @@ window.StudyDesktopControl = (() => {
 
         ${rulesHtml}
 
+        ${extSourcesHtml}
+
+        ${updateBarHtml}
+
         ${state.error ? `<p class="dc-error" role="alert">${esc(state.error)}</p>` : ''}
 
         <div class="dc-proof-bar">
@@ -1279,6 +1521,16 @@ window.StudyDesktopControl = (() => {
     });
     container.querySelector('#dc-copy-hash')?.addEventListener('click', () => {
       copyText(fullHash, 'Copied app/desktop_tracker.py SHA-256 hash!');
+    });
+    container.querySelector('#dc-check-updates')?.addEventListener('click', async () => {
+      state.updateNotice = 'Checking GitHub Releases…';
+      renderCurrent();
+      await fetchUpdateStatus({ force: true });
+      state.updateNotice = '';
+      renderCurrent();
+    });
+    container.querySelector('#dc-run-self-update')?.addEventListener('click', () => {
+      triggerSelfUpdate();
     });
     container.querySelectorAll('[data-dc-rm-group]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1367,6 +1619,7 @@ window.StudyDesktopControl = (() => {
       syncWorkClockSessionIfNeeded();
       if (state.status?.enabled && !state.status?.paused && !state.busy) {
         await fetchDesktopStatus();
+        await fetchExternalTelemetry();
         renderCurrent();
       }
     }, 30_000);
@@ -1380,6 +1633,9 @@ window.StudyDesktopControl = (() => {
 
     if (state.mode === 'unknown' || state.mode === 'local' || (canUseCompanionBridge() && state.bridgeOptIn)) {
       await fetchDesktopStatus();
+      if (state.mode === 'local') {
+        await Promise.all([fetchExternalTelemetry(), fetchUpdateStatus()]);
+      }
     }
     renderCurrent();
     startPolling();
@@ -1388,6 +1644,9 @@ window.StudyDesktopControl = (() => {
   async function refresh() {
     if (!state.container || !state.container.isConnected) return null;
     const data = await fetchDesktopStatus();
+    if (state.mode === 'local') {
+      await fetchExternalTelemetry();
+    }
     renderCurrent();
     startPolling();
     return data;

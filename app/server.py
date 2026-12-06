@@ -60,6 +60,13 @@ from canvas_bridge import (  # noqa: E402
     save_settings,
 )
 from canvas_browser import CanvasBrowser, MAX_SNAPSHOT_BYTES, extension_origin  # noqa: E402
+from desktop_integrations import (  # noqa: E402
+    ActivityWatchAdapter,
+    get_update_status,
+    perform_self_update,
+    read_app_version,
+    read_screentime_archive,
+)
 from desktop_tracker import DesktopTracker  # noqa: E402
 from dlpfc import (  # noqa: E402
     classify_intrinsic_dlpfc,
@@ -305,12 +312,19 @@ class StudyStore:
         self.catalog_path = self.data_dir / "catalog.json"
         self._bank_cache: dict[str, tuple[tuple[int, int], dict[str, Any]]] = {}
         self._desktop_tracker: DesktopTracker | None = None
+        self._activity_watch: ActivityWatchAdapter = ActivityWatchAdapter()
 
     def get_desktop_tracker(self) -> DesktopTracker:
         with STATE_LOCK:
             if self._desktop_tracker is None:
-                self._desktop_tracker = DesktopTracker(data_dir=self.data_dir)
+                self._desktop_tracker = DesktopTracker(
+                    data_dir=self.data_dir,
+                    probe_fn=self._activity_watch.probe_with_fallback,
+                )
             return self._desktop_tracker
+
+    def get_activity_watch(self) -> ActivityWatchAdapter:
+        return self._activity_watch
 
     def stop_desktop_tracker(self) -> None:
         with STATE_LOCK:
@@ -674,8 +688,16 @@ LIVE_TUTOR = LiveTutor()
 CANVAS_BROWSER = CanvasBrowser(STORE.data_dir / "state" / "canvas-browser.json", atomic_write_json)
 CANVAS_BROWSER_API = "/api/canvas/browser/"
 CANVAS_EXTENSION_ROUTES = {CANVAS_BROWSER_API + "link", CANVAS_BROWSER_API + "snapshot"}
-DESKTOP_BRIDGE_GET_ROUTES = frozenset({"/api/desktop/status", "/api/desktop/export"})
-DESKTOP_BRIDGE_POST_ROUTES = frozenset({"/api/desktop/config"})
+DESKTOP_BRIDGE_GET_ROUTES = frozenset({
+    "/api/desktop/status",
+    "/api/desktop/export",
+    "/api/desktop/external-telemetry",
+    "/api/desktop/update-status",
+})
+DESKTOP_BRIDGE_POST_ROUTES = frozenset({
+    "/api/desktop/config",
+    "/api/desktop/self-update",
+})
 
 
 def read_source_links(data_dir: Path | None = None) -> dict:
@@ -956,7 +978,7 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
 
         if route == "/api/ping":
-            self.send_json({"ok": True, "service": "study-os", "version": "1.0.0"})
+            self.send_json({"ok": True, "service": "study-os", "version": read_app_version()})
             return
 
         if route == "/api/desktop/status":
@@ -964,6 +986,29 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
                 self.send_json({"error": "Desktop telemetry is available from local Study-OS only."}, status=403)
                 return
             self.send_json(self._desktop_tracker().status())
+            return
+
+        if route == "/api/desktop/external-telemetry":
+            if not self.is_desktop_bridge_request(require_origin=False):
+                self.send_json({"error": "Desktop external telemetry is available from local Study-OS only."}, status=403)
+                return
+            cfg = self._desktop_tracker().get_config()
+            cats = cfg.get("categories") if isinstance(cfg, dict) else None
+            aw_adapter = getattr(self.server, "activity_watch", None) or self._store().get_activity_watch()
+            st_db_override = getattr(self.server, "screentime_db_path", None)
+            self.send_json({
+                "ok": True,
+                "activityWatch": aw_adapter.get_today_summary(categories=cats),
+                "screenTimeArchive": read_screentime_archive(st_db_override, categories=cats),
+            })
+            return
+
+        if route == "/api/desktop/update-status":
+            if not self.is_desktop_bridge_request(require_origin=False):
+                self.send_json({"error": "Desktop update status is available from local Study-OS only."}, status=403)
+                return
+            force_check = (qs.get("force") == ["1"])
+            self.send_json(get_update_status(root_dir=self._store().root, force=force_check))
             return
 
         if route == "/api/desktop/export":
@@ -1349,6 +1394,27 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
         except ValueError as exc:
             raise BadRequestError(str(exc)) from exc
         self.send_json(updated)
+
+    def handle_desktop_self_update(self) -> None:
+        origin = self.headers.get("Origin")
+        allowed = self.is_allowed_post_origin() or (
+            self.is_loopback_request() and origin in self._trusted_tutor_web_origins()
+        )
+        if not allowed:
+            self.send_json({"error": "Cross-origin POST requests are forbidden."}, status=403)
+            return
+        if self.headers.get_content_type() != "application/json":
+            raise BadRequestError("Content-Type must be application/json.")
+        _body = self.read_json_body(max_bytes=4096)
+        try:
+            result = perform_self_update(root_dir=self._store().root)
+        except ValueError as exc:
+            self.send_json({"ok": False, "error": str(exc)}, status=400)
+            return
+        except Exception as exc:
+            self.send_json({"ok": False, "error": f"Desktop update failed: {exc}"}, status=502)
+            return
+        self.send_json(result)
 
     def handle_canvas_browser(self, route: str) -> None:
         action = route[len(CANVAS_BROWSER_API):]
@@ -1853,6 +1919,10 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
 
         if route == "/api/desktop/config":
             self.handle_desktop_config()
+            return
+
+        if route == "/api/desktop/self-update":
+            self.handle_desktop_self_update()
             return
 
         if not self.is_allowed_post_origin():
