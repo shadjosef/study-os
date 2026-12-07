@@ -6770,8 +6770,10 @@ window.StudyRunner = (() => {
           ? window.StudyProvenance.badgeHtml(q, activeRun.bank, { short: true, extraClass: 'runner-prov-pill' })
           : `<span class="prov-badge ${esc(provInfo.badgeClass || '')} runner-prov-pill" title="${esc(provInfo.tooltip || provInfo.label)}">${esc(provInfo.shortLabel || provInfo.label)}</span>`)
       : '';
-    const examPriorityChipHtml = (provInfo?.category === 'past_exam' || provInfo?.category === 'tutoring')
-      ? `<span class="runner-priority-pill" title="High exam priority official material">${icon('star', { size: 11, fill: 'currentColor' })}<span>Exam Priority</span></span>`
+    const prioInfo = window.StudyApp?.getExamPriorityInfo?.(q, activeRun.bank)
+      || { isPriority: provInfo?.category === 'past_exam' || provInfo?.category === 'tutoring', isSyllabusGap: false };
+    const examPriorityChipHtml = prioInfo.isPriority
+      ? `<span class="runner-priority-pill" title="${prioInfo.isSyllabusGap ? 'Testable current-year syllabus coverage that could appear on this year’s exam even if absent from past papers' : 'High exam priority official material'}">${icon('star', { size: 11, fill: 'currentColor' })}<span>${prioInfo.isSyllabusGap ? 'Exam Priority · Syllabus Gap' : 'Exam Priority'}</span></span>`
       : '';
     const difficultyLabel = ({ 1: 'Easy', 2: 'Medium', 3: 'Hard' })[Number(q.difficulty)];
     const difficultyChipHtml = difficultyLabel

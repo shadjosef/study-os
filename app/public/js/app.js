@@ -11316,10 +11316,13 @@ window.StudyApp = (() => {
     return q?.kind === 'written' && !hasWf && !q?.numericCheck;
   }
 
-  // Exam Relevance Judge (0-100) across all 5 BI courses + universal fallback for synced courses.
-  // Prioritises real official exams, weekly tutoring sessions, lecture-slide exercises, and official assignments
-  // ahead of reading warmups, AI mocks, synthetic drills, and textbook index exercises.
-  function examRelevanceScore(q, bank = null) {
+  // Exam Relevance Judge (0-100) across all BI courses + universal syllabus-gap coverage floor.
+  // Prioritises real official exams, weekly tutoring sessions, lecture-slide exercises, official
+  // assignments, AND current-year syllabus-gap drills (topics testable on this year's exam even
+  // when absent from past papers).
+  const syllabusGapPriorityCache = new WeakMap();
+
+  function baseExamRelevanceScore(q, bank = null) {
     if (!q) return 50;
     const cid = String(q.courseId || bank?.courseId || '');
     const col = String(q.collectionId || '');
@@ -11347,12 +11350,15 @@ window.StudyApp = (() => {
       if (col === 'book-ch1') return 52;
       if (col.startsWith('book-') || cat === 'book') return (hasWf ? 78 : 64) + (Number(q.difficulty || 1) >= 2 ? 2 : 0);
     } else if (cid === 'prog-3021') {
+      if (col === 'exam-2026s-1') return 100;
       if (col === 'exam-2025h-2') return 100;
+      if (col === 'exam-2025h-1') return 98;
       if (col === 'exam-2024h-2') return 98;
+      if (col === 'exam-2024h-1') return 96;
       if (col === 'official-mock-2') return 96;
       if (col === 'pandas-viz-exam2') return cat === 'past_exam' || cat === 'lecture' ? 94 : 92;
       if (col === 'official-mock') return 89;
-      if (col === 'debugging-practice') return 87;
+      if (col === 'debugging-practice') return 89; // Official Debugging Practice covers Topic 4 syllabus gap
       if (col === 'mock-exam-a' || col === 'mock-exam-b' || cat === 'ai_mock') return 66;
       if (col === 'concept-mcq') return 63;
       if (col.startsWith('foundation-')) return 56;
@@ -11382,11 +11388,22 @@ window.StudyApp = (() => {
       if (col === 'mock-exam-math-autumn-2026' || cat === 'ai_mock') return 65;
       if (cat === 'ai_synthetic') return 58;
     } else if (cid === 'econ-2522') {
-      const econExamRanks = { E26S: 100, E25F: 99, E25S: 97, E24F: 96, E24S: 94, E23F: 93 };
+      const econExamRanks = {
+        E26S: 100,
+        'E-THOMAS-222372': 100,
+        E25F: 99,
+        'E-THOMAS-206601': 98,
+        'E-THOMAS-206603': 98,
+        E25S: 97,
+        E24F: 96,
+        E24S: 94,
+        E23F: 93,
+      };
       if (econExamRanks[col]) return Math.min(100, econExamRanks[col] + (q.kind !== 'mcq' ? 1 : 0));
-      if (['L16', 'L11', 'L7', 'L4'].includes(col)) return 91 + (q.kind !== 'mcq' ? 1 : 0);
+      if (col.startsWith('E-THOMAS-')) return 95;
+      if (/^L\d/.test(col)) return 91 + (q.kind !== 'mcq' ? 1 : 0);
       if (/^T\d/.test(col)) return 89 + (q.kind !== 'mcq' ? 1 : 0);
-      if (col === 'OBSID-BANK') return 64;
+      if (col === 'OBSID-BANK') return 88; // Exam-calibrated syllabus traps & edge-case practice
       if (col === 'SYN-CASE') return 62;
       if (col === 'SYN-SHORT') return 60;
       if (col === 'SYN-MCQ') return 55;
@@ -11394,6 +11411,8 @@ window.StudyApp = (() => {
       if (col === 'sample-exam') return 99;
       if (col === 'lesson-8' || col === 'tech-structure') return 92;
       if (col === 'diagnostics') return 91;
+      if (col === 'bi-2026-slide-drills') return 90; // BI 2026 Slide & Exam Gap Drills (new syllabus coverage)
+      if (col === 'wiseflow-mock-nov19-blueprint') return 88; // Official Nov 19 WISEflow Blueprint Mock
       if (col === 'nov19-mock-25') return 68;
       if (col === 'wiseflow-mock-1') return 65;
     }
@@ -11408,6 +11427,71 @@ window.StudyApp = (() => {
     if (cat === 'ai_synthetic') return 56;
     if (cat === 'book') return 50;
     return ['synthetic_drill', 'mock_exam'].includes(q.origin) ? 58 : 82;
+  }
+
+  function isExplicitSyllabusGapQuestion(q) {
+    if (!q) return false;
+    const col = String(q.collectionId || '');
+    if (col === 'bi-2026-slide-drills' || col === 'OBSID-BANK' || col === 'debugging-practice') return true;
+    if (q.examPriority === true || q.syllabusGap === true) return true;
+    if (Array.isArray(q.tags) && q.tags.some((t) => /syllabus[-_ ]?gap|new[-_ ]?syllabus|2026[-_ ]?exam/i.test(String(t)))) {
+      return true;
+    }
+    return false;
+  }
+
+  // Guarantees every testable syllabus topic in a course has at least 1–2 Exam Priority tasks,
+  // even when that curriculum topic hasn't appeared on an official past exam yet.
+  function getSyllabusGapPriorityIds(bank) {
+    if (!bank || !Array.isArray(bank.questions) || !bank.questions.length) return new Set();
+    const cached = syllabusGapPriorityCache.get(bank);
+    if (cached) return cached;
+    const byTopic = new Map();
+    const coveredTopics = new Set();
+    for (const q of bank.questions) {
+      if (!q || q.available === false) continue;
+      if (isNonExamAccountingWritten(q, bank)) continue;
+      const tid = String(q.topicId || '');
+      if (!tid) continue;
+      const sc = baseExamRelevanceScore(q, bank);
+      if (sc >= 88) {
+        coveredTopics.add(tid);
+      }
+      if (!byTopic.has(tid)) byTopic.set(tid, []);
+      byTopic.get(tid).push({ q, sc });
+    }
+    const promoted = new Set();
+    for (const [tid, list] of byTopic.entries()) {
+      if (coveredTopics.has(tid)) continue;
+      // Pick up to 2 highest-signal exam-style tasks (preferring mock/exam/higher difficulty, non-reading)
+      const ranked = [...list].sort((a, b) => {
+        if (b.sc !== a.sc) return b.sc - a.sc;
+        const da = Number(a.q.difficulty || a.q.dlpfcBase || 2);
+        const db = Number(b.q.difficulty || b.q.dlpfcBase || 2);
+        if (db !== da) return db - da;
+        return String(a.q.id || '').localeCompare(String(b.q.id || ''));
+      });
+      for (const pick of ranked.slice(0, 2)) {
+        promoted.add(pick.q.id);
+      }
+    }
+    syllabusGapPriorityCache.set(bank, promoted);
+    return promoted;
+  }
+
+  function examRelevanceScore(q, bank = null) {
+    const base = baseExamRelevanceScore(q, bank);
+    if (base >= 88) return base;
+    if (q && bank && getSyllabusGapPriorityIds(bank).has(q.id)) return 88;
+    return base;
+  }
+
+  function getExamPriorityInfo(q, bank = null) {
+    const base = baseExamRelevanceScore(q, bank);
+    const autoGap = Boolean(q && bank && base < 88 && getSyllabusGapPriorityIds(bank).has(q.id));
+    const score = autoGap ? 88 : base;
+    const isSyllabusGap = autoGap || (score >= 88 && isExplicitSyllabusGapQuestion(q));
+    return { isPriority: score >= 88, isSyllabusGap, score };
   }
 
   function examRelevanceBand(q, bank = null) {
@@ -12899,9 +12983,9 @@ window.StudyApp = (() => {
         const provPill = window.StudyProvenance
           ? window.StudyProvenance.badgeHtml(q, bank, { showModel: true, short: true })
           : '';
-        const relScore = examRelevanceScore(q, bank);
-        const priorityPill = relScore >= 88
-          ? `<span class="exam-priority-pill" title="High exam relevance: official BI exam, tutoring, lecture slide, or assignment task">${uiIco('star', { size: 11 })} Exam Priority</span>`
+        const prioInfo = getExamPriorityInfo(q, bank);
+        const priorityPill = prioInfo.isPriority
+          ? `<span class="exam-priority-pill${prioInfo.isSyllabusGap ? ' is-syllabus-gap' : ''}" title="${prioInfo.isSyllabusGap ? 'Testable current-year syllabus coverage that could appear on this year’s exam even if absent from past papers' : 'High exam relevance: official BI exam, tutoring, lecture slide, or assignment task'}">${uiIco('star', { size: 11 })} ${prioInfo.isSyllabusGap ? 'Exam Priority · Syllabus Gap' : 'Exam Priority'}</span>`
           : '';
         const starsHtml = isDone ? masteryStarsHtml(rec) : '';
         const masteryPill = starsHtml
@@ -20081,6 +20165,7 @@ window.StudyApp = (() => {
     calibratedParSec,
     computeWeightedUpi,
     gradeFromPct,
+    getExamPriorityInfo,
     recordExamResult,
     getExamResultsMap: loadExamResultsMap,
     refreshBootstrap,
