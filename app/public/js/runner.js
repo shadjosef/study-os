@@ -5524,10 +5524,19 @@ window.StudyRunner = (() => {
     }
     const isGreen = (qid) => {
       const itemSt = run.items?.[qid];
-      if (itemSt?.loggedAttempt) return Number(itemSt.loggedAccuracy ?? itemSt.score ?? 0) >= 0.85;
+      if (itemSt?.loggedAttempt) {
+        if (itemSt.loggedAttempt.aiAssisted) return false;
+        const acc = Number(
+          itemSt.loggedAttempt.qualityAccuracy ??
+          itemSt.loggedAttempt.accuracy ??
+          itemSt.loggedAttempt.score ??
+          0
+        );
+        return Number.isFinite(acc) && acc >= 0.85;
+      }
       if (run.retryFailedOnly) return false;
       const rec = window.StudyApp?.getProgressRecord?.(qid);
-      return rec?.status === 'done';
+      return rec?.status === 'done' && !rec?.aiAssisted;
     };
     for (let i = fromIdx + 1; i < len; i++) {
       if (!isGreen(run.questionIds[i])) return i;
@@ -8953,7 +8962,7 @@ window.StudyRunner = (() => {
     });
 
     const advanceToNextOrEnd = () => {
-      if (isSmartSkipExam) {
+      if (isSmartSkipExamRun(activeRun)) {
         const nextPending = resolveSmartNextExamIdx(activeRun, activeRun.index);
         if (nextPending >= 0) {
           enterQuestion(nextPending);
