@@ -3,6 +3,8 @@
 // topic headings (never copyrighted PDFs, slides, or private student posts).
 // Personal assignment deadlines stay strictly private inside the student's own study_backups.
 
+import { recordCourseSyncLineage } from './lineage.mjs';
+
 const numericId = /^[1-9][0-9]{0,19}$/;
 const codeExtract3to6 = /(?:^|[^A-Za-z0-9ÆØÅæøå])([A-Za-zÆØÅæøå]{2,6})(?:\s*[-_]\s*|\s?)(\d{3,6})(?!\d)/;
 const codeExtract2 = /(?:^|[^A-Za-z0-9ÆØÅæøå])([A-Za-zÆØÅæøå]{2,6})[-_]?(\d{2})(?![A-Za-z0-9ÆØÅæøå])/;
@@ -720,6 +722,24 @@ export function courseMetadata(item) {
   const syllabusUrl = cleanOfficialAcademicUrl(item.syllabusUrl)
     || (examLinks.find((l) => l.kind === 'syllabus')?.url || '');
   const examFormat = cleanExamFormat(item.examFormat);
+  const recentFeed = Array.isArray(item.recentFeed)
+    ? item.recentFeed.slice(0, 20).map((f) => ({
+        kind: f?.kind === 'announcement' ? 'announcement' : f?.kind === 'file' ? 'file' : '',
+        id: cleanText(String(f?.id || ''), 32),
+        title: cleanText(f?.title, 160),
+        publishedAt: cleanIsoOrNull(f?.publishedAt),
+        updatedAt: cleanIsoOrNull(f?.updatedAt),
+      })).filter((f) => f.kind && f.title)
+    : [];
+  const lockedItems = Array.isArray(item.lockedItems)
+    ? item.lockedItems.slice(0, 20).map((l) => ({
+        kind: ['module', 'assignment', 'file'].includes(l?.kind) ? l.kind : '',
+        id: cleanText(String(l?.id || ''), 32),
+        title: cleanText(l?.title, 140),
+        unlockAt: cleanIsoOrNull(l?.unlockAt),
+        itemsCount: Number.isFinite(Number(l?.itemsCount)) && Number(l.itemsCount) > 0 ? Math.min(999, Math.round(Number(l.itemsCount))) : null,
+      })).filter((l) => l.kind && l.title)
+    : [];
   return {
     id: String(item.id),
     name,
@@ -731,6 +751,8 @@ export function courseMetadata(item) {
     officialExamUrl,
     syllabusUrl,
     examFormat,
+    recentFeed,
+    lockedItems,
   };
 }
 
@@ -1703,6 +1725,7 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
 
   // 2. Build all course + contributor upserts and execute in a single D1 batch
   const writeStmts = [];
+  const lineageJobs = [];
   for (const [key, course] of entryList) {
     const existing = existingByKey.get(key);
     const incomingExamLinks = cleanExamLinks(course.examLinks || [], 20);
@@ -1744,6 +1767,18 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
         VALUES (?, ?, ?)
         ON CONFLICT(course_key, profile_id) DO UPDATE SET synced_at = excluded.synced_at
       `).bind(key, profileId, now));
+      lineageJobs.push({
+        courseKey: key,
+        source,
+        topics: course.topics || [],
+        recentFeed: course.recentFeed || [],
+        lockedItems: course.lockedItems || [],
+        examLinks: incomingExamLinks,
+        syllabusUrl: incomingSyllabusUrl,
+        examFormat: incomingExamFormat,
+        isNewCourse: true,
+        now,
+      });
       createdCount += 1;
       continue;
     }
@@ -1836,6 +1871,20 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
       now,
       key
     ));
+    if (existing.status !== 'rejected') {
+      lineageJobs.push({
+        courseKey: key,
+        source,
+        topics: topicDiff.topics,
+        recentFeed: course.recentFeed || [],
+        lockedItems: course.lockedItems || [],
+        examLinks: mergedLinks,
+        syllabusUrl: nextSyllabusUrl,
+        examFormat: mergedExamFormat,
+        isNewCourse: false,
+        now,
+      });
+    }
     updatedCount += 1;
   }
 
@@ -1845,6 +1894,11 @@ async function upsertCommunityCourses(db, profileId, entries, source, now, canva
     } else {
       for (const stmt of writeStmts) await stmt.run();
     }
+  }
+
+  // 3. Record timestamped artifact lineage & append-only sync changelog on real deltas
+  for (const job of lineageJobs) {
+    await recordCourseSyncLineage(db, job);
   }
 
   return { createdCount, updatedCount, syllabusDeltaCourses, addedTopicsCount };
@@ -2141,6 +2195,8 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
           prev.officialExamUrl = prev.officialExamUrl || parsed.officialExamUrl || '';
           prev.syllabusUrl = prev.syllabusUrl || parsed.syllabusUrl || '';
           prev.examFormat = mergeExamFormat(prev.examFormat, parsed.examFormat);
+          prev.recentFeed = [...(prev.recentFeed || []), ...(parsed.recentFeed || [])].slice(0, 20);
+          prev.lockedItems = [...(prev.lockedItems || []), ...(parsed.lockedItems || [])].slice(0, 20);
         } else {
           deduped.set(key, parsed);
         }
@@ -2235,6 +2291,15 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
       INSERT OR IGNORE INTO community_course_contributors(course_key, profile_id, synced_at)
       VALUES (?, ?, ?)
     `).bind(courseKey, me.id, now).run().catch(() => {});
+
+    await recordCourseSyncLineage(db, {
+      courseKey,
+      source: 'blueprint',
+      topics: !existing ? merged.topics.map((t) => t.name).slice(0, 12) : [],
+      examBlueprint: merged,
+      isNewCourse: !existing,
+      now,
+    });
 
     return reply({ ok: true, courseKey, school: rawSchool, code: normCode, examBlueprint: merged });
   }

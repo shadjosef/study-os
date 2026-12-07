@@ -259,7 +259,10 @@ CREATE TABLE IF NOT EXISTS community_courses (
   exam_links_json TEXT NOT NULL DEFAULT '[]',
   syllabus_url TEXT NOT NULL DEFAULT '',
   exam_format_json TEXT NOT NULL DEFAULT '',
-  exam_blueprint_json TEXT NOT NULL DEFAULT ''
+  exam_blueprint_json TEXT NOT NULL DEFAULT '',
+  first_seen_at INTEGER NOT NULL DEFAULT 0,
+  last_changed_at INTEGER NOT NULL DEFAULT 0,
+  content_hash TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS community_course_contributors (
@@ -422,6 +425,10 @@ CREATE TABLE IF NOT EXISTS community_reference_sheets (
   source_attestation TEXT NOT NULL DEFAULT 'syllabus_outline',
   requested_by TEXT NOT NULL DEFAULT '',
   request_count INTEGER NOT NULL DEFAULT 1,
+  source_content_hash TEXT NOT NULL DEFAULT '',
+  source_synced_at INTEGER NOT NULL DEFAULT 0,
+  covered_topics_json TEXT NOT NULL DEFAULT '[]',
+  version INTEGER NOT NULL DEFAULT 1,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -472,3 +479,50 @@ CREATE INDEX IF NOT EXISTS idx_grade_reports_course
   ON course_grade_reports(inst, course_code, term);
 CREATE INDEX IF NOT EXISTS idx_grade_reports_updated
   ON course_grade_reports(updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS course_artifacts (
+  course_key TEXT NOT NULL,
+  artifact_key TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('topic', 'file', 'exam_link', 'announcement', 'locked_item', 'syllabus', 'blueprint', 'other')),
+  title TEXT NOT NULL,
+  external_id TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'canvas',
+  published_at INTEGER NOT NULL DEFAULT 0,
+  first_seen_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL,
+  unlocked_at INTEGER NOT NULL DEFAULT 0,
+  is_locked INTEGER NOT NULL DEFAULT 0,
+  is_exam_relevant INTEGER NOT NULL DEFAULT 0,
+  content_fingerprint TEXT NOT NULL DEFAULT '',
+  covered_in_sheet_at INTEGER NOT NULL DEFAULT 0,
+  covered_in_bank_at INTEGER NOT NULL DEFAULT 0,
+  meta_json TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (course_key, artifact_key)
+);
+CREATE INDEX IF NOT EXISTS idx_course_artifacts_first_seen
+  ON course_artifacts(course_key, first_seen_at DESC);
+CREATE INDEX IF NOT EXISTS idx_course_artifacts_uncovered
+  ON course_artifacts(course_key, is_exam_relevant, covered_in_sheet_at, covered_in_bank_at);
+CREATE INDEX IF NOT EXISTS idx_course_artifacts_global_new
+  ON course_artifacts(first_seen_at DESC);
+
+CREATE TABLE IF NOT EXISTS course_sync_events (
+  id TEXT PRIMARY KEY,
+  course_key TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'canvas',
+  event_kind TEXT NOT NULL DEFAULT 'sync_delta' CHECK (event_kind IN ('course_created', 'sync_delta', 'sheet_published', 'bank_audited')),
+  added_topics_count INTEGER NOT NULL DEFAULT 0,
+  added_files_count INTEGER NOT NULL DEFAULT 0,
+  added_links_count INTEGER NOT NULL DEFAULT 0,
+  unlocked_count INTEGER NOT NULL DEFAULT 0,
+  delta_pct REAL NOT NULL DEFAULT 0,
+  summary TEXT NOT NULL DEFAULT '',
+  diff_json TEXT NOT NULL DEFAULT '{}',
+  prev_hash TEXT NOT NULL DEFAULT '',
+  next_hash TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_course_sync_events_course
+  ON course_sync_events(course_key, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_course_sync_events_recent
+  ON course_sync_events(created_at DESC);

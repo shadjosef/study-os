@@ -10,6 +10,7 @@
 
 import { callGemini, detectStudyDiscipline } from './ai.mjs';
 import { isNonCourseShell, cleanDisplayCourseTitle } from './courses.mjs';
+import { recordSheetPublishedLineage } from './lineage.mjs';
 
 const VALID_COURSE_KEY = /^[A-Z0-9][A-Z0-9_-]{1,47}$/;
 const MAX_DAILY_NEW_SHEETS = 3;
@@ -605,6 +606,13 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
         WHERE course_key = ?
       `).bind(generated.markdown, generated.modelLabel, doneAt, courseKey).run();
 
+      await recordSheetPublishedLineage(db, {
+        courseKey,
+        topics: finalTopics,
+        modelLabel: generated.modelLabel,
+        now: doneAt,
+      });
+
       const fresh = await db.prepare(`
         SELECT course_key, school, code, title, language, markdown, topics_json, topic_count, status, model_label, source_attestation, request_count, created_at, updated_at
         FROM community_reference_sheets
@@ -750,8 +758,15 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
       courseKey, school, code, title, language, markdown, JSON.stringify(topics), topics.length, modelLabel, me.id, now, now
     ).run();
 
+    await recordSheetPublishedLineage(db, {
+      courseKey,
+      topics,
+      modelLabel,
+      now,
+    });
+
     const row = await db.prepare(`
-      SELECT course_key, school, code, title, language, markdown, topics_json, topic_count, status, model_label, request_count, created_at, updated_at
+      SELECT course_key, school, code, title, language, markdown, topics_json, topic_count, status, model_label, source_attestation, request_count, created_at, updated_at
       FROM community_reference_sheets WHERE course_key = ?
     `).bind(courseKey).first();
     return reply({ ok: true, sheet: serializeSheetRow(row, true) });

@@ -18,6 +18,7 @@ import { handlePadRelay } from './pad_relay.mjs';
 export { PadRoomDO } from './pad_room_do.mjs';
 import { handlePublicExamRecall, handleAdminExamRecall } from './exam_recall.mjs';
 import { handlePublicReferenceSheets, handleAuthedReferenceSheets } from './reference_sheets.mjs';
+import { handleAdminLineage } from './lineage.mjs';
 import { handlePublicGrades } from './grades.mjs';
 import { handlePublicBooks } from './books.mjs';
 import { handlePublicPensum } from './pensum.mjs';
@@ -846,6 +847,9 @@ export default {
     }
     if (path === '/journal' || path === '/journal/transcribe') {
       return handleJournal({ request, path, db, env, me, isAdmin, now, data, reply });
+    }
+    if (path === '/admin/lineage' || path.startsWith('/admin/lineage/')) {
+      return handleAdminLineage({ path, request, url, db, isAdmin, data, now, reply });
     }
     if (path.startsWith('/admin/')) {
       return handleAdmin({ request, url, db, env, me, isAdmin, now, data, reply, digest, nicknamePattern });
