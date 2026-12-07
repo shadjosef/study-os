@@ -9516,11 +9516,12 @@ window.StudyApp = (() => {
     const hasFullCoverage = total > 0 && attempted >= total;
     const flawless = total > 0 && done >= total && revisit === 0;
     const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+    const hasPassingCoverage = hasFullCoverage && pct >= 40;
     const revisitPct = total > 0 ? Math.min(100 - pct, Math.round((revisit / total) * 100)) : 0;
     const hasSavedSit = Boolean(savedResult && Number.isFinite(Number(savedResult.bestPct ?? savedResult.lastPct)));
     const savedCompletedAttempts = savedResult ? inferCompletedAttempts(savedResult) : 0;
     const savedBestGraded = Math.max(Number(savedResult?.bestGradedCount || 0), Number(savedResult?.gradedCount || 0));
-    const status = savedCompletedAttempts > 0 || (total > 0 && done >= total) || hasFullCoverage || (hasSavedSit && savedBestGraded >= Math.max(1, total))
+    const status = savedCompletedAttempts > 0 || (total > 0 && done >= total) || hasPassingCoverage || (hasSavedSit && savedBestGraded >= Math.max(1, total))
       ? 'completed'
       : touched > 0 || hasSavedSit
       ? 'in_progress'
@@ -9528,11 +9529,11 @@ window.StudyApp = (() => {
     const avgAccPct = accCount > 0 ? Math.round((accSum / accCount) * 100) : null;
 
     const completedAttempts = savedResult
-      ? Math.max(savedCompletedAttempts, hasFullCoverage || (total > 0 && done >= total) ? 1 : 0)
+      ? Math.max(savedCompletedAttempts, hasPassingCoverage || (total > 0 && done >= total) ? 1 : 0)
       : (status === 'completed' ? 1 : 0);
     const hasCompletedSit = Boolean(hasSavedSit && (completedAttempts > 0 || status === 'completed'));
 
-    // Resolve BI Letter Grade (official/derived when completed or 100% attempted; partial sits stay 'estimate')
+    // Resolve BI Letter Grade (official/derived when completed or 100% passing coverage; partial sits stay 'estimate')
     let grade = null;
     let gradeSource = '';
     let bestPct = null;
@@ -9542,12 +9543,12 @@ window.StudyApp = (() => {
       : null;
     if (hasSavedSit) {
       const savedBest = Math.round(Number(savedResult.bestPct ?? savedResult.lastPct));
-      const useDerivedUpgrade = hasFullCoverage && derivedFullPct != null && derivedFullPct > savedBest && savedCompletedAttempts === 0;
+      const useDerivedUpgrade = hasPassingCoverage && derivedFullPct != null && derivedFullPct > savedBest && savedCompletedAttempts === 0;
       bestPct = useDerivedUpgrade ? derivedFullPct : savedBest;
       lastPct = Math.round(Number(savedResult.lastPct ?? bestPct));
       grade = gradeFromPct(bestPct);
-      gradeSource = hasCompletedSit || hasFullCoverage ? 'official' : 'estimate';
-    } else if (hasFullCoverage && derivedFullPct != null) {
+      gradeSource = hasCompletedSit || hasPassingCoverage ? 'official' : 'estimate';
+    } else if (hasPassingCoverage && derivedFullPct != null) {
       bestPct = derivedFullPct;
       lastPct = derivedFullPct;
       grade = gradeFromPct(derivedFullPct);

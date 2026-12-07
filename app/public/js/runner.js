@@ -3264,13 +3264,14 @@ window.StudyRunner = (() => {
     }
 
     const attemptedCount = passedCount + failedIds.length;
+    const derivedCoveragePct = totalQuestions > 0 ? Math.round((passedCount / totalQuestions) * 100) : 0;
     const hasFullCoverage = totalQuestions > 0 && attemptedCount >= totalQuestions;
-    const effectiveHasCompleted = hasCompletedAttempt || hasFullCoverage;
+    const hasPassingCoverage = hasFullCoverage && derivedCoveragePct >= 40;
+    const effectiveHasCompleted = hasCompletedAttempt || hasPassingCoverage;
     const flawless = Boolean(totalQuestions > 0 && passedCount >= totalQuestions && failedIds.length === 0);
-    if (!bestGrade && hasFullCoverage) {
-      const derivedPct = Math.round((passedCount / totalQuestions) * 100);
-      const derivedG = window.StudyApp?.gradeFromPct?.(derivedPct) || fallbackGradeFromPct(derivedPct);
-      bestGrade = derivedG ? { letter: derivedG.letter, pct: derivedPct, cls: derivedG.cls } : null;
+    if (!bestGrade && hasPassingCoverage) {
+      const derivedG = window.StudyApp?.gradeFromPct?.(derivedCoveragePct) || fallbackGradeFromPct(derivedCoveragePct);
+      bestGrade = derivedG?.letter || null;
     }
 
     return {
@@ -3281,7 +3282,7 @@ window.StudyRunner = (() => {
       totalQuestions,
       passedCount,
       attemptedCount,
-      completedAttempts: Math.max(compCount, hasFullCoverage ? 1 : 0),
+      completedAttempts: Math.max(compCount, hasPassingCoverage ? 1 : 0),
       flawless,
       hasCompletedAttempt: effectiveHasCompleted,
       bestGrade,
