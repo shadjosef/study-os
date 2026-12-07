@@ -261,6 +261,7 @@ function cleanMetricsSnapshot(raw) {
     last7Accuracy: clampInt(raw.last7Accuracy, 100),
     beatAiRate: clampInt(raw.beatAiRate, 100),
     todayMinutes: clampInt(raw.todayMinutes, 1440),
+    ...(Number.isFinite(Number(raw.deepPct)) ? { deepPct: clampInt(raw.deepPct, 100) } : {}),
     dailyHours,
     courses,
   };

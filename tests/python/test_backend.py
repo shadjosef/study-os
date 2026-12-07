@@ -1297,6 +1297,82 @@ class TestLocalHttpServer(unittest.TestCase):
         self.assertEqual(d_solo["record"]["status"], "done")
         self.assertTrue(d_solo["attempt"]["beatAi"])
 
+    def test_progress_audit_adjusts_completed_accuracy_and_fsrs(self) -> None:
+        origin_hdr = {"Origin": f"http://127.0.0.1:{self.port}", "Content-Type": "application/json"}
+        # 1. Log self-scored 100% written attempt (marks done, beatAi=True, course done=1)
+        st_a, _, raw_a = self._request(
+            "POST", "/api/attempt",
+            body=json.dumps({
+                "courseId": "econ-2522",
+                "questionId": "econ-2522:q2",
+                "topicId": "3",
+                "kind": "written",
+                "activeSec": 75,
+                "aiParSec": 120,
+                "qualityAccuracy": 1.0,
+                "checkedRubricIndices": [0, 1, 2],
+            }).encode(),
+            headers=origin_hdr,
+        )
+        self.assertEqual(st_a, 200)
+        d_a = json.loads(raw_a)
+        att_ts = d_a["attempt"]["timestamp"]
+        self.assertEqual(d_a["record"]["status"], "done")
+        self.assertEqual(d_a["analytics"]["courseProgress"]["econ-2522"]["done"], 1)
+        self.assertAlmostEqual(d_a["analytics"]["overall"]["avgAccuracy"], 1.0, places=3)
+
+        # 2. Adamlite audit demotes over-scored answer (1/3 = 0.333): done -> revisit, completed 1 -> 0, accuracy drops, FSRS grade 1
+        st_d, _, raw_d = self._request(
+            "POST", "/api/progress/audit",
+            body=json.dumps({
+                "questionId": "econ-2522:q2",
+                "auditedAccuracy": 0.333,
+                "checkedRubricIndices": [0],
+                "missedIndices": [1, 2],
+                "newStatus": "revisit",
+                "verdict": "demoted",
+                "modelLabel": "Gemini 4 Hydrogen",
+                "summary": "Missed crowding out and interest rate rise.",
+                "attemptAt": att_ts,
+            }).encode(),
+            headers=origin_hdr,
+        )
+        self.assertEqual(st_d, 200)
+        d_d = json.loads(raw_d)
+        self.assertEqual(d_d["record"]["status"], "revisit")
+        self.assertEqual(d_d["record"]["checkedRubricIndices"], [0])
+        self.assertEqual(d_d["record"]["fsrs"]["lastGrade"], 1)
+        self.assertEqual(d_d["attempt"]["verificationTier"], "ai_audited")
+        self.assertAlmostEqual(d_d["attempt"]["selfAccuracyBeforeAudit"], 1.0, places=3)
+        self.assertAlmostEqual(d_d["attempt"]["qualityAccuracy"], 0.333, places=3)
+        self.assertFalse(d_d["attempt"]["beatAi"])
+        self.assertEqual(d_d["analytics"]["courseProgress"]["econ-2522"]["done"], 0)
+        self.assertAlmostEqual(d_d["analytics"]["overall"]["avgAccuracy"], 0.333, places=3)
+
+        # 3. Adamlite audit upgrades under-scored answer back to 1.0: revisit -> done, completed 0 -> 1, accuracy restored
+        st_u, _, raw_u = self._request(
+            "POST", "/api/progress/audit",
+            body=json.dumps({
+                "questionId": "econ-2522:q2",
+                "auditedAccuracy": 1.0,
+                "checkedRubricIndices": [0, 1, 2],
+                "missedIndices": [],
+                "newStatus": "done",
+                "verdict": "upgraded",
+                "modelLabel": "Gemini 4 Hydrogen",
+                "summary": "All 3 criteria demonstrated.",
+                "attemptAt": att_ts,
+            }).encode(),
+            headers=origin_hdr,
+        )
+        self.assertEqual(st_u, 200)
+        d_u = json.loads(raw_u)
+        self.assertEqual(d_u["record"]["status"], "done")
+        self.assertEqual(d_u["record"]["checkedRubricIndices"], [0, 1, 2])
+        self.assertTrue(d_u["attempt"]["beatAi"])
+        self.assertEqual(d_u["analytics"]["courseProgress"]["econ-2522"]["done"], 1)
+        self.assertAlmostEqual(d_u["analytics"]["overall"]["avgAccuracy"], 1.0, places=3)
+
     def test_live_tutor_trusted_web_cors_and_lease(self) -> None:
         tab_id = "11111111-2222-4333-8444-555555555555"
         payload = json.dumps({

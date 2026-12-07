@@ -3881,7 +3881,6 @@ window.StudyCommunity = (() => {
   ];
 
   let activeBoardTab = 'overall';
-  let activeOnlyFilter = false;
 
   function studyTitleMeta(row) {
     const comp = Number(row.completed) || 0;
@@ -3944,8 +3943,24 @@ window.StudyCommunity = (() => {
     return '<span class="lb-status lb-status-idle" data-presence-mode="idle"><i aria-hidden="true"></i>Offline</span>';
   }
 
-  function isRowActiveOnline(row) {
-    return Boolean(row && (row.mode === 'working' || row.mode === 'break' || row.mode === 'paused'));
+  function statusSortRank(row) {
+    if (!row) return 0;
+    if (row.mode === 'working') return 3;
+    if (row.mode === 'break') return 2;
+    if (row.mode === 'paused') return 1;
+    return 0;
+  }
+
+  function lastActivityTs(row) {
+    if (!row) return 0;
+    const raw = [row.last_active_at, row.last_break_at, row.updated_at];
+    let best = 0;
+    for (const v of raw) {
+      if (v == null || v === '') continue;
+      const num = typeof v === 'number' ? v : (Number.isFinite(Number(v)) ? Number(v) : Date.parse(String(v)));
+      if (Number.isFinite(num) && num > best) best = num;
+    }
+    return best;
   }
 
   function sortBoardRows(rows, tab) {
@@ -3967,6 +3982,18 @@ window.StudyCommunity = (() => {
       });
     } else if (tab === 'breaks') {
       copy.sort((a, b) => (Number(b.break_minutes) || 0) - (Number(a.break_minutes) || 0) || (Number(b.break_count) || 0) - (Number(a.break_count) || 0) || (Number(b.study_minutes) || 0) - (Number(a.study_minutes) || 0));
+    } else if (tab === 'status') {
+      copy.sort((a, b) => {
+        const ra = statusSortRank(a);
+        const rb = statusSortRank(b);
+        if (rb !== ra) return rb - ra;
+        if (ra > 0) {
+          return (Number(b.elapsed_seconds) || 0) - (Number(a.elapsed_seconds) || 0)
+            || (Number(b.break_ends_at) || 0) - (Number(a.break_ends_at) || 0)
+            || (Number(b.completed) || 0) - (Number(a.completed) || 0);
+        }
+        return lastActivityTs(b) - lastActivityTs(a) || (Number(b.completed) || 0) - (Number(a.completed) || 0);
+      });
     } else {
       copy.sort((a, b) => (Number(b.completed) || 0) - (Number(a.completed) || 0) || (Number(b.study_minutes) || 0) - (Number(a.study_minutes) || 0));
     }
@@ -3998,9 +4025,8 @@ window.StudyCommunity = (() => {
     return { rows: out, added };
   }
 
-  function chessLeaderboardHtml({ rows, meId = '', offset = 0, now = Date.now(), isDemo = false, isPublicGuest = false, tab = 'overall', activeOnly = false, hasMoreRanks = false, totalMembers = 0 }) {
+  function chessLeaderboardHtml({ rows, meId = '', offset = 0, now = Date.now(), isDemo = false, isPublicGuest = false, tab = 'overall', hasMoreRanks = false, totalMembers = 0 }) {
     const sorted = sortBoardRows(rows, tab);
-    const visibleRows = activeOnly ? sorted.filter(isRowActiveOnline) : sorted;
     const crownSvg = '<svg class="lb-crown" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 18h18v2H3v-2zm0-2L1 7l5.5 3.5L12 4l5.5 6.5L23 7l-2 9H3z"/></svg>';
 
     const podiumHtml = offset === 0 && sorted.length
@@ -4090,11 +4116,15 @@ window.StudyCommunity = (() => {
         </div>`
       : '';
 
-    const rowsHtml = visibleRows.map((row, index) => {
+    const rowsHtml = sorted.map((row, index) => {
       const rank = offset + index + 1;
       const t = studyTitleMeta(row);
       const elo = duelEloMeta(row);
-      const hrs = ((Number(row.study_minutes) || 0) / 60).toFixed(1);
+      const studyMin = Number(row.study_minutes) || 0;
+      const compCount = Number(row.completed) || 0;
+      const hrs = (studyMin / 60).toFixed(1);
+      const minPerQ = compCount >= 5 && studyMin > 0 ? (studyMin / compCount) : null;
+      const depthSub = minPerQ != null ? `${minPerQ >= 10 ? Math.round(minPerQ) : minPerQ.toFixed(1)}m/Q` : '';
       const hasAcc = Number(row.attempts) > 0;
       const accNum = hasAcc ? Math.max(0, Math.min(100, Number(row.accuracy) || 0)) : 0;
       const isOnline = row.mode === 'working' || row.mode === 'break';
@@ -4133,7 +4163,7 @@ window.StudyCommunity = (() => {
           </span>
         </td>
         <td class="lb-col-num"><strong>${Number(row.completed) || 0}</strong>${!isDemo ? `<small class="muted lb-sub-num">${Number(row.attempts) || 0} att</small>` : ''}</td>
-        <td class="lb-col-num"><strong>${hrs}h</strong></td>
+        <td class="lb-col-num"><strong>${hrs}h</strong>${depthSub ? `<small class="muted lb-sub-num" title="Average study depth: ${minPerQ.toFixed(1)} min per completed question (higher = deeper multi-step / written problems vs quick MCQs)">${depthSub}</small>` : ''}</td>
         <td class="lb-col-acc">
           ${hasAcc ? `<div class="lb-acc-wrap">
             <strong>${accNum}%</strong>
@@ -4173,7 +4203,7 @@ window.StudyCommunity = (() => {
         ${podiumHtml}
         ${myStandingHtml}
         ${eloBannerHtml}
-        ${(rowsHtml || activeOnly) ? `<div class="community-table lb-table-wrap"><table class="lb-table">
+        ${rowsHtml ? `<div class="community-table lb-table-wrap"><table class="lb-table">
           <thead><tr>
             <th>#</th>
             <th>Player</th>
@@ -4182,9 +4212,9 @@ window.StudyCommunity = (() => {
             <th aria-sort="${tab === 'hours' ? 'descending' : 'none'}"><button type="button" class="lb-col-btn${tab === 'hours' ? ' is-sorted' : ''}" data-lb-col-sort="hours" aria-pressed="${tab === 'hours'}" title="${tab === 'hours' ? 'Sorted by most study hours — click to reset to default' : 'Sort by most study hours'}">Hours</button></th>
             <th aria-sort="${tab === 'accuracy' ? 'descending' : 'none'}"><button type="button" class="lb-col-btn${tab === 'accuracy' ? ' is-sorted' : ''}" data-lb-col-sort="accuracy" aria-pressed="${tab === 'accuracy'}" title="${tab === 'accuracy' ? 'Sorted by highest accuracy — click to reset to default' : 'Sort by highest accuracy'}">Accuracy</button></th>
             ${!isDemo ? `<th aria-sort="${tab === 'breaks' ? 'descending' : 'none'}"><button type="button" class="lb-col-btn${tab === 'breaks' ? ' is-sorted' : ''}" data-lb-col-sort="breaks" aria-pressed="${tab === 'breaks'}" title="${tab === 'breaks' ? 'Sorted by breaks — click to reset to default' : 'Sort by break time'}">Breaks</button></th>` : ''}
-            <th><button type="button" class="lb-col-btn lb-col-status${activeOnly ? ' is-active-filter' : ''}" data-lb-status-filter="1" aria-pressed="${activeOnly}" title="${activeOnly ? 'Showing active players only — click to show everyone' : 'Click to show only currently active players'}">Status</button></th>
+            <th aria-sort="${tab === 'status' ? 'descending' : 'none'}"><button type="button" class="lb-col-btn${tab === 'status' ? ' is-sorted' : ''}" data-lb-col-sort="status" aria-pressed="${tab === 'status'}" title="${tab === 'status' ? 'Sorted by live active & most recently active — click to reset to default' : 'Sort by live active first, then most recently active'}">Status</button></th>
           </tr></thead>
-          <tbody>${rowsHtml || `<tr><td colspan="${isDemo ? 7 : 8}" class="muted" style="text-align:center;padding:22px 12px">No players currently studying live — click <strong>Status</strong> again to show everyone.</td></tr>`}</tbody></table></div>` : '<p class="muted">No ranked members yet.</p>'}
+          <tbody>${rowsHtml}</tbody></table></div>` : '<p class="muted">No ranked members yet.</p>'}
         ${(() => {
           const shownCount = sorted.length;
           const canExpand = !isDemo && Boolean(hasMoreRanks);
@@ -4193,9 +4223,7 @@ window.StudyCommunity = (() => {
           const totalNum = Number(totalMembers) || 0;
           const remaining = totalNum > shownCount ? totalNum - shownCount : 0;
           const nextBatch = remaining > 0 ? Math.min(LEADERBOARD_PAGE_SIZE, remaining) : LEADERBOARD_PAGE_SIZE;
-          const countLabel = activeOnly
-            ? `${visibleRows.length} active of ${totalNum > shownCount ? totalNum : shownCount}`
-            : totalNum > shownCount
+          const countLabel = totalNum > shownCount
             ? `Showing 1–${shownCount} of ${totalNum}`
             : `Showing 1–${shownCount}`;
           return `<div class="lb-pagination-bar">
@@ -4350,6 +4378,8 @@ window.StudyCommunity = (() => {
                   <span>${uiIco('zap', { size: 13 })} <b>${Number(mt.last7Upi || mt.upi) || 0}</b> UPI</span>
                   <span>${uiIco('clock', { size: 13 })} <b>${Number(mt.last7Hours || 0).toFixed(1)}h</b> / 7d</span>
                   <span>${uiIco('target', { size: 13 })} <b>${Number(mt.beatAiRate) || 0}%</b> Beat AI</span>
+                  ${Number(m.completed) >= 5 && Number(m.study_minutes) > 0 ? `<span title="Average active study minutes per completed question"><b>${((Number(m.study_minutes) || 0) / Math.max(1, Number(m.completed))).toFixed(1)}m/Q</b> depth</span>` : ''}
+                  ${Number(mt.deepPct) > 0 ? `<span title="Share of attempts on Tier 2–3, written, calculation, coding or worksheet tasks"><b>${Number(mt.deepPct)}%</b> deep tasks</span>` : ''}
                 </div>
                 ${sparkHtml}
                 ${coursesHtml}
@@ -4582,7 +4612,7 @@ window.StudyCommunity = (() => {
             </div>
           </div>
         </section>
-        ${chessLeaderboardHtml({ rows: DEMO_LEADERBOARD_ROWS, offset: 0, now: Date.now(), isDemo: true, tab: activeBoardTab, activeOnly: activeOnlyFilter })}
+        ${chessLeaderboardHtml({ rows: DEMO_LEADERBOARD_ROWS, offset: 0, now: Date.now(), isDemo: true, tab: activeBoardTab })}
       </div>`;
   }
 
@@ -4652,7 +4682,6 @@ window.StudyCommunity = (() => {
         isDemo: !isLive,
         isPublicGuest: true,
         tab: activeBoardTab,
-        activeOnly: activeOnlyFilter,
         hasMoreRanks: hasMore,
         totalMembers,
       })}</div>
@@ -4690,7 +4719,6 @@ window.StudyCommunity = (() => {
         isDemo: !isLive,
         isPublicGuest: true,
         tab: activeBoardTab,
-        activeOnly: activeOnlyFilter,
         hasMoreRanks: hasMore,
         totalMembers,
       });
@@ -4710,12 +4738,6 @@ window.StudyCommunity = (() => {
         btn.onclick = () => {
           const col = btn.dataset.lbColSort || 'overall';
           activeBoardTab = col === 'overall' ? 'overall' : (activeBoardTab === col ? 'overall' : col);
-          repaintPublicBoard();
-        };
-      });
-      mount.querySelectorAll('[data-lb-status-filter]').forEach((btn) => {
-        btn.onclick = () => {
-          activeOnlyFilter = !activeOnlyFilter;
           repaintPublicBoard();
         };
       });
@@ -5495,7 +5517,7 @@ window.StudyCommunity = (() => {
       </section>
       ${adminPanelHtml(me)}
       ${window.StudyRooms.lobbyHtml()}
-      <div id="community-leaderboard-mount">${chessLeaderboardHtml({ rows: loadedRows, meId: me.id, offset: 0, now: boardNow, isDemo: false, tab: activeBoardTab, activeOnly: activeOnlyFilter, hasMoreRanks: hasMore })}</div>
+      <div id="community-leaderboard-mount">${chessLeaderboardHtml({ rows: loadedRows, meId: me.id, offset: 0, now: boardNow, isDemo: false, tab: activeBoardTab, hasMoreRanks: hasMore })}</div>
       ${edDiscussionSectionHtml()}
       ${blocked.length ? `<details class="panel">
         <summary>Blocked members (${blocked.length})</summary>
@@ -5520,7 +5542,7 @@ window.StudyCommunity = (() => {
     const repaintDashboardBoard = () => {
       const mount = root.querySelector('#community-leaderboard-mount');
       if (!mount) return;
-      mount.innerHTML = chessLeaderboardHtml({ rows: loadedRows, meId: me.id, offset: 0, now: boardNow, isDemo: false, tab: activeBoardTab, activeOnly: activeOnlyFilter, hasMoreRanks: hasMore });
+      mount.innerHTML = chessLeaderboardHtml({ rows: loadedRows, meId: me.id, offset: 0, now: boardNow, isDemo: false, tab: activeBoardTab, hasMoreRanks: hasMore });
       bindLeaderboardControls();
     };
     const bindLeaderboardControls = () => {
@@ -5536,12 +5558,6 @@ window.StudyCommunity = (() => {
         btn.onclick = () => {
           const col = btn.dataset.lbColSort || 'overall';
           activeBoardTab = col === 'overall' ? 'overall' : (activeBoardTab === col ? 'overall' : col);
-          repaintDashboardBoard();
-        };
-      });
-      mount.querySelectorAll('[data-lb-status-filter]').forEach((btn) => {
-        btn.onclick = () => {
-          activeOnlyFilter = !activeOnlyFilter;
           repaintDashboardBoard();
         };
       });

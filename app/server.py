@@ -286,6 +286,56 @@ def append_jsonl(path: Path, row: dict[str, Any]) -> None:
         fh.write(line)
 
 
+def update_latest_attempt_jsonl(
+    path: Path,
+    question_id: str,
+    attempt_at: str,
+    updater: Any,
+) -> dict[str, Any] | None:
+    """Atomically patch the latest matching attempt row for question_id in attempts.jsonl."""
+    if not path.is_file() or not question_id:
+        return None
+    raw_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    target_idx = -1
+    target_obj: dict[str, Any] | None = None
+    fallback_idx = -1
+    fallback_obj: dict[str, Any] | None = None
+    for idx in range(len(raw_lines) - 1, -1, -1):
+        line = raw_lines[idx].strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(obj, dict) or obj.get("questionId") != question_id:
+            continue
+        if fallback_idx < 0:
+            fallback_idx = idx
+            fallback_obj = obj
+        if attempt_at and str(obj.get("timestamp") or "") == attempt_at:
+            target_idx = idx
+            target_obj = obj
+            break
+    if target_idx < 0:
+        target_idx = fallback_idx
+        target_obj = fallback_obj
+    if target_idx < 0 or target_obj is None:
+        return None
+    updated = updater(dict(target_obj))
+    if not isinstance(updated, dict):
+        return None
+    raw_lines[target_idx] = json.dumps(updated, ensure_ascii=False)
+    tmp = path.parent / f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp"
+    try:
+        tmp.write_text("\n".join(raw_lines) + "\n", encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
+    return updated
+
+
 def merge_course_practice(bank: dict[str, Any], supplement: dict[str, Any]) -> dict[str, Any]:
     """Append bundled practice without replacing any matching items in the main bank."""
     if not bank.get("courseId") or bank.get("courseId") != supplement.get("courseId"):
@@ -2171,7 +2221,9 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
                                 rec.pop(k, None)
                             rec["draftResetAt"] = now_iso
                 store.save_progress(prog)
-            self.send_json({"ok": True, "updated": len(qids), "status": new_status})
+                _, courses_by_id = store.discover_courses()
+                analytics = build_full_analytics(store.root, courses_by_id, prog, data_dir=store.data_dir)
+            self.send_json({"ok": True, "updated": len(qids), "status": new_status, "analytics": analytics})
             return
 
         if route == "/api/progress/draft":
@@ -2425,6 +2477,123 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
                 _, courses_by_id = store.discover_courses()
                 analytics = build_full_analytics(store.root, courses_by_id, prog, data_dir=store.data_dir)
             self.send_json({"ok": True, "record": rec, "analytics": analytics})
+            return
+
+        if route == "/api/progress/audit":
+            qid = str(body.get("questionId") or "").strip()
+            if not qid:
+                self.send_json({"error": "Missing questionId"}, status=400)
+                return
+            audited_acc = max(0.0, min(1.0, round(_parse_finite_float(body.get("auditedAccuracy"), 0.0, "auditedAccuracy"), 3)))
+            raw_checked = body.get("checkedRubricIndices")
+            clean_checked: list[int] | None = None
+            if isinstance(raw_checked, list):
+                seen_idx: set[int] = set()
+                clean_checked = []
+                for x in raw_checked:
+                    if isinstance(x, bool):
+                        continue
+                    try:
+                        iv = int(x)
+                    except (TypeError, ValueError):
+                        continue
+                    if 0 <= iv < 32 and iv not in seen_idx:
+                        seen_idx.add(iv)
+                        clean_checked.append(iv)
+                clean_checked.sort()
+            raw_missed = body.get("missedIndices")
+            clean_missed = [int(x) for x in raw_missed if not isinstance(x, bool) and isinstance(x, (int, float)) and 0 <= int(x) < 32] if isinstance(raw_missed, list) else []
+            verdict = str(body.get("verdict") or "adjusted")[:32]
+            req_status = str(body.get("newStatus") or "")
+            model_label = str(body.get("modelLabel") or "Adamlite")[:80]
+            summary_txt = str(body.get("summary") or "")[:400]
+            attempt_at = str(body.get("attemptAt") or "").strip()
+            now = datetime.now(OSLO_TZ)
+            audited_at = str(body.get("auditedAt") or now.isoformat())
+            audit_id = str(body.get("auditId") or f"aud_{int(now.timestamp())}")[:64]
+
+            with STATE_LOCK:
+                prog = store.load_progress()
+                rec = prog.setdefault("records", {}).setdefault(qid, {})
+                if clean_checked is not None:
+                    rec["checkedRubricIndices"] = clean_checked
+                is_ai_assisted = bool(rec.get("aiAssisted"))
+                if is_ai_assisted:
+                    target_status = "revisit"
+                elif req_status in ("done", "revisit"):
+                    target_status = req_status
+                else:
+                    target_status = "done" if audited_acc >= 0.75 else "revisit"
+                rec["status"] = target_status
+                if target_status == "done" and not is_ai_assisted:
+                    rec["clearCount"] = max(1, int(rec.get("clearCount") or 0))
+
+                rec["lastAudit"] = {
+                    "id": audit_id,
+                    "auditedAt": audited_at,
+                    "modelLabel": model_label,
+                    "auditedAccuracy": audited_acc,
+                    "verdict": verdict,
+                    "summary": summary_txt,
+                    "missedIndices": clean_missed,
+                }
+
+                beat_ai_delta = 0
+
+                def _patch_attempt(att: dict[str, Any]) -> dict[str, Any]:
+                    nonlocal beat_ai_delta
+                    prev_acc = att.get("qualityAccuracy")
+                    if "selfAccuracyBeforeAudit" not in att and isinstance(prev_acc, (int, float)):
+                        att["selfAccuracyBeforeAudit"] = round(float(prev_acc), 3)
+                    prev_beat = bool(att.get("beatAi"))
+                    att_active = max(1.0, float(att.get("activeSec") or 1.0))
+                    att_par = max(1.0, float(att.get("aiParSec") or 120.0))
+                    att_hints = max(0, int(att.get("hintsUsed") or 0))
+                    att_handicap = max(0.0, float(att.get("hintHandicapSec") or 30.0))
+                    att_assisted = bool(att.get("assisted") or att.get("aiAssisted") or is_ai_assisted)
+                    recalc = compute_attempt_metrics(
+                        active_sec=att_active,
+                        ai_par_sec=att_par,
+                        hints_used=att_hints,
+                        hint_handicap_sec=att_handicap,
+                        quality_accuracy=audited_acc,
+                        assisted=att_assisted,
+                    )
+                    new_beat = bool(recalc["beatAi"])
+                    if bool(att.get("profile") == "exam" and att.get("refUsed") and not att.get("openBookExam")):
+                        new_beat = False
+                    if prev_beat != new_beat:
+                        beat_ai_delta = 1 if new_beat else -1
+                    att["qualityAccuracy"] = audited_acc
+                    att["beatAi"] = new_beat
+                    att["paceRatio"] = min(1.0, float(recalc["paceRatio"]))
+                    att["verificationTier"] = "ai_audited"
+                    if clean_checked is not None:
+                        att["checkedRubricIndices"] = clean_checked
+                    att["auditedBy"] = model_label
+                    att["auditedAt"] = audited_at
+                    att["auditSummary"] = summary_txt
+                    return att
+
+                updated_attempt = update_latest_attempt_jsonl(store.attempts_path, qid, attempt_at, _patch_attempt)
+                if isinstance(rec.get("lastAttempt"), dict):
+                    rec["lastAttempt"]["qualityAccuracy"] = audited_acc
+                    rec["lastAttempt"]["verificationTier"] = "ai_audited"
+                    if updated_attempt is not None:
+                        rec["lastAttempt"]["beatAi"] = updated_attempt["beatAi"]
+                        rec["lastAttempt"]["paceRatio"] = updated_attempt["paceRatio"]
+                if beat_ai_delta != 0:
+                    rec["beatAiCount"] = max(0, int(rec.get("beatAiCount") or 0) + beat_ai_delta)
+
+                base_fsrs = rec.get("prevFsrsSnapshot") if "prevFsrsSnapshot" in rec else rec.get("fsrs")
+                fsrs_grade = 1 if (target_status == "revisit" or verdict == "demoted") else (3 if audited_acc >= 0.9 else 2)
+                rec["fsrs"] = update_fsrs_card(base_fsrs, fsrs_grade, now)
+                rec["personalDifficulty"] = 3 if fsrs_grade == 1 else 2
+                rec["updatedAt"] = now.isoformat()
+                store.save_progress(prog)
+                _, courses_by_id = store.discover_courses()
+                analytics = build_full_analytics(store.root, courses_by_id, prog, data_dir=store.data_dir)
+            self.send_json({"ok": True, "record": rec, "attempt": updated_attempt, "analytics": analytics})
             return
 
         if route == "/api/session":

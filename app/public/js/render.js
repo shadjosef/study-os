@@ -3343,6 +3343,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
             `75m arbeidsøkt (15m pause ved 75:00) · Skjermtid i dag: ${scr.screenLabel} · Av skjerm: ${scr.offScreenLabel}`
           );
       if (gPill) {
+        gPill.hidden = false;
         gPill.className = cls;
         gPill.textContent = txt;
         gPill.title = tip;
@@ -3353,6 +3354,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         rPill.title = tip;
       }
       if (gBtn) {
+        gBtn.classList.remove('flow-pill-warn');
         gBtn.textContent = tr(`Break (${bMin}m)`, `Pause (${bMin}m)`);
         gBtn.title = tr(`Take scaled 1:5 off-screen break (${bMin}m)`, `Ta skalert 1:5-pause borte fra skjermen (${bMin}m)`);
       }
@@ -3371,16 +3373,21 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         gPill.className = 'live-clock-pill non-interactive flow-pill-warn';
         gPill.textContent = txt;
         gPill.title = tip;
+        gPill.hidden = true; // Avoid duplicate [Break 4:23] + [In Break] pills in global topbar
       }
       if (rPill) {
         rPill.className = 'live-clock-pill non-interactive flow-pill-warn';
         rPill.textContent = txt;
         rPill.title = tip;
       }
-      for (const button of [gBtn, rBtn]) {
-        if (!button) continue;
-        button.textContent = remSec > 0 ? tr('In Break', 'I pause') : tr('Break ended', 'Pause ferdig');
-        button.title = tr('Open break controls', 'Åpne pausekontroller');
+      if (gBtn) {
+        gBtn.textContent = txt;
+        gBtn.classList.add('flow-pill-warn');
+        gBtn.title = `${tip} · ${tr('Click for break controls', 'Klikk for pausekontroller')}`;
+      }
+      if (rBtn) {
+        rBtn.textContent = remSec > 0 ? tr('In Break', 'I pause') : tr('Break ended', 'Pause ferdig');
+        rBtn.title = tr('Open break controls', 'Åpne pausekontroller');
       }
       if (cdEl) cdEl.textContent = remSec ? clockSec(remSec) : '00:00';
     } else {
@@ -3391,6 +3398,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         `Skjermtid i dag: ${scr.screenLabel} · Av skjerm (pauser/borte): ${scr.offScreenLabel}. Starter 75m-økt automatisk når du begynner å øve.`
       );
       if (gPill) {
+        gPill.hidden = false;
         gPill.className = cls;
         gPill.textContent = txt;
         gPill.title = tip;
@@ -3401,6 +3409,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         rPill.title = tip;
       }
       if (gBtn) {
+        gBtn.classList.remove('flow-pill-warn');
         gBtn.textContent = tr('Start 75m', 'Start 75m');
         gBtn.title = tip;
       }

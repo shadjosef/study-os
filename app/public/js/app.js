@@ -2161,7 +2161,7 @@ window.StudyApp = (() => {
         : 0;
       if (deskAttempts >= webAttempts.length || deskTotalMin > webTotalMin) {
         minutes = Math.max(deskTotalMin, webTotalMin);
-        completed = Math.max(deskCompleted, webCompleted);
+        completed = deskAttempts >= webAttempts.length ? deskCompleted : Math.max(deskCompleted, webCompleted);
         attempts = Math.max(deskAttempts, webAttempts.length);
         accuracy = deskAttempts >= webAttempts.length ? deskAcc : webAcc;
       }
@@ -2188,6 +2188,16 @@ window.StudyApp = (() => {
       .filter((c) => c.done > 0 || c.min > 0)
       .sort((a, b) => (b.min - a.min) || (b.done - a.done))
       .slice(0, 6);
+    const byKindMap = an.subgroups?.byKind || {};
+    const byTierMap = an.subgroups?.byDlpfcTier || {};
+    const kindEntries = Object.entries(byKindMap);
+    const kindTotal = kindEntries.reduce((s, [, b]) => s + Math.max(0, Number(b?.count || 0)), 0);
+    const nonMcqCount = kindEntries.reduce((s, [k, b]) => s + (String(k).toLowerCase() === 'mcq' ? 0 : Math.max(0, Number(b?.count || 0))), 0);
+    const tierTotal = ['low_1', 'med_2', 'high_3'].reduce((s, k) => s + Math.max(0, Number(byTierMap[k]?.count || 0)), 0);
+    const deepTierCount = Math.max(0, Number(byTierMap.med_2?.count || 0)) + Math.max(0, Number(byTierMap.high_3?.count || 0));
+    const deepPct = kindTotal > 0
+      ? Math.round((nonMcqCount / kindTotal) * 100)
+      : (tierTotal > 0 ? Math.round((deepTierCount / tierTotal) * 100) : null);
     const metrics = {
       streakDays: Math.max(0, Number(an.streakDays || 0)),
       upi: Math.max(0, Math.round(Number(an.overall?.upi || 0))),
@@ -2197,6 +2207,7 @@ window.StudyApp = (() => {
       last7Accuracy: Math.round(Math.max(0, Math.min(1, Number(an.last7Days?.avgAccuracy || 0))) * 100),
       beatAiRate: Math.round(Math.max(0, Math.min(1, Number(an.overall?.beatAiRate || 0))) * 100),
       todayMinutes: Math.max(0, Math.round(Number(an.today?.totalActiveMinutes || 0))),
+      ...(deepPct != null ? { deepPct } : {}),
       dailyHours,
       courses,
     };
@@ -16631,7 +16642,13 @@ window.StudyApp = (() => {
       updateHeaderStats();
       return;
     }
-    await apiPost('/api/progress/status', { questionIds, status, resetWork });
+    const res = await apiPost('/api/progress/status', { questionIds, status, resetWork });
+    if (res?.analytics) {
+      boot.analytics = res.analytics;
+      updateHeaderStats();
+    }
+    window.StudyCommunity?.queueStatsSync?.();
+    queueCloudSync();
   }
 
   async function saveDraft(questionId, fields) {
@@ -16909,6 +16926,149 @@ window.StudyApp = (() => {
     }
     window.StudyCommunity?.queueStatsSync?.();
     queueCloudSync();
+    return res;
+  }
+
+  function refreshVisibleViewsAfterProgressMutation() {
+    const runnerEl = document.getElementById('view-runner');
+    if (runnerEl && !runnerEl.hidden) return;
+    try {
+      if (currentView === 'home') renderHome();
+      else if (currentView === 'exams') renderExamsHub();
+      else if (currentView === 'analytics') renderAnalytics();
+      else if (currentView === 'course' && selectedCourseId) {
+        renderCourseExplorer(selectedCourseId, '', readCourseFiltersFromSearch());
+      }
+    } catch {}
+  }
+
+  async function applyWrittenAuditResult(questionId, audit = {}) {
+    if (!questionId) return { ok: false, error: 'Missing questionId' };
+    if (isDevSandbox()) {
+      return { ok: true, devMode: true, analytics: boot.analytics };
+    }
+    const rawAcc = Number(audit.auditedAccuracy);
+    const auditedAcc = Number.isFinite(rawAcc) ? Math.max(0, Math.min(1, Math.round(rawAcc * 1000) / 1000)) : 0;
+    const checkedRubricIndices = Array.isArray(audit.auditedCheckedIndices)
+      ? audit.auditedCheckedIndices.map((x) => Number(x)).filter((x) => Number.isInteger(x) && x >= 0)
+      : (Array.isArray(audit.checkedRubricIndices)
+        ? audit.checkedRubricIndices.map((x) => Number(x)).filter((x) => Number.isInteger(x) && x >= 0)
+        : null);
+    const missedIndices = Array.isArray(audit.missedChecks)
+      ? audit.missedChecks.map((m) => Number(m?.index)).filter((x) => Number.isInteger(x) && x >= 0)
+      : (Array.isArray(audit.missedIndices)
+        ? audit.missedIndices.map((x) => Number(x)).filter((x) => Number.isInteger(x) && x >= 0)
+        : []);
+    const verdict = String(audit.verdict || 'adjusted');
+    const modelLabel = String(audit.modelLabel || 'Adamlite');
+    const summary = String(audit.summary || '').slice(0, 400);
+    const attemptAt = String(audit.attemptAt || '').trim();
+    const nowIso = new Date().toISOString();
+    const auditedAt = String(audit.auditedAt || nowIso);
+    const auditId = String(audit.id || `aud_${Date.now().toString(36)}`);
+
+    if (isStaticWeb) {
+      const ws = loadWebState();
+      const rec = (ws.records[questionId] = ws.records[questionId] || {});
+      if (checkedRubricIndices !== null) {
+        rec.checkedRubricIndices = [...checkedRubricIndices];
+      }
+      const isAiAssisted = Boolean(rec.aiAssisted);
+      const targetStatus = isAiAssisted
+        ? 'revisit'
+        : (audit.newStatus === 'done' || audit.newStatus === 'revisit'
+          ? audit.newStatus
+          : (auditedAcc >= 0.75 ? 'done' : 'revisit'));
+      rec.status = targetStatus;
+      if (targetStatus === 'done' && !isAiAssisted) {
+        rec.clearCount = Math.max(1, Number(rec.clearCount || 0));
+      }
+      rec.lastAudit = {
+        id: auditId,
+        auditedAt,
+        modelLabel,
+        auditedAccuracy: auditedAcc,
+        verdict,
+        summary,
+        missedIndices,
+      };
+
+      // Find the latest matching attempt for this question and update its scored accuracy, beatAi, paceRatio & verificationTier
+      let att = null;
+      let fallbackAtt = null;
+      for (let i = ws.attempts.length - 1; i >= 0; i--) {
+        const a = ws.attempts[i];
+        if (!a || a.questionId !== questionId) continue;
+        if (!fallbackAtt) fallbackAtt = a;
+        if (attemptAt && a.timestamp === attemptAt) {
+          att = a;
+          break;
+        }
+      }
+      att = att || fallbackAtt;
+      if (att) {
+        const prevBeat = Boolean(att.beatAi);
+        if (att.selfAccuracyBeforeAudit === undefined && Number.isFinite(Number(att.qualityAccuracy))) {
+          att.selfAccuracyBeforeAudit = Math.round(Number(att.qualityAccuracy) * 1000) / 1000;
+        }
+        const effSec = Math.max(1, Number(att.effectiveSec || (Number(att.activeSec || 1) + Number(att.hintsUsed || 0) * Number(att.hintHandicapSec || 30))));
+        const aiSec = Math.max(1, Number(att.aiParSec || 120));
+        const attAssisted = Boolean(att.assisted || att.aiAssisted || isAiAssisted);
+        const closedBookRef = att.profile === 'exam' && Boolean(att.refUsed) && !att.openBookExam;
+        const newBeat = auditedAcc >= 0.85 && Number(att.hintsUsed || 0) === 0 && !closedBookRef && !attAssisted && effSec <= aiSec;
+        const paceRatio = auditedAcc < 0.6 ? 0.35 : Math.min(1.0, aiSec / effSec);
+        att.qualityAccuracy = auditedAcc;
+        att.beatAi = newBeat;
+        att.paceRatio = Math.round(paceRatio * 1000) / 1000;
+        att.verificationTier = 'ai_audited';
+        if (checkedRubricIndices !== null) att.checkedRubricIndices = [...checkedRubricIndices];
+        att.auditedBy = modelLabel;
+        att.auditedAt = auditedAt;
+        att.auditSummary = summary;
+        if (prevBeat !== newBeat) {
+          rec.beatAiCount = Math.max(0, Number(rec.beatAiCount || 0) + (newBeat ? 1 : -1));
+        }
+      }
+
+      // Sync FSRS spacing to the calibrated audit verdict (demoted/revisit -> grade 1 retry; done -> grade 3/2)
+      const fsrsGrade = (targetStatus === 'revisit' || verdict === 'demoted') ? 1 : (auditedAcc >= 0.9 ? 3 : 2);
+      const override = applyDifficultyOverrideFsrs(rec.fsrs, fsrsGrade, targetStatus, Date.now());
+      rec.fsrs = override.fsrs;
+      rec.personalDifficulty = fsrsGrade === 1 ? 3 : 2;
+      rec.updatedAt = nowIso;
+
+      if (saveWebState(ws)) {
+        boot.progress.records = ws.records;
+      }
+      recomputeWebAnalytics();
+      updateHeaderStats();
+      window.StudyCommunity?.queueStatsSync?.();
+      queueCloudSync();
+      refreshVisibleViewsAfterProgressMutation();
+      return { ok: true, record: rec, attempt: att, analytics: boot.analytics };
+    }
+
+    const res = await apiPost('/api/progress/audit', {
+      questionId,
+      auditedAccuracy: auditedAcc,
+      checkedRubricIndices,
+      missedIndices,
+      newStatus: audit.newStatus || (auditedAcc >= 0.75 ? 'done' : 'revisit'),
+      verdict,
+      modelLabel,
+      summary,
+      attemptAt,
+      auditedAt,
+      auditId,
+    });
+    if (res?.record) boot.progress.records[questionId] = res.record;
+    if (res?.analytics) {
+      boot.analytics = res.analytics;
+      updateHeaderStats();
+    }
+    window.StudyCommunity?.queueStatsSync?.();
+    queueCloudSync();
+    refreshVisibleViewsAfterProgressMutation();
     return res;
   }
 
@@ -20195,6 +20355,7 @@ window.StudyApp = (() => {
     setQuestionStatus,
     setQuestionDifficulty,
     setQuestionAiAssisted,
+    applyWrittenAuditResult,
     saveDraft,
     debouncedSaveDraft,
     flushPendingDrafts,

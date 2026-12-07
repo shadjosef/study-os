@@ -2413,10 +2413,9 @@ window.StudyRunner = (() => {
     const remSec = getRemainingExamSec();
     const title = activeRun.examTitle || activeRun.courseMeta?.shortTitle || activeRun.courseMeta?.title || 'Run';
     hdrBtn.hidden = false;
-    hdrBtn.textContent = isExam
-      ? (remSec != null ? `Resume Exam (${clockSec(remSec)}) →` : 'Resume Exam →')
-      : `Resume Q${(activeRun.index || 0) + 1}/${activeRun.questionIds.length} →`;
-    hdrBtn.title = `Resume ${title} (Question ${(activeRun.index || 0) + 1} of ${activeRun.questionIds.length})`;
+    hdrBtn.textContent = 'Resume';
+    const timePart = isExam && remSec != null ? ` · ${clockSec(remSec)} left` : '';
+    hdrBtn.title = `Resume ${title} (Question ${(activeRun.index || 0) + 1} of ${activeRun.questionIds.length}${timePart})`;
   }
 
   function discardPausedRun() {
@@ -5306,7 +5305,7 @@ window.StudyRunner = (() => {
   }
 
   function isWrittenExamQuestion(q) {
-    return q?.kind === 'written' && !q.numericCheck && !q.wiseflowFields?.length;
+    return Boolean(q && q.kind !== 'mcq' && !q.numericCheck && !q.wiseflowFields?.length);
   }
 
   function snapshotExamWriting(q, st) {
@@ -6540,7 +6539,7 @@ window.StudyRunner = (() => {
       const canOutsourceAiAudit = Boolean(
         isSelfVerified &&
         q.solutionMarkdown &&
-        String(st.examSubmittedDraft ?? st.draft ?? '').trim().length >= 8 &&
+        String(st.examSubmittedDraft ?? st.draft ?? '').trim().length >= 2 &&
         window.StudyWrittenAudit
       );
       const topQuickActionsHtml = isSelfVerified
@@ -9645,14 +9644,16 @@ window.StudyRunner = (() => {
       st.loggedAttempt = res.attempt;
       run.completedAttempts[q.id] = res.attempt;
     }
-    // Queue written self-verified submissions for Adamlite deferred rubric auto-audit (Hydrogen 4 / Own LLM)
+    // Queue ALL written & subjective self-verified submissions (written, calculation, coding, case) for Adamlite deferred rubric audit
     const hasWfSubmit = Array.isArray(q.wiseflowFields) && q.wiseflowFields.length > 0;
     const submittedDraft = String(st.examSubmittedDraft ?? st.draft ?? '').trim();
-    if (q.kind !== 'mcq' && !hasWfSubmit && submittedDraft.length >= 8 && q.solutionMarkdown) {
+    const minQueueChars = (st._outsourcedAudit || q.kind === 'calculation' || q.kind === 'coding') ? 2 : 8;
+    if (q.kind !== 'mcq' && !hasWfSubmit && submittedDraft.length >= minQueueChars && q.solutionMarkdown) {
       const rChecks = rubricChecksForQuestion(run.courseMeta, q);
       if (rChecks.length > 0) {
         window.StudyWrittenAudit?.enqueueAttempt?.({
           questionId: q.id,
+          kind: q.kind || 'written',
           courseId: q.courseId || run.courseMeta?.courseId || '',
           courseCode: run.courseMeta?.code || run.courseMeta?.shortTitle || '',
           questionTitle: q.title || q.id,
@@ -11509,5 +11510,37 @@ window.StudyRunner = (() => {
     closeDockedReference,
     toggleFullscreen,
     refreshCurrent: () => { if (activeRun) renderRunner(); },
+    refreshAfterAudit: (entries = []) => {
+      if (!activeRun || !Array.isArray(entries) || !entries.length) return;
+      let touched = false;
+      for (const entry of entries) {
+        const qid = entry?.questionId;
+        if (!qid || !activeRun.items?.[qid]) continue;
+        const st = activeRun.items[qid];
+        if (Array.isArray(entry.auditedCheckedIndices)) {
+          st.checkedRubrics = [...entry.auditedCheckedIndices];
+        }
+        const auditedAcc = Number(entry.auditedAccuracy);
+        if (Number.isFinite(auditedAcc)) {
+          if (st.loggedAttempt && typeof st.loggedAttempt === 'object') {
+            st.loggedAttempt.qualityAccuracy = auditedAcc;
+            st.loggedAttempt.verificationTier = 'ai_audited';
+          }
+          if (activeRun.completedAttempts?.[qid] && typeof activeRun.completedAttempts[qid] === 'object') {
+            activeRun.completedAttempts[qid].qualityAccuracy = auditedAcc;
+            activeRun.completedAttempts[qid].verificationTier = 'ai_audited';
+          }
+        }
+        touched = true;
+      }
+      if (!touched) return;
+      if (activeRun.mode === 'exam' && (activeRun.paperSubmitted || activeRun.examStyle === 'guided')) {
+        activeRun.paperScoreSummary = recomputeExamRunGrade({ includeUnverifiedAsZero: Boolean(activeRun.paperSubmitted) });
+        persistExamRunGradeIfReady(false);
+      }
+      persistActiveRun(false);
+      const runnerEl = document.getElementById('view-runner');
+      if (runnerEl && !runnerEl.hidden) renderRunner();
+    },
   };
 })();

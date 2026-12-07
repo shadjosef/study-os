@@ -13,6 +13,26 @@ test('written_audit populates globalThis.StudyCore and validates queue entries',
   assert.equal(wa.buildAuditQueueEntry({ questionId: 'q1', writtenAnswer: 'A long enough written explanation here', solution: '', rubricChecks: ['Step 1'] }), null);
   assert.equal(wa.buildAuditQueueEntry({ questionId: 'q1', writtenAnswer: 'A long enough written explanation here', solution: 'sol', rubricChecks: [] }), null);
 
+  // Accepts short calculation/coding/outsourced subjective answers (>= 2 chars)
+  const shortCalc = wa.buildAuditQueueEntry({
+    questionId: 'math:q9',
+    kind: 'calculation',
+    writtenAnswer: 'x = 4',
+    solution: 'Solve 2x = 8 -> x = 4.',
+    rubricChecks: ['Set up equation', 'Solve for x = 4'],
+  });
+  assert.ok(shortCalc);
+  assert.equal(shortCalc.kind, 'calculation');
+  const shortOutsourced = wa.buildAuditQueueEntry({
+    questionId: 'econ:q7',
+    outsourced: true,
+    writtenAnswer: 'MC=MR',
+    solution: 'Profit maximization requires MC = MR.',
+    rubricChecks: ['State MC = MR'],
+  });
+  assert.ok(shortOutsourced);
+  assert.equal(shortOutsourced.outsourced, true);
+
   const entry = wa.buildAuditQueueEntry({
     questionId: 'econ-2522:E-THOMAS-206601-2-1',
     courseId: 'econ-2522',

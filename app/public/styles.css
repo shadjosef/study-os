@@ -10245,17 +10245,6 @@ html[data-theme="dark"] .lb-elo-pill small { color: #fcd34d; }
   font-size: 10.5px;
   line-height: 1;
 }
-.lb-col-btn.is-active-filter {
-  color: var(--good);
-}
-.lb-col-btn.is-active-filter::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--good);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--good) 24%, transparent);
-}
 .lb-row td {
   padding: 10px;
   border-bottom: 1px solid var(--line);
@@ -25294,7 +25283,24 @@ html.has-resume-banner #resume-banner[hidden] {
     white-space: nowrap;
   }
 
-  /* Compact desktop tier (<= 1340px container): icon-only utility buttons */
+  /* Compact desktop tier (<= 1340px container, or <= 1560px when Resume pill is active): icon-only utility buttons */
+  @container topbar (max-width: 1560px) {
+    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])) .settings-trigger-label,
+    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])) .adamlite-hdr-label,
+    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])) .chat-hdr-label {
+      display: none !important;
+    }
+    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])) .settings-trigger-btn,
+    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])) .chat-hdr-btn,
+    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])) .adamlite-hdr-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+  }
+
   @container topbar (max-width: 1340px) {
     #global-header .topbar-inner {
       padding: 6px 12px;

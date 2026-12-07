@@ -25,6 +25,7 @@
   /**
    * @typedef {Object} AuditQueueItem
    * @property {string} questionId
+   * @property {string} [kind]
    * @property {string} courseId
    * @property {string} courseCode
    * @property {string} questionTitle
@@ -132,6 +133,7 @@
   function buildAuditQueueEntry(input) {
     if (!input || typeof input !== 'object') return null;
     const questionId = String(input.questionId || '').trim();
+    const kind = clipText(input.kind || 'written', 24).toLowerCase() || 'written';
     const writtenAnswer = clipText(input.writtenAnswer ?? input.draft ?? '', 1400);
     const solution = clipText(input.solution ?? input.solutionMarkdown ?? '', 1050);
     const rawRubrics = Array.isArray(input.rubricChecks) ? input.rubricChecks : [];
@@ -139,7 +141,8 @@
       .map((r) => clipText(r, 180))
       .filter(Boolean)
       .slice(0, 8);
-    if (!questionId || writtenAnswer.length < MIN_DRAFT_CHARS || !solution || rubricChecks.length === 0) {
+    const minDraftChars = (Boolean(input.outsourced) || kind === 'calculation' || kind === 'coding') ? 2 : MIN_DRAFT_CHARS;
+    if (!questionId || writtenAnswer.length < minDraftChars || !solution || rubricChecks.length === 0) {
       return null;
     }
     const selfCheckedIndices = sanitizeIndices(input.selfCheckedIndices, rubricChecks.length);
@@ -154,6 +157,7 @@
     const queuedAt = typeof input.queuedAt === 'string' && input.queuedAt.trim() ? input.queuedAt.trim() : nowIso;
     return {
       questionId,
+      kind,
       courseId: clipText(input.courseId || '', 64),
       courseCode: clipText(input.courseCode || '', 32),
       questionTitle: clipText(input.questionTitle || questionId, 120),

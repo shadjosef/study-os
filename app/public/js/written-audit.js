@@ -289,19 +289,22 @@ window.StudyWrittenAudit = (() => {
       else adjusted++;
 
       try {
-        // Persist calibrated checkboxes onto the saved draft record
-        if (typeof window.StudyApp?.saveDraft === 'function') {
-          await window.StudyApp.saveDraft(entry.questionId, {
-            checkedRubricIndices: entry.auditedCheckedIndices,
-          });
-        }
-        // Apply status calibration when Adamlite found over-scoring or under-scoring
-        if (entry.prevStatus !== entry.newStatus && typeof window.StudyApp?.setQuestionStatus === 'function') {
-          await window.StudyApp.setQuestionStatus([entry.questionId], entry.newStatus, false);
-        }
-        // Schedule 1-day FSRS revisit when an over-scored answer was demoted to retry
-        if (entry.verdict === 'demoted' && typeof window.StudyApp?.setQuestionDifficulty === 'function') {
-          await window.StudyApp.setQuestionDifficulty(entry.questionId, 1);
+        // Atomically apply calibrated checkboxes, completed/revisit status, attempt accuracy, UPI, FSRS & leaderboard sync
+        if (typeof window.StudyApp?.applyWrittenAuditResult === 'function') {
+          await window.StudyApp.applyWrittenAuditResult(entry.questionId, entry);
+        } else {
+          // Graceful fallback if older StudyApp bridge is loaded
+          if (typeof window.StudyApp?.saveDraft === 'function') {
+            await window.StudyApp.saveDraft(entry.questionId, {
+              checkedRubricIndices: entry.auditedCheckedIndices,
+            });
+          }
+          if (entry.prevStatus !== entry.newStatus && typeof window.StudyApp?.setQuestionStatus === 'function') {
+            await window.StudyApp.setQuestionStatus([entry.questionId], entry.newStatus, false);
+          }
+          if (entry.verdict === 'demoted' && typeof window.StudyApp?.setQuestionDifficulty === 'function') {
+            await window.StudyApp.setQuestionDifficulty(entry.questionId, 1);
+          }
         }
       } catch (err) {
         console.warn('[StudyWrittenAudit] Failed to persist calibrated status for', entry.questionId, err);
@@ -325,7 +328,8 @@ window.StudyWrittenAudit = (() => {
     state.recentRuns = [runSummary, ...state.recentRuns].slice(0, MAX_RECENT_RUNS);
     saveState();
 
-    // Refresh Exams Hub / active Runner UI subtly if open
+    // Refresh active Runner (live checkboxes/exam score) & Exams Hub cards immediately
+    try { window.StudyRunner?.refreshAfterAudit?.(entries); } catch {}
     try { window.StudyUI?.enhanceExamCards?.(); } catch {}
     emitUpdated({ type: 'audited', summary: runSummary, entries });
     return runSummary;
