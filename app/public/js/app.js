@@ -12301,6 +12301,7 @@ window.StudyApp = (() => {
 
     const conceptSubtitleFor = (q, topicMeta) => {
       const norm = (s) => String(s || '')
+        .replace(/\$([^$]+)\$/g, '$1')
         .replace(/^\d+(?:\.\d+)?\.?\s*/, '')
         .replace(/^(?:lesson|topic|chapter|ch\.?)\s+\d+\s*[:·—-]\s*/i, '')
         .toLowerCase()
@@ -12310,7 +12311,6 @@ window.StudyApp = (() => {
         .trim();
       const rawHeading = String(q.obsidianLink?.heading || '').trim();
       const cleanedHeading = rawHeading
-        .replace(/\$([^$]+)\$/g, '$1')
         .replace(/`([^`]+)`/g, '$1')
         .replace(/^\d+\.\s*(?:Lesson|Topic)\s+\d+\s*[:·—-]\s*/i, '')
         .replace(/\s+/g, ' ')
@@ -13015,7 +13015,7 @@ window.StudyApp = (() => {
         return `<tr class="exp-task-row${isDone ? ' is-done-row' : ''}" data-launch-qid="${esc(q.id)}">
           <td class="exp-col-q">
             <button type="button" class="exp-row-title-btn" data-solo-qid="${esc(q.id)}">${window.StudyUI?.renderInlineMath ? window.StudyUI.renderInlineMath(q.title) : esc(q.title)}</button>
-            ${conceptSub ? `<div class="exp-row-concept">${esc(conceptSub)}</div>` : ''}
+            ${conceptSub ? `<div class="exp-row-concept">${window.StudyUI?.renderInlineMath ? window.StudyUI.renderInlineMath(conceptSub) : esc(conceptSub)}</div>` : ''}
             <div class="exp-row-meta">${masteryPill}${priorityPill}${aiPill}${provPill}<small class="muted">${esc(q.localId || q.id)}</small></div>
           </td>
           <td class="exp-col-topic"><button type="button" class="badge exp-topic-pill" data-pick-topic="${esc(q.topicId)}" title="Filter to ${esc(topicFull)}">${esc(topicShort)}</button></td>

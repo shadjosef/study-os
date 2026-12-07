@@ -135,22 +135,22 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
+        "llmModel": "Gemini 4 Neon XHigh",
         "totalTasks": 10,
         "syntheticTasks": 10,
         "officialTasks": 0,
         "taskModels": [
           {
-            "model": "Gemini 3.1 Pro",
+            "model": "Gemini 4 Neon XHigh",
             "count": 10,
             "tier": "flagship",
-            "modelId": "gemini-3.1-pro"
+            "modelId": "gemini-4-neon-xhigh"
           }
         ],
         "hasNonFlagship": false,
         "nonFlagshipCount": 0,
         "modelTier": "flagship",
-        "llmModelId": "gemini-3.1-pro"
+        "llmModelId": "gemini-4-neon-xhigh"
       }
     },
     {
@@ -162,22 +162,22 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
+        "llmModel": "Gemini 4 Neon XHigh",
         "totalTasks": 10,
         "syntheticTasks": 10,
         "officialTasks": 0,
         "taskModels": [
           {
-            "model": "Gemini 3.1 Pro",
+            "model": "Gemini 4 Neon XHigh",
             "count": 10,
             "tier": "flagship",
-            "modelId": "gemini-3.1-pro"
+            "modelId": "gemini-4-neon-xhigh"
           }
         ],
         "hasNonFlagship": false,
         "nonFlagshipCount": 0,
         "modelTier": "flagship",
-        "llmModelId": "gemini-3.1-pro"
+        "llmModelId": "gemini-4-neon-xhigh"
       }
     },
     {
@@ -189,22 +189,22 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
+        "llmModel": "Gemini 4 Neon XHigh",
         "totalTasks": 10,
         "syntheticTasks": 10,
         "officialTasks": 0,
         "taskModels": [
           {
-            "model": "Gemini 3.1 Pro",
+            "model": "Gemini 4 Neon XHigh",
             "count": 10,
             "tier": "flagship",
-            "modelId": "gemini-3.1-pro"
+            "modelId": "gemini-4-neon-xhigh"
           }
         ],
         "hasNonFlagship": false,
         "nonFlagshipCount": 0,
         "modelTier": "flagship",
-        "llmModelId": "gemini-3.1-pro"
+        "llmModelId": "gemini-4-neon-xhigh"
       }
     }
   ],
@@ -273,8 +273,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
       },
@@ -345,8 +345,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
       },
@@ -417,8 +417,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
       },
@@ -489,8 +489,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
       },
@@ -561,8 +561,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
       },
@@ -633,8 +633,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
       },
@@ -705,8 +705,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
       },
@@ -778,8 +778,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
       },
@@ -850,8 +850,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
       },
@@ -922,8 +922,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
       },
@@ -993,8 +993,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
       },
@@ -1064,8 +1064,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
       },
@@ -1135,8 +1135,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
       },
@@ -1206,8 +1206,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
       },
@@ -1277,8 +1277,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
       },
@@ -1348,8 +1348,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
       },
@@ -1419,8 +1419,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
       },
@@ -1490,8 +1490,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
       },
@@ -1561,8 +1561,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
       },
@@ -1632,8 +1632,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
       },
@@ -1703,8 +1703,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
       },
@@ -1773,8 +1773,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
       },
@@ -1845,8 +1845,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
       },
@@ -1917,8 +1917,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
       },
@@ -1990,8 +1990,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
       },
@@ -2062,8 +2062,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
       },
@@ -2134,8 +2134,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
       },
@@ -2206,8 +2206,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
       },
@@ -2278,8 +2278,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
       },
@@ -2350,8 +2350,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
       },

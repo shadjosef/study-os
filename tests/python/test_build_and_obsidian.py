@@ -353,6 +353,16 @@ class TestBuildPublicSiteBootstrapAndThomas(unittest.TestCase):
             self.assertTrue(all(isinstance(r, int) for r in ranks), f"{cid} missing priorityRank")
             self.assertEqual(len(set(ranks)), len(ranks), f"{cid} duplicate priorityRank")
 
+            # Curated Spring 2027 & reworked synthetic exercises must stamp Gemini 4 Neon XHigh (never stale Gemini 3.1 Pro)
+            raw_bank_txt = (pack_static / "courses" / f"{cid}.json").read_text(encoding="utf-8")
+            self.assertNotIn("Gemini 3.1 Pro", raw_bank_txt, f"{cid} has stale Gemini 3.1 Pro label")
+            self.assertNotIn("gemini-3.1-pro", raw_bank_txt, f"{cid} has stale gemini-3.1-pro modelId")
+            neon_qs = [q for q in qs if (q.get("provenance") or {}).get("llmModelId") == "gemini-4-neon-xhigh"]
+            if exp_stage == "upcoming_spring":
+                self.assertEqual(len(neon_qs), exp_qs, f"{cid} must stamp every synthetic Q as gemini-4-neon-xhigh")
+            else:
+                self.assertGreaterEqual(len(neon_qs), 28, f"{cid} reworked tasks must stamp gemini-4-neon-xhigh")
+
             # Every obsidianLink.heading & topic obsidianHeading must match real heading in static ref JSON
             main_ref = bank["obsidian"]["mainReference"]
             ref_path = pack_static / "references" / f"{bps.ref_slug(main_ref)}.json"

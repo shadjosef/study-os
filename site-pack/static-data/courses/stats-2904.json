@@ -147,22 +147,22 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
+        "llmModel": "Gemini 4 Neon XHigh",
         "totalTasks": 10,
         "syntheticTasks": 10,
         "officialTasks": 0,
         "taskModels": [
           {
-            "model": "Gemini 3.1 Pro",
+            "model": "Gemini 4 Neon XHigh",
             "count": 10,
             "tier": "flagship",
-            "modelId": "gemini-3.1-pro"
+            "modelId": "gemini-4-neon-xhigh"
           }
         ],
         "hasNonFlagship": false,
         "nonFlagshipCount": 0,
         "modelTier": "flagship",
-        "llmModelId": "gemini-3.1-pro"
+        "llmModelId": "gemini-4-neon-xhigh"
       }
     },
     {
@@ -174,22 +174,22 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
+        "llmModel": "Gemini 4 Neon XHigh",
         "totalTasks": 12,
         "syntheticTasks": 12,
         "officialTasks": 0,
         "taskModels": [
           {
-            "model": "Gemini 3.1 Pro",
+            "model": "Gemini 4 Neon XHigh",
             "count": 12,
             "tier": "flagship",
-            "modelId": "gemini-3.1-pro"
+            "modelId": "gemini-4-neon-xhigh"
           }
         ],
         "hasNonFlagship": false,
         "nonFlagshipCount": 0,
         "modelTier": "flagship",
-        "llmModelId": "gemini-3.1-pro"
+        "llmModelId": "gemini-4-neon-xhigh"
       }
     },
     {
@@ -201,22 +201,22 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
+        "llmModel": "Gemini 4 Neon XHigh",
         "totalTasks": 8,
         "syntheticTasks": 8,
         "officialTasks": 0,
         "taskModels": [
           {
-            "model": "Gemini 3.1 Pro",
+            "model": "Gemini 4 Neon XHigh",
             "count": 8,
             "tier": "flagship",
-            "modelId": "gemini-3.1-pro"
+            "modelId": "gemini-4-neon-xhigh"
           }
         ],
         "hasNonFlagship": false,
         "nonFlagshipCount": 0,
         "modelTier": "flagship",
-        "llmModelId": "gemini-3.1-pro"
+        "llmModelId": "gemini-4-neon-xhigh"
       }
     },
     {
@@ -228,22 +228,22 @@
         "category": "ai_synthetic",
         "label": "BI EBA 2904 Monte Carlo Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
+        "llmModel": "Gemini 4 Neon XHigh",
         "totalTasks": 10,
         "syntheticTasks": 10,
         "officialTasks": 0,
         "taskModels": [
           {
-            "model": "Gemini 3.1 Pro",
+            "model": "Gemini 4 Neon XHigh",
             "count": 10,
             "tier": "flagship",
-            "modelId": "gemini-3.1-pro"
+            "modelId": "gemini-4-neon-xhigh"
           }
         ],
         "hasNonFlagship": false,
         "nonFlagshipCount": 0,
         "modelTier": "flagship",
-        "llmModelId": "gemini-3.1-pro"
+        "llmModelId": "gemini-4-neon-xhigh"
       }
     }
   ],
@@ -314,8 +314,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
       },
@@ -388,8 +388,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
       },
@@ -462,8 +462,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
       },
@@ -536,8 +536,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
       },
@@ -608,8 +608,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
       },
@@ -680,8 +680,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
       },
@@ -752,8 +752,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
       },
@@ -824,8 +824,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
       },
@@ -896,8 +896,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
       },
@@ -968,8 +968,8 @@
         "category": "ai_mock",
         "label": "Spring Readiness Mock",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
       },
@@ -1042,8 +1042,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
       },
@@ -1115,8 +1115,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
       },
@@ -1189,8 +1189,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
       },
@@ -1262,8 +1262,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
       },
@@ -1336,8 +1336,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
       },
@@ -1409,8 +1409,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
       },
@@ -1481,8 +1481,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
       },
@@ -1553,8 +1553,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
       },
@@ -1625,8 +1625,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
       },
@@ -1697,8 +1697,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
       },
@@ -1769,8 +1769,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
       },
@@ -1841,8 +1841,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
       },
@@ -1913,8 +1913,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Python `scipy.stats` & `statsmodels` Regression Labs"
       },
@@ -1985,8 +1985,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Python `scipy.stats` & `statsmodels` Regression Labs"
       },
@@ -2057,8 +2057,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Python `scipy.stats` & `statsmodels` Regression Labs"
       },
@@ -2129,8 +2129,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Python `scipy.stats` & `statsmodels` Regression Labs"
       },
@@ -2201,8 +2201,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Python `scipy.stats` & `statsmodels` Regression Labs"
       },
@@ -2273,8 +2273,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Python `scipy.stats` & `statsmodels` Regression Labs"
       },
@@ -2345,8 +2345,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Python `scipy.stats` & `statsmodels` Regression Labs"
       },
@@ -2417,8 +2417,8 @@
         "category": "ai_synthetic",
         "label": "Spring Readiness Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "Python `scipy.stats` & `statsmodels` Regression Labs"
       },
@@ -2492,8 +2492,8 @@
         "category": "ai_synthetic",
         "label": "BI EBA 2904 Monte Carlo Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
       },
@@ -2567,8 +2567,8 @@
         "category": "ai_synthetic",
         "label": "BI EBA 2904 Monte Carlo Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
       },
@@ -2642,8 +2642,8 @@
         "category": "ai_synthetic",
         "label": "BI EBA 2904 Monte Carlo Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
       },
@@ -2716,8 +2716,8 @@
         "category": "ai_synthetic",
         "label": "BI EBA 2904 Monte Carlo Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
       },
@@ -2790,8 +2790,8 @@
         "category": "ai_synthetic",
         "label": "BI EBA 2904 Monte Carlo Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
       },
@@ -2865,8 +2865,8 @@
         "category": "ai_synthetic",
         "label": "BI EBA 2904 Monte Carlo Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
       },
@@ -2940,8 +2940,8 @@
         "category": "ai_synthetic",
         "label": "BI EBA 2904 Monte Carlo Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
       },
@@ -3015,8 +3015,8 @@
         "category": "ai_synthetic",
         "label": "BI EBA 2904 Monte Carlo Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
       },
@@ -3090,8 +3090,8 @@
         "category": "ai_synthetic",
         "label": "BI EBA 2904 Monte Carlo Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
       },
@@ -3165,8 +3165,8 @@
         "category": "ai_synthetic",
         "label": "BI EBA 2904 Monte Carlo Drill",
         "synthetic": true,
-        "llmModel": "Gemini 3.1 Pro",
-        "llmModelId": "gemini-3.1-pro",
+        "llmModel": "Gemini 4 Neon XHigh",
+        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
         "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
       },

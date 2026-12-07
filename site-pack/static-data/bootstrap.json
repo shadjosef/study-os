@@ -4306,10 +4306,10 @@
           "tier": "unlogged"
         },
         {
-          "model": "Gemini 3.1 Pro",
+          "model": "Gemini 4 Neon XHigh",
           "count": 28,
           "tier": "flagship",
-          "modelId": "gemini-3.1-pro"
+          "modelId": "gemini-4-neon-xhigh"
         }
       ],
       "mcqCount": 36,
@@ -4880,10 +4880,10 @@
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 28,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               },
               {
                 "model": "LLM-generated (legacy — model unlogged)",
@@ -6961,10 +6961,10 @@
       "nonFlagshipSyntheticCount": 0,
       "syntheticModels": [
         {
-          "model": "Gemini 3.1 Pro",
+          "model": "Gemini 4 Neon XHigh",
           "count": 90,
           "tier": "flagship",
-          "modelId": "gemini-3.1-pro"
+          "modelId": "gemini-4-neon-xhigh"
         }
       ],
       "mcqCount": 13,
@@ -7108,22 +7108,22 @@
             "category": "ai_mock",
             "label": "EBA 11806 Exam Simulation",
             "synthetic": true,
-            "llmModel": "Gemini 3.1 Pro",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 15,
             "syntheticTasks": 15,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 15,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0,
             "modelTier": "flagship",
-            "llmModelId": "gemini-3.1-pro"
+            "llmModelId": "gemini-4-neon-xhigh"
           },
           "questionIds": [
             "math2-1182:SIM1-P1a",
@@ -7155,22 +7155,22 @@
             "category": "ai_mock",
             "label": "EBA 11806 Exam Simulation",
             "synthetic": true,
-            "llmModel": "Gemini 3.1 Pro",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 15,
             "syntheticTasks": 15,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 15,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0,
             "modelTier": "flagship",
-            "llmModelId": "gemini-3.1-pro"
+            "llmModelId": "gemini-4-neon-xhigh"
           },
           "questionIds": [
             "math2-1182:SIM2-P1a",
@@ -7201,22 +7201,22 @@
             "category": "ai_synthetic",
             "label": "EBA 1180 Spring Drill",
             "synthetic": true,
-            "llmModel": "Gemini 3.1 Pro",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 15,
             "syntheticTasks": 15,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 15,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0,
             "modelTier": "flagship",
-            "llmModelId": "gemini-3.1-pro"
+            "llmModelId": "gemini-4-neon-xhigh"
           },
           "questionIds": [
             "math2-1182:INT-01",
@@ -7247,22 +7247,22 @@
             "category": "ai_synthetic",
             "label": "EBA 1180 Spring Drill",
             "synthetic": true,
-            "llmModel": "Gemini 3.1 Pro",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 15,
             "syntheticTasks": 15,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 15,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0,
             "modelTier": "flagship",
-            "llmModelId": "gemini-3.1-pro"
+            "llmModelId": "gemini-4-neon-xhigh"
           },
           "questionIds": [
             "math2-1182:LA-01",
@@ -7293,22 +7293,22 @@
             "category": "ai_synthetic",
             "label": "EBA 1180 Spring Drill",
             "synthetic": true,
-            "llmModel": "Gemini 3.1 Pro",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 15,
             "syntheticTasks": 15,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 15,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0,
             "modelTier": "flagship",
-            "llmModelId": "gemini-3.1-pro"
+            "llmModelId": "gemini-4-neon-xhigh"
           },
           "questionIds": [
             "math2-1182:MV-01",
@@ -7339,22 +7339,22 @@
             "category": "ai_synthetic",
             "label": "EBA 1180 Spring Drill",
             "synthetic": true,
-            "llmModel": "Gemini 3.1 Pro",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 15,
             "syntheticTasks": 15,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 15,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0,
             "modelTier": "flagship",
-            "llmModelId": "gemini-3.1-pro"
+            "llmModelId": "gemini-4-neon-xhigh"
           },
           "questionIds": [
             "math2-1182:LAG-01",
@@ -7530,10 +7530,10 @@
       "nonFlagshipSyntheticCount": 0,
       "syntheticModels": [
         {
-          "model": "Gemini 3.1 Pro",
+          "model": "Gemini 4 Neon XHigh",
           "count": 40,
           "tier": "flagship",
-          "modelId": "gemini-3.1-pro"
+          "modelId": "gemini-4-neon-xhigh"
         }
       ],
       "mcqCount": 19,
@@ -7660,22 +7660,22 @@
             "category": "ai_mock",
             "label": "Spring Readiness Mock",
             "synthetic": true,
-            "llmModel": "Gemini 3.1 Pro",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 10,
             "syntheticTasks": 10,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 10,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0,
             "modelTier": "flagship",
-            "llmModelId": "gemini-3.1-pro"
+            "llmModelId": "gemini-4-neon-xhigh"
           },
           "questionIds": [
             "stats-2904:ST-MOCK-01",
@@ -7701,22 +7701,22 @@
             "category": "ai_synthetic",
             "label": "Spring Readiness Drill",
             "synthetic": true,
-            "llmModel": "Gemini 3.1 Pro",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 12,
             "syntheticTasks": 12,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 12,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0,
             "modelTier": "flagship",
-            "llmModelId": "gemini-3.1-pro"
+            "llmModelId": "gemini-4-neon-xhigh"
           },
           "questionIds": [
             "stats-2904:ST-PR-01",
@@ -7744,22 +7744,22 @@
             "category": "ai_synthetic",
             "label": "Spring Readiness Drill",
             "synthetic": true,
-            "llmModel": "Gemini 3.1 Pro",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 8,
             "syntheticTasks": 8,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 8,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0,
             "modelTier": "flagship",
-            "llmModelId": "gemini-3.1-pro"
+            "llmModelId": "gemini-4-neon-xhigh"
           },
           "questionIds": [
             "stats-2904:ST-PY-01",
@@ -7783,22 +7783,22 @@
             "category": "ai_synthetic",
             "label": "BI EBA 2904 Monte Carlo Drill",
             "synthetic": true,
-            "llmModel": "Gemini 3.1 Pro",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 10,
             "syntheticTasks": 10,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 10,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0,
             "modelTier": "flagship",
-            "llmModelId": "gemini-3.1-pro"
+            "llmModelId": "gemini-4-neon-xhigh"
           },
           "questionIds": [
             "stats-2904:ST-MC-01",
@@ -7977,10 +7977,10 @@
       "nonFlagshipSyntheticCount": 0,
       "syntheticModels": [
         {
-          "model": "Gemini 3.1 Pro",
+          "model": "Gemini 4 Neon XHigh",
           "count": 30,
           "tier": "flagship",
-          "modelId": "gemini-3.1-pro"
+          "modelId": "gemini-4-neon-xhigh"
         }
       ],
       "mcqCount": 12,
@@ -8095,22 +8095,22 @@
             "category": "ai_mock",
             "label": "Spring Readiness Mock",
             "synthetic": true,
-            "llmModel": "Gemini 3.1 Pro",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 10,
             "syntheticTasks": 10,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 10,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0,
             "modelTier": "flagship",
-            "llmModelId": "gemini-3.1-pro"
+            "llmModelId": "gemini-4-neon-xhigh"
           },
           "questionIds": [
             "db-3420:DB-MOCK-01",
@@ -8136,22 +8136,22 @@
             "category": "ai_synthetic",
             "label": "Spring Readiness Drill",
             "synthetic": true,
-            "llmModel": "Gemini 3.1 Pro",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 10,
             "syntheticTasks": 10,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 10,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0,
             "modelTier": "flagship",
-            "llmModelId": "gemini-3.1-pro"
+            "llmModelId": "gemini-4-neon-xhigh"
           },
           "questionIds": [
             "db-3420:SQL-01",
@@ -8177,22 +8177,22 @@
             "category": "ai_synthetic",
             "label": "Spring Readiness Drill",
             "synthetic": true,
-            "llmModel": "Gemini 3.1 Pro",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 10,
             "syntheticTasks": 10,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 10,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0,
             "modelTier": "flagship",
-            "llmModelId": "gemini-3.1-pro"
+            "llmModelId": "gemini-4-neon-xhigh"
           },
           "questionIds": [
             "db-3420:DM-01",
@@ -8371,10 +8371,10 @@
       "nonFlagshipSyntheticCount": 0,
       "syntheticModels": [
         {
-          "model": "Gemini 3.1 Pro",
+          "model": "Gemini 4 Neon XHigh",
           "count": 25,
           "tier": "flagship",
-          "modelId": "gemini-3.1-pro"
+          "modelId": "gemini-4-neon-xhigh"
         }
       ],
       "mcqCount": 20,
@@ -8474,22 +8474,22 @@
             "category": "ai_mock",
             "label": "Spring Readiness Mock",
             "synthetic": true,
-            "llmModel": "Gemini 3.1 Pro",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 10,
             "syntheticTasks": 10,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 10,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0,
             "modelTier": "flagship",
-            "llmModelId": "gemini-3.1-pro"
+            "llmModelId": "gemini-4-neon-xhigh"
           },
           "questionIds": [
             "ethics-3520:ET-MOCK-01",
@@ -8515,22 +8515,22 @@
             "category": "ai_synthetic",
             "label": "Spring Readiness Drill",
             "synthetic": true,
-            "llmModel": "Gemini 3.1 Pro",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 10,
             "syntheticTasks": 10,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 10,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0,
             "modelTier": "flagship",
-            "llmModelId": "gemini-3.1-pro"
+            "llmModelId": "gemini-4-neon-xhigh"
           },
           "questionIds": [
             "ethics-3520:ET-DR-01",
@@ -8556,22 +8556,22 @@
             "category": "ai_synthetic",
             "label": "Spring Readiness Drill",
             "synthetic": true,
-            "llmModel": "Gemini 3.1 Pro",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 5,
             "syntheticTasks": 5,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Gemini 3.1 Pro",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 5,
                 "tier": "flagship",
-                "modelId": "gemini-3.1-pro"
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0,
             "modelTier": "flagship",
-            "llmModelId": "gemini-3.1-pro"
+            "llmModelId": "gemini-4-neon-xhigh"
           },
           "questionIds": [
             "ethics-3520:ET-CASE-01",
