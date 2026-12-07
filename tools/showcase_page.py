@@ -1,14 +1,13 @@
 """Generate the compact, high-craft bilingual showcase pages (`/welcome.html` EN + `/velkommen.html` NB).
 
 Design & SEO principles:
-- Compact startup-grade restraint (Linear/Raycast aesthetic): zero bloated 4x feature repetition, zero marketing slop.
-- Immediately above the fold: Rust + WebAssembly speed positioning + flagship interactive showcase frame
-  (12s Dec 2026 tour, live interactive ⌘K Rust Search playground, 120Hz Pad Studio clip + playable mini ink canvas,
-  3-Pane Exam Runner clip, and 1v1 Duels / Metrics clip) + live EU D1 pulse telemetry bar.
-- Compact 6-card Bento grid highlighting genuinely novel capabilities: Rust/WASM (`studyos_search.wasm`,
-  `pad_ink_engine.wasm`, `PdfCraft WASM`), 120Hz Pad Studio + Phone AI Companion, 1,776+ real source-tagged exam
-  problems + live Break-Even grader, 1-Click Canvas + WISEflow + TimeEdit Sync (`v1.8.0`), Adamlite AI + BYOK/MCP,
-  and Circadian dlPFC planner + FSRS-5 + 1v1 Elo Duels.
+- Compact startup-grade restraint (Linear/Raycast aesthetic): zero bloated repetition, zero bland light-gray boxes.
+- Above the fold: Rust + WebAssembly speed positioning + flagship 60fps interactive showcase frame
+  (12s 60fps Tour, live interactive ⌘K Rust Search playground, 120Hz In-House GoodNotes Pad clip + live drawable canvas,
+  3-Pane Exam Runner clip, and Duels/Exams Mastery clip) + Obsidian dark-glass live EU D1 telemetry dashboard strip.
+- Compact 6-card Obsidian Dark-Glass Visual Bento grid featuring real framed UI visuals (In-House 120Hz GoodNotes Studio,
+  Gamified Past Exams & BI Grades, Rust/WASM specs, 1-Click Canvas + WISEflow v1.8.0 Sync Console, Adamlite AI + MCP terminal,
+  and Circadian Planner + 1v1 Elo Duels).
 - Dual static pages with bidirectional `hreflang="en"` / `hreflang="nb"` / `hreflang="x-default"`,
   `VideoObject` + `WebPage` + `BreadcrumbList` + `FAQPage` JSON-LD, and `/welcome.md` + `/velkommen.md` GEO mirrors.
 """
@@ -88,8 +87,8 @@ def _build_copy(lang: str, *, total_qs: int, total_refs: int, ext_version: str) 
             "og_title": "Study-OS — Bygget i Rust · Laget for eksamensfart",
             "og_desc": f"{qs_no}+ ekte eksamensoppgaver, 120Hz Rust Pad Studio, <1ms søk og 1-klikks Canvas + WISEflow-synk — 100 % gratis.",
             "crumb_name": "Oversikt (NO)",
-            "video_name": "Study-OS 12s live omvisning: Rust ⌘K-søk, 3-panels oppgaveløser, 120Hz Pad Studio og 1v1-dueller",
-            "video_desc": "Kort produktomvisning av Study-OS med sub-millisekund Rust/WASM-søk, 3-panels eksamensøving med KaTeX-notater, 120Hz nettbrett-blekk og live toppliste.",
+            "video_name": "Study-OS 60fps omvisning: Rust ⌘K-søk, 120Hz Pad Studio, eksamensløser og toppliste",
+            "video_desc": "Jevn 60fps produktomvisning av Study-OS med sub-millisekund Rust/WASM-søk, innebygd 120Hz nettbrett-blekk, eksamensbank med karakterer og live toppliste.",
             "skip": "Hopp til hovedinnhold",
             "nav_preview": "Forhåndsvisning",
             "nav_features": "Rust & Funksjoner",
@@ -98,61 +97,60 @@ def _build_copy(lang: str, *, total_qs: int, total_refs: int, ext_version: str) 
             "kicker_rust": "Rust + WebAssembly",
             "kicker_rest": "<1ms søk · 120Hz blekk · Gratis & Åpen kildekode",
             "hero_h1": 'Bygget i Rust.<br><span class="sc-accent">Laget for eksamensfart.</span>',
-            "hero_lead": f"{qs_no}+ ekte eksamensoppgaver, 120Hz nettbrett-blekk, <1ms ⌘K-søk og 1-klikks Canvas + WISEflow-synk — rett i nettleseren.",
+            "hero_lead": f"{qs_no}+ ekte eksamensoppgaver, innebygd 120Hz GoodNotes-lerret, <1ms ⌘K-søk og 1-klikks Canvas-synk — rett i nettleseren.",
             "cta_primary": "Åpne Study-OS →",
             "cta_secondary": f"Synk Canvas v{ext_version} →",
-            "stage_meta": "studyos.no · 0 ms server-ventetid",
+            "stage_meta": "studyos.no · 60fps · 0 ms lag",
             "tabs": [
                 ("tour", "12s Omvisning", ""),
                 ("cmdk", "⌘K Rust-søk", "Live"),
                 ("pad", "120Hz Pad Studio", "Tegn selv"),
                 ("runner", "3-Panels Løser", ""),
-                ("duels", "Dueller & Metrikk", ""),
+                ("duels", "Dueller & Eksamener", ""),
             ],
-            "tour_cap": "Liquid Glass · Rust ⌘K → KaTeX-notater → EBA 1180 vårpensum",
+            "tour_cap": "Rust ⌘K · 120Hz Pad Studio · Eksamensmedaljer · 3-Panels Løser",
             "runner_cap": "Ekte BI-eksamen · Live Sprint AI-Par · Hurtigtaster 1–4 / S / O",
             "pad_cap": "49 KB Rust pad_ink_engine.wasm · Solo-matte + Phone AI Vision",
-            "duels_cap": "Live toppliste · 1v1 Elo-dueller · A–F karakterprognose",
+            "duels_cap": "Live toppliste · Eksamensmestring A–F · Adaptiv studieplan",
             "pause_lbl": "Pause",
             "cmdk_placeholder": "Søk i 1 776+ oppgaver, formler og kurs…",
-            "pad_mode_clip": "Se 120Hz-klipp",
+            "pad_mode_clip": "Se 60fps-klipp",
             "pad_mode_live": "Tegn live ✎",
             "pad_open_full": "Åpne full Pad Studio ↗",
             "pad_hud": "RUST WASM · Prøv å skrive en formel",
             "pad_clear": "Tøm",
-            "pulse_init": "EU Edge live · 21 norske universiteter",
-            "pulse_members_lbl": "studenter",
-            "pulse_hours_lbl": "logget studietid",
-            "pulse_solved_lbl": "løste oppgaver",
-            "pulse_bank_lbl": "ekte oppgaver",
+            "pulse_init": "EU Edge live",
+            "pulse_sub": "Sanntid fra Cloudflare D1 · 21 universiteter",
+            "pulse_members_lbl": "Studenter",
+            "pulse_hours_lbl": "Studietid",
+            "pulse_solved_lbl": "Løste oppg.",
+            "pulse_bank_lbl": "Ekte oppgaver",
             "bento_eyebrow": "Arkitektur & nyheter",
             "bento_h2": "Bare det som faktisk gjør deg raskere.",
             "bento_p": "Ingen reklame, ingen betalingsmur og null oppblåst studie-slop — bygget med Rust/WASM og lokalt personvern.",
             "c1_tag": "Rust → WebAssembly",
-            "c1_h3": "Bygget for øyeblikkelig respons",
-            "c1_p": "Null ventetid mellom oppgaver, søk og pensum-PDF-er. Kjerne-indekser og blekk kjører lokalt i nettleseren via tre kompakte Rust/WASM-moduler.",
+            "c1_h3": "Øyeblikkelig respons på hvert tastetrykk",
+            "c1_p": "Null server-ventetid mellom søk, pennestrøk og 260 MB PDF-er. Tre kompakte Rust/WASM-moduler gjør jobben lokalt i nettleseren.",
             "c1_s1": ("studyos_search.wasm", "39 KB", "<1 ms trigram ⌘K-søk"),
             "c1_s2": ("pad_ink_engine.wasm", "49 KB", "120Hz vektor-blekk"),
             "c1_s3": ("PdfCraft WASM", "260 MB", "Lokale PDF-er · 0 opplasting"),
             "c1_b1": "Rust WASM ⌘K",
             "c1_b2": "Vanlig JS-skann",
-            "c2_tag": "Nettbrett + Mobil",
+            "c2_tag": "Innebygd GoodNotes · 120Hz",
             "c2_h3": "120Hz Pad Studio & Phone AI",
-            "c2_p": "Skriv på Xiaomi Pad eller iPad i Solo-modus med innebygd symbolsk kladdebok (diff, solve, npv), speil live til PC via Durable Objects, eller send utsnitt rett til Phone AI.",
-            "c2_pills": ["Solo Pad-modus", "Live PC-speiling", "Symbolsk fx-motor", "Phone AI Vision"],
+            "c2_p": "Skriv på Xiaomi Pad eller iPad med offline symbolsk matte-kladdebok (diff, solve, npv), speil live til PC via Durable Objects, eller send utsnitt rett til Phone AI.",
+            "c2_vis_alt": "Study-OS 120Hz Live Pad Studio med matriseoppgave, Rust-blekk og symbolsk Math Scratchpad",
             "c2_link": "Start Live Pad Studio →",
             "c3_tag": f"{qs_no}+ ekte oppgaver · {total_refs} formelark",
-            "c3_h3": "Ekte eksamener — null AI-slop",
-            "c3_p": "Kildemerkede tidligere eksamener fra BI, inkludert vårsemesteret EBA 1180 (Dr. Eriksen) og EBA 2904 Monte Carlo, pluss 1 600+ offisielle DBH-karakterfordelinger.",
-            "c3_try_q": "Test live-retting (FLOWmulti ±2%): Faste kost. 240 000 · Pris 120 · VK 70 → Nullpunkt (enheter)?",
-            "c3_try_ph": "4800",
-            "c3_try_btn": "Sjekk",
-            "c3_link": "Utforsk Emnebase (1 600+ emner) →",
+            "c3_h3": "Ekte eksamener & karakter-mestring",
+            "c3_p": "Kildemerkede tidligere eksamener (inkludert vårpensum EBA 1180 & EBA 2904 Monte Carlo) med BI-karaktermedaljer (A–F), 100% Flawless-merker og 1 600+ DBH-emner.",
+            "c3_vis_alt": "Study-OS eksamensoversikt med karaktermedaljer, Flawless-status og progresjon",
+            "c3_link": "Utforsk eksamener & Emnebase →",
             "c4_tag": f"Study-OS Sync v{ext_version} · Manifest V3",
             "c4_h3": "1-klikks Canvas, WISEflow & TimeEdit",
-            "c4_p": "Leser emner, frister, forelesninger og WISEflow/Inspera-eksamener rett fra åpne faner. Null Feide-passord, null cookie-kopiering — virker på alle 21 norske universiteter og *.instructure.com.",
+            "c4_p": "Leser emner, frister, forelesninger og eksamensinfo rett fra åpne faner. Null Feide-passord, null cookie-kopiering — virker på alle 21 norske universiteter.",
             "c4_nodes": [
-                ("Canvas LMS", "21 NO + Globalt"),
+                ("Canvas LMS", "21 NO + *.instructure.com"),
                 ("WISEflow / Inspera", "Auto-pull v1.8"),
                 ("TimeEdit / TP", ".ics Forelesninger"),
                 ("Lokal IndexedDB", "260 MB PDF-hvelv"),
@@ -160,18 +158,18 @@ def _build_copy(lang: str, *, total_qs: int, total_refs: int, ext_version: str) 
             "c4_link": "Se oppsett på 30 sekunder →",
             "c5_tag": "AI & Utviklerbro",
             "c5_h3": "Adamlite AI, BYOK & Desktop MCP",
-            "c5_p": "Kontekstbevisst veileder med eksplisitt [Context]-bryter, automatisk Cloudflare-reserve og OpenRouter BYOK — pluss 1-klikks MCP-server (uv) til Claude, Cursor og Antigravity.",
-            "c5_pills": ["[Context]-bryter", "OpenRouter BYOK", "Desktop MCP (uv)", "Web AI Copy-Pack"],
-            "c5_link": "Se AI & sammenligning →",
-            "c6_tag": "Døgnrytme · FSRS-5 · Elo",
+            "c5_p": "Kontekstbevisst veileder med eksplisitt [Context]-bryter, automatisk Cloudflare-reserve og OpenRouter BYOK — pluss 1-klikks lokal MCP-server (uv).",
+            "c5_link": "Se AI & verktøysammenligning →",
+            "c6_tag": "Døgnrytme · FSRS-5 · 1v1 Elo",
             "c6_h3": "Adaptiv studieplan & 1v1-dueller",
-            "c6_p": "Låser 8t søvn, flytter tung regning til morgentopp, ruller tapte økter til Study Debt og lar deg utfordre medstudenter i 24t 1v1-dueller.",
+            "c6_p": "Låser 8t søvn, legger tung regning til morgentopp og lar deg utfordre medstudenter i 24t 1v1 Elo-dueller.",
+            "c6_vis_alt": "Study-OS live toppliste med GM-titler, Elo-rating og studiestatus",
             "c6_work_lbl": "Deltidsjobb / uke",
             "c6_link": "Åpne Timeplan & Dueller →",
             "faq_eyebrow": "Kort oppsummert",
             "faq_h2": "Ofte stilte spørsmål",
             "closer_h2": "Klar for en raskere eksamensperiode?",
-            "closer_p": "Ingen konto kreves. Åpne arbeidsrommet, test ⌘K-søk i Rust eller synk Canvas på 30 sekunder.",
+            "closer_p": "Ingen konto kreves. Åpne arbeidsrommet, test Rust ⌘K-søk eller synk Canvas på 30 sekunder.",
             "closer_cta": "Åpne Study-OS gratis →",
             "footer_desc": "Åpen, reklamefri og lokal-først studieplattform bygget med Rust & WebAssembly i Oslo.",
             "f_cols": ["Kom i gang", "Universiteter & Verktøy", "Åpenhet"],
@@ -215,8 +213,8 @@ def _build_copy(lang: str, *, total_qs: int, total_refs: int, ext_version: str) 
         "og_title": "Study-OS — Built with Rust · Engineered for Exam Speed",
         "og_desc": f"{qs_en}+ real exam problems, 120Hz Rust Pad Studio, <1ms search, and 1-click Canvas + WISEflow sync — 100% free.",
         "crumb_name": "Overview (EN)",
-        "video_name": "Study-OS 12s live tour: Rust ⌘K search, 3-pane exam runner, 120Hz Pad Studio & 1v1 duels",
-        "video_desc": "Compact product walkthrough of Study-OS featuring sub-millisecond Rust/WASM search, 3-pane exam runner with KaTeX notes, 120Hz tablet ink canvas, and live community leaderboard.",
+        "video_name": "Study-OS 60fps tour: Rust ⌘K search, 120Hz Pad Studio, exam mastery & live leaderboard",
+        "video_desc": "Smooth 60fps walkthrough of Study-OS featuring sub-millisecond Rust/WASM search, in-house 120Hz tablet ink studio, real past exams with grade medals, and live leaderboard.",
         "skip": "Skip to main content",
         "nav_preview": "Preview",
         "nav_features": "Rust & Features",
@@ -225,33 +223,34 @@ def _build_copy(lang: str, *, total_qs: int, total_refs: int, ext_version: str) 
         "kicker_rust": "Rust + WebAssembly",
         "kicker_rest": "<1ms Search · 120Hz Ink · Free & Open Source",
         "hero_h1": 'Built with Rust.<br><span class="sc-accent">Engineered for exam speed.</span>',
-        "hero_lead": f"{qs_en}+ real university exam problems, 120Hz tablet ink, <1ms ⌘K search, and 1-click Canvas + WISEflow sync — right in your browser.",
+        "hero_lead": f"{qs_en}+ real university exam problems, in-house 120Hz GoodNotes canvas, <1ms ⌘K search, and 1-click Canvas sync — right in your browser.",
         "cta_primary": "Open Study-OS →",
         "cta_secondary": f"Sync Canvas v{ext_version} →",
-        "stage_meta": "studyos.no · zero server latency",
+        "stage_meta": "studyos.no · 60fps · zero lag",
         "tabs": [
             ("tour", "12s Tour", ""),
             ("cmdk", "⌘K Rust Search", "Live"),
             ("pad", "120Hz Pad Ink", "Try It"),
             ("runner", "3-Pane Runner", ""),
-            ("duels", "Duels & Metrics", ""),
+            ("duels", "Duels & Exams", ""),
         ],
-        "tour_cap": "Liquid Glass · Rust ⌘K → KaTeX Reference Notes → Spring EBA 1180",
+        "tour_cap": "Rust ⌘K · 120Hz Pad Studio · BI Grade Medals · 3-Pane Runner",
         "runner_cap": "Real BI Past Exam · Live Sprint AI-Par · Keyboard 1–4 / S / O",
         "pad_cap": "49 KB Rust pad_ink_engine.wasm · Solo Math + Phone AI Vision",
-        "duels_cap": "Live Leaderboard · 1v1 Async Elo Duels · Live A–F Grade Projections",
+        "duels_cap": "Live Leaderboard · Exam Mastery A–F · Adaptive Circadian Schedule",
         "pause_lbl": "Pause",
         "cmdk_placeholder": "Search 1,776+ exam tasks, formulas & courses…",
-        "pad_mode_clip": "Watch 120Hz Clip",
+        "pad_mode_clip": "Watch 60fps Clip",
         "pad_mode_live": "Draw Live ✎",
         "pad_open_full": "Open Full Pad Studio ↗",
         "pad_hud": "RUST WASM · Sketch a curve or formula",
         "pad_clear": "Clear",
-        "pulse_init": "EU Edge live · 21 Norwegian universities",
-        "pulse_members_lbl": "students",
-        "pulse_hours_lbl": "verified study time",
-        "pulse_solved_lbl": "problems solved",
-        "pulse_bank_lbl": "curated exam tasks",
+        "pulse_init": "EU Edge live",
+        "pulse_sub": "Real-time Cloudflare D1 · 21 NO universities",
+        "pulse_members_lbl": "Students",
+        "pulse_hours_lbl": "Study Time",
+        "pulse_solved_lbl": "Solved",
+        "pulse_bank_lbl": "Curated Qs",
         "bento_eyebrow": "Architecture & Novel Features",
         "bento_h2": "Only what actually makes you faster.",
         "bento_p": "Zero ads, zero paywalls, zero bloated study-app slop — built on Rust/WASM and local-first privacy.",
@@ -263,23 +262,21 @@ def _build_copy(lang: str, *, total_qs: int, total_refs: int, ext_version: str) 
         "c1_s3": ("PdfCraft WASM", "260 MB", "Local PDFs · 0 uploads"),
         "c1_b1": "Rust WASM ⌘K",
         "c1_b2": "Vanilla JS scan",
-        "c2_tag": "Tablet + Phone",
+        "c2_tag": "In-House GoodNotes · 120Hz",
         "c2_h3": "120Hz Pad Studio & Phone AI",
-        "c2_p": "Write on Xiaomi Pad or iPad in Solo Math Mode with an offline symbolic scratchpad (diff, solve, npv), mirror live to PC over Durable Objects, or beam cropped ink to Phone AI.",
-        "c2_pills": ["Solo Pad Mode", "Live PC Mirror", "Symbolic fx Engine", "Phone AI Vision"],
+        "c2_p": "Write on Xiaomi Pad or iPad with an offline symbolic math scratchpad (diff, solve, npv), mirror live to PC over Durable Objects, or beam ink straight to Phone AI.",
+        "c2_vis_alt": "Study-OS 120Hz Live Pad Studio with linear algebra matrix question, Rust fountain ink, and symbolic Math Scratchpad",
         "c2_link": "Launch Live Pad Studio →",
         "c3_tag": f"{qs_en}+ real problems · {total_refs} reference sheets",
-        "c3_h3": "Real exams, zero AI slop",
-        "c3_p": "Source-tagged past BI exams including Spring 2027 EBA 1180 (Dr. Eriksen) & EBA 2904 Monte Carlo, plus 1,600+ official HK-dir DBH grade distributions.",
-        "c3_try_q": "Try live FLOWmulti (±2%) check: Fixed Costs 240,000 · Price 120 · VC 70 → Break-even units?",
-        "c3_try_ph": "4800",
-        "c3_try_btn": "Check",
-        "c3_link": "Explore Emnebase (1,600+ courses) →",
+        "c3_h3": "Real exams & BI grade mastery",
+        "c3_p": "Source-tagged past BI exams (including Spring 2027 EBA 1180 & EBA 2904 Monte Carlo) with live BI grade medals (A–F), 100% Flawless badges, and 1,600+ official DBH courses.",
+        "c3_vis_alt": "Study-OS Exams Hub showing Grade A medals, Flawless badges, and paper mastery pips",
+        "c3_link": "Explore Exams & Emnebase →",
         "c4_tag": f"Study-OS Sync v{ext_version} · Manifest V3",
         "c4_h3": "1-Click Canvas, WISEflow & TimeEdit",
-        "c4_p": "Reads courses, deadlines, timetables, and WISEflow/Inspera exams strictly from your open tabs. Zero Feide passwords, zero cookie copying — works on all 21 NO unis & *.instructure.com.",
+        "c4_p": "Reads courses, deadlines, timetables, and exam logistics strictly from open tabs. Zero Feide passwords, zero cookie copying — works on all 21 NO unis & *.instructure.com.",
         "c4_nodes": [
-            ("Canvas LMS", "21 NO + Global"),
+            ("Canvas LMS", "21 NO + *.instructure.com"),
             ("WISEflow / Inspera", "Auto-pull v1.8"),
             ("TimeEdit / TP", ".ics Lectures"),
             ("Local IndexedDB", "260 MB PDF Vault"),
@@ -287,12 +284,12 @@ def _build_copy(lang: str, *, total_qs: int, total_refs: int, ext_version: str) 
         "c4_link": "30-second setup guide →",
         "c5_tag": "AI & Developer Bridge",
         "c5_h3": "Adamlite AI, BYOK & Desktop MCP",
-        "c5_p": "Context-aware Socratic tutor with explicit [Context] toggle, automatic Cloudflare fallback, and OpenRouter BYOK — plus 1-click local MCP server (uv) for Claude, Cursor & Antigravity.",
-        "c5_pills": ["[Context] Toggle", "OpenRouter BYOK", "Desktop MCP (uv)", "Web AI Copy-Pack"],
+        "c5_p": "Context-aware Socratic tutor with explicit [Context] toggle, automatic Cloudflare fallback, and OpenRouter BYOK — plus 1-click local MCP server (uv).",
         "c5_link": "Compare tools & AI setup →",
-        "c6_tag": "Circadian · FSRS-5 · Elo",
+        "c6_tag": "Circadian · FSRS-5 · 1v1 Elo",
         "c6_h3": "Adaptive Planner & 1v1 Duels",
-        "c6_p": "Locks 8h sleep, slots heavy math/econ into morning peak focus, rolls missed blocks into Study Debt, and lets classmates race 24h async Elo Duels.",
+        "c6_p": "Locks 8h sleep, slots heavy math/econ into morning peak focus, and lets classmates race 24h async Elo Duels.",
+        "c6_vis_alt": "Study-OS Live Community Leaderboard showing GM podium, Elo ratings, and live studying status",
         "c6_work_lbl": "Part-time work / wk",
         "c6_link": "Open Schedule & Duels →",
         "faq_eyebrow": "Quick Answers",
@@ -383,6 +380,8 @@ def _render_showcase_variant(
     duel_mp4 = _v_url(out_dir, "media/clip-duels.mp4")
     duel_poster = _v_url(out_dir, "media/poster-duels.png")
 
+    exams_poster = _v_url(out_dir, "media/poster-exams.png") if (out_dir / "media/poster-exams.png").is_file() else ws_poster
+
     faqs = SHOWCASE_FAQS_NO if lang == "nb" else SHOWCASE_FAQS
     json_ld = {
         "@context": "https://schema.org",
@@ -446,8 +445,6 @@ def _render_showcase_variant(
         f"          <details>\n            <summary>{escape(q)}</summary>\n            <p>{escape(a)}</p>\n          </details>"
         for q, a in faqs
     )
-    c2_pills = "".join(f'<span class="sc-pill is-brand">{escape(p)}</span>' for p in c["c2_pills"])
-    c5_pills = "".join(f'<span class="sc-pill">{escape(p)}</span>' for p in c["c5_pills"])
     c4_nodes = "".join(
         f'<div class="sc-sync-node"><strong>{escape(n[0])}</strong><span>{escape(n[1])}</span></div>'
         for n in c["c4_nodes"]
@@ -482,7 +479,7 @@ def _render_showcase_variant(
   <meta name="twitter:title" content="{escape(c['og_title'], quote=True)}">
   <meta name="twitter:description" content="{escape(c['og_desc'], quote=True)}">
   <meta name="twitter:image" content="{base}/media/poster-hero.png">
-  <meta name="theme-color" content="#fbfbfa">
+  <meta name="theme-color" content="#f8f9f8">
   <link rel="shortcut icon" href="/favicon.ico?v=3">
   <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
   <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
@@ -519,7 +516,7 @@ def _render_showcase_variant(
   </header>
 
   <main id="main-content" tabindex="-1">
-    <!-- BAND 1: COMPACT HERO + INTERACTIVE STARTUP SHOWCASE WINDOW + LIVE EU D1 PULSE -->
+    <!-- BAND 1: COMPACT HERO + 60FPS INTERACTIVE SHOWCASE WINDOW + OBSIDIAN LIVE TELEMETRY -->
     <section class="sc-hero" id="preview">
       <div class="sc-inner">
         <div class="sc-hero-head">
@@ -536,7 +533,7 @@ def _render_showcase_variant(
           </div>
         </div>
 
-        <!-- FLAGSHIP INTERACTIVE SHOWCASE WINDOW -->
+        <!-- FLAGSHIP 60FPS INTERACTIVE SHOWCASE WINDOW -->
         <div class="sc-stage-frame">
           <div class="sc-stage-chrome">
             <span class="sc-win-dots" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -547,7 +544,7 @@ def _render_showcase_variant(
           </div>
 
           <div class="sc-stage-panels">
-            <!-- Panel 1: 12s Full Tour (eager above-the-fold) -->
+            <!-- Panel 1: 12s 60fps Tour (eager above-the-fold) -->
             <div class="sc-stage-panel" role="tabpanel" id="sc-panel-tour" aria-labelledby="sc-tab-tour" data-stage-panel="tour">
               <div class="sc-stage-panel-inner">
                 <div class="sc-video-box">
@@ -575,7 +572,7 @@ def _render_showcase_variant(
                   <div class="sc-cmdk-chips" aria-label="Quick search presets">
                     <button type="button" class="sc-cmdk-chip is-active" data-cmdk-preset="Lagrange">Lagrange</button>
                     <button type="button" class="sc-cmdk-chip" data-cmdk-preset="IS-LM">IS-LM</button>
-                    <button type="button" class="sc-cmdk-chip" data-cmdk-preset="NPV">NPV / FLOWmulti</button>
+                    <button type="button" class="sc-cmdk-chip" data-cmdk-preset="NPV">NPV / Cash Flow</button>
                     <button type="button" class="sc-cmdk-chip" data-cmdk-preset="Monte Carlo">Monte Carlo</button>
                     <button type="button" class="sc-cmdk-chip" data-cmdk-preset="BCNF">BCNF / SQL</button>
                   </div>
@@ -584,7 +581,7 @@ def _render_showcase_variant(
               </div>
             </div>
 
-            <!-- Panel 3: 120Hz Rust Pad Studio (Real Clip + Playable Mini Canvas!) -->
+            <!-- Panel 3: 120Hz In-House GoodNotes Pad Studio (60fps Clip + Live Drawable Canvas) -->
             <div class="sc-stage-panel" role="tabpanel" id="sc-panel-pad" aria-labelledby="sc-tab-pad" data-stage-panel="pad" hidden="until-found">
               <div class="sc-stage-panel-inner">
                 <div class="sc-pad-modebar">
@@ -592,7 +589,7 @@ def _render_showcase_variant(
                     <button type="button" class="is-active" data-pad-mode="clip">{escape(c['pad_mode_clip'])}</button>
                     <button type="button" data-pad-mode="live">{escape(c['pad_mode_live'])}</button>
                   </div>
-                  <a class="sc-card-link" style="color:#5eead4 !important;margin:0" href="./snap.html?solo=1" data-enter-workspace>{escape(c['pad_open_full'])}</a>
+                  <a class="sc-card-link" style="margin:0" href="./snap.html?solo=1" data-enter-workspace>{escape(c['pad_open_full'])}</a>
                 </div>
                 <div id="sc-pad-clip-view" class="sc-video-box">
                   <video id="sc-vid-pad" data-sc-video muted loop playsinline loading="lazy" preload="none" poster="{pad_poster}" width="1280" height="720">
@@ -636,7 +633,7 @@ def _render_showcase_variant(
               </div>
             </div>
 
-            <!-- Panel 5: 1v1 Duels, Leaderboard & Metrics -->
+            <!-- Panel 5: Duels, Leaderboard & Exam Mastery -->
             <div class="sc-stage-panel" role="tabpanel" id="sc-panel-duels" aria-labelledby="sc-tab-duels" data-stage-panel="duels" hidden="until-found">
               <div class="sc-stage-panel-inner">
                 <div class="sc-video-box">
@@ -654,27 +651,31 @@ def _render_showcase_variant(
           </div>
         </div>
 
-        <!-- LIVE INTERACTIVE EU D1 TELEMETRY & GROWTH PULSE BAR -->
+        <!-- OBSIDIAN LIVE TELEMETRY & MOMENTUM DASHBOARD BAR -->
         <div class="sc-pulse-bar" id="sc-pulse-bar" aria-label="Live Study-OS community telemetry">
-          <div class="sc-pulse-live">
-            <span class="sc-live-dot" aria-hidden="true"></span>
-            <span id="sc-live-label">{escape(c['pulse_init'])}</span>
-          </div>
-          <div class="sc-pulse-metrics">
-            <span class="sc-pulse-chip"><strong id="sc-live-members">100+</strong> {escape(c['pulse_members_lbl'])}</span>
-            <span class="sc-pulse-chip"><strong id="sc-live-hours">195h+</strong> {escape(c['pulse_hours_lbl'])}</span>
-            <span class="sc-pulse-chip"><strong id="sc-live-solved">1,080+</strong> {escape(c['pulse_solved_lbl'])}</span>
-            <span class="sc-pulse-chip"><strong>{qs_display}</strong> {escape(c['pulse_bank_lbl'])}</span>
-            <div class="sc-pulse-spark-wrap" id="sc-pulse-spark-wrap" hidden>
-              <div class="sc-pulse-spark" id="sc-pulse-spark" role="group" aria-label="14-day student activity sparkline"></div>
-              <span class="sc-spark-readout" id="sc-spark-readout"></span>
+          <div class="sc-pulse-live-col">
+            <div class="sc-pulse-live">
+              <span class="sc-live-dot" aria-hidden="true"></span>
+              <span id="sc-live-label">{escape(c['pulse_init'])}</span>
+              <span class="sc-pulse-course-tag" id="sc-live-course" hidden></span>
             </div>
+            <span class="sc-pulse-sub">{escape(c['pulse_sub'])}</span>
+          </div>
+          <div class="sc-pulse-kpis">
+            <div class="sc-pulse-kpi is-accent"><strong id="sc-live-members">102</strong><span>{escape(c['pulse_members_lbl'])}</span></div>
+            <div class="sc-pulse-kpi"><strong id="sc-live-hours">200h+</strong><span>{escape(c['pulse_hours_lbl'])}</span></div>
+            <div class="sc-pulse-kpi"><strong id="sc-live-solved">1,160+</strong><span>{escape(c['pulse_solved_lbl'])}</span></div>
+            <div class="sc-pulse-kpi"><strong>{qs_display}</strong><span>{escape(c['pulse_bank_lbl'])}</span></div>
+          </div>
+          <div class="sc-pulse-spark-wrap" id="sc-pulse-spark-wrap">
+            <div class="sc-pulse-spark" id="sc-pulse-spark" role="group" aria-label="Live student study momentum"></div>
+            <span class="sc-spark-readout" id="sc-spark-readout">EU Edge · Live</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- BAND 2: COMPACT 6-CARD BENTO (RUST SPEED & NOVEL FEATURES ONLY) -->
+    <!-- BAND 2: OBSIDIAN VISUAL BENTO GRID (Zero Bland White Boxes!) -->
     <section class="sc-section" id="features" aria-labelledby="bento-title">
       <div class="sc-inner">
         <div class="sc-sec-head" data-reveal>
@@ -686,8 +687,8 @@ def _render_showcase_variant(
         </div>
 
         <div class="sc-bento">
-          <!-- Card 1: Built with Rust -> WebAssembly (Span 7, Dark Accent) -->
-          <article class="sc-card span-7 is-dark" data-reveal>
+          <!-- Card 1: Built with Rust -> WebAssembly (Span 7) -->
+          <article class="sc-card span-7 is-rust" data-reveal>
             <div>
               <span class="sc-card-tag">{escape(c['c1_tag'])}</span>
               <h3>{escape(c['c1_h3'])}</h3>
@@ -724,36 +725,42 @@ def _render_showcase_variant(
             </div>
           </article>
 
-          <!-- Card 2: 120Hz Pad Studio + Phone AI Companion (Span 5) -->
+          <!-- Card 2: In-House 120Hz GoodNotes Studio with Real Visual Preview (Span 5) -->
           <article class="sc-card span-5" data-reveal>
             <div>
               <span class="sc-card-tag">{escape(c['c2_tag'])}</span>
               <h3>{escape(c['c2_h3'])}</h3>
               <p>{escape(c['c2_p'])}</p>
             </div>
-            <div class="sc-pill-row">{c2_pills}</div>
+            <div class="sc-card-visual">
+              <img src="{pad_poster}" alt="{escape(c['c2_vis_alt'], quote=True)}" width="1280" height="720" loading="lazy" decoding="async">
+              <div class="sc-card-vis-badges">
+                <span class="sc-vis-badge">49 KB RUST</span>
+                <span class="sc-vis-badge">fx SOLVER</span>
+                <span class="sc-vis-badge">PHONE AI</span>
+              </div>
+            </div>
             <a class="sc-card-link" href="./snap.html?solo=1" data-enter-workspace>{escape(c['c2_link'])}</a>
           </article>
 
-          <!-- Card 3: Real Exams + Interactive Break-Even Check (Span 5) -->
+          <!-- Card 3: Real Past Exams & BI Grade Mastery Visual Card (Span 5) -->
           <article class="sc-card span-5" data-reveal>
             <div>
               <span class="sc-card-tag">{escape(c['c3_tag'])}</span>
               <h3>{escape(c['c3_h3'])}</h3>
               <p>{escape(c['c3_p'])}</p>
             </div>
-            <div class="sc-mini-try">
-              <div class="sc-mini-try-q">{escape(c['c3_try_q'])}</div>
-              <div class="sc-mini-try-row">
-                <input type="text" id="sc-try-be-input" inputmode="decimal" placeholder="{escape(c['c3_try_ph'], quote=True)}" aria-label="Break-even units input">
-                <button type="button" id="sc-try-be-btn">{escape(c['c3_try_btn'])}</button>
+            <div class="sc-card-visual">
+              <img src="{exams_poster}" alt="{escape(c['c3_vis_alt'], quote=True)}" width="1280" height="720" loading="lazy" decoding="async">
+              <div class="sc-card-vis-badges">
+                <span class="sc-vis-badge">★ GRADE A · 93%</span>
+                <span class="sc-vis-badge">1,600+ DBH</span>
               </div>
-              <div class="sc-try-status" id="sc-try-be-status" role="status" aria-live="polite"></div>
             </div>
             <a class="sc-card-link" href="./emnebase.html">{escape(c['c3_link'])}</a>
           </article>
 
-          <!-- Card 4: 1-Click Canvas + WISEflow + TimeEdit Sync v1.8.0 (Span 7) -->
+          <!-- Card 4: 1-Click Canvas, WISEflow & TimeEdit Sync Console (Span 7) -->
           <article class="sc-card span-7" data-reveal>
             <div>
               <span class="sc-card-tag">{escape(c['c4_tag'])}</span>
@@ -764,18 +771,22 @@ def _render_showcase_variant(
             <a class="sc-card-link" href="./bi-canvas-timeedit-sync.html">{escape(c['c4_link'])}</a>
           </article>
 
-          <!-- Card 5: Adamlite AI + OpenRouter BYOK & Desktop MCP (Span 6) -->
+          <!-- Card 5: Adamlite AI + OpenRouter BYOK & Desktop MCP Terminal (Span 6) -->
           <article class="sc-card" data-reveal>
             <div>
               <span class="sc-card-tag">{escape(c['c5_tag'])}</span>
               <h3>{escape(c['c5_h3'])}</h3>
               <p>{escape(c['c5_p'])}</p>
             </div>
-            <div class="sc-pill-row">{c5_pills}</div>
+            <div class="sc-code-mini" aria-label="Study-OS local MCP bridge example">
+              <div><span class="m">$</span> <span class="k">uv run</span> tools/study_os_mcp.py</div>
+              <div><span class="k">✓</span> Claude · Cursor · Antigravity · Socratic Mode</div>
+              <div><span class="k">✓</span> [Context] Toggle · OpenRouter BYOK · Cloudflare Fallback</div>
+            </div>
             <a class="sc-card-link" href="./compare.html">{escape(c['c5_link'])}</a>
           </article>
 
-          <!-- Card 6: Circadian dlPFC Planner + FSRS-5 + 1v1 Duels (Span 6) -->
+          <!-- Card 6: Circadian dlPFC + 1v1 Elo Duels (Span 6) -->
           <article class="sc-card" data-reveal>
             <div>
               <span class="sc-card-tag">{escape(c['c6_tag'])}</span>
@@ -785,7 +796,7 @@ def _render_showcase_variant(
             <div class="sc-cal-mini">
               <div class="sc-cal-top">
                 <label for="sc-work-slider">{escape(c['c6_work_lbl'])}</label>
-                <span id="sc-work-val">10h / wk</span>
+                <span id="sc-work-val" style="color:#5eead4">10h / wk</span>
               </div>
               <input type="range" id="sc-work-slider" min="0" max="40" step="2" value="10">
               <div class="sc-cal-out">

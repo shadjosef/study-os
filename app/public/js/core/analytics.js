@@ -201,6 +201,8 @@
    * @property {number} revisit
    * @property {number} inProgress
    * @property {number} touched
+   * @property {number} attempted
+   * @property {boolean} flawless
    * @property {number} pct
    * @property {number} revisitPct
    * @property {'completed' | 'in_progress' | 'not_started'} status
@@ -1054,6 +1056,9 @@
     });
 
     const touched = done + revisit + inProgress;
+    const attempted = done + revisit;
+    const hasFullCoverage = total > 0 && attempted >= total;
+    const flawless = total > 0 && done >= total && revisit === 0;
     const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
     const revisitPct = total > 0 ? Math.min(100 - pct, Math.round((revisit / total) * 100)) : 0;
     const hasSavedSit = Boolean(
@@ -1070,6 +1075,7 @@
     const status =
       savedCompletedAttempts > 0 ||
       (total > 0 && done >= total) ||
+      hasFullCoverage ||
       (hasSavedSit && savedBestGraded >= Math.max(1, total))
         ? 'completed'
         : touched > 0 || hasSavedSit
@@ -1077,7 +1083,11 @@
         : 'not_started';
     const avgAccPct = accCount > 0 ? Math.round((accSum / accCount) * 100) : null;
 
-    const completedAttempts = savedResult ? savedCompletedAttempts : status === 'completed' ? 1 : 0;
+    const completedAttempts = savedResult
+      ? Math.max(savedCompletedAttempts, hasFullCoverage || (total > 0 && done >= total) ? 1 : 0)
+      : status === 'completed'
+      ? 1
+      : 0;
     const hasCompletedSit = Boolean(hasSavedSit && (completedAttempts > 0 || status === 'completed'));
 
     /** @type {EctsGradeLike | null} */
@@ -1088,11 +1098,22 @@
     /** @type {number | null} */
     let lastPct = null;
 
+    const derivedFullPct = total > 0
+      ? (accCount >= total && avgAccPct != null ? avgAccPct : Math.round((done / total) * 100))
+      : null;
+
     if (hasSavedSit && savedResult) {
-      bestPct = Math.round(Number(savedResult.bestPct ?? savedResult.lastPct));
+      const savedBest = Math.round(Number(savedResult.bestPct ?? savedResult.lastPct));
+      const useDerivedUpgrade = hasFullCoverage && derivedFullPct != null && derivedFullPct > savedBest && savedCompletedAttempts === 0;
+      bestPct = useDerivedUpgrade ? derivedFullPct : savedBest;
       lastPct = Math.round(Number(savedResult.lastPct ?? bestPct));
       grade = resolveGradeFromPct(bestPct);
-      gradeSource = hasCompletedSit ? 'official' : 'estimate';
+      gradeSource = hasCompletedSit || hasFullCoverage ? 'official' : 'estimate';
+    } else if (hasFullCoverage && derivedFullPct != null) {
+      bestPct = derivedFullPct;
+      lastPct = derivedFullPct;
+      grade = resolveGradeFromPct(derivedFullPct);
+      gradeSource = 'derived';
     } else if (avgAccPct != null && total > 0) {
       const fullCoverage = accCount >= total || status === 'completed';
       bestPct = avgAccPct;
@@ -1140,8 +1161,10 @@
       revisit,
       inProgress,
       touched,
-      pct: status === 'completed' ? 100 : pct,
-      revisitPct: status === 'completed' ? 0 : revisitPct,
+      attempted,
+      flawless,
+      pct: flawless ? 100 : pct,
+      revisitPct: flawless ? 0 : revisitPct,
       status,
       avgAccPct,
       firstUndoneIdx,

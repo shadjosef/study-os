@@ -321,10 +321,26 @@ test('exam attempt comparison, aid unit counting, history normalization & paper 
     null
   );
   assert.equal(prog.status, 'completed');
+  assert.equal(prog.flawless, true);
   assert.equal(prog.grade?.letter, 'A');
   assert.equal(prog.gradeSource, 'official');
   assert.equal(prog.isGradeA, true);
   assert.equal(prog.gradingLabel, 'Auto-graded');
+
+  // Paper with 100% questions attempted (16 done + 2 revisit = 18/18 -> 89% BI Grade A) counts as completed (1x)
+  const fullAttemptIds = Array.from({ length: 18 }, (_, i) => `eq-${i + 1}`);
+  const fullAttemptRecs = Object.fromEntries(
+    fullAttemptIds.map((id, idx) => [id, { status: idx < 16 ? 'done' : 'revisit' }])
+  );
+  const fullAttemptProg = analytics.computeExamPaperProgress(fullAttemptIds, fullAttemptRecs, new Map());
+  assert.equal(fullAttemptProg.status, 'completed');
+  assert.equal(fullAttemptProg.attempted, 18);
+  assert.equal(fullAttemptProg.completedAttempts, 1);
+  assert.equal(fullAttemptProg.flawless, false);
+  assert.equal(fullAttemptProg.bestPct, 89);
+  assert.equal(fullAttemptProg.grade?.letter, 'A');
+  assert.equal(fullAttemptProg.isGradeA, true);
+  assert.equal(fullAttemptProg.revisit, 2);
 
   // Empty paper guard
   const emptyProg = analytics.computeExamPaperProgress([], {}, new Map());

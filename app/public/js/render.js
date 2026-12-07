@@ -5414,6 +5414,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
             hoursSinceLatestAi: Number.isFinite(Number(raw.hoursSinceLatestAi)) ? Number(raw.hoursSinceLatestAi) : null,
             totalQuestions: Math.max(0, Number(raw.totalQuestions || 0)),
             passedCount: Math.max(0, Number(raw.passedCount || 0)),
+            completedAttempts: Math.max(0, Number(raw.completedAttempts || 0)),
+            flawless: Boolean(raw.flawless),
             hasCompletedAttempt: Boolean(raw.hasCompletedAttempt),
             bestGrade: raw.bestGrade ?? null,
             isMidRetry: Boolean(raw.isMidRetry),
@@ -5626,29 +5628,36 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         }
       }
 
-      // 2. Red failed / AI-assisted badge pill
+      // 2. Motivating mastery / missed pill (avoid gloomy red spam on passing papers!)
       card.querySelectorAll('[data-exam-fail-badge]').forEach((el) => el.remove());
+      const isPassingPaper = Boolean(summary.hasCompletedAttempt && bestG && bestG.letter !== 'F');
       if (failCount > 0 && bodyEl) {
         const badgeLabel = aiCount > 0 && aiCount >= failCount
-          ? `${aiCount} AI-assisted`
+          ? `${aiCount} AI-assisted · retry solo`
+          : isPassingPaper
+          ? `${failCount} left for 100% ★`
           : aiCount > 0
-          ? `${failCount} failed / AI`
-          : `${failCount} failed`;
+          ? `${failCount} to fix (${aiCount} AI)`
+          : `${failCount} to review`;
         const hrsNote = summary.hoursSinceLatestAi != null
           ? ` · last AI assist ${Math.max(0, Math.round(summary.hoursSinceLatestAi))}h ago`
           : '';
-        const badgeTip = `${failCount} task${failCount === 1 ? '' : 's'} to retry solo${aiCount > 0 ? ` (${aiCount} AI-assisted${hrsNote})` : ''}`;
+        const badgeTip = `${failCount} task${failCount === 1 ? '' : 's'} remaining for 100% Flawless${aiCount > 0 ? ` (${aiCount} AI-assisted${hrsNote})` : ''}`;
         const pillWrap = document.createElement('div');
         pillWrap.className = 'exam-fail-row';
         pillWrap.dataset.examFailBadge = '1';
-        pillWrap.innerHTML = `<span class="exam-fail-pill" title="${esc(badgeTip)}">${icon('alert', { size: 11 })} ${esc(badgeLabel)}</span>`;
+        const pillCls = isPassingPaper ? 'exam-to-perfect-pill' : 'exam-fail-pill';
+        const pillIco = isPassingPaper ? icon('star', { size: 11 }) : icon('alert', { size: 11 });
+        pillWrap.innerHTML = `<span class="${pillCls}" title="${esc(badgeTip)}">${pillIco} ${esc(badgeLabel)}</span>`;
         const metaEl = bodyEl.querySelector('.exam-pack-meta');
         if (metaEl) metaEl.after(pillWrap);
         else bodyEl.appendChild(pillWrap);
       }
 
-      // 3. "Retry Failed (N)" & "Retake Exam" action bar
+      // 3. Motivating "Fix N → 100% ★" & "Retake #N" action bar
       card.querySelectorAll('.exam-card-quick-actions').forEach((el) => el.remove());
+      const compCount = Math.max(Number(summary.completedAttempts || 0), Number(card.dataset.sitCompCount || 0));
+      const nextRunNum = Math.max(2, compCount + 1);
       const hasAttempted = Boolean(
         summary.hasCompletedAttempt
         || summary.passedCount > 0
@@ -5663,10 +5672,13 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         actionsBar.className = 'exam-card-quick-actions';
         const btnHtml = [];
         if (failCount > 0) {
-          btnHtml.push(`<button type="button" class="exam-retry-failed-btn" data-exam-retry-failed="1">${icon('refresh', { size: 12 })} Retry Failed (${failCount})</button>`);
+          const fixCls = isPassingPaper ? 'exam-fix-btn' : 'exam-retry-failed-btn';
+          const fixLbl = isPassingPaper ? `Fix ${failCount} → 100% ★` : `Fix Missed (${failCount})`;
+          btnHtml.push(`<button type="button" class="${fixCls}" data-exam-retry-failed="1">${icon('refresh', { size: 12 })} ${esc(fixLbl)}</button>`);
         }
         if (hasAttempted) {
-          btnHtml.push(`<button type="button" class="exam-retake-btn" data-exam-retake="1">${icon('play', { size: 12 })} Retake Exam</button>`);
+          const retakeLbl = compCount > 0 ? `Retake #${nextRunNum}` : 'Fresh Sit';
+          btnHtml.push(`<button type="button" class="exam-retake-btn" data-exam-retake="1">${icon('play', { size: 12 })} ${esc(retakeLbl)}</button>`);
         }
         actionsBar.innerHTML = btnHtml.join('');
 

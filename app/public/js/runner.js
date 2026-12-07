@@ -3263,6 +3263,16 @@ window.StudyRunner = (() => {
       if (!failedIds.includes(qid)) failedIds.push(qid);
     }
 
+    const attemptedCount = passedCount + failedIds.length;
+    const hasFullCoverage = totalQuestions > 0 && attemptedCount >= totalQuestions;
+    const effectiveHasCompleted = hasCompletedAttempt || hasFullCoverage;
+    const flawless = Boolean(totalQuestions > 0 && passedCount >= totalQuestions && failedIds.length === 0);
+    if (!bestGrade && hasFullCoverage) {
+      const derivedPct = Math.round((passedCount / totalQuestions) * 100);
+      const derivedG = window.StudyApp?.gradeFromPct?.(derivedPct) || fallbackGradeFromPct(derivedPct);
+      bestGrade = derivedG ? { letter: derivedG.letter, pct: derivedPct, cls: derivedG.cls } : null;
+    }
+
     return {
       failedIds,
       aiAssistedIds: spacing.aiAssistedIds,
@@ -3270,7 +3280,10 @@ window.StudyRunner = (() => {
       hoursSinceLatestAi: spacing.hoursSinceLatestAi,
       totalQuestions,
       passedCount,
-      hasCompletedAttempt,
+      attemptedCount,
+      completedAttempts: Math.max(compCount, hasFullCoverage ? 1 : 0),
+      flawless,
+      hasCompletedAttempt: effectiveHasCompleted,
       bestGrade,
       isMidRetry,
     };
@@ -5494,6 +5507,36 @@ window.StudyRunner = (() => {
     renderRunner();
   }
 
+  function isSmartSkipExamRun(run) {
+    if (!run || run.mode !== 'exam') return false;
+    const blindUnfin = run.examStyle === 'blind' && !run.paperSubmitted;
+    if (blindUnfin) return false;
+    return Boolean(run.retryFailedOnly || !run.freshExamSit);
+  }
+
+  function resolveSmartNextExamIdx(run, fromIdx) {
+    if (!run || !Array.isArray(run.questionIds)) return -1;
+    const len = run.questionIds.length;
+    if (len <= 1) return -1;
+    if (!isSmartSkipExamRun(run)) {
+      return fromIdx + 1 < len ? fromIdx + 1 : -1;
+    }
+    const isGreen = (qid) => {
+      const itemSt = run.items?.[qid];
+      if (itemSt?.loggedAttempt) return Number(itemSt.loggedAccuracy ?? itemSt.score ?? 0) >= 0.85;
+      if (run.retryFailedOnly) return false;
+      const rec = window.StudyApp?.getProgressRecord?.(qid);
+      return rec?.status === 'done';
+    };
+    for (let i = fromIdx + 1; i < len; i++) {
+      if (!isGreen(run.questionIds[i])) return i;
+    }
+    for (let i = 0; i < fromIdx; i++) {
+      if (!isGreen(run.questionIds[i])) return i;
+    }
+    return -1;
+  }
+
   function renderRunnerNotice(isBlindUnfinished) {
     const notice = document.getElementById('runner-notice');
     const score = activeRun.paperScoreSummary;
@@ -6448,9 +6491,22 @@ window.StudyRunner = (() => {
     }
 
     // Solution, Self-Verification Rubric & Optional 1-Tap Difficulty Adaptation
-    const hasMoreQuestions = activeRun.index + 1 < activeRun.questionIds.length;
-    const nextShortLbl = hasMoreQuestions ? 'Next →' : 'Finish';
-    const nextFullLbl = `${hasMoreQuestions ? 'Next Question →' : 'Finish Run'}${shortcutHelpSpan(sc.next)}`;
+    // Smart Next-Pending jump for guided/continue/retry exam runs: skip already-green mastered questions
+    // and leap straight to the next unanswered or red (failed/revisit) question.
+    const isSmartSkipExam = isSmartSkipExamRun(activeRun);
+    const smartNextIdx = isSmartSkipExam ? resolveSmartNextExamIdx(activeRun, activeRun.index) : -1;
+    const sequentialNextIdx = activeRun.index + 1 < activeRun.questionIds.length ? activeRun.index + 1 : -1;
+    const resolvedNextIdx = isSmartSkipExam ? smartNextIdx : sequentialNextIdx;
+    const hasMoreQuestions = resolvedNextIdx >= 0;
+    const isSmartLeap = isSmartSkipExam && smartNextIdx >= 0 && smartNextIdx !== activeRun.index + 1;
+    const smartTargetQid = smartNextIdx >= 0 ? activeRun.questionIds[smartNextIdx] : '';
+    const smartTargetRec = smartTargetQid ? window.StudyApp?.getProgressRecord?.(smartTargetQid) : null;
+    const smartTargetIsRed = smartTargetRec?.status === 'revisit' || Boolean(activeRun.retryFailedOnly);
+    const smartLabel = isSmartLeap
+      ? `${smartTargetIsRed ? 'Next Missed' : 'Next Pending'} (Q${smartNextIdx + 1}) →`
+      : 'Next →';
+    const nextShortLbl = hasMoreQuestions ? smartLabel : 'Finish';
+    const nextFullLbl = `${hasMoreQuestions ? (isSmartLeap ? smartLabel : 'Next Question →') : 'Finish Run'}${shortcutHelpSpan(sc.next)}`;
     const gotItTip = sc.gotIt ? ` (Shortcut: ${sc.gotIt.toUpperCase()})` : '';
     const revisitTip = sc.revisit ? ` (Shortcut: ${sc.revisit.toUpperCase()})` : '';
     const nextEnterTip = sc.next ? ` (Shortcut: ${sc.next.toUpperCase()} / Enter)` : ' (Shortcut: Enter)';
@@ -8896,6 +8952,15 @@ window.StudyRunner = (() => {
     });
 
     const advanceToNextOrEnd = () => {
+      if (isSmartSkipExam) {
+        const nextPending = resolveSmartNextExamIdx(activeRun, activeRun.index);
+        if (nextPending >= 0) {
+          enterQuestion(nextPending);
+          return;
+        }
+        openEndRunModal();
+        return;
+      }
       if (activeRun.index + 1 < activeRun.questionIds.length) enterQuestion(activeRun.index + 1);
       else openEndRunModal();
     };
@@ -10643,9 +10708,15 @@ window.StudyRunner = (() => {
         if (nextBtn && !nextBtn.disabled) {
           nextBtn.click();
           consumeShortcut();
-        } else if (activeRun.index + 1 < activeRun.questionIds.length) {
-          enterQuestion(activeRun.index + 1);
-          consumeShortcut();
+        } else {
+          const jumpIdx = resolveSmartNextExamIdx(activeRun, activeRun.index);
+          if (jumpIdx >= 0) {
+            enterQuestion(jumpIdx);
+            consumeShortcut();
+          } else if (activeRun.index + 1 < activeRun.questionIds.length) {
+            enterQuestion(activeRun.index + 1);
+            consumeShortcut();
+          }
         }
       } else if (key === 'enter') {
         if (e.target?.closest?.('[data-mcq-idx], button, a, summary')) return;
@@ -10718,9 +10789,15 @@ window.StudyRunner = (() => {
         if (nextBtn && !nextBtn.disabled) {
           nextBtn.click();
           consumeShortcut();
-        } else if (activeRun.index + 1 < activeRun.questionIds.length) {
-          enterQuestion(activeRun.index + 1);
-          consumeShortcut();
+        } else {
+          const jumpIdx = resolveSmartNextExamIdx(activeRun, activeRun.index);
+          if (jumpIdx >= 0) {
+            enterQuestion(jumpIdx);
+            consumeShortcut();
+          } else if (activeRun.index + 1 < activeRun.questionIds.length) {
+            enterQuestion(activeRun.index + 1);
+            consumeShortcut();
+          }
         }
       } else if (key === 'arrowleft') {
         if (isSliderOrDivider) return;

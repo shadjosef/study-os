@@ -9431,6 +9431,7 @@ window.StudyApp = (() => {
         qIds,
         isPast: true,
         isFullPast: !isPartialPast && !isParallelCopy,
+        isParallelCopy,
         priorityRank,
         sortScore: (priorityRank ? (300000 - priorityRank * 1000) : (baseScore + examSortYearScore(col))),
       };
@@ -9511,12 +9512,15 @@ window.StudyApp = (() => {
     });
 
     const touched = done + revisit + inProgress;
+    const attempted = done + revisit;
+    const hasFullCoverage = total > 0 && attempted >= total;
+    const flawless = total > 0 && done >= total && revisit === 0;
     const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
     const revisitPct = total > 0 ? Math.min(100 - pct, Math.round((revisit / total) * 100)) : 0;
     const hasSavedSit = Boolean(savedResult && Number.isFinite(Number(savedResult.bestPct ?? savedResult.lastPct)));
     const savedCompletedAttempts = savedResult ? inferCompletedAttempts(savedResult) : 0;
     const savedBestGraded = Math.max(Number(savedResult?.bestGradedCount || 0), Number(savedResult?.gradedCount || 0));
-    const status = savedCompletedAttempts > 0 || (total > 0 && done >= total) || (hasSavedSit && savedBestGraded >= Math.max(1, total))
+    const status = savedCompletedAttempts > 0 || (total > 0 && done >= total) || hasFullCoverage || (hasSavedSit && savedBestGraded >= Math.max(1, total))
       ? 'completed'
       : touched > 0 || hasSavedSit
       ? 'in_progress'
@@ -9524,20 +9528,30 @@ window.StudyApp = (() => {
     const avgAccPct = accCount > 0 ? Math.round((accSum / accCount) * 100) : null;
 
     const completedAttempts = savedResult
-      ? savedCompletedAttempts
+      ? Math.max(savedCompletedAttempts, hasFullCoverage || (total > 0 && done >= total) ? 1 : 0)
       : (status === 'completed' ? 1 : 0);
     const hasCompletedSit = Boolean(hasSavedSit && (completedAttempts > 0 || status === 'completed'));
 
-    // Resolve BI Letter Grade (only official/full when the paper is actually completed; partial sits stay 'estimate')
+    // Resolve BI Letter Grade (official/derived when completed or 100% attempted; partial sits stay 'estimate')
     let grade = null;
     let gradeSource = '';
     let bestPct = null;
     let lastPct = null;
+    const derivedFullPct = total > 0
+      ? (accCount >= total && avgAccPct != null ? avgAccPct : Math.round((done / total) * 100))
+      : null;
     if (hasSavedSit) {
-      bestPct = Math.round(Number(savedResult.bestPct ?? savedResult.lastPct));
+      const savedBest = Math.round(Number(savedResult.bestPct ?? savedResult.lastPct));
+      const useDerivedUpgrade = hasFullCoverage && derivedFullPct != null && derivedFullPct > savedBest && savedCompletedAttempts === 0;
+      bestPct = useDerivedUpgrade ? derivedFullPct : savedBest;
       lastPct = Math.round(Number(savedResult.lastPct ?? bestPct));
       grade = gradeFromPct(bestPct);
-      gradeSource = hasCompletedSit ? 'official' : 'estimate';
+      gradeSource = hasCompletedSit || hasFullCoverage ? 'official' : 'estimate';
+    } else if (hasFullCoverage && derivedFullPct != null) {
+      bestPct = derivedFullPct;
+      lastPct = derivedFullPct;
+      grade = gradeFromPct(derivedFullPct);
+      gradeSource = 'derived';
     } else if (avgAccPct != null && total > 0) {
       const fullCoverage = accCount >= total || status === 'completed';
       bestPct = avgAccPct;
@@ -9579,8 +9593,10 @@ window.StudyApp = (() => {
       revisit,
       inProgress,
       touched,
-      pct: status === 'completed' ? 100 : pct,
-      revisitPct: status === 'completed' ? 0 : revisitPct,
+      attempted,
+      flawless,
+      pct: flawless ? 100 : pct,
+      revisitPct: flawless ? 0 : revisitPct,
       status,
       avgAccPct,
       firstUndoneIdx,
@@ -9661,6 +9677,7 @@ window.StudyApp = (() => {
       });
       if (!maintLocked) {
         for (const p of papers) {
+          if (p.meta.isParallelCopy) continue;
           globalPapersTotal++;
           if (p.prog.status === 'completed') globalPapersDone++;
           else if (p.prog.status === 'in_progress') globalPapersInProg++;
@@ -9677,7 +9694,7 @@ window.StudyApp = (() => {
             globalNeedsA++;
           }
           globalQsTotal += p.prog.total;
-          globalQsDone += p.prog.status === 'completed' ? p.prog.total : Math.min(p.prog.total, p.prog.done);
+          globalQsDone += p.prog.flawless ? p.prog.total : Math.min(p.prog.total, p.prog.done);
           globalCompletedAttempts += Number(p.prog.completedAttempts || 0);
         }
       }
@@ -9726,12 +9743,22 @@ window.StudyApp = (() => {
       ].filter(Boolean).join(' · ');
 
       // Best attempt + hint/reference status + completed attempts strip
+      const isFlawless = Boolean(prog.flawless || (prog.total > 0 && prog.done >= prog.total && prog.revisit === 0));
+      const histComplete = (prog.attemptHistory || []).filter((h) => h && h.complete && Number.isFinite(Number(h.pct)));
+      const scoreDelta = histComplete.length >= 2
+        ? Math.round(Number(prog.bestPct || 0) - Number(histComplete[histComplete.length - 1].pct || 0))
+        : 0;
       let bestSummaryHtml = '';
       if (hasBestAttempt) {
         const bestStar = g.letter === 'A' ? `${uiIco('star', { size: 11 })} ` : '';
         const chips = [];
-        if (isCleanBest) {
+        if (isFlawless) {
+          chips.push(`<span class="exam-flawless-pill" title="100% of questions mastered — zero missed items remaining">${uiIco('star', { size: 11 })} Flawless</span>`);
+        } else if (isCleanBest) {
           chips.push(`<span class="exam-hint-chip is-clean" title="${openBook ? 'Best attempt completed with 0 hints' : 'Best attempt completed closed-book with 0 hints & 0 reference opens'}">${uiIco('check', { size: 11 })} Clean</span>`);
+        }
+        if (scoreDelta > 0) {
+          chips.push(`<span class="exam-delta-chip" title="Improved +${scoreDelta}% from your first completed attempt">+${scoreDelta}% ↑</span>`);
         }
         if (bestHints > 0) {
           chips.push(`<span class="exam-hint-chip is-assisted" title="Best attempt used ${bestHints} hint${bestHints === 1 ? '' : 's'}${prog.bestRawPct && prog.bestRawPct !== prog.bestPct ? ` (raw ${prog.bestRawPct}% → ${prog.bestPct}%)` : ''}${prog.bestCleanGrade ? ` · Clean best: ${prog.bestCleanGrade.letter} ${prog.bestCleanPct}%` : ''}">${uiIco('lightbulb', { size: 12 })} ${bestHints} hint${bestHints === 1 ? '' : 's'}</span>`);
@@ -9741,16 +9768,17 @@ window.StudyApp = (() => {
         }
         bestSummaryHtml = `<span class="exam-best-label">Best <b class="exam-inline-grade ${g.cls}">${bestStar}${g.letter} · ${prog.bestPct}%</b></span>${chips.join('')}`;
       } else if (prog.status === 'in_progress') {
-        bestSummaryHtml = `<span class="exam-best-label muted">Not completed yet</span>`;
+        const leftQs = Math.max(0, prog.total - (prog.attempted ?? (prog.done + prog.revisit)));
+        bestSummaryHtml = `<span class="exam-best-label muted">${leftQs > 0 ? `${leftQs} Q${leftQs === 1 ? '' : 's'} left to grade` : 'In progress'}</span>`;
       } else {
-        bestSummaryHtml = `<span class="exam-best-label muted">No completed attempt yet</span>`;
+        bestSummaryHtml = `<span class="exam-best-label muted">Ready · Target A</span>`;
       }
 
       const canInspectHistory = Boolean(prog.savedResult || prog.attemptHistory.length > 0);
-      const compLabel = `${compCount} completed`;
+      const compLabel = compCount > 0 ? `${compCount}× cleared` : '0×';
       const attemptsBadgeHtml = canInspectHistory
-        ? `<button type="button" class="exam-attempts-pill is-clickable" data-exam-history="${esc(c.courseId)}:${esc(col.id)}" data-exam-history-title="${esc(examLabel(col.title))}" title="Inspect best attempt &amp; completed attempts">${esc(compLabel)} ▾</button>`
-        : `<span class="exam-attempts-pill ${compCount > 0 ? '' : 'is-zero'}">${esc(compLabel)}</span>`;
+        ? `<button type="button" class="exam-attempts-pill is-clickable ${compCount >= 2 ? 'is-multi' : ''}" data-exam-history="${esc(c.courseId)}:${esc(col.id)}" data-exam-history-title="${esc(examLabel(col.title))}" title="Inspect best attempt &amp; completion history">${esc(compLabel)} ▾</button>`
+        : `<span class="exam-attempts-pill ${compCount > 0 ? (compCount >= 2 ? 'is-multi' : '') : 'is-zero'}">${esc(compLabel)}</span>`;
 
       const attemptStripHtml = `
         <div class="exam-attempt-strip">
@@ -9766,10 +9794,11 @@ window.StudyApp = (() => {
         'exam-pack-card',
         'exam-pack-clickable',
         meta.isPast ? 'exam-pack-official' : '',
+        isFlawless ? 'is-flawless' : '',
         prog.isGradeA ? 'is-grade-a' : prog.status === 'completed' ? 'is-completed' : prog.status === 'in_progress' ? 'is-in-progress' : '',
       ].filter(Boolean).join(' ');
 
-      const fillClass = prog.isGradeA
+      const fillClass = isFlawless || prog.isGradeA
         ? 'is-grade-a'
         : isOfficialOrFullGrade
         ? g.cls
@@ -9777,22 +9806,27 @@ window.StudyApp = (() => {
         ? 'is-done'
         : '';
 
+      const nextRunNum = Math.max(2, compCount + 1);
       let slotLeft = '';
       let slotRight = '';
       let slotRightHtml = '';
-      if (prog.isGradeA) {
-        const countDone = Math.min(prog.total, Math.max(prog.done, Number(prog.savedResult?.gradedCount || 0)));
-        slotLeft = `<strong>${uiIco('star', { size: 12 })} Grade A · ${prog.bestPct}%</strong><span>${prog.total ? `${countDone}/${prog.total} ${prog.done >= countDone ? 'done' : 'graded'}` : 'Mastered'}</span>`;
-        slotRight = 'Retake';
-        slotRightHtml = `Retake ${uiIco('refresh', { size: 12 })}`;
+      if (isFlawless) {
+        slotLeft = `<strong>${uiIco('star', { size: 12 })} 100% Flawless</strong><span>${prog.total}/${prog.total} mastered</span>`;
+        slotRight = `Retake #${nextRunNum}`;
+        slotRightHtml = `Retake #${nextRunNum} ${uiIco('refresh', { size: 12 })}`;
+      } else if (prog.isGradeA) {
+        const leftToPerfect = prog.revisit > 0 ? `${prog.revisit} to 100% ★` : `${prog.done}/${prog.total} done`;
+        slotLeft = `<strong>${uiIco('star', { size: 12 })} Grade A · ${prog.bestPct}%</strong><span>${leftToPerfect}</span>`;
+        slotRight = prog.revisit > 0 ? `Fix ${prog.revisit} → 100%` : `Retake #${nextRunNum}`;
+        slotRightHtml = prog.revisit > 0 ? `Fix ${prog.revisit} → 100% ★` : `Retake #${nextRunNum} ${uiIco('refresh', { size: 12 })}`;
       } else if (isOfficialOrFullGrade) {
         slotLeft = `<strong>Grade ${g.letter} · ${prog.bestPct}%</strong><span>+${g.toA}% to A</span>`;
-        slotRight = 'Aim for A →';
+        slotRight = prog.revisit > 0 ? `Fix ${prog.revisit} → A` : `Retake #${nextRunNum} →`;
         slotRightHtml = esc(slotRight);
       } else if (prog.status === 'completed') {
-        slotLeft = `<strong>${uiIco('check', { size: 12 })} Completed</strong><span>${prog.total}/${prog.total} done</span>`;
-        slotRight = 'Retake';
-        slotRightHtml = `Retake ${uiIco('refresh', { size: 12 })}`;
+        slotLeft = `<strong>${uiIco('check', { size: 12 })} Cleared</strong><span>${prog.done}/${prog.total} done</span>`;
+        slotRight = `Retake #${nextRunNum}`;
+        slotRightHtml = `Retake #${nextRunNum} ${uiIco('refresh', { size: 12 })}`;
       } else if (prog.status === 'in_progress') {
         slotLeft = `<strong>${prog.pct}%</strong><span>${prog.done}/${prog.total} done</span>`;
         slotRight = 'Continue →';
@@ -9816,9 +9850,9 @@ window.StudyApp = (() => {
         slotRightHtml = esc(slotRight);
       }
 
-      const barPct = prog.status === 'completed' ? 100 : prog.pct;
-      const isFreshRetake = Boolean(!isPausedThisPaper && (prog.status === 'completed' || isOfficialOrFullGrade));
-      const startIdx = selectedExamStyle === 'guided' && prog.status === 'in_progress' && !isFreshRetake ? prog.firstUndoneIdx : 0;
+      const barPct = isFlawless ? 100 : prog.pct;
+      const isFreshRetake = Boolean(!isPausedThisPaper && (isFlawless || (prog.status === 'completed' && prog.revisit === 0)));
+      const startIdx = selectedExamStyle === 'guided' && !isFreshRetake && (prog.status === 'in_progress' || prog.revisit > 0) ? prog.firstUndoneIdx : 0;
 
       const provTipPayload = window.StudyProvenance?.buildCollectionTipPayload?.(meta.provSummary, meta.badgeText);
       const examBadgeHtml = provTipPayload && window.StudyProvenance?.hoverBadgeHtml
@@ -9830,7 +9864,7 @@ window.StudyApp = (() => {
           })
         : `<span class="prov-badge ${meta.badgeClass}" title="${esc(meta.tooltip)}">${esc(meta.badgeText)}</span>`;
 
-      return `<div class="${cardClasses}" role="button" tabindex="0" aria-label="${esc(examLabel(col.title))} — ${esc(slotRight)}" data-sit-course="${esc(c.courseId)}" data-sit-coll="${esc(col.id)}" data-sit-dur="${meta.durMin}" data-sit-title="${esc(examLabel(col.title))}" data-sit-start-idx="${startIdx}" data-sit-retake="${isFreshRetake ? '1' : '0'}">
+      return `<div class="${cardClasses}" role="button" tabindex="0" aria-label="${esc(examLabel(col.title))} — ${esc(slotRight)}" data-sit-course="${esc(c.courseId)}" data-sit-coll="${esc(col.id)}" data-sit-dur="${meta.durMin}" data-sit-title="${esc(examLabel(col.title))}" data-sit-start-idx="${startIdx}" data-sit-retake="${isFreshRetake ? '1' : '0'}" data-sit-comp-count="${compCount}" data-sit-flawless="${isFlawless ? '1' : '0'}">
         <div class="exam-pack-body">
           <div class="exam-pack-top">
             ${examBadgeHtml}
@@ -9922,21 +9956,57 @@ window.StudyApp = (() => {
           if (rb > 0 && !(ra > 0)) return 1;
           return b.meta.sortScore - a.meta.sortScore;
         };
-        const cPastPapers = papers.filter((p) => p.meta.group === 'past').sort(compareExamPapers);
-        const cMockPapers = papers.filter((p) => p.meta.group !== 'past').sort(compareExamPapers);
+        const cPastPapersAll = papers.filter((p) => p.meta.group === 'past').sort(compareExamPapers);
+        const cPastPapers = cPastPapersAll.filter((p) => !p.meta.isParallelCopy);
+        const cParallelPapers = cPastPapersAll.filter((p) => p.meta.isParallelCopy);
+        const cMockPapers = papers.filter((p) => p.meta.group !== 'past' && !p.meta.isParallelCopy).sort(compareExamPapers);
+        const cUniquePapers = [...cPastPapers, ...cMockPapers];
         const visPast = cPastPapers.filter(matchesFilter);
+        const visParallel = cParallelPapers.filter(matchesFilter);
         const visMocks = cMockPapers.filter(matchesFilter);
 
-        const cPapersDone = papers.filter((p) => p.prog.status === 'completed').length;
+        const cPapersDone = cUniquePapers.filter((p) => p.prog.status === 'completed').length;
+        const cFlawlessCount = cUniquePapers.filter((p) => p.prog.flawless).length;
         const cPastDone = cPastPapers.filter((p) => p.prog.status === 'completed').length;
-        const cQsTotal = papers.reduce((s, p) => s + p.prog.total, 0);
-        const cQsDone = papers.reduce((s, p) => s + (p.prog.status === 'completed' ? p.prog.total : Math.min(p.prog.total, p.prog.done)), 0);
+        const cQsTotal = cUniquePapers.reduce((s, p) => s + p.prog.total, 0);
+        const cQsDone = cUniquePapers.reduce((s, p) => s + (p.prog.flawless ? p.prog.total : Math.min(p.prog.total, p.prog.done)), 0);
         const cPct = cQsTotal > 0 ? Math.min(100, Math.round((cQsDone / cQsTotal) * 100)) : 0;
-        const cGraded = papers.filter((p) => p.prog.grade && p.prog.gradeSource !== 'estimate');
+        const cGraded = cUniquePapers.filter((p) => p.prog.grade && p.prog.gradeSource !== 'estimate');
         const cACount = cGraded.filter((p) => p.prog.grade.letter === 'A').length;
         const cAvgPct = cGraded.length ? Math.round(cGraded.reduce((s, p) => s + Number(p.prog.bestPct || 0), 0) / cGraded.length) : null;
         const cAvgGrade = cAvgPct != null ? gradeFromPct(cAvgPct) : null;
-        const cCompletedAttempts = papers.reduce((s, p) => s + Number(p.prog.completedAttempts || 0), 0);
+        const cCompletedAttempts = cUniquePapers.reduce((s, p) => s + Number(p.prog.completedAttempts || 0), 0);
+
+        // Collect all unique missed/revisit question IDs across this course's unique exam papers for 1-click Boss-Fix
+        const cMissedQids = [];
+        const cMissedSeen = new Set();
+        for (const p of cUniquePapers) {
+          for (const qid of (p.meta.qIds || [])) {
+            if (records[qid]?.status === 'revisit' && !cMissedSeen.has(qid)) {
+              cMissedSeen.add(qid);
+              cMissedQids.push(qid);
+            }
+          }
+        }
+        const masteryPipsHtml = cUniquePapers.length > 1
+          ? `<div class="exam-mastery-rail" aria-label="Paper mastery overview">
+              <div class="exam-mastery-pips">${cUniquePapers.map((p) => {
+                const isFl = Boolean(p.prog.flawless);
+                const gLet = p.prog.grade && p.prog.gradeSource !== 'estimate' ? p.prog.grade.letter : '';
+                const pipCls = isFl
+                  ? 'is-flawless'
+                  : gLet
+                  ? p.prog.grade.cls
+                  : p.prog.status === 'in_progress'
+                  ? 'is-prog'
+                  : 'is-todo';
+                const pipTxt = isFl ? '★' : (gLet || (p.prog.status === 'in_progress' ? `${p.prog.pct}%` : '·'));
+                const tip = `${examLabel(p.col.title)} · ${isFl ? '100% Flawless' : gLet ? `Grade ${gLet} (${p.prog.bestPct}%)` : p.prog.status === 'in_progress' ? `${p.prog.done}/${p.prog.total} done` : 'Not started'}`;
+                return `<button type="button" class="exam-pip ${pipCls}" data-pip-course="${esc(c.courseId)}" data-pip-coll="${esc(p.col.id)}" title="${esc(tip)}" aria-label="${esc(tip)}">${esc(pipTxt)}</button>`;
+              }).join('')}</div>
+              ${cMissedQids.length > 0 ? `<button type="button" class="exam-boss-fix-btn" data-boss-fix-course="${esc(c.courseId)}" title="Sweep all ${cMissedQids.length} missed questions across your ${esc(c.code)} exams in one focused streak">⚡ Clear All Missed (${cMissedQids.length}) →</button>` : (cFlawlessCount > 0 ? `<span class="exam-flawless-pill">${uiIco('star', { size: 11 })} ${cFlawlessCount} Flawless</span>` : '')}
+            </div>`
+          : '';
 
         if (selectedExamFilter !== 'all' && !visPast.length && !visMocks.length) {
           return '';
@@ -9964,10 +10034,11 @@ window.StudyApp = (() => {
                 <h2>${esc(c.title)}</h2>
                 <div class="exam-course-prog">
                   <div class="exam-course-prog-meta">
-                    <span><strong>${cPapersDone}/${papers.length}</strong> papers done${cCompletedAttempts > 0 ? ` · <strong>${cCompletedAttempts}</strong> completed attempt${cCompletedAttempts === 1 ? '' : 's'}` : ''}${cPastPapers.length ? ` · <strong>${cPastDone}/${cPastPapers.length}</strong> past exams` : ''} · ${cQsDone}/${cQsTotal} Qs${cGraded.length ? ` · <strong class="exam-inline-grade ${cAvgGrade.cls}">${uiIco('star', { size: 11 })} ${cACount}/${papers.length} A · Avg ${cAvgGrade.letter} (${cAvgPct}%)</strong>` : ''}</span>
+                    <span><strong>${cPapersDone}/${cUniquePapers.length}</strong> papers cleared${cCompletedAttempts > 0 ? ` · <strong>${cCompletedAttempts}×</strong> run${cCompletedAttempts === 1 ? '' : 's'}` : ''}${cFlawlessCount > 0 ? ` · <strong>★ ${cFlawlessCount}</strong> flawless` : ''}${cPastPapers.length ? ` · <strong>${cPastDone}/${cPastPapers.length}</strong> past exams` : ''} · ${cQsDone}/${cQsTotal} Qs${cGraded.length ? ` · <strong class="exam-inline-grade ${cAvgGrade.cls}">${uiIco('star', { size: 11 })} ${cACount}/${cUniquePapers.length} A · Avg ${cAvgGrade.letter} (${cAvgPct}%)</strong>` : ''}</span>
                     <strong>${cPct}%</strong>
                   </div>
-                  <div class="exam-prog-track"><div class="exam-prog-fill ${cACount === papers.length && papers.length > 0 ? 'is-grade-a' : cPct >= 100 ? 'is-done' : ''}" style="width:${cPct}%"></div></div>
+                  <div class="exam-prog-track"><div class="exam-prog-fill ${cACount === cUniquePapers.length && cUniquePapers.length > 0 ? 'is-grade-a' : cPct >= 100 ? 'is-done' : ''}" style="width:${cPct}%"></div></div>
+                  ${masteryPipsHtml}
                 </div>
                 ${c.examInfo?.notes ? `<p class="muted" style="font-size:13px;margin:8px 0 0">${esc(c.examInfo.notes)}</p>` : ''}
                 <div class="row-actions" style="gap:12px;margin-top:6px;font-size:12.5px">
@@ -9994,6 +10065,14 @@ window.StudyApp = (() => {
               <div class="exam-pack-grid">
                 ${visPast.map((p) => renderPackCard(c, p)).join('')}
               </div>
+              ${visParallel.length ? `
+                <details class="exam-parallel-drawer">
+                  <summary><span>${visParallel.length} Norwegian Parallel Cop${visParallel.length === 1 ? 'y' : 'ies'} (SØK 3420)</span><small class="muted">Already covered by native English papers above · click to expand</small></summary>
+                  <div class="exam-pack-grid" style="margin-top:10px">
+                    ${visParallel.map((p) => renderPackCard(c, p)).join('')}
+                  </div>
+                </details>
+              ` : ''}
             ` : ''}
 
             ${(visMocks.length || showRandomBuilder) ? `
@@ -10216,6 +10295,48 @@ window.StudyApp = (() => {
 
     root.querySelectorAll('[data-gen-exam]').forEach((card) => {
       bindCardTrigger(card, () => launchRandomizedFullExam(card.dataset.genExam, selectedExamStyle));
+    });
+
+    root.querySelectorAll('[data-pip-course][data-pip-coll]').forEach((pip) => {
+      pip.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const cid = pip.dataset.pipCourse || '';
+        const colId = pip.dataset.pipColl || '';
+        const target = root.querySelector(`.exam-pack-card[data-sit-course="${CSS.escape(cid)}"][data-sit-coll="${CSS.escape(colId)}"]`);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          target.classList.add('is-pip-flash');
+          setTimeout(() => target.classList.remove('is-pip-flash'), 900);
+        }
+      });
+    });
+
+    root.querySelectorAll('[data-boss-fix-course]').forEach((btn) => {
+      btn.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        const cid = btn.dataset.bossFixCourse || '';
+        const cMeta = (boot.catalog || []).find((x) => x.courseId === cid);
+        if (!cMeta) return;
+        const bank = await ensureCourseBank(cid);
+        const dupIds = new Set((bank.collections || []).filter((col) => col.duplicateOf).map((col) => String(col.id)));
+        const examCollIds = new Set((bank.collections || []).filter((col) => col.kind === 'exam' && !dupIds.has(String(col.id))).map((col) => String(col.id)));
+        const missed = (bank.questions || [])
+          .filter((q) => q.available !== false && examCollIds.has(String(q.collectionId)) && getProgressRecord(q.id)?.status === 'revisit')
+          .map((q) => q.id);
+        if (!missed.length) {
+          toast('Zero missed exam questions left — nice work!');
+          return;
+        }
+        window.StudyRunner.startRun({
+          courseMeta: cMeta,
+          bank,
+          questionIds: missed,
+          mode: 'practice',
+          examTitle: `${cMeta.code || cMeta.shortTitle} · Clear All Missed (${missed.length})`,
+          profile: 'exam',
+          returnTo: { view: 'exams', courseId: cid },
+        });
+      });
     });
 
     root.querySelectorAll('[data-exam-ref]').forEach((btn) => {
@@ -12326,8 +12447,14 @@ window.StudyApp = (() => {
       const qLearnMin = (q) => calibratedParSec(q, 'learning') / 60;
       const qActiveMin = (q) => calibratedParSec(q, prof) / 60;
 
+      const parallelCopyColls = new Set(
+        (bank.collections || []).filter((col) => col && col.duplicateOf).map((col) => String(col.id))
+      );
+
       let filtered = (bank.questions || []).filter((q) => {
         if (q.available === false) return false;
+        // Skip Norwegian-to-English parallel-copy collections unless the user explicitly filtered to that collection
+        if (cVal === 'all' && parallelCopyColls.has(String(q.collectionId))) return false;
         const prov = window.StudyProvenance?.describe?.(q, bank);
         if (realTasksOnly && prov?.synthetic) return false;
         if (oVal === 'official_only') {
@@ -12387,6 +12514,38 @@ window.StudyApp = (() => {
         }
         return true;
       });
+
+      // Deduplicate near-identical prompts inside mixed Practice queues (cVal === 'all') so back-to-back twin questions never appear
+      if (cVal === 'all' && filtered.length > 1) {
+        const seenTopicTokens = new Map();
+        const deduped = [];
+        const extractTokens = (txt) => {
+          const toks = String(txt || '').toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').split(/\s+/).filter((w) => w.length >= 4);
+          return new Set(toks);
+        };
+        for (const q of filtered) {
+          const tKey = String(q.topicId || '0');
+          const toks = extractTokens(q.promptMarkdown || q.title || '');
+          if (toks.size < 6) {
+            deduped.push(q);
+            continue;
+          }
+          const prevList = seenTopicTokens.get(tKey) || [];
+          let isDup = false;
+          for (const prevSet of prevList) {
+            let inter = 0;
+            for (const w of toks) if (prevSet.has(w)) inter++;
+            const jac = inter / Math.max(1, toks.size + prevSet.size - inter);
+            if (jac >= 0.72) { isDup = true; break; }
+          }
+          if (!isDup) {
+            prevList.push(toks);
+            seenTopicTokens.set(tKey, prevList);
+            deduped.push(q);
+          }
+        }
+        filtered = deduped;
+      }
 
       const smartBucket = (q) => {
         const r = getProgressRecord(q.id) || {};
