@@ -2812,6 +2812,9 @@ window.StudyRunner = (() => {
   }
 
   function onBreakStateChange(inBreak, endedSession = false) {
+    if (inBreak) {
+      window.StudyWrittenAudit?.notifyBreakOrSessionEnd?.();
+    }
     if (!activeRun) return;
     if (inBreak) {
       window.StudyApp.flushPendingDrafts?.();
@@ -6557,7 +6560,11 @@ window.StudyRunner = (() => {
         const checkedCount = st.checkedRubrics.filter((i) => i >= 0 && i < checks.length).length;
         const allChecked = checks.length > 0 && checkedCount === checks.length;
         const gotItHintCopy = sc.gotIt ? `, or press ${esc(sc.gotIt.toUpperCase())} for 100%` : '';
+        const auditSummary = window.StudyWrittenAudit?.getQuestionSummary?.(q.id) || null;
+        const prevMissedSet = new Set(auditSummary?.previouslyMissedIndices || []);
+        const auditHistoryHtml = window.StudyWrittenAudit?.renderSolutionAuditHistoryHtml?.(q.id) || '';
         verificationHtml = `
+          ${auditHistoryHtml}
           <div class="rubric-section">
             <div class="rubric-head">
               <div class="rubric-head-left">
@@ -6572,10 +6579,11 @@ window.StudyRunner = (() => {
                 .map(
                   (c, idx) => {
                     const isChecked = st.checkedRubrics.includes(idx);
-                    return `<li class="rubric-item${isChecked ? ' is-checked' : ''}" data-rubric-idx="${idx}">
+                    const wasPrevMissed = prevMissedSet.has(idx);
+                    return `<li class="rubric-item${isChecked ? ' is-checked' : ''}${wasPrevMissed ? ' is-prev-missed' : ''}" data-rubric-idx="${idx}">
                     <input type="checkbox" class="rubric-checkbox" ${isChecked ? 'checked' : ''} aria-label="Step ${idx + 1}">
                     <span class="rubric-step-num" aria-hidden="true">${idx + 1}</span>
-                    <div class="rubric-text markdown-body"><span class="copy-only">${isChecked ? '[Checked] ' : '[Unchecked] '}</span>${renderMarkdownWithMath(formatRubricCheckMarkdown(c))}</div>
+                    <div class="rubric-text markdown-body"><span class="copy-only">${isChecked ? '[Checked] ' : '[Unchecked] '}</span>${renderMarkdownWithMath(formatRubricCheckMarkdown(c))}${wasPrevMissed ? '<span class="rubric-prev-miss-tag">Missed last time</span>' : ''}</div>
                   </li>`;
                   }
                 )
@@ -6737,6 +6745,7 @@ window.StudyRunner = (() => {
              ${swapPlaylistItemHtml}
              <button type="button" class="runner-menu-item" id="btn-share-run-item"><span>Share / Study together</span></button>
              <button type="button" class="runner-menu-item" id="btn-copy-for-ai"><span>Copy for Adamlite</span></button>
+             <button type="button" class="runner-menu-item" id="btn-open-written-audit" title="Adamlite deferred rubric calibration for written answers (Hydrogen 4 every 30m &amp; breaks, or Own LLM)"><span>Adamlite Rubric Audit</span><small data-written-audit-badge>${window.StudyWrittenAudit?.getQueueCount?.() ? `${window.StudyWrittenAudit.getQueueCount()} queued` : (window.StudyWrittenAudit?.getMode?.() === 'manual' ? 'Manual' : 'Auto')}</small></button>
              ${window.StudyApp?.isStaticMode?.() ? '' : '<button type="button" class="runner-menu-item" id="btn-open-tutor"><span>Desktop MCP Tutor</span></button>'}
              ${instantMcqToggleHtml}
              ${wfAutoCheckToggleHtml}
@@ -6945,7 +6954,11 @@ window.StudyRunner = (() => {
     `;
 
     const showAiAssistedBanner = Boolean(st.aiAssisted && !st.revealed && !isBlindUnfinished);
+    const preRevealAuditCueHtml = (!st.revealed && !isBlindUnfinished && q.kind !== 'mcq' && !hasWf)
+      ? (window.StudyWrittenAudit?.renderPreRevealRetryCueHtml?.(q.id) || '')
+      : '';
     const aiAssistedBannerHtml = `
+      ${preRevealAuditCueHtml}
       <div id="ai-assisted-banner" class="ai-assisted-banner${activeRun.mode === 'exam' ? ' is-exam-failed is-ai-assisted' : ''}" ${showAiAssistedBanner ? '' : 'hidden'}${activeRun.mode === 'exam' ? ' style="border-color:color-mix(in srgb, var(--bad) 45%, var(--line));background:var(--bad-soft)"' : ''}>
         <span><strong${activeRun.mode === 'exam' ? ' style="color:var(--bad)"' : ''}>AI-Assisted</strong> · ${activeRun.mode === 'exam' ? 'Flagged red for solo retry after this exam (study time still counts)' : 'Solo retry will be queued in 1d (study time still counts)'}</span>
         <button type="button" class="mini-tool-btn" id="btn-undo-ai-assisted" title="Undo if you copied only for notes">Undo</button>
@@ -7160,6 +7173,14 @@ window.StudyRunner = (() => {
       solutionSources: solutionSourcesForCopy,
     });
     card.querySelector('#btn-open-tutor')?.addEventListener('click', window.StudyTutor.open);
+    card.querySelector('#btn-open-written-audit')?.addEventListener('click', (ev) => {
+      ev.currentTarget.closest('[popover]')?.hidePopover?.();
+      window.StudyWrittenAudit?.openModal?.();
+    });
+    card.querySelectorAll('.btn-open-audit-modal').forEach((btn) => {
+      btn.addEventListener('click', () => window.StudyWrittenAudit?.openModal?.());
+    });
+    window.StudyWrittenAudit?.syncToolbarBadges?.();
     if (inlinePdf) {
       const view = st.pdfViews[inlinePdf.key.replace(/#p\d+$/, '')] ||= {
         page: inlinePdf.page,
@@ -9589,6 +9610,29 @@ window.StudyRunner = (() => {
       st.loggedAttempt = res.attempt;
       run.completedAttempts[q.id] = res.attempt;
     }
+    // Queue written self-verified submissions for Adamlite deferred rubric auto-audit (Hydrogen 4 / Own LLM)
+    const hasWfSubmit = Array.isArray(q.wiseflowFields) && q.wiseflowFields.length > 0;
+    const submittedDraft = String(st.examSubmittedDraft ?? st.draft ?? '').trim();
+    if (q.kind !== 'mcq' && !hasWfSubmit && submittedDraft.length >= 12 && q.solutionMarkdown) {
+      const rChecks = rubricChecksForQuestion(run.courseMeta, q);
+      if (rChecks.length > 0) {
+        window.StudyWrittenAudit?.enqueueAttempt?.({
+          questionId: q.id,
+          courseId: q.courseId || run.courseMeta?.courseId || '',
+          courseCode: run.courseMeta?.code || run.courseMeta?.shortTitle || '',
+          questionTitle: q.title || q.id,
+          collectionId: q.collectionId || run.examCollectionId || '',
+          promptMarkdown: [q.contextMarkdown, q.promptMarkdown].filter(Boolean).join('\n\n'),
+          solutionMarkdown: q.solutionMarkdown,
+          rubricChecks: rChecks,
+          writtenAnswer: submittedDraft,
+          selfCheckedIndices: Array.isArray(st.checkedRubrics) ? [...st.checkedRubrics] : [],
+          selfAccuracy: qualityAccuracy,
+          selfStatus: Number(qualityAccuracy) >= 0.75 ? 'done' : 'revisit',
+          attemptAt: res?.attempt?.timestamp || new Date().toISOString(),
+        });
+      }
+    }
     if (run.mode === 'exam' && (run.paperSubmitted || run.examStyle === 'guided')) {
       run.paperScoreSummary = recomputeExamRunGrade({ includeUnverifiedAsZero: Boolean(run.paperSubmitted) });
       persistExamRunGradeIfReady(false);
@@ -9842,6 +9886,7 @@ window.StudyRunner = (() => {
   function openEndRunModal() {
     if (!activeRun) return;
     pauseCurrentTimer();
+    window.StudyWrittenAudit?.notifyBreakOrSessionEnd?.();
     const m = computeRunSummary();
     const writingEntries = examWritingEntries(activeRun);
     const hasWritingEstimate = writingEntries.length > 0 && writingEntries.every(({ id }) => activeRun.items[id].examWritingGrade);
@@ -11388,6 +11433,9 @@ window.StudyRunner = (() => {
     getShareSpec: currentRunShareSpec,
     getRemainingExamSec,
     getExamFailureSummary,
+    getWorkClockState: () => workClock?.getState?.() || null,
+    _isSmartSkipExamRun: isSmartSkipExamRun,
+    _resolveSmartNextExamIdx: resolveSmartNextExamIdx,
     _remapMcqSolutionMarkdown: remapMcqSolutionMarkdown,
     _computeRecentAiSpacingInfo: computeRecentAiSpacingInfo,
     restorePersistedRun,

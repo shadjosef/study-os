@@ -3445,7 +3445,7 @@ def finalize_site(
         "js/lovdata.js", "js/official-grades.js", "js/intl-grades.js", "js/exchange-converter.js",
         "js/python-sandbox.js", "js/canvas-connect.js", "js/tutor-bridge.js", "js/rooms.js",
         "js/study-sets.js", "js/pad-snap.js", "js/pad-ink-wasm.js", "js/pad-math-engine.js",
-        "js/search-worker.js", "js/schedule-tools.js", "js/ai-tutor.js", "js/community.js",
+        "js/search-worker.js", "js/schedule-tools.js", "js/ai-tutor.js", "js/written-audit.js", "js/community.js",
         "js/runner.js", "js/members.js", "js/local-sources.js", "js/question-copy.js",
         "js/study-tutor.js", "js/major-tracks.js", "js/core/grade-scales.js",
         "js/playbook.js", "js/web-telemetry.js",

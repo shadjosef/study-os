@@ -648,3 +648,35 @@ test('Runner registers global keydown in capture phase with stopImmediatePropaga
   assert.equal(prevented, true);
   assert.equal(stoppedImmediate, true);
 });
+
+test('resolveSmartNextExamIdx skips both previously-done and in-run passed (qualityAccuracy >= 0.85) tasks', () => {
+  const records = {
+    'econ:Q1': { status: 'done', aiAssisted: false },
+    'econ:Q2': { status: 'done', aiAssisted: false },
+    'econ:Q3': { status: 'done', aiAssisted: false },
+    'econ:Q4': { status: 'revisit', aiAssisted: false },
+    'econ:Q5': { status: 'done', aiAssisted: true },
+  };
+  const { runner } = createRunnerHarness({ records });
+  const run = {
+    mode: 'exam',
+    examStyle: 'guided',
+    freshExamSit: false,
+    retryFailedOnly: false,
+    paperSubmitted: false,
+    questionIds: ['econ:Q1', 'econ:Q2', 'econ:Q3', 'econ:Q4', 'econ:Q5'],
+    items: {
+      // Q2 just passed 100% solo in this run -> must be skipped!
+      'econ:Q2': { loggedAttempt: { qualityAccuracy: 1.0, aiAssisted: false } },
+      // Q3 passed with AI assistance -> must NOT be skipped!
+      'econ:Q3': { loggedAttempt: { qualityAccuracy: 1.0, aiAssisted: true } },
+    },
+  };
+  assert.equal(runner._isSmartSkipExamRun(run), true);
+  // From Q1 (idx 0): skips green Q2 (idx 1), lands on AI-assisted Q3 (idx 2)
+  assert.equal(runner._resolveSmartNextExamIdx(run, 0), 2);
+  // From Q3 (idx 2): lands on red revisit Q4 (idx 3)
+  assert.equal(runner._resolveSmartNextExamIdx(run, 2), 3);
+  // From Q4 (idx 3): lands on AI-assisted record Q5 (idx 4)
+  assert.equal(runner._resolveSmartNextExamIdx(run, 3), 4);
+});
