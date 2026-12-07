@@ -25463,16 +25463,16 @@ html.has-resume-banner #resume-banner[hidden] {
     white-space: nowrap;
   }
 
-  /* Compact desktop tier (<= 1340px container, or <= 1560px when Resume pill is active): icon-only utility buttons */
-  @container topbar (max-width: 1560px) {
-    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])) .settings-trigger-label,
-    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])) .adamlite-hdr-label,
-    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])) .chat-hdr-label {
+  /* Compact desktop tier (<= 1340px container, or <= 1720px when Resume/Break tools pill is active): icon-only utility buttons */
+  @container topbar (max-width: 1720px) {
+    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden]), #evening-break-tools-btn:not([hidden])) .settings-trigger-label,
+    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden]), #evening-break-tools-btn:not([hidden])) .adamlite-hdr-label,
+    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden]), #evening-break-tools-btn:not([hidden])) .chat-hdr-label {
       display: none !important;
     }
-    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])) .settings-trigger-btn,
-    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])) .chat-hdr-btn,
-    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden])) .adamlite-hdr-btn {
+    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden]), #evening-break-tools-btn:not([hidden])) .settings-trigger-btn,
+    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden]), #evening-break-tools-btn:not([hidden])) .chat-hdr-btn,
+    #global-header .topbar-inner:has(#hdr-resume-run-btn:not([hidden]), #evening-break-tools-btn:not([hidden])) .adamlite-hdr-btn {
       width: 34px;
       height: 34px;
       padding: 0;
