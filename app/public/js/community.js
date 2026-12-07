@@ -929,8 +929,8 @@ window.StudyCommunity = (() => {
         gsiInitializedClient = googleClientId;
       }
       const rectW = Math.floor(container.getBoundingClientRect().width || container.clientWidth || 0);
-      const viewportCap = Math.max(220, Math.floor(window.innerWidth - 88));
-      const targetWidth = Math.max(220, Math.min(width, rectW > 40 ? rectW - 4 : viewportCap, viewportCap));
+      const viewportCap = Math.max(220, Math.floor(window.innerWidth - 72));
+      const targetWidth = Math.max(220, Math.min(400, width, rectW > 40 ? rectW : viewportCap, viewportCap));
       gsi.renderButton(container, {
         type: 'standard',
         theme: dark ? 'filled_black' : 'outline',

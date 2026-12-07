@@ -7099,7 +7099,28 @@ dialog.security-sheet {
 .auth-google-slot {
   display: flex;
   justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
   min-height: 44px;
+  overflow: visible;
+}
+.auth-google-slot > div {
+  position: relative;
+  max-width: 100% !important;
+  height: 40px;
+  border-radius: 999px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.auth-google-slot .nsm7Bb-HzV7m-LgbsSe {
+  border-radius: 999px !important;
+  overflow: hidden;
+}
+.auth-google-slot iframe {
+  max-width: none !important;
+  color-scheme: light;
+  background: transparent;
 }
 
 .auth-oauth-extra {
@@ -7477,16 +7498,6 @@ html[data-theme="dark"] .metric-tile {
 }
 
 /* Auth sheet overflow & Passkey fixes */
-.auth-google-slot {
-  width: 100%;
-  max-width: 100%;
-  overflow: hidden;
-  align-items: center;
-}
-.auth-google-slot > div,
-.auth-google-slot iframe {
-  max-width: 100% !important;
-}
 .auth-passkey-btn {
   white-space: nowrap;
   min-height: 44px;
