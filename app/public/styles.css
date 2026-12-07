@@ -19005,6 +19005,54 @@ html[data-theme="dark"] .study-tour-popover {
 }
 
 /* Mobile & iPad Ergonomics: Swipeable Course/Filter Strips, Cardified Schedule, Zero iOS Auto-Zoom */
+.spring-readiness-shelf {
+  margin-top: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl, 20px);
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  padding: 12px 16px;
+}
+.spring-readiness-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  cursor: pointer;
+  list-style: none;
+  font-size: 14px;
+}
+.spring-readiness-summary::-webkit-details-marker {
+  display: none;
+}
+.spring-readiness-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.spring-readiness-hint {
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.spring-courses-grid {
+  margin-top: 14px;
+}
+.badge.spring-prep-pill {
+  background: color-mix(in srgb, #6366f1 14%, var(--panel));
+  color: #4f46e5;
+  border-color: color-mix(in srgb, #6366f1 32%, var(--line));
+  font-weight: 700;
+}
+html[data-theme="dark"] .badge.spring-prep-pill {
+  background: color-mix(in srgb, #818cf8 18%, var(--panel));
+  color: #a5b4fc;
+  border-color: color-mix(in srgb, #818cf8 36%, var(--line));
+}
+.course-card-spring {
+  border-style: dashed;
+}
+
 #canvas-bridge-strip:not(:empty) {
   margin-top: 18px;
 }

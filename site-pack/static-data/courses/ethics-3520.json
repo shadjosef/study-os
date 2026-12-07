@@ -1,0 +1,1995 @@
+{
+  "schemaVersion": 1,
+  "courseId": "ethics-3520",
+  "canvasId": "",
+  "code": "EBA 3520",
+  "title": "AI and Data Ethics",
+  "shortTitle": "AI & Data Ethics",
+  "semester": "Spring 2027",
+  "termStage": "upcoming_spring",
+  "color": "#7c3aed",
+  "examInfo": {
+    "date": "2027-05-15",
+    "format": "Home Exam / Case Essay & Diagnostic Assessment (AI & Data Ethics)",
+    "durationMinutes": 180,
+    "notes": "Spring 2027 Readiness Track (BI Oslo · Data Science for Business Semester 2) · Grounded directly in BI's official Talis reading list (Thomson, Winner, Barocas & Selbst, Mittelstadt, Cate, Metcalf & Crawford, Ioannidis, Freedman) plus GDPR & the EU AI Act.",
+    "shortFormat": "Spring 2027 · Ethics & Cases",
+    "primaryType": "home",
+    "isHomeExam": true,
+    "homeExamPct": 100,
+    "aids": "Course readings, GDPR & EU AI Act reference",
+    "parts": [
+      {
+        "type": "home",
+        "label": "AI & Data Ethics Case Analysis & Assessment",
+        "weightPct": 100,
+        "duration": "3h"
+      }
+    ]
+  },
+  "obsidian": {
+    "vault": "Obsidian Vault",
+    "mainReference": "eba3520-spring-starter.md"
+  },
+  "topics": [
+    {
+      "id": "1",
+      "number": 1,
+      "title": "Normative Ethical Frameworks & Values in Design",
+      "obsidianFile": "eba3520-spring-starter.md",
+      "obsidianHeading": "1. Normative Ethical Frameworks and Values in Technology Design",
+      "keywords": [
+        "utilitarianism",
+        "deontology",
+        "virtue ethics",
+        "trolley problem",
+        "winner",
+        "values in design"
+      ]
+    },
+    {
+      "id": "2",
+      "number": 2,
+      "title": "Algorithmic Bias, Disparate Impact & Fairness Metrics",
+      "obsidianFile": "eba3520-spring-starter.md",
+      "obsidianHeading": "2. Algorithmic Bias, Disparate Impact and Formal Fairness Metrics",
+      "keywords": [
+        "disparate impact",
+        "proxy variable",
+        "demographic parity",
+        "equalized odds",
+        "calibration",
+        "compas"
+      ]
+    },
+    {
+      "id": "3",
+      "number": 3,
+      "title": "Privacy, Consent, FIPPs & GDPR Legal Principles",
+      "obsidianFile": "eba3520-spring-starter.md",
+      "obsidianHeading": "3. Privacy Theory, Research Ethics and GDPR Principles",
+      "keywords": [
+        "gdpr",
+        "purpose limitation",
+        "data minimization",
+        "article 9",
+        "article 22",
+        "re-identification",
+        "fipps"
+      ]
+    },
+    {
+      "id": "4",
+      "number": 4,
+      "title": "EU AI Act Risk Tiers, Compliance & Governance",
+      "obsidianFile": "eba3520-spring-starter.md",
+      "obsidianHeading": "4. EU AI Act Risk Classification and Governance Obligations",
+      "keywords": [
+        "eu ai act",
+        "unacceptable risk",
+        "high-risk ai",
+        "limited risk",
+        "human oversight",
+        "transparency"
+      ]
+    },
+    {
+      "id": "5",
+      "number": 5,
+      "title": "Explainability, Statistical Validity & Corporate AI Cases",
+      "obsidianFile": "eba3520-spring-starter.md",
+      "obsidianHeading": "5. Explainability, Statistical Validity and Corporate AI Case Diagnostics",
+      "keywords": [
+        "mittelstadt",
+        "traceability",
+        "ioannidis",
+        "p-hacking",
+        "freedman",
+        "causation"
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "id": "spring-readiness-mock",
+      "title": "Spring 2027 Readiness Mock · EBA 3520 (10 Applied Scenario MCQs)",
+      "kind": "mock",
+      "priorityRank": 1,
+      "examMinutes": 45,
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "totalTasks": 10,
+        "syntheticTasks": 10,
+        "officialTasks": 0,
+        "taskModels": [
+          {
+            "model": "Gemini 3.1 Pro",
+            "count": 10,
+            "tier": "flagship",
+            "modelId": "gemini-3.1-pro"
+          }
+        ],
+        "hasNonFlagship": false,
+        "nonFlagshipCount": 0,
+        "modelTier": "flagship",
+        "llmModelId": "gemini-3.1-pro"
+      }
+    },
+    {
+      "id": "frameworks-law-mcq",
+      "title": "Ethical Frameworks, Fairness, GDPR & EU AI Act Trap MCQs",
+      "kind": "drill",
+      "priorityRank": 2,
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "totalTasks": 10,
+        "syntheticTasks": 10,
+        "officialTasks": 0,
+        "taskModels": [
+          {
+            "model": "Gemini 3.1 Pro",
+            "count": 10,
+            "tier": "flagship",
+            "modelId": "gemini-3.1-pro"
+          }
+        ],
+        "hasNonFlagship": false,
+        "nonFlagshipCount": 0,
+        "modelTier": "flagship",
+        "llmModelId": "gemini-3.1-pro"
+      }
+    },
+    {
+      "id": "ai-governance-cases",
+      "title": "Corporate AI Governance & Policy Diagnostic Cases (Written)",
+      "kind": "drill",
+      "priorityRank": 3,
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "totalTasks": 5,
+        "syntheticTasks": 5,
+        "officialTasks": 0,
+        "taskModels": [
+          {
+            "model": "Gemini 3.1 Pro",
+            "count": 5,
+            "tier": "flagship",
+            "modelId": "gemini-3.1-pro"
+          }
+        ],
+        "hasNonFlagship": false,
+        "nonFlagshipCount": 0,
+        "modelTier": "flagship",
+        "llmModelId": "gemini-3.1-pro"
+      }
+    }
+  ],
+  "sources": {},
+  "questions": [
+    {
+      "id": "ethics-3520:ET-MOCK-01",
+      "localId": "ET-MOCK-01",
+      "courseId": "ethics-3520",
+      "topicId": "1",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 1 · Utilitarianism vs Deontology in Autonomous Vehicle Safety",
+      "promptMarkdown": "An AI engineer argues a firm should deploy a diagnostic tool that secretly harvests patient chats without consent because the resulting model will save 500 lives annually. Which ethical tension is directly illustrated?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Utilitarian aggregate benefit conflicting with deontological respect for informed autonomy",
+        "Virtue-ethics character training conflicting with statistical calibration across hospitals",
+        "Deontological rule-following conflicting with GDPR storage limitation on old records",
+        "Consequentialist risk minimization conflicting with Langdon Winner's bridge architecture"
+      ],
+      "answerIndex": 0,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Maximizing lives saved = Utilitarianism; refusing to use unconsenting patients merely as means = Deontology."
+      ],
+      "solutionMarkdown": "**Correct Answer: A** — Justifying non-consensual harvesting by aggregate lives saved is classic **utilitarianism**, which clashes directly with **Kantian deontology** forbidding treating individuals merely as means without consent.",
+      "solutionAssets": [],
+      "pitfall": "Remember deontology evaluates the moral permissibility of the *act itself* (deception/non-consent), not just the aggregate outcome.",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "1.1 Utilitarianism, Deontology and Virtue Ethics"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-1",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3520 (10 Applied Scenario MCQs)"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-MOCK-02",
+      "localId": "ET-MOCK-02",
+      "courseId": "ethics-3520",
+      "topicId": "1",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 2 · Langdon Winner's 'Do Artifacts Have Politics?'",
+      "promptMarkdown": "A software architect claims a loan-scoring algorithm is 'purely mathematical and politically neutral because engineers only optimized AUC.' How would Langdon Winner (1980) critique this claim?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Winner argues only physical bridges have politics while software code remains neutral",
+        "Winner argues technical designs embed social priorities and power distributions by choice",
+        "Winner argues algorithms become political solely when politicians write training scripts",
+        "Winner argues maximizing predictive AUC eliminates every political bias automatically"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Recall Winner's core thesis: choosing what to optimize, measure, or exclude embeds political values into artifacts."
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — Winner (1980) shows technical artifacts are never purely neutral: design choices (objective functions, features, thresholds) systematically distribute power, access, and risk across social groups.",
+      "solutionAssets": [],
+      "pitfall": "Dismissing technology as 'just math' ignores that choosing *which* target variable to optimize is a value judgment.",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "1.2 Politics of Artifacts and Value-Sensitive Design"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-1",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3520 (10 Applied Scenario MCQs)"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-MOCK-03",
+      "localId": "ET-MOCK-03",
+      "courseId": "ethics-3520",
+      "topicId": "2",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 3 · Proxy Variables & 'Fairness Through Unawareness' (Barocas & Selbst)",
+      "promptMarkdown": "To eliminate gender bias in a hiring classifier, a company deletes the `gender` column from its training set while keeping `career_gap_months`, `sports_clubs`, and `postal_code`. Why does this 'fairness through unawareness' fail?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Because deleting any column always reduces training set size below statistical power",
+        "Because gradient descent automatically restores deleted columns from random noise",
+        "Because correlated proxy features redundantly encode gender and reproduce disparate impact",
+        "Because GDPR Article 5 requires keeping explicit gender columns in all hiring models"
+      ],
+      "answerIndex": 2,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Recall Barocas & Selbst (2016) on **redundant encodings / proxy variables**."
+      ],
+      "solutionMarkdown": "**Correct Answer: C** — Removing a protected attribute fails when remaining features (`career_gap_months`, club memberships, etc.) correlate with it and act as **proxies** (redundant encodings), reproducing disparate impact.",
+      "solutionAssets": [],
+      "pitfall": "Simply dropping sensitive columns can even make bias *harder* to audit without removing discrimination!",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "2.1 Mechanisms of Algorithmic Discrimination (Barocas & Selbst, 2016)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-2",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3520 (10 Applied Scenario MCQs)"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-MOCK-04",
+      "localId": "ET-MOCK-04",
+      "courseId": "ethics-3520",
+      "topicId": "2",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 3,
+      "title": "Mock 4 · The Fairness Impossibility Theorem (COMPAS Debate)",
+      "promptMarkdown": "In the COMPAS recidivism debate, Northpointe showed risk scores had equal positive predictive value (**Calibration**) for Black and White defendants, while ProPublica showed Black non-reoffenders suffered nearly double the **False Positive Rate**. Why could both findings hold simultaneously?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Because one organization accidentally computed probabilities using different sample years",
+        "Because ProPublica included violent offenses while Northpointe used synthetic test rows",
+        "Because COMPAS violated data minimization by collecting too many survey questions",
+        "Because when base rates differ, an imperfect model cannot satisfy calibration and equal FPR"
+      ],
+      "answerIndex": 3,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Recall Chouldechova / Kleinberg's **Fairness Impossibility Theorem** when group base rates differ."
+      ],
+      "solutionMarkdown": "**Correct Answer: D** — When true base rates differ across groups and prediction is imperfect, mathematical impossibility guarantees a classifier cannot simultaneously equalize calibration (PPV) and error rates (FPR/FNR); choosing a fairness metric is therefore an *ethical* decision, not purely technical.",
+      "solutionAssets": [],
+      "pitfall": "Assuming a 'bug' caused the discrepancy misses the mathematical impossibility proven by Chouldechova & Kleinberg.",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "2.2 Formal Fairness Metrics and the Impossibility Theorem"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-2",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3520 (10 Applied Scenario MCQs)"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-MOCK-05",
+      "localId": "ET-MOCK-05",
+      "courseId": "ethics-3520",
+      "topicId": "3",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 5 · GDPR Purpose Limitation & Data Minimization Violation",
+      "promptMarkdown": "A fitness app collects continuous GPS routes solely to map morning runs, but later repurposes the raw GPS history to train an ad-targeting model predicting users' household income without informing users or establishing a new lawful basis. Which GDPR Art. 5 principle is violated most directly?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Purpose limitation — personal data cannot be reused for incompatible undisclosed goals",
+        "Storage integrity — GPS coordinates must be stored in unencrypted relational tables",
+        "Right to portability — users must download their own coordinates in CSV format daily",
+        "Statistical calibration — income predictions must match national census distributions"
+      ],
+      "answerIndex": 0,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "GDPR Art. 5(1)(b) restricts further processing to purposes compatible with the original stated collection purpose."
+      ],
+      "solutionMarkdown": "**Correct Answer: A** — **Purpose limitation** (GDPR Art. 5(1)(b)) forbids silently repurposing data collected for run tracking into incompatible ad-profiling without a compatible legal basis and transparency.",
+      "solutionAssets": [],
+      "pitfall": "Collecting 'extra data just in case' violates **data minimization**; repurposing already-collected data violates **purpose limitation**.",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "3.2 Core GDPR Articles (EU/EEA & Norway)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3520 (10 Applied Scenario MCQs)"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-MOCK-06",
+      "localId": "ET-MOCK-06",
+      "courseId": "ethics-3520",
+      "topicId": "3",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 6 · Metcalf & Crawford's Big Data Research Ethics Divide",
+      "promptMarkdown": "A startup scrapes 2 million public forum posts about mental health, strips usernames, and publishes an open dataset without user consent. Why do Metcalf & Crawford (2016) warn this creates a dangerous 'ethics divide'?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Because scraping public text always violates copyright even for short factual sentences",
+        "Because 'publicly accessible' data still involves human subjects vulnerable to re-identification",
+        "Because stripped datasets lose statistical variance and cannot train accurate classifiers",
+        "Because institutional review boards strictly ban all research involving digital text data"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Does removing usernames prevent linking writing style/timestamps/quasi-identifiers back to vulnerable people?"
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — Metcalf & Crawford (2016) argue treating scraped 'public' data as exempt from human-subjects ethics ignores contextual privacy expectations and re-identification harms to real people.",
+      "solutionAssets": [],
+      "pitfall": "'Publicly visible' does NOT equal 'consented for permanent dataset publication and ML profiling'.",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "3.1 Privacy Foundations, FIPPs Critique and Data Research Ethics"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3520 (10 Applied Scenario MCQs)"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-MOCK-07",
+      "localId": "ET-MOCK-07",
+      "courseId": "ethics-3520",
+      "topicId": "4",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 7 · EU AI Act Classification of Workplace Emotion Recognition",
+      "promptMarkdown": "Under the **EU AI Act**, a European bank wants to deploy webcam software that infers employee stress and emotional states during daily shifts to evaluate productivity. Into which risk tier does this system fall?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Minimal risk — permitted freely once mentioned in the employee handbook",
+        "Limited risk — allowed provided a small sticker notifies staff cameras are active",
+        "Unacceptable risk — emotion recognition in workplaces and schools is strictly prohibited",
+        "High risk — permitted after submitting a self-assessment to the national regulator"
+      ],
+      "answerIndex": 2,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Check the EU AI Act's **Prohibited (Unacceptable Risk)** list (Article 5): workplace & educational emotion recognition (except narrow medical/safety exceptions)!"
+      ],
+      "solutionMarkdown": "**Correct Answer: C** — The EU AI Act explicitly **prohibits** (Unacceptable Risk) emotion-recognition AI in workplaces and educational institutions (outside narrow medical or physical-safety exceptions).",
+      "solutionAssets": [],
+      "pitfall": "Distinguish **CV screening / HR promotion** (High-Risk, permitted with strict safeguards) from **workplace emotion inference** (Prohibited!).",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "4.1 Four-Tier Risk Pyramid (Regulation (EU) 2024/1689)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3520 (10 Applied Scenario MCQs)"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-MOCK-08",
+      "localId": "ET-MOCK-08",
+      "courseId": "ethics-3520",
+      "topicId": "4",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 8 · EU AI Act Tier for Automated CV Screening & Credit Scoring",
+      "promptMarkdown": "A Nordic fintech deploys a machine-learning credit-worthiness scorer to approve or reject consumer loans, and a recruiter deploys an AI tool to rank graduate job applicants. How does the EU AI Act classify BOTH systems?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Unacceptable risk — both credit scoring and recruitment AI are completely banned in Europe",
+        "Limited risk — both systems require only a visible 'Powered by AI' banner for users",
+        "Minimal risk — both systems are unregulated commercial tools governed only by contract law",
+        "High-risk AI — permitted only with bias audits, documentation, logging, and human oversight"
+      ],
+      "answerIndex": 3,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Annex III High-Risk AI explicitly covers access to essential private services (creditworthiness) and employment/recruitment."
+      ],
+      "solutionMarkdown": "**Correct Answer: D** — Both creditworthiness scoring and recruitment/CV-ranking AI are classified as **High-Risk AI** under EU AI Act Annex III, triggering strict data-governance, transparency, logging, human-oversight, and conformity obligations.",
+      "solutionAssets": [],
+      "pitfall": "High-risk does NOT mean banned — it means heavily regulated before and after deployment.",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "4.1 Four-Tier Risk Pyramid (Regulation (EU) 2024/1689)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3520 (10 Applied Scenario MCQs)"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-MOCK-09",
+      "localId": "ET-MOCK-09",
+      "courseId": "ethics-3520",
+      "topicId": "5",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 9 · Mittelstadt et al. (2016) — Traceability & Moral Responsibility Gap",
+      "promptMarkdown": "A hospital buys a proprietary black-box sepsis alert algorithm from a vendor, fine-tunes it on local records, and a clinician follows its erroneous dismissal leading to patient harm. Which ethical concern from Mittelstadt et al. (2016) captures the difficulty of assigning blame across vendor, hospital, and doctor?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Traceability — complex multi-actor ML pipelines obscure who bears moral accountability",
+        "Transformative effects — predictive alerts alter how hospitals bill insurance providers",
+        "Data minimization — the sepsis model stored too few historical vital signs per patient",
+        "Demographic parity — sepsis scores differed in calibration across hospital departments"
+      ],
+      "answerIndex": 0,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Look at Mittelstadt et al.'s 6-part taxonomy: inconclusive, inscrutable, misguided, unfair, transformative, and **traceability**."
+      ],
+      "solutionMarkdown": "**Correct Answer: A** — **Traceability** captures how distributed multi-actor software supply chains (vendor, data curators, local hospital IT, clinician) diffuse responsibility and complicate moral and legal accountability when harms occur.",
+      "solutionAssets": [],
+      "pitfall": "Distinguish **inscrutable evidence** (cannot understand *how* the model reached its score) from **traceability** (cannot assign *who* is accountable for the harm).",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "5.1 Mapping Algorithmic Ethics (Mittelstadt et al., 2016)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3520 (10 Applied Scenario MCQs)"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-MOCK-10",
+      "localId": "ET-MOCK-10",
+      "courseId": "ethics-3520",
+      "topicId": "5",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 10 · Ioannidis (2005) & Corporate p-Hacking in A/B Testing",
+      "promptMarkdown": "A growth team tests 40 random button colors simultaneously at $\\alpha = 0.05$, sees two reach $p < 0.05$, and reports only those two as 'proven revenue drivers' without mentioning the other 38 tests. Which epistemic failure highlighted by Ioannidis (2005) occurred?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Confounding bias from failing to apply Lagrange multipliers to revenue curves",
+        "Data-dredging / multiple-testing bias creating high false-positive discovery rates",
+        "Algorithmic opacity because button color rankings used an unexplainable neural net",
+        "GDPR Article 9 violation from testing interface colors without biometric consent"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "With 40 null tests at $\\alpha = 0.05$, you expect $40 \\times 0.05 = 2$ false positives purely by chance!"
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — Selective reporting across many hypotheses (**p-hacking / multiple-testing bias**) inflates the false-discovery rate dramatically, illustrating Ioannidis's (2005) warning about small-effect, high-flexibility testing.",
+      "solutionAssets": [],
+      "pitfall": "Always pre-register primary metrics and apply multiple-testing corrections (Bonferroni / FDR) when testing many variants.",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "5.2 Epistemic Integrity: Association vs. Causation and Research Reproducibility"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3520 (10 Applied Scenario MCQs)"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "ethics-3520:ET-DR-01",
+      "localId": "ET-DR-01",
+      "courseId": "ethics-3520",
+      "topicId": "1",
+      "collectionId": "frameworks-law-mcq",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ET-DR-01 · Thomson's Trolley Problem — Switch vs Footbridge Distinction",
+      "promptMarkdown": "In Judith Jarvis Thomson's (1985) analysis of the Trolley Problem, why do most moral intuitions treat pulling a switch differently from pushing a bystander off a footbridge to stop the trolley?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Because the footbridge scenario saves fewer lives than diverting onto the side track",
+        "Because pushing someone directly infringes their rights by using their body as a means",
+        "Because utilitarianism strictly prohibits all physical contact during emergency rescues",
+        "Because the bystander on the side track consented to railway hazards in advance"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Compare diverting an existing threat (unintended side effect) vs directly violating a person's bodily rights as the instrument of rescue."
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — Thomson emphasizes the moral asymmetry between redirecting an existing threat versus directly infringing an innocent person's rights by using them as the causal means to save others.",
+      "solutionAssets": [],
+      "pitfall": "Autonomous-vehicle 'trolley' thought experiments often oversimplify engineering risk allocation into binary choices.",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "1.1 Utilitarianism, Deontology and Virtue Ethics"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "frameworks-law-mcq",
+        "mcq",
+        "topic-1",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Ethical Frameworks, Fairness, GDPR & EU AI Act Trap MCQs"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-DR-02",
+      "localId": "ET-DR-02",
+      "courseId": "ethics-3520",
+      "topicId": "1",
+      "collectionId": "frameworks-law-mcq",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ET-DR-02 · Manders-Huits & Zimmer (2009) — Ethical Intelligence in Engineering",
+      "promptMarkdown": "According to Manders-Huits & Zimmer (2009), what is a major practical barrier to embedding ethical values inside technical design teams?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Engineers are legally barred from discussing user privacy before product launch",
+        "Value-sensitive design requires eliminating all quantitative metrics from engineering",
+        "Abstract ethical ideals often lack clear operational translation and institutional authority",
+        "Open-source licensing prohibits documenting design value trade-offs in specifications"
+      ],
+      "answerIndex": 2,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Even when engineers care about ethics, translating high-level values into concrete requirements amid deadline/profit pressure is hard without structural authority."
+      ],
+      "solutionMarkdown": "**Correct Answer: C** — Manders-Huits & Zimmer (2009) show that introducing an 'ethics advocate' fails if ethical values lack operational engineering definitions and institutional backing against commercial pressures.",
+      "solutionAssets": [],
+      "pitfall": "Treating ethics as a late checklist rather than a funded, empowered design discipline produces 'ethics washing'.",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "1.2 Politics of Artifacts and Value-Sensitive Design"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "frameworks-law-mcq",
+        "mcq",
+        "topic-1",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Ethical Frameworks, Fairness, GDPR & EU AI Act Trap MCQs"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-DR-03",
+      "localId": "ET-DR-03",
+      "courseId": "ethics-3520",
+      "topicId": "2",
+      "collectionId": "frameworks-law-mcq",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ET-DR-03 · Target Variable / Label Proxy Bias (Obermeyer Healthcare Example)",
+      "promptMarkdown": "A hospital trains a model to prioritize chronically ill patients for extra care, using **past healthcare spending** as the target label instead of actual illness severity. Why does this create severe racial bias?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Because healthcare spending is continuous while illness requires binary classification",
+        "Because hospital billing systems store dollar amounts using inconsistent currencies",
+        "Because demographic parity forbids using any financial features inside medical software",
+        "Because unequal access causes equally sick underserved patients to generate lower costs"
+      ],
+      "answerIndex": 3,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Recall Barocas & Selbst's first mechanism: **proxy target-variable bias** when historical spending reflects unequal access, not equal need."
+      ],
+      "solutionMarkdown": "**Correct Answer: D** — When marginalized groups face barriers to care, they incur *less* historical spending at the same illness severity, so predicting cost systematically under-scores their medical need (Obermeyer et al., 2019).",
+      "solutionAssets": [],
+      "pitfall": "Choosing an easy-to-measure proxy label (`spending`, `arrests`, `clicks`) instead of the true construct (`illness`, `crime`, `satisfaction`) bakes structural inequality directly into the objective.",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "2.1 Mechanisms of Algorithmic Discrimination (Barocas & Selbst, 2016)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "frameworks-law-mcq",
+        "mcq",
+        "topic-2",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Ethical Frameworks, Fairness, GDPR & EU AI Act Trap MCQs"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-DR-04",
+      "localId": "ET-DR-04",
+      "courseId": "ethics-3520",
+      "topicId": "2",
+      "collectionId": "frameworks-law-mcq",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ET-DR-04 · Demographic Parity vs Equal Opportunity",
+      "promptMarkdown": "Which formal fairness criterion requires that **qualified applicants** ($Y = 1$) from Group A and Group B receive approval ($\\hat{Y} = 1$) at the **exact same rate**?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Equal Opportunity — equal True Positive Rate $P(\\hat{Y}=1 \\mid Y=1)$ across groups",
+        "Demographic Parity — equal overall approval rate $P(\\hat{Y}=1)$ regardless of $Y$",
+        "Calibration — equal true qualification rate $P(Y=1 \\mid \\hat{Y}=1)$ among approved cases",
+        "Individual Unawareness — excluding group membership columns from model inputs"
+      ],
+      "answerIndex": 0,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Focus on the conditioning event: **among truly qualified people ($Y=1$)**, approval rates match = True Positive Rate!"
+      ],
+      "solutionMarkdown": "**Correct Answer: A** — **Equal Opportunity** equalizes the True Positive Rate $P(\\hat{Y}=1 \\mid Y=1, A=a)$ across groups; **Equalized Odds** additionally equalizes the False Positive Rate $P(\\hat{Y}=1 \\mid Y=0, A=a)$.",
+      "solutionAssets": [],
+      "pitfall": "Do not mix up Equal Opportunity ($P(\\hat{Y}=1 \\mid Y=1)$) with Calibration ($P(Y=1 \\mid \\hat{Y}=1)$) — the conditioning reverses!",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "2.2 Formal Fairness Metrics and the Impossibility Theorem"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "frameworks-law-mcq",
+        "mcq",
+        "topic-2",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Ethical Frameworks, Fairness, GDPR & EU AI Act Trap MCQs"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "ethics-3520:ET-DR-05",
+      "localId": "ET-DR-05",
+      "courseId": "ethics-3520",
+      "topicId": "3",
+      "collectionId": "frameworks-law-mcq",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ET-DR-05 · Fred H. Cate's Critique of Notice-and-Choice FIPPs",
+      "promptMarkdown": "Why did Fred H. Cate (2006) argue that traditional notice-and-choice Fair Information Practice Principles (FIPPs) largely failed consumers?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Because FIPPs prohibited companies from collecting any email addresses online",
+        "Because verbose notices overload users and shift harm prevention onto hollow clicks",
+        "Because European regulators refused to adopt any consent rules in data protection law",
+        "Because cryptography made reading website privacy notices technically impossible"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "How many users actually read 12,000-word privacy policies before clicking 'Accept All'?"
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — Cate (2006) argued procedural notice-and-choice burdens individuals with unreadable disclosures and 'consent theater' instead of establishing substantive limits against harmful data uses.",
+      "solutionAssets": [],
+      "pitfall": "True privacy governance pairs meaningful user control with substantive accountability and data minimization.",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "3.1 Privacy Foundations, FIPPs Critique and Data Research Ethics"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "frameworks-law-mcq",
+        "mcq",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Ethical Frameworks, Fairness, GDPR & EU AI Act Trap MCQs"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-DR-06",
+      "localId": "ET-DR-06",
+      "courseId": "ethics-3520",
+      "topicId": "3",
+      "collectionId": "frameworks-law-mcq",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ET-DR-06 · GDPR Article 22 Automated Decision-Making Rights",
+      "promptMarkdown": "An online lender uses a fully automated ML model with zero human involvement to reject a customer's mortgage application. Under **GDPR Article 22**, what rights does the applicant hold?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "No rights apply as long as the lender's model achieves above 90% ROC-AUC accuracy",
+        "The applicant may only request deletion of their name while the denial stands final",
+        "The right to human intervention, to express their view, contest it, and get meaningful logic",
+        "The right to receive the lender's proprietary raw source code and all other clients' data"
+      ],
+      "answerIndex": 2,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "GDPR Art. 22 covers *solely automated decisions* producing *legal or similarly significant effects* (credit, employment, insurance)."
+      ],
+      "solutionMarkdown": "**Correct Answer: C** — When solely automated processing produces legal/significant effects (like credit denial), GDPR Art. 22 (with Art. 15) entitles the individual to human review, a chance to contest the decision, and meaningful information about the logic involved — without requiring disclosure of trade-secret source code or others' data.",
+      "solutionAssets": [],
+      "pitfall": "Having a human merely 'rubber-stamp' every AI output without authority to override does NOT count as meaningful human oversight!",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "3.2 Core GDPR Articles (EU/EEA & Norway)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "frameworks-law-mcq",
+        "mcq",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Ethical Frameworks, Fairness, GDPR & EU AI Act Trap MCQs"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-DR-07",
+      "localId": "ET-DR-07",
+      "courseId": "ethics-3520",
+      "topicId": "3",
+      "collectionId": "frameworks-law-mcq",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ET-DR-07 · GDPR Article 9 Special Category Personal Data",
+      "promptMarkdown": "Which of the following datasets triggers heightened protection as **Special Category Data** under **GDPR Article 9**?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "A B2B list of corporate office street addresses and public VAT registration numbers",
+        "A timestamped log of anonymized product page view counts aggregated by weekday",
+        "A shipping table containing customer postal codes and preferred delivery time windows",
+        "A wearable wellness log capturing heart-rate medical diagnoses and biometric faceprints"
+      ],
+      "answerIndex": 3,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "GDPR Art. 9 protects health data, genetic/biometric identifiers, racial/ethnic origin, political opinions, religious beliefs, trade-union membership, and sexual orientation."
+      ],
+      "solutionMarkdown": "**Correct Answer: D** — Medical diagnoses (health data) and biometric identifiers used to uniquely identify a person are **Article 9 Special Category Data**, prohibited by default unless a narrow exception (e.g., explicit consent) applies.",
+      "solutionAssets": [],
+      "pitfall": "Remember even indirect proxies (like pharmacy purchase logs) can reveal Article 9 health data!",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "3.2 Core GDPR Articles (EU/EEA & Norway)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "frameworks-law-mcq",
+        "mcq",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Ethical Frameworks, Fairness, GDPR & EU AI Act Trap MCQs"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-DR-08",
+      "localId": "ET-DR-08",
+      "courseId": "ethics-3520",
+      "topicId": "4",
+      "collectionId": "frameworks-law-mcq",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 1,
+      "title": "ET-DR-08 · EU AI Act Transparency Duty for Limited-Risk Systems",
+      "promptMarkdown": "An online store deploys a customer-service generative chatbot and uses AI-generated synthetic audio in product ads. Under the **EU AI Act**, what is the primary obligation for these **Limited-Risk** systems?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Clear transparency disclosure so users know they interact with AI or synthetic media",
+        "Total prohibition across all EU/EEA countries regardless of user consent or disclosure",
+        "Mandatory pre-market clinical trials supervised by national banking authorities",
+        "Zero regulatory duties of any kind because commercial marketing is fully exempt"
+      ],
+      "answerIndex": 0,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Limited Risk in the EU AI Act centers on **transparency** (Article 50): don't deceive people into thinking a bot or deepfake is human!"
+      ],
+      "solutionMarkdown": "**Correct Answer: A** — Chatbots and synthetic audio/video/text (deepfakes) fall under **Limited Risk**, requiring clear disclosure that the user is interacting with AI or viewing/hearing AI-generated content.",
+      "solutionAssets": [],
+      "pitfall": "Don't confuse Limited Risk (transparency duty) with Minimal Risk (spam filters — zero mandatory EU AI Act obligations).",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "4.1 Four-Tier Risk Pyramid (Regulation (EU) 2024/1689)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "frameworks-law-mcq",
+        "mcq",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Ethical Frameworks, Fairness, GDPR & EU AI Act Trap MCQs"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-DR-09",
+      "localId": "ET-DR-09",
+      "courseId": "ethics-3520",
+      "topicId": "5",
+      "collectionId": "frameworks-law-mcq",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ET-DR-09 · David Freedman (1999) — Association vs Causation in Data Models",
+      "promptMarkdown": "An observational regression finds that hospitals using an expensive AI triage tool have higher mortality rates than small rural clinics. Following David Freedman (1999), what is the most critical methodological check before concluding the AI tool kills patients?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Increase polynomial degree in the regression until $R^2$ exceeds `0.95` on training data",
+        "Investigate confounding — major hospitals with AI triage admit far sicker emergency cases",
+        "Remove mortality outliers so the linear slope becomes positive and statistically significant",
+        "Replace ordinary least squares with a black-box neural net to guarantee causal validity"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Freedman warns that regression equations cannot magically turn confounded observational correlations into causal proof."
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — **Confounding** (selection of severely ill patients into major hospitals) explains higher raw mortality without the AI tool causing harm; Freedman (1999) stresses causal claims require study design/identification, not just curve fitting.",
+      "solutionAssets": [],
+      "pitfall": "A larger neural network or higher $R^2$ does NOT fix confounding bias in observational data!",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "5.2 Epistemic Integrity: Association vs. Causation and Research Reproducibility"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "frameworks-law-mcq",
+        "mcq",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Ethical Frameworks, Fairness, GDPR & EU AI Act Trap MCQs"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-DR-10",
+      "localId": "ET-DR-10",
+      "courseId": "ethics-3520",
+      "topicId": "5",
+      "collectionId": "frameworks-law-mcq",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ET-DR-10 · Re-Identification Risk in 'Anonymized' Quasi-Identifier Tables",
+      "promptMarkdown": "A clinic releases a dataset with names and national IDs deleted, keeping exact `date_of_birth`, `4-digit postal_code`, and `gender`. Why does this fail true anonymization under GDPR and data ethics?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Because GDPR forbids storing dates of birth in ISO `YYYY-MM-DD` string format",
+        "Because removing names automatically destroys statistical validity for all health studies",
+        "Because three columns are insufficient to pass EU AI Act logging specifications",
+        "Because combining quasi-identifiers (`DOB + zip + gender`) uniquely re-identifies most people"
+      ],
+      "answerIndex": 3,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Recall Latanya Sweeney's classic finding: ~87% of US residents are uniquely identified by just 5-digit ZIP + birthdate + sex!"
+      ],
+      "solutionMarkdown": "**Correct Answer: D** — Stripping direct identifiers (`name`, `SSN`) only **pseudonymizes** data; combining **quasi-identifiers** (`DOB + postal_code + gender`) allows linkage attacks that re-identify individuals, keeping the data subject to GDPR.",
+      "solutionAssets": [],
+      "pitfall": "Never call a dataset 'anonymous' merely because you dropped the `name` column — evaluate linkage risk (e.g., $k$-anonymity / differential privacy).",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "3.1 Privacy Foundations, FIPPs Critique and Data Research Ethics"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "frameworks-law-mcq",
+        "mcq",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Ethical Frameworks, Fairness, GDPR & EU AI Act Trap MCQs"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "ethics-3520:ET-CASE-01",
+      "localId": "ET-CASE-01",
+      "courseId": "ethics-3520",
+      "topicId": "2",
+      "collectionId": "ai-governance-cases",
+      "origin": "synthetic_drill",
+      "kind": "written",
+      "difficulty": 3,
+      "title": "Case 1 · Auditing an Automated Recruitment Screener for Disparate Impact",
+      "promptMarkdown": "A Nordic consultancy trains a CV-ranking model on 10 years of past hires (80% male). Even after removing the `gender` column, female candidates receive 35% fewer interview invitations despite equivalent university GPAs.\n\n**Task:** Using Barocas & Selbst (2016) and formal fairness metrics, diagnose (a) **two technical pathways** causing disparate impact without `gender`, (b) which **fairness metric** (`Demographic Parity` vs `Equal Opportunity`) best fits hiring, and (c) **two concrete governance mitigations**.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Diagnose historical training-label bias AND proxy variables (redundant encoding)",
+        "Contrast Demographic Parity vs Equal Opportunity with clear rationale",
+        "Propose concrete technical + EU AI Act High-Risk governance safeguards"
+      ],
+      "hints": [
+        "Connect directly to Barocas & Selbst (2016) and EU AI Act Annex III (Employment = High-Risk)."
+      ],
+      "solutionMarkdown": "**Model Diagnostic Brief:**\n- **(a) Technical Bias Pathways (Barocas & Selbst, 2016):**\n  1. *Historical label bias:* Training on past hiring outcomes encodes the firm's legacy 80% male selection norm as the ground-truth definition of \"good hire.\"\n  2. *Proxy variables (redundant encoding):* Features like parental-leave gaps, gendered hobbies/sports, or specific phrasing correlate with gender and let the model reconstruct gender indirectly.\n- **(b) Fairness Metric Choice:** **Equal Opportunity** (equal True Positive Rate among genuinely qualified candidates across genders) is usually more defensible than raw Demographic Parity when applicant pools differ, though tracking both surfaces systemic pipeline barriers.\n- **(c) Governance Mitigations:** (1) Conduct pre-deployment subgroup TPR/FPR audits and strip/regularize high-proxy features; (2) Comply with **EU AI Act High-Risk** mandates (independent human oversight with real override power, bias testing, logging, and candidate transparency).",
+      "solutionAssets": [],
+      "pitfall": "Recommending 'just drop the gender column' fails to fix proxy encoding or historical label bias.",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "2.1 Mechanisms of Algorithmic Discrimination (Barocas & Selbst, 2016)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 14.0,
+          "min": 9.1,
+          "max": 19.6
+        },
+        "exam": {
+          "target": 9.0,
+          "min": 5.9,
+          "max": 12.2
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 written exercise (14.0m learning, 9.0m exam pace)."
+      },
+      "expectedParSec": 540,
+      "available": true,
+      "tags": [
+        "ai-governance-cases",
+        "written",
+        "topic-2",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Corporate AI Governance & Policy Diagnostic Cases (Written)"
+      },
+      "points": 15,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "ethics-3520:ET-CASE-02",
+      "localId": "ET-CASE-02",
+      "courseId": "ethics-3520",
+      "topicId": "3",
+      "collectionId": "ai-governance-cases",
+      "origin": "synthetic_drill",
+      "kind": "written",
+      "difficulty": 3,
+      "title": "Case 2 · GDPR Compliance Audit of a Retail Loyalty Profiling Pipeline",
+      "promptMarkdown": "A grocery chain wants to combine loyalty-card purchase histories (including pharmacy/allergy items) with mobile location pings to infer customer health conditions and sell targeted insurance leads — relying on a pre-ticked checkbox buried in a 20-page Terms update.\n\n**Task:** Identify **four distinct GDPR violations** (citing exact articles/principles) and explain Fred H. Cate's (2006) critique of this consent tactic.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Cite invalid bundled/pre-ticked consent (Art. 6/7)",
+        "Cite Purpose Limitation & Data Minimization (Art. 5)",
+        "Flag inferred health/allergy data as GDPR Art. 9 Special Category Data",
+        "Apply Cate's (2006) critique of notice-and-choice failure"
+      ],
+      "hints": [
+        "Check BOTH Art. 5 principles AND Art. 9 Special Category Data (inferred health counts!)."
+      ],
+      "solutionMarkdown": "**Model Diagnostic Brief:**\n1. **No Valid Consent / Lawful Basis (Art. 6 & Art. 7):** Pre-ticked, bundled checkboxes are NOT freely given, specific, informed, or unambiguous consent.\n2. **Purpose Limitation Violation (Art. 5(1)(b)):** Repurposing grocery checkout data to sell insurance leads is incompatible with the original loyalty-discount purpose.\n3. **Data Minimization Violation (Art. 5(1)(c)):** Continuous background mobile location tracking is excessive for grocery discounts.\n4. **Special Category Health Data Violation (Art. 9):** Inferring medical/allergy conditions from pharmacy items processes protected health data without explicit Art. 9 consent.\n5. **Cate (2006) FIPPs Critique:** Burying data brokerage inside a 20-page policy exemplifies notice-and-choice failure (\"consent fatigue\"), offloading corporate accountability onto overwhelmed shoppers.",
+      "solutionAssets": [],
+      "pitfall": "Overlooking that *inferred* medical conditions from purchase history still count as Art. 9 health data.",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "3.2 Core GDPR Articles (EU/EEA & Norway)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 14.0,
+          "min": 9.1,
+          "max": 19.6
+        },
+        "exam": {
+          "target": 9.0,
+          "min": 5.9,
+          "max": 12.2
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 written exercise (14.0m learning, 9.0m exam pace)."
+      },
+      "expectedParSec": 540,
+      "available": true,
+      "tags": [
+        "ai-governance-cases",
+        "written",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Corporate AI Governance & Policy Diagnostic Cases (Written)"
+      },
+      "points": 15,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "ethics-3520:ET-CASE-03",
+      "localId": "ET-CASE-03",
+      "courseId": "ethics-3520",
+      "topicId": "4",
+      "collectionId": "ai-governance-cases",
+      "origin": "synthetic_drill",
+      "kind": "written",
+      "difficulty": 3,
+      "title": "Case 3 · EU AI Act Pre-Launch Checklist for an Automated Credit Scorer",
+      "promptMarkdown": "Your Oslo fintech is launching an ML consumer credit-scoring engine in Q3 2027. The CEO asks: 'Can we just launch next week and monitor complaints afterward?'\n\n**Task:** Classify the system under the **EU AI Act**, explain why 'launch first, fix later' is unlawful, and outline **five mandatory pre-market compliance requirements** plus GDPR Art. 22 obligations.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Classify credit scoring accurately as High-Risk AI (Annex III)",
+        "List at least 5 concrete EU AI Act High-Risk controls (risk mgmt, data governance, docs/logging, transparency, human oversight)",
+        "Connect to GDPR Art. 22 right to human review and meaningful explanation"
+      ],
+      "hints": [
+        "Separate EU AI Act product/system governance (pre-market) from GDPR Art. 22 individual data-subject rights."
+      ],
+      "solutionMarkdown": "**Model Diagnostic Brief:**\n- **Risk Classification:** Creditworthiness scoring is explicitly **High-Risk AI** (EU AI Act Annex III) — NOT Minimal or Limited risk. Launching without conformity assessment risks severe statutory fines.\n- **Five Mandatory EU AI Act High-Risk Obligations:**\n  1. *Risk Management System:* Continuous hazard identification and mitigation across lifecycle.\n  2. *Data Governance:* Relevant, representative, bias-audited training/validation datasets.\n  3. *Technical Documentation & Automatic Logging:* Traceable records enabling post-hoc audit.\n  4. *Transparency & Instructions for Deployers:* Clear performance limits and subgroup error disclosures.\n  5. *Human Oversight & Accuracy/Robustness:* Meaningful human override capability (preventing automation bias) + conformity assessment before EU/EEA placement.\n- **GDPR Art. 22 Intersection:** Rejected applicants must be able to obtain human intervention, express their view, contest the denial, and receive meaningful explanations of key decision factors.",
+      "solutionAssets": [],
+      "pitfall": "Confusing High-Risk AI with Prohibited AI (credit scoring is legal, but strictly regulated pre-market).",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "4.1 Four-Tier Risk Pyramid (Regulation (EU) 2024/1689)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 14.0,
+          "min": 9.1,
+          "max": 19.6
+        },
+        "exam": {
+          "target": 9.0,
+          "min": 5.9,
+          "max": 12.2
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 written exercise (14.0m learning, 9.0m exam pace)."
+      },
+      "expectedParSec": 540,
+      "available": true,
+      "tags": [
+        "ai-governance-cases",
+        "written",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Corporate AI Governance & Policy Diagnostic Cases (Written)"
+      },
+      "points": 15,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "ethics-3520:ET-CASE-04",
+      "localId": "ET-CASE-04",
+      "courseId": "ethics-3520",
+      "topicId": "2",
+      "collectionId": "ai-governance-cases",
+      "origin": "synthetic_drill",
+      "kind": "written",
+      "difficulty": 3,
+      "title": "Case 4 · Navigating the Fairness Impossibility Trade-Off for a Policy Board",
+      "promptMarkdown": "A municipal welfare agency uses an ML model to flag households for **supportive social-worker visits** (beneficial help) vs **fraud investigations** (punitive audit). Group base rates differ between neighborhoods.\n\n**Task:** Explain why the **Fairness Impossibility Theorem** prevents satisfying Calibration and Equalized Odds simultaneously, and recommend **which error rate (FPR vs FNR)** to prioritize in (a) the punitive fraud audit vs (b) the supportive welfare outreach.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Explain the base-rate / impossibility trade-off clearly",
+        "Prioritize minimizing/equalizing FPR for punitive fraud audits (high FP harm)",
+        "Prioritize Equal Opportunity / minimizing FNR for beneficial welfare support (high FN harm)"
+      ],
+      "hints": [
+        "Compare the real-world cost of a False Positive vs a False Negative in assistive vs punitive decisions!"
+      ],
+      "solutionMarkdown": "**Model Diagnostic Brief:**\n- **Impossibility Constraint:** With unequal group base rates and imperfect accuracy, a single score threshold cannot achieve equal Positive Predictive Value (Calibration), equal FPR, and equal FNR across groups simultaneously.\n- **(a) Punitive Fraud Audit:** A **False Positive** wrongfully subjects an innocent family to intrusive investigation or frozen benefits (severe harm!). Prioritize equalizing and minimizing **False Positive Rate (FPR)** across groups + mandatory human verification before any punitive action.\n- **(b) Supportive Welfare Outreach:** A **False Negative** leaves a struggling household without needed assistance, while a False Positive merely offers an optional check-in (low harm). Prioritize equalizing and maximizing **True Positive Rate / Equal Opportunity** (minimizing FNR) across neighborhoods.\n- **Core Lesson:** Context-dependent harm asymmetry — NOT a universal formula — governs ethical fairness selection.",
+      "solutionAssets": [],
+      "pitfall": "Applying one rigid fairness metric blindly across both punitive and assistive settings ignores asymmetric real-world harms.",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "2.2 Formal Fairness Metrics and the Impossibility Theorem"
+      },
+      "pacing": {
+        "learning": {
+          "target": 14.0,
+          "min": 9.1,
+          "max": 19.6
+        },
+        "exam": {
+          "target": 9.0,
+          "min": 5.9,
+          "max": 12.2
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 written exercise (14.0m learning, 9.0m exam pace)."
+      },
+      "expectedParSec": 540,
+      "available": true,
+      "tags": [
+        "ai-governance-cases",
+        "written",
+        "topic-2",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Corporate AI Governance & Policy Diagnostic Cases (Written)"
+      },
+      "points": 15,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "ethics-3520:ET-CASE-05",
+      "localId": "ET-CASE-05",
+      "courseId": "ethics-3520",
+      "topicId": "5",
+      "collectionId": "ai-governance-cases",
+      "origin": "synthetic_drill",
+      "kind": "written",
+      "difficulty": 3,
+      "title": "Case 5 · Algorithmic Opacity, Causal Overclaiming & Reproducibility in HR Analytics",
+      "promptMarkdown": "An internal people-analytics team correlates employee badge-swipe times with promotion records across 120 staff, tests 25 candidate predictors until one hits $p = 0.04$, and recommends a black-box promotion score penalizing remote workers.\n\n**Task:** Critique this pipeline using **three BI EBA 3520 syllabus pillars**: (1) Freedman (1999) on association vs causation, (2) Ioannidis (2005) on small-sample false findings, and (3) Mittelstadt et al. (2016) on inconclusive/inscrutable evidence.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Diagnose confounding / correlation-vs-causation (Freedman, 1999)",
+        "Diagnose small-sample multiple testing / p-hacking ($n=120$, 25 tests — Ioannidis, 2005)",
+        "Apply Mittelstadt et al. (2016) taxonomy (inconclusive, inscrutable, unfair evidence)"
+      ],
+      "hints": [
+        "Compute $1 - 0.95^{25} \\approx 72\\%$ to show quantitatively why finding one $p = 0.04$ among 25 variables is noise!"
+      ],
+      "solutionMarkdown": "**Model Diagnostic Brief:**\n1. **Freedman (1999) — Association ≠ Causation:** In-office badge swipes correlate with promotions due to confounding (e.g., senior roles/client-facing teams or visibility bias), NOT because physical swipe time causes higher job performance.\n2. **Ioannidis (2005) — High False-Positive Risk:** Testing 25 predictors on a small sample ($n = 120$) without multiple-testing correction virtually guarantees at least one spurious $p < 0.05$ result ($1 - 0.95^{25} \\approx 72\\%$ chance of a false positive!).\n3. **Mittelstadt et al. (2016) — Inconclusive, Inscrutable & Unfair Evidence:** Treating a noisy statistical correlation as individual proof (*inconclusive evidence*) inside an unexplainable model (*inscrutable evidence*) penalizes remote workers (often caregivers or disabled staff -> *unfair outcomes*) without defensible traceability.\n4. **Recommendation:** Reject the black-box score, replace with transparent role-based performance criteria, and enforce pre-registered hypothesis testing with adequate statistical power.",
+      "solutionAssets": [],
+      "pitfall": "Critiquing only 'privacy' while missing the statistical invalidity (Ioannidis) and causal confounding (Freedman) leaves half the syllabus unused.",
+      "obsidianLink": {
+        "file": "eba3520-spring-starter.md",
+        "heading": "5.2 Epistemic Integrity: Association vs. Causation and Research Reproducibility"
+      },
+      "pacing": {
+        "learning": {
+          "target": 14.0,
+          "min": 9.1,
+          "max": 19.6
+        },
+        "exam": {
+          "target": 9.0,
+          "min": 5.9,
+          "max": 12.2
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 written exercise (14.0m learning, 9.0m exam pace)."
+      },
+      "expectedParSec": 540,
+      "available": true,
+      "tags": [
+        "ai-governance-cases",
+        "written",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Corporate AI Governance & Policy Diagnostic Cases (Written)"
+      },
+      "points": 15,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    }
+  ]
+}

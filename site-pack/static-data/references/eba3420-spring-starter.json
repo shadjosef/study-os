@@ -1,0 +1,86 @@
+{
+  "file": "eba3420-spring-starter.md",
+  "toc": [
+    {
+      "level": 1,
+      "title": "EBA 3420 — Databases (Spring 2027 Starter Reference)",
+      "line": 0
+    },
+    {
+      "level": 2,
+      "title": "1. Relational Model, Keys and Referential Integrity",
+      "line": 4
+    },
+    {
+      "level": 3,
+      "title": "1.1 Superkey, Candidate Key, Primary Key and Foreign Key",
+      "line": 6
+    },
+    {
+      "level": 2,
+      "title": "2. Entity-Relationship (ER) and Enhanced ER (EER) Modelling",
+      "line": 12
+    },
+    {
+      "level": 3,
+      "title": "2.1 Cardinality Ratios, Weak Entities and Mapping to Relations",
+      "line": 14
+    },
+    {
+      "level": 2,
+      "title": "3. Functional Dependencies and Normalization (1NF, 2NF, 3NF, BCNF)",
+      "line": 20
+    },
+    {
+      "level": 3,
+      "title": "3.1 Normal Form Checklist",
+      "line": 22
+    },
+    {
+      "level": 2,
+      "title": "4. Core SQL Querying: Filtering, Joins and Aggregation",
+      "line": 29
+    },
+    {
+      "level": 3,
+      "title": "4.1 Logical Clause Execution Order",
+      "line": 31
+    },
+    {
+      "level": 3,
+      "title": "4.2 Joins, `NULL` Three-Valued Logic and `COUNT`",
+      "line": 40
+    },
+    {
+      "level": 2,
+      "title": "5. Subqueries, Common Table Expressions (CTEs) and Window Functions",
+      "line": 46
+    },
+    {
+      "level": 3,
+      "title": "5.1 Correlated Subqueries, `EXISTS` and `WITH` CTEs",
+      "line": 48
+    },
+    {
+      "level": 3,
+      "title": "5.2 Window Functions (`OVER (PARTITION BY ... ORDER BY ...)`)",
+      "line": 52
+    },
+    {
+      "level": 2,
+      "title": "6. B-Tree Indexing, Query Optimization and ACID Transactions",
+      "line": 58
+    },
+    {
+      "level": 3,
+      "title": "6.1 B-Tree Indexes and Selectivity",
+      "line": 60
+    },
+    {
+      "level": 3,
+      "title": "6.2 ACID Transaction Properties and Isolation Anomalies",
+      "line": 65
+    }
+  ],
+  "markdown": "# EBA 3420 — Databases (Spring 2027 Starter Reference)\n\n> **BI Oslo · Data Science for Business (Semester 2)** · Core Texts: Elmasri & Navathe (*Fundamentals of Database Systems*, 7th ed.), Domdouzis & Lake (*Concise Guide to Databases*, 2nd ed.), and Severance (*Python for Everybody* — SQLite).\n\n## 1. Relational Model, Keys and Referential Integrity\n\n### 1.1 Superkey, Candidate Key, Primary Key and Foreign Key\n- **Superkey:** Any attribute set that uniquely identifies every tuple (row) in a relation.\n- **Candidate Key:** A *minimal* superkey (removing any attribute destroys uniqueness).\n- **Primary Key (PK):** The chosen candidate key; satisfies **Entity Integrity** (no PK attribute may be `NULL`).\n- **Foreign Key (FK):** Attribute(s) referencing a candidate/primary key in another (or same) table; satisfies **Referential Integrity** (every non-null FK value must match an existing parent key; configure `ON DELETE RESTRICT / CASCADE / SET NULL`).\n\n## 2. Entity-Relationship (ER) and Enhanced ER (EER) Modelling\n\n### 2.1 Cardinality Ratios, Weak Entities and Mapping to Relations\n- **1:N relationship:** Put the PK of the **1-side** as a Foreign Key inside the **N-side** table (never put a list of IDs on the 1-side!).\n- **M:N relationship:** ALWAYS create a **junction / associative table** whose composite PK combines the PKs of both participating entities (plus any relationship attributes like `enrollment_date` or `quantity`).\n- **Weak Entity:** Has no standalone PK; depends on an identifying owner entity via a partial key (`discriminator`) + owner's FK forming its composite PK.\n- **EER Specialization / Generalization:** Disjoint (`d`) vs overlapping (`o`), total (double line) vs partial participation.\n\n## 3. Functional Dependencies and Normalization (1NF, 2NF, 3NF, BCNF)\n\n### 3.1 Normal Form Checklist\nLet $X \\to Y$ denote a functional dependency (FD):\n- **1NF:** Every cell holds an **atomic** (indivisible) value; no repeating groups or multi-valued arrays.\n- **2NF:** In 1NF + **no partial dependency** of a non-prime attribute on a *proper subset* of a composite candidate key. (Any 1NF table with a single-attribute PK is automatically in 2NF!)\n- **3NF:** In 2NF + **no transitive dependency** ($K \\to A \\to B$ where $A$ is non-prime and $B$ is non-prime). Formally: for every nontrivial FD $X \\to A$, either $X$ is a superkey OR $A$ is a prime attribute.\n- **BCNF (Boyce-Codd Normal Form):** For every nontrivial FD $X \\to A$, **$X$ MUST be a superkey** (strictly stronger than 3NF; removes anomalies when a non-superkey determines part of a composite key).\n\n## 4. Core SQL Querying: Filtering, Joins and Aggregation\n\n### 4.1 Logical Clause Execution Order\nSQL is **written** as `SELECT → FROM → JOIN → WHERE → GROUP BY → HAVING → ORDER BY → LIMIT`, but logically **executed** as:\n1. `FROM` / `JOIN` (combine tables)\n2. `WHERE` (filter raw rows — NO aggregate functions allowed here!)\n3. `GROUP BY` (form buckets)\n4. `HAVING` (filter grouped buckets — aggregates allowed here!)\n5. `SELECT` (evaluate projections & window functions)\n6. `DISTINCT` → `ORDER BY` → `LIMIT`\n\n### 4.2 Joins, `NULL` Three-Valued Logic and `COUNT`\n- **`INNER JOIN`** keeps only matching key pairs; **`LEFT JOIN`** keeps all left rows (filling unmatched right columns with `NULL`).\n- **Critical `LEFT JOIN` trap:** Putting a right-table filter like `WHERE r.status = 'paid'` turns a `LEFT JOIN` into an `INNER JOIN` because `NULL = 'paid'` evaluates to `UNKNOWN`! Filter right-table rows inside the `ON` clause or check `IS NULL`.\n- **`NULL` logic:** Never write `col = NULL` (always `UNKNOWN`); use `IS NULL` / `IS NOT NULL` and `COALESCE(col, 0)`.\n- **`COUNT(*)`** counts all rows including `NULL`s; **`COUNT(col)`** ignores `NULL`s; **`COUNT(DISTINCT col)`** counts unique non-null values.\n\n## 5. Subqueries, Common Table Expressions (CTEs) and Window Functions\n\n### 5.1 Correlated Subqueries, `EXISTS` and `WITH` CTEs\n- **CTE (`WITH cte AS (...)`):** Improves readability and lets you chain multi-stage aggregations cleanly.\n- **`NOT IN` vs `NOT EXISTS` `NULL` trap:** If a subquery returns ANY `NULL`, `x NOT IN (1, 2, NULL)` evaluates to `UNKNOWN` for **every** row, returning 0 rows! Prefer `NOT EXISTS` or filter `WHERE col IS NOT NULL`.\n\n### 5.2 Window Functions (`OVER (PARTITION BY ... ORDER BY ...)`)\nWindow functions compute analytics across related rows **without collapsing rows** (unlike `GROUP BY`):\n- **Ranking:** `ROW_NUMBER()` (1, 2, 3, 4), `RANK()` (1, 1, 3, 4), `DENSE_RANK()` (1, 1, 2, 3).\n- **Running totals / moving averages:** `SUM(amount) OVER (PARTITION BY customer_id ORDER BY order_date)`.\n- **Row comparison:** `LAG(revenue) OVER (ORDER BY month)` and `LEAD(...)` for period-over-period growth.\n\n## 6. B-Tree Indexing, Query Optimization and ACID Transactions\n\n### 6.1 B-Tree Indexes and Selectivity\n- A **B-Tree index** reduces lookup time from $O(N)$ full table scan to $O(\\log N)$ tree traversal and accelerates `=`, `<`, `>`, `BETWEEN`, `ORDER BY`, and prefix `LIKE 'Oslo%'` (NOT leading wildcard `LIKE '%Oslo'`).\n- **Composite index `(a, b)` leftmost prefix rule:** Speeds up queries filtering on `(a)` or `(a, b)`, but typically NOT on `(b)` alone.\n- **Write trade-off:** Every extra index speeds up `SELECT` reads while slowing down `INSERT`, `UPDATE`, and `DELETE` writes and consuming storage.\n\n### 6.2 ACID Transaction Properties and Isolation Anomalies\n- **Atomicity:** All statements in a transaction succeed together (`COMMIT`) or undo completely (`ROLLBACK`).\n- **Consistency:** Every committed transaction moves the database from one valid constraint-satisfying state to another.\n- **Isolation:** Concurrent transactions do not corrupt each other (preventing **dirty reads**, **non-repeatable reads**, and **phantom reads** across `READ COMMITTED`, `REPEATABLE READ`, and `SERIALIZABLE`).\n- **Durability:** Once committed, changes survive power loss or crashes via write-ahead logging (WAL).\n"
+}

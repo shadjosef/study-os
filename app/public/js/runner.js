@@ -6010,8 +6010,14 @@ window.StudyRunner = (() => {
     const usbWiredBtnHtml = (!isPhoneTouch && window.StudyPadSnap?.canUseLocalWired?.())
       ? `<button type="button" class="mini-tool-btn${padPeer.wired ? ' is-live' : ''}" id="btn-pad-usb-wired" title="1-click 0ms USB-C direct connection to Xiaomi Pad 8 / Android tablet (via adb reverse — zero Wi-Fi lag)">${icon('zap', { size: 13 })}<span class="btn-lbl">${padPeer.wired ? 'USB · 0ms' : 'USB-C 0ms'}</span></button>`
       : '';
+    const soloPadBtnHtml = (!isPhoneTouch && activeRun?.courseMeta?.courseId)
+      ? `<a class="mini-tool-btn" id="btn-runner-solo-pad" href="./snap.html?solo=1&amp;course=${encodeURIComponent(activeRun.courseMeta.courseId)}&amp;qid=${encodeURIComponent(q.id)}" target="_blank" rel="noopener" title="Open this exercise solo in Pad Studio with 120Hz ink canvas + inline math.js (no laptop required)">${icon('tablet', { size: 13 })}<span class="btn-lbl">Solo Pad + Math</span></a>`
+      : '';
+    const phoneCompanionBtnHtml = (!isPhoneTouch && window.StudyPadSnap)
+      ? `<button type="button" class="mini-tool-btn" id="btn-runner-phone-ai" title="Open Phone AI Companion QR — mirror live question &amp; Pad handwriting to ChatGPT, Claude, or Gemini on your phone">${icon('smartphone', { size: 13 })}<span class="btn-lbl">Phone AI</span></button>`
+      : '';
     const ipadPairBtnHtml = (!isPhoneTouch && window.StudyPadSnap)
-      ? `${usbWiredBtnHtml}<button type="button" class="mini-tool-btn ipad-pair-btn${ipadSess ? ' is-live' : ''}" id="btn-ipad-pair" title="Pair any iPad (Goodnotes / Notability), Android tablet (StarNote / Notein), or phone via fat-square QR code">${ipadBtnLabel}</button>`
+      ? `${usbWiredBtnHtml}<button type="button" class="mini-tool-btn ipad-pair-btn${ipadSess ? ' is-live' : ''}" id="btn-ipad-pair" title="Pair any iPad (Goodnotes / Notability), Android tablet (StarNote / Notein), or phone via fat-square QR code">${ipadBtnLabel}</button>${phoneCompanionBtnHtml}${soloPadBtnHtml}`
       : '';
     const pasteDraftBtnHtml = !isPhoneTouch
       ? `<button type="button" class="mini-tool-btn paste-draft-btn" id="btn-paste-draft-img" title="1-tap paste copied Goodnotes / StarNote / screenshot (auto-crops margins)">${icon('clipboard', { size: 14 })}<span class="btn-lbl">Paste</span></button>`
@@ -6049,6 +6055,7 @@ window.StudyRunner = (() => {
                 </p>
                 <div class="row-actions" style="gap:6px;flex-wrap:wrap">
                   ${window.StudyPadSnap?.canUseLocalWired?.() ? '<button type="button" class="mini-tool-btn" id="btn-ipad-usb-connect">Connect USB-C (0ms)</button>' : ''}
+                  <button type="button" class="mini-tool-btn" id="btn-ipad-phone-ai">Phone AI Companion</button>
                   <button type="button" class="mini-tool-btn" id="btn-ipad-copy-url">Copy link</button>
                   <button type="button" class="mini-tool-btn" id="btn-ipad-disconnect">Disconnect</button>
                   <button type="button" class="mini-tool-btn" id="btn-ipad-hide">Hide QR</button>
@@ -8307,6 +8314,27 @@ window.StudyRunner = (() => {
         }
       });
     }
+    const openPhoneAiCompanion = async () => {
+      if (!window.StudyPadSnap) return;
+      try {
+        let s = window.StudyPadSnap.getActiveSession?.();
+        if (!s && typeof window.StudyPadSnap.ensureSession === 'function') {
+          s = await window.StudyPadSnap.ensureSession();
+          connectPadRealtimeForRunner();
+        }
+        window.StudyPadSnap.syncActiveQuestion?.({ force: true });
+        if (typeof window.StudyPadSnap.openCompanionModal === 'function') {
+          window.StudyPadSnap.openCompanionModal(s);
+        } else if (s?.code && s?.key) {
+          const url = `${window.StudyPadSnap.getSnapPageOrigin?.() || location.origin}/companion.html#c=${encodeURIComponent(s.code)}&k=${encodeURIComponent(s.key)}`;
+          window.open(url, '_blank', 'noopener');
+        }
+      } catch (err) {
+        toast(err?.message || 'Could not open Phone AI Companion.');
+      }
+    };
+    document.getElementById('btn-runner-phone-ai')?.addEventListener('click', openPhoneAiCompanion);
+    document.getElementById('btn-ipad-phone-ai')?.addEventListener('click', openPhoneAiCompanion);
     document.getElementById('btn-ipad-copy-url')?.addEventListener('click', async () => {
       const s = window.StudyPadSnap?.getActiveSession?.();
       if (!s?.pairUrl) return;

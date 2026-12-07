@@ -48,9 +48,13 @@ STUDY_OS_PRACTICE_LINKS: dict[str, dict[str, Any]] = {
     "8241:BOK3430": {"courseId": "acct-2527", "questions": 350, "url": "/courses/acct-2527.html", "appUrl": "/?course=acct-2527"},
     "8241:EXC3460": {"courseId": "ob-2537", "questions": 267, "url": "/courses/ob-2537.html", "appUrl": "/?course=ob-2537"},
     "8241:ORG3460": {"courseId": "ob-2537", "questions": 267, "url": "/courses/ob-2537.html", "appUrl": "/?course=ob-2537"},
-    "8241:EBA3400": {"courseId": "prog-3021", "questions": 62, "url": "/courses/prog-3021.html", "appUrl": "/?course=prog-3021"},
+    "8241:EBA3400": {"courseId": "prog-3021", "questions": 138, "url": "/courses/prog-3021.html", "appUrl": "/?course=prog-3021"},
     "8241:EBA1181": {"courseId": "math-2588", "questions": 299, "url": "/courses/math-2588.html", "appUrl": "/?course=math-2588"},
     "8241:EBA1180": {"courseId": "math-2588", "questions": 299, "url": "/courses/math-2588.html", "appUrl": "/?course=math-2588"},
+    "8241:EBA1182": {"courseId": "math2-1182", "questions": 30, "url": "/courses/math2-1182.html", "appUrl": "/?course=math2-1182"},
+    "8241:EBA2904": {"courseId": "stats-2904", "questions": 30, "url": "/courses/stats-2904.html", "appUrl": "/?course=stats-2904"},
+    "8241:EBA3420": {"courseId": "db-3420", "questions": 30, "url": "/courses/db-3420.html", "appUrl": "/?course=db-3420"},
+    "8241:EBA3520": {"courseId": "ethics-3520", "questions": 25, "url": "/courses/ethics-3520.html", "appUrl": "/?course=ethics-3520"},
 }
 
 # Known public syllabus textbooks (100% legal metadata + open-access free OER flags where applicable)
@@ -79,6 +83,22 @@ VERIFIED_PENSUM: dict[str, list[dict[str, Any]]] = {
     "8241:EBA3400": [
         {"title": "Python for Everybody: Exploring Data in Python 3", "author": "Charles R. Severance", "isbn": "9781530051120", "freeOerUrl": "https://www.py4e.com/book", "note": "100% gratis open-access (py4e.com)"},
     ],
+    "8241:EBA1182": [
+        {"title": "Essential Mathematics for Economic Analysis (7th ed.)", "author": "Knut Sydsæter, Peter Hammond, Arne Strøm & Andrés Carvajal", "isbn": "9781292755755"},
+    ],
+    "8241:EBA2904": [
+        {"title": "Introduction to the Practice of Statistics (10th ed.)", "author": "David S. Moore, George P. McCabe & Bruce A. Craig", "isbn": "9781319244446"},
+    ],
+    "8241:EXC2904": [
+        {"title": "Introduction to the Practice of Statistics (10th ed.)", "author": "David S. Moore, George P. McCabe & Bruce A. Craig", "isbn": "9781319244446"},
+    ],
+    "8241:EBA3420": [
+        {"title": "Fundamentals of Database Systems (7th ed.)", "author": "Ramez Elmasri & Shamkant B. Navathe", "isbn": "9781292097619"},
+        {"title": "Concise Guide to Databases: A Practical Introduction (2nd ed.)", "author": "Konstantinos Domdouzis & Peter Lake", "isbn": "9783030422233"},
+    ],
+    "8241:EBA3520": [
+        {"title": "Big Data's Disparate Impact & The Ethics of Algorithms (BI Talis Anthology)", "author": "Barocas & Selbst; Mittelstadt et al.; Winner; Thomson; Cate", "isbn": ""},
+    ],
     "1171:BE111": [
         {"title": "Grunnleggende regnskap", "author": "Trond Kristoffersen", "isbn": "9788245040609"},
     ],
@@ -89,6 +109,7 @@ VERIFIED_PENSUM: dict[str, list[dict[str, Any]]] = {
 
 PINNED_CODES = {
     "EXC3420", "SØK3420", "EXC3430", "BØK3430", "EXC3460", "ORG3460", "EBA3400", "EBA1181", "EBA1180",
+    "EBA1182", "EBA2904", "EXC2904", "EBA3420", "EBA3520",
     "FORK2910", "EXC3401", "BE111", "ME001", "ORG109", "ORG126", "SE112", "TFL126",
     "EXPH0300", "TDT4110", "TMA4100", "TIØ4252", "BBAN4001", "EXPHIL03", "IN1000", "BED1", "SAM1",
 }

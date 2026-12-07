@@ -3087,6 +3087,90 @@ def add_thomas_translated_papers(static_dir: Path, bootstrap: dict[str, Any]) ->
             break
 
 
+_CSS_MINIFY_TARGETS = ("styles.css", "seo.css", "seo-demos.css", "emnebase.css", "intl-grades.css", "showcase.css")
+
+_LAZY_JS_FILES = (
+    "metrics-charts.js",
+    "desktop-control.js",
+    "pensum-modal.js",
+    "journal.js",
+    "duels.js",
+    "spotlight-tour.js",
+    "exam-recall.js",
+)
+
+
+def minify_css_safe(css: str) -> str:
+    """Pure-Python spec-safe CSS minifier (strips comments & excess whitespace while preserving strings, url(), and calc())."""
+    out: list[str] = []
+    i = 0
+    n = len(css)
+    in_str: str | None = None
+    while i < n:
+        ch = css[i]
+        if in_str:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(css[i + 1])
+                i += 2
+                continue
+            if ch == in_str:
+                in_str = None
+            i += 1
+            continue
+        if ch in ('"', "'"):
+            in_str = ch
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and css[i + 1] == "*":
+            end = css.find("*/", i + 2)
+            if end == -1:
+                break
+            if i + 2 < n and css[i + 2] == "!":
+                out.append(css[i : end + 2])
+            i = end + 2
+            continue
+        if ch in " \t\r\n\f":
+            j = i + 1
+            while j < n and css[j] in " \t\r\n\f":
+                j += 1
+            prev = out[-1] if out else ""
+            nxt = css[j] if j < n else ""
+            # Never strip spaces around + / - (critical inside calc()) or between tokens/selectors
+            if prev in "{};,>~" or nxt in "{};>~":
+                pass
+            else:
+                out.append(" ")
+            i = j
+            continue
+        out.append(ch)
+        i += 1
+    res = "".join(out)
+    res = re.sub(r";\s*}", "}", res)
+    return res.strip() + "\n"
+
+
+def _minify_emitted_css(out_dir: Path) -> None:
+    for rel in _CSS_MINIFY_TARGETS:
+        fp = out_dir / rel
+        if fp.is_file():
+            raw = fp.read_text(encoding="utf-8")
+            minified = minify_css_safe(raw)
+            if minified and len(minified) < len(raw):
+                fp.write_text(minified, encoding="utf-8")
+
+
+def _build_lazy_hash_map(out_dir: Path) -> str:
+    hashes: dict[str, str] = {}
+    js_dir = out_dir / "js"
+    for name in _LAZY_JS_FILES:
+        fp = js_dir / name
+        if fp.is_file():
+            hashes[name] = hashlib.sha256(fp.read_bytes()).hexdigest()[:8]
+    return escape(json.dumps(hashes, separators=(",", ":")), quote=True)
+
+
 def finalize_site(
     out_dir: Path,
     bootstrap: dict[str, Any],
@@ -3206,7 +3290,7 @@ def finalize_site(
             )
             enriched_colls.append(c_copy)
         course_entry["collections"] = enriched_colls
-    boot_bytes = (json.dumps(bootstrap, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    boot_bytes = (json.dumps(bootstrap, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
     (static_dir / "bootstrap.json").write_bytes(boot_bytes)
     boot_hash = hashlib.sha256(boot_bytes).hexdigest()[:8]
     index = out_dir / "index.html"
@@ -3255,6 +3339,7 @@ def finalize_site(
             1,
         )
 
+    _minify_emitted_css(out_dir)
     out_root = out_dir.resolve()
 
     def _stamp_asset(match: re.Match[str]) -> str:
@@ -3270,6 +3355,13 @@ def finalize_site(
         r'(href|src)="\./((?:styles\.css|js/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\.js))"',
         _stamp_asset,
         html,
+    )
+    lazy_hashes_attr = _build_lazy_hash_map(out_dir)
+    html = re.sub(
+        r'(<script\b[^>]*src="\./js/lazy-loader\.js(?:\?v=[0-9a-f]+)?"[^>]*)(>)',
+        rf'\1 data-lazy-hashes="{lazy_hashes_attr}"\2',
+        html,
+        count=1,
     )
     index.write_text(html, encoding="utf-8")
 
@@ -3329,18 +3421,35 @@ def finalize_site(
     template = sw_src.read_bytes()
     fingerprint = hashlib.sha256(b"v2-option-b\0" + template)
     assets = []
-    # Keep Option B icons (`favicon.ico`, `pwa/*.png`), `404.html`, `seo.css`, and nested `js/**/*.js` precached.
-    # Never precache the service worker itself, heavy downloads/pdfcraft bundles, or SEO landing pages.
+    # Lean core-shell SW precache (~2.2 MB raw / ~550 KB gz): keep Option B icons,
+    # offline shell (`index.html`, `404.html`, `styles.css`, `seo.css`, `bootstrap.json`),
+    # and core boot JS precached. Secondary pages, lazy JS, WASM, and heavy banks cache
+    # transparently on first use via Stale-While-Revalidate in `offline-worker.js`.
     seo_skip_files = {
         ".nojekyll", "CNAME", "offline-worker.js", "robots.txt", "sitemap.xml", "llms.txt", "llms-full.txt",
         "og-image.png", "welcome.html", "velkommen.html", "showcase.css", "bi-oslo.html", "norsk.html",
         "wiseflow-practice.html", "bi-canvas-timeedit-sync.html", "notes.html",
         "universities.html", "gpa-calculator.html", "exchange-gpa-converter.html", "python-sandbox.html", "compare.html",
         "7d4c9e2a8b1f4063a5e7c2d9f1b84e60.txt",
+        "snap.html", "companion.html", "tidligere-eksamener.html", "canvas-connect.html", "tutor-bridge.html",
+        "privacy.html", "terms.html", "intl-grades.css", "canvas-connect.css", "pdf-excerpts.json",
+        "pad-manifest.json", "pad.webmanifest",
+    }
+    sw_swr_only_js = {
+        "js/emnebase.js", "js/showcase.js", "js/metrics-charts.js", "js/desktop-control.js",
+        "js/pensum-modal.js", "js/journal.js", "js/duels.js", "js/spotlight-tour.js",
+        "js/exam-recall.js", "js/exam-pdf-parser.js", "js/pdf-reader.js", "js/pdfcraft-editor.js",
+        "js/lovdata.js", "js/official-grades.js", "js/intl-grades.js", "js/exchange-converter.js",
+        "js/python-sandbox.js", "js/canvas-connect.js", "js/tutor-bridge.js", "js/rooms.js",
+        "js/study-sets.js", "js/pad-snap.js", "js/pad-ink-wasm.js", "js/pad-math-engine.js",
+        "js/search-worker.js", "js/schedule-tools.js", "js/ai-tutor.js", "js/community.js",
+        "js/runner.js", "js/members.js", "js/local-sources.js", "js/question-copy.js",
+        "js/study-tutor.js", "js/major-tracks.js", "js/core/grade-scales.js",
+        "js/playbook.js", "js/web-telemetry.js",
     }
     for path in sorted(out_dir.rglob("*")):
         if path.is_file() and path.name not in seo_skip_files:
-            if path.suffix.lower() == ".md":
+            if path.suffix.lower() in {".md", ".woff", ".ttf", ".txt"}:
                 continue
             rel = path.relative_to(out_dir).as_posix()
             if (
@@ -3351,16 +3460,25 @@ def finalize_site(
                 or rel.startswith("data/")
                 or rel.startswith("pdfcraft/")
                 or rel.startswith("media/")
+                or rel.startswith("wasm/")
+                or rel.startswith(".well-known/")
                 or rel.startswith("vendor/pdfjs/")
+                or rel.startswith("vendor/fonts/")
                 or rel.startswith("static-data/courses/")
                 or rel.startswith("static-data/references/")
-                or rel == "static-data/emnebase.json"
-                or rel == "emnebase.json"
-                or rel == "emnebase.html"
-                or rel == "emnebase.css"
-                or rel == "js/emnebase.js"
-                or rel == "js/showcase.js"
-                or rel == "seo-demos.css"
+                or rel.startswith("static-data/vault-assets/")
+                or rel in sw_swr_only_js
+                or rel in {
+                    "static-data/emnebase.json",
+                    "emnebase.json",
+                    "emnebase.html",
+                    "emnebase.css",
+                    "seo-demos.css",
+                    "vendor/ical-2.2.1.mjs",
+                    "vendor/katex.min.js",
+                    "vendor/katex.min.css",
+                    "vendor/auto-render.min.js",
+                }
             ):
                 continue
             assets.append(quote(rel, safe="/"))

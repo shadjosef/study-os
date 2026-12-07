@@ -1,0 +1,91 @@
+{
+  "file": "eba1182-spring-starter.md",
+  "toc": [
+    {
+      "level": 1,
+      "title": "EBA 1182 — Mathematics for Data Science II (Spring 2027 Starter Reference)",
+      "line": 0
+    },
+    {
+      "level": 2,
+      "title": "1. Vectors, Norms and Linear Independence",
+      "line": 4
+    },
+    {
+      "level": 3,
+      "title": "1.1 Dot Product, Norm and Orthogonality",
+      "line": 6
+    },
+    {
+      "level": 3,
+      "title": "1.2 Linear Independence, Span and Basis",
+      "line": 13
+    },
+    {
+      "level": 2,
+      "title": "2. Matrices, Linear Systems and Gaussian Elimination",
+      "line": 18
+    },
+    {
+      "level": 3,
+      "title": "2.1 Matrix Multiplication and Transpose Rules",
+      "line": 20
+    },
+    {
+      "level": 3,
+      "title": "2.2 Gaussian Elimination, Rank and Solution Structure",
+      "line": 26
+    },
+    {
+      "level": 2,
+      "title": "3. Determinants, Matrix Inverses and Cramer's Rule",
+      "line": 34
+    },
+    {
+      "level": 3,
+      "title": "3.1 Determinants and Properties",
+      "line": 36
+    },
+    {
+      "level": 3,
+      "title": "3.2 Matrix Inverse and Cramer's Rule",
+      "line": 44
+    },
+    {
+      "level": 2,
+      "title": "4. Eigenvalues, Eigenvectors, Diagonalization and PCA",
+      "line": 49
+    },
+    {
+      "level": 3,
+      "title": "4.1 Characteristic Equation, Trace and Determinant",
+      "line": 51
+    },
+    {
+      "level": 3,
+      "title": "4.2 Spectral Theorem and PCA Variance Explained",
+      "line": 57
+    },
+    {
+      "level": 2,
+      "title": "5. Multivariable Calculus, Hessian Classification and Lagrange Multipliers",
+      "line": 63
+    },
+    {
+      "level": 3,
+      "title": "5.1 Partial Derivatives, Gradient and Chain Rule",
+      "line": 65
+    },
+    {
+      "level": 3,
+      "title": "5.2 Hessian Matrix and Second-Order Classification",
+      "line": 71
+    },
+    {
+      "level": 3,
+      "title": "5.3 Constrained Optimization and Lagrange Multipliers",
+      "line": 81
+    }
+  ],
+  "markdown": "# EBA 1182 — Mathematics for Data Science II (Spring 2027 Starter Reference)\n\n> **BI Oslo · Data Science for Business (Semester 2)** · Core Text: Sydsæter, Hammond, Strøm & Carvajal (*Essential Mathematics for Economic Analysis*).\n\n## 1. Vectors, Norms and Linear Independence\n\n### 1.1 Dot Product, Norm and Orthogonality\nFor vectors $\\mathbf{u}, \\mathbf{v} \\in \\mathbb{R}^n$:\n- **Dot product:** $\\mathbf{u} \\cdot \\mathbf{v} = \\sum_{i=1}^n u_i v_i = \\|\\mathbf{u}\\|\\|\\mathbf{v}\\|\\cos\\theta$.\n- **Euclidean norm ($L_2$):** $\\|\\mathbf{u}\\| = \\sqrt{\\mathbf{u} \\cdot \\mathbf{u}}$.\n- **Orthogonality:** $\\mathbf{u} \\perp \\mathbf{v} \\iff \\mathbf{u} \\cdot \\mathbf{v} = 0$.\n- **Projection of $\\mathbf{u}$ onto $\\mathbf{v}$:** $\\operatorname{proj}_{\\mathbf{v}}(\\mathbf{u}) = \\frac{\\mathbf{u}\\cdot\\mathbf{v}}{\\mathbf{v}\\cdot\\mathbf{v}}\\mathbf{v}$.\n\n### 1.2 Linear Independence, Span and Basis\nVectors $\\mathbf{v}_1, \\dots, \\mathbf{v}_k \\in \\mathbb{R}^n$ are **linearly independent** iff $c_1\\mathbf{v}_1 + \\dots + c_k\\mathbf{v}_k = \\mathbf{0} \\implies c_1 = \\dots = c_k = 0$.\n- Any set of $k > n$ vectors in $\\mathbb{R}^n$ is automatically **linearly dependent**.\n- A **basis** of $\\mathbb{R}^n$ consists of exactly $n$ linearly independent vectors.\n\n## 2. Matrices, Linear Systems and Gaussian Elimination\n\n### 2.1 Matrix Multiplication and Transpose Rules\nIf $A$ is $m \\times p$ and $B$ is $p \\times n$, then $(AB)_{ij} = \\sum_{k=1}^p a_{ik} b_{kj}$ is $m \\times n$.\n- Matrix multiplication is **not commutative** ($AB \\neq BA$ in general), though it is associative: $(AB)C = A(BC)$.\n- **Transpose reversal:** $(AB)^T = B^T A^T$.\n- **Symmetric matrix:** $A^T = A$ (e.g., covariance matrices $\\Sigma$ and $X^T X$).\n\n### 2.2 Gaussian Elimination, Rank and Solution Structure\nRow-reduce the augmented matrix $[A \\mid \\mathbf{b}]$ to Row Echelon Form (REF) / RREF:\n- **Rank** $r = \\operatorname{rank}(A)$ equals the number of pivot rows/columns.\n- **Rank-Nullity Theorem:** $\\operatorname{rank}(A) + \\operatorname{nullity}(A) = n$ (number of columns).\n- **Consistent system $A\\mathbf{x} = \\mathbf{b}$:** $\\operatorname{rank}(A) = \\operatorname{rank}([A \\mid \\mathbf{b}])$.\n  - Unique solution iff $r = n$; infinitely many solutions with $n - r$ free parameters iff $r < n$.\n  - Inconsistent (no solution) iff $\\operatorname{rank}(A) < \\operatorname{rank}([A \\mid \\mathbf{b}])$ (a row $[0\\ \\cdots\\ 0 \\mid c]$ with $c \\neq 0$).\n\n## 3. Determinants, Matrix Inverses and Cramer's Rule\n\n### 3.1 Determinants and Properties\n- For $2 \\times 2$: $\\det\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix} = ad - bc$.\n- For $3 \\times 3$: expand along any row/column using cofactor signs $(-1)^{i+j}$.\n- **Key rules for $n \\times n$ matrices $A, B$ and scalar $k$:**\n  - $\\det(AB) = \\det(A)\\det(B)$, $\\det(A^T) = \\det(A)$, $\\det(kA) = k^n \\det(A)$.\n  - Swapping two rows multiplies $\\det$ by $-1$; adding a multiple of one row to another leaves $\\det$ unchanged.\n  - $A$ is invertible $\\iff \\det(A) \\neq 0 \\iff \\operatorname{rank}(A) = n$.\n\n### 3.2 Matrix Inverse and Cramer's Rule\n- For invertible $2 \\times 2$: $A^{-1} = \\frac{1}{ad - bc}\\begin{pmatrix} d & -b \\\\ -c & a \\end{pmatrix}$.\n- **Inverse reversal:** $(AB)^{-1} = B^{-1}A^{-1}$ and $\\det(A^{-1}) = 1/\\det(A)$.\n- **Cramer's Rule:** When $\\det(A) \\neq 0$, $x_j = \\frac{\\det(A_j)}{\\det(A)}$, where $A_j$ replaces column $j$ of $A$ with $\\mathbf{b}$.\n\n## 4. Eigenvalues, Eigenvectors, Diagonalization and PCA\n\n### 4.1 Characteristic Equation, Trace and Determinant\nA nonzero vector $\\mathbf{v} \\neq \\mathbf{0}$ is an eigenvector of $A$ with eigenvalue $\\lambda$ iff $A\\mathbf{v} = \\lambda\\mathbf{v}$, solved via:\n$$\\det(A - \\lambda I) = 0$$\n- **Fast exam checks:** $\\sum_{i=1}^n \\lambda_i = \\operatorname{tr}(A)$ and $\\prod_{i=1}^n \\lambda_i = \\det(A)$.\n- Zero is an eigenvalue of $A$ $\\iff \\det(A) = 0$ ($A$ is singular).\n\n### 4.2 Spectral Theorem and PCA Variance Explained\nFor any real symmetric matrix $\\Sigma = \\Sigma^T$ (such as a sample covariance matrix):\n- All eigenvalues are **real**, and eigenvectors from distinct eigenvalues are **mutually orthogonal**.\n- **Spectral decomposition:** $\\Sigma = Q \\Lambda Q^T$ where $Q^T Q = I$.\n- **Principal Component Analysis (PCA):** Principal component directions are the unit eigenvectors of $\\Sigma$, and the **proportion of total variance explained** by PC $k$ is $\\frac{\\lambda_k}{\\sum_{j=1}^p \\lambda_j}$.\n\n## 5. Multivariable Calculus, Hessian Classification and Lagrange Multipliers\n\n### 5.1 Partial Derivatives, Gradient and Chain Rule\nFor $f(x, y)$:\n- **Gradient vector:** $\\nabla f(x, y) = \\begin{pmatrix} f'_x \\\\ f'_y \\end{pmatrix}$ points in the direction of **steepest ascent**.\n- **Directional derivative** along unit vector $\\mathbf{u}$ ($\\|\\mathbf{u}\\| = 1$): $D_{\\mathbf{u}} f = \\nabla f \\cdot \\mathbf{u}$.\n- **First-order necessary condition (FOC)** for interior extremum: $\\nabla f(x^*, y^*) = \\mathbf{0}$.\n\n### 5.2 Hessian Matrix and Second-Order Classification\nThe Hessian matrix of $f(x, y)$ is $H = \\begin{pmatrix} f''_{xx} & f''_{xy} \\\\ f''_{yx} & f''_{yy} \\end{pmatrix}$ with discriminant $D = \\det(H) = f''_{xx} f''_{yy} - (f''_{xy})^2$:\n\n| Condition at stationary point $(x^*, y^*)$ | Definiteness | Classification |\n|---|---|---|\n| $f''_{xx} > 0$ and $D > 0$ | Positive definite | Strict local minimum |\n| $f''_{xx} < 0$ and $D > 0$ | Negative definite | Strict local maximum |\n| $D < 0$ | Indefinite | Saddle point |\n| $D = 0$ | Semidefinite / inconclusive | Higher-order check required |\n\n### 5.3 Constrained Optimization and Lagrange Multipliers\nTo optimize $f(x, y)$ subject to $g(x, y) = c$, form the Lagrangian:\n$$\\mathcal{L}(x, y, \\lambda) = f(x, y) - \\lambda\\bigl(g(x, y) - c\\bigr)$$\n- **FOCs:** $\\mathcal{L}'_x = 0$, $\\mathcal{L}'_y = 0$, and $g(x, y) = c$ (geometrically $\\nabla f = \\lambda \\nabla g$, so level curves are tangent).\n- **Envelope / shadow price interpretation:** $\\lambda^* = \\frac{df^*(c)}{dc}$ approximates the marginal change in optimal objective value when the constraint budget $c$ increases by 1 unit.\n"
+}

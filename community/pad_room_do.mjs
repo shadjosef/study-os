@@ -2,7 +2,9 @@
 // One PadRoomDO instance per 6-char pairing room code (deterministic via idFromName(code)).
 // Uses SQLite storage (pad_room_kv) + WebSocket Hibernation API with zero Node.js-incompatible imports.
 
-import { PAD_ACTION_TYPES, PAD_IMAGE_RE, cleanActiveState, cleanText } from './pad_relay.mjs';
+import { PAD_ACTION_TYPES, PAD_IMAGE_RE, cleanActiveState, cleanText, stripBlindExamSpoilers } from './pad_relay.mjs';
+
+const VALID_ROLES = new Set(['host', 'pad', 'companion']);
 
 const TICKET_TTL_MS = 60_000;
 const MAX_PENDING_TICKETS = 256;
@@ -159,9 +161,12 @@ export class PadRoomDO {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
-    this.tickets = new Map(); // ticket -> { role: 'host'|'pad', expMs }
+    this.tickets = new Map(); // ticket -> { role: 'host'|'pad'|'companion', expMs }
     this.activeStrokes = new Map(); // `${qKey}:${strokeId}` -> in-progress stroke (memory-only until ink_end)
     this._lastInkTs = 0;
+    this._inkSeq = 0;
+    this._lastSnap = null;
+    this._hadCompanion = false;
 
     if (typeof ctx?.setWebSocketAutoResponse === 'function' && typeof WebSocketRequestResponsePair === 'function') {
       ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
@@ -235,6 +240,29 @@ export class PadRoomDO {
     return cleaned.state;
   }
 
+  _readLastSnap() {
+    if (this._lastSnap && typeof this._lastSnap === 'object') return this._lastSnap;
+    const parsed = parseJsonObject(this._kvGet('last_snap'));
+    if (parsed && typeof parsed.dataUrl === 'string' && PAD_IMAGE_RE.test(parsed.dataUrl)) {
+      this._lastSnap = parsed;
+      return parsed;
+    }
+    return null;
+  }
+
+  _writeLastSnap(snapObj) {
+    if (!snapObj || typeof snapObj !== 'object' || !PAD_IMAGE_RE.test(String(snapObj.dataUrl || ''))) return;
+    this._lastSnap = snapObj;
+    const seqNum = Number(snapObj.seq || 0);
+    this._inkSeq = Math.max(this._inkSeq + 1, Number.isSafeInteger(seqNum) ? seqNum : 0);
+    try {
+      const encoded = JSON.stringify(snapObj);
+      if (utf8Encoder.encode(encoded).length <= 500_000) {
+        this._kvSet('last_snap', encoded);
+      }
+    } catch {}
+  }
+
   _readInkRecord(qKey) {
     const parsed = parseJsonObject(this._kvGet(`ink:${qKey}`));
     if (!parsed) return { strokes: [], redo: [], updatedAt: 0 };
@@ -276,6 +304,7 @@ export class PadRoomDO {
       }
     }
 
+    this._inkSeq++;
     this._kvSet(`ink:${qKey}`, serialized);
     this._pruneInkQuestions();
   }
@@ -355,10 +384,28 @@ export class PadRoomDO {
     return list.filter((ws) => ws && ws !== excludeWs && ws.readyState !== 2 && ws.readyState !== 3);
   }
 
-  _countPeers(excludeWs = null) {
+  _getFullPresence(excludeWs = null) {
+    const host = this._getRoleSockets('host', excludeWs).length;
+    const pad = this._getRoleSockets('pad', excludeWs).length;
+    const companion = this._getRoleSockets('companion', excludeWs).length;
     return {
-      host: this._getRoleSockets('host', excludeWs).length,
-      pad: this._getRoleSockets('pad', excludeWs).length,
+      host,
+      pad,
+      companion,
+      pcOnline: host > 0,
+      padOnline: pad > 0,
+      companionOnline: companion > 0,
+    };
+  }
+
+  _countPeers(excludeWs = null) {
+    const full = this._getFullPresence(excludeWs);
+    if (full.companion > 0 || this._hadCompanion) {
+      return full;
+    }
+    return {
+      host: full.host,
+      pad: full.pad,
     };
   }
 
@@ -379,11 +426,30 @@ export class PadRoomDO {
   }
 
   _broadcastPresence({ excludeFromCount = null, skipRecipient = null } = {}) {
+    const closingRole = typeof excludeFromCount?.deserializeAttachment === 'function'
+      ? excludeFromCount.deserializeAttachment()?.role
+      : '';
+    if (closingRole === 'companion') this._hadCompanion = true;
     const peers = this._countPeers(excludeFromCount);
-    const frame = JSON.stringify({ type: 'presence', host: peers.host, pad: peers.pad });
+    const frameObj = Object.hasOwn(peers, 'companionOnline')
+      ? {
+          type: 'presence',
+          host: peers.host,
+          pad: peers.pad,
+          companion: peers.companion,
+          pcOnline: peers.pcOnline,
+          padOnline: peers.padOnline,
+          companionOnline: peers.companionOnline,
+        }
+      : { type: 'presence', host: peers.host, pad: peers.pad };
+    const frame = JSON.stringify(frameObj);
     const all = typeof this.ctx?.getWebSockets === 'function'
       ? (this.ctx.getWebSockets() || [])
-      : [...this._getRoleSockets('host', excludeFromCount), ...this._getRoleSockets('pad', excludeFromCount)];
+      : [
+          ...this._getRoleSockets('host', excludeFromCount),
+          ...this._getRoleSockets('pad', excludeFromCount),
+          ...this._getRoleSockets('companion', excludeFromCount),
+        ];
     for (const ws of all) {
       if (!ws || ws === skipRecipient || ws === excludeFromCount || ws.readyState === 2 || ws.readyState === 3) continue;
       this._sendJson(ws, frame);
@@ -392,13 +458,14 @@ export class PadRoomDO {
   }
 
   async issueTicket({ role, ticket, activeState } = {}) {
-    if (role !== 'host' && role !== 'pad') {
+    if (!VALID_ROLES.has(role)) {
       return { ok: false, error: 'Invalid role.' };
     }
     const cleanTicket = typeof ticket === 'string' ? ticket.trim() : '';
     if (!TICKET_RE.test(cleanTicket)) {
       return { ok: false, error: 'Invalid ticket.' };
     }
+    if (role === 'companion') this._hadCompanion = true;
     const now = Date.now();
     this._pruneTickets(now);
     const ticketRec = { role, expMs: now + TICKET_TTL_MS };
@@ -413,6 +480,7 @@ export class PadRoomDO {
   async pushContext(activeState) {
     const saved = this._writeActiveState(activeState);
     this._broadcastToRole('pad', { type: 'context', activeState: saved });
+    this._broadcastToRole('companion', { type: 'context', activeState: stripBlindExamSpoilers(saved) });
     return { ok: true, activeState: saved };
   }
 
@@ -466,12 +534,25 @@ export class PadRoomDO {
       out.qKey = qKey;
       snapObj.qKey = qKey;
     }
+    this._writeLastSnap(snapObj);
     this._broadcastToRole('host', out);
+    this._broadcastToRole('companion', out);
     return { ok: true, delivered: this._getRoleSockets('host').length };
   }
 
   async getPresence() {
     return this._countPeers();
+  }
+
+  async getRoomState() {
+    const lastSnap = this._readLastSnap();
+    return {
+      peers: this._getFullPresence(),
+      activeState: this._readActiveState(),
+      lastSnap,
+      inkSeq: Math.max(this._inkSeq, Number(lastSnap?.seq || 0)),
+      updatedAt: Math.max(this._lastInkTs || 0, Number(lastSnap?.at || 0)),
+    };
   }
 
   async fetch(request) {
@@ -505,8 +586,12 @@ export class PadRoomDO {
         return Response.json(res, { status: res.ok ? 200 : 400 });
       }
       if (url.pathname === '/presence' && request.method === 'GET') {
-        const peers = await this.getPresence();
+        const peers = this._getFullPresence();
         return Response.json(peers);
+      }
+      if (url.pathname === '/state' && request.method === 'GET') {
+        const state = await this.getRoomState();
+        return Response.json(state);
       }
       return Response.json({ error: 'Not found.' }, { status: 404 });
     }
@@ -523,7 +608,7 @@ export class PadRoomDO {
     if (TICKET_RE.test(ticket)) {
       entry = this.tickets.get(ticket) || parseJsonObject(this._kvGet(`ticket:${ticket}`));
     }
-    if (!entry || Number(entry.expMs || 0) <= now || (entry.role !== 'host' && entry.role !== 'pad')) {
+    if (!entry || Number(entry.expMs || 0) <= now || !VALID_ROLES.has(entry.role)) {
       if (ticket) {
         this.tickets.delete(ticket);
         this._kvDelete(`ticket:${ticket}`);
@@ -533,6 +618,7 @@ export class PadRoomDO {
     // Single-use atomic ticket consumption (memory + SQLite)
     this.tickets.delete(ticket);
     this._kvDelete(`ticket:${ticket}`);
+    if (entry.role === 'companion') this._hadCompanion = true;
 
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
@@ -542,17 +628,35 @@ export class PadRoomDO {
       server.serializeAttachment({ role: entry.role, connectedAt: now });
     }
 
-    const peers = this._countPeers();
     const activeState = this._readActiveState();
     const inkByQKey = this._readInkByQKey();
 
-    this._sendJson(server, {
-      type: 'hello',
-      role: entry.role,
-      peers,
-      activeState,
-      inkByQKey,
-    });
+    if (entry.role === 'companion') {
+      const fullPeers = this._getFullPresence();
+      const lastSnap = this._readLastSnap();
+      this._sendJson(server, {
+        type: 'hello',
+        role: 'companion',
+        peers: fullPeers,
+        presence: {
+          pcOnline: fullPeers.pcOnline,
+          padOnline: fullPeers.padOnline,
+          companionOnline: fullPeers.companionOnline,
+        },
+        activeState: stripBlindExamSpoilers(activeState),
+        inkByQKey,
+        ...(lastSnap ? { snap: lastSnap } : {}),
+      });
+    } else {
+      const peers = this._countPeers();
+      this._sendJson(server, {
+        type: 'hello',
+        role: entry.role,
+        peers,
+        activeState,
+        inkByQKey,
+      });
+    }
     this._broadcastPresence({ skipRecipient: server });
 
     try {
@@ -727,10 +831,20 @@ export class PadRoomDO {
       ? ws.deserializeAttachment()?.role
       : '';
 
+    if (role === 'companion') {
+      if (type === 'ping') {
+        this._sendJson(ws, { type: 'pong' });
+        return;
+      }
+      this._sendJson(ws, { type: 'error', code: 'read_only', error: 'Companion role is read-only.' });
+      return;
+    }
+
     if (role === 'host') {
       if (type === 'context') {
         const saved = this._writeActiveState(msg.activeState ?? null);
         this._broadcastToRole('pad', { type: 'context', activeState: saved });
+        this._broadcastToRole('companion', { type: 'context', activeState: stripBlindExamSpoilers(saved) });
         return;
       }
       if (type === 'ink_request' || type === 'ink_request_sync') {
@@ -747,6 +861,15 @@ export class PadRoomDO {
         if (msg.hintText !== undefined) out.hintText = cleanText(msg.hintText, 1200);
         if (msg.solutionSummary !== undefined) out.solutionSummary = cleanText(msg.solutionSummary, 2600);
         this._broadcastToRole('pad', out);
+        const curState = this._readActiveState();
+        if (curState?.isBlindExam) {
+          const safeOut = { type };
+          if (out.ocrStatus !== undefined) safeOut.ocrStatus = out.ocrStatus;
+          if (out.ocrText !== undefined) safeOut.ocrText = out.ocrText;
+          this._broadcastToRole('companion', safeOut);
+        } else {
+          this._broadcastToRole('companion', out);
+        }
       }
       return;
     }
@@ -767,12 +890,14 @@ export class PadRoomDO {
         if (INK_TOOLS.has(msg.tool)) out.tool = msg.tool;
         if (msg.qKey) out.qKey = cleanQKey(msg.qKey);
         this._broadcastToRole('host', out);
+        this._broadcastToRole('companion', out);
         return;
       }
 
       if (INK_MSG_TYPES.has(type)) {
-        // Forward immediately (<1ms) to all host sockets before any local SQLite persistence
+        // Forward immediately (<1ms) to all host & companion sockets before any local SQLite persistence
         this._broadcastToRole('host', text);
+        this._broadcastToRole('companion', text);
         if (type === 'ink_start' || type === 'ink_pts') {
           this._trackActiveStroke(msg);
         } else {
@@ -826,7 +951,9 @@ export class PadRoomDO {
           out.intent = intent;
           snapObj.intent = intent;
         }
+        this._writeLastSnap(snapObj);
         this._broadcastToRole('host', out);
+        this._broadcastToRole('companion', out);
       }
     }
   }

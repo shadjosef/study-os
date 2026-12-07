@@ -7177,9 +7177,21 @@ window.StudyApp = (() => {
 
     let visibleCourses =
       selectedSemester === 'all' ? boot.catalog : boot.catalog.filter((c) => c.semester === selectedSemester);
+    const isUpcomingSpringCourse = (c) => c?.termStage === 'upcoming_spring' || /^Spring\s+202[7-9]/i.test(String(c?.semester || ''));
+    let upcomingSpringCourses = [];
+    if (selectedSemester === 'all') {
+      const currentTermCourses = visibleCourses.filter((c) => !isUpcomingSpringCourse(c));
+      upcomingSpringCourses = visibleCourses.filter((c) => isUpcomingSpringCourse(c));
+      if (currentTermCourses.length > 0) {
+        visibleCourses = currentTermCourses;
+      } else {
+        upcomingSpringCourses = [];
+      }
+    }
     if (isBiSubsetTrack && !showAllMajorBanks) {
       const idSet = new Set(trackCatalogIds);
       visibleCourses = visibleCourses.filter((c) => idSet.has(c.courseId));
+      upcomingSpringCourses = upcomingSpringCourses.filter((c) => idSet.has(c.courseId));
     }
     const nowHomeMs = Date.now();
     visibleCourses = [...visibleCourses].sort((aCourse, bCourse) => compareCoursesByExamLifecycle(aCourse, bCourse, nowHomeMs));
@@ -7294,8 +7306,7 @@ window.StudyApp = (() => {
       }
     }
 
-    grid.innerHTML = activeVisibleCourses
-      .map((c) => {
+    const renderCourseCardHtml = (c) => {
         const fullCp = a.courseProgress?.[c.courseId] || { total: c.questionCount, done: 0, revisit: 0, in_progress: 0, dueFsrs: 0 };
         const tierCp = homeDifficulty !== 'all' ? fullCp.byTier?.[homeDifficulty] : null;
         const fallbackTierTotal = homeDifficulty === '1'
@@ -7321,17 +7332,24 @@ window.StudyApp = (() => {
           : '';
         const noItemsInDiff = homeDifficulty !== 'all' && cp.total === 0;
         const provMixHtml = '';
-        const dbhFallbackCode = c.courseId === 'math-2588' ? 'EBA1180' : '';
+        const dbhFallbackCode = c.courseId === 'math-2588' || c.courseId === 'math2-1182'
+          ? 'EBA1180'
+          : c.courseId === 'stats-2904'
+          ? 'EXC2904'
+          : '';
         const dbhEntry = window.StudyMajorTracks?.getDbhEntry?.(
           c.code,
           '8241',
           dbhFallbackCode
         ) || null;
         const examTip = formatExamHoverTip(c.examInfo, targetMs, dbhEntry?.examFormat || c.examFormat);
+        const isSpringPrep = isUpcomingSpringCourse(c);
         const examBadge = isExamDone
           ? (officialGradeText
               ? `<button type="button" class="badge good course-exam-done-pill is-clickable" data-open-official-grade="${esc(c.courseId)}" data-og-code="${esc(c.code)}" data-og-title="${esc(c.title)}" title="Official grade logged (${esc(officialGradeText)}) — click to view percentile or edit">${uiIco('check', { size: 11 })} Official ${esc(officialGradeText)}</button>`
               : `<span class="badge good course-exam-done-pill exam-tip-host" data-exam-tip="${esc(`Exam completed (${examLc.dateLabel || c.examInfo?.date || ''}) · Log your official grade once results arrive`)}" tabindex="0">${uiIco('check', { size: 11 })} Exam done${examLc.dateLabel ? ` · ${esc(examLc.dateLabel)}` : ''}</span>`)
+          : isSpringPrep
+          ? `<span class="badge spring-prep-pill">${esc(c.semester || 'Spring 2027')} · Starter Pack</span>`
           : Number.isFinite(targetMs) && targetMs > nowHomeMs - 14400_000
           ? `<span class="badge exam-tip-host ${daysLeft !== null && daysLeft >= 0 && daysLeft <= 14 ? 'warn' : ''}" data-exam-tip="${esc(examTip)}" aria-label="${esc(examTip)}" tabindex="0"><span class="exam-countdown-live" data-exam-target-ms="${targetMs}" data-exam-countdown-mode="card">${esc(formatExamCountdown(targetMs, 'card'))}</span></span>`
           : '';
@@ -7385,9 +7403,9 @@ window.StudyApp = (() => {
         const primaryActionHtml = isExamDone
           ? `<button type="button" class="ghost-btn course-log-grade-btn" data-open-official-grade="${esc(c.courseId)}" data-og-code="${esc(c.code)}" data-og-title="${esc(c.title)}">${officialGradeText ? `Grade ${esc(officialGradeText)} · Stats` : 'Log grade'}</button>
              <button type="button" class="ghost-btn" data-smart-course="${esc(c.courseId)}" ${noItemsInDiff ? 'disabled' : ''}>Review</button>`
-          : `<button type="button" class="primary-btn" data-smart-course="${esc(c.courseId)}" ${noItemsInDiff ? 'disabled' : ''}>${noItemsInDiff ? `No ${diffWord} Qs` : primaryCtaLabel}</button>`;
+          : `<button type="button" class="${isSpringPrep ? 'ghost-btn' : 'primary-btn'}" data-smart-course="${esc(c.courseId)}" ${noItemsInDiff ? 'disabled' : ''}>${noItemsInDiff ? `No ${diffWord} Qs` : (isSpringPrep ? 'Preview 25m' : primaryCtaLabel)}</button>`;
 
-        return `<article class="course-card${isExamDone ? ' course-card-exam-done' : ''}" style="--course-accent:${esc(c.color)}">
+        return `<article class="course-card${isExamDone ? ' course-card-exam-done' : ''}${isSpringPrep ? ' course-card-spring' : ''}" style="--course-accent:${esc(c.color)}">
           <div>
             <div class="row-between" style="margin:0 0 8px">
               <span class="course-code-pill" style="--pill-color:${esc(c.color)}">${esc(c.code)}${semesters.length > 1 && c.semester ? ` · ${esc(c.semester)}` : ''}</span>
@@ -7414,61 +7432,92 @@ window.StudyApp = (() => {
             ${pensumBtnHtml}
           </div>
         </article>`;
-      })
-      .join('');
+      };
 
-    bindDbhPillClicks(grid);
-    bindPensumModalClicks(grid);
-    grid.querySelectorAll('[data-open-official-grade]').forEach((btn) => {
-      btn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        window.StudyGradesMetrics?.openModalForCourse?.({
-          courseId: btn.dataset.openOfficialGrade || '',
-          code: btn.dataset.ogCode || '',
-          inst: '8241',
-          name: btn.dataset.ogTitle || '',
-          school: 'BI Oslo',
+    grid.innerHTML = activeVisibleCourses.map(renderCourseCardHtml).join('');
+
+    let springShelfEl = document.getElementById('spring-readiness-shelf');
+    if (upcomingSpringCourses.length > 0 && !isNonBiTrack) {
+      if (!springShelfEl) {
+        springShelfEl = document.createElement('details');
+        springShelfEl.id = 'spring-readiness-shelf';
+        springShelfEl.className = 'spring-readiness-shelf';
+        grid.after(springShelfEl);
+      }
+      if (allVisibleExamsDone) springShelfEl.open = true;
+      const totalSpringQs = upcomingSpringCourses.reduce((sum, item) => sum + Number(item.questionCount || 0), 0);
+      springShelfEl.hidden = false;
+      springShelfEl.innerHTML = `
+        <summary class="spring-readiness-summary">
+          <div class="spring-readiness-title">
+            <span class="badge spring-prep-pill">Spring 2027</span>
+            <strong>Upcoming Semester Readiness (${upcomingSpringCourses.length} courses · ${totalSpringQs} starter drills)</strong>
+          </div>
+          <span class="muted spring-readiness-hint">Ready after Dec finals ▾</span>
+        </summary>
+        <div class="courses-grid spring-courses-grid">${upcomingSpringCourses.map(renderCourseCardHtml).join('')}</div>
+      `;
+    } else if (springShelfEl) {
+      springShelfEl.hidden = true;
+      springShelfEl.innerHTML = '';
+    }
+
+    const bindCourseCards = (container) => {
+      if (!container) return;
+      bindDbhPillClicks(container);
+      bindPensumModalClicks(container);
+      container.querySelectorAll('[data-open-official-grade]').forEach((btn) => {
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          window.StudyGradesMetrics?.openModalForCourse?.({
+            courseId: btn.dataset.openOfficialGrade || '',
+            code: btn.dataset.ogCode || '',
+            inst: '8241',
+            name: btn.dataset.ogTitle || '',
+            school: 'BI Oslo',
+          });
         });
       });
-    });
-
-    grid.querySelectorAll('[data-smart-course]').forEach((b) => {
-      b.addEventListener('click', async () => {
-        b.disabled = true;
-        try {
-          const exactDiff = homeDifficulty === 'all' ? 0 : Number(homeDifficulty);
-          const m = exactDiff === 3 ? 'high_dlpfc' : exactDiff === 2 ? 'med_dlpfc' : exactDiff === 1 ? 'low_dlpfc' : getResolvedFocusMode();
-          await launchSmartCourseRun(b.dataset.smartCourse, homeBlockMinutes, 'learning', '', m, false, exactDiff);
-        } catch {
-          toast('Could not load this course. Check your connection and try again.');
-        } finally {
-          b.disabled = false;
-        }
-      });
-    });
-    grid.querySelectorAll('[data-deep-course]').forEach((b) => {
-      b.addEventListener('click', () => navigate('course', { courseId: b.dataset.deepCourse, preset: 'high_dlpfc' }));
-    });
-    grid.querySelectorAll('[data-exam-course]').forEach((b) => {
-      b.addEventListener('click', () => navigate('exams', { focusCourseId: b.dataset.examCourse }));
-    });
-    grid.querySelectorAll('[data-open-course]').forEach((b) => {
-      b.addEventListener('click', () => navigate('course', { courseId: b.dataset.openCourse }));
-      if (b.tagName !== 'BUTTON') {
-        b.addEventListener('keydown', (ev) => {
-          if (ev.key === 'Enter' || ev.key === ' ') {
-            ev.preventDefault();
-            navigate('course', { courseId: b.dataset.openCourse });
+      container.querySelectorAll('[data-smart-course]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          b.disabled = true;
+          try {
+            const exactDiff = homeDifficulty === 'all' ? 0 : Number(homeDifficulty);
+            const m = exactDiff === 3 ? 'high_dlpfc' : exactDiff === 2 ? 'med_dlpfc' : exactDiff === 1 ? 'low_dlpfc' : getResolvedFocusMode();
+            await launchSmartCourseRun(b.dataset.smartCourse, homeBlockMinutes, 'learning', '', m, false, exactDiff);
+          } catch {
+            toast('Could not load this course. Check your connection and try again.');
+          } finally {
+            b.disabled = false;
           }
         });
-      }
-    });
-    grid.querySelectorAll('[data-ref-course]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const cm = boot.catalog.find((x) => x.courseId === b.dataset.refCourse);
-        if (cm) openReferenceDrawer(cm);
       });
-    });
+      container.querySelectorAll('[data-deep-course]').forEach((b) => {
+        b.addEventListener('click', () => navigate('course', { courseId: b.dataset.deepCourse, preset: 'high_dlpfc' }));
+      });
+      container.querySelectorAll('[data-exam-course]').forEach((b) => {
+        b.addEventListener('click', () => navigate('exams', { focusCourseId: b.dataset.examCourse }));
+      });
+      container.querySelectorAll('[data-open-course]').forEach((b) => {
+        b.addEventListener('click', () => navigate('course', { courseId: b.dataset.openCourse }));
+        if (b.tagName !== 'BUTTON') {
+          b.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              navigate('course', { courseId: b.dataset.openCourse });
+            }
+          });
+        }
+      });
+      container.querySelectorAll('[data-ref-course]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const cm = boot.catalog.find((x) => x.courseId === b.dataset.refCourse);
+          if (cm) openReferenceDrawer(cm);
+        });
+      });
+    };
+    bindCourseCards(grid);
+    if (springShelfEl && !springShelfEl.hidden) bindCourseCards(springShelfEl);
 
     // 4B. Pre-Semester & Upcoming Major Roadmap + Collaborative Cache Auto-Pull
     renderMajorRoadmap(schoolCfg, activeTrack);

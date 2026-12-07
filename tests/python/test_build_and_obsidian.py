@@ -247,7 +247,7 @@ class TestBuildPublicSiteBootstrapAndThomas(unittest.TestCase):
             ):
                 summary = bps.build_site(out_dir)
 
-            self.assertGreaterEqual(summary["coursesExported"], 5)
+            self.assertGreaterEqual(summary["coursesExported"], 9)
             dist_boot = json.loads((out_dir / "static-data" / "bootstrap.json").read_text(encoding="utf-8"))
             by_cid = {c["courseId"]: c for c in dist_boot["catalog"]}
 
@@ -262,6 +262,31 @@ class TestBuildPublicSiteBootstrapAndThomas(unittest.TestCase):
                     c["questionCount"],
                     f"dist bootstrap {cid} DLPFC count mismatch",
                 )
+
+            # Verify reworked prog-3021 & 4 Spring 2027 courses in dist build
+            prog = by_cid["prog-3021"]
+            self.assertEqual(prog["questionCount"], 138)
+            self.assertEqual(prog["officialCount"], 73)
+            self.assertEqual(prog["aiSyntheticCount"], 65)
+            prog_ranks = {col["id"]: col.get("priorityRank") for col in prog["collections"]}
+            self.assertEqual(prog_ranks["exam-2026s-1"], 1)
+            self.assertEqual(prog_ranks["exam-2025h-2"], 2)
+            self.assertEqual(prog_ranks["exam-2025h-1"], 3)
+            self.assertTrue((out_dir / "courses" / "prog-3021.html").is_file())
+
+            for sp_cid, expected_n in (
+                ("math2-1182", 30),
+                ("stats-2904", 30),
+                ("db-3420", 30),
+                ("ethics-3520", 25),
+            ):
+                sp = by_cid[sp_cid]
+                self.assertEqual(sp["semester"], "Spring 2027")
+                self.assertEqual(sp["termStage"], "upcoming_spring")
+                self.assertEqual(sp["questionCount"], expected_n)
+                self.assertEqual(sp["aiSyntheticCount"], expected_n)
+                self.assertTrue((out_dir / "courses" / f"{sp_cid}.html").is_file())
+                self.assertTrue((out_dir / "courses" / f"{sp_cid}.md").is_file())
 
             ob = by_cid["ob-2537"]
             self.assertEqual(ob["questionCount"], 267)
@@ -294,6 +319,95 @@ class TestBuildPublicSiteBootstrapAndThomas(unittest.TestCase):
             for q in thomas_written:
                 self.assertIn("in writing below.", q["promptMarkdown"])
                 self.assertNotIn("multiple choice", q["promptMarkdown"].lower())
+
+    def test_prog3021_rework_and_spring_2027_courses_integrity(self) -> None:
+        pack_static = REPO_ROOT / "site-pack" / "static-data"
+        boot = json.loads((pack_static / "bootstrap.json").read_text(encoding="utf-8"))
+        by_cid = {c["courseId"]: c for c in boot["catalog"]}
+        refs_by_cid = {r["courseId"]: r for r in boot["references"] if r.get("courseId")}
+
+        targets = [
+            ("prog-3021", "Autumn 2026", None, 138),
+            ("math2-1182", "Spring 2027", "upcoming_spring", 30),
+            ("stats-2904", "Spring 2027", "upcoming_spring", 30),
+            ("db-3420", "Spring 2027", "upcoming_spring", 30),
+            ("ethics-3520", "Spring 2027", "upcoming_spring", 25),
+        ]
+
+        for cid, exp_sem, exp_stage, exp_qs in targets:
+            self.assertIn(cid, by_cid, f"{cid} missing from bootstrap catalog")
+            self.assertIn(cid, refs_by_cid, f"{cid} missing from bootstrap references")
+            bank = json.loads((pack_static / "courses" / f"{cid}.json").read_text(encoding="utf-8"))
+            self.assertEqual(bank["semester"], exp_sem)
+            if exp_stage:
+                self.assertEqual(bank.get("termStage"), exp_stage)
+                self.assertEqual(by_cid[cid].get("termStage"), exp_stage)
+            qs = bank["questions"]
+            self.assertEqual(len(qs), exp_qs, f"{cid} expected {exp_qs} questions")
+            self.assertEqual(len({q["id"] for q in qs}), exp_qs, f"{cid} duplicate question IDs")
+            prompts = {" ".join(str(q.get("promptMarkdown") or "").lower().split()) for q in qs}
+            self.assertEqual(len(prompts), exp_qs, f"{cid} duplicate prompts detected")
+
+            # Every collection must have a unique integer priorityRank
+            ranks = [c.get("priorityRank") for c in bank["collections"]]
+            self.assertTrue(all(isinstance(r, int) for r in ranks), f"{cid} missing priorityRank")
+            self.assertEqual(len(set(ranks)), len(ranks), f"{cid} duplicate priorityRank")
+
+            # Every obsidianLink.heading & topic obsidianHeading must match real heading in static ref JSON
+            main_ref = bank["obsidian"]["mainReference"]
+            ref_path = pack_static / "references" / f"{bps.ref_slug(main_ref)}.json"
+            self.assertTrue(ref_path.is_file(), f"Missing static reference JSON {ref_path}")
+            ref_doc = json.loads(ref_path.read_text(encoding="utf-8"))
+            self.assertEqual(ref_doc["file"], main_ref)
+            valid_headings = {
+                obsidian_sync.normalize_heading_match(h["title"])
+                for h in (ref_doc.get("toc") or [])
+            }
+            for t in bank["topics"]:
+                self.assertIn(
+                    obsidian_sync.normalize_heading_match(t["obsidianHeading"]),
+                    valid_headings,
+                    f"{cid} topic {t['id']} heading unmatched",
+                )
+            mcqs = []
+            for q in qs:
+                ol = q.get("obsidianLink") or {}
+                self.assertIn(
+                    obsidian_sync.normalize_heading_match(ol.get("heading", "")),
+                    valid_headings,
+                    f"{cid} {q['id']} heading unmatched: {ol.get('heading')!r}",
+                )
+                if q.get("kind") == "mcq":
+                    mcqs.append(q)
+
+            # MCQ option-length ratio audit (0.90–1.15)
+            ratios = [
+                len(q["options"][q["answerIndex"]])
+                / (
+                    sum(len(o) for i, o in enumerate(q["options"]) if i != q["answerIndex"])
+                    / (len(q["options"]) - 1)
+                )
+                for q in mcqs
+            ]
+            mean_ratio = sum(ratios) / len(ratios)
+            self.assertGreaterEqual(mean_ratio, 0.90, f"{cid} MCQ mean ratio too low: {mean_ratio:.3f}")
+            self.assertLessEqual(mean_ratio, 1.15, f"{cid} MCQ mean ratio too high: {mean_ratio:.3f}")
+
+        # Verify prog-3021 preserved legacy IDs & added Exam 1 + Chapter drills
+        prog_bank = json.loads((pack_static / "courses" / "prog-3021.json").read_text(encoding="utf-8"))
+        prog_ids = {q["id"] for q in prog_bank["questions"]}
+        for legacy_id in (
+            "prog-3021:F1.1", "prog-3021:MA-1", "prog-3021:MB-1", "prog-3021:DBG-1",
+            "prog-3021:OM-1", "prog-3021:PV-1", "prog-3021:MCQ-1", "prog-3021:E25H2-1",
+            "prog-3021:E24H2-1", "prog-3021:M2.1",
+        ):
+            self.assertIn(legacy_id, prog_ids)
+        prog_colls = {c["id"] for c in prog_bank["collections"]}
+        for new_col in (
+            "exam-2026s-1", "exam-2025h-1", "exam-2024h-1",
+            "ch02-09-python-drills", "ch11-13-pandas-drills", "ch14-16-viz-ts-drills",
+        ):
+            self.assertIn(new_col, prog_colls)
 
 
 if __name__ == "__main__":

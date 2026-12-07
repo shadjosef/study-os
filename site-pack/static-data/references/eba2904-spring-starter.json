@@ -1,0 +1,96 @@
+{
+  "file": "eba2904-spring-starter.md",
+  "toc": [
+    {
+      "level": 1,
+      "title": "EBA 2904 — Statistics with Programming (Spring 2027 Starter Reference)",
+      "line": 0
+    },
+    {
+      "level": 2,
+      "title": "1. Descriptive Statistics, Spread and Exploratory Plots",
+      "line": 4
+    },
+    {
+      "level": 3,
+      "title": "1.1 Center, Spread and Skewness",
+      "line": 6
+    },
+    {
+      "level": 2,
+      "title": "2. Probability Laws, Conditional Probability and Bayes' Theorem",
+      "line": 12
+    },
+    {
+      "level": 3,
+      "title": "2.1 Addition, Multiplication and Independence",
+      "line": 14
+    },
+    {
+      "level": 3,
+      "title": "2.2 Law of Total Probability and Bayes' Theorem",
+      "line": 20
+    },
+    {
+      "level": 2,
+      "title": "3. Binomial, Poisson, Normal and Student-t Distributions",
+      "line": 23
+    },
+    {
+      "level": 3,
+      "title": "3.1 Discrete Models: Binomial and Poisson",
+      "line": 25
+    },
+    {
+      "level": 3,
+      "title": "3.2 Continuous Models: Normal and Student-t",
+      "line": 30
+    },
+    {
+      "level": 2,
+      "title": "4. Central Limit Theorem, Standard Error and Confidence Intervals",
+      "line": 35
+    },
+    {
+      "level": 3,
+      "title": "4.1 Sampling Distribution and Standard Error",
+      "line": 37
+    },
+    {
+      "level": 3,
+      "title": "4.2 Confidence Intervals and Interpretation",
+      "line": 42
+    },
+    {
+      "level": 2,
+      "title": "5. Hypothesis Testing: z, t, Chi-Square, ANOVA and Error Types",
+      "line": 46
+    },
+    {
+      "level": 3,
+      "title": "5.1 Test Statistics, p-Values and Decision Errors",
+      "line": 48
+    },
+    {
+      "level": 3,
+      "title": "5.2 Chi-Square Independence and One-Way ANOVA",
+      "line": 54
+    },
+    {
+      "level": 2,
+      "title": "6. Simple and Multiple Linear Regression with scipy.stats and statsmodels",
+      "line": 58
+    },
+    {
+      "level": 3,
+      "title": "6.1 OLS Estimation, $R^2$ and Residuals",
+      "line": 60
+    },
+    {
+      "level": 3,
+      "title": "6.2 Python `scipy.stats` and `statsmodels` Workflows",
+      "line": 65
+    }
+  ],
+  "markdown": "# EBA 2904 — Statistics with Programming (Spring 2027 Starter Reference)\n\n> **BI Oslo · Data Science for Business (Semester 2)** · Core Text: Moore, McCabe & Craig (*Introduction to the Practice of Statistics*, 10th ed.) + Python `scipy.stats` & `statsmodels`.\n\n## 1. Descriptive Statistics, Spread and Exploratory Plots\n\n### 1.1 Center, Spread and Skewness\n- **Sample mean:** $\\bar{x} = \\frac{1}{n}\\sum_{i=1}^n x_i$ (sensitive to outliers).\n- **Sample variance ($n - 1$ Bessel correction):** $s^2 = \\frac{1}{n-1}\\sum_{i=1}^n (x_i - \\bar{x})^2$, standard deviation $s = \\sqrt{s^2}$.\n- **Interquartile Range (IQR):** $\\text{IQR} = Q_3 - Q_1$; Tukey outlier fences are $[Q_1 - 1.5\\,\\text{IQR},\\; Q_3 + 1.5\\,\\text{IQR}]$.\n- **Right-skewed distributions:** typically $\\text{mean} > \\text{median}$; **left-skewed:** $\\text{mean} < \\text{median}$.\n\n## 2. Probability Laws, Conditional Probability and Bayes' Theorem\n\n### 2.1 Addition, Multiplication and Independence\n- **Addition rule:** $P(A \\cup B) = P(A) + P(B) - P(A \\cap B)$.\n- **Conditional probability:** $P(A \\mid B) = \\frac{P(A \\cap B)}{P(B)}$ (for $P(B) > 0$).\n- **Independence:** $A \\perp B \\iff P(A \\cap B) = P(A)P(B) \\iff P(A \\mid B) = P(A)$.\n- **Mutually exclusive ($P(A \\cap B) = 0$)** events with positive probabilities are **NEVER independent**!\n\n### 2.2 Law of Total Probability and Bayes' Theorem\n$$P(A \\mid B) = \\frac{P(B \\mid A)\\,P(A)}{P(B \\mid A)\\,P(A) + P(B \\mid A^c)\\,P(A^c)}$$\n\n## 3. Binomial, Poisson, Normal and Student-t Distributions\n\n### 3.1 Discrete Models: Binomial and Poisson\n- **Binomial** $X \\sim \\text{Bin}(n, p)$: $P(X = k) = \\binom{n}{k} p^k (1-p)^{n-k}$, $E[X] = np$, $\\text{Var}(X) = np(1-p)$.\n- **Poisson** $X \\sim \\text{Pois}(\\lambda)$: $P(X = k) = \\frac{\\lambda^k e^{-\\lambda}}{k!}$, $E[X] = \\text{Var}(X) = \\lambda$.\n- In Python: `stats.binom.pmf(k, n, p)` ($P(X=k)$), `stats.binom.cdf(k, n, p)` ($P(X \\le k)$), `stats.binom.sf(k, n, p)` ($P(X > k)$).\n\n### 3.2 Continuous Models: Normal and Student-t\n- **Standardization:** $Z = \\frac{X - \\mu}{\\sigma} \\sim N(0, 1)$.\n- **68–95–99.7 rule** for $N(\\mu, \\sigma^2)$: $\\approx 68\\%$ within $\\pm 1\\sigma$, $95\\%$ within $\\pm 1.96\\sigma$, $99.7\\%$ within $\\pm 3\\sigma$.\n- **Student-$t$** ($\\text{df} = n - 1$): heavier tails than $N(0,1)$ when $\\sigma$ is estimated by $s$; converges to $N(0,1)$ as $\\text{df} \\to \\infty$.\n\n## 4. Central Limit Theorem, Standard Error and Confidence Intervals\n\n### 4.1 Sampling Distribution and Standard Error\n- By the **Central Limit Theorem (CLT)**, for large $n$ ($n \\ge 30$ rule of thumb), $\\bar{X} \\approx N\\!\\left(\\mu, \\frac{\\sigma^2}{n}\\right)$.\n- **Standard Error of the mean:** $SE(\\bar{X}) = \\frac{\\sigma}{\\sqrt{n}}$ (estimated as $\\frac{s}{\\sqrt{n}}$). Quadrupling $n$ halves $SE$!\n- **Standard Error of a proportion:** $SE(\\hat{p}) = \\sqrt{\\frac{\\hat{p}(1-\\hat{p})}{n}}$.\n\n### 4.2 Confidence Intervals and Interpretation\n- **Mean ($\\sigma$ known):** $\\bar{x} \\pm z_{\\alpha/2}\\frac{\\sigma}{\\sqrt{n}}$; **Mean ($\\sigma$ unknown):** $\\bar{x} \\pm t_{\\alpha/2,\\,n-1}\\frac{s}{\\sqrt{n}}$.\n- **Correct frequentist interpretation:** 95% of intervals constructed this way from repeated random samples contain the fixed true parameter $\\mu$ (NOT \"95% probability that $\\mu$ moves inside this single interval\").\n\n## 5. Hypothesis Testing: z, t, Chi-Square, ANOVA and Error Types\n\n### 5.1 Test Statistics, p-Values and Decision Errors\n- **One-sample $t$-test:** $t = \\frac{\\bar{x} - \\mu_0}{s / \\sqrt{n}}$ with $\\text{df} = n - 1$.\n- **p-value:** Probability of observing a test statistic at least as extreme as the sample result **assuming $H_0$ is true**. Reject $H_0$ iff $p < \\alpha$.\n- **Type I error ($\\alpha$):** Rejecting a true $H_0$ (false positive).\n- **Type II error ($\\beta$):** Failing to reject a false $H_0$ (false negative); **Statistical Power** $= 1 - \\beta$.\n\n### 5.2 Chi-Square Independence and One-Way ANOVA\n- **Chi-square test of independence:** $\\chi^2 = \\sum \\frac{(O - E)^2}{E}$ with $\\text{df} = (r-1)(c-1)$, where $E_{ij} = \\frac{(\\text{row}_i)(\\text{col}_j)}{N}$.\n- **One-way ANOVA:** Tests $H_0: \\mu_1 = \\mu_2 = \\dots = \\mu_k$ using $F = \\frac{MSB}{MSW}$ (between-group variance / within-group variance) to avoid multiple-testing $\\alpha$-inflation.\n\n## 6. Simple and Multiple Linear Regression with scipy.stats and statsmodels\n\n### 6.1 OLS Estimation, $R^2$ and Residuals\n- **Simple OLS:** $\\hat{y}_i = b_0 + b_1 x_i$, where $b_1 = r \\frac{s_y}{s_x}$ and $b_0 = \\bar{y} - b_1 \\bar{x}$.\n- **Coefficient of determination:** $R^2 = 1 - \\frac{SSE}{SST}$ (equals $r^2$ in simple linear regression; fraction of variance in $y$ explained by the model).\n- **Adjusted $R^2$** penalizes adding irrelevant predictors in multiple regression; check VIF / correlation for multicollinearity.\n\n### 6.2 Python `scipy.stats` and `statsmodels` Workflows\n- `scipy.stats.ttest_1samp(sample, popmean=mu0)` and `scipy.stats.ttest_ind(a, b, equal_var=False)` (Welch's $t$-test).\n- `scipy.stats.chi2_contingency(table)` and `scipy.stats.f_oneway(g1, g2, g3)`.\n- `sm.OLS(y, sm.add_constant(X)).fit()` (remember `sm.add_constant(X)` — without it, `statsmodels` forces the intercept to $0$!).\n"
+}

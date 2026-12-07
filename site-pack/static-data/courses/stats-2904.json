@@ -1,0 +1,2385 @@
+{
+  "schemaVersion": 1,
+  "courseId": "stats-2904",
+  "canvasId": "",
+  "code": "EBA 2904",
+  "title": "Statistics with Programming",
+  "shortTitle": "Statistics & Python",
+  "semester": "Spring 2027",
+  "termStage": "upcoming_spring",
+  "color": "#0f766e",
+  "examInfo": {
+    "date": "2027-06-02",
+    "format": "3-hour WISEflow exam (Statistical Inference & Python scipy/statsmodels)",
+    "durationMinutes": 180,
+    "notes": "Spring 2027 Readiness Track (BI Oslo · Data Science for Business Semester 2) · Grounded in Moore, McCabe & Craig (10th ed.) + Python scipy.stats & statsmodels: descriptive stats, probability & Bayes, distributions, CLT & CIs, hypothesis tests/ANOVA, and linear regression.",
+    "shortFormat": "Spring 2027 · Exam 3h",
+    "primaryType": "school",
+    "isHomeExam": false,
+    "homeExamPct": null,
+    "aids": "Python / BI-approved calculator",
+    "parts": [
+      {
+        "type": "school",
+        "label": "Statistics & Python Statistical Computing Exam",
+        "weightPct": 100,
+        "duration": "3h"
+      }
+    ]
+  },
+  "obsidian": {
+    "vault": "Obsidian Vault",
+    "mainReference": "eba2904-spring-starter.md"
+  },
+  "topics": [
+    {
+      "id": "1",
+      "number": 1,
+      "title": "Descriptive Statistics, Quartiles & Visualization",
+      "obsidianFile": "eba2904-spring-starter.md",
+      "obsidianHeading": "1. Descriptive Statistics, Spread and Exploratory Plots",
+      "keywords": [
+        "mean",
+        "median",
+        "variance",
+        "iqr",
+        "skewness",
+        "ddof"
+      ]
+    },
+    {
+      "id": "2",
+      "number": 2,
+      "title": "Probability Rules, Independence & Bayes' Theorem",
+      "obsidianFile": "eba2904-spring-starter.md",
+      "obsidianHeading": "2. Probability Laws, Conditional Probability and Bayes' Theorem",
+      "keywords": [
+        "bayes",
+        "conditional probability",
+        "independence",
+        "mutually exclusive"
+      ]
+    },
+    {
+      "id": "3",
+      "number": 3,
+      "title": "Discrete & Continuous Distributions",
+      "obsidianFile": "eba2904-spring-starter.md",
+      "obsidianHeading": "3. Binomial, Poisson, Normal and Student-t Distributions",
+      "keywords": [
+        "binomial",
+        "poisson",
+        "normal",
+        "z-score",
+        "student-t"
+      ]
+    },
+    {
+      "id": "4",
+      "number": 4,
+      "title": "Sampling Distributions, CLT & Confidence Intervals",
+      "obsidianFile": "eba2904-spring-starter.md",
+      "obsidianHeading": "4. Central Limit Theorem, Standard Error and Confidence Intervals",
+      "keywords": [
+        "clt",
+        "standard error",
+        "confidence interval",
+        "margin of error"
+      ]
+    },
+    {
+      "id": "5",
+      "number": 5,
+      "title": "Hypothesis Testing, p-Values, Power & ANOVA",
+      "obsidianFile": "eba2904-spring-starter.md",
+      "obsidianHeading": "5. Hypothesis Testing: z, t, Chi-Square, ANOVA and Error Types",
+      "keywords": [
+        "p-value",
+        "t-test",
+        "chi-square",
+        "anova",
+        "type i error",
+        "power"
+      ]
+    },
+    {
+      "id": "6",
+      "number": 6,
+      "title": "Linear Regression & Python scipy.stats / statsmodels",
+      "obsidianFile": "eba2904-spring-starter.md",
+      "obsidianHeading": "6. Simple and Multiple Linear Regression with scipy.stats and statsmodels",
+      "keywords": [
+        "ols",
+        "r-squared",
+        "adjusted r-squared",
+        "multicollinearity",
+        "statsmodels",
+        "scipy.stats"
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "id": "spring-readiness-mock",
+      "title": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)",
+      "kind": "mock",
+      "priorityRank": 1,
+      "examMinutes": 90,
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "totalTasks": 10,
+        "syntheticTasks": 10,
+        "officialTasks": 0,
+        "taskModels": [
+          {
+            "model": "Gemini 3.1 Pro",
+            "count": 10,
+            "tier": "flagship",
+            "modelId": "gemini-3.1-pro"
+          }
+        ],
+        "hasNonFlagship": false,
+        "nonFlagshipCount": 0,
+        "modelTier": "flagship",
+        "llmModelId": "gemini-3.1-pro"
+      }
+    },
+    {
+      "id": "probability-inference-drills",
+      "title": "Probability, Distributions & Inference Calculation Drills",
+      "kind": "drill",
+      "priorityRank": 2,
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "totalTasks": 12,
+        "syntheticTasks": 12,
+        "officialTasks": 0,
+        "taskModels": [
+          {
+            "model": "Gemini 3.1 Pro",
+            "count": 12,
+            "tier": "flagship",
+            "modelId": "gemini-3.1-pro"
+          }
+        ],
+        "hasNonFlagship": false,
+        "nonFlagshipCount": 0,
+        "modelTier": "flagship",
+        "llmModelId": "gemini-3.1-pro"
+      }
+    },
+    {
+      "id": "python-stats-regression",
+      "title": "Python `scipy.stats` & `statsmodels` Regression Labs",
+      "kind": "drill",
+      "priorityRank": 3,
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "totalTasks": 8,
+        "syntheticTasks": 8,
+        "officialTasks": 0,
+        "taskModels": [
+          {
+            "model": "Gemini 3.1 Pro",
+            "count": 8,
+            "tier": "flagship",
+            "modelId": "gemini-3.1-pro"
+          }
+        ],
+        "hasNonFlagship": false,
+        "nonFlagshipCount": 0,
+        "modelTier": "flagship",
+        "llmModelId": "gemini-3.1-pro"
+      }
+    }
+  ],
+  "sources": {},
+  "questions": [
+    {
+      "id": "stats-2904:ST-MOCK-01",
+      "localId": "ST-MOCK-01",
+      "courseId": "stats-2904",
+      "topicId": "2",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "calculation",
+      "difficulty": 3,
+      "title": "Mock 1 · Bayes' Theorem Fraud Alert Posterior Probability",
+      "promptMarkdown": "In a payment system, $2\\%$ of transactions are fraudulent ($P(F) = 0.02$). A detector flags $90\\%$ of real fraud ($P(+ \\mid F) = 0.90$) and falsely flags $5\\%$ of legitimate transactions ($P(+ \\mid F^c) = 0.05$). Compute $P(F \\mid +)$ rounded to **3 decimal places**.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 0.269,
+        "tolerance": 0.002,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 0.269 (±0.002)"
+      ],
+      "hints": [
+        "Apply Bayes' theorem: $P(F \\mid +) = \\frac{0.90 \\times 0.02}{0.90 \\times 0.02 + 0.05 \\times 0.98}$.",
+        "Numerator is $0.018$; denominator is $0.018 + 0.049 = 0.067$."
+      ],
+      "solutionMarkdown": "$P(F \\mid +) = \\frac{0.018}{0.018 + 0.049} = \\frac{18}{67} \\approx 0.2687 \\approx 0.269$ ($26.9\\%$). Base-rate neglect makes most people overestimate this!",
+      "solutionAssets": [],
+      "pitfall": "Ignoring the low base rate ($2\\%$) and confusing $P(F \\mid +)$ with $P(+ \\mid F) = 0.90$.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "2.2 Law of Total Probability and Bayes' Theorem"
+      },
+      "pacing": {
+        "learning": {
+          "target": 10.0,
+          "min": 6.5,
+          "max": 14.0
+        },
+        "exam": {
+          "target": 5.5,
+          "min": 3.6,
+          "max": 7.4
+        },
+        "stuckMinutes": 2.5,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (10.0m worked derivation, 5.5m timed exam pace)."
+      },
+      "expectedParSec": 330,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "calculation",
+        "topic-2",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
+      },
+      "points": 10,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "stats-2904:ST-MOCK-02",
+      "localId": "ST-MOCK-02",
+      "courseId": "stats-2904",
+      "topicId": "3",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "Mock 2 · Binomial Probability $P(X = 2)$",
+      "promptMarkdown": "An e-commerce checkout converts $p = 0.20$ of sessions independently. In $n = 5$ independent sessions, compute the exact probability $P(X = 2)$ of exactly 2 conversions (4 decimal places).",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 0.2048,
+        "tolerance": 0.001,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 0.2048 (±0.001)"
+      ],
+      "hints": [
+        "Use $P(X = 2) = \\binom{5}{2} (0.2)^2 (0.8)^3$.",
+        "$\\binom{5}{2} = 10$, $(0.2)^2 = 0.04$, and $(0.8)^3 = 0.512$."
+      ],
+      "solutionMarkdown": "$P(X = 2) = 10 \\times 0.04 \\times 0.512 = 0.2048$.",
+      "solutionAssets": [],
+      "pitfall": "Forgetting the binomial coefficient $\\binom{5}{2} = 10$ gives $0.02048$ (10× too small).",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "3.1 Discrete Models: Binomial and Poisson"
+      },
+      "pacing": {
+        "learning": {
+          "target": 8.0,
+          "min": 5.2,
+          "max": 11.2
+        },
+        "exam": {
+          "target": 4.5,
+          "min": 2.9,
+          "max": 6.1
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (8.0m worked derivation, 4.5m timed exam pace)."
+      },
+      "expectedParSec": 270,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "calculation",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "stats-2904:ST-MOCK-03",
+      "localId": "ST-MOCK-03",
+      "courseId": "stats-2904",
+      "topicId": "5",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "Mock 3 · One-Sample $t$-Statistic Calculation",
+      "promptMarkdown": "A random sample of $n = 64$ Oslo commuters yields sample mean $\\bar{x} = 108$ minutes/week and sample standard deviation $s = 16$ minutes. Compute the $t$-statistic for testing $H_0: \\mu = 100$.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 4.0,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 4.0 (±0.01)"
+      ],
+      "hints": [
+        "Compute standard error $SE = s / \\sqrt{n} = 16 / \\sqrt{64} = 2$.",
+        "Divide $(\\bar{x} - \\mu_0) / SE = (108 - 100) / 2$."
+      ],
+      "solutionMarkdown": "$SE = 16 / 8 = 2$, so $t = \\frac{108 - 100}{2} = 4.0$ with $\\text{df} = 63$.",
+      "solutionAssets": [],
+      "pitfall": "Dividing by $s = 16$ instead of $SE = s/\\sqrt{n} = 2$ gives $0.5$ instead of $4.0$.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "5.1 Test Statistics, p-Values and Decision Errors"
+      },
+      "pacing": {
+        "learning": {
+          "target": 8.0,
+          "min": 5.2,
+          "max": 11.2
+        },
+        "exam": {
+          "target": 4.5,
+          "min": 2.9,
+          "max": 6.1
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (8.0m worked derivation, 4.5m timed exam pace)."
+      },
+      "expectedParSec": 270,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "calculation",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "stats-2904:ST-MOCK-04",
+      "localId": "ST-MOCK-04",
+      "courseId": "stats-2904",
+      "topicId": "6",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "Mock 4 · Simple OLS Slope from Correlation $r$, $s_x$, and $s_y$",
+      "promptMarkdown": "In a study of ad spend $x$ and weekly sales $y$, you observe $r = 0.80$, $s_x = 5$, and $s_y = 15$. Compute the OLS regression slope $b_1$ when regressing $y$ on $x$.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 2.4,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 2.4 (±0.01)"
+      ],
+      "hints": [
+        "Use $b_1 = r \\cdot \\frac{s_y}{s_x}$ (response $s_y$ on top, predictor $s_x$ on bottom!).",
+        "Evaluate $0.80 \\times (15 / 5)$."
+      ],
+      "solutionMarkdown": "$b_1 = r \\frac{s_y}{s_x} = 0.80 \\times \\frac{15}{5} = 0.80 \\times 3 = 2.4$.",
+      "solutionAssets": [],
+      "pitfall": "Inverting the ratio ($r \\cdot s_x / s_y = 0.267$) computes the wrong regression direction ($x$ on $y$).",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "6.1 OLS Estimation, $R^2$ and Residuals"
+      },
+      "pacing": {
+        "learning": {
+          "target": 7.0,
+          "min": 4.5,
+          "max": 9.8
+        },
+        "exam": {
+          "target": 4.0,
+          "min": 2.6,
+          "max": 5.4
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (7.0m worked derivation, 4.0m timed exam pace)."
+      },
+      "expectedParSec": 240,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "calculation",
+        "topic-6",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
+      },
+      "points": 10,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "stats-2904:ST-MOCK-05",
+      "localId": "ST-MOCK-05",
+      "courseId": "stats-2904",
+      "topicId": "5",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "coding",
+      "difficulty": 3,
+      "title": "Mock 5 · Welch Two-Sample $t$-Test in `scipy.stats`",
+      "promptMarkdown": "Two independent checkout variants recorded order values (NOK):\n```python\ncontrol = [420, 455, 390, 510, 465, 430, 405, 480]\nvariant = [495, 530, 470, 560, 515, 505, 485, 540]\n```\nUse `scipy.stats.ttest_ind` with **Welch's unequal-variance option** (`equal_var=False`) to test $H_0: \\mu_{\\text{control}} = \\mu_{\\text{variant}}$ at $\\alpha = 0.05$, and print the $t$-statistic, two-sided $p$-value, and reject/fail-to-reject decision.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Call `stats.ttest_ind(..., equal_var=False)` for Welch's $t$-test",
+        "Unpack `(t_stat, p_val)` cleanly",
+        "Compare `p_val < 0.05` and print clear decision (`Reject H0`)"
+      ],
+      "hints": [
+        "`stats.ttest_ind` defaults to `equal_var=True` (Student's pooled test); always pass `equal_var=False` for Welch's test.",
+        "Make sure you don't use `ttest_rel`, which is only for paired observations."
+      ],
+      "solutionMarkdown": "```python\nfrom scipy import stats\n\ncontrol = [420, 455, 390, 510, 465, 430, 405, 480]\nvariant = [495, 530, 470, 560, 515, 505, 485, 540]\n\nt_stat, p_val = stats.ttest_ind(variant, control, equal_var=False)\ndecision = \"Reject H0\" if p_val < 0.05 else \"Fail to reject H0\"\nprint(f\"t = {t_stat:.3f}, p = {p_val:.4f} -> {decision}\")\n```",
+      "solutionAssets": [],
+      "pitfall": "Calling `stats.ttest_rel` on two independent A/B groups incorrectly pairs observations by list position.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "6.2 Python `scipy.stats` and `statsmodels` Workflows"
+      },
+      "pacing": {
+        "learning": {
+          "target": 12.0,
+          "min": 7.8,
+          "max": 16.8
+        },
+        "exam": {
+          "target": 7.0,
+          "min": 4.5,
+          "max": 9.5
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 statistical Python task (12.0m learning, 7.0m exam)."
+      },
+      "expectedParSec": 420,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "coding",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
+      },
+      "points": 12,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "stats-2904:ST-MOCK-06",
+      "localId": "ST-MOCK-06",
+      "courseId": "stats-2904",
+      "topicId": "6",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "coding",
+      "difficulty": 3,
+      "title": "Mock 6 · Fit Multiple OLS Regression with Intercept in `statsmodels`",
+      "promptMarkdown": "Given a DataFrame `df` with columns `['price', 'ad_spend', 'sales']`, fit an OLS model predicting `'sales'` from `'price'` and `'ad_spend'` **including an explicit intercept** using `statsmodels.api as sm`, and print the fitted coefficients and adjusted $R^2$.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Call `sm.add_constant(df[['price', 'ad_spend']])` before `sm.OLS(y, X)`",
+        "Fit via `.fit()` and inspect `model.params` and `model.rsquared_adj`",
+        "Pass `y` first and `X` second into `sm.OLS(y, X)` (reverse of scikit-learn!)"
+      ],
+      "hints": [
+        "Remember `statsmodels` uses `sm.OLS(y, X)` (target first, predictors second) AND omits the intercept unless `sm.add_constant(X)` is called!",
+        "Access adjusted $R^2$ via `model.rsquared_adj`."
+      ],
+      "solutionMarkdown": "```python\nimport pandas as pd\nimport statsmodels.api as sm\n\ndf = pd.DataFrame({\n    \"price\": [100, 110, 95, 105, 90, 115, 100, 92],\n    \"ad_spend\": [20, 25, 18, 30, 15, 35, 28, 22],\n    \"sales\": [210, 205, 218, 235, 222, 228, 238, 232],\n})\n\nX = sm.add_constant(df[[\"price\", \"ad_spend\"]])\ny = df[\"sales\"]\nmodel = sm.OLS(y, X).fit()\n\nprint(model.params.round(3))\nprint(f\"Adj R^2: {model.rsquared_adj:.4f}\")\n```",
+      "solutionAssets": [],
+      "pitfall": "Forgetting `sm.add_constant(X)` forces the regression hyperplane through the origin $(0,0,0)$, severely biasing slopes and $R^2$.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "6.2 Python `scipy.stats` and `statsmodels` Workflows"
+      },
+      "pacing": {
+        "learning": {
+          "target": 13.0,
+          "min": 8.5,
+          "max": 18.2
+        },
+        "exam": {
+          "target": 7.5,
+          "min": 4.9,
+          "max": 10.1
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 statistical Python task (13.0m learning, 7.5m exam)."
+      },
+      "expectedParSec": 450,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "coding",
+        "topic-6",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
+      },
+      "points": 12,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "stats-2904:ST-MOCK-07",
+      "localId": "ST-MOCK-07",
+      "courseId": "stats-2904",
+      "topicId": "1",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 1,
+      "title": "Mock 7 · Right-Skewed Income Distribution (Mean vs Median)",
+      "promptMarkdown": "In a strongly right-skewed distribution of startup salaries containing a few multi-million NOK executive outliers, how do the mean and median compare?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "The mean exceeds the median because right-tail outliers pull the mean upward",
+        "The median exceeds the mean because extreme salaries shift the 50th percentile up",
+        "The mean and median remain identical whenever standard deviation stays finite",
+        "The interquartile range increases faster than the standard deviation under outliers"
+      ],
+      "answerIndex": 0,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "The mean sums every value (sensitive to extreme values); the median depends only on middle rank."
+      ],
+      "solutionMarkdown": "**Correct Answer: A** — Extreme high outliers pull the arithmetic mean rightward into the tail while leaving the median (and IQR) resistant, so $\\text{mean} > \\text{median}$.",
+      "solutionAssets": [],
+      "pitfall": "Reporting only mean and SD for skewed income data exaggerates the typical salary; pair median with IQR.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "1.1 Center, Spread and Skewness"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-1",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "stats-2904:ST-MOCK-08",
+      "localId": "ST-MOCK-08",
+      "courseId": "stats-2904",
+      "topicId": "4",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 8 · Correct Frequentist Interpretation of a 95% Confidence Interval",
+      "promptMarkdown": "A survey produces a 95% confidence interval of `[51.2, 58.8]` for the true population mean $\\mu$. Which interpretation is statistically valid?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "There is a 95% probability that the true mean $\\mu$ randomly falls inside `[51.2, 58.8]`",
+        "Under repeated random sampling, 95% of intervals built this way contain the fixed true $\\mu$",
+        "Exactly 95% of individual observations in the population lie between `51.2` and `58.8`",
+        "A repeat survey of the same size has a 95% chance of producing `[51.2, 58.8]` again"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "In frequentist statistics, $\\mu$ is a fixed unknown constant; the *interval endpoints* are the random variables."
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — The 95% confidence level describes the long-run reliability of the *procedure*: 95% of identically constructed intervals from independent samples cover the fixed parameter $\\mu$.",
+      "solutionAssets": [],
+      "pitfall": "Saying '95% of population values lie inside the CI' confuses a confidence interval for $\\mu$ with a prediction/tolerance interval for $X$.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "4.2 Confidence Intervals and Interpretation"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "stats-2904:ST-MOCK-09",
+      "localId": "ST-MOCK-09",
+      "courseId": "stats-2904",
+      "topicId": "5",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 9 · Correct Definition of a p-Value",
+      "promptMarkdown": "An A/B test returns $p = 0.032$. What does $p = 0.032$ strictly represent?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "The probability that the null hypothesis $H_0$ is true given the sample data",
+        "The probability that the observed lift occurred solely due to measurement noise",
+        "The probability of observing a test statistic at least this extreme assuming $H_0$ is true",
+        "The probability of failing to reject a false null hypothesis (Type II error $\\beta$)"
+      ],
+      "answerIndex": 2,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Remember the conditional direction: $p = P(\\text{data this extreme or more} \\mid H_0)$, NOT $P(H_0 \\mid \\text{data})$!"
+      ],
+      "solutionMarkdown": "**Correct Answer: C** — A p-value is $P(\\text{test statistic at least as extreme} \\mid H_0\\text{ is true})$. Interpreting it as $P(H_0 \\mid \\text{data})$ is the prosecutor's fallacy.",
+      "solutionAssets": [],
+      "pitfall": "Equating $p = 0.032$ with 'there is a 3.2% chance $H_0$ is true' is the single most common hypothesis-testing error.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "5.1 Test Statistics, p-Values and Decision Errors"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "stats-2904:ST-MOCK-10",
+      "localId": "ST-MOCK-10",
+      "courseId": "stats-2904",
+      "topicId": "5",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 10 · Why One-Way ANOVA Replaces Multiple Pairwise $t$-Tests",
+      "promptMarkdown": "Why should you run a one-way ANOVA ($F$-test) instead of 10 separate pairwise two-sample $t$-tests at $\\alpha = 0.05$ across $k = 5$ customer segments?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Because pairwise $t$-tests require strictly equal sample sizes across every segment",
+        "Because one-way ANOVA requires zero assumptions about within-group variance or normality",
+        "Because pairwise $t$-tests cannot detect differences larger than two standard errors",
+        "Because running 10 tests at $\\alpha = 0.05$ inflates the family-wise Type I error rate sharply"
+      ],
+      "answerIndex": 3,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "With 10 independent tests each at $\\alpha = 0.05$, the probability of at least one false positive rises to $1 - 0.95^{10} \\approx 40\\%$!"
+      ],
+      "solutionMarkdown": "**Correct Answer: D** — Running $\\binom{5}{2} = 10$ unadjusted pairwise tests at $\\alpha = 0.05$ inflates the overall false-positive rate up to $\\approx 40\\%$; ANOVA tests all $k$ means jointly at one controlled $\\alpha$.",
+      "solutionAssets": [],
+      "pitfall": "ANOVA tells you *at least one* mean differs; follow up with Tukey HSD or Bonferroni-adjusted comparisons to locate which pairs differ.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "5.2 Chi-Square Independence and One-Way ANOVA"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "stats-2904:ST-PR-01",
+      "localId": "ST-PR-01",
+      "courseId": "stats-2904",
+      "topicId": "1",
+      "collectionId": "probability-inference-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 1,
+      "title": "ST-PR-01 · Sample Variance with Bessel's Correction ($n - 1$)",
+      "promptMarkdown": "Compute the **sample variance** $s^2$ of the five quiz scores `[4, 6, 8, 10, 12]`.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 10.0,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 10.0 (±0.01)"
+      ],
+      "hints": [
+        "First find $\\bar{x} = 8$, then squared deviations $(-4)^2 + (-2)^2 + 0^2 + 2^2 + 4^2 = 40$.",
+        "Divide by $n - 1 = 4$ (NOT $n = 5$!)."
+      ],
+      "solutionMarkdown": "$\\bar{x} = 8$, $\\sum (x_i - \\bar{x})^2 = 16 + 4 + 0 + 4 + 16 = 40$, so $s^2 = \\frac{40}{5 - 1} = 10$ (note `np.var` defaults to `ddof=0`, while `pd.Series.var()` defaults to `ddof=1`!).",
+      "solutionAssets": [],
+      "pitfall": "Dividing by $n = 5$ yields population variance $8$ instead of unbiased sample variance $10$.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "1.1 Center, Spread and Skewness"
+      },
+      "pacing": {
+        "learning": {
+          "target": 7.0,
+          "min": 4.5,
+          "max": 9.8
+        },
+        "exam": {
+          "target": 4.0,
+          "min": 2.6,
+          "max": 5.4
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (7.0m worked derivation, 4.0m timed exam pace)."
+      },
+      "expectedParSec": 240,
+      "available": true,
+      "tags": [
+        "probability-inference-drills",
+        "calculation",
+        "topic-1",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
+      },
+      "points": 8,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "stats-2904:ST-PR-02",
+      "localId": "ST-PR-02",
+      "courseId": "stats-2904",
+      "topicId": "2",
+      "collectionId": "probability-inference-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "ST-PR-02 · Addition Rule & Complement Probability",
+      "promptMarkdown": "Among BI students, $P(A) = 0.55$ know Python, $P(B) = 0.40$ know SQL, and $P(A \\cap B) = 0.25$ know both. Compute $P(A \\cup B)$ (probability of knowing at least one).",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 0.7,
+        "tolerance": 0.005,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 0.7 (±0.005)"
+      ],
+      "hints": [
+        "Apply $P(A \\cup B) = P(A) + P(B) - P(A \\cap B)$."
+      ],
+      "solutionMarkdown": "$P(A \\cup B) = 0.55 + 0.40 - 0.25 = 0.70$.",
+      "solutionAssets": [],
+      "pitfall": "Forgetting to subtract $P(A \\cap B)$ double-counts students who know both languages ($0.95$).",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "2.1 Addition, Multiplication and Independence"
+      },
+      "pacing": {
+        "learning": {
+          "target": 6.0,
+          "min": 3.9,
+          "max": 8.4
+        },
+        "exam": {
+          "target": 3.5,
+          "min": 2.3,
+          "max": 4.7
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (6.0m worked derivation, 3.5m timed exam pace)."
+      },
+      "expectedParSec": 210,
+      "available": true,
+      "tags": [
+        "probability-inference-drills",
+        "calculation",
+        "topic-2",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
+      },
+      "points": 8,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "stats-2904:ST-PR-03",
+      "localId": "ST-PR-03",
+      "courseId": "stats-2904",
+      "topicId": "3",
+      "collectionId": "probability-inference-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "ST-PR-03 · Poisson Exact Event Probability",
+      "promptMarkdown": "A support desk receives an average of $\\lambda = 2$ urgent tickets per hour following a Poisson process. Compute $P(X = 0)$ (no urgent tickets in a given hour) rounded to **3 decimal places**.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 0.135,
+        "tolerance": 0.002,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 0.135 (±0.002)"
+      ],
+      "hints": [
+        "Use $P(X = k) = \\frac{\\lambda^k e^{-\\lambda}}{k!}$ with $k = 0$ and $\\lambda = 2$.",
+        "$2^0 / 0! = 1$, leaving $e^{-2}$."
+      ],
+      "solutionMarkdown": "$P(X = 0) = \\frac{2^0 e^{-2}}{0!} = e^{-2} \\approx 0.1353 \\approx 0.135$.",
+      "solutionAssets": [],
+      "pitfall": "Remember $0! = 1$ (never $0$).",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "3.1 Discrete Models: Binomial and Poisson"
+      },
+      "pacing": {
+        "learning": {
+          "target": 7.0,
+          "min": 4.5,
+          "max": 9.8
+        },
+        "exam": {
+          "target": 4.0,
+          "min": 2.6,
+          "max": 5.4
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (7.0m worked derivation, 4.0m timed exam pace)."
+      },
+      "expectedParSec": 240,
+      "available": true,
+      "tags": [
+        "probability-inference-drills",
+        "calculation",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
+      },
+      "points": 8,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "stats-2904:ST-PR-04",
+      "localId": "ST-PR-04",
+      "courseId": "stats-2904",
+      "topicId": "3",
+      "collectionId": "probability-inference-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "ST-PR-04 · Normal Z-Score Standardization",
+      "promptMarkdown": "Exam scores follow $N(\\mu = 72, \\sigma = 8)$. Compute the $z$-score of a student scoring $x = 86$.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 1.75,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 1.75 (±0.01)"
+      ],
+      "hints": [
+        "Use $z = (x - \\mu) / \\sigma$."
+      ],
+      "solutionMarkdown": "$z = \\frac{86 - 72}{8} = \\frac{14}{8} = 1.75$ standard deviations above the mean.",
+      "solutionAssets": [],
+      "pitfall": "Remember $\\sigma$ (standard deviation), not $\\sigma^2$ (variance), goes in the denominator!",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "3.2 Continuous Models: Normal and Student-t"
+      },
+      "pacing": {
+        "learning": {
+          "target": 6.0,
+          "min": 3.9,
+          "max": 8.4
+        },
+        "exam": {
+          "target": 3.0,
+          "min": 2.0,
+          "max": 4.1
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (6.0m worked derivation, 3.0m timed exam pace)."
+      },
+      "expectedParSec": 180,
+      "available": true,
+      "tags": [
+        "probability-inference-drills",
+        "calculation",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
+      },
+      "points": 8,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "stats-2904:ST-PR-05",
+      "localId": "ST-PR-05",
+      "courseId": "stats-2904",
+      "topicId": "4",
+      "collectionId": "probability-inference-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "ST-PR-05 · 95% Confidence Interval Margin of Error",
+      "promptMarkdown": "A random sample of $n = 100$ deliveries has mean $\\bar{x} = 32$ minutes with known population $\\sigma = 5$ minutes. Using $z_{0.025} = 1.96$, compute the **upper bound** of the 95% confidence interval for $\\mu$.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 32.98,
+        "tolerance": 0.02,
+        "unit": "minutes"
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 32.98 (±0.02)"
+      ],
+      "hints": [
+        "Compute $SE = \\sigma / \\sqrt{n} = 5 / 10 = 0.5$.",
+        "Margin of error $ME = 1.96 \\times 0.5 = 0.98$; add to $\\bar{x} = 32$."
+      ],
+      "solutionMarkdown": "$SE = 5 / \\sqrt{100} = 0.5$, $ME = 1.96 \\times 0.5 = 0.98$, so 95% CI is $[31.02, 32.98]$ and upper bound is `32.98`.",
+      "solutionAssets": [],
+      "pitfall": "Using $\\sigma$ instead of $\\sigma / \\sqrt{n}$ widens the interval 10× too far ($32 + 9.8 = 41.8$).",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "4.2 Confidence Intervals and Interpretation"
+      },
+      "pacing": {
+        "learning": {
+          "target": 8.0,
+          "min": 5.2,
+          "max": 11.2
+        },
+        "exam": {
+          "target": 4.5,
+          "min": 2.9,
+          "max": 6.1
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (8.0m worked derivation, 4.5m timed exam pace)."
+      },
+      "expectedParSec": 270,
+      "available": true,
+      "tags": [
+        "probability-inference-drills",
+        "calculation",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "stats-2904:ST-PR-06",
+      "localId": "ST-PR-06",
+      "courseId": "stats-2904",
+      "topicId": "5",
+      "collectionId": "probability-inference-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 3,
+      "title": "ST-PR-06 · Chi-Square Expected Cell Count & Degrees of Freedom",
+      "promptMarkdown": "A $2 \\times 3$ contingency table of $N = 200$ customers shows Row 1 total $= 80$ and Column 2 total $= 50$. Compute the expected count $E_{12}$ under independence.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 20.0,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 20.0 (±0.01)"
+      ],
+      "hints": [
+        "Under independence, $E_{ij} = \\frac{(\\text{Row}_i\\text{ total})(\\text{Col}_j\\text{ total})}{N}$."
+      ],
+      "solutionMarkdown": "$E_{12} = \\frac{80 \\times 50}{200} = \\frac{4000}{200} = 20$ (and $\\text{df} = (2-1)(3-1) = 2$).",
+      "solutionAssets": [],
+      "pitfall": "Dividing by the number of cells ($6$) instead of $N$ only holds when all row and column marginals are identical.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "5.2 Chi-Square Independence and One-Way ANOVA"
+      },
+      "pacing": {
+        "learning": {
+          "target": 8.0,
+          "min": 5.2,
+          "max": 11.2
+        },
+        "exam": {
+          "target": 4.5,
+          "min": 2.9,
+          "max": 6.1
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (8.0m worked derivation, 4.5m timed exam pace)."
+      },
+      "expectedParSec": 270,
+      "available": true,
+      "tags": [
+        "probability-inference-drills",
+        "calculation",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
+      },
+      "points": 10,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "stats-2904:ST-PR-07",
+      "localId": "ST-PR-07",
+      "courseId": "stats-2904",
+      "topicId": "2",
+      "collectionId": "probability-inference-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ST-PR-07 · Mutually Exclusive vs Independent Events",
+      "promptMarkdown": "Events $A$ and $B$ satisfy $P(A) = 0.3$ and $P(B) = 0.4$ and are **mutually exclusive** ($P(A \\cap B) = 0$). Are $A$ and $B$ independent?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "No — since $P(A \\cap B) = 0 \\neq P(A)P(B) = 0.12$, knowing $A$ occurred forces $P(B \\mid A) = 0$",
+        "Yes — because mutually exclusive events share no outcomes, they cannot influence one another",
+        "Yes — provided $P(A) + P(B) \\le 1$, disjoint events automatically satisfy independence",
+        "It cannot be determined without knowing the total sample space size $N$ of the experiment"
+      ],
+      "answerIndex": 0,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Test the independence identity: does $P(A \\cap B) = P(A)P(B)$? Here $0 \\neq 0.12$!"
+      ],
+      "solutionMarkdown": "**Correct Answer: A** — Two events with positive probabilities that are mutually exclusive are *maximally dependent*: if $A$ happens, $B$ becomes impossible ($P(B \\mid A) = 0 \\neq 0.4$).",
+      "solutionAssets": [],
+      "pitfall": "Equating 'disjoint' with 'independent' is one of the most frequent Exam 1 probability traps.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "2.1 Addition, Multiplication and Independence"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "probability-inference-drills",
+        "mcq",
+        "topic-2",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "stats-2904:ST-PR-08",
+      "localId": "ST-PR-08",
+      "courseId": "stats-2904",
+      "topicId": "3",
+      "collectionId": "probability-inference-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ST-PR-08 · Why Student-$t$ Has Heavier Tails Than Standard Normal $Z$",
+      "promptMarkdown": "When building a confidence interval for $\\mu$ from a small sample ($n = 12$) with unknown $\\sigma$, why is the critical value $t_{0.025, 11} \\approx 2.201$ larger than $z_{0.025} = 1.96$?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Because the sample mean $\\bar{x}$ is biased upward whenever $n < 30$ observations",
+        "Because estimating unknown $\\sigma$ with random $s$ adds extra uncertainty in the tails",
+        "Because Student-$t$ distributions are skewed rightward until $n$ exceeds $30$ samples",
+        "Because the $t$-test divides by $n$ instead of $n - 1$ inside the standard error"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Replacing fixed $\\sigma$ with the random variable $S$ introduces additional variability in $T = (\\bar{X} - \\mu)/(S/\\sqrt{n})$."
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — Estimating $\\sigma$ by the sample standard deviation $s$ introduces extra sampling variability, giving the symmetric $t$-distribution heavier tails (wider critical values) than $N(0,1)$.",
+      "solutionAssets": [],
+      "pitfall": "The $t$-distribution is still symmetric around $0$; it differs from $Z$ in tail heaviness, not skewness.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "3.2 Continuous Models: Normal and Student-t"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "probability-inference-drills",
+        "mcq",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "stats-2904:ST-PR-09",
+      "localId": "ST-PR-09",
+      "courseId": "stats-2904",
+      "topicId": "4",
+      "collectionId": "probability-inference-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ST-PR-09 · Sample Size Multiplier to Cut Standard Error in Half",
+      "promptMarkdown": "By what factor must you multiply sample size $n$ to reduce the standard error $SE(\\bar{X}) = \\sigma / \\sqrt{n}$ (and CI margin of error) by **half**?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Multiply $n$ by $2$ because standard error shrinks linearly with additional observations",
+        "Multiply $n$ by $\\sqrt{2}$ because variance scales with the square root of sample size",
+        "Multiply $n$ by $4$ because $SE$ shrinks inversely with $\\sqrt{n}$, so $\\sqrt{4n} = 2\\sqrt{n}$",
+        "Multiply $n$ by $8$ because both the numerator variance and critical value depend on $n$"
+      ],
+      "answerIndex": 2,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Compare $\\sigma / \\sqrt{kn} = \\frac{1}{2} (\\sigma / \\sqrt{n}) \\implies \\sqrt{k} = 2$."
+      ],
+      "solutionMarkdown": "**Correct Answer: C** — Since $SE = \\sigma / \\sqrt{n}$, halving the margin of error requires $4\\times$ as many observations ($\\sqrt{4} = 2$).",
+      "solutionAssets": [],
+      "pitfall": "Assuming $2\\times$ sample size cuts uncertainty in half overlooks the square root in $\\sqrt{n}$.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "4.1 Sampling Distribution and Standard Error"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "probability-inference-drills",
+        "mcq",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "stats-2904:ST-PR-10",
+      "localId": "ST-PR-10",
+      "courseId": "stats-2904",
+      "topicId": "5",
+      "collectionId": "probability-inference-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ST-PR-10 · Type I Error, Type II Error, and Statistical Power Tradeoff",
+      "promptMarkdown": "Holding sample size $n$ and true effect size fixed, what happens when a researcher tightens the significance threshold from $\\alpha = 0.05$ to $\\alpha = 0.001$?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Both Type I error ($\\alpha$) and Type II error ($\\beta$) decrease simultaneously",
+        "Type I error ($\\alpha$) rises while statistical power ($1 - \\beta$) increases sharply",
+        "Type II error ($\\beta$) drops to zero because fewer false rejections occur overall",
+        "Type I error ($\\alpha$) drops, while Type II error ($\\beta$) rises and power ($1-\\beta$) falls"
+      ],
+      "answerIndex": 3,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Requiring stronger evidence to reject $H_0$ makes false positives rarer, but makes it harder to detect a real effect."
+      ],
+      "solutionMarkdown": "**Correct Answer: D** — Lowering $\\alpha$ reduces false positives (Type I error), but at fixed $n$ it widens the non-rejection region, raising false negatives ($\\beta$) and lowering power ($1 - \\beta$).",
+      "solutionAssets": [],
+      "pitfall": "To reduce BOTH $\\alpha$ and $\\beta$ simultaneously, you must increase sample size $n$ (or reduce measurement noise).",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "5.1 Test Statistics, p-Values and Decision Errors"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "probability-inference-drills",
+        "mcq",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "stats-2904:ST-PR-11",
+      "localId": "ST-PR-11",
+      "courseId": "stats-2904",
+      "topicId": "4",
+      "collectionId": "probability-inference-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 1,
+      "title": "ST-PR-11 · Central Limit Theorem Scope (Sample Mean vs Raw Data)",
+      "promptMarkdown": "Individual order totals in an online shop are heavily right-skewed. If you repeatedly take random samples of size $n = 100$, what does the Central Limit Theorem guarantee?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "The distribution of the **sample mean** $\\bar{X}$ becomes approximately normal",
+        "The distribution of **individual raw orders** inside each sample becomes normal",
+        "The population standard deviation $\\sigma$ drops to zero as sample size grows",
+        "The sample median equals the population mode for every random draw of size $100$"
+      ],
+      "answerIndex": 0,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Does the CLT change the shape of the raw data, or the sampling distribution of the *average* $\\bar{X}$?"
+      ],
+      "solutionMarkdown": "**Correct Answer: A** — The CLT applies to the sampling distribution of $\\bar{X}$ (and sample sums), NOT to raw individual observations, which retain the skewed population shape regardless of $n$.",
+      "solutionAssets": [],
+      "pitfall": "Students often misstate the CLT as 'large samples make the data normal' — raw data stay skewed!",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "4.1 Sampling Distribution and Standard Error"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "probability-inference-drills",
+        "mcq",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "stats-2904:ST-PR-12",
+      "localId": "ST-PR-12",
+      "courseId": "stats-2904",
+      "topicId": "1",
+      "collectionId": "probability-inference-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 1,
+      "title": "ST-PR-12 · NumPy `np.std` vs Pandas `Series.std` Default `ddof` Trap",
+      "promptMarkdown": "Given `vals = [10, 20, 30, 40]`, why does `pd.Series(vals).std()` return a LARGER value than `np.std(vals)` when no optional arguments are passed?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Because Pandas drops the smallest value before computing squared deviations",
+        "Because Pandas defaults to `ddof=1` ($n-1$ denominator) while NumPy defaults to `ddof=0`",
+        "Because NumPy computes mean absolute deviation while Pandas computes root-mean-square",
+        "Because Pandas rounds intermediate means up while NumPy truncates floating decimals"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Compare Bessel's correction `ddof=1` vs population divisor `ddof=0`."
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — `pd.Series.std()` defaults to unbiased sample SD (`ddof=1`, dividing by $n-1=3$), whereas `np.std()` defaults to `ddof=0` (dividing by $n=4$). Pass `ddof=1` to `np.std` for sample statistics!",
+      "solutionAssets": [],
+      "pitfall": "Mixing `np.std(x)` (ddof=0) into a manual $t$-statistic formula gives a biased test statistic on small samples.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "1.1 Center, Spread and Skewness"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "probability-inference-drills",
+        "mcq",
+        "topic-1",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Probability, Distributions & Inference Calculation Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "stats-2904:ST-PY-01",
+      "localId": "ST-PY-01",
+      "courseId": "stats-2904",
+      "topicId": "3",
+      "collectionId": "python-stats-regression",
+      "origin": "synthetic_drill",
+      "kind": "coding",
+      "difficulty": 2,
+      "title": "ST-PY-01 · Binomial Tail Probability in `scipy.stats` (`pmf`, `cdf`, `sf`)",
+      "promptMarkdown": "Suppose email open rate is $p = 0.15$ across $n = 40$ independent recipients ($X \\sim \\text{Bin}(40, 0.15)$). Write Python code using `scipy.stats.binom` to compute and print:\n1. $P(X = 6)$ (`pmf`)\n2. $P(X \\le 8)$ (`cdf`)\n3. $P(X \\ge 10)$ (**careful with discrete integer off-by-one!** `1 - cdf(9)` or `sf(9)`).",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Use `stats.binom.pmf(6, 40, 0.15)` for exact probability",
+        "Use `stats.binom.cdf(8, 40, 0.15)` for $P(X \\le 8)$",
+        "Use `stats.binom.sf(9, 40, 0.15)` or `1 - stats.binom.cdf(9, 40, 0.15)` for $P(X \\ge 10)$"
+      ],
+      "hints": [
+        "For discrete integer $X$, $P(X \\ge 10) = 1 - P(X \\le 9) = \\text{sf}(9)$, NOT `1 - cdf(10)`!",
+        "`sf(k)` is the survival function $P(X > k)$."
+      ],
+      "solutionMarkdown": "```python\nfrom scipy import stats\n\nn, p = 40, 0.15\np_eq_6 = stats.binom.pmf(6, n, p)\np_le_8 = stats.binom.cdf(8, n, p)\np_ge_10 = stats.binom.sf(9, n, p)  # P(X >= 10) == P(X > 9) == 1 - P(X <= 9)\n\nprint(f\"P(X = 6)  = {p_eq_6:.4f}\")\nprint(f\"P(X <= 8) = {p_le_8:.4f}\")\nprint(f\"P(X >= 10)= {p_ge_10:.4f}\")\n```",
+      "solutionAssets": [],
+      "pitfall": "Writing `1 - stats.binom.cdf(10, 40, 0.15)` computes $P(X \\ge 11)$, omitting $P(X = 10)$!",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "3.1 Discrete Models: Binomial and Poisson"
+      },
+      "pacing": {
+        "learning": {
+          "target": 10.0,
+          "min": 6.5,
+          "max": 14.0
+        },
+        "exam": {
+          "target": 6.0,
+          "min": 3.9,
+          "max": 8.1
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 statistical Python task (10.0m learning, 6.0m exam)."
+      },
+      "expectedParSec": 360,
+      "available": true,
+      "tags": [
+        "python-stats-regression",
+        "coding",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Python `scipy.stats` & `statsmodels` Regression Labs"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "stats-2904:ST-PY-02",
+      "localId": "ST-PY-02",
+      "courseId": "stats-2904",
+      "topicId": "4",
+      "collectionId": "python-stats-regression",
+      "origin": "synthetic_drill",
+      "kind": "coding",
+      "difficulty": 2,
+      "title": "ST-PY-02 · 95% Student-$t$ Confidence Interval via `scipy.stats.t.interval`",
+      "promptMarkdown": "Given delivery times `times = [24.5, 27.1, 22.8, 25.4, 29.0, 26.2, 23.9, 28.1, 25.0, 26.8]` (unknown $\\sigma$), write Python code using `numpy` and `scipy.stats.t.interval` to compute the exact 95% $t$-confidence interval for the true mean delivery time.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Compute `df = len(times) - 1` (`9`) and `se = stats.sem(times)` (or `times.std(ddof=1) / np.sqrt(n)`)",
+        "Pass `confidence=0.95, df=n - 1, loc=mean, scale=se` into `stats.t.interval`",
+        "Print formatted lower and upper bounds cleanly"
+      ],
+      "hints": [
+        "Pass `scale=se` (standard error $s/\\sqrt{n}$), NOT `scale=s` (sample standard deviation)!",
+        "`stats.sem(times)` computes $s / \\sqrt{n}$ using `ddof=1` automatically."
+      ],
+      "solutionMarkdown": "```python\nimport numpy as np\nfrom scipy import stats\n\ntimes = np.array([24.5, 27.1, 22.8, 25.4, 29.0, 26.2, 23.9, 28.1, 25.0, 26.8])\nn = len(times)\nmean = times.mean()\nse = stats.sem(times)  # s / sqrt(n) with ddof=1\n\nlo, hi = stats.t.interval(confidence=0.95, df=n - 1, loc=mean, scale=se)\nprint(f\"Mean = {mean:.2f}, 95% CI = [{lo:.2f}, {hi:.2f}]\")\n```",
+      "solutionAssets": [],
+      "pitfall": "Passing `scale=times.std(ddof=1)` instead of `scale=stats.sem(times)` produces a 3.16× too-wide interval!",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "4.2 Confidence Intervals and Interpretation"
+      },
+      "pacing": {
+        "learning": {
+          "target": 11.0,
+          "min": 7.2,
+          "max": 15.4
+        },
+        "exam": {
+          "target": 6.5,
+          "min": 4.2,
+          "max": 8.8
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 statistical Python task (11.0m learning, 6.5m exam)."
+      },
+      "expectedParSec": 390,
+      "available": true,
+      "tags": [
+        "python-stats-regression",
+        "coding",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Python `scipy.stats` & `statsmodels` Regression Labs"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "stats-2904:ST-PY-03",
+      "localId": "ST-PY-03",
+      "courseId": "stats-2904",
+      "topicId": "5",
+      "collectionId": "python-stats-regression",
+      "origin": "synthetic_drill",
+      "kind": "coding",
+      "difficulty": 2,
+      "title": "ST-PY-03 · Chi-Square Independence Test with `scipy.stats.chi2_contingency`",
+      "promptMarkdown": "A survey crosstabulates subscription tier (`Free`, `Pro`) against churn (`Stayed`, `Churned`):\n```python\ntable = [[140, 60], [175, 25]]\n```\nUse `scipy.stats.chi2_contingency(table, correction=False)` to compute the Pearson $\\chi^2$ statistic, $p$-value, degrees of freedom, and expected count matrix, and state whether tier and churn are independent at $\\alpha = 0.05$.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Unpack all 4 return values `(chi2, p_val, dof, expected)` from `chi2_contingency`",
+        "Verify `dof == 1` and `expected` row totals match `200` and `200`",
+        "Reject independence cleanly because $p < 0.0001 < 0.05$"
+      ],
+      "hints": [
+        "`chi2_contingency` returns a 4-tuple: `(stat, pvalue, dof, expected_freq)`.",
+        "For a $2 \\times 2$ table, `correction=False` gives the textbook Pearson $\\chi^2$ without Yates continuity correction."
+      ],
+      "solutionMarkdown": "```python\nfrom scipy import stats\n\ntable = [[140, 60], [175, 25]]\nchi2, p_val, dof, expected = stats.chi2_contingency(table, correction=False)\n\nprint(f\"chi2 = {chi2:.3f}, dof = {dof}, p = {p_val:.6f}\")\nprint(\"Expected counts:\\n\", expected)\nprint(\"Decision:\", \"Reject independence\" if p_val < 0.05 else \"Fail to reject independence\")\n```",
+      "solutionAssets": [],
+      "pitfall": "Trying to unpack only two values `chi2, p = stats.chi2_contingency(table)` raises `ValueError: too many values to unpack`.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "5.2 Chi-Square Independence and One-Way ANOVA"
+      },
+      "pacing": {
+        "learning": {
+          "target": 11.0,
+          "min": 7.2,
+          "max": 15.4
+        },
+        "exam": {
+          "target": 6.5,
+          "min": 4.2,
+          "max": 8.8
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 statistical Python task (11.0m learning, 6.5m exam)."
+      },
+      "expectedParSec": 390,
+      "available": true,
+      "tags": [
+        "python-stats-regression",
+        "coding",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Python `scipy.stats` & `statsmodels` Regression Labs"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "stats-2904:ST-PY-04",
+      "localId": "ST-PY-04",
+      "courseId": "stats-2904",
+      "topicId": "6",
+      "collectionId": "python-stats-regression",
+      "origin": "synthetic_drill",
+      "kind": "coding",
+      "difficulty": 3,
+      "title": "ST-PY-04 · Simple Linear Regression & Residual Check via `scipy.stats.linregress`",
+      "promptMarkdown": "Given study hours `x = [2, 4, 6, 8, 10, 12]` and exam scores `y = [54, 61, 68, 76, 82, 91]`:\n1. Fit simple linear regression with `scipy.stats.linregress(x, y)`.\n2. Print slope, intercept, $R^2 = r^2$, slope $p$-value, and the predicted score for `x_new = 9` hours.\n3. Verify that the sum of OLS residuals $\\sum (y_i - \\hat{y}_i)$ is numerically zero (`abs(...) < 1e-10`).",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Call `res = stats.linregress(x, y)` and square `res.rvalue` for $R^2$",
+        "Predict `res.intercept + res.slope * 9` (`79.31`)",
+        "Compute `residuals = y - (res.intercept + res.slope * x)` and verify sum $\\approx 0$"
+      ],
+      "hints": [
+        "`linregress` returns `rvalue` ($r$), NOT $R^2$ — remember to square `res.rvalue ** 2`!",
+        "In OLS with an intercept, residuals always sum to exactly $0$ (up to floating-point rounding)."
+      ],
+      "solutionMarkdown": "```python\nimport numpy as np\nfrom scipy import stats\n\nx = np.array([2, 4, 6, 8, 10, 12], dtype=float)\ny = np.array([54, 61, 68, 76, 82, 91], dtype=float)\n\nres = stats.linregress(x, y)\nr_squared = res.rvalue ** 2\ny_hat = res.intercept + res.slope * x\nresiduals = y - y_hat\npred_9 = res.intercept + res.slope * 9\n\nprint(f\"y_hat = {res.intercept:.2f} + {res.slope:.2f}x | R^2 = {r_squared:.4f} | p = {res.pvalue:.6f}\")\nprint(f\"Prediction at x=9: {pred_9:.2f} | Sum of residuals: {residuals.sum():.2e}\")\n```",
+      "solutionAssets": [],
+      "pitfall": "Reporting `res.rvalue` directly as $R^2$ overstates explained variance whenever $|r| < 1$ (e.g., $r = 0.7$ has $R^2 = 0.49$).",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "6.1 OLS Estimation, $R^2$ and Residuals"
+      },
+      "pacing": {
+        "learning": {
+          "target": 12.0,
+          "min": 7.8,
+          "max": 16.8
+        },
+        "exam": {
+          "target": 7.0,
+          "min": 4.5,
+          "max": 9.5
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 statistical Python task (12.0m learning, 7.0m exam)."
+      },
+      "expectedParSec": 420,
+      "available": true,
+      "tags": [
+        "python-stats-regression",
+        "coding",
+        "topic-6",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Python `scipy.stats` & `statsmodels` Regression Labs"
+      },
+      "points": 10,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "stats-2904:ST-PY-05",
+      "localId": "ST-PY-05",
+      "courseId": "stats-2904",
+      "topicId": "6",
+      "collectionId": "python-stats-regression",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ST-PY-05 · $R^2$ vs Adjusted $R^2$ When Adding Irrelevant Predictors",
+      "promptMarkdown": "You add three purely random noise columns to a multiple linear regression model predicting housing prices. How do ordinary $R^2$ and Adjusted $R^2$ behave?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Ordinary $R^2$ never decreases (usually edges upward), whereas Adjusted $R^2$ typically drops",
+        "Both ordinary $R^2$ and Adjusted $R^2$ drop sharply whenever any predictor has $p > 0.05$",
+        "Ordinary $R^2$ decreases due to extra degrees of freedom while Adjusted $R^2$ stays constant",
+        "Both ordinary $R^2$ and Adjusted $R^2$ stay mathematically identical on random noise columns"
+      ],
+      "answerIndex": 0,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Remember $R^2 = 1 - SSE/SST$ cannot increase $SSE$ when more columns are added, whereas $\\bar{R}^2 = 1 - \\frac{SSE/(n-k-1)}{SST/(n-1)}$ penalizes $k$."
+      ],
+      "solutionMarkdown": "**Correct Answer: A** — Adding any predictor (even pure noise) never increases $SSE$, so ordinary $R^2$ never falls; Adjusted $R^2$ penalizes the lost degrees of freedom and drops when a variable lacks real explanatory power.",
+      "solutionAssets": [],
+      "pitfall": "Selecting features solely by maximizing ordinary $R^2$ leads directly to overfitting.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "6.1 OLS Estimation, $R^2$ and Residuals"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "python-stats-regression",
+        "mcq",
+        "topic-6",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Python `scipy.stats` & `statsmodels` Regression Labs"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "stats-2904:ST-PY-06",
+      "localId": "ST-PY-06",
+      "courseId": "stats-2904",
+      "topicId": "6",
+      "collectionId": "python-stats-regression",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ST-PY-06 · Interpreting a Multiple Regression Coefficient (Ceteris Paribus)",
+      "promptMarkdown": "In `sales = 120 - 3.5 * price + 2.1 * ad_spend`, what is the exact interpretation of the slope `2.1` on `ad_spend`?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "A 1-unit increase in `ad_spend` raises `sales` by `2.1` units even if `price` changes freely",
+        "A 1-unit increase in `ad_spend` is associated with `+2.1` `sales`, holding `price` constant",
+        "Exactly `2.1%` of total variation in `sales` is explained uniquely by `ad_spend` alone",
+        "When `ad_spend` is zero, expected `sales` drops to `2.1` units regardless of `price`"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Multiple regression slopes are *partial* effects — every other predictor in the model is held constant."
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — In multiple regression, $b_j = 2.1$ measures the expected change in `sales` per 1-unit increase in `ad_spend` **holding `price` constant** (ceteris paribus), and observational OLS shows association rather than automatic causality.",
+      "solutionAssets": [],
+      "pitfall": "Forgetting 'holding other predictors constant' confuses a partial slope with a simple bivariate slope.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "6.1 OLS Estimation, $R^2$ and Residuals"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "python-stats-regression",
+        "mcq",
+        "topic-6",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Python `scipy.stats` & `statsmodels` Regression Labs"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "stats-2904:ST-PY-07",
+      "localId": "ST-PY-07",
+      "courseId": "stats-2904",
+      "topicId": "6",
+      "collectionId": "python-stats-regression",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ST-PY-07 · `statsmodels.OLS(y, X)` Missing Intercept Trap",
+      "promptMarkdown": "A student fits `sm.OLS(y, df[['x1', 'x2']]).fit()` without calling `sm.add_constant(...)`. What model did `statsmodels` actually estimate?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "A standard OLS model because `statsmodels` inserts a constant column automatically",
+        "A ridge-regularized model where the intercept is shrunk toward the sample mean of `y`",
+        "A no-intercept regression forced through the origin $(0, 0, 0)$ with uncentered $R^2$",
+        "It immediately raises `ValueError` until a column of ones is explicitly supplied"
+      ],
+      "answerIndex": 2,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Unlike `scikit-learn`'s `LinearRegression(fit_intercept=True)`, `statsmodels.api.OLS` does NOT add an intercept automatically!"
+      ],
+      "solutionMarkdown": "**Correct Answer: C** — `sm.OLS(y, X)` estimates $y = \\beta_1 x_1 + \\beta_2 x_2$ forced through the origin and switches to uncentered $R^2$ (often deceptively close to $0.99$!). Always wrap `X = sm.add_constant(X)`.",
+      "solutionAssets": [],
+      "pitfall": "Seeing an inflated `R-squared (uncentered)` in `model.summary()` is the telltale sign you forgot `sm.add_constant`.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "6.2 Python `scipy.stats` and `statsmodels` Workflows"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "python-stats-regression",
+        "mcq",
+        "topic-6",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Python `scipy.stats` & `statsmodels` Regression Labs"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "stats-2904:ST-PY-08",
+      "localId": "ST-PY-08",
+      "courseId": "stats-2904",
+      "topicId": "6",
+      "collectionId": "python-stats-regression",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "ST-PY-08 · Multicollinearity Symptoms in OLS Output",
+      "promptMarkdown": "Your multiple regression has high $R^2 = 0.91$ and a highly significant overall $F$-test ($p < 0.0001$), yet individual predictors `x1` and `x2` both have large $p$-values ($> 0.30$) and huge standard errors. What is the prime diagnosis?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Severe heteroscedasticity has made the overall $F$-test mathematically undefined",
+        "The residuals fail to sum to zero because the model includes an intercept term",
+        "The sample size $n$ is too large, causing standard errors to explode toward infinity",
+        "Strong multicollinearity between `x1` and `x2` inflates their individual slope variances"
+      ],
+      "answerIndex": 3,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "When `x1` and `x2` move almost in lockstep, OLS knows their *joint* effect (`F`-test, $R^2$) well, but cannot separate their individual slopes cleanly!"
+      ],
+      "solutionMarkdown": "**Correct Answer: D** — High $R^2$ + significant overall $F$-test paired with insignificant individual $t$-tests and inflated standard errors (high VIF) is the classic signature of **multicollinearity**.",
+      "solutionAssets": [],
+      "pitfall": "Multicollinearity does NOT bias OLS estimates, but it inflates standard errors and makes individual slopes unstable.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "6.1 OLS Estimation, $R^2$ and Residuals"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "python-stats-regression",
+        "mcq",
+        "topic-6",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Python `scipy.stats` & `statsmodels` Regression Labs"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    }
+  ]
+}

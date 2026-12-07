@@ -1,0 +1,2363 @@
+{
+  "schemaVersion": 1,
+  "courseId": "db-3420",
+  "canvasId": "",
+  "code": "EBA 3420",
+  "title": "Databases",
+  "shortTitle": "Databases & SQL",
+  "semester": "Spring 2027",
+  "termStage": "upcoming_spring",
+  "color": "#b45309",
+  "examInfo": {
+    "date": "2027-05-20",
+    "format": "3-hour WISEflow exam (Relational Design, Normalization & SQL)",
+    "durationMinutes": 180,
+    "notes": "Spring 2027 Readiness Track (BI Oslo · Data Science for Business Semester 2) · Grounded in Elmasri & Navathe (7th ed.) and Domdouzis & Lake (2nd ed.): relational model & keys, ER/EER modelling, 1NF–BCNF normalization, core SQL, CTEs/window functions, indexing & ACID.",
+    "shortFormat": "Spring 2027 · Exam 3h",
+    "primaryType": "school",
+    "isHomeExam": false,
+    "homeExamPct": null,
+    "aids": "SQL / Course reference",
+    "parts": [
+      {
+        "type": "school",
+        "label": "Databases, Schema Design & SQL Exam",
+        "weightPct": 100,
+        "duration": "3h"
+      }
+    ]
+  },
+  "obsidian": {
+    "vault": "Obsidian Vault",
+    "mainReference": "eba3420-spring-starter.md"
+  },
+  "topics": [
+    {
+      "id": "1",
+      "number": 1,
+      "title": "Relational Model, Keys & Integrity",
+      "obsidianFile": "eba3420-spring-starter.md",
+      "obsidianHeading": "1. Relational Model, Keys and Referential Integrity",
+      "keywords": [
+        "superkey",
+        "candidate key",
+        "primary key",
+        "foreign key",
+        "referential integrity"
+      ]
+    },
+    {
+      "id": "2",
+      "number": 2,
+      "title": "ER & EER Data Modelling",
+      "obsidianFile": "eba3420-spring-starter.md",
+      "obsidianHeading": "2. Entity-Relationship (ER) and Enhanced ER (EER) Modelling",
+      "keywords": [
+        "er diagram",
+        "cardinality",
+        "junction table",
+        "weak entity",
+        "eer"
+      ]
+    },
+    {
+      "id": "3",
+      "number": 3,
+      "title": "Functional Dependencies & Normalization (1NF–BCNF)",
+      "obsidianFile": "eba3420-spring-starter.md",
+      "obsidianHeading": "3. Functional Dependencies and Normalization (1NF, 2NF, 3NF, BCNF)",
+      "keywords": [
+        "1nf",
+        "2nf",
+        "3nf",
+        "bcnf",
+        "partial dependency",
+        "transitive dependency"
+      ]
+    },
+    {
+      "id": "4",
+      "number": 4,
+      "title": "Core SQL: SELECT, WHERE, JOIN, GROUP BY & HAVING",
+      "obsidianFile": "eba3420-spring-starter.md",
+      "obsidianHeading": "4. Core SQL Querying: Filtering, Joins and Aggregation",
+      "keywords": [
+        "select",
+        "where",
+        "join",
+        "left join",
+        "group by",
+        "having",
+        "null"
+      ]
+    },
+    {
+      "id": "5",
+      "number": 5,
+      "title": "Subqueries, CTEs & Window Functions",
+      "obsidianFile": "eba3420-spring-starter.md",
+      "obsidianHeading": "5. Subqueries, Common Table Expressions (CTEs) and Window Functions",
+      "keywords": [
+        "cte",
+        "with",
+        "window function",
+        "row_number",
+        "dense_rank",
+        "lag",
+        "not exists"
+      ]
+    },
+    {
+      "id": "6",
+      "number": 6,
+      "title": "Indexing, Query Optimization & ACID Transactions",
+      "obsidianFile": "eba3420-spring-starter.md",
+      "obsidianHeading": "6. B-Tree Indexing, Query Optimization and ACID Transactions",
+      "keywords": [
+        "b-tree",
+        "index",
+        "acid",
+        "atomicity",
+        "isolation",
+        "dirty read",
+        "phantom read"
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "id": "spring-readiness-mock",
+      "title": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)",
+      "kind": "mock",
+      "priorityRank": 1,
+      "examMinutes": 90,
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "totalTasks": 10,
+        "syntheticTasks": 10,
+        "officialTasks": 0,
+        "taskModels": [
+          {
+            "model": "Gemini 3.1 Pro",
+            "count": 10,
+            "tier": "flagship",
+            "modelId": "gemini-3.1-pro"
+          }
+        ],
+        "hasNonFlagship": false,
+        "nonFlagshipCount": 0,
+        "modelTier": "flagship",
+        "llmModelId": "gemini-3.1-pro"
+      }
+    },
+    {
+      "id": "sql-query-drills",
+      "title": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions",
+      "kind": "drill",
+      "priorityRank": 2,
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "totalTasks": 10,
+        "syntheticTasks": 10,
+        "officialTasks": 0,
+        "taskModels": [
+          {
+            "model": "Gemini 3.1 Pro",
+            "count": 10,
+            "tier": "flagship",
+            "modelId": "gemini-3.1-pro"
+          }
+        ],
+        "hasNonFlagship": false,
+        "nonFlagshipCount": 0,
+        "modelTier": "flagship",
+        "llmModelId": "gemini-3.1-pro"
+      }
+    },
+    {
+      "id": "modeling-norm-acid-drills",
+      "title": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills",
+      "kind": "drill",
+      "priorityRank": 3,
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "totalTasks": 10,
+        "syntheticTasks": 10,
+        "officialTasks": 0,
+        "taskModels": [
+          {
+            "model": "Gemini 3.1 Pro",
+            "count": 10,
+            "tier": "flagship",
+            "modelId": "gemini-3.1-pro"
+          }
+        ],
+        "hasNonFlagship": false,
+        "nonFlagshipCount": 0,
+        "modelTier": "flagship",
+        "llmModelId": "gemini-3.1-pro"
+      }
+    }
+  ],
+  "sources": {},
+  "questions": [
+    {
+      "id": "db-3420:DB-MOCK-01",
+      "localId": "DB-MOCK-01",
+      "courseId": "db-3420",
+      "topicId": "4",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "coding",
+      "difficulty": 2,
+      "title": "Mock 1 · Customers Without Any Paid Orders (`LEFT JOIN` + `IS NULL`)",
+      "promptMarkdown": "Given `customers(customer_id, name, city)` and `orders(order_id, customer_id, order_date, total, status)`, write a SQL query returning `customer_id` and `name` for every customer who has **never placed a `'paid'` order** (including customers who only have `'cancelled'` orders or zero orders).",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Use `LEFT JOIN orders o` with `o.status = 'paid'` placed in the `ON` clause (NOT `WHERE`)",
+        "Filter unmatched customers with `WHERE o.order_id IS NULL`",
+        "Handle both zero-order customers and cancelled-only customers accurately"
+      ],
+      "hints": [
+        "Placing `AND o.status = 'paid'` in `ON` filters paid orders *before* preserving unmatched left rows.",
+        "An equivalent safe alternative uses `WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id AND o.status = 'paid')`."
+      ],
+      "solutionMarkdown": "```sql\nSELECT c.customer_id, c.name\nFROM customers c\nLEFT JOIN orders o\n    ON c.customer_id = o.customer_id\n   AND o.status = 'paid'\nWHERE o.order_id IS NULL\nORDER BY c.customer_id;\n```",
+      "solutionAssets": [],
+      "pitfall": "Putting `o.status = 'paid'` in the `WHERE` clause discards all NULL-padded rows and makes the query return zero rows!",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "4.2 Joins, `NULL` Three-Valued Logic and `COUNT`"
+      },
+      "pacing": {
+        "learning": {
+          "target": 10.0,
+          "min": 6.5,
+          "max": 14.0
+        },
+        "exam": {
+          "target": 6.0,
+          "min": 3.9,
+          "max": 8.1
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 coding exercise (10.0m learning, 6.0m exam pace)."
+      },
+      "expectedParSec": 360,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "coding",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "db-3420:DB-MOCK-02",
+      "localId": "DB-MOCK-02",
+      "courseId": "db-3420",
+      "topicId": "4",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "coding",
+      "difficulty": 2,
+      "title": "Mock 2 · High-Value Cities via `WHERE` + `GROUP BY` + `HAVING`",
+      "promptMarkdown": "Using `customers(customer_id, name, city)` and `orders(order_id, customer_id, total, status)`, list each `city`, total number of **paid** orders (`order_count`), and total paid revenue (`total_revenue`), keeping only cities with **at least 5 paid orders** and `total_revenue >= 10000`, sorted by `total_revenue` descending.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Filter `o.status = 'paid'` in `WHERE` before grouping",
+        "Group by `c.city` and aggregate `COUNT(o.order_id)` and `SUM(o.total)`",
+        "Apply both aggregate thresholds inside `HAVING` (never `WHERE`)",
+        "Sort `ORDER BY total_revenue DESC`"
+      ],
+      "hints": [
+        "Raw row filters (`status = 'paid'`) go in `WHERE`; aggregate filters (`COUNT >= 5`, `SUM >= 10000`) go in `HAVING`."
+      ],
+      "solutionMarkdown": "```sql\nSELECT\n    c.city,\n    COUNT(o.order_id) AS order_count,\n    SUM(o.total) AS total_revenue\nFROM customers c\nINNER JOIN orders o ON c.customer_id = o.customer_id\nWHERE o.status = 'paid'\nGROUP BY c.city\nHAVING COUNT(o.order_id) >= 5\n   AND SUM(o.total) >= 10000\nORDER BY total_revenue DESC;\n```",
+      "solutionAssets": [],
+      "pitfall": "Putting `SUM(o.total) >= 10000` inside `WHERE` raises a SQL syntax error because aggregates do not exist yet at the `WHERE` stage.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "4.1 Logical Clause Execution Order"
+      },
+      "pacing": {
+        "learning": {
+          "target": 10.0,
+          "min": 6.5,
+          "max": 14.0
+        },
+        "exam": {
+          "target": 6.0,
+          "min": 3.9,
+          "max": 8.1
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 coding exercise (10.0m learning, 6.0m exam pace)."
+      },
+      "expectedParSec": 360,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "coding",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "db-3420:DB-MOCK-03",
+      "localId": "DB-MOCK-03",
+      "courseId": "db-3420",
+      "topicId": "5",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "coding",
+      "difficulty": 3,
+      "title": "Mock 3 · Top-2 Highest-Earning Employees per Department (CTE + `DENSE_RANK`)",
+      "promptMarkdown": "Given `employees(emp_id, name, dept_id, salary)` and `departments(dept_id, dept_name)`, write a SQL query using a **CTE and window function** to return the top 2 highest-paid salary tiers in every department (`dept_name`, `name`, `salary`, `dept_rank`). Ties for 1st or 2nd place must be kept cleanly.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Compute `DENSE_RANK() OVER (PARTITION BY e.dept_id ORDER BY e.salary DESC)` inside a CTE or subquery",
+        "Filter `WHERE dept_rank <= 2` in the outer query (since window functions cannot appear in `WHERE`)",
+        "Join `departments` to return `dept_name`"
+      ],
+      "hints": [
+        "Because `WHERE` runs before `SELECT` window functions, wrap the window ranking inside a `WITH` CTE first.",
+        "`DENSE_RANK()` keeps ties as `(1, 1, 2)` rather than skipping rank 2 like `RANK()` (`1, 1, 3`)."
+      ],
+      "solutionMarkdown": "```sql\nWITH ranked_emp AS (\n    SELECT\n        d.dept_name,\n        e.name,\n        e.salary,\n        DENSE_RANK() OVER (\n            PARTITION BY e.dept_id\n            ORDER BY e.salary DESC\n        ) AS dept_rank\n    FROM employees e\n    INNER JOIN departments d ON e.dept_id = d.dept_id\n)\nSELECT dept_name, name, salary, dept_rank\nFROM ranked_emp\nWHERE dept_rank <= 2\nORDER BY dept_name, dept_rank, name;\n```",
+      "solutionAssets": [],
+      "pitfall": "Writing `WHERE DENSE_RANK() OVER (...) <= 2` directly in one SELECT fails in standard SQL.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "5.2 Window Functions (`OVER (PARTITION BY ... ORDER BY ...)`)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 13.0,
+          "min": 8.5,
+          "max": 18.2
+        },
+        "exam": {
+          "target": 8.0,
+          "min": 5.2,
+          "max": 10.8
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 coding exercise (13.0m learning, 8.0m exam pace)."
+      },
+      "expectedParSec": 480,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "coding",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
+      },
+      "points": 12,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "db-3420:DB-MOCK-04",
+      "localId": "DB-MOCK-04",
+      "courseId": "db-3420",
+      "topicId": "5",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "coding",
+      "difficulty": 3,
+      "title": "Mock 4 · Monthly Revenue & Month-over-Month Growth Using `LAG()`",
+      "promptMarkdown": "Given `monthly_sales(month_start, revenue)`, write a SQL query displaying `month_start`, `revenue`, `prev_revenue`, and `mom_pct_change` rounded to 2 decimal places (`100.0 * (revenue - prev_revenue) / prev_revenue`), ordered chronologically.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Use `LAG(revenue) OVER (ORDER BY month_start)` for previous month revenue",
+        "Multiply by `100.0` (floating point, not integer `100`) to prevent integer division truncation",
+        "Guard division by zero with `NULLIF(prev_revenue, 0)` and round to 2 decimals"
+      ],
+      "hints": [
+        "Using `100.0 * (...)` prevents SQLite/Postgres integer division from truncating `0.15` to `0`!",
+        "The very first month naturally returns `NULL` for `prev_revenue` and `mom_pct_change`."
+      ],
+      "solutionMarkdown": "```sql\nWITH lagged AS (\n    SELECT\n        month_start,\n        revenue,\n        LAG(revenue) OVER (ORDER BY month_start) AS prev_revenue\n    FROM monthly_sales\n)\nSELECT\n    month_start,\n    revenue,\n    prev_revenue,\n    ROUND(100.0 * (revenue - prev_revenue) / NULLIF(prev_revenue, 0), 2) AS mom_pct_change\nFROM lagged\nORDER BY month_start;\n```",
+      "solutionAssets": [],
+      "pitfall": "Omitting `ORDER BY month_start` inside `OVER (...)` makes `LAG()` pull an arbitrary row.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "5.2 Window Functions (`OVER (PARTITION BY ... ORDER BY ...)`)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 12.0,
+          "min": 7.8,
+          "max": 16.8
+        },
+        "exam": {
+          "target": 7.5,
+          "min": 4.9,
+          "max": 10.1
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 coding exercise (12.0m learning, 7.5m exam pace)."
+      },
+      "expectedParSec": 450,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "coding",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
+      },
+      "points": 12,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "db-3420:DB-MOCK-05",
+      "localId": "DB-MOCK-05",
+      "courseId": "db-3420",
+      "topicId": "3",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "written",
+      "difficulty": 3,
+      "title": "Mock 5 · Decomposing an Unnormalized Enrollment Table into 3NF",
+      "promptMarkdown": "Consider `CourseRegistration(student_id, course_id, student_name, course_title, instructor_id, instructor_name, grade)` with composite primary key `(student_id, course_id)` and functional dependencies:\n- `(student_id, course_id) -> grade`\n- `student_id -> student_name`\n- `course_id -> course_title, instructor_id`\n- `instructor_id -> instructor_name`\n\n1. Identify the exact **2NF violations** (partial dependencies) and **3NF violation** (transitive dependency).\n2. Decompose into lossless, dependency-preserving **3NF** relations with primary keys and foreign keys.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Identify both partial dependencies (`student_id -> student_name` and `course_id -> course_title, instructor_id`)",
+        "Identify transitive dependency `course_id -> instructor_id -> instructor_name`",
+        "Split into 4 clean 3NF tables: `Students`, `Instructors`, `Courses`, and `Registrations` with exact PKs & FKs"
+      ],
+      "hints": [
+        "First eliminate partial dependencies (2NF) into `Students`, `Courses`, and `Registrations`.",
+        "Then check `Courses`: `instructor_id -> instructor_name` is transitive, so split out `Instructors`!"
+      ],
+      "solutionMarkdown": "**1. Violations:**\n- **2NF (Partial dependencies on part of composite PK `(student_id, course_id)`):**\n  - `student_id -> student_name` depends only on `student_id`.\n  - `course_id -> course_title, instructor_id, instructor_name` depends only on `course_id`.\n- **3NF (Transitive dependency):**\n  - `course_id -> instructor_id -> instructor_name` (non-prime `instructor_id` determines non-prime `instructor_name`).\n\n**2. Lossless 3NF Decomposition (4 relations):**\n1. `Students(student_id PK, student_name)`\n2. `Instructors(instructor_id PK, instructor_name)`\n3. `Courses(course_id PK, course_title, instructor_id FK -> Instructors.instructor_id)`\n4. `Registrations(student_id FK -> Students, course_id FK -> Courses, grade, PK(student_id, course_id))`",
+      "solutionAssets": [],
+      "pitfall": "Leaving `instructor_name` inside `Courses` satisfies 2NF but STILL violates 3NF (causing update anomalies when an instructor changes name).",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "3.1 Normal Form Checklist"
+      },
+      "pacing": {
+        "learning": {
+          "target": 14.0,
+          "min": 9.1,
+          "max": 19.6
+        },
+        "exam": {
+          "target": 8.5,
+          "min": 5.5,
+          "max": 11.5
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 written exercise (14.0m learning, 8.5m exam pace)."
+      },
+      "expectedParSec": 510,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "written",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
+      },
+      "points": 12,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "db-3420:DB-MOCK-06",
+      "localId": "DB-MOCK-06",
+      "courseId": "db-3420",
+      "topicId": "2",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "written",
+      "difficulty": 2,
+      "title": "Mock 6 · ER-to-Relational Schema Mapping (M:N with Attributes + Weak Entity)",
+      "promptMarkdown": "Design the relational schema (tables, primary keys, foreign keys) for a BI Oslo library system:\n- Each **Book** (`isbn`, `title`, `pub_year`) is written by one or more **Authors** (`author_id`, `full_name`), and an Author can write many Books; record each author's `author_order`.\n- Each **Book** owns multiple physical **Copy** instances (weak entity identified by `copy_no` within its `isbn`, plus `shelf_code`).",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Create a separate junction table `BookAuthors` with composite PK `(isbn, author_id)` and attribute `author_order`",
+        "Map weak entity `BookCopies` with composite PK `(isbn, copy_no)` referencing `Books(isbn)`",
+        "Do NOT store comma-separated author lists inside `Books` (1NF violation)"
+      ],
+      "hints": [
+        "Every M:N relationship becomes its own table holding both FKs plus any relationship attributes.",
+        "A weak entity borrows its owner's PK and pairs it with its local partial key (`copy_no`)."
+      ],
+      "solutionMarkdown": "**Relational Mapping:**\n1. `Books(isbn PK, title, pub_year)`\n2. `Authors(author_id PK, full_name)`\n3. `BookAuthors(isbn FK -> Books.isbn, author_id FK -> Authors.author_id, author_order, PK(isbn, author_id))` *(junction table resolving M:N relationship + relationship attribute)*\n4. `BookCopies(isbn FK -> Books.isbn ON DELETE CASCADE, copy_no, shelf_code, PK(isbn, copy_no))` *(weak entity combines owner PK `isbn` + partial key `copy_no`)*",
+      "solutionAssets": [],
+      "pitfall": "Giving `BookCopies` only `copy_no` as PK fails because two different books both have Copy #1!",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "2.1 Cardinality Ratios, Weak Entities and Mapping to Relations"
+      },
+      "pacing": {
+        "learning": {
+          "target": 12.0,
+          "min": 7.8,
+          "max": 16.8
+        },
+        "exam": {
+          "target": 7.0,
+          "min": 4.5,
+          "max": 9.5
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 written exercise (12.0m learning, 7.0m exam pace)."
+      },
+      "expectedParSec": 420,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "written",
+        "topic-2",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "db-3420:DB-MOCK-07",
+      "localId": "DB-MOCK-07",
+      "courseId": "db-3420",
+      "topicId": "1",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 1,
+      "title": "Mock 7 · Entity Integrity vs Referential Integrity",
+      "promptMarkdown": "Which combination correctly contrasts **Entity Integrity** and **Referential Integrity** in the relational model?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Entity integrity forbids `NULL` in primary keys; referential integrity requires non-null FKs to match a parent key",
+        "Entity integrity enforces `UNIQUE` on all columns; referential integrity forbids `NULL` in any foreign key",
+        "Entity integrity links two tables via `JOIN`; referential integrity prevents duplicate non-key rows",
+        "Entity integrity guarantees ACID durability; referential integrity sorts rows automatically by primary key"
+      ],
+      "answerIndex": 0,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Can a Foreign Key be `NULL` (e.g., an optional `manager_id` for the CEO)? YES! Can a Primary Key be `NULL`? NEVER!"
+      ],
+      "solutionMarkdown": "**Correct Answer: A** — Entity Integrity states no attribute of a Primary Key may be `NULL`; Referential Integrity states every non-null Foreign Key value must match an existing candidate/primary key value in the referenced table.",
+      "solutionAssets": [],
+      "pitfall": "Mistakenly thinking foreign keys can never be `NULL` (they can be `NULL` whenever participation is optional).",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "1.1 Superkey, Candidate Key, Primary Key and Foreign Key"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-1",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "db-3420:DB-MOCK-08",
+      "localId": "DB-MOCK-08",
+      "courseId": "db-3420",
+      "topicId": "5",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 8 · The `NOT IN` Subquery `NULL` Trap",
+      "promptMarkdown": "Table `managers` has `manager_id` values `(10, 20, NULL)`. If you run `SELECT emp_id FROM employees WHERE emp_id NOT IN (SELECT manager_id FROM managers)`, what happens?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "SQL automatically strips `NULL` from the subquery and returns all non-managers",
+        "SQL returns **0 rows** because `emp_id <> NULL` evaluates to `UNKNOWN` for every row",
+        "SQL raises a `NullReferenceError` at runtime before scanning the `employees` table",
+        "SQL treats `NULL` as `0` and returns every employee whose `emp_id` is not `0, 10, 20`"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Expand `x NOT IN (10, 20, NULL)` as `x <> 10 AND x <> 20 AND x <> NULL`.",
+        "In SQL three-valued logic, `TRUE AND UNKNOWN` is `UNKNOWN` (filtered out by `WHERE`)."
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — `x NOT IN (10, 20, NULL)` expands to `x <> 10 AND x <> 20 AND x <> NULL`. Because `x <> NULL` is `UNKNOWN`, the `AND` expression can never be `TRUE`, returning 0 rows! Use `NOT EXISTS` or add `WHERE manager_id IS NOT NULL`.",
+      "solutionAssets": [],
+      "pitfall": "This silent 0-row bug breaks production analytics queries; always prefer `NOT EXISTS` or `LEFT JOIN ... IS NULL`.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "5.1 Correlated Subqueries, `EXISTS` and `WITH` CTEs"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "db-3420:DB-MOCK-09",
+      "localId": "DB-MOCK-09",
+      "courseId": "db-3420",
+      "topicId": "6",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 9 · Composite B-Tree Index Leftmost Prefix Rule",
+      "promptMarkdown": "A table `events` has a composite B-Tree index on `(city, event_date)`. Which `WHERE` filter can **NOT** efficiently use the leading index key?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "`WHERE city = 'Oslo' AND event_date >= '2026-06-01'`",
+        "`WHERE city = 'Bergen'`",
+        "`WHERE event_date = '2026-06-01'` (omitting `city` entirely)",
+        "`WHERE city = 'Oslo' AND event_date BETWEEN '2026-01-01' AND '2026-12-31'`"
+      ],
+      "answerIndex": 2,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Think of a phone book sorted by `(LastName, FirstName)`: you can look up `(Smith, Ada)` or `(Smith)`, but NOT `FirstName = 'Ada'` alone!"
+      ],
+      "solutionMarkdown": "**Correct Answer: C** — A composite B-Tree index `(city, event_date)` is ordered first by `city`, then by `event_date` within each city. Filtering on `event_date` alone skips the leftmost prefix and generally forces a full scan.",
+      "solutionAssets": [],
+      "pitfall": "Column order in a composite index matters! Put equality predicates before range predicates when designing indexes.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "6.1 B-Tree Indexes and Selectivity"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-6",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "db-3420:DB-MOCK-10",
+      "localId": "DB-MOCK-10",
+      "courseId": "db-3420",
+      "topicId": "6",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 10 · ACID Atomicity in a Bank Transfer Failure",
+      "promptMarkdown": "During a transaction debiting `500 NOK` from Account A and crediting `500 NOK` to Account B, the database server crashes immediately after the debit succeeds but before the credit writes. Which ACID property guarantees Account A's debit is undone upon recovery?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Isolation — preventing concurrent readers from seeing Account B before checkout",
+        "Durability — forcing the partial debit to remain permanently saved on disk",
+        "Consistency — sorting accounts alphabetically before replaying SQL statements",
+        "Atomicity — ensuring the entire transaction either commits completely or rolls back"
+      ],
+      "answerIndex": 3,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "'All-or-nothing' execution of a multi-statement transaction is the exact definition of which ACID letter?"
+      ],
+      "solutionMarkdown": "**Correct Answer: D** — **Atomicity** enforces all-or-nothing execution: if any statement fails or the server crashes before `COMMIT`, the DBMS rolls back the uncommitted debit so money never vanishes.",
+      "solutionAssets": [],
+      "pitfall": "Confusing Atomicity (all-or-nothing rollback) with Durability (committed data survives crashes).",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "6.2 ACID Transaction Properties and Isolation Anomalies"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-6",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "db-3420:SQL-01",
+      "localId": "SQL-01",
+      "courseId": "db-3420",
+      "topicId": "4",
+      "collectionId": "sql-query-drills",
+      "origin": "synthetic_drill",
+      "kind": "coding",
+      "difficulty": 1,
+      "title": "SQL-01 · Distinct Cities & Prefix Filtering (`DISTINCT`, `LIKE`, `ORDER BY`)",
+      "promptMarkdown": "From `customers(customer_id, name, city, signup_date)`, return all unique `city` names starting with `'B'` or `'O'` that had signups on or after `'2026-01-01'`, sorted alphabetically.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Use `SELECT DISTINCT city` to deduplicate results",
+        "Wrap `(city LIKE 'B%' OR city LIKE 'O%')` in parentheses so `AND` binds properly",
+        "Filter `signup_date >= '2026-01-01'` and sort `ORDER BY city`"
+      ],
+      "hints": [
+        "Remember `AND` has higher precedence than `OR` in SQL — without parentheses, `signup_date >= ...` would only apply to `'B%'`!"
+      ],
+      "solutionMarkdown": "```sql\nSELECT DISTINCT city\nFROM customers\nWHERE signup_date >= '2026-01-01'\n  AND (city LIKE 'B%' OR city LIKE 'O%')\nORDER BY city ASC;\n```",
+      "solutionAssets": [],
+      "pitfall": "Omitting parentheses around `OR` lets pre-2026 `'Oslo'` customers slip into the output.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "4.1 Logical Clause Execution Order"
+      },
+      "pacing": {
+        "learning": {
+          "target": 9.0,
+          "min": 5.9,
+          "max": 12.6
+        },
+        "exam": {
+          "target": 5.0,
+          "min": 3.2,
+          "max": 6.8
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 coding exercise (9.0m learning, 5.0m exam pace)."
+      },
+      "expectedParSec": 300,
+      "available": true,
+      "tags": [
+        "sql-query-drills",
+        "coding",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
+      },
+      "points": 8,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "db-3420:SQL-02",
+      "localId": "SQL-02",
+      "courseId": "db-3420",
+      "topicId": "4",
+      "collectionId": "sql-query-drills",
+      "origin": "synthetic_drill",
+      "kind": "coding",
+      "difficulty": 2,
+      "title": "SQL-02 · Safe `COUNT(*)` vs `COUNT(col)` & `COALESCE` Revenue Summary",
+      "promptMarkdown": "From `orders(order_id, customer_id, total, discount_code)`, compute a single summary row with:\n- `total_orders`: total rows\n- `orders_with_coupon`: rows where `discount_code` is NOT `NULL`\n- `unique_customers`: count of distinct `customer_id`\n- `avg_order_value`: average of `COALESCE(total, 0)` rounded to 2 decimals.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Use `COUNT(*)` for all rows and `COUNT(discount_code)` for non-null coupons",
+        "Use `COUNT(DISTINCT customer_id)` for unique buyers",
+        "Use `COALESCE(total, 0)` inside `AVG(...)` so `NULL` totals count as `0` instead of being ignored"
+      ],
+      "hints": [
+        "`AVG(total)` skips `NULL` rows by default, whereas `AVG(COALESCE(total, 0))` includes them as zeros."
+      ],
+      "solutionMarkdown": "```sql\nSELECT\n    COUNT(*) AS total_orders,\n    COUNT(discount_code) AS orders_with_coupon,\n    COUNT(DISTINCT customer_id) AS unique_customers,\n    ROUND(AVG(COALESCE(total, 0)), 2) AS avg_order_value\nFROM orders;\n```",
+      "solutionAssets": [],
+      "pitfall": "Confusing `COUNT(*)` with `COUNT(discount_code)` overstates coupon usage when rows have `NULL` codes.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "4.2 Joins, `NULL` Three-Valued Logic and `COUNT`"
+      },
+      "pacing": {
+        "learning": {
+          "target": 9.0,
+          "min": 5.9,
+          "max": 12.6
+        },
+        "exam": {
+          "target": 5.0,
+          "min": 3.2,
+          "max": 6.8
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 coding exercise (9.0m learning, 5.0m exam pace)."
+      },
+      "expectedParSec": 300,
+      "available": true,
+      "tags": [
+        "sql-query-drills",
+        "coding",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
+      },
+      "points": 8,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "db-3420:SQL-03",
+      "localId": "SQL-03",
+      "courseId": "db-3420",
+      "topicId": "4",
+      "collectionId": "sql-query-drills",
+      "origin": "synthetic_drill",
+      "kind": "coding",
+      "difficulty": 2,
+      "title": "SQL-03 · Multi-Table `JOIN` Category Revenue & Quantity Report",
+      "promptMarkdown": "Using `orders(order_id, status)`, `order_items(order_id, product_id, qty, unit_price)`, and `products(product_id, name, category)`, compute total units sold and total revenue (`SUM(qty * unit_price)`) per `category` for `'paid'` orders only, sorted by revenue descending.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Chain two `INNER JOIN`s cleanly across `orders -> order_items -> products`",
+        "Filter `o.status = 'paid'` in `WHERE`",
+        "Compute `SUM(oi.qty * oi.unit_price)` grouped by `p.category`"
+      ],
+      "hints": [
+        "Always compute `SUM(oi.qty * oi.unit_price)` row-by-row rather than `SUM(oi.qty) * SUM(oi.unit_price)`!"
+      ],
+      "solutionMarkdown": "```sql\nSELECT\n    p.category,\n    SUM(oi.qty) AS total_units,\n    SUM(oi.qty * oi.unit_price) AS total_revenue\nFROM orders o\nINNER JOIN order_items oi ON o.order_id = oi.order_id\nINNER JOIN products p ON oi.product_id = p.product_id\nWHERE o.status = 'paid'\nGROUP BY p.category\nORDER BY total_revenue DESC;\n```",
+      "solutionAssets": [],
+      "pitfall": "Writing `SUM(oi.qty) * SUM(oi.unit_price)` multiplies aggregate sums and explodes revenue by the row count.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "4.2 Joins, `NULL` Three-Valued Logic and `COUNT`"
+      },
+      "pacing": {
+        "learning": {
+          "target": 10.0,
+          "min": 6.5,
+          "max": 14.0
+        },
+        "exam": {
+          "target": 6.0,
+          "min": 3.9,
+          "max": 8.1
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 coding exercise (10.0m learning, 6.0m exam pace)."
+      },
+      "expectedParSec": 360,
+      "available": true,
+      "tags": [
+        "sql-query-drills",
+        "coding",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "db-3420:SQL-04",
+      "localId": "SQL-04",
+      "courseId": "db-3420",
+      "topicId": "4",
+      "collectionId": "sql-query-drills",
+      "origin": "synthetic_drill",
+      "kind": "coding",
+      "difficulty": 2,
+      "title": "SQL-04 · Conditional Aggregation (`CASE WHEN`) Pivot in SQL",
+      "promptMarkdown": "From `orders(order_id, city, status, total)`, write one `GROUP BY city` query showing side-by-side columns `paid_revenue`, `cancelled_revenue`, and `paid_order_count` per city using `CASE WHEN` inside `SUM`.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Use `SUM(CASE WHEN status = 'paid' THEN total ELSE 0 END)` cleanly",
+        "Return `0` in the `ELSE` branch so cities with zero cancellations show `0` instead of `NULL`",
+        "Group by `city` in a single table scan"
+      ],
+      "hints": [
+        "Conditional aggregation (`SUM(CASE WHEN ... THEN ... ELSE 0 END)`) is SQL's native equivalent of Pandas `pivot_table`."
+      ],
+      "solutionMarkdown": "```sql\nSELECT\n    city,\n    SUM(CASE WHEN status = 'paid' THEN total ELSE 0 END) AS paid_revenue,\n    SUM(CASE WHEN status = 'cancelled' THEN total ELSE 0 END) AS cancelled_revenue,\n    SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid_order_count\nFROM orders\nGROUP BY city\nORDER BY paid_revenue DESC;\n```",
+      "solutionAssets": [],
+      "pitfall": "Using `COUNT(CASE WHEN status = 'paid' THEN 1 ELSE 0 END)` counts `0` as a non-null value and returns ALL rows! Use `SUM` with `1/0` or `COUNT` with `1/NULL`.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "4.1 Logical Clause Execution Order"
+      },
+      "pacing": {
+        "learning": {
+          "target": 11.0,
+          "min": 7.2,
+          "max": 15.4
+        },
+        "exam": {
+          "target": 6.5,
+          "min": 4.2,
+          "max": 8.8
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 coding exercise (11.0m learning, 6.5m exam pace)."
+      },
+      "expectedParSec": 390,
+      "available": true,
+      "tags": [
+        "sql-query-drills",
+        "coding",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "db-3420:SQL-05",
+      "localId": "SQL-05",
+      "courseId": "db-3420",
+      "topicId": "4",
+      "collectionId": "sql-query-drills",
+      "origin": "synthetic_drill",
+      "kind": "coding",
+      "difficulty": 2,
+      "title": "SQL-05 · Self-Join Employee–Manager Salary Comparison",
+      "promptMarkdown": "Given `employees(emp_id, name, salary, manager_id)` where `manager_id` references `employees(emp_id)`, write a SQL self-join returning every employee (`emp_name`, `emp_salary`, `manager_name`, `manager_salary`) who earns **strictly more** than their direct manager.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Alias the same table twice (`employees e` and `employees m`)",
+        "Join on `e.manager_id = m.emp_id` (not `e.emp_id = m.emp_id`!)",
+        "Filter `e.salary > m.salary`"
+      ],
+      "hints": [
+        "Always give both instances distinct aliases (`e` for employee, `m` for manager) and qualify every column name."
+      ],
+      "solutionMarkdown": "```sql\nSELECT\n    e.name AS emp_name,\n    e.salary AS emp_salary,\n    m.name AS manager_name,\n    m.salary AS manager_salary\nFROM employees e\nINNER JOIN employees m ON e.manager_id = m.emp_id\nWHERE e.salary > m.salary\nORDER BY e.salary DESC;\n```",
+      "solutionAssets": [],
+      "pitfall": "Reversing the join (`e.emp_id = m.manager_id`) compares managers against subordinates instead of employees against managers.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "4.2 Joins, `NULL` Three-Valued Logic and `COUNT`"
+      },
+      "pacing": {
+        "learning": {
+          "target": 10.0,
+          "min": 6.5,
+          "max": 14.0
+        },
+        "exam": {
+          "target": 6.0,
+          "min": 3.9,
+          "max": 8.1
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 coding exercise (10.0m learning, 6.0m exam pace)."
+      },
+      "expectedParSec": 360,
+      "available": true,
+      "tags": [
+        "sql-query-drills",
+        "coding",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "db-3420:SQL-06",
+      "localId": "SQL-06",
+      "courseId": "db-3420",
+      "topicId": "5",
+      "collectionId": "sql-query-drills",
+      "origin": "synthetic_drill",
+      "kind": "coding",
+      "difficulty": 2,
+      "title": "SQL-06 · Correlated Subquery: Products Above Their Own Category Average",
+      "promptMarkdown": "Using `products(product_id, name, category, price)`, return `product_id`, `name`, `category`, and `price` for every product priced **strictly above the average price of its own category**.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Correlate inner `p2.category = p.category` against outer alias `p`",
+        "Compare `p.price > (SELECT AVG(p2.price) ...)`",
+        "Also note equivalent CTE + `AVG(price) OVER (PARTITION BY category)` approach"
+      ],
+      "hints": [
+        "Without `WHERE p2.category = p.category`, the subquery computes the *overall* catalog mean instead of each category's mean!"
+      ],
+      "solutionMarkdown": "```sql\nSELECT p.product_id, p.name, p.category, p.price\nFROM products p\nWHERE p.price > (\n    SELECT AVG(p2.price)\n    FROM products p2\n    WHERE p2.category = p.category\n)\nORDER BY p.category, p.price DESC;\n```",
+      "solutionAssets": [],
+      "pitfall": "Forgetting the correlation predicate compares cheap tech accessories against furniture averages.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "5.1 Correlated Subqueries, `EXISTS` and `WITH` CTEs"
+      },
+      "pacing": {
+        "learning": {
+          "target": 11.0,
+          "min": 7.2,
+          "max": 15.4
+        },
+        "exam": {
+          "target": 6.5,
+          "min": 4.2,
+          "max": 8.8
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 coding exercise (11.0m learning, 6.5m exam pace)."
+      },
+      "expectedParSec": 390,
+      "available": true,
+      "tags": [
+        "sql-query-drills",
+        "coding",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "db-3420:SQL-07",
+      "localId": "SQL-07",
+      "courseId": "db-3420",
+      "topicId": "5",
+      "collectionId": "sql-query-drills",
+      "origin": "synthetic_drill",
+      "kind": "coding",
+      "difficulty": 3,
+      "title": "SQL-07 · Customer Cumulative Spend Running Total (`SUM() OVER`)",
+      "promptMarkdown": "From `orders(order_id, customer_id, order_date, total, status)`, write a query over `'paid'` orders showing `customer_id`, `order_date`, `total`, and `running_total` (cumulative spend per customer ordered by `order_date`, `order_id`).",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Filter `WHERE status = 'paid'` before window evaluation",
+        "Partition by `customer_id` and order by `order_date, order_id`",
+        "Use `SUM(total) OVER (...)` with deterministic tie-breaking (`order_id`)"
+      ],
+      "hints": [
+        "Adding `order_id` as a tie-breaker in `ORDER BY` ensures deterministic cumulative totals when two orders share the same date."
+      ],
+      "solutionMarkdown": "```sql\nSELECT\n    customer_id,\n    order_date,\n    total,\n    SUM(total) OVER (\n        PARTITION BY customer_id\n        ORDER BY order_date, order_id\n        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n    ) AS running_total\nFROM orders\nWHERE status = 'paid'\nORDER BY customer_id, order_date, order_id;\n```",
+      "solutionAssets": [],
+      "pitfall": "Omitting `PARTITION BY customer_id` produces one global running sum across all customers combined.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "5.2 Window Functions (`OVER (PARTITION BY ... ORDER BY ...)`)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 12.0,
+          "min": 7.8,
+          "max": 16.8
+        },
+        "exam": {
+          "target": 7.0,
+          "min": 4.5,
+          "max": 9.5
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 coding exercise (12.0m learning, 7.0m exam pace)."
+      },
+      "expectedParSec": 420,
+      "available": true,
+      "tags": [
+        "sql-query-drills",
+        "coding",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
+      },
+      "points": 10,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "db-3420:SQL-08",
+      "localId": "SQL-08",
+      "courseId": "db-3420",
+      "topicId": "5",
+      "collectionId": "sql-query-drills",
+      "origin": "synthetic_drill",
+      "kind": "coding",
+      "difficulty": 3,
+      "title": "SQL-08 · Deduplicating Latest Event Per User (`ROW_NUMBER()`)",
+      "promptMarkdown": "A log table `user_events(event_id, user_id, event_time, page)` records multiple visits per user. Write a SQL query using a CTE and `ROW_NUMBER()` to return **exactly one row per `user_id`** representing their **most recent** visit (`event_time DESC, event_id DESC`).",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Use `ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY event_time DESC, event_id DESC)`",
+        "Filter `WHERE rn = 1` in the outer SELECT",
+        "Guarantee strictly 1 row per user even if two timestamps tie"
+      ],
+      "hints": [
+        "Use `ROW_NUMBER()` (never `RANK()`) when you strictly want 1 row per user despite timestamp ties."
+      ],
+      "solutionMarkdown": "```sql\nWITH numbered AS (\n    SELECT\n        event_id,\n        user_id,\n        event_time,\n        page,\n        ROW_NUMBER() OVER (\n            PARTITION BY user_id\n            ORDER BY event_time DESC, event_id DESC\n        ) AS rn\n    FROM user_events\n)\nSELECT user_id, event_time, page\nFROM numbered\nWHERE rn = 1\nORDER BY user_id;\n```",
+      "solutionAssets": [],
+      "pitfall": "Using `GROUP BY user_id` with `MAX(event_time)` cannot reliably select the matching `page` column in standard SQL.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "5.2 Window Functions (`OVER (PARTITION BY ... ORDER BY ...)`)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 12.0,
+          "min": 7.8,
+          "max": 16.8
+        },
+        "exam": {
+          "target": 7.0,
+          "min": 4.5,
+          "max": 9.5
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 coding exercise (12.0m learning, 7.0m exam pace)."
+      },
+      "expectedParSec": 420,
+      "available": true,
+      "tags": [
+        "sql-query-drills",
+        "coding",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
+      },
+      "points": 10,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "db-3420:SQL-09",
+      "localId": "SQL-09",
+      "courseId": "db-3420",
+      "topicId": "5",
+      "collectionId": "sql-query-drills",
+      "origin": "synthetic_drill",
+      "kind": "coding",
+      "difficulty": 3,
+      "title": "SQL-09 · Category Revenue Share % via Window Sum Over CTE",
+      "promptMarkdown": "Given `order_items(order_id, product_id, qty, unit_price)` and `products(product_id, category)`, write a CTE computing total `revenue` per `category`, then add `pct_of_total` (`100.0 * revenue / SUM(revenue) OVER ()`) rounded to 2 decimal places.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Aggregate `revenue` per `category` cleanly inside CTE `cat_rev`",
+        "Compute grand total via `SUM(revenue) OVER ()` (empty `OVER ()` spans all CTE rows)",
+        "Multiply by `100.0` and round to 2 decimals"
+      ],
+      "hints": [
+        "An empty window specification `OVER ()` aggregates across the entire result set without collapsing rows!"
+      ],
+      "solutionMarkdown": "```sql\nWITH cat_rev AS (\n    SELECT\n        p.category,\n        SUM(oi.qty * oi.unit_price) AS revenue\n    FROM order_items oi\n    INNER JOIN products p ON oi.product_id = p.product_id\n    GROUP BY p.category\n)\nSELECT\n    category,\n    revenue,\n    ROUND(100.0 * revenue / SUM(revenue) OVER (), 2) AS pct_of_total\nFROM cat_rev\nORDER BY revenue DESC;\n```",
+      "solutionAssets": [],
+      "pitfall": "Attempting `SUM(revenue)` without `OVER ()` collapses all categories into a single row or throws a `GROUP BY` error.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "5.2 Window Functions (`OVER (PARTITION BY ... ORDER BY ...)`)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 12.0,
+          "min": 7.8,
+          "max": 16.8
+        },
+        "exam": {
+          "target": 7.5,
+          "min": 4.9,
+          "max": 10.1
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 coding exercise (12.0m learning, 7.5m exam pace)."
+      },
+      "expectedParSec": 450,
+      "available": true,
+      "tags": [
+        "sql-query-drills",
+        "coding",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
+      },
+      "points": 10,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "db-3420:SQL-10",
+      "localId": "SQL-10",
+      "courseId": "db-3420",
+      "topicId": "6",
+      "collectionId": "sql-query-drills",
+      "origin": "synthetic_drill",
+      "kind": "coding",
+      "difficulty": 2,
+      "title": "SQL-10 · Creating Tables with Constraints, Composite Index & Transaction Block",
+      "promptMarkdown": "Write SQL DDL/TCL statements to:\n1. Create `payments(payment_id, order_id, amount, paid_at)` with `payment_id` Primary Key, `order_id` Foreign Key referencing `orders(order_id) ON DELETE RESTRICT`, `amount > 0` CHECK constraint, and `paid_at NOT NULL`.\n2. Add a composite B-Tree index `idx_payments_order_date` on `(order_id, paid_at)`.\n3. Wrap a sample insert inside an explicit `BEGIN TRANSACTION; ... COMMIT;` block.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Define `PRIMARY KEY`, `NOT NULL`, `CHECK (amount > 0)`, and `FOREIGN KEY ... ON DELETE RESTRICT`",
+        "Create composite index on `(order_id, paid_at)`",
+        "Wrap write operation cleanly in `BEGIN TRANSACTION; ... COMMIT;`"
+      ],
+      "hints": [
+        "`ON DELETE RESTRICT` prevents deleting an order that still has recorded financial payment rows."
+      ],
+      "solutionMarkdown": "```sql\nCREATE TABLE payments (\n    payment_id INTEGER PRIMARY KEY,\n    order_id   INTEGER NOT NULL,\n    amount     NUMERIC(10, 2) NOT NULL CHECK (amount > 0),\n    paid_at    TIMESTAMP NOT NULL,\n    FOREIGN KEY (order_id) REFERENCES orders(order_id) ON DELETE RESTRICT\n);\n\nCREATE INDEX idx_payments_order_date ON payments (order_id, paid_at);\n\nBEGIN TRANSACTION;\nINSERT INTO payments (payment_id, order_id, amount, paid_at)\nVALUES (1, 10, 500.00, '2026-01-05 14:30:00');\nCOMMIT;\n```",
+      "solutionAssets": [],
+      "pitfall": "Omitting `CHECK (amount > 0)` allows negative or zero payments to corrupt accounting totals.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "6.1 B-Tree Indexes and Selectivity"
+      },
+      "pacing": {
+        "learning": {
+          "target": 12.0,
+          "min": 7.8,
+          "max": 16.8
+        },
+        "exam": {
+          "target": 7.0,
+          "min": 4.5,
+          "max": 9.5
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 coding exercise (12.0m learning, 7.0m exam pace)."
+      },
+      "expectedParSec": 420,
+      "available": true,
+      "tags": [
+        "sql-query-drills",
+        "coding",
+        "topic-6",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "db-3420:DM-01",
+      "localId": "DM-01",
+      "courseId": "db-3420",
+      "topicId": "3",
+      "collectionId": "modeling-norm-acid-drills",
+      "origin": "synthetic_drill",
+      "kind": "written",
+      "difficulty": 3,
+      "title": "DM-01 · Why a 3NF Relation Can Still Violate BCNF",
+      "promptMarkdown": "Consider `Advisor(student_id, subject, advisor_id)` with rules:\n- Each student has at most one advisor per subject: `(student_id, subject) -> advisor_id`.\n- Each advisor advises only ONE subject: `advisor_id -> subject`.\n\n1. List all candidate keys of `Advisor`.\n2. Explain why `Advisor` IS in **3NF** yet **violates BCNF**.\n3. Give the BCNF decomposition and note the classic trade-off.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Identify both candidate keys `(student_id, subject)` and `(student_id, advisor_id)`",
+        "Explain 3NF holds because `subject` is prime, while BCNF fails because `advisor_id` is not a superkey",
+        "Provide lossless BCNF split and note dependency-preservation trade-off"
+      ],
+      "hints": [
+        "Remember 3NF allows `X -> A` if `A` is prime, whereas BCNF demands `X` MUST be a superkey with zero exceptions."
+      ],
+      "solutionMarkdown": "**1. Candidate keys:** `(student_id, subject)` AND `(student_id, advisor_id)` (both determine all 3 attributes; so all 3 attributes are *prime*!).\n**2. 3NF vs BCNF:**\n- In `advisor_id -> subject`, the right-hand side `subject` is a **prime** attribute (part of a candidate key), so the table satisfies **3NF**.\n- However, the left-hand side `advisor_id` is **NOT a superkey** (an advisor advises many students!), so `advisor_id -> subject` **violates BCNF**.\n**3. BCNF Decomposition:**\n- `AdvisorSubject(advisor_id PK, subject)`\n- `StudentAdvisor(student_id, advisor_id FK -> AdvisorSubject, PK(student_id, advisor_id))`\n- *Trade-off:* Lossless join is preserved, but enforcing `(student_id, subject) -> advisor_id` across the two tables is no longer a single-table FD (loss of dependency preservation).",
+      "solutionAssets": [],
+      "pitfall": "Claiming every 3NF table is automatically in BCNF fails whenever overlapping composite candidate keys exist.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "3.1 Normal Form Checklist"
+      },
+      "pacing": {
+        "learning": {
+          "target": 14.0,
+          "min": 9.1,
+          "max": 19.6
+        },
+        "exam": {
+          "target": 8.0,
+          "min": 5.2,
+          "max": 10.8
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 written exercise (14.0m learning, 8.0m exam pace)."
+      },
+      "expectedParSec": 480,
+      "available": true,
+      "tags": [
+        "modeling-norm-acid-drills",
+        "written",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
+      },
+      "points": 12,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "db-3420:DM-02",
+      "localId": "DM-02",
+      "courseId": "db-3420",
+      "topicId": "6",
+      "collectionId": "modeling-norm-acid-drills",
+      "origin": "synthetic_drill",
+      "kind": "written",
+      "difficulty": 3,
+      "title": "DM-02 · Diagnosing Dirty Read, Non-Repeatable Read & Phantom Read",
+      "promptMarkdown": "Briefly define and distinguish the three SQL concurrency anomalies — **Dirty Read**, **Non-Repeatable Read**, and **Phantom Read** — and state which SQL isolation level eliminates each.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Distinguish uncommitted data (Dirty Read), updated existing row (Non-Repeatable Read), and newly inserted range row (Phantom Read)",
+        "Map accurately to `READ COMMITTED`, `REPEATABLE READ`, and `SERIALIZABLE`"
+      ],
+      "hints": [
+        "Dirty = uncommitted; Non-repeatable = committed `UPDATE` on existing row; Phantom = committed `INSERT`/`DELETE` changing a range count."
+      ],
+      "solutionMarkdown": "1. **Dirty Read:** Transaction T2 reads a row modified by T1 *before* T1 commits; if T1 later rolls back, T2 acted on phantom/invalid data. Eliminated by **`READ COMMITTED`** (and higher).\n2. **Non-Repeatable Read:** T1 reads a row (`balance = 500`), T2 updates and commits (`balance = 300`), and T1 re-reads the same row within the same transaction getting a different value. Eliminated by **`REPEATABLE READ`** (and `SERIALIZABLE`).\n3. **Phantom Read:** T1 runs a range query (`WHERE city = 'Oslo'`), T2 inserts a *new* matching row and commits, and T1's repeated range query sees extra \"phantom\" rows appear. Eliminated strictly by **`SERIALIZABLE`** (and snapshot/MVCC implementations in modern engines like Postgres).",
+      "solutionAssets": [],
+      "pitfall": "Confusing Non-Repeatable Read (same row modified) with Phantom Read (new rows appearing in a `WHERE` range).",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "6.2 ACID Transaction Properties and Isolation Anomalies"
+      },
+      "pacing": {
+        "learning": {
+          "target": 12.0,
+          "min": 7.8,
+          "max": 16.8
+        },
+        "exam": {
+          "target": 7.0,
+          "min": 4.5,
+          "max": 9.5
+        },
+        "stuckMinutes": 3.0,
+        "reviewMinutes": 2.0,
+        "hintHandicapSeconds": 45,
+        "rationale": "Spring 2027 written exercise (12.0m learning, 7.0m exam pace)."
+      },
+      "expectedParSec": 420,
+      "available": true,
+      "tags": [
+        "modeling-norm-acid-drills",
+        "written",
+        "topic-6",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
+      },
+      "points": 10,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "db-3420:DM-03",
+      "localId": "DM-03",
+      "courseId": "db-3420",
+      "topicId": "1",
+      "collectionId": "modeling-norm-acid-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 1,
+      "title": "DM-03 · Candidate Key Minimality vs Superkey",
+      "promptMarkdown": "In `Students(student_id, national_id, email, name)` where `student_id`, `national_id`, and `email` are each individually unique, which set is a **superkey** but **NOT a candidate key**?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "`{student_id, name}` because removing `name` still leaves a unique identifier",
+        "`{national_id}` because a single-column identifier can never be a superkey",
+        "`{email}` because character strings cannot serve as minimal candidate keys",
+        "`{name}` because student names uniquely identify every row in a small table"
+      ],
+      "answerIndex": 0,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "A candidate key is a *minimal* superkey — no proper subset can still uniquely identify rows."
+      ],
+      "solutionMarkdown": "**Correct Answer: A** — `{student_id, name}` uniquely identifies rows (so it is a superkey), but it is NOT minimal because `{student_id}` alone is already unique.",
+      "solutionAssets": [],
+      "pitfall": "Every candidate key IS a superkey, but a superkey with extra redundant attributes is NOT a candidate key.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "1.1 Superkey, Candidate Key, Primary Key and Foreign Key"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "modeling-norm-acid-drills",
+        "mcq",
+        "topic-1",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "db-3420:DM-04",
+      "localId": "DM-04",
+      "courseId": "db-3420",
+      "topicId": "2",
+      "collectionId": "modeling-norm-acid-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 1,
+      "title": "DM-04 · Mapping a 1:N Relationship in Relational Design",
+      "promptMarkdown": "Each **Department** has many **Employees**, and each Employee belongs to exactly one Department (`1:N`). Where must the Foreign Key be placed?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Add a comma-separated `employee_ids` column inside the `Departments` table",
+        "Place `dept_id` as a Foreign Key column inside the `Employees` (N-side) table",
+        "Create a separate junction table `DeptEmployees` as required for every relationship",
+        "Place `emp_id` as a Foreign Key inside `Departments` referencing `Employees`"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "For a `1:N` relationship, place the PK of the `1`-side into the `N`-side table."
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — Putting `dept_id` (PK of the 1-side) as a Foreign Key in `Employees` (the N-side) keeps every cell atomic (1NF) and avoids redundant junction tables.",
+      "solutionAssets": [],
+      "pitfall": "Storing multiple `emp_id`s inside one `Departments` cell violates First Normal Form (1NF).",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "2.1 Cardinality Ratios, Weak Entities and Mapping to Relations"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "modeling-norm-acid-drills",
+        "mcq",
+        "topic-2",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "db-3420:DM-05",
+      "localId": "DM-05",
+      "courseId": "db-3420",
+      "topicId": "3",
+      "collectionId": "modeling-norm-acid-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "DM-05 · Automatic 2NF Guarantee for Single-Column Primary Keys",
+      "promptMarkdown": "Suppose a relation `Invoices(invoice_id, customer_id, customer_city, amount)` is in 1NF and its only candidate key is the single attribute `invoice_id`. Which normal forms does it satisfy?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "It violates 2NF because `customer_city` depends on `customer_id` instead of `invoice_id`",
+        "It satisfies 3NF and BCNF automatically because it has a single-column primary key",
+        "It automatically satisfies 2NF, but violates 3NF due to transitive `invoice_id -> customer_id -> customer_city`",
+        "It violates 1NF because `customer_id` appears repeatedly across multiple invoice rows"
+      ],
+      "answerIndex": 2,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Can a single-column key have a *non-empty proper subset*? No! So partial dependency is impossible.",
+        "Now check for a transitive dependency among non-key columns: `invoice_id -> customer_id -> customer_city`!"
+      ],
+      "solutionMarkdown": "**Correct Answer: C** — Because `invoice_id` is atomic (1 column), no partial dependency can exist, so 2NF holds automatically; however, `customer_id -> customer_city` is a **transitive dependency** violating 3NF.",
+      "solutionAssets": [],
+      "pitfall": "Calling `customer_id -> customer_city` a '2NF violation' confuses transitive dependencies (3NF) with partial dependencies (2NF).",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "3.1 Normal Form Checklist"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "modeling-norm-acid-drills",
+        "mcq",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "db-3420:DM-06",
+      "localId": "DM-06",
+      "courseId": "db-3420",
+      "topicId": "4",
+      "collectionId": "modeling-norm-acid-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "DM-06 · SQL `WHERE` vs `HAVING` Filtering Trap",
+      "promptMarkdown": "Why does `SELECT dept, AVG(salary) FROM employees WHERE AVG(salary) > 600000 GROUP BY dept` fail with a SQL error?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Because `AVG()` cannot operate on numeric columns containing integer salaries",
+        "Because `GROUP BY` must be written before `FROM` in ANSI standard SQL",
+        "Because `SELECT` requires `DISTINCT` whenever an aggregate function is present",
+        "Because `WHERE` filters individual rows before `GROUP BY` creates groups; use `HAVING`"
+      ],
+      "answerIndex": 3,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Check SQL logical execution order: `FROM -> WHERE -> GROUP BY -> HAVING -> SELECT`."
+      ],
+      "solutionMarkdown": "**Correct Answer: D** — `WHERE` evaluates row-by-row *before* `GROUP BY` forms groups, so `AVG(salary)` does not exist yet. Filter grouped aggregates in `HAVING AVG(salary) > 600000`.",
+      "solutionAssets": [],
+      "pitfall": "Use `WHERE` for raw row conditions (faster, uses indexes!) and `HAVING` strictly for post-aggregation conditions.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "4.1 Logical Clause Execution Order"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "modeling-norm-acid-drills",
+        "mcq",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "db-3420:DM-07",
+      "localId": "DM-07",
+      "courseId": "db-3420",
+      "topicId": "5",
+      "collectionId": "modeling-norm-acid-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "DM-07 · Comparing `ROW_NUMBER()`, `RANK()`, and `DENSE_RANK()` on Ties",
+      "promptMarkdown": "Four students score `(95, 95, 90, 85)` ordered descending. What rank sequences do `ROW_NUMBER()`, `RANK()`, and `DENSE_RANK()` assign respectively?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "`(1, 2, 3, 4)`, `(1, 1, 3, 4)`, and `(1, 1, 2, 3)`",
+        "`(1, 1, 2, 3)`, `(1, 2, 3, 4)`, and `(1, 1, 3, 4)`",
+        "`(1, 2, 3, 4)`, `(1, 1, 2, 3)`, and `(1, 1, 3, 4)`",
+        "`(1, 1, 3, 4)`, `(1, 1, 2, 3)`, and `(1, 2, 3, 4)`"
+      ],
+      "answerIndex": 0,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "`ROW_NUMBER` never ties; `RANK` leaves gaps after ties (like Olympic medals: two golds → next is bronze #3); `DENSE_RANK` leaves no gaps."
+      ],
+      "solutionMarkdown": "**Correct Answer: A** — `ROW_NUMBER()` assigns strict integers `(1,2,3,4)`, `RANK()` skips `2` after a 2-way tie `(1,1,3,4)`, and `DENSE_RANK()` assigns consecutive tiers `(1,1,2,3)`.",
+      "solutionAssets": [],
+      "pitfall": "Using `RANK() <= 2` when two items tie for 1st returns 0 items from the 2nd tier; use `DENSE_RANK() <= 2` for top-2 tiers!",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "5.2 Window Functions (`OVER (PARTITION BY ... ORDER BY ...)`)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "modeling-norm-acid-drills",
+        "mcq",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "db-3420:DM-08",
+      "localId": "DM-08",
+      "courseId": "db-3420",
+      "topicId": "6",
+      "collectionId": "modeling-norm-acid-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "DM-08 · Why Adding Indexes to Every Column Hurts Database Performance",
+      "promptMarkdown": "If B-Tree indexes accelerate `SELECT` lookups from $O(N)$ to $O(\\log N)$, why shouldn't you index every column on a high-throughput transactional table?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Because B-Tree indexes cause `SELECT` queries to return duplicate ungrouped rows",
+        "Because every `INSERT`, `UPDATE`, and `DELETE` must also maintain all indexes, slowing writes",
+        "Because SQL engines allow at most two indexes per table across all database systems",
+        "Because indexes automatically disable foreign-key referential integrity enforcement"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Think about what happens to 15 B-Tree structures on disk every time you `INSERT` a new order row."
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — Every extra index increases storage overhead and forces the DBMS to update every affected B-Tree during `INSERT`/`UPDATE`/`DELETE`, degrading write throughput.",
+      "solutionAssets": [],
+      "pitfall": "Index selective `WHERE` / `JOIN` / `ORDER BY` columns thoughtfully rather than blindly indexing low-cardinality booleans.",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "6.1 B-Tree Indexes and Selectivity"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "modeling-norm-acid-drills",
+        "mcq",
+        "topic-6",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "db-3420:DM-09",
+      "localId": "DM-09",
+      "courseId": "db-3420",
+      "topicId": "4",
+      "collectionId": "modeling-norm-acid-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 1,
+      "title": "DM-09 · SQL Three-Valued Logic with `NULL` Equality",
+      "promptMarkdown": "In a table `users` with 10 rows where 3 rows have `phone IS NULL`, how many rows does `SELECT * FROM users WHERE phone = NULL` return in standard SQL?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "3 rows because `NULL = NULL` evaluates to `TRUE` for all missing phone entries",
+        "7 rows because `phone = NULL` matches every non-missing string by default",
+        "0 rows because `NULL = NULL` evaluates to `UNKNOWN`, which `WHERE` filters out",
+        "10 rows because comparing against `NULL` disables the `WHERE` predicate entirely"
+      ],
+      "answerIndex": 2,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "In SQL, `NULL` represents an unknown value, so `NULL = NULL` is `UNKNOWN`, never `TRUE`."
+      ],
+      "solutionMarkdown": "**Correct Answer: C** — Standard SQL uses three-valued logic (`TRUE`, `FALSE`, `UNKNOWN`); `phone = NULL` is always `UNKNOWN`, returning `0` rows. Always write `WHERE phone IS NULL`.",
+      "solutionAssets": [],
+      "pitfall": "Writing `WHERE col != NULL` also returns `0` rows — always use `IS NOT NULL`!",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "4.2 Joins, `NULL` Three-Valued Logic and `COUNT`"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "modeling-norm-acid-drills",
+        "mcq",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "db-3420:DM-10",
+      "localId": "DM-10",
+      "courseId": "db-3420",
+      "topicId": "6",
+      "collectionId": "modeling-norm-acid-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "DM-10 · Why Leading Wildcard `LIKE '%oslo'` Defeats Standard B-Tree Indexes",
+      "promptMarkdown": "Column `email` has a standard B-Tree index. Why can `WHERE email LIKE 'ada%'` use the B-Tree index whereas `WHERE email LIKE '%@bi.no'` typically triggers a full table scan?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Because B-Tree keys are hashed randomly so prefix strings cannot be sorted",
+        "Because SQL forbids `%` wildcards at the beginning of a `LIKE` string pattern",
+        "Because the `@` symbol breaks alphabetical ordering inside relational tables",
+        "Because B-Trees sort from the leftmost character, so an unknown prefix breaks range pruning"
+      ],
+      "answerIndex": 3,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Try finding every word ending in `ing` in a printed dictionary — you have to scan every page! Finding words starting with `ada` jumps straight to one contiguous range."
+      ],
+      "solutionMarkdown": "**Correct Answer: D** — Standard B-Trees order strings lexicographically from the first character, so `'ada%'` maps to one contiguous tree range, whereas `'%@bi.no'` can start with any letter and requires scanning all entries.",
+      "solutionAssets": [],
+      "pitfall": "If you frequently query by email domain, store a separate indexed `email_domain` column!",
+      "obsidianLink": {
+        "file": "eba3420-spring-starter.md",
+        "heading": "6.1 B-Tree Indexes and Selectivity"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "modeling-norm-acid-drills",
+        "mcq",
+        "topic-6",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    }
+  ]
+}

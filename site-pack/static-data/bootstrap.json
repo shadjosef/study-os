@@ -4813,16 +4813,31 @@
           }
         ]
       },
-      "questionCount": 62,
-      "officialCount": 25,
+      "questionCount": 138,
+      "officialCount": 73,
       "bookCount": 0,
-      "aiSyntheticCount": 37,
-      "mcqCount": 8,
-      "writtenOrCalcCount": 54,
-      "hardCount": 8,
-      "highDlpfcCount": 43,
-      "medDlpfcCount": 12,
-      "lowDlpfcCount": 7,
+      "textbookCount": 0,
+      "aiSyntheticCount": 65,
+      "nonFlagshipSyntheticCount": 37,
+      "syntheticModels": [
+        {
+          "model": "LLM-generated (legacy — model unlogged)",
+          "count": 37,
+          "tier": "unlogged"
+        },
+        {
+          "model": "Gemini 3.1 Pro",
+          "count": 28,
+          "tier": "flagship",
+          "modelId": "gemini-3.1-pro"
+        }
+      ],
+      "mcqCount": 36,
+      "writtenOrCalcCount": 102,
+      "hardCount": 26,
+      "highDlpfcCount": 61,
+      "medDlpfcCount": 43,
+      "lowDlpfcCount": 34,
       "flowmultiCount": 0,
       "topicCount": 6,
       "topics": [
@@ -4938,6 +4953,40 @@
       ],
       "collections": [
         {
+          "id": "exam-2026s-1",
+          "title": "Spring 2026 Official Home Exam 1 (100 pts · Hypotenuse, Coupons, Hashtags, Cart, BMI & Flour)",
+          "kind": "exam",
+          "priorityRank": 1,
+          "examMinutes": 180,
+          "verified": true,
+          "provenance": {
+            "category": "past_exam",
+            "label": "Past Exam",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 8,
+            "syntheticTasks": 0,
+            "officialTasks": 8,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "prog-3021:E26S1-1",
+            "prog-3021:E26S1-2",
+            "prog-3021:E26S1-3",
+            "prog-3021:E26S1-4",
+            "prog-3021:E26S1-5.1",
+            "prog-3021:E26S1-5.2",
+            "prog-3021:E26S1-6.1",
+            "prog-3021:E26S1-6.2"
+          ],
+          "questionCount": 8,
+          "parMinutes": 58,
+          "totalPoints": 100.0,
+          "gradingMode": "rubric"
+        },
+        {
           "id": "exam-2025h-2",
           "title": "Autumn 2025 Official Home Exam 2 (100 pts · Debt, Username, Hotel & Oslo City Bike)",
           "kind": "exam",
@@ -4954,6 +5003,9 @@
             "hasNonFlagship": false,
             "nonFlagshipCount": 0
           },
+          "priorityRank": 2,
+          "examMinutes": 180,
+          "verified": true,
           "questionIds": [
             "prog-3021:E25H2-1",
             "prog-3021:E25H2-2",
@@ -4961,7 +5013,42 @@
             "prog-3021:E25H2-4"
           ],
           "questionCount": 4,
-          "parMinutes": 155
+          "parMinutes": 155,
+          "totalPoints": 100.0,
+          "gradingMode": "rubric"
+        },
+        {
+          "id": "exam-2025h-1",
+          "title": "Autumn 2025 Official Home Exam 1 (100 pts · Temp, Phone, Gym, Numbers, Grid, Electricity & Distances)",
+          "kind": "exam",
+          "priorityRank": 3,
+          "examMinutes": 180,
+          "verified": true,
+          "provenance": {
+            "category": "past_exam",
+            "label": "Past Exam",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 7,
+            "syntheticTasks": 0,
+            "officialTasks": 7,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "prog-3021:E25H1-1",
+            "prog-3021:E25H1-2",
+            "prog-3021:E25H1-3",
+            "prog-3021:E25H1-4",
+            "prog-3021:E25H1-5",
+            "prog-3021:E25H1-6",
+            "prog-3021:E25H1-7"
+          ],
+          "questionCount": 7,
+          "parMinutes": 49,
+          "totalPoints": 100.0,
+          "gradingMode": "rubric"
         },
         {
           "id": "exam-2024h-2",
@@ -4980,6 +5067,9 @@
             "hasNonFlagship": false,
             "nonFlagshipCount": 0
           },
+          "priorityRank": 4,
+          "examMinutes": 180,
+          "verified": true,
           "questionIds": [
             "prog-3021:E24H2-1",
             "prog-3021:E24H2-2",
@@ -4987,36 +5077,41 @@
             "prog-3021:E24H2-4"
           ],
           "questionCount": 4,
-          "parMinutes": 155
+          "parMinutes": 155,
+          "totalPoints": 100.0,
+          "gradingMode": "rubric"
         },
         {
-          "id": "pandas-viz-exam2",
-          "title": "Home Exam 2: Pandas, DateTime & Visualisation",
+          "id": "exam-2024h-1",
+          "title": "Autumn 2024 Official Home Exam 1 (100 pts · Gasoline, Email Masking, Queue & Spam Detection)",
           "kind": "exam",
+          "priorityRank": 5,
+          "examMinutes": 180,
+          "verified": true,
           "provenance": {
             "category": "past_exam",
             "label": "Past Exam",
             "synthetic": false,
             "llmModel": null,
-            "totalTasks": 8,
+            "totalTasks": 6,
             "syntheticTasks": 0,
-            "officialTasks": 8,
+            "officialTasks": 6,
             "taskModels": [],
             "hasNonFlagship": false,
             "nonFlagshipCount": 0
           },
           "questionIds": [
-            "prog-3021:PV-1",
-            "prog-3021:PV-2",
-            "prog-3021:PV-3",
-            "prog-3021:PV-4",
-            "prog-3021:PV-5",
-            "prog-3021:PV-6",
-            "prog-3021:PV-7",
-            "prog-3021:PV-8"
+            "prog-3021:E24H1-1",
+            "prog-3021:E24H1-2",
+            "prog-3021:E24H1-3.1",
+            "prog-3021:E24H1-3.2",
+            "prog-3021:E24H1-4.1",
+            "prog-3021:E24H1-4.2"
           ],
-          "questionCount": 8,
-          "parMinutes": 132
+          "questionCount": 6,
+          "parMinutes": 43,
+          "totalPoints": 100.0,
+          "gradingMode": "rubric"
         },
         {
           "id": "official-mock-2",
@@ -5034,38 +5129,17 @@
             "hasNonFlagship": false,
             "nonFlagshipCount": 0
           },
+          "priorityRank": 6,
+          "examMinutes": 60,
+          "verified": true,
           "questionIds": [
             "prog-3021:M2.1",
             "prog-3021:M2.2"
           ],
           "questionCount": 2,
-          "parMinutes": 43
-        },
-        {
-          "id": "debugging-practice",
-          "title": "Official Debugging Practice (D1–D5)",
-          "kind": "exercise",
-          "provenance": {
-            "category": "exercise",
-            "label": "BI Exercise",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 5,
-            "syntheticTasks": 0,
-            "officialTasks": 5,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "questionIds": [
-            "prog-3021:DBG-1",
-            "prog-3021:DBG-2",
-            "prog-3021:DBG-3",
-            "prog-3021:DBG-4",
-            "prog-3021:DBG-5"
-          ],
-          "questionCount": 5,
-          "parMinutes": 32
+          "parMinutes": 43,
+          "totalPoints": 20.0,
+          "gradingMode": "rubric"
         },
         {
           "id": "official-mock",
@@ -5084,12 +5158,182 @@
             "hasNonFlagship": false,
             "nonFlagshipCount": 0
           },
+          "priorityRank": 7,
+          "examMinutes": 60,
+          "verified": true,
           "questionIds": [
             "prog-3021:OM-1",
             "prog-3021:OM-2"
           ],
           "questionCount": 2,
-          "parMinutes": 24
+          "parMinutes": 24,
+          "totalPoints": 20.0,
+          "gradingMode": "rubric"
+        },
+        {
+          "id": "pandas-viz-exam2",
+          "title": "Home Exam 2: Pandas, DateTime & Visualisation",
+          "kind": "exam",
+          "provenance": {
+            "category": "past_exam",
+            "label": "Past Exam",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 8,
+            "syntheticTasks": 0,
+            "officialTasks": 8,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "priorityRank": 8,
+          "verified": true,
+          "questionIds": [
+            "prog-3021:PV-1",
+            "prog-3021:PV-2",
+            "prog-3021:PV-3",
+            "prog-3021:PV-4",
+            "prog-3021:PV-5",
+            "prog-3021:PV-6",
+            "prog-3021:PV-7",
+            "prog-3021:PV-8"
+          ],
+          "questionCount": 8,
+          "parMinutes": 132,
+          "totalPoints": 100.0,
+          "gradingMode": "rubric"
+        },
+        {
+          "id": "debugging-practice",
+          "title": "Official Debugging Practice (D1–D5)",
+          "kind": "exercise",
+          "provenance": {
+            "category": "exercise",
+            "label": "BI Exercise",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 5,
+            "syntheticTasks": 0,
+            "officialTasks": 5,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "priorityRank": 9,
+          "verified": true,
+          "questionIds": [
+            "prog-3021:DBG-1",
+            "prog-3021:DBG-2",
+            "prog-3021:DBG-3",
+            "prog-3021:DBG-4",
+            "prog-3021:DBG-5"
+          ],
+          "questionCount": 5,
+          "parMinutes": 32,
+          "totalPoints": 50.0,
+          "gradingMode": "rubric"
+        },
+        {
+          "id": "ch11-13-pandas-drills",
+          "title": "BI Chapter Exercises · Pandas 1–3 (Ch. 11–13)",
+          "kind": "exercise",
+          "priorityRank": 10,
+          "verified": true,
+          "provenance": {
+            "category": "exercise",
+            "label": "BI Exercise",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 10,
+            "syntheticTasks": 0,
+            "officialTasks": 10,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "prog-3021:EX-PD01",
+            "prog-3021:EX-PD02",
+            "prog-3021:EX-PD03",
+            "prog-3021:EX-PD04",
+            "prog-3021:EX-PD05",
+            "prog-3021:EX-PD06",
+            "prog-3021:EX-PD07",
+            "prog-3021:EX-PD08",
+            "prog-3021:EX-PD09",
+            "prog-3021:EX-PD10"
+          ],
+          "questionCount": 10,
+          "parMinutes": 82,
+          "totalPoints": 130.0,
+          "gradingMode": "rubric"
+        },
+        {
+          "id": "ch14-16-viz-ts-drills",
+          "title": "BI Chapter Exercises · Matplotlib, Seaborn & Time Series (Ch. 14–16)",
+          "kind": "exercise",
+          "priorityRank": 11,
+          "verified": true,
+          "provenance": {
+            "category": "exercise",
+            "label": "BI Exercise",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 8,
+            "syntheticTasks": 0,
+            "officialTasks": 8,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "prog-3021:EX-VZ01",
+            "prog-3021:EX-VZ02",
+            "prog-3021:EX-VZ03",
+            "prog-3021:EX-VZ04",
+            "prog-3021:EX-VZ05",
+            "prog-3021:EX-VZ06",
+            "prog-3021:EX-VZ07",
+            "prog-3021:EX-VZ08"
+          ],
+          "questionCount": 8,
+          "parMinutes": 74,
+          "totalPoints": 115.0,
+          "gradingMode": "rubric"
+        },
+        {
+          "id": "ch02-09-python-drills",
+          "title": "BI Chapter Exercises · Core Python (Ch. 02–09)",
+          "kind": "exercise",
+          "priorityRank": 12,
+          "verified": true,
+          "provenance": {
+            "category": "exercise",
+            "label": "BI Exercise",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 9,
+            "syntheticTasks": 0,
+            "officialTasks": 9,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "prog-3021:EX-PY01",
+            "prog-3021:EX-PY02",
+            "prog-3021:EX-PY03",
+            "prog-3021:EX-PY04",
+            "prog-3021:EX-PY05",
+            "prog-3021:EX-PY06",
+            "prog-3021:EX-PY07",
+            "prog-3021:EX-PY08",
+            "prog-3021:EX-PY09"
+          ],
+          "questionCount": 9,
+          "parMinutes": 62,
+          "totalPoints": 110.0,
+          "gradingMode": "rubric"
         },
         {
           "id": "mock-exam-a",
@@ -5115,6 +5359,8 @@
             "nonFlagshipCount": 7,
             "modelTier": "unlogged"
           },
+          "priorityRank": 13,
+          "examMinutes": 180,
           "questionIds": [
             "prog-3021:MA-1",
             "prog-3021:MA-2",
@@ -5125,7 +5371,9 @@
             "prog-3021:MA-7"
           ],
           "questionCount": 7,
-          "parMinutes": 66
+          "parMinutes": 66,
+          "totalPoints": 70.0,
+          "gradingMode": "rubric"
         },
         {
           "id": "mock-exam-b",
@@ -5151,6 +5399,8 @@
             "nonFlagshipCount": 6,
             "modelTier": "unlogged"
           },
+          "priorityRank": 14,
+          "examMinutes": 180,
           "questionIds": [
             "prog-3021:MB-1",
             "prog-3021:MB-2",
@@ -5160,7 +5410,82 @@
             "prog-3021:MB-6"
           ],
           "questionCount": 6,
-          "parMinutes": 67
+          "parMinutes": 67,
+          "totalPoints": 60.0,
+          "gradingMode": "rubric"
+        },
+        {
+          "id": "concept-mcq",
+          "title": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+          "kind": "drill",
+          "provenance": {
+            "category": "ai_synthetic",
+            "label": "AI Synthetic",
+            "synthetic": true,
+            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "totalTasks": 36,
+            "syntheticTasks": 36,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 28,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              },
+              {
+                "model": "LLM-generated (legacy — model unlogged)",
+                "count": 8,
+                "tier": "unlogged"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 8,
+            "modelTier": "unlogged"
+          },
+          "priorityRank": 15,
+          "questionIds": [
+            "prog-3021:MCQ-1",
+            "prog-3021:MCQ-2",
+            "prog-3021:MCQ-3",
+            "prog-3021:MCQ-4",
+            "prog-3021:MCQ-5",
+            "prog-3021:MCQ-6",
+            "prog-3021:MCQ-7",
+            "prog-3021:MCQ-8",
+            "prog-3021:MCQ-9",
+            "prog-3021:MCQ-10",
+            "prog-3021:MCQ-11",
+            "prog-3021:MCQ-12",
+            "prog-3021:MCQ-13",
+            "prog-3021:MCQ-14",
+            "prog-3021:MCQ-15",
+            "prog-3021:MCQ-16",
+            "prog-3021:MCQ-17",
+            "prog-3021:MCQ-18",
+            "prog-3021:MCQ-19",
+            "prog-3021:MCQ-20",
+            "prog-3021:MCQ-21",
+            "prog-3021:MCQ-22",
+            "prog-3021:MCQ-23",
+            "prog-3021:MCQ-24",
+            "prog-3021:MCQ-25",
+            "prog-3021:MCQ-26",
+            "prog-3021:MCQ-27",
+            "prog-3021:MCQ-28",
+            "prog-3021:MCQ-29",
+            "prog-3021:MCQ-30",
+            "prog-3021:MCQ-31",
+            "prog-3021:MCQ-32",
+            "prog-3021:MCQ-33",
+            "prog-3021:MCQ-34",
+            "prog-3021:MCQ-35",
+            "prog-3021:MCQ-36"
+          ],
+          "questionCount": 36,
+          "parMinutes": 54,
+          "totalPoints": 72.0,
+          "gradingMode": "auto"
         },
         {
           "id": "foundation-01",
@@ -5185,6 +5510,7 @@
             "nonFlagshipCount": 6,
             "modelTier": "unlogged"
           },
+          "priorityRank": 16,
           "questionIds": [
             "prog-3021:F1.1",
             "prog-3021:F1.2",
@@ -5194,7 +5520,9 @@
             "prog-3021:F1.6"
           ],
           "questionCount": 6,
-          "parMinutes": 56
+          "parMinutes": 56,
+          "totalPoints": 60.0,
+          "gradingMode": "rubric"
         },
         {
           "id": "foundation-02",
@@ -5219,6 +5547,7 @@
             "nonFlagshipCount": 5,
             "modelTier": "unlogged"
           },
+          "priorityRank": 17,
           "questionIds": [
             "prog-3021:F2.1",
             "prog-3021:F2.2",
@@ -5227,7 +5556,9 @@
             "prog-3021:F2.5"
           ],
           "questionCount": 5,
-          "parMinutes": 50
+          "parMinutes": 50,
+          "totalPoints": 50.0,
+          "gradingMode": "rubric"
         },
         {
           "id": "foundation-03",
@@ -5252,6 +5583,7 @@
             "nonFlagshipCount": 5,
             "modelTier": "unlogged"
           },
+          "priorityRank": 18,
           "questionIds": [
             "prog-3021:F3.1",
             "prog-3021:F3.2",
@@ -5260,43 +5592,9 @@
             "prog-3021:F3.5"
           ],
           "questionCount": 5,
-          "parMinutes": 54
-        },
-        {
-          "id": "concept-mcq",
-          "title": "Python & Pandas Trap Diagnostics (MCQ)",
-          "kind": "drill",
-          "provenance": {
-            "category": "ai_synthetic",
-            "label": "AI Synthetic",
-            "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)",
-            "totalTasks": 8,
-            "syntheticTasks": 8,
-            "officialTasks": 0,
-            "taskModels": [
-              {
-                "model": "LLM-generated (legacy — model unlogged)",
-                "count": 8,
-                "tier": "unlogged"
-              }
-            ],
-            "hasNonFlagship": true,
-            "nonFlagshipCount": 8,
-            "modelTier": "unlogged"
-          },
-          "questionIds": [
-            "prog-3021:MCQ-1",
-            "prog-3021:MCQ-2",
-            "prog-3021:MCQ-3",
-            "prog-3021:MCQ-4",
-            "prog-3021:MCQ-5",
-            "prog-3021:MCQ-6",
-            "prog-3021:MCQ-7",
-            "prog-3021:MCQ-8"
-          ],
-          "questionCount": 8,
-          "parMinutes": 12
+          "parMinutes": 54,
+          "totalPoints": 50.0,
+          "gradingMode": "rubric"
         }
       ],
       "obsidian": {
@@ -5315,7 +5613,34 @@
           "prog-3021:MCQ-4",
           "prog-3021:MCQ-5",
           "prog-3021:MCQ-6",
-          "prog-3021:MCQ-8"
+          "prog-3021:MCQ-8",
+          "prog-3021:MCQ-9",
+          "prog-3021:MCQ-10",
+          "prog-3021:MCQ-11",
+          "prog-3021:MCQ-12",
+          "prog-3021:MCQ-13",
+          "prog-3021:MCQ-14",
+          "prog-3021:MCQ-15",
+          "prog-3021:MCQ-16",
+          "prog-3021:MCQ-17",
+          "prog-3021:MCQ-18",
+          "prog-3021:MCQ-19",
+          "prog-3021:MCQ-20",
+          "prog-3021:MCQ-21",
+          "prog-3021:MCQ-22",
+          "prog-3021:MCQ-23",
+          "prog-3021:MCQ-24",
+          "prog-3021:MCQ-25",
+          "prog-3021:MCQ-26",
+          "prog-3021:MCQ-27",
+          "prog-3021:MCQ-28",
+          "prog-3021:MCQ-29",
+          "prog-3021:MCQ-30",
+          "prog-3021:MCQ-32",
+          "prog-3021:MCQ-33",
+          "prog-3021:MCQ-34",
+          "prog-3021:MCQ-35",
+          "prog-3021:MCQ-36"
         ],
         "2": [
           "prog-3021:F1.1",
@@ -5329,7 +5654,38 @@
           "prog-3021:DBG-3",
           "prog-3021:DBG-4",
           "prog-3021:DBG-5",
-          "prog-3021:MCQ-7"
+          "prog-3021:MCQ-7",
+          "prog-3021:E26S1-1",
+          "prog-3021:E26S1-2",
+          "prog-3021:E26S1-3",
+          "prog-3021:E26S1-4",
+          "prog-3021:E26S1-5.1",
+          "prog-3021:E25H1-1",
+          "prog-3021:E25H1-2",
+          "prog-3021:E25H1-3",
+          "prog-3021:E25H1-4",
+          "prog-3021:E25H1-5",
+          "prog-3021:E24H1-1",
+          "prog-3021:E24H1-2",
+          "prog-3021:E24H1-3.1",
+          "prog-3021:E24H1-4.2",
+          "prog-3021:EX-PY01",
+          "prog-3021:EX-PY02",
+          "prog-3021:EX-PY03",
+          "prog-3021:EX-PY04",
+          "prog-3021:EX-PY05",
+          "prog-3021:EX-PY06",
+          "prog-3021:EX-PY07",
+          "prog-3021:EX-PY08",
+          "prog-3021:EX-PY09",
+          "prog-3021:EX-PD01",
+          "prog-3021:EX-PD02",
+          "prog-3021:EX-PD03",
+          "prog-3021:EX-PD06",
+          "prog-3021:EX-PD08",
+          "prog-3021:EX-VZ01",
+          "prog-3021:EX-VZ05",
+          "prog-3021:MCQ-31"
         ],
         "3": [
           "prog-3021:F1.2",
@@ -5374,16 +5730,213 @@
           "prog-3021:PV-7",
           "prog-3021:PV-8",
           "prog-3021:M2.1",
-          "prog-3021:M2.2"
+          "prog-3021:M2.2",
+          "prog-3021:E26S1-5.2",
+          "prog-3021:E26S1-6.1",
+          "prog-3021:E26S1-6.2",
+          "prog-3021:E25H1-6",
+          "prog-3021:E25H1-7",
+          "prog-3021:E24H1-3.2",
+          "prog-3021:E24H1-4.1",
+          "prog-3021:EX-PD04",
+          "prog-3021:EX-PD05",
+          "prog-3021:EX-PD07",
+          "prog-3021:EX-PD09",
+          "prog-3021:EX-PD10",
+          "prog-3021:EX-VZ02",
+          "prog-3021:EX-VZ03",
+          "prog-3021:EX-VZ04",
+          "prog-3021:EX-VZ06",
+          "prog-3021:EX-VZ07",
+          "prog-3021:EX-VZ08"
         ]
       },
-      "textbookCount": 0,
-      "nonFlagshipSyntheticCount": 37,
-      "syntheticModels": [
+      "topicStats": [
         {
-          "model": "LLM-generated (legacy — model unlogged)",
-          "count": 37,
-          "tier": "unlogged"
+          "id": "1",
+          "title": "Input, Strings & Conditionals",
+          "questionCount": 24,
+          "parMinutes": 278.0,
+          "questionIds": [
+            "prog-3021:F1.1",
+            "prog-3021:F1.2",
+            "prog-3021:F1.3",
+            "prog-3021:F1.4",
+            "prog-3021:F1.5",
+            "prog-3021:F1.6",
+            "prog-3021:MA-1",
+            "prog-3021:MA-2",
+            "prog-3021:MA-3",
+            "prog-3021:MB-2",
+            "prog-3021:MB-3",
+            "prog-3021:OM-1",
+            "prog-3021:MCQ-1",
+            "prog-3021:E26S1-2",
+            "prog-3021:E26S1-3",
+            "prog-3021:E25H1-1",
+            "prog-3021:E25H1-2",
+            "prog-3021:E25H1-3",
+            "prog-3021:E24H1-2",
+            "prog-3021:EX-PY01",
+            "prog-3021:EX-PY03",
+            "prog-3021:MCQ-9",
+            "prog-3021:MCQ-10",
+            "prog-3021:MCQ-11"
+          ]
+        },
+        {
+          "id": "2",
+          "title": "Loops, Comprehensions & Simulations",
+          "questionCount": 28,
+          "parMinutes": 344.5,
+          "questionIds": [
+            "prog-3021:F2.1",
+            "prog-3021:F2.2",
+            "prog-3021:F2.3",
+            "prog-3021:F2.4",
+            "prog-3021:F2.5",
+            "prog-3021:MA-4",
+            "prog-3021:MA-5",
+            "prog-3021:MB-4",
+            "prog-3021:MB-6",
+            "prog-3021:MCQ-2",
+            "prog-3021:MCQ-3",
+            "prog-3021:E25H2-1",
+            "prog-3021:M2.1",
+            "prog-3021:E26S1-4",
+            "prog-3021:E26S1-6.1",
+            "prog-3021:E26S1-6.2",
+            "prog-3021:E25H1-4",
+            "prog-3021:E25H1-5",
+            "prog-3021:E24H1-3.1",
+            "prog-3021:E24H1-3.2",
+            "prog-3021:E24H1-4.2",
+            "prog-3021:EX-PY02",
+            "prog-3021:EX-PY04",
+            "prog-3021:EX-PY05",
+            "prog-3021:MCQ-12",
+            "prog-3021:MCQ-13",
+            "prog-3021:MCQ-14",
+            "prog-3021:MCQ-15"
+          ]
+        },
+        {
+          "id": "3",
+          "title": "Functions, Tuples & Dictionaries",
+          "questionCount": 25,
+          "parMinutes": 404.5,
+          "questionIds": [
+            "prog-3021:F3.1",
+            "prog-3021:F3.2",
+            "prog-3021:F3.3",
+            "prog-3021:F3.4",
+            "prog-3021:F3.5",
+            "prog-3021:MA-6",
+            "prog-3021:MA-7",
+            "prog-3021:MB-5",
+            "prog-3021:OM-2",
+            "prog-3021:MCQ-4",
+            "prog-3021:E25H2-2",
+            "prog-3021:E24H2-1",
+            "prog-3021:E24H2-2",
+            "prog-3021:E26S1-1",
+            "prog-3021:E26S1-5.1",
+            "prog-3021:E26S1-5.2",
+            "prog-3021:E25H1-6",
+            "prog-3021:E25H1-7",
+            "prog-3021:E24H1-1",
+            "prog-3021:E24H1-4.1",
+            "prog-3021:EX-PY06",
+            "prog-3021:EX-PY07",
+            "prog-3021:MCQ-16",
+            "prog-3021:MCQ-17",
+            "prog-3021:MCQ-18"
+          ]
+        },
+        {
+          "id": "4",
+          "title": "Scope, Modules & Debugging",
+          "questionCount": 14,
+          "parMinutes": 117.0,
+          "questionIds": [
+            "prog-3021:MB-1",
+            "prog-3021:DBG-1",
+            "prog-3021:DBG-2",
+            "prog-3021:DBG-3",
+            "prog-3021:DBG-4",
+            "prog-3021:DBG-5",
+            "prog-3021:MCQ-7",
+            "prog-3021:EX-PY08",
+            "prog-3021:EX-PY09",
+            "prog-3021:MCQ-19",
+            "prog-3021:MCQ-20",
+            "prog-3021:MCQ-21",
+            "prog-3021:MCQ-22",
+            "prog-3021:MCQ-23"
+          ]
+        },
+        {
+          "id": "5",
+          "title": "Pandas DataFrames, Cleaning & Aggregation",
+          "questionCount": 26,
+          "parMinutes": 409.0,
+          "questionIds": [
+            "prog-3021:PV-1",
+            "prog-3021:PV-2",
+            "prog-3021:PV-3",
+            "prog-3021:PV-4",
+            "prog-3021:MCQ-5",
+            "prog-3021:E25H2-3",
+            "prog-3021:E24H2-3",
+            "prog-3021:M2.2",
+            "prog-3021:EX-PD01",
+            "prog-3021:EX-PD02",
+            "prog-3021:EX-PD03",
+            "prog-3021:EX-PD04",
+            "prog-3021:EX-PD05",
+            "prog-3021:EX-PD06",
+            "prog-3021:EX-PD07",
+            "prog-3021:EX-PD08",
+            "prog-3021:EX-PD09",
+            "prog-3021:EX-PD10",
+            "prog-3021:MCQ-24",
+            "prog-3021:MCQ-25",
+            "prog-3021:MCQ-26",
+            "prog-3021:MCQ-27",
+            "prog-3021:MCQ-28",
+            "prog-3021:MCQ-29",
+            "prog-3021:MCQ-30",
+            "prog-3021:MCQ-31"
+          ]
+        },
+        {
+          "id": "6",
+          "title": "Time Series & Data Visualisation",
+          "questionCount": 21,
+          "parMinutes": 431.0,
+          "questionIds": [
+            "prog-3021:PV-5",
+            "prog-3021:PV-6",
+            "prog-3021:MCQ-6",
+            "prog-3021:E25H2-4",
+            "prog-3021:E24H2-4",
+            "prog-3021:PV-7",
+            "prog-3021:PV-8",
+            "prog-3021:MCQ-8",
+            "prog-3021:EX-VZ01",
+            "prog-3021:EX-VZ02",
+            "prog-3021:EX-VZ03",
+            "prog-3021:EX-VZ04",
+            "prog-3021:EX-VZ05",
+            "prog-3021:EX-VZ06",
+            "prog-3021:EX-VZ07",
+            "prog-3021:EX-VZ08",
+            "prog-3021:MCQ-32",
+            "prog-3021:MCQ-33",
+            "prog-3021:MCQ-34",
+            "prog-3021:MCQ-35",
+            "prog-3021:MCQ-36"
+          ]
         }
       ]
     },
@@ -6922,6 +7475,1538 @@
           "tier": "unlogged"
         }
       ]
+    },
+    {
+      "courseId": "math2-1182",
+      "canvasId": "",
+      "code": "EBA 1182",
+      "title": "Mathematics for Data Science II",
+      "shortTitle": "Mathematics II",
+      "semester": "Spring 2027",
+      "color": "#2563eb",
+      "examInfo": {
+        "date": "2027-05-25",
+        "format": "3-hour WISEflow school exam (Linear Algebra & Multivariable Optimization)",
+        "durationMinutes": 180,
+        "notes": "Spring 2027 Readiness Track (BI Oslo · Data Science for Business Semester 2) · Core syllabus: Vectors & norms, matrices & Gaussian elimination, determinants & inverses, eigenvalues/PCA, and multivariable calculus with Hessians & Lagrange multipliers.",
+        "shortFormat": "Spring 2027 · School Exam 3h",
+        "primaryType": "school",
+        "isHomeExam": false,
+        "homeExamPct": null,
+        "aids": "BI-approved calculator",
+        "parts": [
+          {
+            "type": "school",
+            "label": "Written / Digital School Exam (Linear Algebra & Multivariable Calculus)",
+            "weightPct": 100,
+            "duration": "3h"
+          }
+        ]
+      },
+      "questionCount": 30,
+      "officialCount": 0,
+      "bookCount": 0,
+      "textbookCount": 0,
+      "aiSyntheticCount": 30,
+      "nonFlagshipSyntheticCount": 0,
+      "syntheticModels": [
+        {
+          "model": "Gemini 3.1 Pro",
+          "count": 30,
+          "tier": "flagship",
+          "modelId": "gemini-3.1-pro"
+        }
+      ],
+      "mcqCount": 15,
+      "writtenOrCalcCount": 15,
+      "hardCount": 5,
+      "highDlpfcCount": 5,
+      "medDlpfcCount": 18,
+      "lowDlpfcCount": 7,
+      "flowmultiCount": 0,
+      "topicCount": 5,
+      "topics": [
+        {
+          "id": "1",
+          "number": 1,
+          "title": "Vectors, Dot Products & Linear Independence",
+          "obsidianFile": "eba1182-spring-starter.md",
+          "obsidianHeading": "1. Vectors, Norms and Linear Independence",
+          "keywords": [
+            "vector",
+            "dot product",
+            "norm",
+            "orthogonal",
+            "projection",
+            "basis",
+            "linear independence"
+          ]
+        },
+        {
+          "id": "2",
+          "number": 2,
+          "title": "Matrices, Gaussian Elimination & Rank",
+          "obsidianFile": "eba1182-spring-starter.md",
+          "obsidianHeading": "2. Matrices, Linear Systems and Gaussian Elimination",
+          "keywords": [
+            "matrix",
+            "gaussian elimination",
+            "rank",
+            "nullity",
+            "transpose",
+            "rref"
+          ]
+        },
+        {
+          "id": "3",
+          "number": 3,
+          "title": "Determinants, Inverses & Cramer's Rule",
+          "obsidianFile": "eba1182-spring-starter.md",
+          "obsidianHeading": "3. Determinants, Matrix Inverses and Cramer's Rule",
+          "keywords": [
+            "determinant",
+            "inverse",
+            "cramer",
+            "singular",
+            "cofactor"
+          ]
+        },
+        {
+          "id": "4",
+          "number": 4,
+          "title": "Eigenvalues, Eigenvectors & PCA Foundations",
+          "obsidianFile": "eba1182-spring-starter.md",
+          "obsidianHeading": "4. Eigenvalues, Eigenvectors, Diagonalization and PCA",
+          "keywords": [
+            "eigenvalue",
+            "eigenvector",
+            "trace",
+            "spectral theorem",
+            "pca",
+            "covariance"
+          ]
+        },
+        {
+          "id": "5",
+          "number": 5,
+          "title": "Multivariable Calculus, Hessians & Lagrange Multipliers",
+          "obsidianFile": "eba1182-spring-starter.md",
+          "obsidianHeading": "5. Multivariable Calculus, Hessian Classification and Lagrange Multipliers",
+          "keywords": [
+            "partial derivative",
+            "gradient",
+            "hessian",
+            "saddle point",
+            "lagrange multiplier",
+            "shadow price"
+          ]
+        }
+      ],
+      "collections": [
+        {
+          "id": "spring-readiness-mock",
+          "title": "Spring 2027 Readiness Mock · EBA 1182 (10 Mixed Exam Problems)",
+          "kind": "mock",
+          "priorityRank": 1,
+          "examMinutes": 90,
+          "provenance": {
+            "category": "ai_mock",
+            "label": "Spring Readiness Mock",
+            "synthetic": true,
+            "llmModel": "Gemini 3.1 Pro",
+            "totalTasks": 10,
+            "syntheticTasks": 10,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 10,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-3.1-pro"
+          },
+          "questionIds": [
+            "math2-1182:M2-MOCK-01",
+            "math2-1182:M2-MOCK-02",
+            "math2-1182:M2-MOCK-03",
+            "math2-1182:M2-MOCK-04",
+            "math2-1182:M2-MOCK-05",
+            "math2-1182:M2-MOCK-06",
+            "math2-1182:M2-MOCK-07",
+            "math2-1182:M2-MOCK-08",
+            "math2-1182:M2-MOCK-09",
+            "math2-1182:M2-MOCK-10"
+          ],
+          "questionCount": 10,
+          "parMinutes": 36,
+          "totalPoints": 64.0,
+          "gradingMode": "auto"
+        },
+        {
+          "id": "linear-algebra-drills",
+          "title": "Linear Algebra Drills · Vectors, Systems, Determinants & Eigenvalues",
+          "kind": "drill",
+          "priorityRank": 2,
+          "provenance": {
+            "category": "ai_synthetic",
+            "label": "Spring Readiness Drill",
+            "synthetic": true,
+            "llmModel": "Gemini 3.1 Pro",
+            "totalTasks": 12,
+            "syntheticTasks": 12,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 12,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-3.1-pro"
+          },
+          "questionIds": [
+            "math2-1182:LA-01",
+            "math2-1182:LA-02",
+            "math2-1182:LA-03",
+            "math2-1182:LA-04",
+            "math2-1182:LA-05",
+            "math2-1182:LA-06",
+            "math2-1182:LA-07",
+            "math2-1182:LA-08",
+            "math2-1182:LA-09",
+            "math2-1182:LA-10",
+            "math2-1182:LA-11",
+            "math2-1182:LA-12"
+          ],
+          "questionCount": 12,
+          "parMinutes": 35,
+          "totalPoints": 66.0,
+          "gradingMode": "auto"
+        },
+        {
+          "id": "multivariable-opt-drills",
+          "title": "Multivariable Calculus & Lagrange Optimization Drills",
+          "kind": "drill",
+          "priorityRank": 3,
+          "provenance": {
+            "category": "ai_synthetic",
+            "label": "Spring Readiness Drill",
+            "synthetic": true,
+            "llmModel": "Gemini 3.1 Pro",
+            "totalTasks": 8,
+            "syntheticTasks": 8,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 8,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-3.1-pro"
+          },
+          "questionIds": [
+            "math2-1182:MV-01",
+            "math2-1182:MV-02",
+            "math2-1182:MV-03",
+            "math2-1182:MV-04",
+            "math2-1182:MV-05",
+            "math2-1182:MV-06",
+            "math2-1182:MV-07",
+            "math2-1182:MV-08"
+          ],
+          "questionCount": 8,
+          "parMinutes": 29,
+          "totalPoints": 50.0,
+          "gradingMode": "auto"
+        }
+      ],
+      "obsidian": {
+        "vault": "Obsidian Vault",
+        "mainReference": "eba1182-spring-starter.md"
+      },
+      "obsidianMainReference": "eba1182-spring-starter.md",
+      "obsidianUri": "",
+      "tierQuestionIds": {
+        "1": [
+          "math2-1182:M2-MOCK-01",
+          "math2-1182:LA-01",
+          "math2-1182:LA-02",
+          "math2-1182:LA-03",
+          "math2-1182:LA-07",
+          "math2-1182:LA-08",
+          "math2-1182:MV-05"
+        ],
+        "2": [
+          "math2-1182:M2-MOCK-02",
+          "math2-1182:M2-MOCK-03",
+          "math2-1182:M2-MOCK-06",
+          "math2-1182:M2-MOCK-07",
+          "math2-1182:M2-MOCK-08",
+          "math2-1182:M2-MOCK-09",
+          "math2-1182:M2-MOCK-10",
+          "math2-1182:LA-04",
+          "math2-1182:LA-05",
+          "math2-1182:LA-09",
+          "math2-1182:LA-10",
+          "math2-1182:LA-11",
+          "math2-1182:LA-12",
+          "math2-1182:MV-01",
+          "math2-1182:MV-02",
+          "math2-1182:MV-06",
+          "math2-1182:MV-07",
+          "math2-1182:MV-08"
+        ],
+        "3": [
+          "math2-1182:M2-MOCK-04",
+          "math2-1182:M2-MOCK-05",
+          "math2-1182:LA-06",
+          "math2-1182:MV-03",
+          "math2-1182:MV-04"
+        ]
+      },
+      "topicStats": [
+        {
+          "id": "1",
+          "title": "Vectors, Dot Products & Linear Independence",
+          "questionCount": 5,
+          "parMinutes": 27.0,
+          "questionIds": [
+            "math2-1182:M2-MOCK-01",
+            "math2-1182:M2-MOCK-06",
+            "math2-1182:LA-01",
+            "math2-1182:LA-02",
+            "math2-1182:LA-07"
+          ]
+        },
+        {
+          "id": "2",
+          "title": "Matrices, Gaussian Elimination & Rank",
+          "questionCount": 5,
+          "parMinutes": 24.5,
+          "questionIds": [
+            "math2-1182:M2-MOCK-02",
+            "math2-1182:M2-MOCK-07",
+            "math2-1182:LA-03",
+            "math2-1182:LA-08",
+            "math2-1182:LA-09"
+          ]
+        },
+        {
+          "id": "3",
+          "title": "Determinants, Inverses & Cramer's Rule",
+          "questionCount": 5,
+          "parMinutes": 31.0,
+          "questionIds": [
+            "math2-1182:M2-MOCK-03",
+            "math2-1182:M2-MOCK-08",
+            "math2-1182:LA-04",
+            "math2-1182:LA-05",
+            "math2-1182:LA-10"
+          ]
+        },
+        {
+          "id": "4",
+          "title": "Eigenvalues, Eigenvectors & PCA Foundations",
+          "questionCount": 5,
+          "parMinutes": 32.5,
+          "questionIds": [
+            "math2-1182:M2-MOCK-04",
+            "math2-1182:M2-MOCK-09",
+            "math2-1182:LA-06",
+            "math2-1182:LA-11",
+            "math2-1182:LA-12"
+          ]
+        },
+        {
+          "id": "5",
+          "title": "Multivariable Calculus, Hessians & Lagrange Multipliers",
+          "questionCount": 10,
+          "parMinutes": 72.5,
+          "questionIds": [
+            "math2-1182:M2-MOCK-05",
+            "math2-1182:M2-MOCK-10",
+            "math2-1182:MV-01",
+            "math2-1182:MV-02",
+            "math2-1182:MV-03",
+            "math2-1182:MV-04",
+            "math2-1182:MV-05",
+            "math2-1182:MV-06",
+            "math2-1182:MV-07",
+            "math2-1182:MV-08"
+          ]
+        }
+      ],
+      "termStage": "upcoming_spring"
+    },
+    {
+      "courseId": "stats-2904",
+      "canvasId": "",
+      "code": "EBA 2904",
+      "title": "Statistics with Programming",
+      "shortTitle": "Statistics & Python",
+      "semester": "Spring 2027",
+      "color": "#0f766e",
+      "examInfo": {
+        "date": "2027-06-02",
+        "format": "3-hour WISEflow exam (Statistical Inference & Python scipy/statsmodels)",
+        "durationMinutes": 180,
+        "notes": "Spring 2027 Readiness Track (BI Oslo · Data Science for Business Semester 2) · Grounded in Moore, McCabe & Craig (10th ed.) + Python scipy.stats & statsmodels: descriptive stats, probability & Bayes, distributions, CLT & CIs, hypothesis tests/ANOVA, and linear regression.",
+        "shortFormat": "Spring 2027 · Exam 3h",
+        "primaryType": "school",
+        "isHomeExam": false,
+        "homeExamPct": null,
+        "aids": "Python / BI-approved calculator",
+        "parts": [
+          {
+            "type": "school",
+            "label": "Statistics & Python Statistical Computing Exam",
+            "weightPct": 100,
+            "duration": "3h"
+          }
+        ]
+      },
+      "questionCount": 30,
+      "officialCount": 0,
+      "bookCount": 0,
+      "textbookCount": 0,
+      "aiSyntheticCount": 30,
+      "nonFlagshipSyntheticCount": 0,
+      "syntheticModels": [
+        {
+          "model": "Gemini 3.1 Pro",
+          "count": 30,
+          "tier": "flagship",
+          "modelId": "gemini-3.1-pro"
+        }
+      ],
+      "mcqCount": 14,
+      "writtenOrCalcCount": 16,
+      "hardCount": 5,
+      "highDlpfcCount": 5,
+      "medDlpfcCount": 15,
+      "lowDlpfcCount": 10,
+      "flowmultiCount": 0,
+      "topicCount": 6,
+      "topics": [
+        {
+          "id": "1",
+          "number": 1,
+          "title": "Descriptive Statistics, Quartiles & Visualization",
+          "obsidianFile": "eba2904-spring-starter.md",
+          "obsidianHeading": "1. Descriptive Statistics, Spread and Exploratory Plots",
+          "keywords": [
+            "mean",
+            "median",
+            "variance",
+            "iqr",
+            "skewness",
+            "ddof"
+          ]
+        },
+        {
+          "id": "2",
+          "number": 2,
+          "title": "Probability Rules, Independence & Bayes' Theorem",
+          "obsidianFile": "eba2904-spring-starter.md",
+          "obsidianHeading": "2. Probability Laws, Conditional Probability and Bayes' Theorem",
+          "keywords": [
+            "bayes",
+            "conditional probability",
+            "independence",
+            "mutually exclusive"
+          ]
+        },
+        {
+          "id": "3",
+          "number": 3,
+          "title": "Discrete & Continuous Distributions",
+          "obsidianFile": "eba2904-spring-starter.md",
+          "obsidianHeading": "3. Binomial, Poisson, Normal and Student-t Distributions",
+          "keywords": [
+            "binomial",
+            "poisson",
+            "normal",
+            "z-score",
+            "student-t"
+          ]
+        },
+        {
+          "id": "4",
+          "number": 4,
+          "title": "Sampling Distributions, CLT & Confidence Intervals",
+          "obsidianFile": "eba2904-spring-starter.md",
+          "obsidianHeading": "4. Central Limit Theorem, Standard Error and Confidence Intervals",
+          "keywords": [
+            "clt",
+            "standard error",
+            "confidence interval",
+            "margin of error"
+          ]
+        },
+        {
+          "id": "5",
+          "number": 5,
+          "title": "Hypothesis Testing, p-Values, Power & ANOVA",
+          "obsidianFile": "eba2904-spring-starter.md",
+          "obsidianHeading": "5. Hypothesis Testing: z, t, Chi-Square, ANOVA and Error Types",
+          "keywords": [
+            "p-value",
+            "t-test",
+            "chi-square",
+            "anova",
+            "type i error",
+            "power"
+          ]
+        },
+        {
+          "id": "6",
+          "number": 6,
+          "title": "Linear Regression & Python scipy.stats / statsmodels",
+          "obsidianFile": "eba2904-spring-starter.md",
+          "obsidianHeading": "6. Simple and Multiple Linear Regression with scipy.stats and statsmodels",
+          "keywords": [
+            "ols",
+            "r-squared",
+            "adjusted r-squared",
+            "multicollinearity",
+            "statsmodels",
+            "scipy.stats"
+          ]
+        }
+      ],
+      "collections": [
+        {
+          "id": "spring-readiness-mock",
+          "title": "Spring 2027 Readiness Mock · EBA 2904 (10 Mixed Stats & Python Problems)",
+          "kind": "mock",
+          "priorityRank": 1,
+          "examMinutes": 90,
+          "provenance": {
+            "category": "ai_mock",
+            "label": "Spring Readiness Mock",
+            "synthetic": true,
+            "llmModel": "Gemini 3.1 Pro",
+            "totalTasks": 10,
+            "syntheticTasks": 10,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 10,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-3.1-pro"
+          },
+          "questionIds": [
+            "stats-2904:ST-MOCK-01",
+            "stats-2904:ST-MOCK-02",
+            "stats-2904:ST-MOCK-03",
+            "stats-2904:ST-MOCK-04",
+            "stats-2904:ST-MOCK-05",
+            "stats-2904:ST-MOCK-06",
+            "stats-2904:ST-MOCK-07",
+            "stats-2904:ST-MOCK-08",
+            "stats-2904:ST-MOCK-09",
+            "stats-2904:ST-MOCK-10"
+          ],
+          "questionCount": 10,
+          "parMinutes": 39,
+          "totalPoints": 72.0,
+          "gradingMode": "mixed"
+        },
+        {
+          "id": "probability-inference-drills",
+          "title": "Probability, Distributions & Inference Calculation Drills",
+          "kind": "drill",
+          "priorityRank": 2,
+          "provenance": {
+            "category": "ai_synthetic",
+            "label": "Spring Readiness Drill",
+            "synthetic": true,
+            "llmModel": "Gemini 3.1 Pro",
+            "totalTasks": 12,
+            "syntheticTasks": 12,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 12,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-3.1-pro"
+          },
+          "questionIds": [
+            "stats-2904:ST-PR-01",
+            "stats-2904:ST-PR-02",
+            "stats-2904:ST-PR-03",
+            "stats-2904:ST-PR-04",
+            "stats-2904:ST-PR-05",
+            "stats-2904:ST-PR-06",
+            "stats-2904:ST-PR-07",
+            "stats-2904:ST-PR-08",
+            "stats-2904:ST-PR-09",
+            "stats-2904:ST-PR-10",
+            "stats-2904:ST-PR-11",
+            "stats-2904:ST-PR-12"
+          ],
+          "questionCount": 12,
+          "parMinutes": 33,
+          "totalPoints": 64.0,
+          "gradingMode": "auto"
+        },
+        {
+          "id": "python-stats-regression",
+          "title": "Python `scipy.stats` & `statsmodels` Regression Labs",
+          "kind": "drill",
+          "priorityRank": 3,
+          "provenance": {
+            "category": "ai_synthetic",
+            "label": "Spring Readiness Drill",
+            "synthetic": true,
+            "llmModel": "Gemini 3.1 Pro",
+            "totalTasks": 8,
+            "syntheticTasks": 8,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 8,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-3.1-pro"
+          },
+          "questionIds": [
+            "stats-2904:ST-PY-01",
+            "stats-2904:ST-PY-02",
+            "stats-2904:ST-PY-03",
+            "stats-2904:ST-PY-04",
+            "stats-2904:ST-PY-05",
+            "stats-2904:ST-PY-06",
+            "stats-2904:ST-PY-07",
+            "stats-2904:ST-PY-08"
+          ],
+          "questionCount": 8,
+          "parMinutes": 32,
+          "totalPoints": 48.0,
+          "gradingMode": "mixed"
+        }
+      ],
+      "obsidian": {
+        "vault": "Obsidian Vault",
+        "mainReference": "eba2904-spring-starter.md"
+      },
+      "obsidianMainReference": "eba2904-spring-starter.md",
+      "obsidianUri": "",
+      "tierQuestionIds": {
+        "1": [
+          "stats-2904:ST-MOCK-04",
+          "stats-2904:ST-MOCK-07",
+          "stats-2904:ST-PR-01",
+          "stats-2904:ST-PR-02",
+          "stats-2904:ST-PR-03",
+          "stats-2904:ST-PR-04",
+          "stats-2904:ST-PR-11",
+          "stats-2904:ST-PR-12",
+          "stats-2904:ST-PY-06",
+          "stats-2904:ST-PY-07"
+        ],
+        "2": [
+          "stats-2904:ST-MOCK-02",
+          "stats-2904:ST-MOCK-03",
+          "stats-2904:ST-MOCK-08",
+          "stats-2904:ST-MOCK-09",
+          "stats-2904:ST-MOCK-10",
+          "stats-2904:ST-PR-05",
+          "stats-2904:ST-PR-07",
+          "stats-2904:ST-PR-08",
+          "stats-2904:ST-PR-09",
+          "stats-2904:ST-PR-10",
+          "stats-2904:ST-PY-01",
+          "stats-2904:ST-PY-02",
+          "stats-2904:ST-PY-03",
+          "stats-2904:ST-PY-05",
+          "stats-2904:ST-PY-08"
+        ],
+        "3": [
+          "stats-2904:ST-MOCK-01",
+          "stats-2904:ST-MOCK-05",
+          "stats-2904:ST-MOCK-06",
+          "stats-2904:ST-PR-06",
+          "stats-2904:ST-PY-04"
+        ]
+      },
+      "topicStats": [
+        {
+          "id": "1",
+          "title": "Descriptive Statistics, Quartiles & Visualization",
+          "questionCount": 3,
+          "parMinutes": 14.0,
+          "questionIds": [
+            "stats-2904:ST-MOCK-07",
+            "stats-2904:ST-PR-01",
+            "stats-2904:ST-PR-12"
+          ]
+        },
+        {
+          "id": "2",
+          "title": "Probability Rules, Independence & Bayes' Theorem",
+          "questionCount": 3,
+          "parMinutes": 19.5,
+          "questionIds": [
+            "stats-2904:ST-MOCK-01",
+            "stats-2904:ST-PR-02",
+            "stats-2904:ST-PR-07"
+          ]
+        },
+        {
+          "id": "3",
+          "title": "Discrete & Continuous Distributions",
+          "questionCount": 5,
+          "parMinutes": 34.5,
+          "questionIds": [
+            "stats-2904:ST-MOCK-02",
+            "stats-2904:ST-PR-03",
+            "stats-2904:ST-PR-04",
+            "stats-2904:ST-PR-08",
+            "stats-2904:ST-PY-01"
+          ]
+        },
+        {
+          "id": "4",
+          "title": "Sampling Distributions, CLT & Confidence Intervals",
+          "questionCount": 5,
+          "parMinutes": 29.5,
+          "questionIds": [
+            "stats-2904:ST-MOCK-08",
+            "stats-2904:ST-PR-05",
+            "stats-2904:ST-PR-09",
+            "stats-2904:ST-PR-11",
+            "stats-2904:ST-PY-02"
+          ]
+        },
+        {
+          "id": "5",
+          "title": "Hypothesis Testing, p-Values, Power & ANOVA",
+          "questionCount": 7,
+          "parMinutes": 49.5,
+          "questionIds": [
+            "stats-2904:ST-MOCK-03",
+            "stats-2904:ST-MOCK-05",
+            "stats-2904:ST-MOCK-09",
+            "stats-2904:ST-MOCK-10",
+            "stats-2904:ST-PR-06",
+            "stats-2904:ST-PR-10",
+            "stats-2904:ST-PY-03"
+          ]
+        },
+        {
+          "id": "6",
+          "title": "Linear Regression & Python scipy.stats / statsmodels",
+          "questionCount": 7,
+          "parMinutes": 46.0,
+          "questionIds": [
+            "stats-2904:ST-MOCK-04",
+            "stats-2904:ST-MOCK-06",
+            "stats-2904:ST-PY-04",
+            "stats-2904:ST-PY-05",
+            "stats-2904:ST-PY-06",
+            "stats-2904:ST-PY-07",
+            "stats-2904:ST-PY-08"
+          ]
+        }
+      ],
+      "termStage": "upcoming_spring"
+    },
+    {
+      "courseId": "db-3420",
+      "canvasId": "",
+      "code": "EBA 3420",
+      "title": "Databases",
+      "shortTitle": "Databases & SQL",
+      "semester": "Spring 2027",
+      "color": "#b45309",
+      "examInfo": {
+        "date": "2027-05-20",
+        "format": "3-hour WISEflow exam (Relational Design, Normalization & SQL)",
+        "durationMinutes": 180,
+        "notes": "Spring 2027 Readiness Track (BI Oslo · Data Science for Business Semester 2) · Grounded in Elmasri & Navathe (7th ed.) and Domdouzis & Lake (2nd ed.): relational model & keys, ER/EER modelling, 1NF–BCNF normalization, core SQL, CTEs/window functions, indexing & ACID.",
+        "shortFormat": "Spring 2027 · Exam 3h",
+        "primaryType": "school",
+        "isHomeExam": false,
+        "homeExamPct": null,
+        "aids": "SQL / Course reference",
+        "parts": [
+          {
+            "type": "school",
+            "label": "Databases, Schema Design & SQL Exam",
+            "weightPct": 100,
+            "duration": "3h"
+          }
+        ]
+      },
+      "questionCount": 30,
+      "officialCount": 0,
+      "bookCount": 0,
+      "textbookCount": 0,
+      "aiSyntheticCount": 30,
+      "nonFlagshipSyntheticCount": 0,
+      "syntheticModels": [
+        {
+          "model": "Gemini 3.1 Pro",
+          "count": 30,
+          "tier": "flagship",
+          "modelId": "gemini-3.1-pro"
+        }
+      ],
+      "mcqCount": 12,
+      "writtenOrCalcCount": 18,
+      "hardCount": 8,
+      "highDlpfcCount": 8,
+      "medDlpfcCount": 11,
+      "lowDlpfcCount": 11,
+      "flowmultiCount": 0,
+      "topicCount": 6,
+      "topics": [
+        {
+          "id": "1",
+          "number": 1,
+          "title": "Relational Model, Keys & Integrity",
+          "obsidianFile": "eba3420-spring-starter.md",
+          "obsidianHeading": "1. Relational Model, Keys and Referential Integrity",
+          "keywords": [
+            "superkey",
+            "candidate key",
+            "primary key",
+            "foreign key",
+            "referential integrity"
+          ]
+        },
+        {
+          "id": "2",
+          "number": 2,
+          "title": "ER & EER Data Modelling",
+          "obsidianFile": "eba3420-spring-starter.md",
+          "obsidianHeading": "2. Entity-Relationship (ER) and Enhanced ER (EER) Modelling",
+          "keywords": [
+            "er diagram",
+            "cardinality",
+            "junction table",
+            "weak entity",
+            "eer"
+          ]
+        },
+        {
+          "id": "3",
+          "number": 3,
+          "title": "Functional Dependencies & Normalization (1NF–BCNF)",
+          "obsidianFile": "eba3420-spring-starter.md",
+          "obsidianHeading": "3. Functional Dependencies and Normalization (1NF, 2NF, 3NF, BCNF)",
+          "keywords": [
+            "1nf",
+            "2nf",
+            "3nf",
+            "bcnf",
+            "partial dependency",
+            "transitive dependency"
+          ]
+        },
+        {
+          "id": "4",
+          "number": 4,
+          "title": "Core SQL: SELECT, WHERE, JOIN, GROUP BY & HAVING",
+          "obsidianFile": "eba3420-spring-starter.md",
+          "obsidianHeading": "4. Core SQL Querying: Filtering, Joins and Aggregation",
+          "keywords": [
+            "select",
+            "where",
+            "join",
+            "left join",
+            "group by",
+            "having",
+            "null"
+          ]
+        },
+        {
+          "id": "5",
+          "number": 5,
+          "title": "Subqueries, CTEs & Window Functions",
+          "obsidianFile": "eba3420-spring-starter.md",
+          "obsidianHeading": "5. Subqueries, Common Table Expressions (CTEs) and Window Functions",
+          "keywords": [
+            "cte",
+            "with",
+            "window function",
+            "row_number",
+            "dense_rank",
+            "lag",
+            "not exists"
+          ]
+        },
+        {
+          "id": "6",
+          "number": 6,
+          "title": "Indexing, Query Optimization & ACID Transactions",
+          "obsidianFile": "eba3420-spring-starter.md",
+          "obsidianHeading": "6. B-Tree Indexing, Query Optimization and ACID Transactions",
+          "keywords": [
+            "b-tree",
+            "index",
+            "acid",
+            "atomicity",
+            "isolation",
+            "dirty read",
+            "phantom read"
+          ]
+        }
+      ],
+      "collections": [
+        {
+          "id": "spring-readiness-mock",
+          "title": "Spring 2027 Readiness Mock · EBA 3420 (10 Mixed SQL, Design & Theory Problems)",
+          "kind": "mock",
+          "priorityRank": 1,
+          "examMinutes": 90,
+          "provenance": {
+            "category": "ai_mock",
+            "label": "Spring Readiness Mock",
+            "synthetic": true,
+            "llmModel": "Gemini 3.1 Pro",
+            "totalTasks": 10,
+            "syntheticTasks": 10,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 10,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-3.1-pro"
+          },
+          "questionIds": [
+            "db-3420:DB-MOCK-01",
+            "db-3420:DB-MOCK-02",
+            "db-3420:DB-MOCK-03",
+            "db-3420:DB-MOCK-04",
+            "db-3420:DB-MOCK-05",
+            "db-3420:DB-MOCK-06",
+            "db-3420:DB-MOCK-07",
+            "db-3420:DB-MOCK-08",
+            "db-3420:DB-MOCK-09",
+            "db-3420:DB-MOCK-10"
+          ],
+          "questionCount": 10,
+          "parMinutes": 49,
+          "totalPoints": 74.0,
+          "gradingMode": "mixed"
+        },
+        {
+          "id": "sql-query-drills",
+          "title": "SQL Query & Analytics Lab · Joins, CTEs & Window Functions",
+          "kind": "drill",
+          "priorityRank": 2,
+          "provenance": {
+            "category": "ai_synthetic",
+            "label": "Spring Readiness Drill",
+            "synthetic": true,
+            "llmModel": "Gemini 3.1 Pro",
+            "totalTasks": 10,
+            "syntheticTasks": 10,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 10,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-3.1-pro"
+          },
+          "questionIds": [
+            "db-3420:SQL-01",
+            "db-3420:SQL-02",
+            "db-3420:SQL-03",
+            "db-3420:SQL-04",
+            "db-3420:SQL-05",
+            "db-3420:SQL-06",
+            "db-3420:SQL-07",
+            "db-3420:SQL-08",
+            "db-3420:SQL-09",
+            "db-3420:SQL-10"
+          ],
+          "questionCount": 10,
+          "parMinutes": 64,
+          "totalPoints": 96.0,
+          "gradingMode": "rubric"
+        },
+        {
+          "id": "modeling-norm-acid-drills",
+          "title": "ER Modelling, Normalization (1NF–BCNF), Indexing & ACID Drills",
+          "kind": "drill",
+          "priorityRank": 3,
+          "provenance": {
+            "category": "ai_synthetic",
+            "label": "Spring Readiness Drill",
+            "synthetic": true,
+            "llmModel": "Gemini 3.1 Pro",
+            "totalTasks": 10,
+            "syntheticTasks": 10,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 10,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-3.1-pro"
+          },
+          "questionIds": [
+            "db-3420:DM-01",
+            "db-3420:DM-02",
+            "db-3420:DM-03",
+            "db-3420:DM-04",
+            "db-3420:DM-05",
+            "db-3420:DM-06",
+            "db-3420:DM-07",
+            "db-3420:DM-08",
+            "db-3420:DM-09",
+            "db-3420:DM-10"
+          ],
+          "questionCount": 10,
+          "parMinutes": 28,
+          "totalPoints": 38.0,
+          "gradingMode": "mixed"
+        }
+      ],
+      "obsidian": {
+        "vault": "Obsidian Vault",
+        "mainReference": "eba3420-spring-starter.md"
+      },
+      "obsidianMainReference": "eba3420-spring-starter.md",
+      "obsidianUri": "",
+      "tierQuestionIds": {
+        "1": [
+          "db-3420:DB-MOCK-07",
+          "db-3420:DB-MOCK-08",
+          "db-3420:DB-MOCK-09",
+          "db-3420:DB-MOCK-10",
+          "db-3420:DM-03",
+          "db-3420:DM-04",
+          "db-3420:DM-05",
+          "db-3420:DM-06",
+          "db-3420:DM-07",
+          "db-3420:DM-09",
+          "db-3420:DM-10"
+        ],
+        "2": [
+          "db-3420:DB-MOCK-01",
+          "db-3420:DB-MOCK-02",
+          "db-3420:DB-MOCK-06",
+          "db-3420:SQL-01",
+          "db-3420:SQL-02",
+          "db-3420:SQL-03",
+          "db-3420:SQL-04",
+          "db-3420:SQL-05",
+          "db-3420:SQL-06",
+          "db-3420:SQL-10",
+          "db-3420:DM-08"
+        ],
+        "3": [
+          "db-3420:DB-MOCK-03",
+          "db-3420:DB-MOCK-04",
+          "db-3420:DB-MOCK-05",
+          "db-3420:SQL-07",
+          "db-3420:SQL-08",
+          "db-3420:SQL-09",
+          "db-3420:DM-01",
+          "db-3420:DM-02"
+        ]
+      },
+      "topicStats": [
+        {
+          "id": "1",
+          "title": "Relational Model, Keys & Integrity",
+          "questionCount": 2,
+          "parMinutes": 7.0,
+          "questionIds": [
+            "db-3420:DB-MOCK-07",
+            "db-3420:DM-03"
+          ]
+        },
+        {
+          "id": "2",
+          "title": "ER & EER Data Modelling",
+          "questionCount": 2,
+          "parMinutes": 15.5,
+          "questionIds": [
+            "db-3420:DB-MOCK-06",
+            "db-3420:DM-04"
+          ]
+        },
+        {
+          "id": "3",
+          "title": "Functional Dependencies & Normalization (1NF–BCNF)",
+          "questionCount": 3,
+          "parMinutes": 31.5,
+          "questionIds": [
+            "db-3420:DB-MOCK-05",
+            "db-3420:DM-01",
+            "db-3420:DM-05"
+          ]
+        },
+        {
+          "id": "4",
+          "title": "Core SQL: SELECT, WHERE, JOIN, GROUP BY & HAVING",
+          "questionCount": 9,
+          "parMinutes": 76.0,
+          "questionIds": [
+            "db-3420:DB-MOCK-01",
+            "db-3420:DB-MOCK-02",
+            "db-3420:SQL-01",
+            "db-3420:SQL-02",
+            "db-3420:SQL-03",
+            "db-3420:SQL-04",
+            "db-3420:SQL-05",
+            "db-3420:DM-06",
+            "db-3420:DM-09"
+          ]
+        },
+        {
+          "id": "5",
+          "title": "Subqueries, CTEs & Window Functions",
+          "questionCount": 8,
+          "parMinutes": 79.0,
+          "questionIds": [
+            "db-3420:DB-MOCK-03",
+            "db-3420:DB-MOCK-04",
+            "db-3420:DB-MOCK-08",
+            "db-3420:SQL-06",
+            "db-3420:SQL-07",
+            "db-3420:SQL-08",
+            "db-3420:SQL-09",
+            "db-3420:DM-07"
+          ]
+        },
+        {
+          "id": "6",
+          "title": "Indexing, Query Optimization & ACID Transactions",
+          "questionCount": 6,
+          "parMinutes": 38.0,
+          "questionIds": [
+            "db-3420:DB-MOCK-09",
+            "db-3420:DB-MOCK-10",
+            "db-3420:SQL-10",
+            "db-3420:DM-02",
+            "db-3420:DM-08",
+            "db-3420:DM-10"
+          ]
+        }
+      ],
+      "termStage": "upcoming_spring"
+    },
+    {
+      "courseId": "ethics-3520",
+      "canvasId": "",
+      "code": "EBA 3520",
+      "title": "AI and Data Ethics",
+      "shortTitle": "AI & Data Ethics",
+      "semester": "Spring 2027",
+      "color": "#7c3aed",
+      "examInfo": {
+        "date": "2027-05-15",
+        "format": "Home Exam / Case Essay & Diagnostic Assessment (AI & Data Ethics)",
+        "durationMinutes": 180,
+        "notes": "Spring 2027 Readiness Track (BI Oslo · Data Science for Business Semester 2) · Grounded directly in BI's official Talis reading list (Thomson, Winner, Barocas & Selbst, Mittelstadt, Cate, Metcalf & Crawford, Ioannidis, Freedman) plus GDPR & the EU AI Act.",
+        "shortFormat": "Spring 2027 · Ethics & Cases",
+        "primaryType": "home",
+        "isHomeExam": true,
+        "homeExamPct": 100,
+        "aids": "Course readings, GDPR & EU AI Act reference",
+        "parts": [
+          {
+            "type": "home",
+            "label": "AI & Data Ethics Case Analysis & Assessment",
+            "weightPct": 100,
+            "duration": "3h"
+          }
+        ]
+      },
+      "questionCount": 25,
+      "officialCount": 0,
+      "bookCount": 0,
+      "textbookCount": 0,
+      "aiSyntheticCount": 25,
+      "nonFlagshipSyntheticCount": 0,
+      "syntheticModels": [
+        {
+          "model": "Gemini 3.1 Pro",
+          "count": 25,
+          "tier": "flagship",
+          "modelId": "gemini-3.1-pro"
+        }
+      ],
+      "mcqCount": 20,
+      "writtenOrCalcCount": 5,
+      "hardCount": 6,
+      "highDlpfcCount": 5,
+      "medDlpfcCount": 2,
+      "lowDlpfcCount": 18,
+      "flowmultiCount": 0,
+      "topicCount": 5,
+      "topics": [
+        {
+          "id": "1",
+          "number": 1,
+          "title": "Normative Ethical Frameworks & Values in Design",
+          "obsidianFile": "eba3520-spring-starter.md",
+          "obsidianHeading": "1. Normative Ethical Frameworks and Values in Technology Design",
+          "keywords": [
+            "utilitarianism",
+            "deontology",
+            "virtue ethics",
+            "trolley problem",
+            "winner",
+            "values in design"
+          ]
+        },
+        {
+          "id": "2",
+          "number": 2,
+          "title": "Algorithmic Bias, Disparate Impact & Fairness Metrics",
+          "obsidianFile": "eba3520-spring-starter.md",
+          "obsidianHeading": "2. Algorithmic Bias, Disparate Impact and Formal Fairness Metrics",
+          "keywords": [
+            "disparate impact",
+            "proxy variable",
+            "demographic parity",
+            "equalized odds",
+            "calibration",
+            "compas"
+          ]
+        },
+        {
+          "id": "3",
+          "number": 3,
+          "title": "Privacy, Consent, FIPPs & GDPR Legal Principles",
+          "obsidianFile": "eba3520-spring-starter.md",
+          "obsidianHeading": "3. Privacy Theory, Research Ethics and GDPR Principles",
+          "keywords": [
+            "gdpr",
+            "purpose limitation",
+            "data minimization",
+            "article 9",
+            "article 22",
+            "re-identification",
+            "fipps"
+          ]
+        },
+        {
+          "id": "4",
+          "number": 4,
+          "title": "EU AI Act Risk Tiers, Compliance & Governance",
+          "obsidianFile": "eba3520-spring-starter.md",
+          "obsidianHeading": "4. EU AI Act Risk Classification and Governance Obligations",
+          "keywords": [
+            "eu ai act",
+            "unacceptable risk",
+            "high-risk ai",
+            "limited risk",
+            "human oversight",
+            "transparency"
+          ]
+        },
+        {
+          "id": "5",
+          "number": 5,
+          "title": "Explainability, Statistical Validity & Corporate AI Cases",
+          "obsidianFile": "eba3520-spring-starter.md",
+          "obsidianHeading": "5. Explainability, Statistical Validity and Corporate AI Case Diagnostics",
+          "keywords": [
+            "mittelstadt",
+            "traceability",
+            "ioannidis",
+            "p-hacking",
+            "freedman",
+            "causation"
+          ]
+        }
+      ],
+      "collections": [
+        {
+          "id": "spring-readiness-mock",
+          "title": "Spring 2027 Readiness Mock · EBA 3520 (10 Applied Scenario MCQs)",
+          "kind": "mock",
+          "priorityRank": 1,
+          "examMinutes": 45,
+          "provenance": {
+            "category": "ai_mock",
+            "label": "Spring Readiness Mock",
+            "synthetic": true,
+            "llmModel": "Gemini 3.1 Pro",
+            "totalTasks": 10,
+            "syntheticTasks": 10,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 10,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-3.1-pro"
+          },
+          "questionIds": [
+            "ethics-3520:ET-MOCK-01",
+            "ethics-3520:ET-MOCK-02",
+            "ethics-3520:ET-MOCK-03",
+            "ethics-3520:ET-MOCK-04",
+            "ethics-3520:ET-MOCK-05",
+            "ethics-3520:ET-MOCK-06",
+            "ethics-3520:ET-MOCK-07",
+            "ethics-3520:ET-MOCK-08",
+            "ethics-3520:ET-MOCK-09",
+            "ethics-3520:ET-MOCK-10"
+          ],
+          "questionCount": 10,
+          "parMinutes": 16,
+          "totalPoints": 20.0,
+          "gradingMode": "auto"
+        },
+        {
+          "id": "frameworks-law-mcq",
+          "title": "Ethical Frameworks, Fairness, GDPR & EU AI Act Trap MCQs",
+          "kind": "drill",
+          "priorityRank": 2,
+          "provenance": {
+            "category": "ai_synthetic",
+            "label": "Spring Readiness Drill",
+            "synthetic": true,
+            "llmModel": "Gemini 3.1 Pro",
+            "totalTasks": 10,
+            "syntheticTasks": 10,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 10,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-3.1-pro"
+          },
+          "questionIds": [
+            "ethics-3520:ET-DR-01",
+            "ethics-3520:ET-DR-02",
+            "ethics-3520:ET-DR-03",
+            "ethics-3520:ET-DR-04",
+            "ethics-3520:ET-DR-05",
+            "ethics-3520:ET-DR-06",
+            "ethics-3520:ET-DR-07",
+            "ethics-3520:ET-DR-08",
+            "ethics-3520:ET-DR-09",
+            "ethics-3520:ET-DR-10"
+          ],
+          "questionCount": 10,
+          "parMinutes": 16,
+          "totalPoints": 20.0,
+          "gradingMode": "auto"
+        },
+        {
+          "id": "ai-governance-cases",
+          "title": "Corporate AI Governance & Policy Diagnostic Cases (Written)",
+          "kind": "drill",
+          "priorityRank": 3,
+          "provenance": {
+            "category": "ai_synthetic",
+            "label": "Spring Readiness Drill",
+            "synthetic": true,
+            "llmModel": "Gemini 3.1 Pro",
+            "totalTasks": 5,
+            "syntheticTasks": 5,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 5,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-3.1-pro"
+          },
+          "questionIds": [
+            "ethics-3520:ET-CASE-01",
+            "ethics-3520:ET-CASE-02",
+            "ethics-3520:ET-CASE-03",
+            "ethics-3520:ET-CASE-04",
+            "ethics-3520:ET-CASE-05"
+          ],
+          "questionCount": 5,
+          "parMinutes": 45,
+          "totalPoints": 75.0,
+          "gradingMode": "rubric"
+        }
+      ],
+      "obsidian": {
+        "vault": "Obsidian Vault",
+        "mainReference": "eba3520-spring-starter.md"
+      },
+      "obsidianMainReference": "eba3520-spring-starter.md",
+      "obsidianUri": "",
+      "tierQuestionIds": {
+        "1": [
+          "ethics-3520:ET-MOCK-01",
+          "ethics-3520:ET-MOCK-02",
+          "ethics-3520:ET-MOCK-03",
+          "ethics-3520:ET-MOCK-04",
+          "ethics-3520:ET-MOCK-05",
+          "ethics-3520:ET-MOCK-06",
+          "ethics-3520:ET-MOCK-07",
+          "ethics-3520:ET-MOCK-08",
+          "ethics-3520:ET-MOCK-09",
+          "ethics-3520:ET-DR-01",
+          "ethics-3520:ET-DR-02",
+          "ethics-3520:ET-DR-03",
+          "ethics-3520:ET-DR-05",
+          "ethics-3520:ET-DR-06",
+          "ethics-3520:ET-DR-07",
+          "ethics-3520:ET-DR-08",
+          "ethics-3520:ET-DR-09",
+          "ethics-3520:ET-DR-10"
+        ],
+        "2": [
+          "ethics-3520:ET-MOCK-10",
+          "ethics-3520:ET-DR-04"
+        ],
+        "3": [
+          "ethics-3520:ET-CASE-01",
+          "ethics-3520:ET-CASE-02",
+          "ethics-3520:ET-CASE-03",
+          "ethics-3520:ET-CASE-04",
+          "ethics-3520:ET-CASE-05"
+        ]
+      },
+      "topicStats": [
+        {
+          "id": "1",
+          "title": "Normative Ethical Frameworks & Values in Design",
+          "questionCount": 4,
+          "parMinutes": 14.0,
+          "questionIds": [
+            "ethics-3520:ET-MOCK-01",
+            "ethics-3520:ET-MOCK-02",
+            "ethics-3520:ET-DR-01",
+            "ethics-3520:ET-DR-02"
+          ]
+        },
+        {
+          "id": "2",
+          "title": "Algorithmic Bias, Disparate Impact & Fairness Metrics",
+          "questionCount": 6,
+          "parMinutes": 42.0,
+          "questionIds": [
+            "ethics-3520:ET-MOCK-03",
+            "ethics-3520:ET-MOCK-04",
+            "ethics-3520:ET-DR-03",
+            "ethics-3520:ET-DR-04",
+            "ethics-3520:ET-CASE-01",
+            "ethics-3520:ET-CASE-04"
+          ]
+        },
+        {
+          "id": "3",
+          "title": "Privacy, Consent, FIPPs & GDPR Legal Principles",
+          "questionCount": 6,
+          "parMinutes": 31.5,
+          "questionIds": [
+            "ethics-3520:ET-MOCK-05",
+            "ethics-3520:ET-MOCK-06",
+            "ethics-3520:ET-DR-05",
+            "ethics-3520:ET-DR-06",
+            "ethics-3520:ET-DR-07",
+            "ethics-3520:ET-CASE-02"
+          ]
+        },
+        {
+          "id": "4",
+          "title": "EU AI Act Risk Tiers, Compliance & Governance",
+          "questionCount": 4,
+          "parMinutes": 24.5,
+          "questionIds": [
+            "ethics-3520:ET-MOCK-07",
+            "ethics-3520:ET-MOCK-08",
+            "ethics-3520:ET-DR-08",
+            "ethics-3520:ET-CASE-03"
+          ]
+        },
+        {
+          "id": "5",
+          "title": "Explainability, Statistical Validity & Corporate AI Cases",
+          "questionCount": 5,
+          "parMinutes": 28.0,
+          "questionIds": [
+            "ethics-3520:ET-MOCK-09",
+            "ethics-3520:ET-MOCK-10",
+            "ethics-3520:ET-DR-09",
+            "ethics-3520:ET-DR-10",
+            "ethics-3520:ET-CASE-05"
+          ]
+        }
+      ],
+      "termStage": "upcoming_spring"
     }
   ],
   "references": [
@@ -7132,7 +9217,7 @@
           "file": "EBA3400 - Study and Updates.md"
         }
       ],
-      "questionCount": 62,
+      "questionCount": 138,
       "updatedAt": "2026-11-16"
     },
     {
@@ -7154,6 +9239,104 @@
       "companions": [],
       "questionCount": 0,
       "updatedAt": "2026-11-16"
+    },
+    {
+      "id": "math2-1182",
+      "courseId": "math2-1182",
+      "code": "EBA 1182",
+      "title": "Mathematics for Data Science II",
+      "shortTitle": "Mathematics II",
+      "semester": "Spring 2027",
+      "termStage": "upcoming_spring",
+      "color": "#2563eb",
+      "file": "eba1182-spring-starter.md",
+      "obsidianUri": "",
+      "headingCount": 6,
+      "headings": [
+        "EBA 1182 — Mathematics for Data Science II (Spring 2027 Starter Reference)",
+        "1. Vectors, Norms and Linear Independence",
+        "2. Matrices, Linear Systems and Gaussian Elimination",
+        "3. Determinants, Matrix Inverses and Cramer's Rule",
+        "4. Eigenvalues, Eigenvectors, Diagonalization and PCA",
+        "5. Multivariable Calculus, Hessian Classification and Lagrange Multipliers"
+      ],
+      "companions": [],
+      "questionCount": 30,
+      "updatedAt": "2026-12-07"
+    },
+    {
+      "id": "stats-2904",
+      "courseId": "stats-2904",
+      "code": "EBA 2904",
+      "title": "Statistics with Programming",
+      "shortTitle": "Statistics & Python",
+      "semester": "Spring 2027",
+      "termStage": "upcoming_spring",
+      "color": "#0f766e",
+      "file": "eba2904-spring-starter.md",
+      "obsidianUri": "",
+      "headingCount": 7,
+      "headings": [
+        "EBA 2904 — Statistics with Programming (Spring 2027 Starter Reference)",
+        "1. Descriptive Statistics, Spread and Exploratory Plots",
+        "2. Probability Laws, Conditional Probability and Bayes' Theorem",
+        "3. Binomial, Poisson, Normal and Student-t Distributions",
+        "4. Central Limit Theorem, Standard Error and Confidence Intervals",
+        "5. Hypothesis Testing: z, t, Chi-Square, ANOVA and Error Types",
+        "6. Simple and Multiple Linear Regression with scipy.stats and statsmodels"
+      ],
+      "companions": [],
+      "questionCount": 30,
+      "updatedAt": "2026-12-07"
+    },
+    {
+      "id": "db-3420",
+      "courseId": "db-3420",
+      "code": "EBA 3420",
+      "title": "Databases",
+      "shortTitle": "Databases & SQL",
+      "semester": "Spring 2027",
+      "termStage": "upcoming_spring",
+      "color": "#b45309",
+      "file": "eba3420-spring-starter.md",
+      "obsidianUri": "",
+      "headingCount": 7,
+      "headings": [
+        "EBA 3420 — Databases (Spring 2027 Starter Reference)",
+        "1. Relational Model, Keys and Referential Integrity",
+        "2. Entity-Relationship (ER) and Enhanced ER (EER) Modelling",
+        "3. Functional Dependencies and Normalization (1NF, 2NF, 3NF, BCNF)",
+        "4. Core SQL Querying: Filtering, Joins and Aggregation",
+        "5. Subqueries, Common Table Expressions (CTEs) and Window Functions",
+        "6. B-Tree Indexing, Query Optimization and ACID Transactions"
+      ],
+      "companions": [],
+      "questionCount": 30,
+      "updatedAt": "2026-12-07"
+    },
+    {
+      "id": "ethics-3520",
+      "courseId": "ethics-3520",
+      "code": "EBA 3520",
+      "title": "AI and Data Ethics",
+      "shortTitle": "AI & Data Ethics",
+      "semester": "Spring 2027",
+      "termStage": "upcoming_spring",
+      "color": "#7c3aed",
+      "file": "eba3520-spring-starter.md",
+      "obsidianUri": "",
+      "headingCount": 6,
+      "headings": [
+        "EBA 3520 — AI and Data Ethics (Spring 2027 Starter Reference)",
+        "1. Normative Ethical Frameworks and Values in Technology Design",
+        "2. Algorithmic Bias, Disparate Impact and Formal Fairness Metrics",
+        "3. Privacy Theory, Research Ethics and GDPR Principles",
+        "4. EU AI Act Risk Classification and Governance Obligations",
+        "5. Explainability, Statistical Validity and Corporate AI Case Diagnostics"
+      ],
+      "companions": [],
+      "questionCount": 25,
+      "updatedAt": "2026-12-07"
     }
   ],
   "canvasArchive": {

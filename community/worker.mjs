@@ -460,12 +460,15 @@ export default {
         (!rawOrigin && request.headers.get('X-Study-OS-Client') === 'extension')
       )
     );
+    const isAllowedCompanionApi = Boolean(
+      !rawOrigin && request.method === 'GET' && (path === '/pad/context' || path === '/pad/session/mine')
+    );
     if (isAllowedWeb || isAllowedDesktop) {
       headers['Access-Control-Allow-Origin'] = normalizedWebOrigin;
     } else if (isAllowedExt && rawOrigin) {
       headers['Access-Control-Allow-Origin'] = rawOrigin;
     }
-    if (!isAllowedWeb && !isAllowedDesktop && !isAllowedExt) return reply({ error: 'Origin not allowed.' }, 403);
+    if (!isAllowedWeb && !isAllowedDesktop && !isAllowedExt && !isAllowedCompanionApi) return reply({ error: 'Origin not allowed.' }, 403);
     if (!ALLOWED_METHODS.has(request.method)) {
       return reply({ error: 'Method not allowed.' }, 405);
     }
@@ -473,7 +476,7 @@ export default {
       return new Response(null, { status: 204, headers: {
         ...headers,
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Study-OS-Client',
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Study-OS-Client, X-Pad-Key',
         'Access-Control-Max-Age': '3600',
       } });
     }

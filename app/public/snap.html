@@ -22,6 +22,7 @@
   <link rel="icon" type="image/png" href="/pwa/favicon-96-v3.png" sizes="96x96">
   <link rel="icon" type="image/png" href="/pwa/favicon-192-v3.png" sizes="192x192">
   <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
+  <link rel="stylesheet" href="./vendor/katex.min.css">
   <style>
     :root {
       color-scheme: light;
@@ -1691,6 +1692,484 @@
         animation: none !important;
       }
     }
+
+    /* ---------------- Solo Study Mode, KaTeX & Course/Filter Picker ---------------- */
+    .hdr-chip-btn.is-solo-on {
+      background: var(--good-soft);
+      border-color: color-mix(in srgb, var(--good) 48%, transparent);
+      color: var(--good);
+    }
+    .hdr-chip-btn.is-phone-ai {
+      background: var(--ocr-soft);
+      border-color: color-mix(in srgb, var(--ocr) 42%, transparent);
+      color: var(--ocr);
+    }
+    .solo-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+    .solo-bar-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .solo-picker-trigger {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 12px;
+      border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--glass-edge));
+      background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+      color: var(--ink);
+      font-size: 12.2px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      text-align: left;
+    }
+    .solo-picker-trigger-txt {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .solo-picker-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 10px;
+      border-radius: 14px;
+      background: var(--glass-strong);
+      border: 1px solid var(--glass-edge);
+      box-shadow: var(--shadow-sm);
+    }
+    .solo-section-lbl {
+      font-size: 10.5px;
+      font-weight: 740;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .solo-course-pills, .solo-filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .solo-chip {
+      min-height: 28px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-edge);
+      background: color-mix(in srgb, var(--panel) 92%, transparent);
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 660;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+    .solo-chip.is-active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    html[data-theme="dark"] .solo-chip.is-active { color: #052019; }
+    .solo-select-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .solo-select {
+      width: 100%;
+      min-height: 34px;
+      padding: 5px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--glass-edge);
+      background: var(--panel);
+      color: var(--ink);
+      font-size: 11.8px;
+      font-weight: 600;
+    }
+    .solo-numeric-box, .solo-draft-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 9px 10px;
+      border-radius: 13px;
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel-alt) 85%, transparent);
+    }
+    .solo-numeric-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .solo-numeric-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1.5px solid var(--glass-edge);
+      background: var(--panel);
+      color: var(--ink);
+      font-size: 13.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .solo-numeric-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .solo-numeric-fb {
+      font-size: 12px;
+      font-weight: 680;
+    }
+    .solo-numeric-fb.is-good { color: var(--good); }
+    .solo-numeric-fb.is-bad { color: var(--bad); }
+    .solo-draft-input {
+      width: 100%;
+      min-height: 66px;
+      max-height: 150px;
+      resize: vertical;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--glass-edge);
+      background: var(--panel);
+      color: var(--ink);
+      font-size: 12.5px;
+      line-height: 1.45;
+      font-family: inherit;
+    }
+    .solo-draft-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .solo-rubric-list {
+      margin: 6px 0 0;
+      padding-left: 16px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--ink);
+    }
+    .solo-pitfall {
+      margin-top: 7px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: var(--warn-soft);
+      color: var(--ink);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .rich-math p { margin: 0 0 6px; }
+    .rich-math p:last-child { margin-bottom: 0; }
+    .rich-math ul, .rich-math ol { margin: 4px 0 6px; padding-left: 18px; }
+    .rich-math code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      padding: 1px 4px;
+      border-radius: 5px;
+      background: color-mix(in srgb, var(--ink) 8%, transparent);
+    }
+    .rich-math .katex-display {
+      margin: 6px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 2px 0;
+    }
+    .q-snippet-body.rich-math, .fb-body.rich-math { white-space: normal; }
+
+    /* ---------------- Inline Math (fx) Scratchpad Side-Dock ---------------- */
+    .canvas-workspace {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      gap: 6px;
+    }
+    .math-dock {
+      width: clamp(256px, 31%, 348px);
+      flex-shrink: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      border-radius: 18px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid var(--glass-edge);
+      box-shadow: var(--glass-highlight), var(--shadow-sm);
+      overflow: hidden;
+    }
+    .math-dock-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+    .math-dock-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 740;
+      letter-spacing: -0.01em;
+    }
+    .math-fx-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 6px;
+      border-radius: 7px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .math-keys-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel-alt) 68%, transparent);
+      flex-shrink: 0;
+    }
+    .math-key-btn {
+      min-height: 26px;
+      padding: 2px 7px;
+      border-radius: 7px;
+      border: 1px solid var(--glass-edge);
+      background: color-mix(in srgb, var(--panel) 94%, transparent);
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 680;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .math-key-btn:active { transform: scale(0.94); }
+    .math-key-btn:hover { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+    .math-pad-input {
+      width: 100%;
+      min-height: 108px;
+      max-height: 190px;
+      flex-shrink: 0;
+      padding: 9px 10px;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel) 78%, transparent);
+      color: var(--ink);
+      font-size: 13px;
+      line-height: 1.5;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      resize: vertical;
+      outline: none;
+    }
+    .math-pad-results {
+      flex: 1;
+      min-height: 70px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .math-res-row {
+      padding: 6px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel) 88%, transparent);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .math-res-row.is-err {
+      border-color: color-mix(in srgb, var(--bad) 36%, transparent);
+      background: var(--bad-soft);
+    }
+    .math-res-in {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .math-res-out {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      overflow-x: auto;
+    }
+    .math-res-row.is-err .math-res-out {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--bad);
+    }
+    .math-empty-hint {
+      font-size: 11.8px;
+      color: var(--muted);
+      line-height: 1.48;
+      padding: 4px 2px;
+    }
+    .math-check-banner {
+      margin: 0 8px 6px;
+      padding: 6px 9px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .math-check-banner.is-good { background: var(--good-soft); color: var(--good); }
+    .math-check-banner.is-bad { background: var(--bad-soft); color: var(--bad); }
+    .math-dock-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding: 7px 8px;
+      border-top: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel-alt) 68%, transparent);
+      flex-shrink: 0;
+    }
+    .math-dock-actions .rm-btn {
+      flex: 1 1 auto;
+      min-height: 32px;
+      font-size: 11.5px;
+      padding: 4px 8px;
+    }
+    @media (min-width: 680px) and (max-width: 1039px) {
+      .math-dock {
+        position: absolute;
+        inset: 0 0 0 auto;
+        z-index: 26;
+        width: min(320px, 86%);
+        box-shadow: -8px 0 28px rgba(0, 0, 0, 0.24), var(--glass-highlight);
+      }
+    }
+    @media (max-width: 679px) {
+      .canvas-workspace { flex-direction: column; gap: 8px; }
+      .math-dock { width: 100%; max-height: 360px; }
+    }
+
+    /* ---------------- Native Phone AI Companion Modal (<dialog>) ---------------- */
+    dialog.companion-dialog {
+      width: min(430px, calc(100vw - 24px));
+      max-height: calc(100dvh - 32px);
+      padding: 0;
+      border-radius: 22px;
+      border: 1px solid var(--glass-edge);
+      background: var(--glass-strong);
+      color: var(--ink);
+      box-shadow: var(--glass-highlight), var(--shadow-md);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      overflow: auto;
+    }
+    dialog.companion-dialog:modal {
+      overscroll-behavior: contain;
+    }
+    dialog.companion-dialog::backdrop {
+      background: rgba(9, 13, 12, 0.56);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+    .comp-body {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+    .comp-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .comp-head h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 760;
+      letter-spacing: -0.02em;
+    }
+    .comp-sub {
+      margin: 3px 0 0;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .comp-qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 14px;
+      border-radius: 16px;
+      background: #ffffff;
+      color: #111615;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+    }
+    .comp-qr-box svg { display: block; max-width: 100%; height: auto; }
+    .comp-code-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 11px;
+      border-radius: 999px;
+      background: rgba(15, 110, 87, 0.12);
+      color: #0b5845;
+      font-size: 12.5px;
+      font-weight: 780;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      letter-spacing: 0.08em;
+    }
+    .comp-link-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .comp-link-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--glass-edge);
+      background: var(--panel);
+      color: var(--ink);
+      font-size: 11.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .comp-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .comp-actions > * { flex: 1 1 auto; }
+    .comp-status {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
   </style>
 </head>
 <body>
@@ -1702,6 +2181,11 @@
           <img src="./pwa/icon-48-v2.png" width="22" height="22" alt="">
           <span>Study-OS <span class="brand-full">Live </span>Pad</span>
         </span>
+
+        <button type="button" class="hdr-chip-btn" id="btn-solo-mode" aria-pressed="false" title="Study Solo on Pad without a laptop">
+          <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          <span id="solo-mode-lbl">Solo Study</span>
+        </button>
 
         <button type="button" class="hdr-chip-btn" id="btn-zen" aria-pressed="false" title="Toggle Zen Canvas (hide left panel)" hidden>
           <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
@@ -1725,6 +2209,11 @@
       </div>
 
       <div class="hdr-right">
+        <button type="button" class="hdr-chip-btn is-phone-ai" id="btn-phone-ai" title="Pair iPhone / Phone AI Companion (ChatGPT, Claude, Gemini vision help)">
+          <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="12" height="20" x="6" y="2" rx="2"/><path d="M12 18h.01"/></svg>
+          <span id="phone-ai-lbl">Phone AI</span>
+        </button>
+
         <span class="pill is-acct" id="acct-pill" hidden>
           <svg class="ui-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
           <span id="acct-txt">Account Synced</span>
@@ -1752,6 +2241,14 @@
               <strong id="menu-info-title">Study-OS Live Pad</strong>
               <span id="menu-info-sub">Not paired yet</span>
             </div>
+            <button type="button" class="menu-item-btn" id="menu-solo-mode" role="menuitem">
+              <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+              <span id="menu-solo-lbl">Solo Pad Study (No PC)</span>
+            </button>
+            <button type="button" class="menu-item-btn" id="menu-phone-ai" role="menuitem">
+              <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="12" height="20" x="6" y="2" rx="2"/><path d="M12 18h.01"/></svg>
+              <span id="menu-phone-ai-lbl">Ask Phone AI (QR Companion)</span>
+            </button>
             <button type="button" class="menu-item-btn" id="menu-resync-acct" role="menuitem" hidden>
               <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
               <span id="menu-resync-lbl">Re-sync Account</span>
@@ -1795,6 +2292,9 @@
           </button>
           <button type="button" class="btn-secondary" id="btn-waiting-manual">
             <span id="waiting-manual-lbl">Use 6-Char Code / QR</span>
+          </button>
+          <button type="button" class="btn-secondary" id="btn-waiting-solo">
+            <span id="waiting-solo-lbl">Study Solo (No PC)</span>
           </button>
         </div>
       </div>
@@ -1856,6 +2356,11 @@
 
         <div class="pair-msg" id="pair-msg" hidden role="status"></div>
 
+        <button type="button" class="btn-secondary" id="btn-pair-solo">
+          <svg class="ui-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          <span id="btn-pair-solo-lbl">Solo Pad Mode · Study Without PC</span>
+        </button>
+
         <button type="button" class="btn-secondary" id="btn-cancel-switch" hidden>
           <span id="btn-cancel-switch-lbl">Back to Live Studio</span>
         </button>
@@ -1867,6 +2372,35 @@
       <!-- Left Pane: Active Question, Interactive MCQ, Feedback Drawer, 11-Action Remote -->
       <aside class="left-pane" id="left-pane" aria-label="Active exercise and remote control">
         <div class="left-scroll">
+          <!-- Standalone Solo Mode Course & Filter Picker -->
+          <section class="solo-bar" id="solo-bar" hidden aria-label="Solo course and filter picker">
+            <div class="solo-bar-row">
+              <button type="button" class="solo-picker-trigger" id="btn-solo-picker" aria-expanded="false" aria-controls="solo-picker-panel">
+                <span class="solo-picker-trigger-txt" id="solo-picker-lbl">Select Course…</span>
+                <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+            </div>
+            <div class="solo-picker-panel" id="solo-picker-panel" hidden>
+              <div class="solo-section-lbl" id="solo-courses-lbl">Course</div>
+              <div class="solo-course-pills" id="solo-course-pills"></div>
+              <div class="solo-section-lbl" id="solo-filter-lbl">Filter</div>
+              <div class="solo-filter-pills" id="solo-filter-pills">
+                <button type="button" class="solo-chip is-active" data-solo-filter="all" id="sf-all">All</button>
+                <button type="button" class="solo-chip" data-solo-filter="exam" id="sf-exam">Exam Priority</button>
+                <button type="button" class="solo-chip" data-solo-filter="revisit" id="sf-revisit">Revisit</button>
+                <button type="button" class="solo-chip" data-solo-filter="todo" id="sf-todo">Unanswered</button>
+              </div>
+              <div class="solo-select-row">
+                <select class="solo-select" id="solo-collection-select" aria-label="Filter by collection">
+                  <option value="">All Collections</option>
+                </select>
+                <select class="solo-select" id="solo-topic-select" aria-label="Filter by topic">
+                  <option value="">All Topics</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
           <!-- Laptop-Parity Question Navigator Strip (Green / Red / AI / Saved / Flagged + Tap to Jump) -->
           <section class="q-nav-wrap" id="q-nav-wrap" hidden aria-label="Question navigator">
             <div class="q-nav-head">
@@ -1904,6 +2438,28 @@
               <span id="mcq-sync-label"></span>
             </div>
             <div class="mcq-grid" id="mcq-grid"></div>
+          </section>
+
+          <!-- Solo Mode Numeric Auto-Check -->
+          <section class="solo-numeric-box" id="solo-numeric-box" hidden aria-label="Numeric answer check">
+            <div class="mcq-head">
+              <span id="solo-numeric-lbl">Numeric Answer</span>
+              <span id="solo-numeric-unit"></span>
+            </div>
+            <div class="solo-numeric-row">
+              <input type="text" class="solo-numeric-input" id="solo-numeric-input" autocomplete="off" spellcheck="false" placeholder="e.g. 5130 or 3/4 or 12,5%">
+              <button type="button" class="rm-btn is-accent" id="btn-solo-numeric-check" style="min-height:36px;padding:0 12px">Check</button>
+            </div>
+            <div class="solo-numeric-fb" id="solo-numeric-fb" hidden></div>
+          </section>
+
+          <!-- Solo Mode Written / Math Draft Notes -->
+          <section class="solo-draft-box" id="solo-draft-box" hidden aria-label="Answer draft">
+            <div class="mcq-head">
+              <span id="solo-draft-lbl">Your Working / Draft</span>
+              <span id="solo-draft-status" style="font-size:10.5px"></span>
+            </div>
+            <textarea class="solo-draft-input" id="solo-draft-input" rows="3" placeholder="Type notes or insert results from Math (ƒx)…"></textarea>
           </section>
 
           <!-- Live Feedback Drawer (Adamlite OCR, Hint, Solution Summary) -->
@@ -2075,6 +2631,10 @@
             <button type="button" class="tb-btn" id="btn-dark-paper" title="Saber Dark Paper Mode (inverts paper & dark ink for low-light studying)" aria-pressed="false" aria-label="Toggle dark paper">
               <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
             </button>
+            <button type="button" class="tb-btn" id="btn-math-pad" title="Toggle Inline Math (ƒx) Scratchpad" aria-pressed="false" aria-controls="math-dock">
+              <span style="font-family:Georgia,serif;font-style:italic;font-weight:700;font-size:13.5px;line-height:1" aria-hidden="true">ƒx</span>
+              <span class="tb-lbl" id="math-pad-lbl">Math</span>
+            </button>
           </div>
 
           <div class="tb-group" style="margin-left:auto" aria-label="Canvas history">
@@ -2090,6 +2650,7 @@
           </div>
         </div>
 
+        <div class="canvas-workspace" id="canvas-workspace">
         <div class="canvas-stage paper-dot" id="canvas-stage">
           <canvas class="ink-paper" id="ink-paper" aria-hidden="true"></canvas>
           <canvas class="ink-canvas" id="ink-canvas" aria-label="Infinite handwriting ink surface"></canvas>
@@ -2182,11 +2743,76 @@
             </div>
           </div>
         </div>
+
+        <!-- Inline Math (fx) Scratchpad Side-Dock -->
+        <aside class="math-dock" id="math-dock" hidden aria-label="Inline Math scratchpad">
+          <div class="math-dock-head">
+            <span class="math-dock-title">
+              <span class="math-fx-badge" aria-hidden="true">ƒx</span>
+              <span id="math-dock-title-lbl">Math Scratchpad</span>
+            </span>
+            <button type="button" class="icon-x-btn" id="btn-close-math" aria-label="Close math scratchpad">
+              <svg class="ui-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </div>
+          <div class="math-keys-bar" id="math-keys-bar" role="toolbar" aria-label="Quick math symbols">
+            <button type="button" class="math-key-btn" data-ins="^">^</button>
+            <button type="button" class="math-key-btn" data-ins="sqrt(">√</button>
+            <button type="button" class="math-key-btn" data-ins="pi">π</button>
+            <button type="button" class="math-key-btn" data-ins="ln(">ln</button>
+            <button type="button" class="math-key-btn" data-ins="diff(, x)">diff()</button>
+            <button type="button" class="math-key-btn" data-ins="solve( = 0, x)">solve()</button>
+            <button type="button" class="math-key-btn" data-ins="det([[1,2],[3,4]])">det()</button>
+            <button type="button" class="math-key-btn" data-ins="npv(0.08, -100, 60, 60)">npv()</button>
+            <button type="button" class="math-key-btn" data-ins=" = ">=</button>
+          </div>
+          <textarea class="math-pad-input" id="math-pad-input" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="e.g.&#10;f(x) = x^3 - 3x&#10;diff(f(x), x)&#10;solve(2x + 3 = 11, x)&#10;npv(0.10, -1000, 500, 700)"></textarea>
+          <div class="math-pad-results" id="math-pad-results" aria-live="polite">
+            <div class="math-empty-hint" id="math-empty-hint">Live symbolic &amp; numeric engine (zero internet needed). Supports diff(), integrate(), solve(), matrices, npv(), pv(), gini(), and variables.</div>
+          </div>
+          <div class="math-check-banner" id="math-check-banner" hidden></div>
+          <div class="math-dock-actions">
+            <button type="button" class="rm-btn is-accent" id="btn-math-check" hidden>Check vs Answer</button>
+            <button type="button" class="rm-btn" id="btn-math-insert">Insert into Draft</button>
+            <button type="button" class="rm-btn" id="btn-math-clear">Clear</button>
+          </div>
+        </aside>
+        </div>
       </section>
     </div>
     </main>
   </div>
 
+  <!-- Phone AI Companion Modal (Native Accessible <dialog>) -->
+  <dialog id="companion-dialog" class="companion-dialog" closedby="any" aria-labelledby="companion-dialog-title">
+    <div class="comp-body">
+      <div class="comp-head">
+        <div>
+          <h1 id="companion-dialog-title">Phone AI Companion</h1>
+          <p class="comp-sub" id="companion-dialog-sub">Scan with your iPhone / phone camera to open ChatGPT, Claude, or Gemini vision helper synced with this exercise, your ink, and Math scratchpad.</p>
+        </div>
+        <button type="button" class="icon-x-btn" id="btn-close-companion" aria-label="Close Phone AI modal" autofocus>
+          <svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="comp-qr-box" id="companion-qr-box">
+        <div id="companion-qr-svg" aria-label="Phone AI Companion QR code">Generating session…</div>
+        <span class="comp-code-pill" id="companion-code-pill" hidden>CODE</span>
+      </div>
+      <div class="comp-link-row">
+        <input type="text" class="comp-link-input" id="companion-link-input" readonly aria-label="Phone AI Companion URL">
+        <button type="button" class="rm-btn" id="btn-companion-copy" style="min-height:36px;padding:0 12px">Copy</button>
+      </div>
+      <div class="comp-actions">
+        <button type="button" class="btn-primary" id="btn-companion-push-ink" style="min-height:38px;font-size:12.5px">Send Current Ink &amp; Math</button>
+        <a class="btn-secondary" id="btn-companion-open" href="./companion.html" target="_blank" rel="noopener" style="min-height:38px;font-size:12.5px">Open Link ↗</a>
+      </div>
+      <div class="comp-status" id="companion-status"></div>
+    </div>
+  </dialog>
+
+  <script src="./vendor/katex.min.js"></script>
+  <script src="./js/pad-math-engine.js"></script>
   <script src="./js/i18n.js"></script>
   <script src="./js/pad-snap.js"></script>
   <script src="./js/pad-ink-wasm.js"></script>
@@ -2198,6 +2824,10 @@
       const PROFILE_TOKEN_KEY = 'study-os-community-profile';
       const PREFS_KEY = 'study-os-pad-prefs-v1';
       const INK_STORE_PREFIX = 'study-os-pad-ink-v1:';
+      const SOLO_STATE_KEY = 'study-os-pad-solo-v1';
+      const WEB_STATE_KEY = 'study-os-web-state-v1';
+      const MATH_PAD_PREFIX = 'study-os-pad-math-v1:';
+      const COMPANION_SESS_KEY = 'study-os-pad-companion-sess-v1';
       if (location.protocol === 'https:' && navigator.serviceWorker) {
         navigator.serviceWorker.register('./offline-worker.js').catch(() => {});
       }
@@ -2268,6 +2898,26 @@
       let wasDisconnected = false;
       let autoPairTimer = null;
       let autoPairInFlight = false;
+
+      // Solo Study Mode, Inline Math Scratchpad & Phone AI Companion State
+      let soloMode = false;
+      let soloCatalog = [];
+      const soloCourseCache = new Map();
+      let soloCourseId = '';
+      let soloBank = null;
+      let soloFilter = 'all'; // 'all' | 'exam' | 'revisit' | 'todo'
+      let soloCollectionId = '';
+      let soloTopicId = '';
+      let soloFiltered = [];
+      let soloIndex = 0;
+      let soloPickerOpen = false;
+      const soloRevealedMap = new Map();
+      const soloHintLevelMap = new Map();
+      let mathDockOpen = false;
+      let mathDockUserToggled = false;
+      let lastMathNotebook = null;
+      let soloCompanionSess = null;
+      let soloDraftSaveTimer = null;
 
       // -----------------------------------------------------------------------
       // Helpers: Auth Token, Base64Url, API calls
@@ -2456,13 +3106,23 @@
           acctPill.hidden = true;
         }
 
+        const soloBtn = $('btn-solo-mode');
+        if (soloBtn) {
+          soloBtn.classList.toggle('is-solo-on', soloMode);
+          soloBtn.setAttribute('aria-pressed', soloMode ? 'true' : 'false');
+        }
+
         const pill = $('conn-pill');
         const dot = $('conn-dot');
         const txt = $('conn-txt');
         pill.classList.remove('is-good', 'is-warn', 'is-err');
         dot.classList.remove('is-pulse');
 
-        if (connMode === 'ws') {
+        if (soloMode) {
+          pill.classList.add('is-good');
+          const cCode = soloBank?.code || soloCatalog.find((c) => c.id === soloCourseId)?.code || '';
+          txt.textContent = cCode ? `SOLO · ${cCode}` : tr('SOLO · Pad', 'SOLO · Ark');
+        } else if (connMode === 'ws') {
           pill.classList.add('is-good');
           dot.classList.add('is-pulse');
           if (wiredMode) {
@@ -2494,7 +3154,7 @@
 
         const hostPill = $('host-pill');
         const hostTxt = $('host-txt');
-        if (activeView === 'studio' && (connMode === 'ws' || hasPresence)) {
+        if (!soloMode && activeView === 'studio' && (connMode === 'ws' || hasPresence)) {
           hostPill.hidden = false;
           hostPill.classList.remove('is-good', 'is-warn');
           if (peers.host > 0) {
@@ -2544,8 +3204,10 @@
         $('studio-view').hidden = nextView !== 'studio';
         $('btn-zen').hidden = nextView !== 'studio';
         $('zen-mini-nav').hidden = !(nextView === 'studio' && zenMode);
-        $('btn-cancel-switch').hidden = !(nextView === 'pair' && Boolean(creds));
+        $('btn-cancel-switch').hidden = !(nextView === 'pair' && (Boolean(creds) || soloMode));
+        if ($('solo-bar')) $('solo-bar').hidden = !(nextView === 'studio' && soloMode);
         renderHeaderStatus();
+        renderActionButtonLabels();
         if (nextView === 'studio') {
           requestAnimationFrame(() => resizeInkCanvases());
         }
@@ -2653,7 +3315,7 @@
       });
 
       $('btn-cancel-switch').addEventListener('click', () => {
-        if (creds) setView('studio');
+        if (creds || soloMode) setView('studio');
       });
 
       // -----------------------------------------------------------------------
@@ -3194,6 +3856,8 @@
 
       function activateSession(nextCreds, { viaAccount = false, nickname = '', initialActiveState = undefined, initialInfo = null } = {}) {
         stopAutoPairRetry();
+        soloMode = false;
+        persistSoloPref({ active: false });
         creds = { ...nextCreds };
         pairingExpired = false;
         wsSupported = true;
@@ -3233,6 +3897,8 @@
         closeWebSocket();
         stopFallbackPoll();
         stopAutoPairRetry();
+        soloMode = false;
+        persistSoloPref({ active: false });
         creds = null;
         activeState = null;
         lastActiveTitle = '';
@@ -3352,7 +4018,12 @@
         const hasMcq = options.length > 0;
 
         $('ex-course').textContent = courseText || tr('Paired', 'Tilkoblet');
-        $('ex-title').textContent = titleText || tr('Open any Math, Accounting, or MCQ exercise on your PC', 'Åpne en matte-, regnskaps- eller flervalgsoppgave på PC-en');
+        const exTitleText = titleText || tr('Open any Math, Accounting, or MCQ exercise on your PC', 'Åpne en matte-, regnskaps- eller flervalgsoppgave på PC-en');
+        if (typeof renderRichMath === 'function' && /[\$\\]/.test(exTitleText)) {
+          $('ex-title').innerHTML = renderRichMath(exTitleText);
+        } else {
+          $('ex-title').textContent = exTitleText;
+        }
 
         const counterEl = $('ex-counter');
         if (total > 0) {
@@ -3423,7 +4094,7 @@
           $('q-snippet-preview').textContent = snippetExpanded
             ? tr('Hide prompt', 'Skjul oppgavetekst')
             : firstLine;
-          $('q-snippet-body').textContent = snippet;
+          renderRichMath($('q-snippet-body'), snippet, { inline: false });
           $('q-snippet-body').hidden = !snippetExpanded;
           $('btn-snippet-toggle').setAttribute('aria-expanded', snippetExpanded ? 'true' : 'false');
         } else {
@@ -3433,7 +4104,9 @@
 
         renderQuestionNavigator();
         renderMcqPanel();
+        renderSoloInputs();
         renderFeedbackDrawer();
+        updateMathCheckVisibility();
       }
 
       function renderQuestionNavigator() {
@@ -3483,8 +4156,14 @@
         }
 
         grid.textContent = '';
-        const count = Math.min(total, 80);
-        for (let i = 0; i < count; i++) {
+        const maxPills = 120;
+        let startIdx = 0;
+        let endIdx = total;
+        if (total > maxPills) {
+          startIdx = Math.max(0, Math.min(total - maxPills, curIdx - Math.floor(maxPills / 2)));
+          endIdx = startIdx + maxPills;
+        }
+        for (let i = startIdx; i < endIdx; i++) {
           const code = String(qMap[i] || 'u').toLowerCase();
           const base = code[0] || 'u';
           const isFlagged = code.includes('f');
@@ -3519,7 +4198,11 @@
           btn.addEventListener('click', () => {
             if (i === curIdx) return;
             flushCurrentInkToStorage();
-            sendPadAction({ type: 'jump_to', index: i }, `Jumped to Q${i + 1}`, `Hoppet til oppg. ${i + 1}`);
+            if (soloMode) {
+              soloJumpTo(i);
+            } else {
+              sendPadAction({ type: 'jump_to', index: i }, `Jumped to Q${i + 1}`, `Hoppet til oppg. ${i + 1}`);
+            }
           });
           grid.appendChild(btn);
         }
@@ -3573,7 +4256,9 @@
             syncLbl.textContent = tr('Revealed', 'Vist');
           }
         } else {
-          headTitle.textContent = tr('Multiple Choice · Tap to select on PC', 'Flervalg · Trykk for å velge på PC');
+          headTitle.textContent = soloMode
+            ? tr('Multiple Choice · Tap to check instantly', 'Flervalg · Trykk for å sjekke med én gang')
+            : tr('Multiple Choice · Tap to select on PC', 'Flervalg · Trykk for å velge på PC');
           syncLbl.className = '';
           syncLbl.textContent = mcqSyncState?.type === 'synced'
             ? `${tr('Selected', 'Valgt')} ${mcqSyncState.letter}`
@@ -3609,7 +4294,7 @@
 
           const textSpan = document.createElement('span');
           textSpan.className = 'mcq-text';
-          textSpan.textContent = text;
+          renderRichMath(textSpan, text, { inline: true });
 
           btn.appendChild(badge);
           btn.appendChild(textSpan);
@@ -3657,7 +4342,7 @@
           : String(rawHint || '').trim();
         if (hintStr) {
           hintCard.hidden = false;
-          $('fb-hint-body').textContent = hintStr;
+          renderRichMath($('fb-hint-body'), hintStr, { inline: false });
         } else {
           hintCard.hidden = true;
         }
@@ -3665,7 +4350,7 @@
         const solStr = String(activeState?.solutionSummary || '').trim();
         if (solStr) {
           solCard.hidden = false;
-          $('fb-sol-body').textContent = solStr;
+          renderRichMath($('fb-sol-body'), solStr, { inline: false });
         } else {
           solCard.hidden = true;
         }
@@ -3738,6 +4423,10 @@
 
       function handleSelectMcq(displayIndex, letter) {
         if (activeState?.revealed) return;
+        if (soloMode) {
+          soloSelectMcq(displayIndex, letter);
+          return;
+        }
         pendingMcq = { questionKey: currentQuestionKey, displayIndex, until: Date.now() + 2600 };
         if (activeState) activeState.selectedChoice = displayIndex;
         mcqSyncState = { type: 'synced', letter };
@@ -3751,10 +4440,12 @@
 
       const goPrev = () => {
         flushCurrentInkToStorage();
+        if (soloMode) { soloJumpTo(soloIndex - 1); return; }
         sendPadAction({ type: 'prev' }, 'Previous question on PC', 'Forrige oppgave på PC');
       };
       const goNext = () => {
         flushCurrentInkToStorage();
+        if (soloMode) { soloJumpTo(soloIndex + 1); return; }
         sendPadAction({ type: 'next' }, 'Next question on PC', 'Neste oppgave på PC');
       };
 
@@ -3764,6 +4455,10 @@
       $('btn-zen-next').addEventListener('click', goNext);
 
       $('btn-check-answer').addEventListener('click', () => {
+        if (soloMode) {
+          soloHandleCheckAction();
+          return;
+        }
         if (activeState?.isBlindExam) {
           flushCurrentInkToStorage();
           sendPadAction({ type: 'check_answer' }, 'Saved · Next question on PC', 'Lagret · Neste oppgave på PC');
@@ -3777,25 +4472,31 @@
         sendPadAction({ type: 'check_answer' }, 'Checking answer on PC…', 'Sjekker svar på PC…');
       });
       $('btn-hint').addEventListener('click', () => {
+        if (soloMode) { soloShowNextHint(); return; }
         sendPadAction({ type: 'show_hint' }, 'Showing hint on PC', 'Viser hint på PC');
       });
       $('btn-reveal').addEventListener('click', () => {
+        if (soloMode) { soloRevealSolution(); return; }
         sendPadAction({ type: 'reveal_solution' }, 'Revealing solution on PC', 'Viser løsning på PC');
       });
       $('btn-notes').addEventListener('click', () => {
+        if (soloMode) { setMathDockOpen(!mathDockOpen, { userAction: true }); return; }
         sendPadAction({ type: 'toggle_notes' }, 'Toggled reference notes on PC', 'Vekslet formelark på PC');
       });
       $('btn-flag').addEventListener('click', () => {
+        if (soloMode) { soloToggleFlag(); return; }
         if (activeState) activeState.flagged = !activeState.flagged;
         renderActiveWorkspace();
         sendPadAction({ type: 'flag_question' }, 'Toggled flag on PC', 'Vekslet markering på PC');
       });
       $('btn-got-it').addEventListener('click', () => {
+        if (soloMode) { soloSelfGrade('done'); return; }
         if (activeState) activeState.selfGrade = 'got_it';
         renderActiveWorkspace();
         sendPadAction({ type: 'got_it' }, 'Marked Got It ✓ on PC', 'Markert som kan ✓ på PC');
       });
       $('btn-revisit').addEventListener('click', () => {
+        if (soloMode) { soloSelfGrade('revisit'); return; }
         if (activeState) activeState.selfGrade = 'revisit';
         renderActiveWorkspace();
         sendPadAction({ type: 'revisit' }, 'Marked Revisit on PC', 'Markert for repetisjon på PC');
@@ -5901,18 +6602,25 @@
       $('btn-redo').addEventListener('click', doRedo);
       $('btn-clear').addEventListener('click', doClear);
 
+      function isTextEditingElement(el) {
+        if (!el) return false;
+        const tag = String(el.tagName || '').toUpperCase();
+        return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(el.isContentEditable);
+      }
+
       window.addEventListener('keydown', (ev) => {
         if (activeView !== 'studio') return;
-        if (ev.code === 'Space' && !ev.repeat && document.activeElement?.tagName !== 'INPUT') {
+        const editing = isTextEditingElement(document.activeElement);
+        if (ev.code === 'Space' && !ev.repeat && !editing) {
           spaceHeld = true;
           applyToolUi();
         }
-        if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z') {
+        if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && !editing) {
           ev.preventDefault();
           if (ev.shiftKey) doRedo();
           else doUndo();
         }
-        if ((ev.key === 'Backspace' || ev.key === 'Delete') && selectedStrokeIds.size > 0 && document.activeElement?.tagName !== 'INPUT') {
+        if ((ev.key === 'Backspace' || ev.key === 'Delete') && selectedStrokeIds.size > 0 && !editing) {
           ev.preventDefault();
           $('btn-lasso-del').click();
         }
@@ -6032,11 +6740,13 @@
         updateZoomHud();
         renderInfinitePaper();
         redrawAllStrokes();
+        loadMathPadForCurrentQuestion();
       }
 
       function switchCanvasQuestion(nextKey) {
         if (nextKey === currentQuestionKey) return;
         flushCurrentInkToStorage();
+        saveMathPadForKey(currentQuestionKey);
         currentQuestionKey = nextKey;
         const loaded = loadInkForKey(nextKey);
         strokes = loaded.strokes;
@@ -6050,6 +6760,7 @@
         updateZoomHud();
         renderInfinitePaper();
         redrawAllStrokes();
+        loadMathPadForCurrentQuestion();
         sendInkSync();
       }
 
@@ -6197,7 +6908,48 @@
       }
 
       async function handleInkSubmit(autoOcr, subsetStrokes = null) {
-        if (busy || !creds) return;
+        if (busy) return;
+        // Standalone Solo Mode (no PC paired): Save ink locally or launch Phone AI Vision
+        if (soloMode && !creds) {
+          if (autoOcr) {
+            openPhoneAiModal({ pushInkAfterOpen: true, subsetStrokes });
+            return;
+          }
+          busy = true;
+          inkSubmitKind = 'ink';
+          $('btn-submit-ink').disabled = true;
+          renderActionButtonLabels();
+          try {
+            const exported = await exportInkProcessed(subsetStrokes);
+            if (!exported) {
+              showToast('Write your steps on the ink canvas first.', 'Skriv stegene dine på arket først.', 'err');
+              return;
+            }
+            flushCurrentInkToStorage();
+            const kb = Math.max(1, Math.round(exported.bytes / 1024));
+            $('preview-img').src = exported.dataUrl;
+            lastPreviewMeta = { kind: 'ink', width: exported.width, height: exported.height, kb, autoOcr: false, viaWs: false };
+            renderPreviewMeta();
+            $('preview-box').hidden = false;
+            const curQ = getActiveSoloQuestion();
+            if (curQ) {
+              updateWebRecord(curQ.id, (rec) => {
+                const imgs = Array.isArray(rec.savedDraftImages) ? rec.savedDraftImages.slice(-3) : [];
+                imgs.push(exported.dataUrl);
+                rec.savedDraftImages = imgs;
+                if (!rec.status || rec.status === 'not_started') rec.status = 'in_progress';
+              });
+            }
+            showToast(`Saved ink snapshot (${kb} KB) to Solo draft`, `Lagret håndskrift (${kb} KB) i utkast`, 'ok', true, 2800);
+          } finally {
+            busy = false;
+            inkSubmitKind = '';
+            $('btn-submit-ink').disabled = false;
+            renderActionButtonLabels();
+          }
+          return;
+        }
+        if (!creds) return;
         busy = true;
         inkSubmitKind = autoOcr ? 'ocr' : 'ink';
         $('btn-submit-ink').disabled = true;
@@ -6372,15 +7124,1234 @@
       });
 
       // -----------------------------------------------------------------------
+      // KaTeX Safe Rich Math Renderer (Block & Inline)
+      // -----------------------------------------------------------------------
+      function escHtml(str) {
+        return String(str ?? '').replace(/[&<>"']/g, (ch) => (
+          { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
+        ));
+      }
+
+      function renderKatexToken(tex, displayMode) {
+        if (window.katex && typeof window.katex.renderToString === 'function') {
+          try {
+            return window.katex.renderToString(String(tex || '').trim(), {
+              displayMode: Boolean(displayMode),
+              throwOnError: false,
+              strict: false,
+            });
+          } catch {}
+        }
+        return displayMode ? `<pre>${escHtml(tex)}</pre>` : `<code>${escHtml(tex)}</code>`;
+      }
+
+      function renderRichMath(el, rawText, { inline = false } = {}) {
+        if (!el) return;
+        const src = String(rawText ?? '');
+        if (!src) {
+          el.textContent = '';
+          el.classList.remove('rich-math');
+          return;
+        }
+        const mathTokens = [];
+        const stash = (tex, displayMode) => {
+          const idx = mathTokens.length;
+          mathTokens.push({ tex, displayMode });
+          return `@@PADMATH_${idx}@@`;
+        };
+        let s = src.replace(/\r\n?/g, '\n');
+        // Display math: $$...$$ and \[...\]
+        s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => stash(tex, true));
+        s = s.replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => stash(tex, true));
+        // Inline math: $...$ and \(...\)
+        s = s.replace(/\$(?!\s)([^$\n]+?)(?<!\s)\$/g, (_, tex) => stash(tex, false));
+        s = s.replace(/\\\(([^\n]+?)\\\)/g, (_, tex) => stash(tex, false));
+
+        // Escape all HTML before formatting simple markdown
+        let html = escHtml(s);
+        html = html.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+        html = html.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+        html = html.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+
+        if (!inline) {
+          const blocks = html.split(/\n{2,}/).map((blk) => {
+            const lines = blk.split('\n');
+            if (lines.every((ln) => /^\s*[-*•]\s+/.test(ln))) {
+              return '<ul>' + lines.map((ln) => `<li>${ln.replace(/^\s*[-*•]\s+/, '')}</li>`).join('') + '</ul>';
+            }
+            return `<p>${lines.join('<br>')}</p>`;
+          });
+          html = blocks.join('');
+          el.classList.add('rich-math');
+        } else {
+          html = html.replace(/\n/g, ' ');
+        }
+
+        html = html.replace(/@@PADMATH_(\d+)@@/g, (_, idxStr) => {
+          const item = mathTokens[Number(idxStr)];
+          return item ? renderKatexToken(item.tex, inline ? false : item.displayMode) : '';
+        });
+
+        el.innerHTML = html;
+      }
+
+      // -----------------------------------------------------------------------
+      // Local Progress Persistence (study-os-web-state-v1 compatible!)
+      // -----------------------------------------------------------------------
+      function loadWebState() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(WEB_STATE_KEY) || '{}');
+          if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+            return { records: {}, attempts: [], sessions: [], examResults: {} };
+          }
+          if (!raw.records || typeof raw.records !== 'object' || Array.isArray(raw.records)) raw.records = {};
+          if (!Array.isArray(raw.attempts)) raw.attempts = [];
+          if (!Array.isArray(raw.sessions)) raw.sessions = [];
+          if (!raw.examResults || typeof raw.examResults !== 'object') raw.examResults = {};
+          return raw;
+        } catch {
+          return { records: {}, attempts: [], sessions: [], examResults: {} };
+        }
+      }
+
+      function saveWebState(ws) {
+        try {
+          localStorage.setItem(WEB_STATE_KEY, JSON.stringify(ws));
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      function getWebRecord(qid) {
+        if (!qid) return null;
+        return loadWebState().records[qid] || null;
+      }
+
+      function updateWebRecord(qid, mutator, attemptObj = null) {
+        if (!qid) return null;
+        const ws = loadWebState();
+        const rec = (ws.records[qid] = ws.records[qid] || {});
+        const nowIso = new Date().toISOString();
+        if (typeof mutator === 'function') mutator(rec, nowIso);
+        rec.updatedAt = nowIso;
+        if (attemptObj) {
+          ws.attempts.push({ ...attemptObj, questionId: qid, timestamp: nowIso, source: 'pad_solo' });
+          if (ws.attempts.length > 5000) ws.attempts = ws.attempts.slice(-5000);
+          rec.lastAttemptAt = nowIso;
+        }
+        saveWebState(ws);
+        return rec;
+      }
+
+      // -----------------------------------------------------------------------
+      // Standalone Solo Pad Mode (Zero Laptop Required!)
+      // -----------------------------------------------------------------------
+      function readSoloPref() {
+        try {
+          const p = JSON.parse(localStorage.getItem(SOLO_STATE_KEY) || 'null');
+          return p && typeof p === 'object' ? p : {};
+        } catch {
+          return {};
+        }
+      }
+
+      function persistSoloPref(patch = {}) {
+        try {
+          const cur = readSoloPref();
+          const next = { ...cur, ...patch, updatedAt: Date.now() };
+          localStorage.setItem(SOLO_STATE_KEY, JSON.stringify(next));
+        } catch {}
+      }
+
+      async function fetchJsonWithFallback(primaryUrl, fallbackUrl) {
+        for (const url of [primaryUrl, fallbackUrl]) {
+          if (!url) continue;
+          try {
+            const res = await fetch(url, { cache: 'no-cache' });
+            if (!res.ok) continue;
+            const ct = String(res.headers.get('content-type') || '').toLowerCase();
+            if (ct && !ct.includes('json') && !ct.includes('text/plain')) continue;
+            const data = await res.json();
+            if (data && typeof data === 'object') return data;
+          } catch {}
+        }
+        return null;
+      }
+
+      function isQuantitativeCourse(cid, bank) {
+        const probe = `${cid || ''} ${bank?.code || ''} ${bank?.title || ''} ${bank?.shortTitle || ''}`;
+        return /math-2588|econ-2522|acct-2527|EBA\s*118|EXC\s*342|EXC\s*343|math|econ|account|finans|regnskap/i.test(probe);
+      }
+
+      function getActiveSoloQuestion() {
+        if (!soloMode || !soloFiltered.length) return null;
+        const idx = Math.max(0, Math.min(soloFiltered.length - 1, soloIndex));
+        return soloFiltered[idx] || null;
+      }
+
+      function getExpectedAnswerForCurrentQuestion() {
+        const q = getActiveSoloQuestion();
+        if (q?.numericCheck && q.numericCheck.expected !== undefined && q.numericCheck.expected !== null) {
+          return {
+            expected: q.numericCheck.expected,
+            tol: typeof q.numericCheck.tolerance === 'number' ? q.numericCheck.tolerance : 0.02,
+            unit: String(q.numericCheck.unit || ''),
+          };
+        }
+        if (activeState?.numericCheck && activeState.numericCheck.expected !== undefined) {
+          return {
+            expected: activeState.numericCheck.expected,
+            tol: typeof activeState.numericCheck.tolerance === 'number' ? activeState.numericCheck.tolerance : 0.02,
+            unit: String(activeState.numericCheck.unit || ''),
+          };
+        }
+        return null;
+      }
+
+      async function loadSoloCatalog() {
+        if (soloCatalog.length > 0) return soloCatalog;
+        const boot = await fetchJsonWithFallback('/api/bootstrap', './static-data/bootstrap.json');
+        const list = Array.isArray(boot?.catalog)
+          ? boot.catalog
+          : (Array.isArray(boot?.courses) ? boot.courses : []);
+        soloCatalog = list.map((c) => ({
+          id: String(c.id || c.courseId || ''),
+          code: String(c.code || ''),
+          title: String(c.title || c.name || ''),
+          shortTitle: String(c.shortTitle || c.code || c.title || ''),
+          totalQuestions: Number(c.totalQuestions || c.questionCount || 0),
+        })).filter((c) => c.id);
+
+        if (soloCatalog.length === 0) {
+          soloCatalog = [
+            { id: 'math-2588', code: 'EBA 1181', title: 'Mathematics for Data Science', shortTitle: 'Math' },
+            { id: 'econ-2522', code: 'EXC 3420', title: 'Economics I', shortTitle: 'Econ' },
+            { id: 'acct-2527', code: 'EXC 3430', title: 'Accounting & Finance', shortTitle: 'Accounting' },
+            { id: 'ob-2537', code: 'EXC 3460', title: 'Organizational Behavior', shortTitle: 'OB' },
+            { id: 'prog-3021', code: 'EBA 3400', title: 'Programming', shortTitle: 'Prog' },
+          ];
+        }
+        return soloCatalog;
+      }
+
+      async function loadSoloCourse(courseId, { collectionId = '', topicId = '', filter = null, questionId = '' } = {}) {
+        const cid = String(courseId || 'math-2588').trim();
+        soloCourseId = cid;
+        renderSoloPickerUi();
+        if (!soloCourseCache.has(cid)) {
+          showToast(`Loading ${cid}…`, `Laster ${cid}…`, '', false, 1800);
+          const bank = await fetchJsonWithFallback(
+            `/api/course/${encodeURIComponent(cid)}`,
+            `./static-data/courses/${encodeURIComponent(cid)}.json`
+          );
+          if (!bank || !Array.isArray(bank.questions)) {
+            showToast(`Could not load course ${cid}.`, `Kunne ikke laste emne ${cid}.`, 'err');
+            return false;
+          }
+          soloCourseCache.set(cid, bank);
+        }
+        soloBank = soloCourseCache.get(cid);
+        if (filter !== null) soloFilter = filter;
+        soloCollectionId = collectionId || '';
+        soloTopicId = topicId || '';
+        populateSoloSelects();
+        rebuildSoloFiltered({ keepQuestionId: questionId });
+
+        // Auto-open Math (fx) scratchpad for Math / Econ / Accounting on wide tablet landscape (>=1040px) unless user explicitly toggled it
+        if (!mathDockUserToggled) {
+          const wideEnough = typeof window !== 'undefined' ? window.innerWidth >= 1040 : true;
+          setMathDockOpen(wideEnough && isQuantitativeCourse(cid, soloBank), { userAction: false });
+        }
+
+        persistSoloPref({
+          active: true,
+          courseId: soloCourseId,
+          filter: soloFilter,
+          collectionId: soloCollectionId,
+          topicId: soloTopicId,
+          questionId: getActiveSoloQuestion()?.id || '',
+        });
+        renderHeaderStatus();
+        return true;
+      }
+
+      function populateSoloSelects() {
+        const colSel = $('solo-collection-select');
+        const topSel = $('solo-topic-select');
+        if (!soloBank || !colSel || !topSel) return;
+
+        const qs = soloBank.questions || [];
+        const colCounts = new Map();
+        const topCounts = new Map();
+        for (const q of qs) {
+          if (q.collectionId) colCounts.set(q.collectionId, (colCounts.get(q.collectionId) || 0) + 1);
+          if (q.topicId !== undefined && q.topicId !== null) {
+            const tid = String(q.topicId);
+            topCounts.set(tid, (topCounts.get(tid) || 0) + 1);
+          }
+        }
+
+        colSel.textContent = '';
+        const allCol = document.createElement('option');
+        allCol.value = '';
+        allCol.textContent = tr(`All Collections (${qs.length})`, `Alle samlinger (${qs.length})`);
+        colSel.appendChild(allCol);
+        for (const c of (soloBank.collections || [])) {
+          const cnt = colCounts.get(c.id) || 0;
+          if (cnt === 0) continue;
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = `${c.title} (${cnt})`;
+          if (c.id === soloCollectionId) opt.selected = true;
+          colSel.appendChild(opt);
+        }
+
+        topSel.textContent = '';
+        const allTop = document.createElement('option');
+        allTop.value = '';
+        allTop.textContent = tr('All Topics', 'Alle temaer');
+        topSel.appendChild(allTop);
+        for (const t of (soloBank.topics || [])) {
+          const tid = String(t.id);
+          const cnt = topCounts.get(tid) || 0;
+          if (cnt === 0) continue;
+          const opt = document.createElement('option');
+          opt.value = tid;
+          opt.textContent = `${t.number ? `${t.number}. ` : ''}${t.title} (${cnt})`;
+          if (tid === soloTopicId) opt.selected = true;
+          topSel.appendChild(opt);
+        }
+      }
+
+      function renderSoloPickerUi() {
+        const pillsEl = $('solo-course-pills');
+        if (pillsEl) {
+          pillsEl.textContent = '';
+          for (const c of soloCatalog) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'solo-chip' + (c.id === soloCourseId ? ' is-active' : '');
+            btn.textContent = `${c.code || c.id} · ${c.shortTitle || c.title}`;
+            btn.addEventListener('click', () => {
+              loadSoloCourse(c.id, { filter: 'all', collectionId: '', topicId: '' });
+            });
+            pillsEl.appendChild(btn);
+          }
+        }
+        document.querySelectorAll('#solo-filter-pills .solo-chip').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.dataset.soloFilter === soloFilter);
+        });
+        const lbl = $('solo-picker-lbl');
+        if (lbl) {
+          const cMeta = soloCatalog.find((c) => c.id === soloCourseId);
+          const cTag = soloBank?.code || cMeta?.code || soloCourseId || tr('Select Course', 'Velg emne');
+          const cShort = soloBank?.shortTitle || cMeta?.shortTitle || '';
+          const filterTag = soloFilter === 'exam' ? tr('Exam Priority', 'Eksamensfokus')
+            : soloFilter === 'revisit' ? tr('Revisit', 'Repeter')
+            : soloFilter === 'todo' ? tr('Unanswered', 'Ubesvarte')
+            : tr('All', 'Alle');
+          lbl.textContent = `${cTag}${cShort ? ` ${cShort}` : ''} · ${filterTag} (${soloFiltered.length})`;
+        }
+      }
+
+      function rebuildSoloFiltered({ keepQuestionId = '' } = {}) {
+        if (!soloBank) return;
+        const ws = loadWebState();
+        const records = ws.records || {};
+        const colById = new Map((soloBank.collections || []).map((c) => [c.id, c]));
+
+        let list = (soloBank.questions || []).filter((q) => q && q.available !== false);
+        if (soloCollectionId) {
+          list = list.filter((q) => q.collectionId === soloCollectionId);
+        }
+        if (soloTopicId) {
+          list = list.filter((q) => String(q.topicId) === String(soloTopicId));
+        }
+        if (soloFilter === 'exam') {
+          const examList = list.filter((q) => {
+            const col = colById.get(q.collectionId);
+            const k = String(col?.kind || '').toLowerCase();
+            return k === 'exam' || k === 'mock_exam' || k === 'mock' || Number.isFinite(Number(col?.priorityRank)) || q.origin === 'original_exam';
+          });
+          if (examList.length > 0) {
+            list = examList.slice().sort((a, b) => {
+              const ca = colById.get(a.collectionId);
+              const cb = colById.get(b.collectionId);
+              const pa = Number.isFinite(Number(ca?.priorityRank)) ? Number(ca.priorityRank) : 999;
+              const pb = Number.isFinite(Number(cb?.priorityRank)) ? Number(cb.priorityRank) : 999;
+              return pa - pb;
+            });
+          }
+        } else if (soloFilter === 'revisit') {
+          list = list.filter((q) => {
+            const rec = records[q.id];
+            return Boolean(rec && (rec.status === 'revisit' || rec.flagged || rec.aiAssisted));
+          });
+        } else if (soloFilter === 'todo') {
+          list = list.filter((q) => records[q.id]?.status !== 'done');
+        }
+
+        soloFiltered = list;
+        if (keepQuestionId) {
+          const foundIdx = soloFiltered.findIndex((q) => q.id === keepQuestionId);
+          soloIndex = foundIdx >= 0 ? foundIdx : 0;
+        } else {
+          soloIndex = Math.max(0, Math.min(Math.max(0, soloFiltered.length - 1), soloIndex));
+        }
+        renderSoloPickerUi();
+        syncSoloActiveQuestion();
+      }
+
+      function buildSoloQuestionMapAndStats() {
+        const records = loadWebState().records || {};
+        const questionMap = [];
+        let passed = 0;
+        let failed = 0;
+        let flagged = 0;
+        let answered = 0;
+        for (const q of soloFiltered) {
+          const rec = records[q.id];
+          let code = 'u';
+          if (rec?.aiAssisted && rec?.status !== 'done') {
+            code = 'a';
+            failed++;
+            answered++;
+          } else if (rec?.status === 'done') {
+            code = 'g';
+            passed++;
+            answered++;
+          } else if (rec?.status === 'revisit') {
+            code = 'r';
+            failed++;
+            answered++;
+          } else if (rec?.status === 'in_progress' || rec?.savedChoice !== undefined || (rec?.savedDraft && String(rec.savedDraft).trim())) {
+            code = 'b';
+            answered++;
+          }
+          if (rec?.flagged) {
+            code += 'f';
+            flagged++;
+          }
+          questionMap.push(code);
+        }
+        return { questionMap, runStats: { passed, failed, flagged, answered } };
+      }
+
+      function buildSoloSolutionMarkdown(q) {
+        const parts = [];
+        if (q.solutionMarkdown && String(q.solutionMarkdown).trim()) {
+          parts.push(String(q.solutionMarkdown).trim());
+        }
+        if (Array.isArray(q.rubricChecks) && q.rubricChecks.length > 0) {
+          parts.push('**Key Steps:**\n' + q.rubricChecks.map((r) => `- ${r}`).join('\n'));
+        }
+        if (q.pitfall && String(q.pitfall).trim()) {
+          parts.push(`**Common Pitfall:** ${String(q.pitfall).trim()}`);
+        }
+        return parts.join('\n\n') || tr('Solution revealed — self-grade below.', 'Fasit vist — egenvurder under.');
+      }
+
+      function syncSoloActiveQuestion() {
+        if (!soloMode) return;
+        const { questionMap, runStats } = buildSoloQuestionMapAndStats();
+        const q = getActiveSoloQuestion();
+        const courseLabel = soloBank ? `${soloBank.code || soloCourseId} · ${soloBank.shortTitle || soloBank.title || ''}`.trim() : soloCourseId;
+
+        if (!q) {
+          applyIncomingContext({
+            activeState: {
+              questionId: `solo-empty:${soloCourseId}`,
+              course: courseLabel,
+              title: soloFilter === 'revisit'
+                ? tr('No questions marked Revisit or Flagged yet!', 'Ingen oppgaver merket for repetisjon ennå!')
+                : tr('No questions match this filter.', 'Ingen oppgaver passer dette filteret.'),
+              promptSnippet: tr('Pick another filter or course from the picker above.', 'Velg et annet filter eller emne over.'),
+              index: 0,
+              total: 0,
+              options: [],
+              questionMap: [],
+              runStats: { passed: 0, failed: 0, flagged: 0, answered: 0 },
+              canHint: false,
+              canReveal: false,
+            },
+            activeTitle: '',
+            activeCourse: courseLabel,
+          });
+          return;
+        }
+
+        const rec = getWebRecord(q.id);
+        const revealed = Boolean(soloRevealedMap.get(q.id));
+        const hintLevel = Number(soloHintLevelMap.get(q.id) || 0);
+        const hintsArr = Array.isArray(q.hints) ? q.hints : [];
+        const shownHints = hintLevel > 0 ? hintsArr.slice(0, hintLevel) : [];
+        const promptParts = [];
+        if (q.contextMarkdown && String(q.contextMarkdown).trim()) promptParts.push(String(q.contextMarkdown).trim());
+        if (q.promptMarkdown && String(q.promptMarkdown).trim()) promptParts.push(String(q.promptMarkdown).trim());
+
+        const soloState = {
+          questionId: q.id,
+          course: courseLabel,
+          title: q.title || q.localId || q.id,
+          kind: q.kind || (Array.isArray(q.options) && q.options.length ? 'mcq' : 'written'),
+          promptSnippet: promptParts.join('\n\n'),
+          index: soloIndex,
+          total: soloFiltered.length,
+          hasPrev: soloIndex > 0,
+          hasNext: soloIndex < soloFiltered.length - 1,
+          options: Array.isArray(q.options) ? q.options : [],
+          selectedChoice: rec && rec.savedChoice !== undefined ? rec.savedChoice : null,
+          correctChoice: q.answerIndex !== undefined && q.answerIndex !== null ? q.answerIndex : null,
+          revealed,
+          flagged: Boolean(rec?.flagged),
+          selfGrade: rec?.status === 'done' ? 'got_it' : (rec?.status === 'revisit' ? 'revisit' : ''),
+          canHint: hintsArr.length > 0 && hintLevel < hintsArr.length,
+          canReveal: true,
+          hintText: shownHints.length ? shownHints : '',
+          solutionSummary: revealed ? buildSoloSolutionMarkdown(q) : '',
+          numericCheck: q.numericCheck || null,
+          questionMap,
+          runStats,
+          notesOpen: mathDockOpen,
+        };
+
+        persistSoloPref({
+          active: true,
+          courseId: soloCourseId,
+          filter: soloFilter,
+          collectionId: soloCollectionId,
+          topicId: soloTopicId,
+          questionId: q.id,
+        });
+
+        applyIncomingContext({
+          activeState: soloState,
+          activeTitle: soloState.title,
+          activeCourse: courseLabel,
+        });
+
+        if (soloCompanionSess?.code && soloCompanionSess?.hostToken) {
+          const ctx = buildCompanionContextPayload();
+          postApi('/pad/context', {
+            code: soloCompanionSess.code,
+            hostToken: soloCompanionSess.hostToken,
+            ...ctx,
+          }, { authToken: readProfileToken() }).catch(() => {});
+        }
+      }
+
+      function renderSoloInputs() {
+        const numBox = $('solo-numeric-box');
+        const draftBox = $('solo-draft-box');
+        if (!numBox || !draftBox) return;
+        const q = getActiveSoloQuestion();
+        if (!soloMode || !q) {
+          numBox.hidden = true;
+          draftBox.hidden = true;
+          return;
+        }
+        const isMcq = Array.isArray(q.options) && q.options.length > 0;
+        const hasNum = Boolean(q.numericCheck && q.numericCheck.expected !== undefined && q.numericCheck.expected !== null);
+
+        if (hasNum) {
+          numBox.hidden = false;
+          $('solo-numeric-unit').textContent = q.numericCheck.unit ? String(q.numericCheck.unit) : '';
+          const inp = $('solo-numeric-input');
+          if (inp.dataset.qid !== q.id) {
+            const rec = getWebRecord(q.id);
+            inp.value = rec?.savedNumeric || '';
+            inp.dataset.qid = q.id;
+            $('solo-numeric-fb').hidden = true;
+          }
+        } else {
+          numBox.hidden = true;
+        }
+
+        if (!isMcq) {
+          draftBox.hidden = false;
+          const ta = $('solo-draft-input');
+          if (ta.dataset.qid !== q.id) {
+            const rec = getWebRecord(q.id);
+            ta.value = rec?.savedDraft || '';
+            ta.dataset.qid = q.id;
+            $('solo-draft-status').textContent = rec?.savedDraft ? tr('Saved', 'Lagret') : '';
+          }
+        } else {
+          draftBox.hidden = true;
+        }
+      }
+
+      function soloJumpTo(nextIdx) {
+        if (!soloMode || !soloFiltered.length) return;
+        const clamped = Math.max(0, Math.min(soloFiltered.length - 1, nextIdx));
+        if (clamped === soloIndex) return;
+        soloIndex = clamped;
+        syncSoloActiveQuestion();
+      }
+
+      function soloSelectMcq(displayIndex, letter) {
+        const q = getActiveSoloQuestion();
+        if (!q) return;
+        const isCorrect = q.answerIndex !== undefined && q.answerIndex !== null && Number(displayIndex) === Number(q.answerIndex);
+        updateWebRecord(q.id, (rec) => {
+          rec.savedChoice = displayIndex;
+          rec.status = isCorrect ? 'done' : 'revisit';
+          rec.lastAccuracy = isCorrect ? 1 : 0;
+          if (isCorrect) {
+            rec.aiAssisted = false;
+            rec.clearCount = Math.max(1, Number(rec.clearCount || 0));
+          }
+        }, {
+          courseId: soloCourseId,
+          kind: 'mcq',
+          choice: displayIndex,
+          qualityAccuracy: isCorrect ? 1 : 0,
+        });
+        soloRevealedMap.set(q.id, true);
+        syncSoloActiveQuestion();
+        if (isCorrect) {
+          showToast(`Option ${letter} · Correct ✓`, `Alternativ ${letter} · Riktig ✓`, 'ok', true, 2200);
+        } else {
+          const rightLetter = LETTERS[Number(q.answerIndex)] || String(Number(q.answerIndex) + 1);
+          showToast(`Selected ${letter} · Answer is ${rightLetter}`, `Valgte ${letter} · Fasit er ${rightLetter}`, 'err', false, 2800);
+        }
+      }
+
+      function soloCheckNumeric(overrideValue = null) {
+        const q = getActiveSoloQuestion();
+        if (!q || !q.numericCheck || !window.StudyPadMath) return false;
+        const raw = overrideValue !== null ? String(overrideValue) : String($('solo-numeric-input')?.value || '').trim();
+        const fb = $('solo-numeric-fb');
+        if (!raw) {
+          if (fb) {
+            fb.hidden = false;
+            fb.className = 'solo-numeric-fb is-bad';
+            fb.textContent = tr('Enter a numeric expression first.', 'Skriv inn et tall eller uttrykk først.');
+          }
+          return false;
+        }
+        const tol = typeof q.numericCheck.tolerance === 'number' ? q.numericCheck.tolerance : 0.02;
+        const unitStr = String(q.numericCheck.unit || '');
+        const allowPercentScale = unitStr.trim().startsWith('%');
+        const res = window.StudyPadMath.checkEquivalent(raw, String(q.numericCheck.expected), { tol, allowPercentScale });
+        const matched = Boolean(res.ok && res.equivalent);
+        updateWebRecord(q.id, (rec) => {
+          rec.savedNumeric = raw;
+          rec.status = matched ? 'done' : 'revisit';
+          rec.lastAccuracy = matched ? 1 : 0;
+          if (matched) {
+            rec.aiAssisted = false;
+            rec.clearCount = Math.max(1, Number(rec.clearCount || 0));
+          }
+        }, {
+          courseId: soloCourseId,
+          kind: q.kind || 'numeric',
+          qualityAccuracy: matched ? 1 : 0,
+        });
+        soloRevealedMap.set(q.id, true);
+        syncSoloActiveQuestion();
+        if (fb) {
+          fb.hidden = false;
+          fb.className = 'solo-numeric-fb ' + (matched ? 'is-good' : 'is-bad');
+          fb.textContent = matched
+            ? tr(`Exact match! ✓ (Expected: ${q.numericCheck.expected}${unitStr ? ' ' + unitStr : ''})`, `Riktig svar! ✓ (Fasit: ${q.numericCheck.expected}${unitStr ? ' ' + unitStr : ''})`)
+            : tr(`Not quite (Expected: ${q.numericCheck.expected}${unitStr ? ' ' + unitStr : ''})`, `Ikke helt (Fasit: ${q.numericCheck.expected}${unitStr ? ' ' + unitStr : ''})`);
+        }
+        showToast(matched ? 'Correct ✓' : 'Check solution & try again', matched ? 'Riktig ✓' : 'Se løsning og prøv igjen', matched ? 'ok' : 'err', matched, 2400);
+        return matched;
+      }
+
+      function soloHandleCheckAction() {
+        const q = getActiveSoloQuestion();
+        if (!q) return;
+        const revealed = Boolean(soloRevealedMap.get(q.id));
+        if (revealed && soloIndex < soloFiltered.length - 1) {
+          soloJumpTo(soloIndex + 1);
+          return;
+        }
+        if (q.numericCheck && String($('solo-numeric-input')?.value || '').trim()) {
+          soloCheckNumeric();
+          return;
+        }
+        soloRevealSolution();
+      }
+
+      function soloShowNextHint() {
+        const q = getActiveSoloQuestion();
+        if (!q) return;
+        const hints = Array.isArray(q.hints) ? q.hints : [];
+        if (!hints.length) return;
+        const cur = Number(soloHintLevelMap.get(q.id) || 0);
+        const next = Math.min(hints.length, cur + 1);
+        soloHintLevelMap.set(q.id, next);
+        syncSoloActiveQuestion();
+        showToast(`Hint ${next} / ${hints.length}`, `Hint ${next} / ${hints.length}`, '', false, 1800);
+      }
+
+      function soloRevealSolution() {
+        const q = getActiveSoloQuestion();
+        if (!q) return;
+        soloRevealedMap.set(q.id, true);
+        syncSoloActiveQuestion();
+      }
+
+      function soloToggleFlag() {
+        const q = getActiveSoloQuestion();
+        if (!q) return;
+        let nextFlag = false;
+        updateWebRecord(q.id, (rec) => {
+          rec.flagged = !rec.flagged;
+          nextFlag = rec.flagged;
+        });
+        syncSoloActiveQuestion();
+        showToast(nextFlag ? 'Flagged for review ⚑' : 'Removed flag', nextFlag ? 'Flagget for repetisjon ⚑' : 'Fjernet flagg', '', false, 1600);
+      }
+
+      function soloSelfGrade(status) {
+        const q = getActiveSoloQuestion();
+        if (!q) return;
+        const isDone = status === 'done';
+        updateWebRecord(q.id, (rec) => {
+          rec.status = isDone ? 'done' : 'revisit';
+          rec.lastAccuracy = isDone ? 1 : 0;
+          if (isDone) {
+            rec.aiAssisted = false;
+            rec.clearCount = Math.max(1, Number(rec.clearCount || 0));
+          }
+        }, {
+          courseId: soloCourseId,
+          kind: q.kind || 'written',
+          qualityAccuracy: isDone ? 1 : 0,
+        });
+        syncSoloActiveQuestion();
+        showToast(
+          isDone ? 'Marked Got It ✓ (Saved)' : 'Marked Revisit ↺ (Saved)',
+          isDone ? 'Markert som kan ✓ (Lagret)' : 'Markert for repetisjon ↺ (Lagret)',
+          'ok',
+          true,
+          1800
+        );
+      }
+
+      async function enterSoloMode({ courseId = '', collectionId = '', topicId = '', filter = null, questionId = '' } = {}) {
+        stopAutoPairRetry();
+        soloMode = true;
+        setView('studio');
+        await loadSoloCatalog();
+        const saved = readSoloPref();
+        const targetCourse = courseId || saved.courseId || soloCatalog[0]?.id || 'math-2588';
+        const targetFilter = filter !== null ? filter : (saved.filter || 'all');
+        const targetCol = collectionId !== undefined && collectionId !== '' ? collectionId : (courseId && courseId !== saved.courseId ? '' : (saved.collectionId || ''));
+        const targetTop = topicId !== undefined && topicId !== '' ? topicId : (courseId && courseId !== saved.courseId ? '' : (saved.topicId || ''));
+        const targetQid = questionId || (targetCourse === saved.courseId ? (saved.questionId || '') : '');
+        await loadSoloCourse(targetCourse, {
+          filter: targetFilter,
+          collectionId: targetCol,
+          topicId: targetTop,
+          questionId: targetQid,
+        });
+      }
+
+      function exitSoloMode() {
+        soloMode = false;
+        persistSoloPref({ active: false });
+        if (creds) {
+          setView('studio');
+          refreshInfo();
+        } else {
+          setView('pair');
+        }
+      }
+
+      $('btn-solo-mode')?.addEventListener('click', () => {
+        if (soloMode) {
+          exitSoloMode();
+        } else {
+          enterSoloMode();
+        }
+      });
+      $('menu-solo-mode')?.addEventListener('click', () => {
+        closeConnMenu();
+        enterSoloMode();
+      });
+      $('btn-waiting-solo')?.addEventListener('click', () => enterSoloMode());
+      $('btn-pair-solo')?.addEventListener('click', () => enterSoloMode());
+
+      $('btn-solo-picker')?.addEventListener('click', () => {
+        soloPickerOpen = !soloPickerOpen;
+        $('solo-picker-panel').hidden = !soloPickerOpen;
+        $('btn-solo-picker').setAttribute('aria-expanded', soloPickerOpen ? 'true' : 'false');
+      });
+
+      document.querySelectorAll('#solo-filter-pills .solo-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          soloFilter = btn.dataset.soloFilter || 'all';
+          soloIndex = 0;
+          rebuildSoloFiltered();
+        });
+      });
+
+      $('solo-collection-select')?.addEventListener('change', (ev) => {
+        soloCollectionId = ev.target.value || '';
+        soloIndex = 0;
+        rebuildSoloFiltered();
+      });
+      $('solo-topic-select')?.addEventListener('change', (ev) => {
+        soloTopicId = ev.target.value || '';
+        soloIndex = 0;
+        rebuildSoloFiltered();
+      });
+
+      $('btn-solo-numeric-check')?.addEventListener('click', () => soloCheckNumeric());
+      $('solo-numeric-input')?.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          soloCheckNumeric();
+        }
+      });
+      $('solo-draft-input')?.addEventListener('input', (ev) => {
+        const q = getActiveSoloQuestion();
+        if (!q) return;
+        const val = ev.target.value;
+        $('solo-draft-status').textContent = tr('Saving…', 'Lagrer…');
+        if (soloDraftSaveTimer) clearTimeout(soloDraftSaveTimer);
+        soloDraftSaveTimer = setTimeout(() => {
+          updateWebRecord(q.id, (rec) => {
+            rec.savedDraft = val;
+            if (val.trim() && (!rec.status || rec.status === 'not_started')) rec.status = 'in_progress';
+          });
+          $('solo-draft-status').textContent = tr('Saved ✓', 'Lagret ✓');
+        }, 380);
+      });
+
+      // -----------------------------------------------------------------------
+      // Inline Math (fx) Scratchpad Side-Dock
+      // -----------------------------------------------------------------------
+      function setMathDockOpen(open, { userAction = false } = {}) {
+        mathDockOpen = Boolean(open);
+        if (userAction) mathDockUserToggled = true;
+        const dock = $('math-dock');
+        const btn = $('btn-math-pad');
+        if (dock) dock.hidden = !mathDockOpen;
+        if (btn) {
+          btn.classList.toggle('is-active', mathDockOpen);
+          btn.setAttribute('aria-pressed', mathDockOpen ? 'true' : 'false');
+        }
+        if (soloMode && activeState) {
+          activeState.notesOpen = mathDockOpen;
+          $('btn-notes')?.classList.toggle('is-active', mathDockOpen);
+        }
+        requestAnimationFrame(() => resizeInkCanvases());
+      }
+
+      function saveMathPadForKey(key) {
+        const ta = $('math-pad-input');
+        if (!ta || !key) return;
+        try {
+          if (ta.value.trim()) sessionStorage.setItem(MATH_PAD_PREFIX + key, ta.value);
+          else sessionStorage.removeItem(MATH_PAD_PREFIX + key);
+        } catch {}
+      }
+
+      function loadMathPadForCurrentQuestion() {
+        const ta = $('math-pad-input');
+        if (!ta) return;
+        let saved = '';
+        try { saved = sessionStorage.getItem(MATH_PAD_PREFIX + currentQuestionKey) || ''; } catch {}
+        ta.value = saved;
+        if ($('math-check-banner')) $('math-check-banner').hidden = true;
+        evaluateMathScratchpad({ skipSave: true });
+      }
+
+      function updateMathCheckVisibility() {
+        const btn = $('btn-math-check');
+        if (!btn) return;
+        const exp = getExpectedAnswerForCurrentQuestion();
+        btn.hidden = !exp;
+      }
+
+      function evaluateMathScratchpad({ skipSave = false } = {}) {
+        const ta = $('math-pad-input');
+        const resEl = $('math-pad-results');
+        if (!ta || !resEl) return;
+        const text = ta.value;
+        if (!skipSave) saveMathPadForKey(currentQuestionKey);
+
+        const engine = window.StudyPadMath;
+        if (!engine) return;
+        const nb = engine.evaluateNotebook(text);
+        lastMathNotebook = nb;
+        window.__studyPadMathSummary = nb.summary || '';
+        window.dispatchEvent(new CustomEvent('studyos:pad-math-change', {
+          detail: {
+            text,
+            summary: nb.summary || '',
+            lines: nb.lines,
+            lastResult: nb.lastResult,
+            questionKey: currentQuestionKey,
+          },
+        }));
+
+        const activeLines = nb.lines.filter((l) => !l.skipped);
+        resEl.textContent = '';
+        if (activeLines.length === 0) {
+          const hint = document.createElement('div');
+          hint.className = 'math-empty-hint';
+          hint.textContent = tr(
+            'Live symbolic & numeric engine (zero internet needed). Supports diff(), integrate(), solve(), matrices, npv(), pv(), gini(), and variables.',
+            'Live symbolsk og numerisk motor (helt offline). Støtter diff(), integrate(), solve(), matriser, npv(), pv(), gini() og variabler.'
+          );
+          resEl.appendChild(hint);
+          return;
+        }
+
+        for (const item of activeLines) {
+          const row = document.createElement('div');
+          row.className = 'math-res-row' + (item.ok ? '' : ' is-err');
+
+          const inDiv = document.createElement('div');
+          inDiv.className = 'math-res-in';
+          inDiv.textContent = `${item.lineNumber}: ${item.input.trim()}`;
+
+          const outDiv = document.createElement('div');
+          outDiv.className = 'math-res-out';
+          if (item.ok) {
+            if (item.latex && window.katex) {
+              outDiv.innerHTML = renderKatexToken(item.latex, false);
+            } else {
+              outDiv.textContent = item.formatted;
+            }
+          } else {
+            outDiv.textContent = item.error || tr('Syntax error', 'Syntaksfeil');
+          }
+
+          row.appendChild(inDiv);
+          row.appendChild(outDiv);
+          resEl.appendChild(row);
+        }
+        updateMathCheckVisibility();
+      }
+
+      $('btn-math-pad')?.addEventListener('click', () => setMathDockOpen(!mathDockOpen, { userAction: true }));
+      $('btn-close-math')?.addEventListener('click', () => setMathDockOpen(false, { userAction: true }));
+      $('math-pad-input')?.addEventListener('input', () => {
+        if ($('math-check-banner')) $('math-check-banner').hidden = true;
+        evaluateMathScratchpad();
+      });
+
+      document.querySelectorAll('#math-keys-bar .math-key-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ta = $('math-pad-input');
+          if (!ta) return;
+          const ins = btn.dataset.ins || '';
+          const start = ta.selectionStart ?? ta.value.length;
+          const end = ta.selectionEnd ?? ta.value.length;
+          const before = ta.value.slice(0, start);
+          const after = ta.value.slice(end);
+          ta.value = before + ins + after;
+          let cursorPos = start + ins.length;
+          if (ins === 'diff(, x)') cursorPos = start + 5;
+          else if (ins === 'solve( = 0, x)') cursorPos = start + 6;
+          ta.focus();
+          try { ta.setSelectionRange(cursorPos, cursorPos); } catch {}
+          evaluateMathScratchpad();
+        });
+      });
+
+      $('btn-math-check')?.addEventListener('click', () => {
+        const exp = getExpectedAnswerForCurrentQuestion();
+        const banner = $('math-check-banner');
+        if (!exp || !window.StudyPadMath || !banner) return;
+        const last = lastMathNotebook?.lastResult;
+        if (!last || !last.ok) {
+          banner.hidden = false;
+          banner.className = 'math-check-banner is-bad';
+          banner.textContent = tr('Enter a calculation first.', 'Skriv inn en utregning først.');
+          return;
+        }
+        const candidate = last.symbolic || (typeof last.value === 'number' ? String(last.value) : last.formatted);
+        const allowPercentScale = exp.unit.trim().startsWith('%');
+        const chk = window.StudyPadMath.checkEquivalent(candidate, String(exp.expected), { tol: exp.tol, allowPercentScale });
+        const matched = Boolean(chk.ok && chk.equivalent);
+        banner.hidden = false;
+        banner.className = 'math-check-banner ' + (matched ? 'is-good' : 'is-bad');
+        banner.textContent = matched
+          ? tr(`Matches expected answer (${exp.expected}) ✓`, `Stemmer med fasit (${exp.expected}) ✓`)
+          : tr(`Result ${last.formatted} ≠ expected ${exp.expected}`, `Resultat ${last.formatted} ≠ fasit ${exp.expected}`);
+        if (matched && soloMode) {
+          const numInp = $('solo-numeric-input');
+          if (numInp && !$('solo-numeric-box').hidden) {
+            numInp.value = candidate;
+            soloCheckNumeric(candidate);
+          }
+        }
+      });
+
+      $('btn-math-insert')?.addEventListener('click', async () => {
+        const nb = lastMathNotebook;
+        const lines = (nb?.lines || []).filter((l) => !l.skipped && l.ok);
+        if (!lines.length) {
+          showToast('Nothing to insert — calculate something first.', 'Ingenting å sette inn — regn ut noe først.', 'err');
+          return;
+        }
+        const block = lines.map((l) => `${l.input.trim()} = ${l.formatted}`).join('\n');
+        const draftTa = $('solo-draft-input');
+        if (soloMode && draftTa && !$('solo-draft-box').hidden) {
+          draftTa.value = draftTa.value.trim() ? `${draftTa.value.trim()}\n${block}` : block;
+          draftTa.dispatchEvent(new Event('input'));
+          showToast('Inserted math steps into Draft ✓', 'Satte inn mattesteg i utkastet ✓', 'ok', true, 2200);
+          return;
+        }
+        const numInp = $('solo-numeric-input');
+        if (soloMode && numInp && !$('solo-numeric-box').hidden && nb.lastResult?.formatted) {
+          numInp.value = typeof nb.lastResult.value === 'number' ? String(nb.lastResult.value) : nb.lastResult.formatted;
+          showToast('Copied result into Numeric Answer ✓', 'Kopierte svar til tallfeltet ✓', 'ok', true, 2200);
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(block);
+          showToast('Copied math steps to clipboard ✓', 'Kopierte mattesteg til utklippstavlen ✓', 'ok', true, 2200);
+        } catch {
+          showToast('Math steps ready in scratchpad.', 'Mattesteg klare i notatfeltet.', '', false, 1800);
+        }
+      });
+
+      $('btn-math-clear')?.addEventListener('click', () => {
+        const ta = $('math-pad-input');
+        if (ta) ta.value = '';
+        if ($('math-check-banner')) $('math-check-banner').hidden = true;
+        evaluateMathScratchpad();
+      });
+
+      // -----------------------------------------------------------------------
+      // Phone AI Companion Modal (Ask Phone AI · Native <dialog>)
+      // -----------------------------------------------------------------------
+      const companionDialog = $('companion-dialog');
+
+      // Progressive light-dismiss fallback for browsers without native <dialog closedby="any">
+      if (companionDialog && !('closedBy' in HTMLDialogElement.prototype)) {
+        const isOutside = (e) => {
+          const r = companionDialog.getBoundingClientRect();
+          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        let pressedOutside = false;
+        companionDialog.addEventListener('pointerdown', (e) => { pressedOutside = isOutside(e); });
+        companionDialog.addEventListener('pointerup', (e) => {
+          if (pressedOutside && isOutside(e)) companionDialog.close();
+          pressedOutside = false;
+        });
+      }
+
+      $('btn-close-companion')?.addEventListener('click', () => {
+        if (companionDialog?.open) companionDialog.close();
+      });
+
+      function loadCachedCompanionSess() {
+        try {
+          const s = JSON.parse(localStorage.getItem(COMPANION_SESS_KEY) || 'null');
+          if (s && s.code && s.pushKey && (!s.expiresAt || Number(s.expiresAt) > Date.now())) return s;
+        } catch {}
+        return null;
+      }
+
+      function saveCachedCompanionSess(sess) {
+        try {
+          if (sess) localStorage.setItem(COMPANION_SESS_KEY, JSON.stringify(sess));
+        } catch {}
+      }
+
+      function buildCompanionContextPayload() {
+        const curState = activeState && typeof activeState === 'object' ? { ...activeState } : {};
+        curState.mathSummary = window.__studyPadMathSummary || '';
+        curState.mathText = $('math-pad-input')?.value || '';
+        curState.soloMode = soloMode;
+        return {
+          activeTitle: String(curState.title || lastActiveTitle || 'Study-OS Solo Pad').trim(),
+          activeCourse: String(curState.course || lastActiveCourse || soloCourseId || 'Study-OS').trim(),
+          activeState: curState,
+        };
+      }
+
+      async function ensureCompanionRelaySession() {
+        // 1. Reuse existing cloud PC pairing session if available
+        if (creds && creds.code && creds.pushKey && !wiredMode) {
+          return { code: creds.code, pushKey: creds.pushKey, expiresAt: creds.expiresAt || (Date.now() + PAIR_TTL_MS) };
+        }
+        // 2. Reuse cached Solo Companion relay session
+        const cached = soloCompanionSess || loadCachedCompanionSess();
+        if (cached && cached.code && cached.pushKey && cached.expiresAt > Date.now()) {
+          soloCompanionSess = cached;
+          return cached;
+        }
+        // 3. Create fresh cloud relay session via StudyPadSnap or /pad/session
+        const ctxPayload = buildCompanionContextPayload();
+        let created = null;
+        if (typeof window.StudyPadSnap?.createCloudSession === 'function') {
+          created = await window.StudyPadSnap.createCloudSession(ctxPayload);
+        } else if (typeof window.StudyPadSnap?.ensureSession === 'function') {
+          created = await window.StudyPadSnap.ensureSession(ctxPayload);
+        } else {
+          created = await postApi('/pad/session', ctxPayload, { authToken: readProfileToken() });
+        }
+        if (!created?.code || !created?.pushKey) {
+          throw new Error(tr('Could not create Phone AI relay session.', 'Kunne ikke opprette Phone AI-økt.'));
+        }
+        soloCompanionSess = {
+          code: String(created.code).toUpperCase(),
+          pushKey: String(created.pushKey),
+          hostToken: String(created.hostToken || ''),
+          expiresAt: Number(created.expiresAt) || (Date.now() + PAIR_TTL_MS),
+        };
+        saveCachedCompanionSess(soloCompanionSess);
+        return soloCompanionSess;
+      }
+
+      function buildCompanionUrl(sess) {
+        const base = (location.protocol === 'http:' || location.protocol === 'https:')
+          ? new URL('./companion.html', location.href).href
+          : 'https://studyos.no/companion.html';
+        return `${base}#c=${encodeURIComponent(sess.code)}&k=${encodeURIComponent(sess.pushKey)}`;
+      }
+
+      async function pushInkAndMathToCompanion(sess, subsetStrokes = null) {
+        const statusEl = $('companion-status');
+        if (!sess) return;
+        const ctxPayload = buildCompanionContextPayload();
+        if (sess.hostToken) {
+          try {
+            await postApi('/pad/context', {
+              code: sess.code,
+              hostToken: sess.hostToken,
+              ...ctxPayload,
+            }, { authToken: readProfileToken() });
+          } catch {}
+        }
+        const exported = await exportInkProcessed(subsetStrokes);
+        if (exported) {
+          await postApi('/pad/push', {
+            code: sess.code,
+            pushKey: sess.pushKey,
+            image: exported.dataUrl,
+            name: 'solo-pad-ink.jpg',
+            autoOcr: false,
+          });
+          const kb = Math.max(1, Math.round(exported.bytes / 1024));
+          if (statusEl) {
+            statusEl.textContent = tr(
+              `Synced ink (${kb} KB) + Math scratchpad to Phone AI ✓`,
+              `Synkroniserte håndskrift (${kb} KB) + matte til Phone AI ✓`
+            );
+          }
+          showToast('Synced ink & math to Phone AI ✓', 'Sendte håndskrift og matte til Phone AI ✓', 'ok', true, 2400);
+        } else if (statusEl) {
+          statusEl.textContent = tr(
+            'Synced exercise & Math scratchpad (no ink drawn yet).',
+            'Synkroniserte oppgave og matte (ingen håndskrift ennå).'
+          );
+        }
+      }
+
+      async function openPhoneAiModal({ pushInkAfterOpen = false, subsetStrokes = null } = {}) {
+        const ctx = buildCompanionContextPayload();
+        if (typeof window.StudyPadSnap?.openCompanionModal === 'function') {
+          try {
+            const sess = await ensureCompanionRelaySession();
+            if (pushInkAfterOpen) {
+              pushInkAndMathToCompanion(sess, subsetStrokes).catch(() => {});
+            } else if (sess?.hostToken) {
+              postApi('/pad/context', { code: sess.code, hostToken: sess.hostToken, ...ctx }, { authToken: readProfileToken() }).catch(() => {});
+            }
+            window.StudyPadSnap.openCompanionModal(sess);
+            return;
+          } catch {
+            // Fall through to built-in modal for clear offline error feedback
+          }
+        }
+        if (!companionDialog) return;
+        const qrEl = $('companion-qr-svg');
+        const codeEl = $('companion-code-pill');
+        const linkInp = $('companion-link-input');
+        const openLink = $('companion-open-link') || $('btn-companion-open');
+        const statusEl = $('companion-status');
+
+        if (qrEl) qrEl.textContent = tr('Creating live relay session…', 'Oppretter live-økt…');
+        if (codeEl) codeEl.hidden = true;
+        if (linkInp) linkInp.value = '';
+        if (statusEl) statusEl.textContent = '';
+
+        if (!companionDialog.open) {
+          try { companionDialog.showModal(); } catch { companionDialog.setAttribute('open', ''); }
+        }
+
+        try {
+          const sess = await ensureCompanionRelaySession();
+          const compUrl = buildCompanionUrl(sess);
+          if (linkInp) linkInp.value = compUrl;
+          if (openLink) openLink.href = compUrl;
+          if (codeEl) {
+            codeEl.textContent = sess.code;
+            codeEl.hidden = false;
+          }
+          if (qrEl) {
+            if (typeof window.StudyPadSnap?.renderQrSvg === 'function') {
+              qrEl.innerHTML = window.StudyPadSnap.renderQrSvg(compUrl, 200);
+            } else {
+              qrEl.textContent = compUrl;
+            }
+          }
+          if (statusEl) {
+            statusEl.textContent = tr(
+              'Scan QR on your phone — works even with zero laptop!',
+              'Skann QR med mobilen — fungerer helt uten PC!'
+            );
+          }
+          if (pushInkAfterOpen) {
+            await pushInkAndMathToCompanion(sess, subsetStrokes);
+          } else if (sess.hostToken) {
+            postApi('/pad/context', { code: sess.code, hostToken: sess.hostToken, ...ctx }, { authToken: readProfileToken() }).catch(() => {});
+          }
+        } catch (err) {
+          if (qrEl) qrEl.textContent = tr('Offline — connect to internet for Phone AI QR.', 'Frakoblet — koble til internett for Phone AI QR.');
+          if (statusEl) statusEl.textContent = err?.message || '';
+        }
+      }
+
+      $('btn-phone-ai')?.addEventListener('click', () => openPhoneAiModal());
+      $('menu-phone-ai')?.addEventListener('click', () => {
+        closeConnMenu();
+        openPhoneAiModal();
+      });
+      $('btn-companion-copy')?.addEventListener('click', async () => {
+        const val = $('companion-link-input')?.value || '';
+        if (!val) return;
+        try {
+          await navigator.clipboard.writeText(val);
+          showToast('Copied Phone AI link ✓', 'Kopierte Phone AI-lenke ✓', 'ok', true, 2000);
+        } catch {
+          $('companion-link-input')?.select();
+        }
+      });
+      $('btn-companion-push-ink')?.addEventListener('click', async () => {
+        try {
+          const sess = await ensureCompanionRelaySession();
+          await pushInkAndMathToCompanion(sess);
+        } catch (err) {
+          showToast(err?.message || 'Could not sync to Phone AI.', err?.message || 'Kunne ikke synkronisere til Phone AI.', 'err');
+        }
+      });
+
+      // -----------------------------------------------------------------------
       // Bilingual Localization (EN / NB)
       // -----------------------------------------------------------------------
       function renderActionButtonLabels() {
+        const isPureSolo = soloMode && !creds;
         $('lbl-submit-ink').textContent = inkSubmitKind === 'ink'
-          ? tr('Sending…', 'Sender…')
-          : tr('Submit Ink → PC', 'Send håndskrift → PC');
+          ? tr('Saving…', 'Lagrer…')
+          : (isPureSolo ? tr('Save Ink', 'Lagre håndskrift') : tr('Submit Ink → PC', 'Send håndskrift → PC'));
         $('lbl-submit-ocr').textContent = inkSubmitKind === 'ocr'
           ? tr('Sending OCR…', 'Sender OCR…')
-          : tr('Ink → OCR to PC', 'Håndskrift → OCR');
+          : (isPureSolo ? tr('Phone AI Vision', 'Phone AI-syn') : tr('Ink → OCR to PC', 'Håndskrift → OCR'));
         $('btn-paste-lbl').textContent = snapSubmitting
           ? tr('Cropping & sending…', 'Beskjærer og sender…')
           : tr('Paste Screenshot & Send', 'Lim inn skjermbilde og send');
@@ -6400,6 +8371,29 @@
         const setAttr = (id, attr, en, nbStr) => { const el = $(id); if (el) el.setAttribute(attr, tr(en, nbStr)); };
 
         setText('zen-lbl', 'Zen Canvas', 'Fullskjerm');
+        setText('solo-mode-lbl', 'Solo Study', 'Solo-modus');
+        setText('phone-ai-lbl', 'Phone AI', 'Mobil-AI');
+        setText('menu-solo-lbl', 'Solo Pad Study (No PC)', 'Solo-studie (uten PC)');
+        setText('menu-phone-ai-lbl', 'Ask Phone AI (QR Companion)', 'Spør Mobil-AI (QR)');
+        setText('waiting-solo-lbl', 'Study Solo (No PC)', 'Les solo (uten PC)');
+        setText('btn-pair-solo-lbl', 'Solo Pad Mode · Study Without PC', 'Solo-modus · Les helt uten PC');
+        setText('math-pad-lbl', 'Math', 'Matte');
+        setText('math-dock-title-lbl', 'Math Scratchpad', 'Mattekladd');
+        setText('btn-math-check', 'Check vs Answer', 'Sjekk mot fasit');
+        setText('btn-math-insert', 'Insert into Draft', 'Sett inn i utkast');
+        setText('btn-math-clear', 'Clear', 'Tøm');
+        setText('solo-courses-lbl', 'Course', 'Emne');
+        setText('solo-filter-lbl', 'Filter', 'Filter');
+        setText('sf-all', 'All', 'Alle');
+        setText('sf-exam', 'Exam Priority', 'Eksamensfokus');
+        setText('sf-revisit', 'Revisit', 'Repeter');
+        setText('sf-todo', 'Unanswered', 'Ubesvarte');
+        setText('solo-numeric-lbl', 'Numeric Answer', 'Tall-svar');
+        setText('solo-draft-lbl', 'Your Working / Draft', 'Utregning / Utkast');
+        setText('companion-dialog-title', 'Phone AI Companion', 'Mobil-AI-hjelper');
+        setText('companion-dialog-sub', 'Scan with your iPhone / phone camera to open ChatGPT, Claude, or Gemini vision helper synced with this exercise, your ink, and Math scratchpad.', 'Skann med mobilkameraet for å åpne ChatGPT-, Claude- eller Gemini-hjelp synkronisert med oppgaven, håndskriften og mattekladden.');
+        setText('btn-companion-push-ink', 'Send Current Ink & Math', 'Send håndskrift og matte');
+        setText('btn-companion-copy', 'Copy', 'Kopier');
         setText('conn-menu-lbl', 'Switch', 'Bytt');
         setText('menu-resync-lbl', 'Re-sync Account', 'Synkroniser konto på nytt');
         setText('menu-switch-lbl', 'Switch / Pair Another PC', 'Bytt / koble til annen PC');
@@ -6552,7 +8546,20 @@
         const freshHash = parseFreshUrlCreds();
         const urlParams = new URLSearchParams(location.search || '');
         const isLocalHost = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
-        const wantWired = urlParams.get('wired') === '1' || (isLocalHost && !freshHash);
+        const soloParam = urlParams.get('solo');
+        const courseParam = urlParams.get('course') || '';
+        const wantSolo = soloParam === '1' || soloParam === 'true' || (Boolean(courseParam) && !freshHash && urlParams.get('wired') !== '1');
+        const wantWired = !wantSolo && (urlParams.get('wired') === '1' || (isLocalHost && !freshHash));
+
+        if (wantSolo) {
+          await enterSoloMode({
+            courseId: courseParam,
+            collectionId: urlParams.get('collection') || '',
+            topicId: urlParams.get('topic') || '',
+            questionId: urlParams.get('q') || '',
+          });
+          return;
+        }
 
         if (wantWired) {
           wiredMode = true;
@@ -6582,6 +8589,12 @@
         const saved = loadSavedCreds();
         if (saved) {
           activateSession(saved, { viaAccount: Boolean(saved.viaAccount), nickname: saved.nickname || '' });
+          return;
+        }
+
+        const savedSolo = readSoloPref();
+        if (savedSolo?.active) {
+          await enterSoloMode();
           return;
         }
 

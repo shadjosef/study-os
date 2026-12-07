@@ -1,0 +1,2859 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Study-OS Phone AI Companion — live mirrored active question, auto-cropped Xiaomi Pad ink, math scratchpad, and 1-tap handoff to ChatGPT, Claude, Gemini, AI Studio, and Adamlite Vision.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Study-OS AI">
+  <meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#090d0c" media="(prefers-color-scheme: dark)">
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('study-os-theme-v2');
+        var mode = 'system';
+        if (raw === 'dark' || raw === 'light') {
+          mode = raw;
+        } else if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && (parsed.theme === 'dark' || parsed.theme === 'light')) mode = parsed.theme;
+        }
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (mode === 'dark' || mode === 'light') {
+          if (meta) meta.content = mode;
+          document.documentElement.dataset.theme = mode;
+        } else {
+          if (meta) meta.content = 'light dark';
+          var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          document.documentElement.dataset.theme = sysDark ? 'dark' : 'light';
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <title>Study-OS Phone AI Companion</title>
+  <link rel="shortcut icon" href="/favicon.ico?v=3">
+  <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
+  <link rel="icon" type="image/png" href="/pwa/favicon-96-v3.png" sizes="96x96">
+  <link rel="apple-touch-icon" href="/pwa/icon-192-v2.png">
+  <link rel="stylesheet" href="./vendor/katex.min.css">
+  <script defer src="./vendor/katex.min.js"></script>
+  <script defer src="./vendor/auto-render.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f3f5f7;
+      --panel: #ffffff;
+      --panel-alt: #eef2f5;
+      --ink: #111615;
+      --muted: #4e5c59;
+      --line: rgba(17, 22, 21, 0.09);
+      --accent: #0f6e57;
+      --accent-hover: #0b5845;
+      --accent-soft: rgba(15, 110, 87, 0.11);
+      --focus-ring: #0a5844;
+      --good: #126840;
+      --good-soft: rgba(18, 104, 64, 0.12);
+      --warn: #9a5706;
+      --warn-soft: rgba(217, 119, 6, 0.13);
+      --bad: #b91c34;
+      --bad-soft: rgba(185, 28, 52, 0.11);
+      --glass-bg: rgba(255, 255, 255, 0.74);
+      --glass-strong: rgba(255, 255, 255, 0.9);
+      --glass-edge: rgba(17, 22, 21, 0.09);
+      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      --shadow-sm: 0 2px 10px rgba(15, 23, 21, 0.05);
+      --shadow-md: 0 12px 34px rgba(15, 23, 21, 0.09), 0 2px 6px rgba(15, 23, 21, 0.04);
+      --shadow-lg: 0 22px 58px rgba(15, 23, 21, 0.16), 0 4px 14px rgba(15, 23, 21, 0.06);
+      --r-sm: 12px;
+      --r-md: 16px;
+      --r-lg: 22px;
+      --r-xl: 26px;
+      --r-pill: 999px;
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #090d0c;
+      --panel: #131a18;
+      --panel-alt: #1a2320;
+      --ink: #eff4f2;
+      --muted: #93a59f;
+      --line: rgba(255, 255, 255, 0.09);
+      --accent: #34c78b;
+      --accent-hover: #46d69b;
+      --accent-soft: rgba(52, 199, 139, 0.15);
+      --focus-ring: #6ee7b7;
+      --good: #3dd18c;
+      --good-soft: rgba(61, 209, 140, 0.15);
+      --warn: #f0b651;
+      --warn-soft: rgba(240, 182, 81, 0.15);
+      --bad: #f27487;
+      --bad-soft: rgba(242, 116, 135, 0.15);
+      --glass-bg: rgba(18, 26, 23, 0.78);
+      --glass-strong: rgba(21, 30, 27, 0.92);
+      --glass-edge: rgba(255, 255, 255, 0.12);
+      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.32);
+      --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.24);
+      --shadow-lg: 0 28px 72px rgba(0, 0, 0, 0.62), 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #090d0c;
+        --panel: #131a18;
+        --panel-alt: #1a2320;
+        --ink: #eff4f2;
+        --muted: #93a59f;
+        --line: rgba(255, 255, 255, 0.09);
+        --accent: #34c78b;
+        --accent-hover: #46d69b;
+        --accent-soft: rgba(52, 199, 139, 0.15);
+        --focus-ring: #6ee7b7;
+        --good: #3dd18c;
+        --good-soft: rgba(61, 209, 140, 0.15);
+        --warn: #f0b651;
+        --warn-soft: rgba(240, 182, 81, 0.15);
+        --bad: #f27487;
+        --bad-soft: rgba(242, 116, 135, 0.15);
+        --glass-bg: rgba(18, 26, 23, 0.78);
+        --glass-strong: rgba(21, 30, 27, 0.92);
+        --glass-edge: rgba(255, 255, 255, 0.12);
+        --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+        --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.32);
+        --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.24);
+        --shadow-lg: 0 28px 72px rgba(0, 0, 0, 0.62), 0 4px 16px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    [hidden] { display: none !important; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      overflow-x: clip;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 92% 42% at 50% -14%, rgba(15, 110, 87, 0.12), transparent 68%),
+        radial-gradient(ellipse 56% 36% at 92% 8%, rgba(56, 189, 248, 0.08), transparent 64%);
+      background-attachment: fixed;
+      color: var(--ink);
+      font: 15px/1.52 -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      padding:
+        max(10px, env(safe-area-inset-top))
+        max(12px, env(safe-area-inset-right))
+        max(28px, calc(env(safe-area-inset-bottom) + 18px))
+        max(12px, env(safe-area-inset-left));
+    }
+
+    html[data-theme="dark"] body {
+      background-image:
+        radial-gradient(ellipse 88% 38% at 50% -12%, rgba(52, 199, 139, 0.14), transparent 66%),
+        radial-gradient(ellipse 52% 32% at 88% 6%, rgba(45, 160, 220, 0.07), transparent 64%);
+    }
+
+    button, input, textarea {
+      font: inherit;
+    }
+
+    button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
+      outline: 2.5px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* ---------------- Floating Liquid Glass Header ---------------- */
+    .glass-header {
+      position: sticky;
+      top: max(8px, env(safe-area-inset-top));
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px 6px 10px;
+      border-radius: var(--r-pill);
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px) saturate(185%);
+      -webkit-backdrop-filter: blur(22px) saturate(185%);
+      border: 1px solid var(--glass-edge);
+      box-shadow: var(--glass-highlight), var(--shadow-md);
+    }
+
+    .brand-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      display: block;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(52, 199, 139, 0.25);
+    }
+
+    .brand-copy {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 13.5px;
+      font-weight: 730;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+
+    .conn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 650;
+      color: var(--muted);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .conn-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+    .conn-pill.is-live { color: var(--good); }
+    .conn-pill.is-live .conn-dot {
+      background: var(--good);
+      box-shadow: 0 0 0 3px var(--good-soft);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+    .conn-pill.is-warn { color: var(--warn); }
+    .conn-pill.is-warn .conn-dot { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
+    .conn-pill.is-err { color: var(--bad); }
+    .conn-pill.is-err .conn-dot { background: var(--bad); }
+
+    @keyframes pulse-dot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.16); opacity: 0.72; }
+    }
+
+    .hdr-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0;
+      border-radius: var(--r-pill);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 140ms ease, transform 100ms ease;
+    }
+    .icon-btn:hover { background: var(--panel-alt); }
+    .icon-btn:active { transform: scale(0.94); }
+    .icon-btn.is-spinning svg { animation: spin 720ms linear infinite; }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .room-chip {
+      min-height: 36px;
+      padding: 0 11px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--glass-edge);
+      background: color-mix(in srgb, var(--panel) 84%, transparent);
+      color: var(--ink);
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    /* ---------------- Theme Toggle Icon Visibility (MWG) ---------------- */
+    .theme-ico-light { display: none; }
+    .theme-ico-dark { display: inline-flex; }
+    html[data-theme="dark"] .theme-ico-light { display: inline-flex; }
+    html[data-theme="dark"] .theme-ico-dark { display: none; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) .theme-ico-light { display: inline-flex; }
+      :root:not([data-theme="light"]) .theme-ico-dark { display: none; }
+    }
+
+    /* ---------------- Liquid Glass Cards ---------------- */
+    .glass-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid var(--glass-edge);
+      border-radius: var(--r-xl);
+      padding: 16px;
+      box-shadow: var(--glass-highlight), var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-kicker-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .kicker {
+      font-size: 11px;
+      font-weight: 760;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .badge-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: var(--r-pill);
+      background: var(--panel-alt);
+      border: 1px solid var(--line);
+      font-size: 11.5px;
+      font-weight: 660;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .pill-badge.is-accent {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+      color: var(--accent);
+    }
+    .pill-badge.is-warn {
+      background: var(--warn-soft);
+      border-color: color-mix(in srgb, var(--warn) 38%, transparent);
+      color: var(--warn);
+    }
+    .pill-badge.is-good {
+      background: var(--good-soft);
+      border-color: color-mix(in srgb, var(--good) 38%, transparent);
+      color: var(--good);
+    }
+
+    /* ---------------- Connect View ---------------- */
+    .connect-hero {
+      padding: 20px 18px;
+      gap: 14px;
+    }
+
+    .connect-hero h1 {
+      margin: 0;
+      font-size: 23px;
+      font-weight: 760;
+      letter-spacing: -0.03em;
+      line-height: 1.18;
+      text-wrap: balance;
+    }
+
+    .connect-hero p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .account-discover-box {
+      padding: 14px;
+      border-radius: var(--r-lg);
+      background: linear-gradient(135deg, var(--accent-soft), color-mix(in srgb, var(--panel) 84%, transparent));
+      border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .account-discover-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .account-discover-title {
+      font-size: 14.5px;
+      font-weight: 700;
+    }
+
+    .account-discover-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 660;
+      color: var(--muted);
+    }
+
+    .text-input {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      font-size: 15px;
+    }
+
+    .text-input.is-code {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      letter-spacing: 0.08em;
+    }
+
+    .divider-or {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .divider-or::before, .divider-or::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--line);
+    }
+
+    /* ---------------- Buttons ---------------- */
+    .btn-primary, .btn-glass, .btn-pill {
+      min-height: 46px;
+      padding: 10px 16px;
+      border-radius: var(--r-md);
+      font-size: 14.5px;
+      font-weight: 680;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      text-decoration: none;
+      touch-action: manipulation;
+      transition: transform 110ms var(--ease-spring), background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    }
+    .btn-primary:active, .btn-glass:active, .btn-pill:active { transform: scale(0.97); }
+
+    .btn-primary {
+      border: 1px solid color-mix(in srgb, var(--accent) 85%, #ffffff);
+      background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, #ffffff), var(--accent));
+      color: #ffffff;
+      box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 32%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+    html[data-theme="dark"] .btn-primary {
+      color: #061510;
+      box-shadow: 0 10px 26px rgba(52, 199, 139, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+    .btn-glass {
+      border: 1px solid var(--glass-edge);
+      background: color-mix(in srgb, var(--panel) 86%, transparent);
+      color: var(--ink);
+      box-shadow: var(--glass-highlight), var(--shadow-sm);
+    }
+    .btn-glass:hover:not(:disabled) { background: var(--panel-alt); }
+
+    button:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .inline-err {
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--bad-soft);
+      color: var(--bad);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* ---------------- Active Question Card ---------------- */
+    .q-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 730;
+      letter-spacing: -0.022em;
+      line-height: 1.24;
+    }
+
+    .q-prompt {
+      font-size: 14.5px;
+      line-height: 1.56;
+      color: var(--ink);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .q-prompt .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 4px 0;
+      margin: 8px 0;
+    }
+
+    .q-options {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .q-opt {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 10px 12px;
+      border-radius: var(--r-md);
+      background: color-mix(in srgb, var(--panel) 84%, transparent);
+      border: 1px solid var(--line);
+      font-size: 13.5px;
+      line-height: 1.44;
+    }
+    .q-opt.is-selected {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+    }
+
+    .q-opt-letter {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      background: var(--panel-alt);
+      border: 1px solid var(--line);
+      font-size: 12px;
+      font-weight: 750;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .q-opt.is-selected .q-opt-letter {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    html[data-theme="dark"] .q-opt.is-selected .q-opt-letter { color: #061510; }
+
+    .scratch-box {
+      padding: 11px 13px;
+      border-radius: var(--r-md);
+      background: var(--panel-alt);
+      border: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .scratch-label {
+      font-size: 11px;
+      font-weight: 740;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .scratch-content {
+      margin: 0;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 12.5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--ink);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 20px 12px;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+
+    /* ---------------- Live Pad Canvas Preview ---------------- */
+    .seg-tabs {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: var(--r-pill);
+      background: var(--panel-alt);
+      border: 1px solid var(--line);
+      gap: 2px;
+    }
+
+    .seg-btn {
+      min-height: 36px;
+      padding: 5px 12px;
+      border-radius: var(--r-pill);
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 680;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .seg-btn.is-active {
+      background: var(--panel);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .canvas-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: var(--r-lg);
+      overflow: hidden;
+      background: #ffffff;
+      border: 1px solid var(--line);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #ink-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #ink-snap-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #ffffff;
+      display: block;
+    }
+
+    .canvas-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 16px;
+      text-align: center;
+      color: #64748b;
+      font-size: 13px;
+      pointer-events: none;
+    }
+
+    .canvas-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .canvas-meta {
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ---------------- 1-Tap AI Handoff Dock (Hero) ---------------- */
+    .handoff-card {
+      background: linear-gradient(160deg, color-mix(in srgb, var(--accent-soft) 72%, var(--glass-strong)), var(--glass-bg));
+      border-color: color-mix(in srgb, var(--accent) 30%, var(--glass-edge));
+    }
+
+    .mode-pills {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .mode-pill {
+      min-height: 44px;
+      padding: 8px 10px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel) 84%, transparent);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 660;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      touch-action: manipulation;
+      text-align: center;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 100ms ease;
+    }
+    .mode-pill:active:not(:disabled) { transform: scale(0.97); }
+    .mode-pill.is-active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 26%, transparent);
+    }
+    html[data-theme="dark"] .mode-pill.is-active { color: #061510; }
+
+    .hero-share-btn {
+      width: 100%;
+      min-height: 54px;
+      font-size: 15.5px;
+      font-weight: 740;
+      border-radius: 18px;
+      letter-spacing: -0.01em;
+    }
+
+    .provider-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .provider-btn {
+      min-height: 48px;
+      padding: 10px 12px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--glass-edge);
+      background: color-mix(in srgb, var(--panel) 90%, transparent);
+      color: var(--ink);
+      font-size: 13.5px;
+      font-weight: 680;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: var(--glass-highlight), var(--shadow-sm);
+      transition: transform 100ms ease, background-color 140ms ease;
+    }
+    .provider-btn:active { transform: scale(0.97); }
+    .provider-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* ---------------- Adamlite Vision Ask ---------------- */
+    .quick-chips {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .quick-chips::-webkit-scrollbar { display: none; }
+
+    .chip-btn {
+      min-height: 40px;
+      padding: 7px 13px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 640;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+      touch-action: manipulation;
+    }
+    .chip-btn:hover { background: var(--panel-alt); }
+
+    .ask-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .ask-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      font-size: 14.5px;
+    }
+
+    .ask-send {
+      min-width: 54px;
+      padding: 0 16px;
+    }
+
+    .ai-reply-box {
+      padding: 13px 14px;
+      border-radius: var(--r-lg);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      font-size: 14px;
+      line-height: 1.56;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ai-reply-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 660;
+    }
+
+    .ai-reply-body {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .inline-auth-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      border-radius: var(--r-md);
+      background: var(--panel-alt);
+      border: 1px solid var(--line);
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* ---------------- MCP / Shortcuts Utility ---------------- */
+    .utility-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .privacy-note {
+      margin: 0;
+      font-size: 11.5px;
+      line-height: 1.44;
+      color: var(--muted);
+    }
+
+    /* ---------------- Live Toast ---------------- */
+    .toast-region {
+      position: fixed;
+      left: 50%;
+      bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px));
+      transform: translateX(-50%) translateY(16px);
+      z-index: 90;
+      max-width: min(92vw, 440px);
+      padding: 11px 16px;
+      border-radius: var(--r-pill);
+      background: rgba(15, 23, 21, 0.92);
+      color: #f3faf7;
+      border: 1px solid rgba(52, 199, 139, 0.36);
+      box-shadow: var(--shadow-lg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      font-size: 13px;
+      font-weight: 640;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 200ms var(--ease-spring);
+    }
+    .toast-region.is-show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .toast-region.is-err {
+      border-color: rgba(242, 116, 135, 0.5);
+    }
+
+    /* ---------------- Room Switcher Modal (<dialog closedby="any">) ---------------- */
+    dialog.sheet-dialog {
+      margin: auto;
+      padding: 0;
+      width: min(92vw, 390px);
+      border-radius: var(--r-xl);
+      border: 1px solid var(--glass-edge);
+      background: var(--glass-strong);
+      color: var(--ink);
+      box-shadow: var(--shadow-lg);
+      backdrop-filter: blur(24px) saturate(185%);
+      -webkit-backdrop-filter: blur(24px) saturate(185%);
+    }
+    dialog.sheet-dialog:modal {
+      overscroll-behavior: contain;
+    }
+    dialog.sheet-dialog::backdrop {
+      background: rgba(9, 13, 12, 0.48);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+    .sheet-body {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sheet-head h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 720;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Floating Liquid Glass Header -->
+    <header class="glass-header">
+      <div class="brand-group">
+        <img class="brand-logo" src="/pwa/favicon-48-v3.png" alt="Study-OS" width="28" height="28">
+        <div class="brand-copy">
+          <span class="brand-title">Study-OS Companion</span>
+          <span id="conn-pill" class="conn-pill">
+            <span class="conn-dot" aria-hidden="true"></span>
+            <span id="conn-label">Not connected</span>
+          </span>
+        </div>
+      </div>
+      <div class="hdr-actions">
+        <button type="button" id="btn-room-chip" class="room-chip" hidden aria-label="Manage connected room">------</button>
+        <button type="button" id="btn-refresh" class="icon-btn" aria-label="Refresh question and Pad ink" title="Refresh">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        </button>
+        <button type="button" id="btn-theme" class="icon-btn" aria-label="Toggle color theme" title="Toggle theme">
+          <span class="theme-ico-dark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </span>
+          <span class="theme-ico-light" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          </span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Connection / Discovery View -->
+    <main id="view-connect" class="glass-card connect-hero">
+      <div>
+        <span class="kicker">Phone AI Bridge</span>
+        <h1>Pick up your phone, ask any AI in one tap.</h1>
+        <p>Mirrors your live Study-OS question, handwritten Pad ink, and math scratchpad — read-only, never interrupts your Pad.</p>
+      </div>
+
+      <section id="account-discover-box" class="account-discover-box" hidden>
+        <div class="account-discover-meta">
+          <span class="kicker">Active Study-OS Account</span>
+          <span id="acct-discover-title" class="account-discover-title">Room ready</span>
+          <span id="acct-discover-sub" class="account-discover-sub">Checking live presence…</span>
+        </div>
+        <button type="button" id="btn-acct-connect" class="btn-primary">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          <span>1-Tap Connect</span>
+        </button>
+      </section>
+
+      <div id="connect-divider" class="divider-or" hidden>Or connect manually</div>
+
+      <form id="manual-connect-form" class="field-group" novalidate>
+        <label class="field-label" for="inp-room-code">Room Code or Pasted Companion / Pad Link</label>
+        <input id="inp-room-code" class="text-input is-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="6-char code or https://studyos.no/companion.html#c=…">
+
+        <div id="manual-key-group" class="field-group" hidden>
+          <label class="field-label" for="inp-room-key">Room Capability Key</label>
+          <input id="inp-room-key" class="text-input is-code" type="text" autocomplete="off" spellcheck="false" placeholder="32-char room key (from QR link)">
+        </div>
+
+        <button type="submit" id="btn-manual-connect" class="btn-primary">Connect Companion</button>
+      </form>
+
+      <div id="connect-error" class="inline-err" role="alert" hidden></div>
+    </main>
+
+    <!-- Live Mirrored Workspace View -->
+    <main id="view-live" hidden style="display:flex;flex-direction:column;gap:12px;">
+      <!-- 1. Active Question Card -->
+      <section class="glass-card" aria-label="Active Question">
+        <div class="card-kicker-row">
+          <span id="q-course-kicker" class="kicker">Active Exercise</span>
+          <div class="badge-row">
+            <span id="q-index-badge" class="pill-badge is-accent" hidden>Q 1/1</span>
+            <span id="q-blind-badge" class="pill-badge is-warn" hidden>Blind Exam</span>
+            <span id="q-flag-badge" class="pill-badge" hidden>Flagged</span>
+          </div>
+        </div>
+        <h2 id="q-title" class="q-title">Waiting for active question…</h2>
+        <div id="q-prompt" class="q-prompt empty-state">Open an exercise on your Xiaomi Pad or laptop — it will mirror here live.</div>
+        <ul id="q-options" class="q-options" hidden></ul>
+        <div id="q-scratch-box" class="scratch-box" hidden>
+          <span class="scratch-label">Math Scratchpad</span>
+          <pre id="q-scratch-text" class="scratch-content"></pre>
+        </div>
+        <div id="q-ocr-box" class="scratch-box" hidden>
+          <span class="scratch-label">Transcribed Handwriting</span>
+          <div id="q-ocr-text" class="scratch-content"></div>
+        </div>
+      </section>
+
+      <!-- 2. Live Pad Canvas Preview -->
+      <section class="glass-card" aria-label="Live Pad Canvas">
+        <div class="card-kicker-row">
+          <span class="kicker">Live Pad Ink</span>
+          <div id="canvas-mode-tabs" class="seg-tabs" hidden>
+            <button type="button" id="tab-live-ink" class="seg-btn is-active">Live Canvas</button>
+            <button type="button" id="tab-snap-img" class="seg-btn">Cropped Snap</button>
+          </div>
+        </div>
+
+        <div class="canvas-stage">
+          <canvas id="ink-canvas" aria-label="Live mirrored handwriting canvas"></canvas>
+          <img id="ink-snap-img" alt="Auto-cropped handwritten work from Study-OS Pad" hidden>
+          <div id="canvas-empty" class="canvas-placeholder">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+            <span>Write on your Xiaomi Pad — strokes mirror here in real time.</span>
+          </div>
+        </div>
+
+        <div class="canvas-footer">
+          <span id="canvas-meta" class="canvas-meta">No strokes captured yet</span>
+          <button type="button" id="btn-capture-png" class="btn-glass" style="min-height:44px;padding:8px 14px;font-size:13px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+            <span>Capture Canvas PNG</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. 1-Tap AI Handoff Dock (Hero) -->
+      <section class="glass-card handoff-card" aria-label="1-Tap AI Handoff">
+        <div class="card-kicker-row">
+          <span class="kicker">1-Tap AI Handoff</span>
+          <span id="handoff-blind-note" class="pill-badge is-warn" hidden>Spoilers Locked</span>
+        </div>
+
+        <div class="mode-pills" role="radiogroup" aria-label="Tutor prompt mode">
+          <button type="button" class="mode-pill is-active" data-mode="hint" role="radio" aria-checked="true">Hint Only (No Spoiler)</button>
+          <button type="button" class="mode-pill" data-mode="check" role="radio" aria-checked="false">Check My Steps</button>
+          <button type="button" class="mode-pill" data-mode="concept" role="radio" aria-checked="false">Explain Concept</button>
+          <button type="button" class="mode-pill" data-mode="solution" id="mode-btn-solution" role="radio" aria-checked="false">Full Solution</button>
+        </div>
+
+        <button type="button" id="btn-hero-share" class="btn-primary hero-share-btn">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+          <span>Share Canvas + Question</span>
+        </button>
+
+        <div class="provider-grid">
+          <button type="button" class="provider-btn" data-provider="chatgpt">
+            <span class="provider-dot" style="background:#10a37f" aria-hidden="true"></span>
+            <span>ChatGPT</span>
+          </button>
+          <button type="button" class="provider-btn" data-provider="claude">
+            <span class="provider-dot" style="background:#d97757" aria-hidden="true"></span>
+            <span>Claude</span>
+          </button>
+          <button type="button" class="provider-btn" data-provider="gemini">
+            <span class="provider-dot" style="background:#4285f4" aria-hidden="true"></span>
+            <span>Gemini</span>
+          </button>
+          <button type="button" class="provider-btn" data-provider="aistudio">
+            <span class="provider-dot" style="background:#8b5cf6" aria-hidden="true"></span>
+            <span>AI Studio</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 4. Built-in Live Adamlite Vision Ask -->
+      <section class="glass-card" aria-label="Adamlite Vision Tutor">
+        <div class="card-kicker-row">
+          <span class="kicker">Adamlite Vision (Built-In)</span>
+          <span id="adamlite-quota" class="pill-badge" hidden>Vision Ready</span>
+        </div>
+
+        <div id="adamlite-auth-bar" class="inline-auth-bar" hidden>
+          <span>Sign in to Study-OS on this phone (or paste your Profile Key) to ask Adamlite Vision directly here — ChatGPT, Claude &amp; Gemini above work with zero sign-in.</span>
+          <div class="ask-row">
+            <input id="inp-profile-token" class="ask-input is-code" type="password" autocomplete="off" placeholder="soc1_… profile key">
+            <button type="button" id="btn-save-profile-token" class="btn-glass" style="min-height:46px;padding:0 14px;">Save</button>
+          </div>
+        </div>
+
+        <div class="quick-chips">
+          <button type="button" class="chip-btn" data-ask="Check my handwriting step by step and point out the first slip." data-ask-mode="check">Check my handwriting</button>
+          <button type="button" class="chip-btn" data-ask="Give me one focused next-step hint without spoiling the final answer." data-ask-mode="hint">Next step hint</button>
+          <button type="button" class="chip-btn" data-ask="Explain the core formula or concept I need here." data-ask-mode="concept">Explain concept</button>
+        </div>
+
+        <form id="adamlite-form" class="ask-row" novalidate>
+          <input id="inp-adamlite" class="ask-input" type="text" placeholder="Ask Adamlite about your Pad ink…" autocomplete="off">
+          <button type="submit" id="btn-adamlite-send" class="btn-primary ask-send" aria-label="Ask Adamlite Vision">Ask</button>
+        </form>
+
+        <div id="adamlite-reply" class="ai-reply-box" hidden>
+          <div class="ai-reply-head">
+            <span id="adamlite-reply-meta">Adamlite Vision</span>
+            <button type="button" id="btn-clear-reply" style="border:0;background:none;color:var(--muted);font-weight:650;cursor:pointer;padding:4px 6px;">Clear</button>
+          </div>
+          <div id="adamlite-reply-body" class="ai-reply-body"></div>
+        </div>
+      </section>
+
+      <!-- 5. MCP & iOS Shortcuts Bridge -->
+      <section class="glass-card" aria-label="Shortcuts and MCP Bridge">
+        <div class="card-kicker-row">
+          <span class="kicker">Shortcuts &amp; MCP Bridge</span>
+          <span class="pill-badge">JSON API</span>
+        </div>
+        <div class="utility-grid">
+          <button type="button" id="btn-copy-json" class="btn-glass" style="font-size:13px;">Copy JSON Context</button>
+          <button type="button" id="btn-copy-bridge" class="btn-glass" style="font-size:13px;">Copy Bridge URL</button>
+        </div>
+        <p class="privacy-note">Privacy: The <code>/pad/context</code> bridge URL carries your private room capability key (or uses your Bearer token). Keep it private and never post it publicly.</p>
+      </section>
+    </main>
+  </div>
+
+  <!-- Room Switcher / Info Sheet -->
+  <dialog id="room-sheet" class="sheet-dialog" closedby="any" aria-labelledby="room-sheet-title">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 id="room-sheet-title">Companion Connection</h2>
+        <button type="button" id="btn-close-sheet" class="icon-btn" aria-label="Close connection sheet">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="sheet-room-summary" class="scratch-box">
+        <span class="scratch-label">Active Session</span>
+        <div id="sheet-room-meta" class="scratch-content">Not connected</div>
+      </div>
+      <button type="button" id="btn-sheet-reconnect" class="btn-glass">Reconnect Live Stream</button>
+      <button type="button" id="btn-sheet-disconnect" class="btn-glass" style="color:var(--bad);">Disconnect / Switch Room</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast-region" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const DEFAULT_API = 'https://shadjosef-study-os.shadjosef-study-os.workers.dev';
+      const PROFILE_TOKEN_KEY = 'study-os-community-profile';
+      const THEME_STORAGE_KEY = 'study-os-theme-v2';
+      const SESSION_STORAGE_KEY = 'study-os-companion-session-v1';
+      const INK_COORD_MAX = 10_000;
+      const MAX_STROKES = 400;
+      const MAX_POINTS = 4_000;
+
+      const $ = (id) => document.getElementById(id);
+
+      function getApiBase() {
+        const raw = String(document.documentElement?.dataset?.communityApi || '').trim();
+        return (raw || DEFAULT_API).replace(/\/+$/, '');
+      }
+
+      // -----------------------------------------------------------------------
+      // Theme Sync (study-os-theme-v2 + <meta name="color-scheme">)
+      // -----------------------------------------------------------------------
+      const mediaDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+      function readStoredThemeMode() {
+        try {
+          const raw = localStorage.getItem(THEME_STORAGE_KEY);
+          if (raw === 'dark' || raw === 'light') return raw;
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && (parsed.theme === 'dark' || parsed.theme === 'light')) return parsed.theme;
+          }
+        } catch {}
+        return 'system';
+      }
+
+      function applyThemeFromStorage() {
+        const mode = readStoredThemeMode();
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        const sysDark = Boolean(mediaDark && mediaDark.matches);
+        if (mode === 'dark' || mode === 'light') {
+          if (meta) meta.content = mode;
+          document.documentElement.dataset.theme = mode;
+        } else {
+          if (meta) meta.content = 'light dark';
+          document.documentElement.dataset.theme = sysDark ? 'dark' : 'light';
+        }
+      }
+
+      function toggleTheme() {
+        const curRendered = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+        const target = curRendered === 'dark' ? 'light' : 'dark';
+        const sys = (mediaDark && mediaDark.matches) ? 'dark' : 'light';
+        try {
+          if (target === sys) {
+            localStorage.removeItem(THEME_STORAGE_KEY);
+          } else {
+            localStorage.setItem(THEME_STORAGE_KEY, target);
+          }
+        } catch {}
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.content = target === sys ? 'light dark' : target;
+        document.documentElement.dataset.theme = target;
+      }
+
+      if (mediaDark && typeof mediaDark.addEventListener === 'function') {
+        mediaDark.addEventListener('change', () => {
+          if (readStoredThemeMode() === 'system') applyThemeFromStorage();
+        });
+      }
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === THEME_STORAGE_KEY) applyThemeFromStorage();
+        if (ev.key === PROFILE_TOKEN_KEY) updateAuthUi();
+      });
+      $('btn-theme').addEventListener('click', toggleTheme);
+
+      // -----------------------------------------------------------------------
+      // Mandatory Safari Fallback for <dialog closedby="any">
+      // -----------------------------------------------------------------------
+      const roomSheet = $('room-sheet');
+      if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+        roomSheet.addEventListener('click', (event) => {
+          if (event.target !== roomSheet) return;
+          const rect = roomSheet.getBoundingClientRect();
+          const inside = (
+            rect.top <= event.clientY &&
+            event.clientY <= rect.top + rect.height &&
+            rect.left <= event.clientX &&
+            event.clientX <= rect.left + rect.width
+          );
+          if (!inside) roomSheet.close();
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // Toast (Accessible role="status" with VoiceOver dedup)
+      // -----------------------------------------------------------------------
+      let toastTimer = null;
+      let lastToastText = '';
+
+      function showToast(msg, isErr = false) {
+        const el = $('toast');
+        if (!el) return;
+        clearTimeout(toastTimer);
+        let text = String(msg || '');
+        if (text === lastToastText) text += '\u00A0';
+        lastToastText = text;
+        el.classList.toggle('is-err', Boolean(isErr));
+        el.textContent = '';
+        requestAnimationFrame(() => {
+          el.textContent = text;
+          el.classList.add('is-show');
+        });
+        toastTimer = setTimeout(() => {
+          el.classList.remove('is-show');
+        }, 3000);
+      }
+
+      // -----------------------------------------------------------------------
+      // Profile Auth & Pairing Parsing Helpers
+      // -----------------------------------------------------------------------
+      function readProfileToken() {
+        try {
+          const raw = String(localStorage.getItem(PROFILE_TOKEN_KEY) || '').trim();
+          if (!raw) return '';
+          if (raw.startsWith('{')) {
+            const parsed = JSON.parse(raw);
+            return String(parsed?.token || parsed?.key || '').trim();
+          }
+          return raw;
+        } catch {
+          return '';
+        }
+      }
+
+      function saveProfileToken(tok) {
+        try {
+          if (tok) localStorage.setItem(PROFILE_TOKEN_KEY, tok);
+          else localStorage.removeItem(PROFILE_TOKEN_KEY);
+        } catch {}
+        updateAuthUi();
+      }
+
+      function decodeB64UrlHex(b64u) {
+        const clean = String(b64u || '').replace(/[^A-Za-z0-9_-]/g, '');
+        if (!clean) return '';
+        try {
+          const padded = clean.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((clean.length + 3) % 4);
+          const bin = atob(padded);
+          let out = '';
+          for (let i = 0; i < bin.length; i++) {
+            out += bin.charCodeAt(i).toString(16).padStart(2, '0');
+          }
+          return out;
+        } catch {
+          return '';
+        }
+      }
+
+      function parseRoomInput(rawInput, optionalKey = '') {
+        const raw = String(rawInput || '').trim();
+        if (!raw) return null;
+        let fragment = raw;
+        let query = '';
+        if (/^https?:\/\//i.test(raw)) {
+          try {
+            const u = new URL(raw);
+            fragment = (u.hash || '').replace(/^#/, '');
+            query = (u.search || '').replace(/^\?/, '');
+          } catch {}
+        } else if (raw.includes('#')) {
+          fragment = raw.slice(raw.indexOf('#') + 1);
+        } else if (raw.includes('?')) {
+          query = raw.slice(raw.indexOf('?') + 1);
+          fragment = '';
+        }
+
+        let code = '';
+        let key = '';
+        const compact = fragment.match(/^([A-Za-z0-9]{6})([A-Za-z0-9_-]{20,44})$/);
+        if (compact) {
+          code = compact[1].toUpperCase();
+          key = decodeB64UrlHex(compact[2]);
+        } else {
+          const params = new URLSearchParams(fragment || query);
+          if (params.has('c') || params.has('code') || params.has('k') || params.has('key')) {
+            code = String(params.get('c') || params.get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const rawK = String(params.get('k') || params.get('key') || '').trim();
+            if (/^[0-9a-f]{32,64}$/i.test(rawK)) key = rawK.toLowerCase();
+            else if (/^[A-Za-z0-9_-]{20,44}$/.test(rawK)) key = decodeB64UrlHex(rawK);
+          } else {
+            const bare = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+            if (bare.length === 6) {
+              code = bare;
+              const kClean = String(optionalKey || '').trim();
+              if (/^[0-9a-f]{32,64}$/i.test(kClean)) key = kClean.toLowerCase();
+              else if (/^[A-Za-z0-9_-]{20,44}$/.test(kClean)) key = decodeB64UrlHex(kClean);
+            }
+          }
+        }
+        if (code.length === 6 && key.length >= 32) return { code, key, authMode: 'key' };
+        if (code.length === 6) return { code, key: '', needsKey: true };
+        return null;
+      }
+
+      function saveCompanionSession(sess) {
+        try {
+          if (sess && sess.code) localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sess));
+          else localStorage.removeItem(SESSION_STORAGE_KEY);
+        } catch {}
+      }
+
+      function loadCompanionSession() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || 'null');
+          if (parsed && parsed.code) return parsed;
+        } catch {}
+        return null;
+      }
+
+      // -----------------------------------------------------------------------
+      // Live State
+      // -----------------------------------------------------------------------
+      const state = {
+        conn: null, // { code, key, authMode: 'key' | 'account' }
+        discoveredAccountRoom: null,
+        activeState: null,
+        presence: { pcOnline: false, padOnline: false, companionOnline: false },
+        inkImageDataUrl: '',
+        inkSeq: 0,
+        updatedAt: 0,
+        serverPromptMarkdown: '',
+        strokesByQKey: {},
+        liveCursor: null,
+        previewTab: 'canvas', // 'canvas' | 'snap'
+        lastInkSource: '', // 'vector' | 'snap'
+        mode: 'hint', // 'hint' | 'check' | 'concept' | 'solution'
+        ws: null,
+        wsState: 'idle', // 'idle' | 'connecting' | 'ws' | 'http' | 'reconnecting' | 'error'
+        wsPingTimer: null,
+        wsReconnectTimer: null,
+        wsAttempt: 0,
+        pollTimer: null,
+        adamliteBusy: false,
+      };
+
+      function currentQKey() {
+        const s = state.activeState;
+        if (s?.questionId) return String(s.questionId).slice(0, 120);
+        const keys = Object.keys(state.strokesByQKey);
+        if (keys.length) return keys[keys.length - 1];
+        return 'default';
+      }
+
+      function activeVectorStrokes() {
+        const qk = currentQKey();
+        const bucket = state.strokesByQKey[qk];
+        if (bucket && bucket.strokes?.length) return bucket.strokes;
+        if (state.strokesByQKey.default?.strokes?.length) return state.strokesByQKey.default.strokes;
+        for (const key of Object.keys(state.strokesByQKey)) {
+          if (state.strokesByQKey[key]?.strokes?.length) return state.strokesByQKey[key].strokes;
+        }
+        return [];
+      }
+
+      // -----------------------------------------------------------------------
+      // Vector Ink Reducer & Renderer
+      // -----------------------------------------------------------------------
+      function sanitizePoint(pt) {
+        if (Array.isArray(pt) && pt.length >= 2) {
+          const x = Number(pt[0]);
+          const y = Number(pt[1]);
+          if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+          const w = pt.length >= 3 && Number.isFinite(Number(pt[2])) ? Number(pt[2]) : 36;
+          return [x, y, w];
+        }
+        if (pt && typeof pt === 'object') {
+          const x = Number(pt.x);
+          const y = Number(pt.y);
+          if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+          const w = Number(pt.w10 ?? pt.p ?? pt.pressure ?? 36);
+          return [x, y, Number.isFinite(w) ? w : 36];
+        }
+        return null;
+      }
+
+      function sanitizeStroke(raw, fallbackId = '') {
+        if (!raw || typeof raw !== 'object') return null;
+        const rawPts = Array.isArray(raw.pts) ? raw.pts : (Array.isArray(raw.points) ? raw.points : (raw.pt ? [raw.pt] : []));
+        const pts = [];
+        for (let i = 0; i < rawPts.length && pts.length < MAX_POINTS; i++) {
+          const p = sanitizePoint(rawPts[i]);
+          if (p) pts.push(p);
+        }
+        const tool = String(raw.tool || 'pen').toLowerCase();
+        const color = String(raw.color || (tool === 'highlighter' ? '#facc15' : '#0f172a')).slice(0, 32);
+        const size = Number.isFinite(Number(raw.size)) && Number(raw.size) > 0 ? Number(raw.size) : (tool === 'highlighter' ? 18 : 3.2);
+        const id = String(raw.id || raw.strokeId || fallbackId || `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`);
+        return { id, tool, color, size, pts };
+      }
+
+      function hydrateInk(inkByQKey) {
+        if (!inkByQKey || typeof inkByQKey !== 'object') return;
+        const next = {};
+        for (const [qKey, val] of Object.entries(inkByQKey)) {
+          const rawStrokes = Array.isArray(val) ? val : (Array.isArray(val?.strokes) ? val.strokes : []);
+          const strokes = rawStrokes.slice(-MAX_STROKES).map((s, i) => sanitizeStroke(s, `sync_${i}`)).filter((s) => s && s.pts.length);
+          next[qKey] = { strokes };
+        }
+        state.strokesByQKey = next;
+        if (activeVectorStrokes().length) {
+          state.lastInkSource = 'vector';
+        }
+      }
+
+      function applyInkMsg(msg) {
+        const type = String(msg.type || '');
+        const qKey = String(msg.qKey || msg.questionKey || msg.questionId || currentQKey() || 'default');
+        if (!state.strokesByQKey[qKey]) state.strokesByQKey[qKey] = { strokes: [] };
+        const bucket = state.strokesByQKey[qKey];
+
+        if (type === 'ink_clear') {
+          bucket.strokes = [];
+          state.liveCursor = null;
+        } else if (type === 'ink_sync') {
+          const list = Array.isArray(msg.strokes) ? msg.strokes : [];
+          bucket.strokes = list.slice(-MAX_STROKES).map((s, i) => sanitizeStroke(s, `sync_${i}`)).filter((s) => s && s.pts.length);
+        } else if (type === 'ink_start') {
+          const st = sanitizeStroke(msg.stroke || msg, msg.strokeId || msg.id);
+          if (st) {
+            const idx = bucket.strokes.findIndex((item) => item.id === st.id);
+            if (idx >= 0) bucket.strokes[idx] = st;
+            else {
+              if (bucket.strokes.length >= MAX_STROKES) bucket.strokes.shift();
+              bucket.strokes.push(st);
+            }
+          }
+        } else if (type === 'ink_pts') {
+          const targetId = String(msg.strokeId || msg.id || '');
+          const rawPts = Array.isArray(msg.pts) ? msg.pts : (Array.isArray(msg.points) ? msg.points : (msg.pt ? [msg.pt] : []));
+          const extra = rawPts.map(sanitizePoint).filter(Boolean);
+          if (extra.length) {
+            let st = targetId ? bucket.strokes.find((item) => item.id === targetId) : bucket.strokes[bucket.strokes.length - 1];
+            if (!st) {
+              st = sanitizeStroke({ id: targetId || undefined, tool: msg.tool, color: msg.color, size: msg.size, pts: extra });
+              if (st) bucket.strokes.push(st);
+            } else {
+              for (const p of extra) {
+                if (st.pts.length < MAX_POINTS) st.pts.push(p);
+              }
+            }
+          }
+        } else if (type === 'ink_end') {
+          const targetId = String(msg.strokeId || msg.id || msg.stroke?.id || '');
+          if (msg.stroke) {
+            const st = sanitizeStroke({ ...msg.stroke, id: targetId || msg.stroke.id });
+            if (st && st.pts.length) {
+              const idx = bucket.strokes.findIndex((item) => item.id === st.id);
+              if (idx >= 0) bucket.strokes[idx] = st;
+              else bucket.strokes.push(st);
+            }
+          }
+          state.inkSeq++;
+        } else if (type === 'ink_undo') {
+          if (Array.isArray(msg.strokes)) {
+            bucket.strokes = msg.strokes.slice(-MAX_STROKES).map((s, i) => sanitizeStroke(s, `u_${i}`)).filter((s) => s && s.pts.length);
+          } else {
+            bucket.strokes.pop();
+          }
+        } else if (type === 'ink_redo') {
+          if (Array.isArray(msg.strokes)) {
+            bucket.strokes = msg.strokes.slice(-MAX_STROKES).map((s, i) => sanitizeStroke(s, `r_${i}`)).filter((s) => s && s.pts.length);
+          } else if (msg.stroke) {
+            const st = sanitizeStroke(msg.stroke);
+            if (st && st.pts.length) bucket.strokes.push(st);
+          }
+        }
+
+        if (bucket.strokes.length) {
+          state.lastInkSource = 'vector';
+          state.previewTab = 'canvas';
+        }
+        scheduleCanvasDraw();
+      }
+
+      function detectCoordScale(strokes) {
+        let maxVal = 0;
+        for (const s of strokes) {
+          for (const p of s.pts) {
+            if (p[0] > maxVal) maxVal = p[0];
+            if (p[1] > maxVal) maxVal = p[1];
+          }
+        }
+        return maxVal > 1.5 ? INK_COORD_MAX : 1;
+      }
+
+      function drawStrokesToContext(ctx, strokes, width, height, { showGrid = true, cursor = null } = {}) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+
+        if (showGrid) {
+          const step = Math.max(16, Math.round(width / 24));
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.13)';
+          for (let y = step; y < height; y += step) {
+            for (let x = step; x < width; x += step) {
+              ctx.fillRect(x, y, 1.3, 1.3);
+            }
+          }
+        }
+
+        if (!strokes.length) return;
+        const coordDiv = detectCoordScale(strokes);
+        const wScale = width / 1000;
+
+        const drawOne = (st) => {
+          if (!st?.pts?.length) return;
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          if (st.tool === 'eraser') {
+            ctx.strokeStyle = '#ffffff';
+            ctx.fillStyle = '#ffffff';
+            ctx.globalAlpha = 1;
+          } else if (st.tool === 'highlighter') {
+            ctx.strokeStyle = st.color || '#facc15';
+            ctx.fillStyle = st.color || '#facc15';
+            ctx.globalAlpha = 0.34;
+          } else {
+            ctx.strokeStyle = st.color || '#0f172a';
+            ctx.fillStyle = st.color || '#0f172a';
+            ctx.globalAlpha = st.tool === 'pencil' ? 0.85 : 1;
+          }
+
+          const baseW = Math.max(1.2, (st.size || 3.2) * wScale);
+          const proj = st.pts.map((p) => {
+            const px = (Math.max(0, Math.min(coordDiv, p[0])) / coordDiv) * width;
+            const py = (Math.max(0, Math.min(coordDiv, p[1])) / coordDiv) * height;
+            const rawW = Number(p[2]);
+            const pw = coordDiv === INK_COORD_MAX && Number.isFinite(rawW) && rawW > 1
+              ? Math.max(1, (rawW / 10) * wScale)
+              : baseW;
+            return { x: px, y: py, w: pw };
+          });
+
+          if (proj.length === 1) {
+            ctx.beginPath();
+            ctx.arc(proj[0].x, proj[0].y, Math.max(1, proj[0].w * 0.5), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            return;
+          }
+
+          ctx.lineWidth = st.tool === 'highlighter' ? Math.max(4, proj[0].w) : baseW;
+          ctx.beginPath();
+          ctx.moveTo(proj[0].x, proj[0].y);
+          for (let i = 1; i < proj.length - 1; i++) {
+            const mx = (proj[i].x + proj[i + 1].x) * 0.5;
+            const my = (proj[i].y + proj[i + 1].y) * 0.5;
+            ctx.quadraticCurveTo(proj[i].x, proj[i].y, mx, my);
+          }
+          const last = proj[proj.length - 1];
+          ctx.lineTo(last.x, last.y);
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        for (const s of strokes) if (s.tool === 'highlighter') drawOne(s);
+        for (const s of strokes) if (s.tool !== 'highlighter') drawOne(s);
+
+        if (cursor && (Date.now() - Number(cursor.at || 0)) < 2500) {
+          const cx = (cursor.x > 1.5 ? cursor.x / INK_COORD_MAX : cursor.x) * width;
+          const cy = (cursor.y > 1.5 ? cursor.y / INK_COORD_MAX : cursor.y) * height;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, cursor.down ? 7 : 5, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(15, 110, 87, 0.24)';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(cx, cy, 2.8, 0, Math.PI * 2);
+          ctx.fillStyle = '#0f6e57';
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      let rafDrawId = 0;
+      function scheduleCanvasDraw() {
+        if (rafDrawId) return;
+        rafDrawId = requestAnimationFrame(() => {
+          rafDrawId = 0;
+          renderCanvasPreview();
+        });
+      }
+
+      function renderCanvasPreview() {
+        const strokes = activeVectorStrokes();
+        const hasVector = strokes.length > 0;
+        const hasSnap = Boolean(state.inkImageDataUrl);
+        const tabs = $('canvas-mode-tabs');
+        const canvasEl = $('ink-canvas');
+        const snapImg = $('ink-snap-img');
+        const emptyEl = $('canvas-empty');
+        const metaEl = $('canvas-meta');
+
+        tabs.hidden = !(hasVector && hasSnap);
+        if (hasVector && !hasSnap) state.previewTab = 'canvas';
+        else if (!hasVector && hasSnap) state.previewTab = 'snap';
+
+        $('tab-live-ink').classList.toggle('is-active', state.previewTab === 'canvas');
+        $('tab-snap-img').classList.toggle('is-active', state.previewTab === 'snap');
+
+        const showSnap = hasSnap && (state.previewTab === 'snap' || !hasVector);
+        canvasEl.hidden = showSnap;
+        snapImg.hidden = !showSnap;
+        emptyEl.hidden = hasVector || hasSnap;
+
+        if (showSnap) {
+          if (snapImg.src !== state.inkImageDataUrl) snapImg.src = state.inkImageDataUrl;
+          metaEl.textContent = `Auto-cropped Pad snap${state.inkSeq ? ` · #${state.inkSeq}` : ''}`;
+          return;
+        }
+
+        const rect = canvasEl.getBoundingClientRect();
+        const cssW = Math.max(240, Math.round(rect.width || 350));
+        const cssH = Math.max(150, Math.round(rect.height || Math.round((cssW * 10) / 16)));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        if (canvasEl.width !== Math.round(cssW * dpr) || canvasEl.height !== Math.round(cssH * dpr)) {
+          canvasEl.width = Math.round(cssW * dpr);
+          canvasEl.height = Math.round(cssH * dpr);
+        }
+        const ctx = canvasEl.getContext('2d');
+        if (ctx) {
+          ctx.save();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          drawStrokesToContext(ctx, strokes, cssW, cssH, { showGrid: true, cursor: state.liveCursor });
+          ctx.restore();
+        }
+        metaEl.textContent = hasVector
+          ? `${strokes.length} live stroke${strokes.length === 1 ? '' : 's'} mirrored`
+          : 'No ink captured yet';
+      }
+
+      // Render high-contrast cropped PNG File from live vector strokes OR snap image
+      async function buildCanvasPngAsset() {
+        const strokes = activeVectorStrokes();
+        const preferSnap = Boolean(state.inkImageDataUrl) && (state.previewTab === 'snap' || !strokes.length);
+
+        if (preferSnap && state.inkImageDataUrl) {
+          const img = await new Promise((resolve, reject) => {
+            const el = new Image();
+            el.onload = () => resolve(el);
+            el.onerror = () => reject(new Error('Could not decode Pad image.'));
+            el.src = state.inkImageDataUrl;
+          });
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth || 1024;
+          c.height = img.naturalHeight || 640;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+          if (!blob) return null;
+          return {
+            blob,
+            file: new File([blob], 'study-os-pad-ink.png', { type: 'image/png' }),
+            dataUrl: c.toDataURL('image/jpeg', 0.88),
+            width: c.width,
+            height: c.height,
+          };
+        }
+
+        if (!strokes.length) return null;
+
+        const fullW = 1440;
+        const fullH = 900;
+        const coordDiv = detectCoordScale(strokes);
+        let minX = fullW, maxX = 0, minY = fullH, maxY = 0;
+        for (const s of strokes) {
+          if (s.tool === 'eraser') continue;
+          for (const p of s.pts) {
+            const px = (Math.max(0, Math.min(coordDiv, p[0])) / coordDiv) * fullW;
+            const py = (Math.max(0, Math.min(coordDiv, p[1])) / coordDiv) * fullH;
+            if (px < minX) minX = px;
+            if (px > maxX) maxX = px;
+            if (py < minY) minY = py;
+            if (py > maxY) maxY = py;
+          }
+        }
+
+        const fullCanvas = document.createElement('canvas');
+        fullCanvas.width = fullW;
+        fullCanvas.height = fullH;
+        const fctx = fullCanvas.getContext('2d');
+        drawStrokesToContext(fctx, strokes, fullW, fullH, { showGrid: false, cursor: null });
+
+        let sx = 0, sy = 0, sw = fullW, sh = fullH;
+        if (maxX > minX && maxY > minY) {
+          const pad = 54;
+          sx = Math.max(0, Math.floor(minX - pad));
+          sy = Math.max(0, Math.floor(minY - pad));
+          const er = Math.min(fullW, Math.ceil(maxX + pad));
+          const eb = Math.min(fullH, Math.ceil(maxY + pad));
+          if (er - sx >= 140 && eb - sy >= 90) {
+            sw = er - sx;
+            sh = eb - sy;
+          }
+        }
+
+        const out = document.createElement('canvas');
+        out.width = sw;
+        out.height = sh;
+        const octx = out.getContext('2d');
+        octx.fillStyle = '#ffffff';
+        octx.fillRect(0, 0, sw, sh);
+        octx.drawImage(fullCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+        const blob = await new Promise((resolve) => out.toBlob(resolve, 'image/png'));
+        if (!blob) return null;
+        return {
+          blob,
+          file: new File([blob], 'study-os-pad-ink.png', { type: 'image/png' }),
+          dataUrl: out.toDataURL('image/jpeg', 0.88),
+          width: sw,
+          height: sh,
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // Structured Prompt Builder (Strictly Spoiler-Free during Blind Exam!)
+      // -----------------------------------------------------------------------
+      function buildStructuredPrompt(mode = state.mode) {
+        const s = state.activeState;
+        const isBlind = Boolean(s?.isBlindExam);
+        const effMode = isBlind && mode === 'solution' ? 'hint' : mode;
+        const hasInk = activeVectorStrokes().length > 0 || Boolean(state.inkImageDataUrl);
+
+        if (!s) {
+          return state.serverPromptMarkdown || (
+            hasInk
+              ? 'Please inspect my attached handwritten working from my Study-OS Pad and give me one focused next-step hint without spoiling the final answer.'
+              : 'Help me with my current study problem.'
+          );
+        }
+
+        const lines = [];
+        const header = [s.course, s.title].filter(Boolean).join(' — ') || 'Study-OS Exercise';
+        const qPos = s.total > 0 ? ` (Q ${Number(s.index || 0) + 1}/${s.total})` : '';
+        lines.push(`## ${header}${qPos}`);
+
+        if (isBlind) {
+          lines.push('');
+          lines.push('> **Blind Exam Mode Active:** Do NOT reveal the final answer, correct choice, or complete worked solution. Only clarify concepts or give Socratic hints.');
+        }
+
+        if (s.promptSnippet) {
+          lines.push('');
+          lines.push('### Question');
+          lines.push(s.promptSnippet);
+        }
+
+        if (Array.isArray(s.options) && s.options.length) {
+          lines.push('');
+          lines.push('### Options');
+          s.options.forEach((opt, i) => {
+            const letter = String.fromCharCode(65 + i);
+            if (typeof opt === 'string') lines.push(`- **${letter}.** ${opt}`);
+            else if (opt && typeof opt === 'object') lines.push(`- **${opt.label || letter}.** ${opt.text || ''}`);
+          });
+          if (s.selectedChoice !== null && s.selectedChoice !== undefined) {
+            const sel = typeof s.selectedChoice === 'number'
+              ? String.fromCharCode(65 + s.selectedChoice)
+              : String(s.selectedChoice);
+            lines.push(`\n_My current selection:_ **${sel}**`);
+          }
+        }
+
+        if (s.mathScratchpad) {
+          lines.push('');
+          lines.push('### Math Scratchpad');
+          lines.push('```text');
+          lines.push(s.mathScratchpad);
+          lines.push('```');
+        }
+
+        if (s.ocrText) {
+          lines.push('');
+          lines.push('### Transcribed Handwriting');
+          lines.push(s.ocrText);
+        }
+
+        if (hasInk) {
+          lines.push('');
+          lines.push('_Attached: my handwritten working from my Study-OS Pad._');
+        }
+
+        const modeInstruction = isBlind
+          ? {
+              hint: 'Give me ONE small Socratic nudge on the next step without revealing the answer.',
+              check: 'Check my handwritten/scratchpad reasoning for logical or algebraic slips, without giving away the final answer.',
+              concept: 'Explain the underlying concept, theorem, or legal rule cleanly without solving this specific exam problem.',
+            }[effMode] || 'Guide me conceptually without revealing the answer.'
+          : {
+              hint: 'Give me ONE focused next-step hint without spoiling the final answer.',
+              check: 'Check my working line by line, tell me what is right, and pinpoint the first error or missing step.',
+              concept: 'Explain the core concept and formula(s) needed here without immediately jumping to the final number.',
+              solution: 'Walk me through the complete step-by-step worked solution clearly and note one common exam pitfall.',
+            }[effMode] || 'Help me step by step.';
+
+        lines.push('');
+        lines.push('### Request');
+        lines.push(modeInstruction);
+        return lines.join('\n');
+      }
+
+      // -----------------------------------------------------------------------
+      // Rendering UI
+      // -----------------------------------------------------------------------
+      function renderKaTeX(el) {
+        if (!el || typeof window.renderMathInElement !== 'function') return;
+        try {
+          window.renderMathInElement(el, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true },
+              { left: '$', right: '$', display: false },
+              { left: '\\(', right: '\\)', display: false },
+              { left: '\\[', right: '\\]', display: true },
+            ],
+            throwOnError: false,
+          });
+        } catch {}
+      }
+
+      function renderConnectionHeader() {
+        const pill = $('conn-pill');
+        const lbl = $('conn-label');
+        const chip = $('btn-room-chip');
+        pill.classList.remove('is-live', 'is-warn', 'is-err');
+
+        if (!state.conn) {
+          chip.hidden = true;
+          lbl.textContent = 'Not connected';
+          return;
+        }
+
+        chip.hidden = false;
+        chip.textContent = state.conn.code;
+
+        const { pcOnline, padOnline } = state.presence;
+        if (state.wsState === 'ws') {
+          pill.classList.add('is-live');
+          if (pcOnline && padOnline) lbl.textContent = 'PC + Pad Live';
+          else if (padOnline) lbl.textContent = 'Pad Live';
+          else if (pcOnline) lbl.textContent = 'PC Live';
+          else lbl.textContent = 'Room Live';
+        } else if (state.wsState === 'http') {
+          pill.classList.add('is-live');
+          lbl.textContent = padOnline ? 'Pad Synced' : 'Synced · HTTP';
+        } else if (state.wsState === 'reconnecting' || state.wsState === 'connecting') {
+          pill.classList.add('is-warn');
+          lbl.textContent = 'Reconnecting…';
+        } else {
+          pill.classList.add('is-err');
+          lbl.textContent = 'Disconnected';
+        }
+
+        const transport = state.wsState === 'ws' ? 'Real-Time WebSocket' : (state.wsState === 'http' ? 'HTTP Sync' : state.wsState);
+        $('sheet-room-meta').textContent = [
+          `Room: ${state.conn.code}`,
+          `Auth: ${state.conn.authMode === 'account' ? 'Study-OS Account' : 'Room Key (Read-Only)'}`,
+          `Transport: ${transport}`,
+          `PC: ${pcOnline ? 'Online' : 'Offline'} · Pad: ${padOnline ? 'Online' : 'Offline'}`,
+        ].join('\n');
+      }
+
+      function renderModePills() {
+        const isBlind = Boolean(state.activeState?.isBlindExam);
+        if (isBlind && state.mode === 'solution') {
+          state.mode = 'hint';
+        }
+        $('handoff-blind-note').hidden = !isBlind;
+        const solBtn = $('mode-btn-solution');
+        solBtn.disabled = isBlind;
+        solBtn.textContent = isBlind ? 'Full Solution (Locked)' : 'Full Solution';
+        document.querySelectorAll('.mode-pill').forEach((btn) => {
+          const active = btn.dataset.mode === state.mode;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-checked', active ? 'true' : 'false');
+        });
+      }
+
+      function renderQuestionCard() {
+        const s = state.activeState;
+        const kicker = $('q-course-kicker');
+        const idxBadge = $('q-index-badge');
+        const blindBadge = $('q-blind-badge');
+        const flagBadge = $('q-flag-badge');
+        const titleEl = $('q-title');
+        const promptEl = $('q-prompt');
+        const optsEl = $('q-options');
+        const scratchBox = $('q-scratch-box');
+        const ocrBox = $('q-ocr-box');
+
+        if (!s) {
+          kicker.textContent = 'Active Exercise';
+          idxBadge.hidden = true;
+          blindBadge.hidden = true;
+          flagBadge.hidden = true;
+          titleEl.textContent = 'Waiting for active question…';
+          promptEl.className = 'q-prompt empty-state';
+          promptEl.textContent = 'Open a problem on your Xiaomi Pad or laptop — it mirrors here automatically.';
+          optsEl.hidden = true;
+          scratchBox.hidden = true;
+          ocrBox.hidden = true;
+          renderModePills();
+          return;
+        }
+
+        kicker.textContent = s.course || 'Active Exercise';
+        if (Number(s.total) > 0) {
+          idxBadge.textContent = `Q ${Number(s.index || 0) + 1}/${Number(s.total)}`;
+          idxBadge.hidden = false;
+        } else {
+          idxBadge.hidden = true;
+        }
+        blindBadge.hidden = !s.isBlindExam;
+        flagBadge.hidden = !s.flagged;
+
+        titleEl.textContent = s.title || 'Active Problem';
+        promptEl.className = 'q-prompt';
+        promptEl.textContent = s.promptSnippet || '(No text snippet — inspect Pad canvas below)';
+        renderKaTeX(promptEl);
+
+        if (Array.isArray(s.options) && s.options.length > 0) {
+          optsEl.hidden = false;
+          optsEl.textContent = '';
+          s.options.forEach((opt, i) => {
+            const li = document.createElement('li');
+            li.className = 'q-opt';
+            const letter = typeof opt === 'object' && opt?.label ? opt.label : String.fromCharCode(65 + i);
+            const text = typeof opt === 'string' ? opt : String(opt?.text || '');
+            const isSel = s.selectedChoice === i || String(s.selectedChoice) === letter;
+            if (isSel) li.classList.add('is-selected');
+            const badge = document.createElement('span');
+            badge.className = 'q-opt-letter';
+            badge.textContent = letter;
+            const span = document.createElement('span');
+            span.textContent = text;
+            li.append(badge, span);
+            optsEl.appendChild(li);
+          });
+          renderKaTeX(optsEl);
+        } else {
+          optsEl.hidden = true;
+        }
+
+        if (s.mathScratchpad) {
+          scratchBox.hidden = false;
+          $('q-scratch-text').textContent = s.mathScratchpad;
+          renderKaTeX($('q-scratch-text'));
+        } else {
+          scratchBox.hidden = true;
+        }
+
+        if (s.ocrText) {
+          ocrBox.hidden = false;
+          $('q-ocr-text').textContent = s.ocrText;
+          renderKaTeX($('q-ocr-text'));
+        } else {
+          ocrBox.hidden = true;
+        }
+
+        renderModePills();
+      }
+
+      function updateAuthUi() {
+        const hasTok = Boolean(readProfileToken());
+        $('adamlite-auth-bar').hidden = hasTok;
+        $('adamlite-quota').hidden = !hasTok;
+      }
+
+      function setView(live) {
+        $('view-connect').hidden = live;
+        $('view-live').hidden = !live;
+        renderConnectionHeader();
+        if (live) {
+          updateAuthUi();
+          renderQuestionCard();
+          scheduleCanvasDraw();
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // Network: /pad/session/mine, GET /pad/context, POST /pad/ws-ticket + WS
+      // -----------------------------------------------------------------------
+      async function apiFetch(path, { method = 'GET', body = null, padKey = '', useBearer = false } = {}) {
+        const headers = {};
+        if (body !== null) headers['Content-Type'] = 'application/json';
+        if (padKey) headers['X-Pad-Key'] = padKey;
+        if (useBearer) {
+          const tok = readProfileToken();
+          if (tok) headers.Authorization = `Bearer ${tok}`;
+        }
+        const res = await fetch(`${getApiBase()}${path}`, {
+          method,
+          headers,
+          ...(body !== null ? { body: JSON.stringify(body) } : {}),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const err = new Error(json?.error || `HTTP ${res.status}`);
+          err.status = res.status;
+          throw err;
+        }
+        return json;
+      }
+
+      async function discoverAccountSession() {
+        const tok = readProfileToken();
+        if (!tok) return;
+        try {
+          const res = await apiFetch('/pad/session/mine', { method: 'GET', useBearer: true });
+          if (res?.ok && res.hasSession && res.code) {
+            state.discoveredAccountRoom = res;
+            const box = $('account-discover-box');
+            box.hidden = false;
+            $('connect-divider').hidden = false;
+            const courseTitle = [res.activeCourse, res.activeTitle].filter(Boolean).join(' · ') || `Room ${res.code}`;
+            $('acct-discover-title').textContent = courseTitle;
+            const flags = [];
+            if (res.presence?.pcOnline) flags.push('PC Live');
+            if (res.presence?.padOnline) flags.push('Pad Live');
+            $('acct-discover-sub').textContent = `${res.nickname ? `${res.nickname} · ` : ''}Room ${res.code}${flags.length ? ` · ${flags.join(' + ')}` : ''}`;
+          }
+        } catch {}
+      }
+
+      async function hydrateContextFromHttp({ silent = false } = {}) {
+        if (!state.conn) return null;
+        const { code, key, authMode } = state.conn;
+        const json = await apiFetch(`/pad/context?code=${encodeURIComponent(code)}`, {
+          method: 'GET',
+          padKey: authMode === 'key' ? key : '',
+          useBearer: authMode === 'account',
+        });
+        state.activeState = json.activeState || null;
+        state.updatedAt = Number(json.updatedAt || 0);
+        state.inkSeq = Math.max(state.inkSeq, Number(json.inkSeq || 0));
+        state.serverPromptMarkdown = String(json.promptMarkdown || '');
+        if (json.presence) {
+          state.presence = {
+            pcOnline: Boolean(json.presence.pcOnline),
+            padOnline: Boolean(json.presence.padOnline),
+            companionOnline: Boolean(json.presence.companionOnline),
+          };
+        }
+        if (json.hasInkImage && json.inkImageDataUrl) {
+          const changed = json.inkImageDataUrl !== state.inkImageDataUrl;
+          state.inkImageDataUrl = json.inkImageDataUrl;
+          if (changed && !activeVectorStrokes().length) {
+            state.previewTab = 'snap';
+          }
+        }
+        if (state.wsState === 'idle' || state.wsState === 'connecting') {
+          state.wsState = 'http';
+        }
+        renderConnectionHeader();
+        renderQuestionCard();
+        scheduleCanvasDraw();
+        if (!silent) showToast('Synced latest Pad context');
+        return json;
+      }
+
+      function closeSocket({ stopReconnect = false } = {}) {
+        if (state.wsPingTimer) { clearInterval(state.wsPingTimer); state.wsPingTimer = null; }
+        if (state.wsReconnectTimer) { clearTimeout(state.wsReconnectTimer); state.wsReconnectTimer = null; }
+        if (stopReconnect && state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+        const prev = state.ws;
+        state.ws = null;
+        if (prev) {
+          try {
+            prev.onopen = null;
+            prev.onmessage = null;
+            prev.onerror = null;
+            prev.onclose = null;
+            if (prev.readyState === 0 || prev.readyState === 1) prev.close(1000, 'companion_close');
+          } catch {}
+        }
+      }
+
+      function startFallbackPolling() {
+        if (state.pollTimer) clearInterval(state.pollTimer);
+        state.pollTimer = setInterval(() => {
+          if (!state.conn || document.hidden || state.wsState === 'ws') return;
+          hydrateContextFromHttp({ silent: true }).catch(() => {});
+        }, 3500);
+      }
+
+      async function openCompanionWebSocket() {
+        if (!state.conn || typeof WebSocket !== 'function') return;
+        closeSocket({ stopReconnect: false });
+        const { code, key, authMode } = state.conn;
+        state.wsState = state.wsAttempt > 0 ? 'reconnecting' : 'connecting';
+        renderConnectionHeader();
+
+        try {
+          const ticketRes = await apiFetch('/pad/ws-ticket', {
+            method: 'POST',
+            body: {
+              code,
+              role: 'companion',
+              ...(authMode === 'key' && key ? { key } : {}),
+            },
+            padKey: authMode === 'key' ? key : '',
+            useBearer: authMode === 'account',
+          });
+          if (!state.conn || state.conn.code !== code) return;
+          if (!ticketRes?.wsSupported || !ticketRes?.ticket) {
+            state.wsState = 'http';
+            renderConnectionHeader();
+            return;
+          }
+
+          const wsBase = getApiBase().replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://');
+          const wsUrl = `${wsBase}${ticketRes.wsPath || '/pad/ws'}?code=${encodeURIComponent(code)}&ticket=${encodeURIComponent(ticketRes.ticket)}`;
+          const sock = new WebSocket(wsUrl);
+          state.ws = sock;
+
+          sock.onopen = () => {
+            if (state.ws !== sock) return;
+            state.wsState = 'ws';
+            state.wsAttempt = 0;
+            renderConnectionHeader();
+            state.wsPingTimer = setInterval(() => {
+              if (state.ws === sock && sock.readyState === 1) {
+                try { sock.send('ping'); } catch {}
+              }
+            }, 25_000);
+          };
+
+          sock.onmessage = (ev) => {
+            if (state.ws !== sock || typeof ev?.data !== 'string') return;
+            if (ev.data === 'pong' || ev.data === 'ping') return;
+            let msg = null;
+            try { msg = JSON.parse(ev.data); } catch { return; }
+            if (!msg || typeof msg !== 'object') return;
+            const t = String(msg.type || '');
+
+            if (t === 'hello') {
+              if (msg.activeState !== undefined) state.activeState = msg.activeState;
+              if (msg.inkByQKey) hydrateInk(msg.inkByQKey);
+              if (msg.snap?.dataUrl) {
+                state.inkImageDataUrl = msg.snap.dataUrl;
+              }
+              if (msg.presence || msg.peers) {
+                const p = msg.presence || msg.peers;
+                state.presence = {
+                  pcOnline: Boolean(p.pcOnline ?? Number(p.host || 0) > 0),
+                  padOnline: Boolean(p.padOnline ?? Number(p.pad || 0) > 0),
+                  companionOnline: true,
+                };
+              }
+              renderConnectionHeader();
+              renderQuestionCard();
+              scheduleCanvasDraw();
+              return;
+            }
+
+            if (t === 'presence') {
+              state.presence = {
+                pcOnline: Boolean(msg.pcOnline ?? Number(msg.host || 0) > 0),
+                padOnline: Boolean(msg.padOnline ?? Number(msg.pad || 0) > 0),
+                companionOnline: Boolean(msg.companionOnline ?? Number(msg.companion || 0) > 0),
+              };
+              renderConnectionHeader();
+              return;
+            }
+
+            if (t === 'context') {
+              state.activeState = msg.activeState || null;
+              renderQuestionCard();
+              scheduleCanvasDraw();
+              return;
+            }
+
+            if (t === 'snap') {
+              const dataUrl = msg.dataUrl || msg.snap?.dataUrl || '';
+              if (dataUrl) {
+                state.inkImageDataUrl = dataUrl;
+                state.inkSeq = Math.max(state.inkSeq + 1, Number(msg.snapSeq || msg.snap?.seq || 0));
+                state.lastInkSource = 'snap';
+                state.previewTab = 'snap';
+                scheduleCanvasDraw();
+              }
+              return;
+            }
+
+            if (t === 'ocr_result' || t === 'feedback') {
+              if (state.activeState && msg.ocrText !== undefined) {
+                state.activeState = { ...state.activeState, ocrText: msg.ocrText };
+                renderQuestionCard();
+              }
+              return;
+            }
+
+            if (t === 'cursor') {
+              if (msg.visible === false) {
+                state.liveCursor = null;
+              } else {
+                state.liveCursor = {
+                  x: Number(msg.x) || 0,
+                  y: Number(msg.y) || 0,
+                  down: Boolean(msg.down),
+                  at: Date.now(),
+                };
+              }
+              scheduleCanvasDraw();
+              return;
+            }
+
+            if (
+              t === 'ink_start' || t === 'ink_pts' || t === 'ink_end' ||
+              t === 'ink_undo' || t === 'ink_redo' || t === 'ink_clear' || t === 'ink_sync'
+            ) {
+              applyInkMsg(msg);
+            }
+          };
+
+          sock.onerror = () => {};
+
+          sock.onclose = () => {
+            if (state.ws !== sock) return;
+            closeSocket({ stopReconnect: false });
+            if (!state.conn) return;
+            state.wsState = 'reconnecting';
+            renderConnectionHeader();
+            const delay = Math.min(10_000, 1000 * Math.pow(2, Math.min(state.wsAttempt, 4)));
+            state.wsAttempt++;
+            state.wsReconnectTimer = setTimeout(() => {
+              state.wsReconnectTimer = null;
+              if (state.conn) openCompanionWebSocket();
+            }, delay);
+          };
+        } catch (err) {
+          if (err?.status === 403 || err?.status === 404) {
+            state.wsState = 'error';
+            renderConnectionHeader();
+            showToast(err.message || 'Session expired — re-scan QR code.', true);
+            return;
+          }
+          state.wsState = 'http';
+          renderConnectionHeader();
+        }
+      }
+
+      async function connectRoom(conn, { persist = true } = {}) {
+        const errBox = $('connect-error');
+        errBox.hidden = true;
+        state.conn = conn;
+        state.wsAttempt = 0;
+        state.strokesByQKey = {};
+        state.inkImageDataUrl = '';
+        state.activeState = null;
+
+        try {
+          await hydrateContextFromHttp({ silent: true });
+          if (persist) saveCompanionSession(conn);
+          setView(true);
+          startFallbackPolling();
+          openCompanionWebSocket();
+        } catch (err) {
+          state.conn = null;
+          setView(false);
+          errBox.textContent = err?.message || 'Could not connect to that room. Check your code or re-scan the QR code.';
+          errBox.hidden = false;
+        }
+      }
+
+      function disconnectRoom() {
+        closeSocket({ stopReconnect: true });
+        state.conn = null;
+        state.activeState = null;
+        state.strokesByQKey = {};
+        state.inkImageDataUrl = '';
+        state.wsState = 'idle';
+        saveCompanionSession(null);
+        if (location.hash) {
+          try { history.replaceState(null, '', location.pathname); } catch {}
+        }
+        setView(false);
+        discoverAccountSession();
+      }
+
+      // -----------------------------------------------------------------------
+      // Clipboard & Native Share Helpers
+      // -----------------------------------------------------------------------
+      function legacyCopy(text) {
+        const prev = document.activeElement;
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;inset-block-start:0;opacity:0;pointer-events:none';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          return document.execCommand('copy');
+        } catch {
+          return false;
+        } finally {
+          ta.remove();
+          try { prev?.focus?.({ preventScroll: true }); } catch {}
+        }
+      }
+
+      async function copyTextSafe(text) {
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+        } catch {}
+        return legacyCopy(text);
+      }
+
+      async function copyPngAndOrText({ pngBlob = null, text = '' } = {}) {
+        let copiedImage = false;
+        let copiedText = false;
+        if (pngBlob && typeof ClipboardItem === 'function' && navigator.clipboard?.write) {
+          // Try rich multi-type item first (image + text together)
+          if (text) {
+            try {
+              await navigator.clipboard.write([
+                new ClipboardItem({
+                  'image/png': pngBlob,
+                  'text/plain': new Blob([text], { type: 'text/plain' }),
+                }),
+              ]);
+              return { copiedImage: true, copiedText: true };
+            } catch {}
+          }
+          // Fall back to image-only clipboard write
+          try {
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+            copiedImage = true;
+          } catch {}
+        }
+        if (!copiedImage && text) {
+          copiedText = await copyTextSafe(text);
+        }
+        return { copiedImage, copiedText };
+      }
+
+      // -----------------------------------------------------------------------
+      // Event Wiring
+      // -----------------------------------------------------------------------
+      $('inp-room-code').addEventListener('input', () => {
+        const parsed = parseRoomInput($('inp-room-code').value);
+        $('manual-key-group').hidden = !(parsed && parsed.needsKey);
+      });
+
+      $('manual-connect-form').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const rawCode = $('inp-room-code').value;
+        const rawKey = $('inp-room-key').value;
+        const parsed = parseRoomInput(rawCode, rawKey);
+        const errBox = $('connect-error');
+        errBox.hidden = true;
+        if (!parsed) {
+          errBox.textContent = 'Enter a 6-character room code or paste a Study-OS Companion link.';
+          errBox.hidden = false;
+          return;
+        }
+        if (parsed.needsKey) {
+          // If signed in and the code matches user's own account room, allow Bearer auth directly!
+          if (readProfileToken()) {
+            await connectRoom({ code: parsed.code, key: '', authMode: 'account' });
+            return;
+          }
+          $('manual-key-group').hidden = false;
+          $('inp-room-key').focus();
+          errBox.textContent = 'Paste the full Companion link or enter the room key below.';
+          errBox.hidden = false;
+          return;
+        }
+        await connectRoom(parsed);
+      });
+
+      $('btn-acct-connect').addEventListener('click', () => {
+        const r = state.discoveredAccountRoom;
+        if (!r?.code) return;
+        connectRoom({ code: r.code, key: '', authMode: 'account' });
+      });
+
+      $('btn-refresh').addEventListener('click', async () => {
+        const btn = $('btn-refresh');
+        btn.classList.add('is-spinning');
+        try {
+          if (state.conn) await hydrateContextFromHttp({ silent: false });
+          else await discoverAccountSession();
+        } catch (err) {
+          showToast(err?.message || 'Refresh failed', true);
+        } finally {
+          setTimeout(() => btn.classList.remove('is-spinning'), 360);
+        }
+      });
+
+      $('btn-room-chip').addEventListener('click', () => {
+        renderConnectionHeader();
+        if (typeof roomSheet.showModal === 'function') roomSheet.showModal();
+        else roomSheet.setAttribute('open', '');
+      });
+      $('btn-close-sheet').addEventListener('click', () => roomSheet.close());
+      $('btn-sheet-reconnect').addEventListener('click', () => {
+        roomSheet.close();
+        state.wsAttempt = 0;
+        openCompanionWebSocket();
+        hydrateContextFromHttp({ silent: false }).catch(() => {});
+      });
+      $('btn-sheet-disconnect').addEventListener('click', () => {
+        roomSheet.close();
+        disconnectRoom();
+      });
+
+      $('tab-live-ink').addEventListener('click', () => {
+        state.previewTab = 'canvas';
+        renderCanvasPreview();
+      });
+      $('tab-snap-img').addEventListener('click', () => {
+        state.previewTab = 'snap';
+        renderCanvasPreview();
+      });
+
+      // Capture Canvas PNG
+      $('btn-capture-png').addEventListener('click', async () => {
+        try {
+          const asset = await buildCanvasPngAsset();
+          if (!asset) {
+            showToast('Write on your Pad first — canvas is empty.', true);
+            return;
+          }
+          const kb = Math.max(1, Math.round(asset.blob.size / 1024));
+          $('canvas-meta').textContent = `PNG captured · ${asset.width}×${asset.height} · ${kb} KB`;
+          const res = await copyPngAndOrText({ pngBlob: asset.blob });
+          if (res.copiedImage) {
+            showToast(`Copied canvas PNG (${kb} KB) — ready to paste!`);
+          } else {
+            // Download fallback when clipboard image API isn't supported
+            const url = URL.createObjectURL(asset.blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'study-os-pad-ink.png';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+            showToast(`Saved canvas PNG (${kb} KB)`);
+          }
+        } catch (err) {
+          showToast(err?.message || 'Could not capture PNG', true);
+        }
+      });
+
+      // Mode pills
+      document.querySelectorAll('.mode-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (btn.disabled) return;
+          state.mode = btn.dataset.mode || 'hint';
+          renderModePills();
+        });
+      });
+
+      // Primary Hero CTA — Native Web Share API (Canvas PNG + Structured Prompt)
+      $('btn-hero-share').addEventListener('click', async () => {
+        const promptText = buildStructuredPrompt(state.mode);
+        const title = [state.activeState?.course, state.activeState?.title].filter(Boolean).join(' — ') || 'Study-OS Question';
+        let asset = null;
+        try { asset = await buildCanvasPngAsset(); } catch {}
+
+        if (typeof navigator.share === 'function') {
+          try {
+            if (asset?.file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [asset.file] })) {
+              await navigator.share({
+                files: [asset.file],
+                title,
+                text: promptText,
+              });
+              showToast('Shared canvas + question!');
+              return;
+            }
+            // Share text natively (and also put PNG in clipboard if present)
+            if (asset?.blob) {
+              copyPngAndOrText({ pngBlob: asset.blob }).catch(() => {});
+            }
+            await navigator.share({ title, text: promptText });
+            showToast(asset ? 'Shared question (PNG copied to clipboard)' : 'Shared question!');
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+
+        // Desktop / Non-Web-Share graceful fallback: copy PNG + prompt
+        const res = await copyPngAndOrText({ pngBlob: asset?.blob || null, text: promptText });
+        if (res.copiedImage && res.copiedText) {
+          showToast('Copied canvas PNG + prompt — paste into ChatGPT, Claude, or Gemini!');
+        } else if (res.copiedImage) {
+          showToast('Copied canvas PNG — tap ChatGPT/Claude below for the prompt!');
+        } else if (res.copiedText || await copyTextSafe(promptText)) {
+          showToast('Copied structured prompt — paste into your AI app!');
+        } else {
+          showToast('Could not access clipboard on this browser.', true);
+        }
+      });
+
+      // Direct 1-Tap Provider Pills
+      document.querySelectorAll('.provider-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const provider = btn.dataset.provider;
+          const fullPrompt = buildStructuredPrompt(state.mode);
+          const urlPrompt = fullPrompt.length > 1800 ? `${fullPrompt.slice(0, 1790)}…` : fullPrompt;
+          let asset = null;
+          try { asset = await buildCanvasPngAsset(); } catch {}
+
+          let targetUrl = 'https://chatgpt.com/';
+          let toastMsg = '';
+          if (provider === 'chatgpt') {
+            targetUrl = `https://chatgpt.com/?q=${encodeURIComponent(urlPrompt)}`;
+            if (asset?.blob) {
+              const r = await copyPngAndOrText({ pngBlob: asset.blob });
+              toastMsg = r.copiedImage
+                ? 'Opened ChatGPT with prompt · PNG copied — tap Paste!'
+                : 'Opened ChatGPT with prompt!';
+            } else {
+              await copyTextSafe(fullPrompt);
+              toastMsg = 'Opened ChatGPT with prompt!';
+            }
+          } else if (provider === 'claude') {
+            targetUrl = `https://claude.ai/new?q=${encodeURIComponent(urlPrompt)}`;
+            if (asset?.blob) {
+              const r = await copyPngAndOrText({ pngBlob: asset.blob });
+              toastMsg = r.copiedImage
+                ? 'Opened Claude with prompt · PNG copied — tap Paste!'
+                : 'Opened Claude with prompt!';
+            } else {
+              await copyTextSafe(fullPrompt);
+              toastMsg = 'Opened Claude with prompt!';
+            }
+          } else if (provider === 'gemini') {
+            targetUrl = 'https://gemini.google.com/app';
+            const r = await copyPngAndOrText({ pngBlob: asset?.blob || null, text: fullPrompt });
+            toastMsg = r.copiedImage && r.copiedText
+              ? 'Copied prompt + PNG — paste into Gemini!'
+              : (r.copiedText || await copyTextSafe(fullPrompt))
+                ? 'Copied prompt — paste into Gemini!'
+                : 'Opened Gemini';
+          } else if (provider === 'aistudio') {
+            targetUrl = 'https://aistudio.google.com/prompts/new_chat';
+            const r = await copyPngAndOrText({ pngBlob: asset?.blob || null, text: fullPrompt });
+            toastMsg = r.copiedImage && r.copiedText
+              ? 'Copied prompt + PNG — paste into Google AI Studio!'
+              : (r.copiedText || await copyTextSafe(fullPrompt))
+                ? 'Copied prompt — paste into Google AI Studio!'
+                : 'Opened Google AI Studio';
+          }
+
+          showToast(toastMsg);
+          const win = window.open(targetUrl, '_blank', 'noopener,noreferrer');
+          if (!win) {
+            location.href = targetUrl;
+          }
+        });
+      });
+
+      // Built-in Live Adamlite Vision Ask
+      $('btn-save-profile-token').addEventListener('click', () => {
+        const val = String($('inp-profile-token').value || '').trim();
+        if (!/^soc1_[0-9a-f]{64}$/i.test(val)) {
+          showToast('Enter a valid Study-OS profile token (soc1_…).', true);
+          return;
+        }
+        saveProfileToken(val);
+        $('inp-profile-token').value = '';
+        showToast('Saved profile key — Adamlite Vision ready!');
+      });
+
+      async function askAdamlite(questionText, overrideAction = '') {
+        if (state.adamliteBusy) return;
+        const tok = readProfileToken();
+        if (!tok) {
+          $('adamlite-auth-bar').hidden = false;
+          showToast('Sign in or save your Study-OS profile key for Adamlite Vision.', true);
+          return;
+        }
+
+        const isBlind = Boolean(state.activeState?.isBlindExam);
+        let action = overrideAction || state.mode || 'chat';
+        if (isBlind && action === 'solution') action = 'hint';
+
+        state.adamliteBusy = true;
+        const sendBtn = $('btn-adamlite-send');
+        const prevLbl = sendBtn.textContent;
+        sendBtn.disabled = true;
+        sendBtn.textContent = '…';
+
+        try {
+          let imageDataUrl = '';
+          try {
+            const asset = await buildCanvasPngAsset();
+            if (asset?.dataUrl) imageDataUrl = asset.dataUrl;
+          } catch {}
+
+          const context = buildStructuredPrompt(action);
+          const res = await apiFetch('/ai/tutor', {
+            method: 'POST',
+            useBearer: true,
+            body: {
+              action,
+              message: String(questionText || '').trim(),
+              context,
+              course: String(state.activeState?.course || ''),
+              images: imageDataUrl ? [imageDataUrl] : [],
+              stream: false,
+            },
+          });
+
+          const replyBox = $('adamlite-reply');
+          replyBox.hidden = false;
+          $('adamlite-reply-meta').textContent = `${res.modelLabel || 'Adamlite Vision'}${imageDataUrl ? ' · with Pad Ink' : ''}`;
+          const bodyEl = $('adamlite-reply-body');
+          bodyEl.textContent = String(res.reply || 'No reply received.');
+          renderKaTeX(bodyEl);
+
+          if (res.remaining !== undefined) {
+            const qBadge = $('adamlite-quota');
+            qBadge.textContent = `${res.remaining} left today`;
+            qBadge.hidden = false;
+          }
+          $('inp-adamlite').value = '';
+        } catch (err) {
+          showToast(err?.message || 'Adamlite Vision request failed', true);
+        } finally {
+          state.adamliteBusy = false;
+          sendBtn.disabled = false;
+          sendBtn.textContent = prevLbl;
+        }
+      }
+
+      $('adamlite-form').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const txt = String($('inp-adamlite').value || '').trim();
+        askAdamlite(txt || 'Check my current work and guide me to the next step.');
+      });
+
+      document.querySelectorAll('.chip-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          askAdamlite(btn.dataset.ask || '', btn.dataset.askMode || '');
+        });
+      });
+
+      $('btn-clear-reply').addEventListener('click', () => {
+        $('adamlite-reply').hidden = true;
+        $('adamlite-reply-body').textContent = '';
+      });
+
+      // MCP / Shortcuts Copy Buttons
+      $('btn-copy-json').addEventListener('click', async () => {
+        const snapshot = {
+          code: state.conn?.code || '',
+          updatedAt: state.updatedAt,
+          presence: state.presence,
+          activeState: state.activeState,
+          hasInkImage: Boolean(state.inkImageDataUrl || activeVectorStrokes().length),
+          promptMarkdown: buildStructuredPrompt(state.mode),
+        };
+        const ok = await copyTextSafe(JSON.stringify(snapshot, null, 2));
+        showToast(ok ? 'Copied JSON context!' : 'Copy failed', !ok);
+      });
+
+      $('btn-copy-bridge').addEventListener('click', async () => {
+        if (!state.conn?.code) return;
+        const base = `${getApiBase()}/pad/context?code=${encodeURIComponent(state.conn.code)}`;
+        const bridgeUrl = state.conn.key ? `${base}&key=${encodeURIComponent(state.conn.key)}` : base;
+        const ok = await copyTextSafe(bridgeUrl);
+        showToast(
+          ok
+            ? (state.conn.key ? 'Copied private /pad/context URL (keep private!)' : 'Copied /pad/context URL (use Bearer token)')
+            : 'Copy failed',
+          !ok
+        );
+      });
+
+      window.addEventListener('resize', () => scheduleCanvasDraw());
+      window.addEventListener('load', () => {
+        if (state.activeState) renderQuestionCard();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && state.conn && state.wsState !== 'ws') {
+          hydrateContextFromHttp({ silent: true }).catch(() => {});
+          openCompanionWebSocket();
+        }
+      });
+
+      // -----------------------------------------------------------------------
+      // Boot Sequence
+      // -----------------------------------------------------------------------
+      (async function boot() {
+        applyThemeFromStorage();
+
+        // 1. Direct URL hash/query (#c=CODE&k=KEY or #CODE<b64u>)
+        const rawHash = (location.hash || '').replace(/^#/, '');
+        const rawSearch = (location.search || '').replace(/^\?/, '');
+        const fromUrl = parseRoomInput(rawHash ? `#${rawHash}` : (rawSearch ? `?${rawSearch}` : ''));
+        if (fromUrl && !fromUrl.needsKey) {
+          await connectRoom(fromUrl, { persist: true });
+          return;
+        }
+        if (fromUrl && fromUrl.needsKey && readProfileToken()) {
+          await connectRoom({ code: fromUrl.code, key: '', authMode: 'account' }, { persist: true });
+          return;
+        }
+
+        // 2. Restore previously connected Companion session
+        const saved = loadCompanionSession();
+        if (saved && saved.code && (saved.key || (saved.authMode === 'account' && readProfileToken()))) {
+          await connectRoom(saved, { persist: false });
+          return;
+        }
+
+        // 3. Auto-discover via signed-in Study-OS account (/pad/session/mine)
+        setView(false);
+        await discoverAccountSession();
+      })();
+    })();
+  </script>
+</body>
+</html>

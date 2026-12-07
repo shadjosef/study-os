@@ -119,7 +119,7 @@ function cleanIndexOrNull(raw) {
 export function cleanActiveState(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
 
-  const build = (snippetMax, optionMax, hintMax, solutionMax, ocrMax) => {
+  const build = (snippetMax, optionMax, hintMax, solutionMax, ocrMax, scratchMax) => {
     const options = Array.isArray(raw.options)
       ? raw.options.slice(0, 10).map((item) => cleanOptionEntry(item, optionMax))
       : [];
@@ -143,6 +143,7 @@ export function cleanActiveState(raw) {
     if (raw.selectedIndex !== undefined) state.selectedIndex = cleanIndexOrNull(raw.selectedIndex);
     if (raw.hintText !== undefined) state.hintText = hintMax > 0 ? cleanSnippet(raw.hintText, hintMax) : '';
     if (raw.solutionSummary !== undefined) state.solutionSummary = solutionMax > 0 ? cleanSnippet(raw.solutionSummary, solutionMax) : '';
+    if (raw.mathScratchpad !== undefined) state.mathScratchpad = scratchMax > 0 ? cleanSnippet(raw.mathScratchpad, scratchMax) : '';
     if (raw.flagged !== undefined) state.flagged = Boolean(raw.flagged);
     if (raw.hasNext !== undefined) state.hasNext = Boolean(raw.hasNext);
     if (raw.hasPrev !== undefined) state.hasPrev = Boolean(raw.hasPrev);
@@ -168,18 +169,28 @@ export function cleanActiveState(raw) {
       };
     }
 
+    if (state.isBlindExam) {
+      delete state.correctChoice;
+      delete state.correctIndex;
+      delete state.solutionSummary;
+      delete state.hintText;
+      if (state.revealed !== undefined) state.revealed = false;
+      if (state.canReveal !== undefined) state.canReveal = false;
+      if (state.canHint !== undefined) state.canHint = false;
+    }
+
     return state;
   };
 
   const budgets = [
-    [1400, 360, 1200, 2600, 2200],
-    [800, 240, 800, 1600, 1400],
-    [400, 160, 400, 800, 800],
-    [180, 100, 160, 320, 320],
-    [0, 60, 0, 0, 0],
+    [1400, 360, 1200, 2600, 2200, 1800],
+    [800, 240, 800, 1600, 1400, 1200],
+    [400, 160, 400, 800, 800, 600],
+    [180, 100, 160, 320, 320, 240],
+    [0, 60, 0, 0, 0, 0],
   ];
-  for (const [snippetMax, optionMax, hintMax, solutionMax, ocrMax] of budgets) {
-    const state = build(snippetMax, optionMax, hintMax, solutionMax, ocrMax);
+  for (const [snippetMax, optionMax, hintMax, solutionMax, ocrMax, scratchMax] of budgets) {
+    const state = build(snippetMax, optionMax, hintMax, solutionMax, ocrMax, scratchMax);
     const json = JSON.stringify(state);
     if (utf8Encoder.encode(json).length <= PAD_ACTIVE_STATE_MAX_BYTES) {
       return { state, json };
@@ -209,12 +220,264 @@ function parseJsonSafe(raw) {
   }
 }
 
+export function stripBlindExamSpoilers(state) {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return null;
+  const copy = { ...state };
+  if (copy.isBlindExam) {
+    delete copy.correctChoice;
+    delete copy.correctIndex;
+    delete copy.solutionSummary;
+    delete copy.hintText;
+    if (copy.revealed !== undefined) copy.revealed = false;
+    if (copy.canReveal !== undefined) copy.canReveal = false;
+    if (copy.canHint !== undefined) copy.canHint = false;
+  }
+  return copy;
+}
+
+export function buildCompanionPromptMarkdown(activeState, { hasInkImage = false, activeTitle = '', activeCourse = '' } = {}) {
+  const safe = stripBlindExamSpoilers(activeState);
+  const course = cleanText(safe?.course || activeCourse || '', 64);
+  const title = cleanText(safe?.title || activeTitle || '', 180);
+  const total = Number.isSafeInteger(safe?.total) ? safe.total : 0;
+  const index = Number.isSafeInteger(safe?.index) ? safe.index : 0;
+  const isBlindExam = Boolean(safe?.isBlindExam);
+
+  if (!safe && !title && !course) {
+    return hasInkImage
+      ? '### Study-OS Handwritten Work\n\nI attached my handwritten working from my Study-OS Pad. Please check my steps and give me one focused next-step hint without spoiling the final answer.'
+      : 'No active Study-OS exercise synced yet.';
+  }
+
+  const lines = [];
+  const headerParts = [course, title].filter(Boolean);
+  const qBadge = total > 0 ? ` (Q ${index + 1}/${total})` : '';
+  lines.push(`## ${headerParts.join(' — ') || 'Study-OS Exercise'}${qBadge}`);
+
+  if (isBlindExam) {
+    lines.push('');
+    lines.push('> **Blind Exam Mode Active:** Do NOT reveal the final answer, correct option, or complete solution. Only check my reasoning or clarify underlying concepts without spoiling the answer.');
+  }
+
+  if (safe?.promptSnippet) {
+    lines.push('');
+    lines.push('### Question');
+    lines.push(safe.promptSnippet);
+  }
+
+  if (Array.isArray(safe?.options) && safe.options.length > 0) {
+    lines.push('');
+    lines.push('### Options');
+    safe.options.forEach((opt, i) => {
+      const letter = String.fromCharCode(65 + i);
+      if (typeof opt === 'string') {
+        lines.push(`- **${letter}.** ${opt}`);
+      } else if (opt && typeof opt === 'object') {
+        const lbl = cleanText(opt.label || letter, 12) || letter;
+        const txt = cleanText(opt.text || '', 360);
+        lines.push(`- **${lbl}.** ${txt}`);
+      }
+    });
+    if (safe.selectedChoice !== null && safe.selectedChoice !== undefined) {
+      const sel = typeof safe.selectedChoice === 'number'
+        ? String.fromCharCode(65 + safe.selectedChoice)
+        : String(safe.selectedChoice);
+      lines.push(`\n_Current selection:_ **${sel}**`);
+    }
+  }
+
+  if (safe?.mathScratchpad) {
+    lines.push('');
+    lines.push('### Math Scratchpad');
+    lines.push('```text');
+    lines.push(safe.mathScratchpad);
+    lines.push('```');
+  }
+
+  if (safe?.ocrText) {
+    lines.push('');
+    lines.push('### Transcribed Handwriting');
+    lines.push(safe.ocrText);
+  }
+
+  if (hasInkImage) {
+    lines.push('');
+    lines.push('_Attached: auto-cropped handwritten working from my Study-OS Pad._');
+  }
+
+  lines.push('');
+  lines.push(
+    isBlindExam
+      ? '### Request\nRespect Blind Exam Mode strictly: do not reveal the answer or full solution. Clarify concepts or ask a guiding Socratic question only.'
+      : '### Request\nPlease inspect my work and give me a focused next-step hint without immediately spoiling the final answer unless I ask for the full solution.'
+  );
+
+  return lines.join('\n');
+}
+
 export async function handlePadRelay({ path, request, db, env = null, profile = null, now, data, digest, equalProof, reply }) {
-  if (request.method !== 'POST') {
+  const isGetContext = path === '/pad/context' && request.method === 'GET';
+  const isSessionMine = path === '/pad/session/mine' && (request.method === 'GET' || request.method === 'POST');
+  if (!isGetContext && !isSessionMine && request.method !== 'POST') {
     return reply({ error: 'Method not allowed.' }, 405);
   }
 
   await ensurePadColumns(db);
+
+  // 0a. Read-only account session discovery for Phone AI Companion (/pad/session/mine — NEVER rotates push_hash!)
+  if (isSessionMine) {
+    if (!profile?.id) {
+      return reply({ error: 'Sign in to discover your active Study-OS Pad session.' }, 401);
+    }
+    const match = await db.prepare(`
+      SELECT code, active_title, active_course, updated_at, expires_at
+      FROM pad_sessions
+      WHERE profile_id = ? AND expires_at > ?
+      ORDER BY updated_at DESC, created_at DESC
+      LIMIT 1
+    `).bind(profile.id, now).first();
+    if (!match) {
+      return reply({
+        ok: true,
+        hasSession: false,
+        hasActivePc: false,
+        code: '',
+        activeTitle: '',
+        activeCourse: '',
+        updatedAt: 0,
+        expiresAt: 0,
+        nickname: String(profile.nickname || ''),
+        presence: { pcOnline: false, padOnline: false, companionOnline: false },
+      });
+    }
+    let pcOnline = false;
+    let padOnline = false;
+    let companionOnline = false;
+    if (env?.PAD_ROOMS) {
+      try {
+        const stub = env.PAD_ROOMS.get(env.PAD_ROOMS.idFromName(String(match.code)));
+        const presRes = await stub.fetch('https://pad-room.internal/presence', { method: 'GET' });
+        if (presRes && presRes.ok) {
+          const peers = await presRes.json().catch(() => null);
+          pcOnline = Number(peers?.host || 0) > 0;
+          padOnline = Number(peers?.pad || 0) > 0;
+          companionOnline = Number(peers?.companion || 0) > 0;
+        }
+      } catch {}
+    }
+    return reply({
+      ok: true,
+      hasSession: true,
+      hasActivePc: true,
+      hostOnline: pcOnline,
+      padOnline,
+      companionOnline,
+      presence: { pcOnline, padOnline, companionOnline },
+      code: String(match.code),
+      activeTitle: String(match.active_title || ''),
+      activeCourse: String(match.active_course || ''),
+      updatedAt: Number(match.updated_at || 0),
+      expiresAt: Number(match.expires_at || 0),
+      nickname: String(profile.nickname || ''),
+    });
+  }
+
+  // 0b. Read-only Phone AI Companion / iOS Shortcut / MCP Context Bridge (GET /pad/context)
+  if (isGetContext) {
+    let url;
+    try {
+      url = new URL(request.url);
+    } catch {
+      return reply({ error: 'Invalid request URL.' }, 400);
+    }
+    const code = cleanPadCode(url.searchParams.get('code'));
+    if (!code) return reply({ error: 'Invalid pairing code.' }, 400);
+
+    const rawKey = String(
+      request.headers.get('X-Pad-Key')
+      || url.searchParams.get('key')
+      || url.searchParams.get('pushKey')
+      || ''
+    ).trim();
+    if (!rawKey && !profile?.id) {
+      return reply({ error: 'Missing room key or authentication.' }, 401);
+    }
+
+    const row = await db.prepare(`
+      SELECT code, host_hash, push_hash, profile_id, active_title, active_course, active_state_json,
+             snap_seq, snap_data, snap_name, snap_at, action_seq, updated_at, expires_at
+      FROM pad_sessions WHERE code = ? AND expires_at > ?
+    `).bind(code, now).first();
+    if (!row) {
+      return reply({ error: 'Pairing session expired or not found.' }, 404);
+    }
+
+    if (rawKey) {
+      const keyDigest = PAD_HEX_KEY_RE.test(rawKey) ? await digest(rawKey) : '';
+      const validPush = Boolean(keyDigest && equalProof(row.push_hash, keyDigest));
+      const validHost = Boolean(keyDigest && equalProof(row.host_hash, keyDigest));
+      if (!validPush && !validHost) {
+        return reply({ error: 'Invalid pairing key.' }, 403);
+      }
+    } else if (!row.profile_id || row.profile_id !== profile.id) {
+      return reply({ error: 'Unauthorized for this pairing session.' }, 403);
+    }
+
+    let activeState = parseJsonSafe(row.active_state_json);
+    let inkImageDataUrl = (typeof row.snap_data === 'string' && PAD_IMAGE_RE.test(row.snap_data))
+      ? row.snap_data
+      : '';
+    let inkSeq = Number(row.snap_seq || 0);
+    let updatedAt = Math.max(Number(row.updated_at || 0), Number(row.snap_at || 0));
+    let presence = { pcOnline: false, padOnline: false, companionOnline: false };
+
+    if (env?.PAD_ROOMS) {
+      try {
+        const stub = env.PAD_ROOMS.get(env.PAD_ROOMS.idFromName(code));
+        const stRes = await stub.fetch('https://pad-room.internal/state', { method: 'GET' });
+        if (stRes && stRes.ok) {
+          const doState = await stRes.json().catch(() => null);
+          if (doState && typeof doState === 'object') {
+            presence = {
+              pcOnline: Number(doState.peers?.host || 0) > 0,
+              padOnline: Number(doState.peers?.pad || 0) > 0,
+              companionOnline: Number(doState.peers?.companion || 0) > 0,
+            };
+            if (doState.activeState && typeof doState.activeState === 'object') {
+              activeState = doState.activeState;
+            }
+            const doSnapUrl = typeof doState.lastSnap?.dataUrl === 'string' ? doState.lastSnap.dataUrl : '';
+            const doSnapAt = Number(doState.lastSnap?.at || 0);
+            if (doSnapUrl && PAD_IMAGE_RE.test(doSnapUrl) && (!inkImageDataUrl || doSnapAt >= Number(row.snap_at || 0))) {
+              inkImageDataUrl = doSnapUrl;
+            }
+            inkSeq = Math.max(inkSeq, Number(doState.inkSeq || 0), Number(doState.lastSnap?.seq || 0));
+            updatedAt = Math.max(updatedAt, Number(doState.updatedAt || 0), doSnapAt);
+          }
+        }
+      } catch {}
+    }
+
+    const safeState = stripBlindExamSpoilers(activeState);
+    const hasInkImage = Boolean(inkImageDataUrl);
+    const promptMarkdown = buildCompanionPromptMarkdown(safeState, {
+      hasInkImage,
+      activeTitle: String(row.active_title || ''),
+      activeCourse: String(row.active_course || ''),
+    });
+
+    return reply({
+      ok: true,
+      code: String(row.code),
+      updatedAt,
+      presence,
+      activeState: safeState,
+      hasInkImage,
+      inkImageDataUrl: hasInkImage ? inkImageDataUrl : '',
+      inkSeq,
+      promptMarkdown,
+    });
+  }
 
   // 1. Host (laptop Study-OS) creates or reuses its single 30-day sliding pairing room per signed-in account
   if (path === '/pad/session') {
@@ -329,6 +592,7 @@ export async function handlePadRelay({ path, request, db, env = null, profile = 
     }
     let hostOnline = false;
     let padOnline = false;
+    let companionOnline = false;
     if (env?.PAD_ROOMS) {
       try {
         const stub = env.PAD_ROOMS.get(env.PAD_ROOMS.idFromName(String(match.code)));
@@ -337,6 +601,7 @@ export async function handlePadRelay({ path, request, db, env = null, profile = 
           const peers = await presRes.json().catch(() => null);
           hostOnline = Number(peers?.host || 0) > 0;
           padOnline = Number(peers?.pad || 0) > 0;
+          companionOnline = Number(peers?.companion || 0) > 0;
         }
       } catch {}
     }
@@ -345,6 +610,7 @@ export async function handlePadRelay({ path, request, db, env = null, profile = 
       hasActivePc: true,
       hostOnline,
       padOnline,
+      companionOnline,
       code: String(match.code),
       activeTitle: String(match.active_title || ''),
       activeCourse: String(match.active_course || ''),
@@ -397,8 +663,8 @@ export async function handlePadRelay({ path, request, db, env = null, profile = 
   if (!code) return reply({ error: 'Invalid pairing code.' }, 400);
 
   const row = await db.prepare(`
-    SELECT code, host_hash, push_hash, active_title, active_course, active_state_json,
-           snap_seq, snap_data, snap_name, snap_at, action_seq, action_json, expires_at
+    SELECT code, host_hash, push_hash, profile_id, active_title, active_course, active_state_json,
+           snap_seq, snap_data, snap_name, snap_at, action_seq, action_json, updated_at, expires_at
     FROM pad_sessions WHERE code = ? AND expires_at > ?
   `).bind(code, now).first();
   if (!row) return reply({ error: 'Pairing session expired. Generate a new QR code on your laptop.' }, 404);
@@ -406,9 +672,32 @@ export async function handlePadRelay({ path, request, db, env = null, profile = 
   // 1c. Mint short-lived single-use WebSocket ticket for real-time PadRoomDO upgrade
   if (path === '/pad/ws-ticket') {
     const hostToken = typeof data.hostToken === 'string' ? data.hostToken.trim() : '';
-    const pushKey = typeof data.pushKey === 'string' ? data.pushKey.trim() : '';
+    const bodyKey = typeof data.pushKey === 'string' && data.pushKey.trim()
+      ? data.pushKey.trim()
+      : (typeof data.key === 'string' && data.key.trim() ? data.key.trim() : '');
+    const pushKey = bodyKey || String(request.headers.get('X-Pad-Key') || '').trim();
+    const requestedRole = typeof data.role === 'string' ? data.role.trim().toLowerCase() : '';
     let role = '';
-    if (hostToken) {
+    if (requestedRole === 'companion') {
+      if (hostToken) {
+        if (!PAD_HEX_KEY_RE.test(hostToken) || !equalProof(row.host_hash, await digest(hostToken))) {
+          return reply({ error: 'Unauthorized companion session.' }, 403);
+        }
+        role = 'companion';
+      } else if (pushKey) {
+        if (!PAD_HEX_KEY_RE.test(pushKey) || !equalProof(row.push_hash, await digest(pushKey))) {
+          return reply({ error: 'Invalid companion pairing key.' }, 403);
+        }
+        role = 'companion';
+      } else if (profile?.id) {
+        if (!row.profile_id || row.profile_id !== profile.id) {
+          return reply({ error: 'Unauthorized companion account.' }, 403);
+        }
+        role = 'companion';
+      } else {
+        return reply({ error: 'Missing room key or account authentication.' }, 401);
+      }
+    } else if (hostToken) {
       if (!PAD_HEX_KEY_RE.test(hostToken) || !equalProof(row.host_hash, await digest(hostToken))) {
         return reply({ error: 'Unauthorized host session.' }, 403);
       }

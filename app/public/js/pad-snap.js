@@ -1160,7 +1160,8 @@
   let wsReconnectAttempt = 0;
   let wsUnsupportedCode = '';
   let padOnline = false;
-  let peerCounts = { host: 0, pad: 0 };
+  let companionOnline = false;
+  let peerCounts = { host: 0, pad: 0, companion: 0 };
 
   // Parallel 0ms Wired USB-C Direct Local WebSocket (Desktop 127.0.0.1:8765 <-> Xiaomi Pad 8 via adb reverse)
   let localWs = null;
@@ -1395,18 +1396,51 @@
     return `${getSnapPageOrigin()}/s/#${sess.code}${compactKey}`;
   }
 
+  function getCompanionUrl(sess) {
+    const target = sess && typeof sess === 'object' ? sess : loadStoredSession();
+    const code = String(target?.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const key = String(target?.pushKey || target?.key || '').trim();
+    if (!code || !key) return `${getSnapPageOrigin()}/companion.html`;
+    return `${getSnapPageOrigin()}/companion.html#c=${encodeURIComponent(code)}&k=${encodeURIComponent(key)}`;
+  }
+
+  function readMathScratchpadSummary() {
+    try {
+      const root = typeof window !== 'undefined' ? window : globalThis;
+      const raw = root.__studyPadMathSummary;
+      if (typeof raw === 'function') {
+        return String(raw() || '').trim().slice(0, 1800);
+      }
+      if (typeof raw === 'string') {
+        return raw.trim().slice(0, 1800);
+      }
+      if (Array.isArray(raw)) {
+        return raw.map((item) => String(item || '').trim()).filter(Boolean).join('\n').slice(0, 1800);
+      }
+    } catch {}
+    return '';
+  }
+
+  function attachMathScratchpad(snap) {
+    if (!snap || typeof snap !== 'object') return snap;
+    const summary = readMathScratchpadSummary();
+    if (!summary || snap.mathScratchpad) return snap;
+    return { ...snap, mathScratchpad: summary };
+  }
+
   function readLiveSnapshot() {
     try {
       const root = typeof window !== 'undefined' ? window : globalThis;
       const snap = root.StudyRunner?.getPadQuestionSnapshot?.();
-      return snap && typeof snap === 'object' ? snap : null;
+      return snap && typeof snap === 'object' ? attachMathScratchpad(snap) : null;
     } catch {
       return null;
     }
   }
 
   function buildContextPayload(opts = {}) {
-    const snap = opts.activeState !== undefined ? opts.activeState : readLiveSnapshot();
+    const rawSnap = opts.activeState !== undefined ? opts.activeState : readLiveSnapshot();
+    const snap = rawSnap && typeof rawSnap === 'object' ? attachMathScratchpad(rawSnap) : rawSnap;
     const activeTitle = String(opts.activeTitle || snap?.title || '').trim();
     const activeCourse = String(opts.activeCourse || snap?.course || '').trim();
     const payload = { activeTitle, activeCourse };
@@ -1610,8 +1644,10 @@
       accountBound: Boolean(sess?.accountBound),
       wsConnected: anyWs,
       padOnline: anyPad,
+      companionOnline: Boolean(companionOnline),
       host: Math.max(peerCounts.host, localPeerCounts.host, anyWs ? 1 : 0),
       pad: (peerCounts.pad || 0) + (localPeerCounts.pad || 0),
+      companion: peerCounts.companion || 0,
       mode: wiredLive ? 'usb' : (anyWs ? 'ws' : (sess ? 'poll' : 'off')),
     };
   }
@@ -1622,7 +1658,9 @@
       rtCallbacks.onPresence?.({
         host: st.host,
         pad: st.pad,
+        companion: st.companion,
         padOnline: st.padOnline,
+        companionOnline: st.companionOnline,
         wsConnected: st.wsConnected,
       });
     } catch {}
@@ -1722,10 +1760,11 @@
     const prevSocket = ws;
     ws = null;
     wsCode = '';
-    const wasConnected = wsConnected || padOnline;
+    const wasConnected = wsConnected || padOnline || companionOnline;
     wsConnected = false;
     padOnline = false;
-    peerCounts = { host: 0, pad: 0 };
+    companionOnline = false;
+    peerCounts = { host: 0, pad: 0, companion: 0 };
     if (prevSocket) {
       try {
         prevSocket.onopen = null;
@@ -1765,12 +1804,14 @@
     if (type === 'hello') {
       const hostCnt = Math.max(1, Number(msg.peers?.host ?? msg.host ?? 1));
       const padCnt = Math.max(0, Number(msg.peers?.pad ?? msg.pad ?? 0));
+      const compCnt = Math.max(0, Number(msg.peers?.companion ?? msg.companion ?? 0));
       if (fromLocalWired) {
         localPeerCounts = { host: hostCnt, pad: padCnt };
         localPadOnline = padCnt > 0;
       } else {
-        peerCounts = { host: hostCnt, pad: padCnt };
+        peerCounts = { host: hostCnt, pad: padCnt, companion: compCnt };
         padOnline = padCnt > 0;
+        companionOnline = compCnt > 0 || Boolean(msg.peers?.companionOnline ?? msg.companionOnline);
       }
       if (msg.inkByQKey && typeof msg.inkByQKey === 'object') {
         strokesByQKey = hydrateInkStore(strokesByQKey, msg.inkByQKey);
@@ -1791,6 +1832,7 @@
     if (type === 'presence') {
       const hostCnt = Math.max(1, Number(msg.host ?? msg.peers?.host ?? 1));
       const padCnt = Math.max(0, Number(msg.pad ?? msg.peers?.pad ?? 0));
+      const compCnt = Math.max(0, Number(msg.companion ?? msg.peers?.companion ?? 0));
       if (fromLocalWired) {
         const wasOffline = !localPadOnline;
         localPeerCounts = { host: hostCnt, pad: padCnt };
@@ -1799,8 +1841,9 @@
           syncActiveQuestion({ force: true });
         }
       } else {
-        peerCounts = { host: hostCnt, pad: padCnt };
+        peerCounts = { host: hostCnt, pad: padCnt, companion: compCnt };
         padOnline = padCnt > 0;
+        companionOnline = compCnt > 0 || Boolean(msg.companionOnline ?? msg.peers?.companionOnline);
       }
       emitPresenceAndStatus();
       return;
@@ -1979,7 +2022,8 @@
         wsConnecting = false;
         wsConnected = false;
         padOnline = false;
-        peerCounts = { host: 0, pad: 0 };
+        companionOnline = false;
+        peerCounts = { host: 0, pad: 0, companion: 0 };
         clearWsTimers();
         if (ev?.code === 4004 || ev?.code === 4404) {
           disconnect();
@@ -2359,8 +2403,246 @@
     } catch {}
   }
 
+  // ---------------------------------------------------------------------------
+  // 5B. PHONE AI COMPANION QR MODAL (Apple Liquid Glass <dialog closedby="any">)
+  //     Callable from both main Study-OS Runner and snap.html!
+  // ---------------------------------------------------------------------------
+  let companionDialogEl = null;
+  let companionCopyTimer = null;
+  let companionLastStatusMsg = '';
+
+  function legacyCopyText(text) {
+    if (typeof document === 'undefined' || !document.body) return false;
+    const prevFocus = document.activeElement;
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.setAttribute('readonly', '');
+    field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0;pointer-events:none';
+    document.body.appendChild(field);
+    field.select();
+    try {
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      field.remove();
+      try { prevFocus?.focus?.({ preventScroll: true }); } catch {}
+    }
+  }
+
+  function ensureCompanionModalStyles() {
+    if (typeof document === 'undefined' || !document.head) return;
+    if (document.getElementById('study-companion-modal-style')) return;
+    const style = document.createElement('style');
+    style.id = 'study-companion-modal-style';
+    style.textContent = `
+      dialog.study-companion-dialog{margin:auto;padding:0;border:1px solid var(--glass-edge,rgba(17,22,21,0.1));border-radius:26px;width:min(92vw,396px);max-height:min(90dvh,660px);background:var(--glass-bg-strong,rgba(255,255,255,0.92));color:var(--ink,#111615);box-shadow:0 28px 72px rgba(9,13,12,0.28),inset 0 1px 0 rgba(255,255,255,0.85);backdrop-filter:blur(24px) saturate(185%);-webkit-backdrop-filter:blur(24px) saturate(185%);overflow:auto;font:500 14px/1.48 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif}
+      dialog.study-companion-dialog:modal{overscroll-behavior:contain}
+      dialog.study-companion-dialog::backdrop{background:rgba(9,13,12,0.48);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);overflow:hidden;overscroll-behavior:contain}
+      html[data-theme="dark"] dialog.study-companion-dialog{background:rgba(19,27,24,0.92);color:#eff4f2;border-color:rgba(255,255,255,0.14);box-shadow:0 30px 76px rgba(0,0,0,0.62),inset 0 1px 0 rgba(255,255,255,0.1)}
+      @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) dialog.study-companion-dialog{background:rgba(19,27,24,0.92);color:#eff4f2;border-color:rgba(255,255,255,0.14)}}
+      .sc-modal-body{padding:20px 20px 22px;display:flex;flex-direction:column;gap:14px}
+      .sc-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+      .sc-modal-kicker{font-size:11px;font-weight:750;letter-spacing:0.08em;text-transform:uppercase;color:var(--accent,#0f6e57);margin:0 0 2px}
+      .sc-modal-title{margin:0;font-size:19px;font-weight:720;letter-spacing:-0.02em;line-height:1.2}
+      .sc-modal-sub{margin:4px 0 0;font-size:13px;color:var(--muted,#4e5c59);line-height:1.45}
+      .sc-modal-close{min-width:44px;min-height:44px;border-radius:999px;border:1px solid var(--line,rgba(17,22,21,0.1));background:var(--panel-alt,rgba(17,22,21,0.05));color:inherit;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;transition:background-color 140ms ease,transform 100ms ease}
+      .sc-modal-close:hover{background:var(--accent-soft,rgba(15,110,87,0.12))}
+      .sc-modal-close:active{transform:scale(0.95)}
+      .sc-modal-close:focus-visible,.sc-modal-btn:focus-visible{outline:2.5px solid var(--focus-ring,#0f6e57);outline-offset:2px}
+      .sc-modal-qr-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px;border-radius:20px;background:var(--panel-alt,rgba(15,23,21,0.04));border:1px solid var(--line,rgba(17,22,21,0.08))}
+      .sc-modal-qr-box{width:220px;height:220px;padding:10px;border-radius:18px;background:#ffffff;box-shadow:0 8px 24px rgba(15,23,21,0.1);display:flex;align-items:center;justify-content:center}
+      .sc-modal-qr-box svg{width:200px;height:200px;display:block;border-radius:8px}
+      .sc-modal-code-row{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:var(--panel,#ffffff);border:1px solid var(--line,rgba(17,22,21,0.1));font-size:12.5px;color:var(--muted,#4e5c59)}
+      .sc-modal-code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:15px;font-weight:750;letter-spacing:0.16em;color:var(--ink,#111615);font-variant-numeric:tabular-nums}
+      .sc-modal-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+      .sc-modal-btn{min-height:44px;padding:10px 14px;border-radius:14px;font:650 13.5px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;text-decoration:none;border:1px solid var(--line,rgba(17,22,21,0.12));background:var(--panel,#ffffff);color:var(--ink,#111615);transition:transform 100ms ease,background-color 140ms ease}
+      .sc-modal-btn:active{transform:scale(0.97)}
+      .sc-modal-btn.is-primary{background:var(--accent,#0f6e57);border-color:var(--accent,#0f6e57);color:#ffffff}
+      html[data-theme="dark"] .sc-modal-btn.is-primary{color:#091512}
+      .sc-modal-status{min-height:18px;text-align:center;font-size:12.5px;font-weight:600;color:var(--accent,#0f6e57);opacity:0;transition:opacity 160ms ease}
+      .sc-modal-status.is-show{opacity:1}
+      .sc-modal-status.is-err{color:var(--bad,#b91c34)}
+      .sc-modal-note{margin:0;font-size:11.5px;line-height:1.45;color:var(--muted,#4e5c59);text-align:center}
+      @media (prefers-reduced-motion:reduce){.sc-modal-close,.sc-modal-btn,.sc-modal-status{transition:none}}
+    `;
+    document.head.appendChild(style);
+  }
+
+  function openCompanionModal(sessInput) {
+    if (typeof document === 'undefined' || !document.body) return null;
+    ensureCompanionModalStyles();
+
+    if (companionDialogEl && companionDialogEl.parentNode) {
+      try { if (companionDialogEl.open) companionDialogEl.close(); } catch {}
+      companionDialogEl.remove();
+    }
+
+    const dlg = document.createElement('dialog');
+    dlg.id = 'study-companion-modal';
+    dlg.className = 'study-companion-dialog';
+    dlg.setAttribute('closedby', 'any');
+    dlg.setAttribute('aria-labelledby', 'sc-modal-title');
+
+    // Mandatory fallback for browsers without <dialog closedby="any"> (Safari)
+    if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+      dlg.addEventListener('click', (event) => {
+        if (event.target !== dlg) return;
+        const rect = dlg.getBoundingClientRect();
+        const inside = (
+          rect.top <= event.clientY &&
+          event.clientY <= rect.top + rect.height &&
+          rect.left <= event.clientX &&
+          event.clientX <= rect.left + rect.width
+        );
+        if (!inside) dlg.close();
+      });
+    }
+
+    const body = document.createElement('div');
+    body.className = 'sc-modal-body';
+
+    const head = document.createElement('div');
+    head.className = 'sc-modal-head';
+    const titleWrap = document.createElement('div');
+    const kicker = document.createElement('p');
+    kicker.className = 'sc-modal-kicker';
+    kicker.textContent = 'Phone AI Companion';
+    const title = document.createElement('h2');
+    title.id = 'sc-modal-title';
+    title.className = 'sc-modal-title';
+    title.textContent = 'Scan with your phone';
+    const sub = document.createElement('p');
+    sub.className = 'sc-modal-sub';
+    sub.textContent = 'Mirror this question + live Pad ink on iPhone or Android for 1-tap ChatGPT, Claude, Gemini & Adamlite Vision.';
+    titleWrap.append(kicker, title, sub);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'sc-modal-close';
+    closeBtn.setAttribute('aria-label', 'Close Phone AI Companion modal');
+    closeBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+    closeBtn.addEventListener('click', () => dlg.close());
+    head.append(titleWrap, closeBtn);
+
+    const qrWrap = document.createElement('div');
+    qrWrap.className = 'sc-modal-qr-wrap';
+    const qrBox = document.createElement('div');
+    qrBox.className = 'sc-modal-qr-box';
+    qrBox.textContent = 'Generating QR…';
+
+    const codeRow = document.createElement('div');
+    codeRow.className = 'sc-modal-code-row';
+    const codeLbl = document.createElement('span');
+    codeLbl.textContent = 'Room Code';
+    const codeVal = document.createElement('span');
+    codeVal.className = 'sc-modal-code';
+    codeVal.textContent = '------';
+    codeRow.append(codeLbl, codeVal);
+    qrWrap.append(qrBox, codeRow);
+
+    const actions = document.createElement('div');
+    actions.className = 'sc-modal-actions';
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'sc-modal-btn';
+    copyBtn.textContent = 'Copy Companion Link';
+
+    const openLink = document.createElement('a');
+    openLink.className = 'sc-modal-btn is-primary';
+    openLink.target = '_blank';
+    openLink.rel = 'noopener noreferrer';
+    openLink.textContent = 'Open Companion';
+    openLink.href = getCompanionUrl(sessInput);
+
+    actions.append(copyBtn, openLink);
+
+    const statusLive = document.createElement('div');
+    statusLive.className = 'sc-modal-status';
+    statusLive.setAttribute('role', 'status');
+
+    const note = document.createElement('p');
+    note.className = 'sc-modal-note';
+    note.textContent = 'Read-only companion link · contains your private room key · never interrupts Pad or laptop sync.';
+
+    body.append(head, qrWrap, actions, statusLive, note);
+    dlg.appendChild(body);
+    document.body.appendChild(dlg);
+    companionDialogEl = dlg;
+
+    let currentUrl = '';
+
+    const announce = (msg, isErr = false) => {
+      if (companionCopyTimer) clearTimeout(companionCopyTimer);
+      let nextMsg = msg;
+      if (nextMsg === companionLastStatusMsg) nextMsg += '\u00A0';
+      companionLastStatusMsg = nextMsg;
+      statusLive.textContent = '';
+      statusLive.classList.toggle('is-err', isErr);
+      statusLive.classList.add('is-show');
+      requestAnimationFrame(() => { statusLive.textContent = nextMsg; });
+      companionCopyTimer = setTimeout(() => {
+        statusLive.classList.remove('is-show');
+        statusLive.textContent = '';
+      }, 2400);
+    };
+
+    const hydrate = (targetSess) => {
+      const code = String(targetSess?.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const key = String(targetSess?.pushKey || targetSess?.key || '').trim();
+      currentUrl = getCompanionUrl({ code, pushKey: key });
+      codeVal.textContent = code ? `${code.slice(0, 3)} ${code.slice(3)}` : '------';
+      openLink.href = currentUrl;
+      try {
+        qrBox.innerHTML = renderQrSvg(currentUrl, 200);
+      } catch {
+        qrBox.textContent = code || 'Open link below';
+      }
+    };
+
+    copyBtn.addEventListener('click', async () => {
+      if (!currentUrl) return;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(currentUrl);
+        } else if (!legacyCopyText(currentUrl)) {
+          throw new Error('Copy failed');
+        }
+        announce('Copied companion link');
+      } catch {
+        if (legacyCopyText(currentUrl)) announce('Copied companion link');
+        else announce('Could not copy link', true);
+      }
+    });
+
+    const initialSess = (sessInput && typeof sessInput === 'object' && sessInput.code)
+      ? sessInput
+      : loadStoredSession();
+
+    if (initialSess && initialSess.code && (initialSess.pushKey || initialSess.key)) {
+      hydrate(initialSess);
+    } else {
+      ensureSession().then((ready) => {
+        if (dlg.isConnected) hydrate(ready);
+      }).catch((err) => {
+        if (dlg.isConnected) {
+          qrBox.textContent = 'Could not create room';
+          announce(err?.message || 'Could not initialize pairing room', true);
+        }
+      });
+    }
+
+    if (typeof dlg.showModal === 'function') {
+      dlg.showModal();
+    } else {
+      dlg.setAttribute('open', '');
+    }
+    return dlg;
+  }
+
   async function maybeShowContinuityHandoff({ force = false } = {}) {
-    if (typeof location !== 'undefined' && /\/(?:snap\.html|s\/?)$/i.test(String(location.pathname || ''))) return null;
+    if (typeof location !== 'undefined' && /\/(?:snap\.html|companion\.html|s\/?)$/i.test(String(location.pathname || ''))) return null;
     if (typeof document !== 'undefined') {
       const runnerEl = document.getElementById('view-runner');
       if (runnerEl && !runnerEl.hidden) {
@@ -2402,7 +2684,7 @@
   function initContinuityHandoff() {
     if (handoffInitialized) return;
     if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
-    if (typeof location !== 'undefined' && /\/(?:snap\.html|s\/?)$/i.test(String(location.pathname || ''))) return;
+    if (typeof location !== 'undefined' && /\/(?:snap\.html|companion\.html|s\/?)$/i.test(String(location.pathname || ''))) return;
     handoffInitialized = true;
     const run = () => { maybeShowContinuityHandoff(); };
     if (document.readyState === 'loading') {
@@ -2427,6 +2709,10 @@
     base64UrlToHex,
     renderQrSvg,
     buildQrMatrix,
+    getCompanionUrl,
+    openCompanionModal,
+    getPadQuestionSnapshot: readLiveSnapshot,
+    pushActiveContext: updateContext,
     processHandwritingImage,
     applyInkEvent,
     projectInkPoint,

@@ -1,0 +1,81 @@
+{
+  "file": "eba3520-spring-starter.md",
+  "toc": [
+    {
+      "level": 1,
+      "title": "EBA 3520 — AI and Data Ethics (Spring 2027 Starter Reference)",
+      "line": 0
+    },
+    {
+      "level": 2,
+      "title": "1. Normative Ethical Frameworks and Values in Technology Design",
+      "line": 4
+    },
+    {
+      "level": 3,
+      "title": "1.1 Utilitarianism, Deontology and Virtue Ethics",
+      "line": 6
+    },
+    {
+      "level": 3,
+      "title": "1.2 Politics of Artifacts and Value-Sensitive Design",
+      "line": 11
+    },
+    {
+      "level": 2,
+      "title": "2. Algorithmic Bias, Disparate Impact and Formal Fairness Metrics",
+      "line": 15
+    },
+    {
+      "level": 3,
+      "title": "2.1 Mechanisms of Algorithmic Discrimination (Barocas & Selbst, 2016)",
+      "line": 17
+    },
+    {
+      "level": 3,
+      "title": "2.2 Formal Fairness Metrics and the Impossibility Theorem",
+      "line": 24
+    },
+    {
+      "level": 2,
+      "title": "3. Privacy Theory, Research Ethics and GDPR Principles",
+      "line": 31
+    },
+    {
+      "level": 3,
+      "title": "3.1 Privacy Foundations, FIPPs Critique and Data Research Ethics",
+      "line": 33
+    },
+    {
+      "level": 3,
+      "title": "3.2 Core GDPR Articles (EU/EEA & Norway)",
+      "line": 38
+    },
+    {
+      "level": 2,
+      "title": "4. EU AI Act Risk Classification and Governance Obligations",
+      "line": 44
+    },
+    {
+      "level": 3,
+      "title": "4.1 Four-Tier Risk Pyramid (Regulation (EU) 2024/1689)",
+      "line": 46
+    },
+    {
+      "level": 2,
+      "title": "5. Explainability, Statistical Validity and Corporate AI Case Diagnostics",
+      "line": 52
+    },
+    {
+      "level": 3,
+      "title": "5.1 Mapping Algorithmic Ethics (Mittelstadt et al., 2016)",
+      "line": 54
+    },
+    {
+      "level": 3,
+      "title": "5.2 Epistemic Integrity: Association vs. Causation and Research Reproducibility",
+      "line": 57
+    }
+  ],
+  "markdown": "# EBA 3520 — AI and Data Ethics (Spring 2027 Starter Reference)\n\n> **BI Oslo · Data Science for Business (Semester 2)** · Grounded directly in BI's official Talis reading list (Thomson, Winner, Flanagan & Howe, Barocas & Selbst, Mittelstadt et al., Warren & Brandeis, Cate, Metcalf & Crawford, Ioannidis, Freedman, Carroll, Manders-Huits & Zimmer) plus **GDPR** & the **EU AI Act**.\n\n## 1. Normative Ethical Frameworks and Values in Technology Design\n\n### 1.1 Utilitarianism, Deontology and Virtue Ethics\n- **Utilitarianism (Consequentialism):** Evaluates actions/systems by aggregate net welfare outcomes (maximizing overall benefit minus harm). Vulnerable to sacrificing minority rights for majority utility (e.g., Thomson's *Trolley Problem* footbridge vs. switch dilemma).\n- **Deontology (Kantian Duty Ethics):** Judges actions by universalizable moral duties and treating humans always as **ends in themselves**, never merely as means (protecting dignity, consent, and autonomy even when violating them might boost accuracy/profit).\n- **Virtue Ethics:** Focuses on cultivating moral character, practical wisdom (*phronesis*), and professional integrity in engineers and institutions.\n\n### 1.2 Politics of Artifacts and Value-Sensitive Design\n- **Langdon Winner (*Do Artifacts Have Politics?*, 1980):** Technical systems are not value-neutral; design choices (e.g., Robert Moses's low Long Island overpasses or centralized vs. decentralized architectures) physically embed power and exclusion.\n- **Flanagan & Howe (2008) / Manders-Huits & Zimmer (2009):** *Values in Design* surfaces ethical trade-offs during engineering rather than bolting compliance onto finished systems.\n\n## 2. Algorithmic Bias, Disparate Impact and Formal Fairness Metrics\n\n### 2.1 Mechanisms of Algorithmic Discrimination (Barocas & Selbst, 2016)\nIn *Big Data's Disparate Impact*, bias enters data pipelines even **without discriminatory intent** through five technical stages:\n1. **Defining the target variable / class labels** (e.g., using arrest records as a proxy for true offending).\n2. **Biased training data** (historical under- or over-representation, biased human labels).\n3. **Feature selection & proxy variables** (removing race/gender fails when ZIP code, browsing history, or school acts as a **redundant encoding / proxy**).\n4. **Masking** (deliberately hiding animus behind seemingly neutral data features).\n\n### 2.2 Formal Fairness Metrics and the Impossibility Theorem\n- **Demographic Parity (Statistical Parity):** Equal positive prediction rate across groups: $P(\\hat{Y}=1 \\mid A=0) = P(\\hat{Y}=1 \\mid A=1)$.\n- **Equal Opportunity:** Equal True Positive Rate (TPR) across groups: $P(\\hat{Y}=1 \\mid Y=1, A=0) = P(\\hat{Y}=1 \\mid Y=1, A=1)$.\n- **Equalized Odds:** Equal TPR **and** equal False Positive Rate (FPR) across groups.\n- **Calibration (Predictive Parity):** Equal positive predictive value $P(Y=1 \\mid \\hat{Y}=1, A=a)$ across groups.\n- **Impossibility Theorem (Chouldechova / Kleinberg et al., COMPAS debate):** Except in trivial cases (perfect prediction or identical group base rates), a classifier **cannot simultaneously satisfy Calibration and Equalized Odds (equal FPR & FNR)** across groups with different base rates.\n\n## 3. Privacy Theory, Research Ethics and GDPR Principles\n\n### 3.1 Privacy Foundations, FIPPs Critique and Data Research Ethics\n- **Warren & Brandeis (1890):** Framed privacy as *\"the right to be let alone\"* against intrusive technologies.\n- **Fred H. Cate (2006):** Critiqued notice-and-choice **Fair Information Practice Principles (FIPPs)** because dense privacy policies overwhelm users (\"consent fatigue\") while shifting risk onto individuals rather than limiting harmful data uses.\n- **Metcalf & Crawford (2016):** Highlighted the **ethics divide** where public/scraped Big Data studies bypass traditional human-subjects IRB oversight despite causing real informational harm (e.g., re-identification of supposedly anonymized datasets via quasi-identifiers!).\n\n### 3.2 Core GDPR Articles (EU/EEA & Norway)\n- **Art. 5 Principles:** Lawfulness/fairness/transparency, **purpose limitation**, **data minimization**, accuracy, **storage limitation**, integrity & confidentiality, accountability.\n- **Art. 6 Lawful Bases:** Consent, contract, legal obligation, vital interests, public task, legitimate interests (strictly requires one valid basis *before* processing!).\n- **Art. 9 Special Category Data:** Health, biometric, racial/ethnic, political, religious, and sexual-orientation data are prohibited unless explicit exception applies.\n- **Art. 17 & Art. 22:** Right to erasure (\"right to be forgotten\") and **Art. 22** right not to be subject to a solely automated decision producing legal/similarly significant effects (triggers human review & meaningful logic information).\n\n## 4. EU AI Act Risk Classification and Governance Obligations\n\n### 4.1 Four-Tier Risk Pyramid (Regulation (EU) 2024/1689)\n1. **Unacceptable Risk (Prohibited):** Social scoring by public authorities, subliminal manipulation causing harm, untargeted facial-recognition scraping, emotion recognition in workplaces/schools.\n2. **High-Risk AI (Strict Pre-Market Compliance):** Biometric identification, critical infrastructure, **education/exam admission**, **employment/CV screening**, **credit scoring**, law enforcement/judicial tools. Requires risk management, high-quality bias-audited training data, technical documentation, logging, transparency, **human oversight**, and conformity assessment.\n3. **Limited Risk (Transparency Obligations):** Chatbots, deepfakes, synthetic audio/video/text must disclose AI interaction or AI-generated origin.\n4. **Minimal Risk (Unregulated Voluntary Codes):** Spam filters, video-game AI, inventory forecasting.\n\n## 5. Explainability, Statistical Validity and Corporate AI Case Diagnostics\n\n### 5.1 Mapping Algorithmic Ethics (Mittelstadt et al., 2016)\nSix core ethical concerns of algorithms: **inconclusive evidence** (probabilistic correlation ≠ proof), **inscrutable evidence** (black-box opacity), **misguided evidence** (\"garbage in, garbage out\"), **unfair outcomes**, **transformative effects** (nudging autonomy), and **traceability** (moral responsibility gaps across developers, deployers, and vendors).\n\n### 5.2 Epistemic Integrity: Association vs. Causation and Research Reproducibility\n- **David Freedman (1999):** Observational regression models cannot prove causation without credible identification/study design (confounding & Simpson's paradox).\n- **John Ioannidis (2005):** Small sample sizes, researcher flexibility (*p*-hacking / HARKing), and publication bias cause high false-positive rates in published findings — directly relevant to corporate A/B testing and ML model validation.\n- **Michael Carroll (2015):** Open data sharing balances reproducibility against copyright, database rights, privacy, and licensing terms.\n"
+}

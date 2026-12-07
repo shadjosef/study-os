@@ -1,0 +1,2396 @@
+{
+  "schemaVersion": 1,
+  "courseId": "math2-1182",
+  "canvasId": "",
+  "code": "EBA 1182",
+  "title": "Mathematics for Data Science II",
+  "shortTitle": "Mathematics II",
+  "semester": "Spring 2027",
+  "termStage": "upcoming_spring",
+  "color": "#2563eb",
+  "examInfo": {
+    "date": "2027-05-25",
+    "format": "3-hour WISEflow school exam (Linear Algebra & Multivariable Optimization)",
+    "durationMinutes": 180,
+    "notes": "Spring 2027 Readiness Track (BI Oslo · Data Science for Business Semester 2) · Core syllabus: Vectors & norms, matrices & Gaussian elimination, determinants & inverses, eigenvalues/PCA, and multivariable calculus with Hessians & Lagrange multipliers.",
+    "shortFormat": "Spring 2027 · School Exam 3h",
+    "primaryType": "school",
+    "isHomeExam": false,
+    "homeExamPct": null,
+    "aids": "BI-approved calculator",
+    "parts": [
+      {
+        "type": "school",
+        "label": "Written / Digital School Exam (Linear Algebra & Multivariable Calculus)",
+        "weightPct": 100,
+        "duration": "3h"
+      }
+    ]
+  },
+  "obsidian": {
+    "vault": "Obsidian Vault",
+    "mainReference": "eba1182-spring-starter.md"
+  },
+  "topics": [
+    {
+      "id": "1",
+      "number": 1,
+      "title": "Vectors, Dot Products & Linear Independence",
+      "obsidianFile": "eba1182-spring-starter.md",
+      "obsidianHeading": "1. Vectors, Norms and Linear Independence",
+      "keywords": [
+        "vector",
+        "dot product",
+        "norm",
+        "orthogonal",
+        "projection",
+        "basis",
+        "linear independence"
+      ]
+    },
+    {
+      "id": "2",
+      "number": 2,
+      "title": "Matrices, Gaussian Elimination & Rank",
+      "obsidianFile": "eba1182-spring-starter.md",
+      "obsidianHeading": "2. Matrices, Linear Systems and Gaussian Elimination",
+      "keywords": [
+        "matrix",
+        "gaussian elimination",
+        "rank",
+        "nullity",
+        "transpose",
+        "rref"
+      ]
+    },
+    {
+      "id": "3",
+      "number": 3,
+      "title": "Determinants, Inverses & Cramer's Rule",
+      "obsidianFile": "eba1182-spring-starter.md",
+      "obsidianHeading": "3. Determinants, Matrix Inverses and Cramer's Rule",
+      "keywords": [
+        "determinant",
+        "inverse",
+        "cramer",
+        "singular",
+        "cofactor"
+      ]
+    },
+    {
+      "id": "4",
+      "number": 4,
+      "title": "Eigenvalues, Eigenvectors & PCA Foundations",
+      "obsidianFile": "eba1182-spring-starter.md",
+      "obsidianHeading": "4. Eigenvalues, Eigenvectors, Diagonalization and PCA",
+      "keywords": [
+        "eigenvalue",
+        "eigenvector",
+        "trace",
+        "spectral theorem",
+        "pca",
+        "covariance"
+      ]
+    },
+    {
+      "id": "5",
+      "number": 5,
+      "title": "Multivariable Calculus, Hessians & Lagrange Multipliers",
+      "obsidianFile": "eba1182-spring-starter.md",
+      "obsidianHeading": "5. Multivariable Calculus, Hessian Classification and Lagrange Multipliers",
+      "keywords": [
+        "partial derivative",
+        "gradient",
+        "hessian",
+        "saddle point",
+        "lagrange multiplier",
+        "shadow price"
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "id": "spring-readiness-mock",
+      "title": "Spring 2027 Readiness Mock · EBA 1182 (10 Mixed Exam Problems)",
+      "kind": "mock",
+      "priorityRank": 1,
+      "examMinutes": 90,
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "totalTasks": 10,
+        "syntheticTasks": 10,
+        "officialTasks": 0,
+        "taskModels": [
+          {
+            "model": "Gemini 3.1 Pro",
+            "count": 10,
+            "tier": "flagship",
+            "modelId": "gemini-3.1-pro"
+          }
+        ],
+        "hasNonFlagship": false,
+        "nonFlagshipCount": 0,
+        "modelTier": "flagship",
+        "llmModelId": "gemini-3.1-pro"
+      }
+    },
+    {
+      "id": "linear-algebra-drills",
+      "title": "Linear Algebra Drills · Vectors, Systems, Determinants & Eigenvalues",
+      "kind": "drill",
+      "priorityRank": 2,
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "totalTasks": 12,
+        "syntheticTasks": 12,
+        "officialTasks": 0,
+        "taskModels": [
+          {
+            "model": "Gemini 3.1 Pro",
+            "count": 12,
+            "tier": "flagship",
+            "modelId": "gemini-3.1-pro"
+          }
+        ],
+        "hasNonFlagship": false,
+        "nonFlagshipCount": 0,
+        "modelTier": "flagship",
+        "llmModelId": "gemini-3.1-pro"
+      }
+    },
+    {
+      "id": "multivariable-opt-drills",
+      "title": "Multivariable Calculus & Lagrange Optimization Drills",
+      "kind": "drill",
+      "priorityRank": 3,
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "totalTasks": 8,
+        "syntheticTasks": 8,
+        "officialTasks": 0,
+        "taskModels": [
+          {
+            "model": "Gemini 3.1 Pro",
+            "count": 8,
+            "tier": "flagship",
+            "modelId": "gemini-3.1-pro"
+          }
+        ],
+        "hasNonFlagship": false,
+        "nonFlagshipCount": 0,
+        "modelTier": "flagship",
+        "llmModelId": "gemini-3.1-pro"
+      }
+    }
+  ],
+  "sources": {},
+  "questions": [
+    {
+      "id": "math2-1182:M2-MOCK-01",
+      "localId": "M2-MOCK-01",
+      "courseId": "math2-1182",
+      "topicId": "1",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "Mock 1 · Orthogonal Parameter $k$ via Dot Product",
+      "promptMarkdown": "Find the scalar $k$ such that the vectors $\\mathbf{u} = (3, -2, k)$ and $\\mathbf{v} = (4, 5, 2)$ in $\\mathbb{R}^3$ are orthogonal ($\\mathbf{u} \\perp \\mathbf{v}$).",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": -1.0,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching -1.0 (±0.01)"
+      ],
+      "hints": [
+        "Two vectors are orthogonal iff their dot product equals zero: $\\mathbf{u} \\cdot \\mathbf{v} = 0$.",
+        "Expand $3(4) + (-2)(5) + 2k = 0$ and solve for $k$."
+      ],
+      "solutionMarkdown": "Set $\\mathbf{u} \\cdot \\mathbf{v} = 3(4) + (-2)(5) + 2k = 12 - 10 + 2k = 2 + 2k = 0$, giving $k = -1$.",
+      "solutionAssets": [],
+      "pitfall": "Forgetting the negative sign on $(-2)(5)$ yields $12 + 10 + 2k = 0 \\Rightarrow k = -11$.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "1.1 Dot Product, Norm and Orthogonality"
+      },
+      "pacing": {
+        "learning": {
+          "target": 7.0,
+          "min": 4.5,
+          "max": 9.8
+        },
+        "exam": {
+          "target": 4.0,
+          "min": 2.6,
+          "max": 5.4
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (7.0m worked derivation, 4.0m timed exam pace)."
+      },
+      "expectedParSec": 240,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "calculation",
+        "topic-1",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 1182 (10 Mixed Exam Problems)"
+      },
+      "points": 10,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "math2-1182:M2-MOCK-02",
+      "localId": "M2-MOCK-02",
+      "courseId": "math2-1182",
+      "topicId": "2",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "Mock 2 · Solve $2 \\times 2$ Linear System via Elimination",
+      "promptMarkdown": "Solve the linear system:\n$$\\begin{cases} 2x + 3y = 13 \\\\ 4x - y = 5 \\end{cases}$$\nEnter the exact value of $x + y$.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 5.0,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 5.0 (±0.01)"
+      ],
+      "hints": [
+        "Subtract $2 \\times (\\text{Eq. 1})$ from Eq. 2 to eliminate $x$, yielding $-7y = -21$.",
+        "Back-substitute $y = 3$ into $2x + 3(3) = 13$ to get $x = 2$, then add $x + y$."
+      ],
+      "solutionMarkdown": "From $4x - y = 5$ and $2(2x + 3y) = 26$, subtracting gives $-7y = -21 \\Rightarrow y = 3$. Then $2x = 13 - 9 = 4 \\Rightarrow x = 2$. Therefore $x + y = 5$.",
+      "solutionAssets": [],
+      "pitfall": "Stopping after finding $x = 2$ without reading that the prompt asks for $x + y$.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "2.2 Gaussian Elimination, Rank and Solution Structure"
+      },
+      "pacing": {
+        "learning": {
+          "target": 8.0,
+          "min": 5.2,
+          "max": 11.2
+        },
+        "exam": {
+          "target": 4.5,
+          "min": 2.9,
+          "max": 6.1
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (8.0m worked derivation, 4.5m timed exam pace)."
+      },
+      "expectedParSec": 270,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "calculation",
+        "topic-2",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 1182 (10 Mixed Exam Problems)"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:M2-MOCK-03",
+      "localId": "M2-MOCK-03",
+      "courseId": "math2-1182",
+      "topicId": "3",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "Mock 3 · Determinant Scaling Rule $\\det(3A^{-1}B)$",
+      "promptMarkdown": "Suppose $A$ and $B$ are $3 \\times 3$ matrices with $\\det(A) = 2$ and $\\det(B) = 4$. Compute $\\det(3 A^{-1} B)$.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 54.0,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 54.0 (±0.01)"
+      ],
+      "hints": [
+        "For an $n \\times n$ matrix, pulling out scalar $k$ yields $k^n$, NOT $k$! Here $n = 3$.",
+        "Apply $\\det(3 A^{-1} B) = 3^3 \\cdot \\det(A)^{-1} \\cdot \\det(B)$."
+      ],
+      "solutionMarkdown": "Since $A$ and $B$ are $3 \\times 3$, $\\det(3 A^{-1} B) = 3^3 \\cdot \\frac{1}{\\det(A)} \\cdot \\det(B) = 27 \\cdot \\frac{1}{2} \\cdot 4 = 54$.",
+      "solutionAssets": [],
+      "pitfall": "Pulling out $3$ instead of $3^3 = 27$ gives the classic trap answer $6$.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "3.1 Determinants and Properties"
+      },
+      "pacing": {
+        "learning": {
+          "target": 8.0,
+          "min": 5.2,
+          "max": 11.2
+        },
+        "exam": {
+          "target": 4.5,
+          "min": 2.9,
+          "max": 6.1
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (8.0m worked derivation, 4.5m timed exam pace)."
+      },
+      "expectedParSec": 270,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "calculation",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 1182 (10 Mixed Exam Problems)"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:M2-MOCK-04",
+      "localId": "M2-MOCK-04",
+      "courseId": "math2-1182",
+      "topicId": "4",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "calculation",
+      "difficulty": 3,
+      "title": "Mock 4 · PCA Proportion of Variance Explained from $2 \\times 2$ Covariance Matrix",
+      "promptMarkdown": "A standardized feature pair has symmetric covariance matrix:\n$$\\Sigma = \\begin{pmatrix} 5 & 2 \\\\ 2 & 5 \\end{pmatrix}$$\nCompute the **proportion of total variance explained** by the first principal component (largest eigenvalue $\\lambda_1 / (\\lambda_1 + \\lambda_2)$), as a decimal.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 0.7,
+        "tolerance": 0.005,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 0.7 (±0.005)"
+      ],
+      "hints": [
+        "Solve $\\det(\\Sigma - \\lambda I) = (5 - \\lambda)^2 - 4 = 0$ to obtain eigenvalues $\\lambda_1 = 7$ and $\\lambda_2 = 3$.",
+        "Check trace: $\\lambda_1 + \\lambda_2 = 7 + 3 = 10 = \\operatorname{tr}(\\Sigma)$, then divide $\\lambda_1 / 10$."
+      ],
+      "solutionMarkdown": "Characteristic equation: $(5 - \\lambda)^2 - 4 = 0 \\implies 5 - \\lambda = \\pm 2 \\implies \\lambda_1 = 7, \\lambda_2 = 3$. Total variance is $\\operatorname{tr}(\\Sigma) = 10$, so PC1 explains $7 / 10 = 0.70$ ($70\\%$).",
+      "solutionAssets": [],
+      "pitfall": "Dividing $\\lambda_1$ by $\\det(\\Sigma) = 21$ instead of $\\operatorname{tr}(\\Sigma) = 10$.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "4.2 Spectral Theorem and PCA Variance Explained"
+      },
+      "pacing": {
+        "learning": {
+          "target": 12.0,
+          "min": 7.8,
+          "max": 16.8
+        },
+        "exam": {
+          "target": 6.5,
+          "min": 4.2,
+          "max": 8.8
+        },
+        "stuckMinutes": 2.9,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (12.0m worked derivation, 6.5m timed exam pace)."
+      },
+      "expectedParSec": 390,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "calculation",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 1182 (10 Mixed Exam Problems)"
+      },
+      "points": 12,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "math2-1182:M2-MOCK-05",
+      "localId": "M2-MOCK-05",
+      "courseId": "math2-1182",
+      "topicId": "5",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "calculation",
+      "difficulty": 3,
+      "title": "Mock 5 · Constrained Cobb-Douglas Maximization with Lagrange Multipliers",
+      "promptMarkdown": "Maximize utility $U(x, y) = xy$ subject to the linear budget constraint $2x + 4y = 80$ ($x, y > 0$). Compute the optimal value of the Lagrange multiplier $\\lambda^*$ (shadow price of an extra unit of budget).",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 5.0,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 5.0 (±0.01)"
+      ],
+      "hints": [
+        "Set up $\\mathcal{L} = xy - \\lambda(2x + 4y - 80)$ and solve $\\mathcal{L}'_x = y - 2\\lambda = 0$ and $\\mathcal{L}'_y = x - 4\\lambda = 0$.",
+        "Substitute $x = 4\\lambda$ and $y = 2\\lambda$ into $2x + 4y = 80$: $16\\lambda = 80$."
+      ],
+      "solutionMarkdown": "FOCs give $y = 2\\lambda$ and $x = 4\\lambda$. Substituting into the budget constraint: $2(4\\lambda) + 4(2\\lambda) = 16\\lambda = 80 \\implies \\lambda^* = 5$ (with $x^* = 20, y^* = 10, U^* = 200$).",
+      "solutionAssets": [],
+      "pitfall": "Skipping the substitution back into $g(x,y)=c$ leaves $\\lambda^*$ unresolved.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "5.3 Constrained Optimization and Lagrange Multipliers"
+      },
+      "pacing": {
+        "learning": {
+          "target": 14.0,
+          "min": 9.1,
+          "max": 19.6
+        },
+        "exam": {
+          "target": 8.0,
+          "min": 5.2,
+          "max": 10.8
+        },
+        "stuckMinutes": 3.6,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (14.0m worked derivation, 8.0m timed exam pace)."
+      },
+      "expectedParSec": 480,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "calculation",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 1182 (10 Mixed Exam Problems)"
+      },
+      "points": 12,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "math2-1182:M2-MOCK-06",
+      "localId": "M2-MOCK-06",
+      "courseId": "math2-1182",
+      "topicId": "1",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 6 · Linear Independence Dimension Bound in $\\mathbb{R}^3$",
+      "promptMarkdown": "Which statement is guaranteed to hold for ANY collection of four vectors $\\{\\mathbf{v}_1, \\mathbf{v}_2, \\mathbf{v}_3, \\mathbf{v}_4\\}$ in $\\mathbb{R}^3$?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "The set is linearly dependent because four vectors always exceed the dimension of $\\mathbb{R}^3$",
+        "The set must span all of $\\mathbb{R}^3$ because four vectors exceed the required three basis vectors",
+        "The set is linearly independent provided none of the four vectors equals the zero vector",
+        "The set forms an orthogonal basis of $\\mathbb{R}^3$ whenever all pairwise dot products are finite"
+      ],
+      "answerIndex": 0,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Compare the number of vectors $k = 4$ to the ambient space dimension $n = 3$.",
+        "Can four vectors lie on a single line and fail to span $\\mathbb{R}^3$?"
+      ],
+      "solutionMarkdown": "**Correct Answer: A** — Any set of $k > n$ vectors in $\\mathbb{R}^n$ is automatically linearly dependent (homogenous system $A\\mathbf{c}=\\mathbf{0}$ has at least $4 - 3 = 1$ free variable). They need not span $\\mathbb{R}^3$ (e.g., all multiples of $(1,0,0)$).",
+      "solutionAssets": [],
+      "pitfall": "Confusing 'always dependent' with 'always spans $\\mathbb{R}^3$'.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "1.2 Linear Independence, Span and Basis"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-1",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 1182 (10 Mixed Exam Problems)"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:M2-MOCK-07",
+      "localId": "M2-MOCK-07",
+      "courseId": "math2-1182",
+      "topicId": "2",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 7 · Rank-Nullity Diagnosis of $A\\mathbf{x} = \\mathbf{b}$",
+      "promptMarkdown": "A $4 \\times 5$ matrix $A$ satisfies $\\operatorname{rank}(A) = \\operatorname{rank}([A \\mid \\mathbf{b}]) = 3$. What describes the solution set of $A\\mathbf{x} = \\mathbf{b}$?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "No solution exists because $A$ has fewer rows than unknown variables",
+        "Infinitely many solutions exist, parameterized by $5 - 3 = 2$ free variables",
+        "A unique solution exists because $\\operatorname{rank}(A)$ equals $\\operatorname{rank}([A \\mid \\mathbf{b}])$",
+        "Infinitely many solutions exist, parameterized by $4 - 3 = 1$ free variable"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Equality of $\\operatorname{rank}(A)$ and $\\operatorname{rank}([A \\mid \\mathbf{b}])$ guarantees consistency.",
+        "The number of free variables is $n - r$ where $n$ is the number of **columns** ($5$), not rows ($4$)."
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — Since $\\operatorname{rank}(A) = \\operatorname{rank}([A \\mid \\mathbf{b}]) = 3$, the system is consistent, and by Rank-Nullity the number of free parameters is $n - r = 5 - 3 = 2$.",
+      "solutionAssets": [],
+      "pitfall": "Subtracting rank from the number of rows ($m - r$) instead of columns ($n - r$).",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "2.2 Gaussian Elimination, Rank and Solution Structure"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-2",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 1182 (10 Mixed Exam Problems)"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:M2-MOCK-08",
+      "localId": "M2-MOCK-08",
+      "courseId": "math2-1182",
+      "topicId": "3",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 8 · Matrix Transpose and Inverse Reversal Identity",
+      "promptMarkdown": "If $A$ and $B$ are invertible $n \\times n$ matrices, which expression is ALWAYS equal to $((AB)^{-1})^T$?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "$(A^{-1})^T (B^{-1})^T$ because transpose and inverse both preserve multiplication order",
+        "$B^{-1} A^{-1}$ because transposing an invertible product leaves matrix order unchanged",
+        "$(A^{-1})^T (B^{-1})^T$ after applying the inverse reversal and transpose reversal twice",
+        "$(B^{-1})^T (A^{-1})^T$ because only inversion reverses order while transpose keeps it"
+      ],
+      "answerIndex": 2,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Apply the two reversal rules step by step: first $(AB)^{-1} = B^{-1}A^{-1}$.",
+        "Next take the transpose of $B^{-1}A^{-1}$: $(B^{-1}A^{-1})^T = (A^{-1})^T (B^{-1})^T$!"
+      ],
+      "solutionMarkdown": "**Correct Answer: C** — Reversing order once for inversion gives $(AB)^{-1} = B^{-1}A^{-1}$, and reversing a second time for transpose gives $(B^{-1}A^{-1})^T = (A^{-1})^T (B^{-1})^T$.",
+      "solutionAssets": [],
+      "pitfall": "Notice Option A claims neither reverses order (false!), whereas Option C correctly states the double reversal restores $A$ before $B$.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "3.2 Matrix Inverse and Cramer's Rule"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 1182 (10 Mixed Exam Problems)"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:M2-MOCK-09",
+      "localId": "M2-MOCK-09",
+      "courseId": "math2-1182",
+      "topicId": "4",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 9 · Zero Eigenvalue and Matrix Singularity",
+      "promptMarkdown": "For any square matrix $A$, what does having $\\lambda = 0$ as an eigenvalue immediately imply?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Every entry along the main diagonal of $A$ must be equal to zero",
+        "The matrix $A$ is symmetric and all remaining eigenvalues are positive",
+        "The matrix $A$ has full rank and therefore admits a unique inverse $A^{-1}$",
+        "The matrix $A$ is singular ($\\det(A) = 0$) and $A\\mathbf{x} = \\mathbf{0}$ has nontrivial solutions"
+      ],
+      "answerIndex": 3,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Substitute $\\lambda = 0$ into $\\det(A - \\lambda I) = 0$ and $A\\mathbf{v} = \\lambda\\mathbf{v}$.",
+        "Recall $\\det(A) = \\prod_i \\lambda_i$."
+      ],
+      "solutionMarkdown": "**Correct Answer: D** — If $\\lambda = 0$ is an eigenvalue, there exists $\\mathbf{v} \\neq \\mathbf{0}$ with $A\\mathbf{v} = \\mathbf{0}$, and $\\det(A) = \\det(A - 0I) = 0$, so $A$ is singular (non-invertible).",
+      "solutionAssets": [],
+      "pitfall": "A matrix can have non-zero diagonal entries (e.g., $\\begin{pmatrix}1 & 1\\\\ 1 & 1\\end{pmatrix}$) and still have $\\lambda = 0$.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "4.1 Characteristic Equation, Trace and Determinant"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 1182 (10 Mixed Exam Problems)"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:M2-MOCK-10",
+      "localId": "M2-MOCK-10",
+      "courseId": "math2-1182",
+      "topicId": "5",
+      "collectionId": "spring-readiness-mock",
+      "origin": "mock_exam",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Mock 10 · Hessian Discriminant Classification at a Stationary Point",
+      "promptMarkdown": "At a stationary point $(x^*, y^*)$ of $f(x, y)$, the Hessian is $H = \\begin{pmatrix} -4 & 2 \\\\ 2 & -3 \\end{pmatrix}$. How is $(x^*, y^*)$ classified?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Strict local maximum because $f''_{xx} = -4 < 0$ and $\\det(H) = 8 > 0$",
+        "Strict local minimum because $\\det(H) = (-4)(-3) - 4 = 8 > 0$",
+        "Saddle point because the diagonal entries of $H$ are both negative",
+        "Inconclusive test because off-diagonal mixed partial derivatives are nonzero"
+      ],
+      "answerIndex": 0,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Compute $D = \\det(H) = (-4)(-3) - 2^2 = 12 - 4 = 8 > 0$.",
+        "When $D > 0$, the sign of $f''_{xx}$ decides minimum ($>0$) vs maximum ($<0$)."
+      ],
+      "solutionMarkdown": "**Correct Answer: A** — Because $f''_{xx} = -4 < 0$ and $\\det(H) = 12 - 4 = 8 > 0$, $H$ is negative definite, proving $(x^*, y^*)$ is a strict local maximum.",
+      "solutionAssets": [],
+      "pitfall": "Remember $D > 0$ holds for BOTH local minima and local maxima; always check the sign of $f''_{xx}$!",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "5.2 Hessian Matrix and Second-Order Classification"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "spring-readiness-mock",
+        "mcq",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_mock",
+        "label": "Spring Readiness Mock",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Spring 2027 Readiness Mock · EBA 1182 (10 Mixed Exam Problems)"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:LA-01",
+      "localId": "LA-01",
+      "courseId": "math2-1182",
+      "topicId": "1",
+      "collectionId": "linear-algebra-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 1,
+      "title": "LA-01 · Euclidean Norm in $\\mathbb{R}^3$",
+      "promptMarkdown": "Compute the Euclidean norm $\\|\\mathbf{v}\\|$ of $\\mathbf{v} = (3, -4, 12)$.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 13.0,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 13.0 (±0.01)"
+      ],
+      "hints": [
+        "Compute $\\sqrt{3^2 + (-4)^2 + 12^2}$.",
+        "$9 + 16 + 144 = 169$."
+      ],
+      "solutionMarkdown": "$\\|\\mathbf{v}\\| = \\sqrt{3^2 + (-4)^2 + 12^2} = \\sqrt{9 + 16 + 144} = \\sqrt{169} = 13$.",
+      "solutionAssets": [],
+      "pitfall": "Squaring $-4$ gives $+16$, never $-16$.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "1.1 Dot Product, Norm and Orthogonality"
+      },
+      "pacing": {
+        "learning": {
+          "target": 6.0,
+          "min": 3.9,
+          "max": 8.4
+        },
+        "exam": {
+          "target": 3.0,
+          "min": 2.0,
+          "max": 4.1
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (6.0m worked derivation, 3.0m timed exam pace)."
+      },
+      "expectedParSec": 180,
+      "available": true,
+      "tags": [
+        "linear-algebra-drills",
+        "calculation",
+        "topic-1",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Linear Algebra Drills · Vectors, Systems, Determinants & Eigenvalues"
+      },
+      "points": 8,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "math2-1182:LA-02",
+      "localId": "LA-02",
+      "courseId": "math2-1182",
+      "topicId": "1",
+      "collectionId": "linear-algebra-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "LA-02 · Scalar Projection Coefficient onto a Direction Vector",
+      "promptMarkdown": "Let $\\mathbf{u} = (6, 2)$ and $\\mathbf{v} = (1, 1)$. The orthogonal projection is $\\operatorname{proj}_{\\mathbf{v}}(\\mathbf{u}) = c\\mathbf{v}$. Compute the exact scalar $c = \\frac{\\mathbf{u}\\cdot\\mathbf{v}}{\\mathbf{v}\\cdot\\mathbf{v}}$.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 4.0,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 4.0 (±0.01)"
+      ],
+      "hints": [
+        "Compute $\\mathbf{u} \\cdot \\mathbf{v} = 6(1) + 2(1) = 8$.",
+        "Divide by $\\mathbf{v} \\cdot \\mathbf{v} = 1^2 + 1^2 = 2$ (NOT $\\|\\mathbf{v}\\| = \\sqrt{2}$)."
+      ],
+      "solutionMarkdown": "$c = \\frac{\\mathbf{u}\\cdot\\mathbf{v}}{\\mathbf{v}\\cdot\\mathbf{v}} = \\frac{6 + 2}{1 + 1} = \\frac{8}{2} = 4$, so $\\operatorname{proj}_{\\mathbf{v}}(\\mathbf{u}) = (4, 4)$.",
+      "solutionAssets": [],
+      "pitfall": "Dividing by $\\|\\mathbf{v}\\| = \\sqrt{2}$ instead of $\\|\\mathbf{v}\\|^2 = 2$ gives the scalar length rather than the projection multiple of $\\mathbf{v}$.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "1.1 Dot Product, Norm and Orthogonality"
+      },
+      "pacing": {
+        "learning": {
+          "target": 7.0,
+          "min": 4.5,
+          "max": 9.8
+        },
+        "exam": {
+          "target": 4.0,
+          "min": 2.6,
+          "max": 5.4
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (7.0m worked derivation, 4.0m timed exam pace)."
+      },
+      "expectedParSec": 240,
+      "available": true,
+      "tags": [
+        "linear-algebra-drills",
+        "calculation",
+        "topic-1",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Linear Algebra Drills · Vectors, Systems, Determinants & Eigenvalues"
+      },
+      "points": 8,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "math2-1182:LA-03",
+      "localId": "LA-03",
+      "courseId": "math2-1182",
+      "topicId": "2",
+      "collectionId": "linear-algebra-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "LA-03 · Matrix Product Entry $(AB)_{21}$",
+      "promptMarkdown": "Given $A = \\begin{pmatrix} 1 & 2 & 0 \\\\ 3 & -1 & 4 \\end{pmatrix}$ and $B = \\begin{pmatrix} 2 & 5 \\\\ 1 & 0 \\\\ -2 & 3 \\end{pmatrix}$, compute entry $(AB)_{21}$ (row 2, column 1 of $AB$).",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": -3.0,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching -3.0 (±0.01)"
+      ],
+      "hints": [
+        "Take row 2 of $A$: $(3, -1, 4)$ and column 1 of $B$: $(2, 1, -2)^T$.",
+        "Compute the dot product: $3(2) + (-1)(1) + 4(-2)$."
+      ],
+      "solutionMarkdown": "$(AB)_{21} = 3(2) + (-1)(1) + 4(-2) = 6 - 1 - 8 = -3$.",
+      "solutionAssets": [],
+      "pitfall": "Multiplying column 2 of $A$ by row 1 of $B$ swaps indices and computes the wrong entry.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "2.1 Matrix Multiplication and Transpose Rules"
+      },
+      "pacing": {
+        "learning": {
+          "target": 6.0,
+          "min": 3.9,
+          "max": 8.4
+        },
+        "exam": {
+          "target": 3.5,
+          "min": 2.3,
+          "max": 4.7
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (6.0m worked derivation, 3.5m timed exam pace)."
+      },
+      "expectedParSec": 210,
+      "available": true,
+      "tags": [
+        "linear-algebra-drills",
+        "calculation",
+        "topic-2",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Linear Algebra Drills · Vectors, Systems, Determinants & Eigenvalues"
+      },
+      "points": 8,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "math2-1182:LA-04",
+      "localId": "LA-04",
+      "courseId": "math2-1182",
+      "topicId": "3",
+      "collectionId": "linear-algebra-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "LA-04 · $3 \\times 3$ Determinant by Cofactor Expansion",
+      "promptMarkdown": "Compute the determinant of:\n$$M = \\begin{pmatrix} 2 & 0 & 1 \\\\ 3 & 4 & 2 \\\\ 1 & 0 & 5 \\end{pmatrix}$$",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 36.0,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 36.0 (±0.01)"
+      ],
+      "hints": [
+        "Expand along column 2 because it contains two zeros!",
+        "The only nonzero cofactor in column 2 is $+4 \\cdot \\det\\begin{pmatrix} 2 & 1 \\\\ 1 & 5 \\end{pmatrix}$."
+      ],
+      "solutionMarkdown": "Expanding along column 2: $\\det(M) = (-1)^{2+2} \\cdot 4 \\cdot (2 \\cdot 5 - 1 \\cdot 1) = 4 \\cdot 9 = 36$.",
+      "solutionAssets": [],
+      "pitfall": "Always choose the row or column with the most zeros; verify sign $(-1)^{i+j}$ on the pivot entry.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "3.1 Determinants and Properties"
+      },
+      "pacing": {
+        "learning": {
+          "target": 8.0,
+          "min": 5.2,
+          "max": 11.2
+        },
+        "exam": {
+          "target": 4.5,
+          "min": 2.9,
+          "max": 6.1
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (8.0m worked derivation, 4.5m timed exam pace)."
+      },
+      "expectedParSec": 270,
+      "available": true,
+      "tags": [
+        "linear-algebra-drills",
+        "calculation",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Linear Algebra Drills · Vectors, Systems, Determinants & Eigenvalues"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:LA-05",
+      "localId": "LA-05",
+      "courseId": "math2-1182",
+      "topicId": "3",
+      "collectionId": "linear-algebra-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "LA-05 · Cramer's Rule for $x_1$",
+      "promptMarkdown": "Use Cramer's rule on:\n$$\\begin{pmatrix} 3 & 2 \\\\ 1 & 4 \\end{pmatrix} \\begin{pmatrix} x_1 \\\\ x_2 \\end{pmatrix} = \\begin{pmatrix} 16 \\\\ 12 \\end{pmatrix}$$\nCompute $x_1$.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 4.0,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 4.0 (±0.01)"
+      ],
+      "hints": [
+        "Compute $\\det(A) = 3(4) - 2(1) = 10$.",
+        "Replace column 1 with $(16, 12)^T$: $\\det(A_1) = 16(4) - 2(12) = 40$, then $x_1 = \\det(A_1)/\\det(A)$."
+      ],
+      "solutionMarkdown": "$\\det(A) = 10$ and $\\det(A_1) = \\det\\begin{pmatrix} 16 & 2 \\\\ 12 & 4 \\end{pmatrix} = 64 - 24 = 40$, so $x_1 = 40 / 10 = 4$ (and $x_2 = 2$).",
+      "solutionAssets": [],
+      "pitfall": "Replacing row 1 instead of column 1 gives the wrong numerator determinant.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "3.2 Matrix Inverse and Cramer's Rule"
+      },
+      "pacing": {
+        "learning": {
+          "target": 8.0,
+          "min": 5.2,
+          "max": 11.2
+        },
+        "exam": {
+          "target": 4.5,
+          "min": 2.9,
+          "max": 6.1
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (8.0m worked derivation, 4.5m timed exam pace)."
+      },
+      "expectedParSec": 270,
+      "available": true,
+      "tags": [
+        "linear-algebra-drills",
+        "calculation",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Linear Algebra Drills · Vectors, Systems, Determinants & Eigenvalues"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:LA-06",
+      "localId": "LA-06",
+      "courseId": "math2-1182",
+      "topicId": "4",
+      "collectionId": "linear-algebra-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 3,
+      "title": "LA-06 · Largest Eigenvalue of a $2 \\times 2$ Transition-Style Matrix",
+      "promptMarkdown": "Find the **largest eigenvalue** $\\lambda_1$ of:\n$$A = \\begin{pmatrix} 4 & 1 \\\\ 2 & 3 \\end{pmatrix}$$",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 5.0,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 5.0 (±0.01)"
+      ],
+      "hints": [
+        "Solve $\\det(A - \\lambda I) = (4 - \\lambda)(3 - \\lambda) - 2 = \\lambda^2 - 7\\lambda + 10 = 0$.",
+        "Factor $(\\lambda - 5)(\\lambda - 2) = 0$ and verify trace $5 + 2 = 7$, det $5 \\cdot 2 = 10$."
+      ],
+      "solutionMarkdown": "$\\lambda^2 - 7\\lambda + 10 = (\\lambda - 5)(\\lambda - 2) = 0 \\implies \\lambda_1 = 5, \\lambda_2 = 2$. Check: $\\operatorname{tr}(A) = 4+3 = 7$ and $\\det(A) = 12 - 2 = 10$.",
+      "solutionAssets": [],
+      "pitfall": "Forgetting the $-bc$ term ($-2$) leads to taking the diagonal entries $4$ and $3$ as eigenvalues (which only works for triangular matrices!).",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "4.1 Characteristic Equation, Trace and Determinant"
+      },
+      "pacing": {
+        "learning": {
+          "target": 10.0,
+          "min": 6.5,
+          "max": 14.0
+        },
+        "exam": {
+          "target": 5.5,
+          "min": 3.6,
+          "max": 7.4
+        },
+        "stuckMinutes": 2.5,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (10.0m worked derivation, 5.5m timed exam pace)."
+      },
+      "expectedParSec": 330,
+      "available": true,
+      "tags": [
+        "linear-algebra-drills",
+        "calculation",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Linear Algebra Drills · Vectors, Systems, Determinants & Eigenvalues"
+      },
+      "points": 10,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "math2-1182:LA-07",
+      "localId": "LA-07",
+      "courseId": "math2-1182",
+      "topicId": "1",
+      "collectionId": "linear-algebra-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 1,
+      "title": "LA-07 · Cosine Similarity and Orthogonal Features",
+      "promptMarkdown": "In data science, cosine similarity between two nonzero feature vectors $\\mathbf{x}, \\mathbf{y}$ is $\\frac{\\mathbf{x}\\cdot\\mathbf{y}}{\\|\\mathbf{x}\\|\\|\\mathbf{y}\\|}$. What does a cosine similarity of $0$ indicate?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "The two vectors point in exactly opposite directions ($180^\\circ$ apart)",
+        "The two vectors are orthogonal ($90^\\circ$ apart) with zero dot product",
+        "At least one of the vectors has unit Euclidean length equal to one",
+        "The two vectors are positive scalar multiples pointing along the same line"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Recall $\\cos(90^\\circ) = 0$, $\\cos(0^\\circ) = 1$, and $\\cos(180^\\circ) = -1$."
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — Cosine similarity equals $\\cos\\theta = 0$ iff $\\mathbf{x} \\cdot \\mathbf{y} = 0$, meaning the vectors are orthogonal ($90^\\circ$ apart).",
+      "solutionAssets": [],
+      "pitfall": "Confusing cosine similarity $0$ (orthogonal) with $-1$ (opposite direction).",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "1.1 Dot Product, Norm and Orthogonality"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "linear-algebra-drills",
+        "mcq",
+        "topic-1",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Linear Algebra Drills · Vectors, Systems, Determinants & Eigenvalues"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "math2-1182:LA-08",
+      "localId": "LA-08",
+      "courseId": "math2-1182",
+      "topicId": "2",
+      "collectionId": "linear-algebra-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 1,
+      "title": "LA-08 · Matrix Product Dimension Compatibility",
+      "promptMarkdown": "If $X$ is a $100 \\times 4$ data design matrix (100 observations, 4 features), what are the dimensions of the normal-equation Gram matrix $X^T X$?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "$100 \\times 100$ because rows dominate the outer product of observations",
+        "$100 \\times 4$ because transposing before multiplying preserves original shape",
+        "$4 \\times 4$ because $(4 \\times 100)(100 \\times 4)$ collapses the 100-row inner axis",
+        "Undefined because a non-square $100 \\times 4$ matrix cannot multiply its transpose"
+      ],
+      "answerIndex": 2,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "$X^T$ has shape $4 \\times 100$ and $X$ has shape $100 \\times 4$.",
+        "Inner dimensions $(100, 100)$ match, leaving outer shape $4 \\times 4$."
+      ],
+      "solutionMarkdown": "**Correct Answer: C** — $X^T$ is $4 \\times 100$ and $X$ is $100 \\times 4$, so $X^T X$ is a symmetric $4 \\times 4$ matrix (used in OLS regression $\\hat{\\beta} = (X^T X)^{-1} X^T \\mathbf{y}$).",
+      "solutionAssets": [],
+      "pitfall": "Mixing up $X^T X$ ($p \\times p$) with $X X^T$ ($n \\times n$).",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "2.1 Matrix Multiplication and Transpose Rules"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "linear-algebra-drills",
+        "mcq",
+        "topic-2",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Linear Algebra Drills · Vectors, Systems, Determinants & Eigenvalues"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "math2-1182:LA-09",
+      "localId": "LA-09",
+      "courseId": "math2-1182",
+      "topicId": "2",
+      "collectionId": "linear-algebra-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "LA-09 · Detecting an Inconsistent Linear System in Row Echelon Form",
+      "promptMarkdown": "During Gaussian elimination of $[A \\mid \\mathbf{b}]$, which bottom row proves that the linear system has **no solution**?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "$[0\\ \\ 0\\ \\ 0 \\mid 0]$ because an all-zero row removes an independent constraint",
+        "$[0\\ \\ 0\\ \\ 1 \\mid 0]$ because the last variable is forced equal to zero",
+        "$[1\\ \\ 2\\ \\ 0 \\mid 5]$ because column 2 contains a non-pivot free variable",
+        "$[0\\ \\ 0\\ \\ 0 \\mid 7]$ because $0x_1 + 0x_2 + 0x_3 = 7$ is a contradiction"
+      ],
+      "answerIndex": 3,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Translate each row back into an equation $a_1 x_1 + a_2 x_2 + a_3 x_3 = b$.",
+        "An all-zero row $[0\\ 0\\ 0 \\mid 0]$ means $0 = 0$ (always true), whereas $[0\\ 0\\ 0 \\mid 7]$ means $0 = 7$ (impossible!)."
+      ],
+      "solutionMarkdown": "**Correct Answer: D** — A row $[0\\ 0\\ 0 \\mid 7]$ corresponds to $0 = 7$ and makes $\\operatorname{rank}([A \\mid \\mathbf{b}]) > \\operatorname{rank}(A)$, proving the system is inconsistent.",
+      "solutionAssets": [],
+      "pitfall": "Confusing a redundant zero row $[0\\ 0\\ 0 \\mid 0]$ (infinitely many solutions) with a contradiction row $[0\\ 0\\ 0 \\mid 7]$ (no solution).",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "2.2 Gaussian Elimination, Rank and Solution Structure"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "linear-algebra-drills",
+        "mcq",
+        "topic-2",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Linear Algebra Drills · Vectors, Systems, Determinants & Eigenvalues"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:LA-10",
+      "localId": "LA-10",
+      "courseId": "math2-1182",
+      "topicId": "3",
+      "collectionId": "linear-algebra-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "LA-10 · Effect of Elementary Row Operations on $\\det(A)$",
+      "promptMarkdown": "Which elementary row operation leaves the determinant of a square matrix $A$ **strictly unchanged**?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Adding a scalar multiple of one row to a different row ($R_i \\leftarrow R_i + k R_j$)",
+        "Swapping two distinct rows ($R_i \\leftrightarrow R_j$) to move a larger pivot upward",
+        "Multiplying a single row by a nonzero scalar $k \\neq 1$ ($R_i \\leftarrow k R_i$)",
+        "Multiplying every row of an $n \\times n$ matrix simultaneously by $-1$ when $n$ is odd"
+      ],
+      "answerIndex": 0,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Row replacement $R_i \\leftarrow R_i + k R_j$ is shear, which preserves volume (determinant).",
+        "Row swap negates $\\det$; scaling one row by $k$ multiplies $\\det$ by $k$."
+      ],
+      "solutionMarkdown": "**Correct Answer: A** — Adding a multiple of one row to another leaves $\\det(A)$ unchanged, whereas swapping rows multiplies by $-1$, scaling one row by $k$ multiplies by $k$, and scaling all rows of an odd-$n$ matrix by $-1$ multiplies by $(-1)^n = -1$.",
+      "solutionAssets": [],
+      "pitfall": "Forgetting to track sign flips from row swaps when computing $\\det(A)$ via Gaussian elimination.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "3.1 Determinants and Properties"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "linear-algebra-drills",
+        "mcq",
+        "topic-3",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Linear Algebra Drills · Vectors, Systems, Determinants & Eigenvalues"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:LA-11",
+      "localId": "LA-11",
+      "courseId": "math2-1182",
+      "topicId": "4",
+      "collectionId": "linear-algebra-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "LA-11 · Orthogonal Eigenvectors of Real Symmetric Matrices",
+      "promptMarkdown": "Why are the principal component axes produced by PCA on a sample covariance matrix $\\Sigma$ guaranteed to be mutually perpendicular (orthogonal)?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Because any $p \\times p$ invertible matrix has orthogonal eigenvectors by Cramer's rule",
+        "Because $\\Sigma$ is real symmetric, so eigenvectors of distinct eigenvalues are orthogonal",
+        "Because standardizing features forces all eigenvalues of $\\Sigma$ to equal exactly $1$",
+        "Because Gaussian elimination always produces orthogonal unit column vectors"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Recall the **Spectral Theorem** for real symmetric matrices ($\\Sigma^T = \\Sigma$)."
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — Every covariance matrix is real and symmetric ($\\Sigma = \\Sigma^T$), and by the Spectral Theorem its eigenvalues are real and eigenvectors corresponding to distinct eigenvalues are mutually orthogonal.",
+      "solutionAssets": [],
+      "pitfall": "Non-symmetric square matrices can have complex eigenvalues or non-orthogonal eigenvectors.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "4.2 Spectral Theorem and PCA Variance Explained"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "linear-algebra-drills",
+        "mcq",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Linear Algebra Drills · Vectors, Systems, Determinants & Eigenvalues"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:LA-12",
+      "localId": "LA-12",
+      "courseId": "math2-1182",
+      "topicId": "4",
+      "collectionId": "linear-algebra-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "LA-12 · Eigenvalue Powers and Diagonalization $A^k = P D^k P^{-1}$",
+      "promptMarkdown": "If $A$ has eigenvector $\\mathbf{v}$ with eigenvalue $\\lambda = 2$, what is the vector $A^4 \\mathbf{v}$?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "$8\\mathbf{v}$ because multiplying $A$ four times scales the eigenvalue linearly ($4 \\times 2$)",
+        "$2\\mathbf{v}$ because eigenvectors remain invariant under every positive matrix power",
+        "$16\\mathbf{v}$ because applying $A$ four times multiplies $\\mathbf{v}$ by $\\lambda^4 = 2^4$",
+        "$A^4 \\mathbf{v}$ cannot be determined without knowing the full inverse matrix $P^{-1}$"
+      ],
+      "answerIndex": 2,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Apply $A$ step by step: $A\\mathbf{v} = \\lambda\\mathbf{v}$, $A^2\\mathbf{v} = A(\\lambda\\mathbf{v}) = \\lambda^2\\mathbf{v}$, and so on."
+      ],
+      "solutionMarkdown": "**Correct Answer: C** — By induction, $A^k \\mathbf{v} = \\lambda^k \\mathbf{v}$, so $A^4 \\mathbf{v} = 2^4 \\mathbf{v} = 16\\mathbf{v}$.",
+      "solutionAssets": [],
+      "pitfall": "Multiplying $k \\lambda$ instead of raising $\\lambda^k$.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "4.1 Characteristic Equation, Trace and Determinant"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "linear-algebra-drills",
+        "mcq",
+        "topic-4",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Linear Algebra Drills · Vectors, Systems, Determinants & Eigenvalues"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:MV-01",
+      "localId": "MV-01",
+      "courseId": "math2-1182",
+      "topicId": "5",
+      "collectionId": "multivariable-opt-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "MV-01 · Gradient and Directional Derivative Along a Unit Vector",
+      "promptMarkdown": "Let $f(x, y) = x^2 y + 3y^2$. Compute the directional derivative $D_{\\mathbf{u}} f(2, 1)$ in the direction of the unit vector $\\mathbf{u} = (0.6, 0.8)$.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 10.4,
+        "tolerance": 0.02,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 10.4 (±0.02)"
+      ],
+      "hints": [
+        "Compute $\\nabla f(x, y) = (2xy, x^2 + 6y)$ and evaluate at $(2, 1)$ to get $(4, 10)$.",
+        "Check $\\|\\mathbf{u}\\| = \\sqrt{0.6^2 + 0.8^2} = 1$, then compute $4(0.6) + 10(0.8)$."
+      ],
+      "solutionMarkdown": "$f'_x = 2xy \\implies f'_x(2,1) = 4$; $f'_y = x^2 + 6y \\implies f'_y(2,1) = 10$. Since $\\|\\mathbf{u}\\| = 1$, $D_{\\mathbf{u}} f(2,1) = 4(0.6) + 10(0.8) = 2.4 + 8.0 = 10.4$.",
+      "solutionAssets": [],
+      "pitfall": "If a given direction vector $\\mathbf{w}$ is NOT a unit vector, you must divide by $\\|\\mathbf{w}\\|$ first!",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "5.1 Partial Derivatives, Gradient and Chain Rule"
+      },
+      "pacing": {
+        "learning": {
+          "target": 9.0,
+          "min": 5.9,
+          "max": 12.6
+        },
+        "exam": {
+          "target": 5.0,
+          "min": 3.2,
+          "max": 6.8
+        },
+        "stuckMinutes": 2.2,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (9.0m worked derivation, 5.0m timed exam pace)."
+      },
+      "expectedParSec": 300,
+      "available": true,
+      "tags": [
+        "multivariable-opt-drills",
+        "calculation",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Multivariable Calculus & Lagrange Optimization Drills"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:MV-02",
+      "localId": "MV-02",
+      "courseId": "math2-1182",
+      "topicId": "5",
+      "collectionId": "multivariable-opt-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "MV-02 · Unconstrained Minimum of a Quadratic Cost Function",
+      "promptMarkdown": "Find the unique stationary point $(x^*, y^*)$ minimizing the convex cost function:\n$$C(x, y) = 2x^2 + 3y^2 - 8x - 18y + 50$$\nEnter the minimum cost $C(x^*, y^*)$.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 15.0,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 15.0 (±0.01)"
+      ],
+      "hints": [
+        "Solve FOCs: $C'_x = 4x - 8 = 0 \\implies x^* = 2$ and $C'_y = 6y - 18 = 0 \\implies y^* = 3$.",
+        "Substitute $(2, 3)$ into $C(x, y)$: $2(4) + 3(9) - 16 - 54 + 50$."
+      ],
+      "solutionMarkdown": "FOCs give $x^* = 2, y^* = 3$. Hessian is $\\operatorname{diag}(4, 6)$ (positive definite), so $(2, 3)$ is the global minimum with $C(2, 3) = 8 + 27 - 16 - 54 + 50 = 15$.",
+      "solutionAssets": [],
+      "pitfall": "Verify the Hessian is positive definite ($f''_{xx} > 0, D > 0$) before declaring a stationary point a minimum.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "5.2 Hessian Matrix and Second-Order Classification"
+      },
+      "pacing": {
+        "learning": {
+          "target": 10.0,
+          "min": 6.5,
+          "max": 14.0
+        },
+        "exam": {
+          "target": 5.5,
+          "min": 3.6,
+          "max": 7.4
+        },
+        "stuckMinutes": 2.5,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (10.0m worked derivation, 5.5m timed exam pace)."
+      },
+      "expectedParSec": 330,
+      "available": true,
+      "tags": [
+        "multivariable-opt-drills",
+        "calculation",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Multivariable Calculus & Lagrange Optimization Drills"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:MV-03",
+      "localId": "MV-03",
+      "courseId": "math2-1182",
+      "topicId": "5",
+      "collectionId": "multivariable-opt-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 3,
+      "title": "MV-03 · Hessian Determinant of a Coupled Two-Variable Function",
+      "promptMarkdown": "For $f(x, y) = x^3 + y^3 - 3xy$, compute the Hessian determinant $D = f''_{xx} f''_{yy} - (f''_{xy})^2$ evaluated at the nonzero stationary point $(1, 1)$.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 27.0,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 27.0 (±0.01)"
+      ],
+      "hints": [
+        "Compute $f''_{xx} = 6x$, $f''_{yy} = 6y$, and $f''_{xy} = -3$.",
+        "At $(1, 1)$, $D = (6)(6) - (-3)^2 = 36 - 9$."
+      ],
+      "solutionMarkdown": "At $(1, 1)$: $f''_{xx} = 6$, $f''_{yy} = 6$, $f''_{xy} = -3$, so $D = 6(6) - (-3)^2 = 36 - 9 = 27 > 0$. Since $f''_{xx} = 6 > 0$, $(1, 1)$ is a strict local minimum (while $(0, 0)$ has $D = -9 < 0$, a saddle point).",
+      "solutionAssets": [],
+      "pitfall": "Forgetting to square the mixed partial $f''_{xy} = -3$ yields $36 - (-3) = 39$.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "5.2 Hessian Matrix and Second-Order Classification"
+      },
+      "pacing": {
+        "learning": {
+          "target": 10.0,
+          "min": 6.5,
+          "max": 14.0
+        },
+        "exam": {
+          "target": 5.5,
+          "min": 3.6,
+          "max": 7.4
+        },
+        "stuckMinutes": 2.5,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (10.0m worked derivation, 5.5m timed exam pace)."
+      },
+      "expectedParSec": 330,
+      "available": true,
+      "tags": [
+        "multivariable-opt-drills",
+        "calculation",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Multivariable Calculus & Lagrange Optimization Drills"
+      },
+      "points": 10,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "math2-1182:MV-04",
+      "localId": "MV-04",
+      "courseId": "math2-1182",
+      "topicId": "5",
+      "collectionId": "multivariable-opt-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 3,
+      "title": "MV-04 · Minimum-Distance Point to a Line via Lagrange Multipliers",
+      "promptMarkdown": "Minimize $f(x, y) = x^2 + y^2$ subject to the linear constraint $x + 2y = 10$. Enter the exact minimum value $f(x^*, y^*)$.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 20.0,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 20.0 (±0.01)"
+      ],
+      "hints": [
+        "Lagrangian $\\mathcal{L} = x^2 + y^2 - \\lambda(x + 2y - 10)$ gives $2x = \\lambda$ and $2y = 2\\lambda \\implies y = 2x$.",
+        "Plug $y = 2x$ into $x + 2y = 10 \\implies 5x = 10 \\implies x^* = 2, y^* = 4$."
+      ],
+      "solutionMarkdown": "FOCs give $x = \\lambda/2$ and $y = \\lambda$, so $y = 2x$. Constraint: $x + 4x = 10 \\implies x^* = 2, y^* = 4$, yielding $f(2, 4) = 2^2 + 4^2 = 20$.",
+      "solutionAssets": [],
+      "pitfall": "Entering $x^* = 2$ or $y^* = 4$ instead of the objective value $f(x^*, y^*) = 20$.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "5.3 Constrained Optimization and Lagrange Multipliers"
+      },
+      "pacing": {
+        "learning": {
+          "target": 12.0,
+          "min": 7.8,
+          "max": 16.8
+        },
+        "exam": {
+          "target": 6.5,
+          "min": 4.2,
+          "max": 8.8
+        },
+        "stuckMinutes": 2.9,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 40,
+        "rationale": "Spring 2027 quantitative problem (12.0m worked derivation, 6.5m timed exam pace)."
+      },
+      "expectedParSec": 390,
+      "available": true,
+      "tags": [
+        "multivariable-opt-drills",
+        "calculation",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Multivariable Calculus & Lagrange Optimization Drills"
+      },
+      "points": 12,
+      "dlpfcBase": 3,
+      "cognitiveType": "synthesis"
+    },
+    {
+      "id": "math2-1182:MV-05",
+      "localId": "MV-05",
+      "courseId": "math2-1182",
+      "topicId": "5",
+      "collectionId": "multivariable-opt-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 1,
+      "title": "MV-05 · Gradient Descent Update Direction",
+      "promptMarkdown": "In machine learning, why does gradient descent update weights via $\\mathbf{w}_{t+1} = \\mathbf{w}_t - \\eta \\nabla L(\\mathbf{w}_t)$ with a **minus** sign?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Because $\\nabla L$ points in the direction of steepest ascent, so $-\\nabla L$ moves downhill",
+        "Because $\\nabla L$ always contains negative partial derivatives near any convex minimum",
+        "Because subtracting $\\nabla L$ guarantees the Hessian becomes diagonal on every step",
+        "Because $+\\nabla L$ points orthogonally along the level curve without changing $L$"
+      ],
+      "answerIndex": 0,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Recall $D_{\\mathbf{u}} L = \\|\\nabla L\\| \\cos\\theta$ is maximized when $\\mathbf{u}$ aligns with $+\\nabla L$ and minimized at $-\\nabla L$."
+      ],
+      "solutionMarkdown": "**Correct Answer: A** — The gradient $\\nabla L$ points along steepest *increase* of loss $L$, so moving opposite to it ($-\\eta \\nabla L$) follows steepest *descent*.",
+      "solutionAssets": [],
+      "pitfall": "Remember $\\nabla L$ is always orthogonal to the level curve $L(\\mathbf{w}) = c$, pointing uphill.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "5.1 Partial Derivatives, Gradient and Chain Rule"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "multivariable-opt-drills",
+        "mcq",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Multivariable Calculus & Lagrange Optimization Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "math2-1182:MV-06",
+      "localId": "MV-06",
+      "courseId": "math2-1182",
+      "topicId": "5",
+      "collectionId": "multivariable-opt-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "MV-06 · Saddle Point Signature in a $2 \\times 2$ Hessian",
+      "promptMarkdown": "Suppose a stationary point $(x^*, y^*)$ of $f(x, y)$ has $f''_{xx} = 2$, $f''_{yy} = 2$, and $f''_{xy} = 4$. What kind of critical point is $(x^*, y^*)$?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Strict local minimum because both unmixed second derivatives $f''_{xx}$ and $f''_{yy}$ are positive",
+        "Saddle point because $\\det(H) = (2)(2) - 4^2 = -12 < 0$ (indefinite Hessian)",
+        "Strict local maximum because the negative Hessian determinant reverses curvature upward",
+        "Inconclusive point because the Hessian trace $2 + 2 = 4$ is strictly positive"
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Never look only at $f''_{xx}$ and $f''_{yy}$! Compute $D = f''_{xx}f''_{yy} - (f''_{xy})^2 = 4 - 16 = -12$."
+      ],
+      "solutionMarkdown": "**Correct Answer: B** — Even though $f''_{xx} = f''_{yy} = 2 > 0$, the large cross-term makes $\\det(H) = 4 - 16 = -12 < 0$, so eigenvalues have opposite signs ($+6$ and $-2$): a **saddle point**.",
+      "solutionAssets": [],
+      "pitfall": "Checking only the diagonal signs ($f''_{xx} > 0, f''_{yy} > 0$) without verifying $D > 0$ misses saddle points!",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "5.2 Hessian Matrix and Second-Order Classification"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "multivariable-opt-drills",
+        "mcq",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Multivariable Calculus & Lagrange Optimization Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:MV-07",
+      "localId": "MV-07",
+      "courseId": "math2-1182",
+      "topicId": "5",
+      "collectionId": "multivariable-opt-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "MV-07 · Economic Shadow-Price Meaning of the Lagrange Multiplier $\\lambda^*$",
+      "promptMarkdown": "When maximizing firm profit $\\pi(x, y)$ subject to a raw-material constraint $g(x, y) = c$, you find $\\lambda^* = 18.5$. What does $\\lambda^* = 18.5$ mean?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "The firm must purchase exactly $18.5$ additional units of input $x$ to reach break-even",
+        "The firm's total maximized profit $\\pi^*(c)$ equals $18.5$ NOK at the current capacity",
+        "Relaxing the constraint $c$ by $1$ unit raises maximum profit by roughly $18.5$ NOK",
+        "Doubling both inputs $x$ and $y$ increases total output by a factor of $18.5$"
+      ],
+      "answerIndex": 2,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Apply the Envelope Theorem: $\\frac{d\\pi^*(c)}{dc} = \\lambda^*$."
+      ],
+      "solutionMarkdown": "**Correct Answer: C** — The Lagrange multiplier $\\lambda^* = \\frac{d\\pi^*(c)}{dc}$ is the shadow price: relaxing the resource constraint $c$ by 1 marginal unit increases optimal profit by approximately $18.5$ NOK.",
+      "solutionAssets": [],
+      "pitfall": "The sign convention depends on writing $\\mathcal{L} = f - \\lambda(g - c)$ so $\\lambda^* = +df^*/dc$.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "5.3 Constrained Optimization and Lagrange Multipliers"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "multivariable-opt-drills",
+        "mcq",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Multivariable Calculus & Lagrange Optimization Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    },
+    {
+      "id": "math2-1182:MV-08",
+      "localId": "MV-08",
+      "courseId": "math2-1182",
+      "topicId": "5",
+      "collectionId": "multivariable-opt-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "MV-08 · Geometric Tangency Condition of Lagrange Multipliers",
+      "promptMarkdown": "Geometrically, what does the Lagrange condition $\\nabla f(x^*, y^*) = \\lambda \\nabla g(x^*, y^*)$ say at a smooth constrained optimum?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "The objective gradient $\\nabla f$ is perpendicular to the constraint gradient $\\nabla g$",
+        "Both gradients $\\nabla f$ and $\\nabla g$ must simultaneously equal the zero vector",
+        "The constraint curve $g(x, y) = c$ must cross the level curve of $f$ at a right angle",
+        "The gradients are parallel, so the level curve of $f$ is tangent to $g(x, y) = c$"
+      ],
+      "answerIndex": 3,
+      "numericCheck": null,
+      "rubricChecks": [],
+      "hints": [
+        "Since gradients are always perpendicular to level curves, two parallel gradients imply the two curves share the same tangent line!"
+      ],
+      "solutionMarkdown": "**Correct Answer: D** — Parallel gradients ($\\nabla f = \\lambda \\nabla g$) mean the level curve of $f$ and the constraint curve $g(x,y)=c$ are **tangent** at $(x^*, y^*)$; otherwise you could move along $g=c$ to improve $f$.",
+      "solutionAssets": [],
+      "pitfall": "At a constrained optimum, $\\nabla f$ is generally NOT zero — only its component *along* the constraint vanishes.",
+      "obsidianLink": {
+        "file": "eba1182-spring-starter.md",
+        "heading": "5.3 Constrained Optimization and Lagrange Multipliers"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.1,
+          "max": 5.2
+        },
+        "exam": {
+          "target": 1.6,
+          "min": 1.0,
+          "max": 2.6
+        },
+        "stuckMinutes": 1.8,
+        "reviewMinutes": 0.8,
+        "hintHandicapSeconds": 30,
+        "rationale": "Spring 2027 conceptual & diagnostic MCQ."
+      },
+      "expectedParSec": 96,
+      "available": true,
+      "tags": [
+        "multivariable-opt-drills",
+        "mcq",
+        "topic-5",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "Spring Readiness Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "Multivariable Calculus & Lagrange Optimization Drills"
+      },
+      "points": 2,
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural"
+    }
+  ]
+}
