@@ -812,9 +812,11 @@ window.StudyRunner = (() => {
 
   function isMathParAutoActiveFor(q, isBlindUnfinished) {
     if (!activeRun || !q || isBlindUnfinished) return false;
-    if (q.kind === 'coding' || q.kind === 'mcq') return false;
+    if (activeRun.mode !== 'practice' || !isMathParAutoRevealEnabled()) return false;
+    if (q.kind === 'coding' || q.kind === 'mcq' || q.kind === 'written') return false;
     if (Array.isArray(q.wiseflowFields) && q.wiseflowFields.length > 0) return false;
-    return activeRun.mode === 'practice' && isMathParAutoRevealEnabled();
+    const isCalcOrMath = q.kind === 'calculation' || q.kind === 'math' || Boolean(q.numericCheck) || Boolean(q.numericAnswer);
+    return isCalcOrMath;
   }
 
   function renderAnswerTrayInnerHtml(q, st, isBlindUnfinished) {
