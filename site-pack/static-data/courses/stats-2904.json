@@ -12,7 +12,7 @@
     "date": "2027-06-02",
     "format": "3-hour WISEflow exam (Statistical Inference & Python scipy/statsmodels)",
     "durationMinutes": 180,
-    "notes": "Spring 2027 Readiness Track (BI Oslo · Data Science for Business Semester 2) · Grounded in Moore, McCabe & Craig (10th ed.) + Python scipy.stats & statsmodels: descriptive stats, probability & Bayes, distributions, CLT & CIs, hypothesis tests/ANOVA, and linear regression.",
+    "notes": "Spring 2027 Readiness Track (BI Oslo · Data Science for Business Semester 2) · Aligned with BI's official EBA 2904 syllabus: probability, Python Monte Carlo simulations (density histograms, LLN & CLT, empirical CI coverage & test power), large-sample CIs & t-tests, correlation, and simple linear regression (plus extra classical drills via dr-eriksen.no/teaching/MET1190/).",
     "shortFormat": "Spring 2027 · Exam 3h",
     "primaryType": "school",
     "isHomeExam": false,
@@ -116,6 +116,24 @@
         "statsmodels",
         "scipy.stats"
       ]
+    },
+    {
+      "id": "7",
+      "number": 7,
+      "title": "Monte Carlo Simulation & Statistical Performance (Python)",
+      "obsidianFile": "eba2904-spring-starter.md",
+      "obsidianHeading": "7. Monte Carlo Simulation in Python (BI EBA 2904 Core Focus)",
+      "keywords": [
+        "monte carlo",
+        "simulation",
+        "histogram",
+        "density",
+        "lln",
+        "clt",
+        "coverage",
+        "power",
+        "default_rng"
+      ]
     }
   ],
   "collections": [
@@ -191,6 +209,33 @@
           {
             "model": "Gemini 3.1 Pro",
             "count": 8,
+            "tier": "flagship",
+            "modelId": "gemini-3.1-pro"
+          }
+        ],
+        "hasNonFlagship": false,
+        "nonFlagshipCount": 0,
+        "modelTier": "flagship",
+        "llmModelId": "gemini-3.1-pro"
+      }
+    },
+    {
+      "id": "monte-carlo-python-drills",
+      "title": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)",
+      "kind": "drill",
+      "priorityRank": 4,
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "BI EBA 2904 Monte Carlo Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "totalTasks": 10,
+        "syntheticTasks": 10,
+        "officialTasks": 0,
+        "taskModels": [
+          {
+            "model": "Gemini 3.1 Pro",
+            "count": 10,
             "tier": "flagship",
             "modelId": "gemini-3.1-pro"
           }
@@ -2380,6 +2425,754 @@
       "points": 2,
       "dlpfcBase": 2,
       "cognitiveType": "procedural"
+    },
+    {
+      "id": "stats-2904:ST-MC-01",
+      "localId": "ST-MC-01",
+      "courseId": "stats-2904",
+      "topicId": "7",
+      "collectionId": "monte-carlo-python-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 1,
+      "title": "Monte Carlo Standard Error Scaling ($1/\\sqrt{M}$)",
+      "promptMarkdown": "A Monte Carlo simulation estimates a probability $p \\approx 0.50$ using $M = 10\\,000$ independent runs. Compute its Monte Carlo standard error $\\sqrt{\\frac{p(1-p)}{M}}$.",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 0.005,
+        "tolerance": 0.0005,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 0.005 (±0.0005)"
+      ],
+      "hints": [
+        "Use the binomial proportion standard error $\\sqrt{p(1-p)/M}$.",
+        "Here $\\sqrt{0.25 / 10000} = 0.5 / 100$."
+      ],
+      "solutionMarkdown": "$SE = \\sqrt{\\frac{0.5(0.5)}{10\\,000}} = \\frac{0.5}{100} = 0.005$.",
+      "solutionAssets": [],
+      "pitfall": "Dividing by $M$ instead of $\\sqrt{M}$ — forgetting the square root.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "7.1 Histograms as Density Approximations, LLN and CLT by Simulation"
+      },
+      "pacing": {
+        "learning": {
+          "target": 7.0,
+          "min": 4.5,
+          "max": 9.8
+        },
+        "exam": {
+          "target": 4.5,
+          "min": 2.9,
+          "max": 6.1
+        },
+        "stuckMinutes": 3.5,
+        "reviewMinutes": 2.5,
+        "hintHandicapSeconds": 60,
+        "rationale": "EBA 1180 Spring calibration (7.0m worked study, 4.5m 5h-exam pace)."
+      },
+      "expectedParSec": 270,
+      "available": true,
+      "tags": [
+        "monte-carlo-python-drills",
+        "calculation",
+        "topic-7",
+        "monte-carlo",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "BI EBA 2904 Monte Carlo Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
+      },
+      "points": 10,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "stats-2904:ST-MC-02",
+      "localId": "ST-MC-02",
+      "courseId": "stats-2904",
+      "topicId": "7",
+      "collectionId": "monte-carlo-python-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 1,
+      "title": "Simulations Needed to Cut Monte Carlo Error by Half",
+      "promptMarkdown": "Your Monte Carlo estimate currently uses $M = 2\\,500$ runs. How many total runs $M_{\\text{new}}$ are needed to **halve** the Monte Carlo standard error?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 10000.0,
+        "tolerance": 1.0,
+        "unit": "runs"
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 10000.0 (±1.0)"
+      ],
+      "hints": [
+        "Recall $SE \\propto 1/\\sqrt{M}$.",
+        "To multiply $SE$ by $1/2$, multiply $M$ by $4$."
+      ],
+      "solutionMarkdown": "Because $SE \\propto 1/\\sqrt{M}$, cutting $SE$ by a factor of $2$ requires $2^2 = 4$ times as many runs: $M_{\\text{new}} = 4 \\times 2\\,500 = 10\\,000$.",
+      "solutionAssets": [],
+      "pitfall": "Doubling $M$ to $5\\,000$, which only reduces error by $1/\\sqrt{2} \\approx 29\\%$.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "7.1 Histograms as Density Approximations, LLN and CLT by Simulation"
+      },
+      "pacing": {
+        "learning": {
+          "target": 7.0,
+          "min": 4.5,
+          "max": 9.8
+        },
+        "exam": {
+          "target": 4.5,
+          "min": 2.9,
+          "max": 6.1
+        },
+        "stuckMinutes": 3.5,
+        "reviewMinutes": 2.5,
+        "hintHandicapSeconds": 60,
+        "rationale": "EBA 1180 Spring calibration (7.0m worked study, 4.5m 5h-exam pace)."
+      },
+      "expectedParSec": 270,
+      "available": true,
+      "tags": [
+        "monte-carlo-python-drills",
+        "calculation",
+        "topic-7",
+        "monte-carlo",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "BI EBA 2904 Monte Carlo Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
+      },
+      "points": 10,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "stats-2904:ST-MC-03",
+      "localId": "ST-MC-03",
+      "courseId": "stats-2904",
+      "topicId": "7",
+      "collectionId": "monte-carlo-python-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "CLT Standard Deviation in a Monte Carlo Matrix",
+      "promptMarkdown": "In Python you run `samples = rng.exponential(scale=4.0, size=(20000, 64))` (so each draw has $\\mu = 4$ and $\\sigma = 4$) and compute `means = samples.mean(axis=1)`. What theoretical standard deviation should `means.std()` approximate?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 0.5,
+        "tolerance": 0.01,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 0.5 (±0.01)"
+      ],
+      "hints": [
+        "Identify the sample size $n = 64$ (columns) vs number of replications $M = 20\\,000$ (rows).",
+        "Compute $\\sigma / \\sqrt{n} = 4 / \\sqrt{64}$."
+      ],
+      "solutionMarkdown": "Each row is a sample of size $n = 64$ with $\\sigma = 4$. By the CLT / sampling distribution law, $SD(\\bar{X}) = \\frac{\\sigma}{\\sqrt{n}} = \\frac{4}{\\sqrt{64}} = \\frac{4}{8} = 0.5$.",
+      "solutionAssets": [],
+      "pitfall": "Dividing by $\\sqrt{20\\,000}$ (replications $M$) instead of $\\sqrt{64}$ (sample size $n$)! Increasing $M$ sharpens the histogram without shrinking $\\sigma/\\sqrt{n}$!",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "7.1 Histograms as Density Approximations, LLN and CLT by Simulation"
+      },
+      "pacing": {
+        "learning": {
+          "target": 10.0,
+          "min": 6.5,
+          "max": 14.0
+        },
+        "exam": {
+          "target": 6.5,
+          "min": 4.2,
+          "max": 8.8
+        },
+        "stuckMinutes": 3.5,
+        "reviewMinutes": 2.5,
+        "hintHandicapSeconds": 60,
+        "rationale": "EBA 1180 Spring calibration (10.0m worked study, 6.5m 5h-exam pace)."
+      },
+      "expectedParSec": 390,
+      "available": true,
+      "tags": [
+        "monte-carlo-python-drills",
+        "calculation",
+        "topic-7",
+        "monte-carlo",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "BI EBA 2904 Monte Carlo Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "application"
+    },
+    {
+      "id": "stats-2904:ST-MC-04",
+      "localId": "ST-MC-04",
+      "courseId": "stats-2904",
+      "topicId": "7",
+      "collectionId": "monte-carlo-python-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "Empirical 95% CI Coverage Check",
+      "promptMarkdown": "Across $M = 5\\,000$ simulated samples from a known true mean $\\mu = 10$, exactly $4\\,625$ of your 95% confidence intervals contain $10$. Compute the **empirical coverage probability** (as a decimal).",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 0.925,
+        "tolerance": 0.001,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 0.925 (±0.001)"
+      ],
+      "hints": [
+        "Divide the number of intervals covering true $\\mu$ by total replications $M$."
+      ],
+      "solutionMarkdown": "Empirical coverage $= 4625 / 5000 = 0.925$ (showing mild under-coverage vs the nominal $0.95$, e.g. from small-$n$ skewness).",
+      "solutionAssets": [],
+      "pitfall": "Reporting $1 - 0.925 = 0.075$ (the miscoverage rate) instead of the coverage probability.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "7.2 Assessing Statistical Procedures via Monte Carlo (Coverage & Power)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 10.0,
+          "min": 6.5,
+          "max": 14.0
+        },
+        "exam": {
+          "target": 6.5,
+          "min": 4.2,
+          "max": 8.8
+        },
+        "stuckMinutes": 3.5,
+        "reviewMinutes": 2.5,
+        "hintHandicapSeconds": 60,
+        "rationale": "EBA 1180 Spring calibration (10.0m worked study, 6.5m 5h-exam pace)."
+      },
+      "expectedParSec": 390,
+      "available": true,
+      "tags": [
+        "monte-carlo-python-drills",
+        "calculation",
+        "topic-7",
+        "monte-carlo",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "BI EBA 2904 Monte Carlo Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "application"
+    },
+    {
+      "id": "stats-2904:ST-MC-05",
+      "localId": "ST-MC-05",
+      "courseId": "stats-2904",
+      "topicId": "7",
+      "collectionId": "monte-carlo-python-drills",
+      "origin": "synthetic_drill",
+      "kind": "calculation",
+      "difficulty": 2,
+      "title": "Empirical Statistical Power from a Hypothesis Test Simulation",
+      "promptMarkdown": "You simulate $M = 4\\,000$ datasets under the alternative hypothesis $\\mu_1 = 52$ (testing $H_0: \\mu = 50$ at $\\alpha = 0.05$). If $3\\,360$ simulations yield $p < 0.05$, compute the estimated **statistical power** ($1 - \\beta$).",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [],
+      "answerIndex": null,
+      "numericCheck": {
+        "expected": 0.84,
+        "tolerance": 0.005,
+        "unit": ""
+      },
+      "rubricChecks": [
+        "Compute final numerical value matching 0.84 (±0.005)"
+      ],
+      "hints": [
+        "Power $= P(\\text{reject } H_0 \\mid H_1 \\text{ is true})$."
+      ],
+      "solutionMarkdown": "Under $H_1$, rejecting $H_0$ is the correct decision, so estimated power $= 3360 / 4000 = 0.84$ (84%).",
+      "solutionAssets": [],
+      "pitfall": "Confusing power ($0.84$) with Type II error rate $\\beta = 1 - 0.84 = 0.16$.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "7.2 Assessing Statistical Procedures via Monte Carlo (Coverage & Power)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 10.0,
+          "min": 6.5,
+          "max": 14.0
+        },
+        "exam": {
+          "target": 6.5,
+          "min": 4.2,
+          "max": 8.8
+        },
+        "stuckMinutes": 3.5,
+        "reviewMinutes": 2.5,
+        "hintHandicapSeconds": 60,
+        "rationale": "EBA 1180 Spring calibration (10.0m worked study, 6.5m 5h-exam pace)."
+      },
+      "expectedParSec": 390,
+      "available": true,
+      "tags": [
+        "monte-carlo-python-drills",
+        "calculation",
+        "topic-7",
+        "monte-carlo",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "BI EBA 2904 Monte Carlo Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "application"
+    },
+    {
+      "id": "stats-2904:ST-MC-06",
+      "localId": "ST-MC-06",
+      "courseId": "stats-2904",
+      "topicId": "7",
+      "collectionId": "monte-carlo-python-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 1,
+      "title": "Why `density=True` Is Required to Overlay a Theoretical PDF",
+      "promptMarkdown": "When overlaying a theoretical probability density curve $f(x)$ onto a Monte Carlo histogram in `matplotlib`, why MUST you pass `density=True` to `plt.hist(draws, bins=50, density=True)`?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "It replaces the empirical sample variance with the theoretical population variance.",
+        "It removes extreme simulation outliers outside three standard deviations automatically.",
+        "It forces the histogram bar heights to sum to 1 regardless of bin width $\\Delta x$.",
+        "It normalizes total histogram area to 1 so bar heights match the PDF $f(x)$ scale."
+      ],
+      "answerIndex": 3,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Select the exact conceptual/code answer and justify why distractors fail."
+      ],
+      "hints": [
+        "Recall that $\\int_{-\\infty}^{\\infty} f(x)\\,dx = 1$, whereas raw counts sum to $M$."
+      ],
+      "solutionMarkdown": "Setting `density=True` rescales bar heights by $1 / (M \\cdot \\Delta x)$ so the total area of the histogram equals $1$, matching the area under any valid PDF $f(x)$.",
+      "solutionAssets": [],
+      "pitfall": "Omitting `density=True` causes the PDF curve to appear flat along the $x$-axis because bar heights reach hundreds or thousands.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "7.1 Histograms as Density Approximations, LLN and CLT by Simulation"
+      },
+      "pacing": {
+        "learning": {
+          "target": 2.5,
+          "min": 1.6,
+          "max": 3.5
+        },
+        "exam": {
+          "target": 1.5,
+          "min": 1.0,
+          "max": 2.0
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 30,
+        "rationale": "EBA 1180 Spring calibration (2.5m worked study, 1.5m 5h-exam pace)."
+      },
+      "expectedParSec": 90,
+      "available": true,
+      "tags": [
+        "monte-carlo-python-drills",
+        "mcq",
+        "topic-7",
+        "monte-carlo",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "BI EBA 2904 Monte Carlo Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
+      },
+      "points": 10,
+      "dlpfcBase": 1,
+      "cognitiveType": "recall"
+    },
+    {
+      "id": "stats-2904:ST-MC-07",
+      "localId": "ST-MC-07",
+      "courseId": "stats-2904",
+      "topicId": "7",
+      "collectionId": "monte-carlo-python-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Simulating Type I Error Rate vs Statistical Power",
+      "promptMarkdown": "To verify by Monte Carlo simulation that a two-sided $t$-test at $\\alpha = 0.05$ properly controls its **Type I error rate**, how should you generate the simulated datasets?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Simulate one huge dataset of size $n = 10^6$ and verify that its $p$-value equals $0.05$.",
+        "Simulate under $H_0$ ($\\mu = \\mu_0$) and verify that roughly 95% of runs yield $p < 0.05$.",
+        "Simulate under $H_0$ ($\\mu = \\mu_0$) and verify that roughly 5% of runs yield $p < 0.05$.",
+        "Simulate under $H_1$ ($\\mu \\ne \\mu_0$) and verify that roughly 95% of runs yield $p < 0.05$."
+      ],
+      "answerIndex": 2,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Select the exact conceptual/code answer and justify why distractors fail."
+      ],
+      "hints": [
+        "Type I error $= P(\\text{reject } H_0 \\mid H_0 \\text{ is true})$."
+      ],
+      "solutionMarkdown": "Type I error is rejecting $H_0$ **when $H_0$ is true**. Therefore, generate $M$ datasets with $\\mu = \\mu_0$ (under $H_0$) and check whether the rejection rate ($p < 0.05$) stays near $0.05$.",
+      "solutionAssets": [],
+      "pitfall": "Simulating under $\\mu \\ne \\mu_0$ estimates statistical power ($1 - \\beta$), NOT Type I error ($\\alpha$).",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "7.2 Assessing Statistical Procedures via Monte Carlo (Coverage & Power)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.3,
+          "max": 4.9
+        },
+        "exam": {
+          "target": 2.0,
+          "min": 1.3,
+          "max": 2.7
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 30,
+        "rationale": "EBA 1180 Spring calibration (3.5m worked study, 2.0m 5h-exam pace)."
+      },
+      "expectedParSec": 120,
+      "available": true,
+      "tags": [
+        "monte-carlo-python-drills",
+        "mcq",
+        "topic-7",
+        "monte-carlo",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "BI EBA 2904 Monte Carlo Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "application"
+    },
+    {
+      "id": "stats-2904:ST-MC-08",
+      "localId": "ST-MC-08",
+      "courseId": "stats-2904",
+      "topicId": "7",
+      "collectionId": "monte-carlo-python-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Law of Large Numbers vs Central Limit Theorem in Simulation",
+      "promptMarkdown": "What is the exact difference between illustrating the **Law of Large Numbers (LLN)** and illustrating the **Central Limit Theorem (CLT)** with Monte Carlo simulations?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "LLN increases the spread of $\\bar{X}_n$ with $n$; CLT keeps the spread fixed at $\\sigma$ for all $n$.",
+        "LLN shows $\\bar{X}_n \\to \\mu$ as $n$ grows; CLT shows the distribution of $\\bar{X}_n$ approaches Normal.",
+        "LLN applies only to discrete counts; CLT applies exclusively to continuous financial data.",
+        "LLN requires raw observations to be Normal; CLT works only when observations are Uniform."
+      ],
+      "answerIndex": 1,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Select the exact conceptual/code answer and justify why distractors fail."
+      ],
+      "hints": [
+        "LLN is about *convergence to $\\mu$*; CLT is about the *bell-shaped distribution* of $\\bar{X}_n$ around $\\mu$."
+      ],
+      "solutionMarkdown": "LLN tracks the running sample mean $\\bar{X}_n$ converging to the single constant $\\mu$ as $n$ increases; CLT plots the histogram of $M$ independent sample means $\\bar{X}_n$ (at fixed large $n$) converging to a Normal bell shape.",
+      "solutionAssets": [],
+      "pitfall": "Confusing $M$ (number of Monte Carlo repetitions) with $n$ (sample size inside each mean).",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "7.1 Histograms as Density Approximations, LLN and CLT by Simulation"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.3,
+          "max": 4.9
+        },
+        "exam": {
+          "target": 2.0,
+          "min": 1.3,
+          "max": 2.7
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 30,
+        "rationale": "EBA 1180 Spring calibration (3.5m worked study, 2.0m 5h-exam pace)."
+      },
+      "expectedParSec": 120,
+      "available": true,
+      "tags": [
+        "monte-carlo-python-drills",
+        "mcq",
+        "topic-7",
+        "monte-carlo",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "BI EBA 2904 Monte Carlo Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "application"
+    },
+    {
+      "id": "stats-2904:ST-MC-09",
+      "localId": "ST-MC-09",
+      "courseId": "stats-2904",
+      "topicId": "7",
+      "collectionId": "monte-carlo-python-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Impact of Increasing Replications $M$ vs Sample Size $n$",
+      "promptMarkdown": "In a CLT simulation `rng.exponential(scale=5.0, size=(M, n)).mean(axis=1)`, suppose you keep sample size $n = 5$ fixed and increase replications from $M = 1\\,000$ to $M = 100\\,000$. What happens to the histogram of simulated sample means?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "The histogram becomes perfectly Normal because $M = 100\\,000$ satisfies the Central Limit Theorem.",
+        "The standard deviation of the simulated sample means shrinks by a factor of $\\sqrt{100} = 10$.",
+        "The histogram becomes smoother, yet remains right-skewed because sample size $n = 5$ is still small.",
+        "The mean of the simulated sample means shifts upward from $5.0$ toward $5.0 \\times \\sqrt{5}$."
+      ],
+      "answerIndex": 2,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Select the exact conceptual/code answer and justify why distractors fail."
+      ],
+      "hints": [
+        "Does running more copies of a tiny $n=5$ sample make each sample bigger? NO!"
+      ],
+      "solutionMarkdown": "Increasing $M$ makes the histogram smoother and closer to the **exact sampling distribution of $\\bar{X}_5$** — which for Exponential($n=5$) is still visibly right-skewed! Only increasing **$n$** makes $\\bar{X}_n$ more Normal and narrower.",
+      "solutionAssets": [],
+      "pitfall": "Believing that huge $M = 100\\,000$ invokes the CLT even when $n = 5$ is small — CLT requires large **$n$**, not large $M$!",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "7.1 Histograms as Density Approximations, LLN and CLT by Simulation"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.3,
+          "max": 4.9
+        },
+        "exam": {
+          "target": 2.0,
+          "min": 1.3,
+          "max": 2.7
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 30,
+        "rationale": "EBA 1180 Spring calibration (3.5m worked study, 2.0m 5h-exam pace)."
+      },
+      "expectedParSec": 120,
+      "available": true,
+      "tags": [
+        "monte-carlo-python-drills",
+        "mcq",
+        "topic-7",
+        "monte-carlo",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "BI EBA 2904 Monte Carlo Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "application"
+    },
+    {
+      "id": "stats-2904:ST-MC-10",
+      "localId": "ST-MC-10",
+      "courseId": "stats-2904",
+      "topicId": "7",
+      "collectionId": "monte-carlo-python-drills",
+      "origin": "synthetic_drill",
+      "kind": "mcq",
+      "difficulty": 2,
+      "title": "Why Using $z_{0.025} = 1.96$ Instead of $t_{0.025, n-1}$ Hurts Small-$n$ Coverage",
+      "promptMarkdown": "In an EBA 2904 Monte Carlo exercise, you construct nominal 95% CIs for $\\mu$ from Normal data with $n = 6$ and unknown $\\sigma$, mistakenly using $z = 1.96$ instead of $t_{0.025, 5} = 2.571$. What will your Monte Carlo coverage simulation reveal?",
+      "promptAssets": [],
+      "contextMarkdown": "",
+      "contextAssets": [],
+      "svgDiagram": "",
+      "options": [
+        "Empirical coverage drops to 50% because the sample mean $\\bar{X}$ becomes biased for $n < 30$.",
+        "Empirical coverage rises noticeably above 95% because $z = 1.96$ widens the confidence bounds.",
+        "Empirical coverage stays exactly at 95% because the underlying population is perfectly Normal.",
+        "Empirical coverage falls noticeably below 95% because $z = 1.96$ produces intervals that are too narrow."
+      ],
+      "answerIndex": 3,
+      "numericCheck": null,
+      "rubricChecks": [
+        "Select the exact conceptual/code answer and justify why distractors fail."
+      ],
+      "hints": [
+        "Compare $1.96$ vs $t_{0.025, 5} = 2.571$: narrower intervals capture the true $\\mu$ LESS often!"
+      ],
+      "solutionMarkdown": "Because $1.96 < 2.571$, the intervals are systematically **too narrow**, so empirical coverage drops well below 95% (around 89.3% for $n = 6$!).",
+      "solutionAssets": [],
+      "pitfall": "Predicting *over*-coverage above 95% when intervals are too narrow.",
+      "obsidianLink": {
+        "file": "eba2904-spring-starter.md",
+        "heading": "7.2 Assessing Statistical Procedures via Monte Carlo (Coverage & Power)"
+      },
+      "pacing": {
+        "learning": {
+          "target": 3.5,
+          "min": 2.3,
+          "max": 4.9
+        },
+        "exam": {
+          "target": 2.0,
+          "min": 1.3,
+          "max": 2.7
+        },
+        "stuckMinutes": 2.0,
+        "reviewMinutes": 1.5,
+        "hintHandicapSeconds": 30,
+        "rationale": "EBA 1180 Spring calibration (3.5m worked study, 2.0m 5h-exam pace)."
+      },
+      "expectedParSec": 120,
+      "available": true,
+      "tags": [
+        "monte-carlo-python-drills",
+        "mcq",
+        "topic-7",
+        "monte-carlo",
+        "spring-2027"
+      ],
+      "sources": {},
+      "provenance": {
+        "category": "ai_synthetic",
+        "label": "BI EBA 2904 Monte Carlo Drill",
+        "synthetic": true,
+        "llmModel": "Gemini 3.1 Pro",
+        "llmModelId": "gemini-3.1-pro",
+        "modelTier": "flagship",
+        "sourceDetail": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)"
+      },
+      "points": 10,
+      "dlpfcBase": 2,
+      "cognitiveType": "application"
     }
   ]
 }

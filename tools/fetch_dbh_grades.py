@@ -51,8 +51,8 @@ STUDY_OS_PRACTICE_LINKS: dict[str, dict[str, Any]] = {
     "8241:EBA3400": {"courseId": "prog-3021", "questions": 138, "url": "/courses/prog-3021.html", "appUrl": "/?course=prog-3021"},
     "8241:EBA1181": {"courseId": "math-2588", "questions": 299, "url": "/courses/math-2588.html", "appUrl": "/?course=math-2588"},
     "8241:EBA1180": {"courseId": "math-2588", "questions": 299, "url": "/courses/math-2588.html", "appUrl": "/?course=math-2588"},
-    "8241:EBA1182": {"courseId": "math2-1182", "questions": 30, "url": "/courses/math2-1182.html", "appUrl": "/?course=math2-1182"},
-    "8241:EBA2904": {"courseId": "stats-2904", "questions": 30, "url": "/courses/stats-2904.html", "appUrl": "/?course=stats-2904"},
+    "8241:EBA1182": {"courseId": "math2-1182", "questions": 90, "url": "/courses/math2-1182.html", "appUrl": "/?course=math2-1182"},
+    "8241:EBA2904": {"courseId": "stats-2904", "questions": 40, "url": "/courses/stats-2904.html", "appUrl": "/?course=stats-2904"},
     "8241:EBA3420": {"courseId": "db-3420", "questions": 30, "url": "/courses/db-3420.html", "appUrl": "/?course=db-3420"},
     "8241:EBA3520": {"courseId": "ethics-3520", "questions": 25, "url": "/courses/ethics-3520.html", "appUrl": "/?course=ethics-3520"},
 }

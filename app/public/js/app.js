@@ -7351,7 +7351,7 @@ window.StudyApp = (() => {
               ? `<button type="button" class="badge good course-exam-done-pill is-clickable" data-open-official-grade="${esc(c.courseId)}" data-og-code="${esc(c.code)}" data-og-title="${esc(c.title)}" title="Official grade logged (${esc(officialGradeText)}) — click to view percentile or edit">${uiIco('check', { size: 11 })} Official ${esc(officialGradeText)}</button>`
               : `<span class="badge good course-exam-done-pill exam-tip-host" data-exam-tip="${esc(`Exam completed (${examLc.dateLabel || c.examInfo?.date || ''}) · Log your official grade once results arrive`)}" tabindex="0">${uiIco('check', { size: 11 })} Exam done${examLc.dateLabel ? ` · ${esc(examLc.dateLabel)}` : ''}</span>`)
           : isSpringPrep
-          ? `<span class="badge spring-prep-pill">${esc(c.semester || 'Spring 2027')} · Starter Pack</span>`
+          ? `<span class="badge spring-prep-pill">${esc(c.semester || 'Spring 2027')} · ${Number(c.questionCount || 0) >= 60 ? 'Full Syllabus' : 'Starter Pack'}</span>`
           : Number.isFinite(targetMs) && targetMs > nowHomeMs - 14400_000
           ? `<span class="badge exam-tip-host ${daysLeft !== null && daysLeft >= 0 && daysLeft <= 14 ? 'warn' : ''}" data-exam-tip="${esc(examTip)}" aria-label="${esc(examTip)}" tabindex="0"><span class="exam-countdown-live" data-exam-target-ms="${targetMs}" data-exam-countdown-mode="card">${esc(formatExamCountdown(targetMs, 'card'))}</span></span>`
           : '';

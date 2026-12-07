@@ -30,16 +30,16 @@
           }
         ]
       },
-      "questionCount": 537,
-      "officialCount": 357,
+      "questionCount": 329,
+      "officialCount": 149,
       "bookCount": 0,
       "aiSyntheticCount": 180,
-      "mcqCount": 295,
-      "writtenOrCalcCount": 242,
+      "mcqCount": 178,
+      "writtenOrCalcCount": 151,
       "hardCount": 37,
       "highDlpfcCount": 94,
-      "medDlpfcCount": 186,
-      "lowDlpfcCount": 257,
+      "medDlpfcCount": 87,
+      "lowDlpfcCount": 148,
       "flowmultiCount": 0,
       "topicCount": 9,
       "topics": [
@@ -1085,506 +1085,6 @@
           ],
           "questionCount": 12,
           "parMinutes": 67
-        },
-        {
-          "id": "E-THOMAS-222372",
-          "title": "Autumn 2026 (SØK 9420 · Fresh Paper)",
-          "kind": "exam",
-          "durationMinutes": 180,
-          "translatedPractice": true,
-          "priorityRank": 1,
-          "questionIds": [
-            "econ-2522:E-THOMAS-222372-1-1",
-            "econ-2522:E-THOMAS-222372-1-2",
-            "econ-2522:E-THOMAS-222372-1-3",
-            "econ-2522:E-THOMAS-222372-1-4",
-            "econ-2522:E-THOMAS-222372-1-5",
-            "econ-2522:E-THOMAS-222372-1-6",
-            "econ-2522:E-THOMAS-222372-1-7",
-            "econ-2522:E-THOMAS-222372-1-8",
-            "econ-2522:E-THOMAS-222372-1-9",
-            "econ-2522:E-THOMAS-222372-1-10",
-            "econ-2522:E-THOMAS-222372-2-1",
-            "econ-2522:E-THOMAS-222372-2-2",
-            "econ-2522:E-THOMAS-222372-2-3",
-            "econ-2522:E-THOMAS-222372-3-A",
-            "econ-2522:E-THOMAS-222372-3-B",
-            "econ-2522:E-THOMAS-222372-3-C",
-            "econ-2522:E-THOMAS-222372-3-D",
-            "econ-2522:E-THOMAS-222372-3-E"
-          ],
-          "questionCount": 18,
-          "provenance": {
-            "category": "past_exam",
-            "label": "Past Exam",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 18,
-            "syntheticTasks": 0,
-            "officialTasks": 18,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "parMinutes": 68
-        },
-        {
-          "id": "E-THOMAS-206601",
-          "title": "Autumn 2025 · Group 2 (SØK 3420 · Fresh)",
-          "kind": "exam",
-          "durationMinutes": 180,
-          "translatedPractice": true,
-          "priorityRank": 6,
-          "questionIds": [
-            "econ-2522:E-THOMAS-206601-1-1",
-            "econ-2522:E-THOMAS-206601-1-2",
-            "econ-2522:E-THOMAS-206601-1-3",
-            "econ-2522:E-THOMAS-206601-1-4",
-            "econ-2522:E-THOMAS-206601-1-5",
-            "econ-2522:E-THOMAS-206601-1-6",
-            "econ-2522:E-THOMAS-206601-1-7",
-            "econ-2522:E-THOMAS-206601-1-8",
-            "econ-2522:E-THOMAS-206601-1-9",
-            "econ-2522:E-THOMAS-206601-1-10",
-            "econ-2522:E-THOMAS-206601-2-1",
-            "econ-2522:E-THOMAS-206601-2-2",
-            "econ-2522:E-THOMAS-206601-2-3",
-            "econ-2522:E-THOMAS-206601-3-A",
-            "econ-2522:E-THOMAS-206601-3-B",
-            "econ-2522:E-THOMAS-206601-3-C",
-            "econ-2522:E-THOMAS-206601-3-D",
-            "econ-2522:E-THOMAS-206601-3-E"
-          ],
-          "questionCount": 18,
-          "provenance": {
-            "category": "past_exam",
-            "label": "Past Exam",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 18,
-            "syntheticTasks": 0,
-            "officialTasks": 18,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "parMinutes": 68
-        },
-        {
-          "id": "E-THOMAS-206603",
-          "title": "Autumn 2025 (SØK 9420 · Fresh)",
-          "kind": "exam",
-          "durationMinutes": 180,
-          "translatedPractice": true,
-          "priorityRank": 7,
-          "questionIds": [
-            "econ-2522:E-THOMAS-206603-1-1",
-            "econ-2522:E-THOMAS-206603-1-2",
-            "econ-2522:E-THOMAS-206603-1-3",
-            "econ-2522:E-THOMAS-206603-1-4",
-            "econ-2522:E-THOMAS-206603-1-5",
-            "econ-2522:E-THOMAS-206603-1-6",
-            "econ-2522:E-THOMAS-206603-1-7",
-            "econ-2522:E-THOMAS-206603-1-8",
-            "econ-2522:E-THOMAS-206603-1-9",
-            "econ-2522:E-THOMAS-206603-1-10",
-            "econ-2522:E-THOMAS-206603-2-1",
-            "econ-2522:E-THOMAS-206603-2-2",
-            "econ-2522:E-THOMAS-206603-2-3",
-            "econ-2522:E-THOMAS-206603-3-A",
-            "econ-2522:E-THOMAS-206603-3-B",
-            "econ-2522:E-THOMAS-206603-3-C",
-            "econ-2522:E-THOMAS-206603-3-D",
-            "econ-2522:E-THOMAS-206603-3-E"
-          ],
-          "questionCount": 18,
-          "provenance": {
-            "category": "past_exam",
-            "label": "Past Exam",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 18,
-            "syntheticTasks": 0,
-            "officialTasks": 18,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "parMinutes": 68
-        },
-        {
-          "id": "E-THOMAS-206595",
-          "title": "Autumn 2024 · Group 2 (SØK 3420 · Fresh)",
-          "kind": "exam",
-          "durationMinutes": 180,
-          "translatedPractice": true,
-          "priorityRank": 8,
-          "questionIds": [
-            "econ-2522:E-THOMAS-206595-1-1",
-            "econ-2522:E-THOMAS-206595-1-2",
-            "econ-2522:E-THOMAS-206595-1-3",
-            "econ-2522:E-THOMAS-206595-1-4",
-            "econ-2522:E-THOMAS-206595-1-5",
-            "econ-2522:E-THOMAS-206595-1-6",
-            "econ-2522:E-THOMAS-206595-1-7",
-            "econ-2522:E-THOMAS-206595-1-8",
-            "econ-2522:E-THOMAS-206595-1-9",
-            "econ-2522:E-THOMAS-206595-1-10",
-            "econ-2522:E-THOMAS-206595-2-1",
-            "econ-2522:E-THOMAS-206595-2-2",
-            "econ-2522:E-THOMAS-206595-2-3",
-            "econ-2522:E-THOMAS-206595-3-A",
-            "econ-2522:E-THOMAS-206595-3-B",
-            "econ-2522:E-THOMAS-206595-3-C",
-            "econ-2522:E-THOMAS-206595-3-D",
-            "econ-2522:E-THOMAS-206595-3-E"
-          ],
-          "questionCount": 18,
-          "provenance": {
-            "category": "past_exam",
-            "label": "Past Exam",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 18,
-            "syntheticTasks": 0,
-            "officialTasks": 18,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "parMinutes": 68
-        },
-        {
-          "id": "E-THOMAS-206597",
-          "title": "Autumn 2024 (SØK 9420 · Fresh)",
-          "kind": "exam",
-          "durationMinutes": 180,
-          "translatedPractice": true,
-          "priorityRank": 9,
-          "questionIds": [
-            "econ-2522:E-THOMAS-206597-1-1",
-            "econ-2522:E-THOMAS-206597-1-2",
-            "econ-2522:E-THOMAS-206597-1-3",
-            "econ-2522:E-THOMAS-206597-1-4",
-            "econ-2522:E-THOMAS-206597-1-5",
-            "econ-2522:E-THOMAS-206597-1-6",
-            "econ-2522:E-THOMAS-206597-1-7",
-            "econ-2522:E-THOMAS-206597-1-8",
-            "econ-2522:E-THOMAS-206597-1-9",
-            "econ-2522:E-THOMAS-206597-1-10",
-            "econ-2522:E-THOMAS-206597-2-1",
-            "econ-2522:E-THOMAS-206597-2-2",
-            "econ-2522:E-THOMAS-206597-2-3",
-            "econ-2522:E-THOMAS-206597-3-A",
-            "econ-2522:E-THOMAS-206597-3-B",
-            "econ-2522:E-THOMAS-206597-3-C",
-            "econ-2522:E-THOMAS-206597-3-D",
-            "econ-2522:E-THOMAS-206597-3-E"
-          ],
-          "questionCount": 18,
-          "provenance": {
-            "category": "past_exam",
-            "label": "Past Exam",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 18,
-            "syntheticTasks": 0,
-            "officialTasks": 18,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "parMinutes": 68
-        },
-        {
-          "id": "E-THOMAS-206605",
-          "title": "Spring 2024 (SØK 3420 · Full 15 Qs)",
-          "kind": "exam",
-          "durationMinutes": 180,
-          "translatedPractice": true,
-          "priorityRank": 10,
-          "questionIds": [
-            "econ-2522:E-THOMAS-206605-1-1",
-            "econ-2522:E-THOMAS-206605-1-2",
-            "econ-2522:E-THOMAS-206605-1-3",
-            "econ-2522:E-THOMAS-206605-1-4",
-            "econ-2522:E-THOMAS-206605-1-5",
-            "econ-2522:E-THOMAS-206605-1-6",
-            "econ-2522:E-THOMAS-206605-1-8",
-            "econ-2522:E-THOMAS-206605-1-9",
-            "econ-2522:E-THOMAS-206605-1-10",
-            "econ-2522:E-THOMAS-206605-2-1",
-            "econ-2522:E-THOMAS-206605-2-2",
-            "econ-2522:E-THOMAS-206605-3-A",
-            "econ-2522:E-THOMAS-206605-3-B",
-            "econ-2522:E-THOMAS-206605-3-C",
-            "econ-2522:E-THOMAS-206605-3-D"
-          ],
-          "questionCount": 15,
-          "provenance": {
-            "category": "past_exam",
-            "label": "Past Exam",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 15,
-            "syntheticTasks": 0,
-            "officialTasks": 15,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "parMinutes": 54
-        },
-        {
-          "id": "E-THOMAS-206589",
-          "title": "Autumn 2023 · Group 1 (SØK 3420 · Full 15 Qs)",
-          "kind": "exam",
-          "durationMinutes": 180,
-          "translatedPractice": true,
-          "priorityRank": 11,
-          "questionIds": [
-            "econ-2522:E-THOMAS-206589-1-1",
-            "econ-2522:E-THOMAS-206589-1-2",
-            "econ-2522:E-THOMAS-206589-1-3",
-            "econ-2522:E-THOMAS-206589-1-4",
-            "econ-2522:E-THOMAS-206589-1-5",
-            "econ-2522:E-THOMAS-206589-1-6",
-            "econ-2522:E-THOMAS-206589-1-7",
-            "econ-2522:E-THOMAS-206589-1-8",
-            "econ-2522:E-THOMAS-206589-1-10",
-            "econ-2522:E-THOMAS-206589-2-1",
-            "econ-2522:E-THOMAS-206589-2-2",
-            "econ-2522:E-THOMAS-206589-3-A",
-            "econ-2522:E-THOMAS-206589-3-B",
-            "econ-2522:E-THOMAS-206589-3-C",
-            "econ-2522:E-THOMAS-206589-3-D"
-          ],
-          "questionCount": 15,
-          "provenance": {
-            "category": "past_exam",
-            "label": "Past Exam",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 15,
-            "syntheticTasks": 0,
-            "officialTasks": 15,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "parMinutes": 54
-        },
-        {
-          "id": "E-THOMAS-206591",
-          "title": "Autumn 2023 · Group 2 (SØK 3420 · Fresh)",
-          "kind": "exam",
-          "durationMinutes": 180,
-          "translatedPractice": true,
-          "priorityRank": 12,
-          "questionIds": [
-            "econ-2522:E-THOMAS-206591-1-1",
-            "econ-2522:E-THOMAS-206591-1-2",
-            "econ-2522:E-THOMAS-206591-1-3",
-            "econ-2522:E-THOMAS-206591-1-4",
-            "econ-2522:E-THOMAS-206591-1-6",
-            "econ-2522:E-THOMAS-206591-1-7",
-            "econ-2522:E-THOMAS-206591-1-8",
-            "econ-2522:E-THOMAS-206591-1-9",
-            "econ-2522:E-THOMAS-206591-1-10",
-            "econ-2522:E-THOMAS-206591-2-1",
-            "econ-2522:E-THOMAS-206591-2-2",
-            "econ-2522:E-THOMAS-206591-2-3",
-            "econ-2522:E-THOMAS-206591-3-A",
-            "econ-2522:E-THOMAS-206591-3-B",
-            "econ-2522:E-THOMAS-206591-3-C",
-            "econ-2522:E-THOMAS-206591-3-D"
-          ],
-          "questionCount": 16,
-          "provenance": {
-            "category": "past_exam",
-            "label": "Past Exam",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 16,
-            "syntheticTasks": 0,
-            "officialTasks": 16,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "parMinutes": 60
-        },
-        {
-          "id": "E-THOMAS-206609",
-          "title": "Spring 2026 (SØK 3420 · Parallel Copy)",
-          "kind": "exam",
-          "durationMinutes": 180,
-          "translatedPractice": true,
-          "priorityRank": 15,
-          "duplicateOf": "Spring 2026 Official Exam (EXC 3420)",
-          "questionIds": [
-            "econ-2522:E-THOMAS-206609-1-1",
-            "econ-2522:E-THOMAS-206609-1-2",
-            "econ-2522:E-THOMAS-206609-1-3",
-            "econ-2522:E-THOMAS-206609-1-4",
-            "econ-2522:E-THOMAS-206609-1-5",
-            "econ-2522:E-THOMAS-206609-1-6",
-            "econ-2522:E-THOMAS-206609-1-7",
-            "econ-2522:E-THOMAS-206609-1-8",
-            "econ-2522:E-THOMAS-206609-1-9",
-            "econ-2522:E-THOMAS-206609-1-10",
-            "econ-2522:E-THOMAS-206609-2-1",
-            "econ-2522:E-THOMAS-206609-2-2",
-            "econ-2522:E-THOMAS-206609-2-3",
-            "econ-2522:E-THOMAS-206609-3-A",
-            "econ-2522:E-THOMAS-206609-3-B",
-            "econ-2522:E-THOMAS-206609-3-C",
-            "econ-2522:E-THOMAS-206609-3-D",
-            "econ-2522:E-THOMAS-206609-3-E"
-          ],
-          "questionCount": 18,
-          "provenance": {
-            "category": "past_exam",
-            "label": "Past Exam",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 18,
-            "syntheticTasks": 0,
-            "officialTasks": 18,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "parMinutes": 68
-        },
-        {
-          "id": "E-THOMAS-206599",
-          "title": "Autumn 2025 · Group 1 (SØK 3420 · Parallel Copy)",
-          "kind": "exam",
-          "durationMinutes": 180,
-          "translatedPractice": true,
-          "priorityRank": 16,
-          "duplicateOf": "Autumn 2025 Official Exam (EXC 3420)",
-          "questionIds": [
-            "econ-2522:E-THOMAS-206599-1-1",
-            "econ-2522:E-THOMAS-206599-1-2",
-            "econ-2522:E-THOMAS-206599-1-3",
-            "econ-2522:E-THOMAS-206599-1-4",
-            "econ-2522:E-THOMAS-206599-1-5",
-            "econ-2522:E-THOMAS-206599-1-6",
-            "econ-2522:E-THOMAS-206599-1-7",
-            "econ-2522:E-THOMAS-206599-1-8",
-            "econ-2522:E-THOMAS-206599-1-9",
-            "econ-2522:E-THOMAS-206599-1-10",
-            "econ-2522:E-THOMAS-206599-2-1",
-            "econ-2522:E-THOMAS-206599-2-2",
-            "econ-2522:E-THOMAS-206599-2-3",
-            "econ-2522:E-THOMAS-206599-3-A",
-            "econ-2522:E-THOMAS-206599-3-B",
-            "econ-2522:E-THOMAS-206599-3-C",
-            "econ-2522:E-THOMAS-206599-3-D",
-            "econ-2522:E-THOMAS-206599-3-E"
-          ],
-          "questionCount": 18,
-          "provenance": {
-            "category": "past_exam",
-            "label": "Past Exam",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 18,
-            "syntheticTasks": 0,
-            "officialTasks": 18,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "parMinutes": 68
-        },
-        {
-          "id": "E-THOMAS-206607",
-          "title": "Spring 2025 (SØK 3420 · Parallel Copy)",
-          "kind": "exam",
-          "durationMinutes": 180,
-          "translatedPractice": true,
-          "priorityRank": 17,
-          "duplicateOf": "Spring 2025 Official Exam (EXC 3420)",
-          "questionIds": [
-            "econ-2522:E-THOMAS-206607-1-1",
-            "econ-2522:E-THOMAS-206607-1-2",
-            "econ-2522:E-THOMAS-206607-1-3",
-            "econ-2522:E-THOMAS-206607-1-4",
-            "econ-2522:E-THOMAS-206607-1-5",
-            "econ-2522:E-THOMAS-206607-1-6",
-            "econ-2522:E-THOMAS-206607-1-7",
-            "econ-2522:E-THOMAS-206607-1-8",
-            "econ-2522:E-THOMAS-206607-1-9",
-            "econ-2522:E-THOMAS-206607-1-10",
-            "econ-2522:E-THOMAS-206607-2-1",
-            "econ-2522:E-THOMAS-206607-2-2",
-            "econ-2522:E-THOMAS-206607-2-3",
-            "econ-2522:E-THOMAS-206607-3-A",
-            "econ-2522:E-THOMAS-206607-3-B",
-            "econ-2522:E-THOMAS-206607-3-C",
-            "econ-2522:E-THOMAS-206607-3-D",
-            "econ-2522:E-THOMAS-206607-3-E"
-          ],
-          "questionCount": 18,
-          "provenance": {
-            "category": "past_exam",
-            "label": "Past Exam",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 18,
-            "syntheticTasks": 0,
-            "officialTasks": 18,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "parMinutes": 68
-        },
-        {
-          "id": "E-THOMAS-206593",
-          "title": "Autumn 2024 · Group 1 (SØK 3420 · Parallel Copy)",
-          "kind": "exam",
-          "durationMinutes": 180,
-          "translatedPractice": true,
-          "priorityRank": 18,
-          "duplicateOf": "Autumn 2024 Official Exam (EXC 3420)",
-          "questionIds": [
-            "econ-2522:E-THOMAS-206593-1-1",
-            "econ-2522:E-THOMAS-206593-1-2",
-            "econ-2522:E-THOMAS-206593-1-3",
-            "econ-2522:E-THOMAS-206593-1-4",
-            "econ-2522:E-THOMAS-206593-1-5",
-            "econ-2522:E-THOMAS-206593-1-6",
-            "econ-2522:E-THOMAS-206593-1-7",
-            "econ-2522:E-THOMAS-206593-1-8",
-            "econ-2522:E-THOMAS-206593-1-9",
-            "econ-2522:E-THOMAS-206593-1-10",
-            "econ-2522:E-THOMAS-206593-2-1",
-            "econ-2522:E-THOMAS-206593-2-2",
-            "econ-2522:E-THOMAS-206593-2-3",
-            "econ-2522:E-THOMAS-206593-3-A",
-            "econ-2522:E-THOMAS-206593-3-B",
-            "econ-2522:E-THOMAS-206593-3-C",
-            "econ-2522:E-THOMAS-206593-3-D",
-            "econ-2522:E-THOMAS-206593-3-E"
-          ],
-          "questionCount": 18,
-          "provenance": {
-            "category": "past_exam",
-            "label": "Past Exam",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 18,
-            "syntheticTasks": 0,
-            "officialTasks": 18,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "parMinutes": 68
         }
       ],
       "obsidian": {
@@ -3311,9 +2811,9 @@
       "mcqCount": 255,
       "writtenOrCalcCount": 12,
       "hardCount": 32,
-      "highDlpfcCount": 26,
-      "medDlpfcCount": 146,
-      "lowDlpfcCount": 95,
+      "highDlpfcCount": 32,
+      "medDlpfcCount": 162,
+      "lowDlpfcCount": 73,
       "flowmultiCount": 0,
       "topicCount": 14,
       "topics": [
@@ -3565,144 +3065,6 @@
       ],
       "collections": [
         {
-          "id": "sample-exam",
-          "title": "Official BI Sample Exam (S1–S20)",
-          "kind": "exam",
-          "provenance": {
-            "category": "past_exam",
-            "label": "Past Exam",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 20,
-            "syntheticTasks": 0,
-            "officialTasks": 20,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "priorityRank": 1,
-          "questionCount": 20,
-          "questionIds": [
-            "ob-2537:S1",
-            "ob-2537:S2",
-            "ob-2537:S3",
-            "ob-2537:S4",
-            "ob-2537:S5",
-            "ob-2537:S6",
-            "ob-2537:S7",
-            "ob-2537:S8",
-            "ob-2537:S9",
-            "ob-2537:S10",
-            "ob-2537:S11",
-            "ob-2537:S12",
-            "ob-2537:S13",
-            "ob-2537:S14",
-            "ob-2537:S15",
-            "ob-2537:S16",
-            "ob-2537:S17",
-            "ob-2537:S18",
-            "ob-2537:S19",
-            "ob-2537:S20"
-          ],
-          "parMinutes": 32,
-          "totalPoints": 100.0,
-          "gradingMode": "auto"
-        },
-        {
-          "id": "diagnostics",
-          "title": "Official In-Slide Diagnostic Cases (D1–D12)",
-          "kind": "exercise",
-          "provenance": {
-            "category": "exercise",
-            "label": "BI Exercise",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 12,
-            "syntheticTasks": 0,
-            "officialTasks": 12,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "questionIds": [
-            "ob-2537:D1",
-            "ob-2537:D2",
-            "ob-2537:D3",
-            "ob-2537:D4",
-            "ob-2537:D5",
-            "ob-2537:D6",
-            "ob-2537:D7",
-            "ob-2537:D8",
-            "ob-2537:D9",
-            "ob-2537:D10",
-            "ob-2537:D11",
-            "ob-2537:D12"
-          ],
-          "questionCount": 12,
-          "parMinutes": 48,
-          "totalPoints": 120.0,
-          "gradingMode": "rubric"
-        },
-        {
-          "id": "lesson-8",
-          "title": "Mid-Semester Official Review MCQs (L8 Slides 99–107)",
-          "kind": "lecture",
-          "provenance": {
-            "category": "lecture",
-            "label": "Lecture Set",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 9,
-            "syntheticTasks": 0,
-            "officialTasks": 9,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "questionIds": [
-            "ob-2537:L8.1",
-            "ob-2537:L8.2",
-            "ob-2537:L8.3",
-            "ob-2537:L8.4",
-            "ob-2537:L8.5",
-            "ob-2537:L8.6",
-            "ob-2537:L8.7",
-            "ob-2537:L8.8",
-            "ob-2537:L8.9"
-          ],
-          "questionCount": 9,
-          "parMinutes": 14,
-          "totalPoints": 18.0,
-          "gradingMode": "auto"
-        },
-        {
-          "id": "tech-structure",
-          "title": "Technology & Structure Official Set (T1–T4)",
-          "kind": "lecture",
-          "provenance": {
-            "category": "lecture",
-            "label": "Lecture Set",
-            "synthetic": false,
-            "llmModel": null,
-            "totalTasks": 4,
-            "syntheticTasks": 0,
-            "officialTasks": 4,
-            "taskModels": [],
-            "hasNonFlagship": false,
-            "nonFlagshipCount": 0
-          },
-          "questionIds": [
-            "ob-2537:T1",
-            "ob-2537:T2",
-            "ob-2537:T3",
-            "ob-2537:T4"
-          ],
-          "questionCount": 4,
-          "parMinutes": 7,
-          "totalPoints": 8.0,
-          "gradingMode": "auto"
-        },
-        {
           "id": "wiseflow-mock-nov19-blueprint",
           "title": "Official Nov 19 Blueprint Mock (25 MCQs · 90m)",
           "kind": "mock_exam",
@@ -3755,9 +3117,137 @@
             "nonFlagshipCount": 25,
             "modelTier": "unlogged"
           },
-          "priorityRank": 2,
-          "totalPoints": 100.0,
-          "gradingMode": "auto"
+          "priorityRank": 2
+        },
+        {
+          "id": "sample-exam",
+          "title": "Official BI Sample Exam (S1–S20)",
+          "kind": "exam",
+          "provenance": {
+            "category": "past_exam",
+            "label": "Past Exam",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 20,
+            "syntheticTasks": 0,
+            "officialTasks": 20,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "priorityRank": 1,
+          "questionCount": 20,
+          "questionIds": [
+            "ob-2537:S1",
+            "ob-2537:S2",
+            "ob-2537:S3",
+            "ob-2537:S4",
+            "ob-2537:S5",
+            "ob-2537:S6",
+            "ob-2537:S7",
+            "ob-2537:S8",
+            "ob-2537:S9",
+            "ob-2537:S10",
+            "ob-2537:S11",
+            "ob-2537:S12",
+            "ob-2537:S13",
+            "ob-2537:S14",
+            "ob-2537:S15",
+            "ob-2537:S16",
+            "ob-2537:S17",
+            "ob-2537:S18",
+            "ob-2537:S19",
+            "ob-2537:S20"
+          ],
+          "parMinutes": 32
+        },
+        {
+          "id": "diagnostics",
+          "title": "Official In-Slide Diagnostic Cases (D1–D12)",
+          "kind": "exercise",
+          "provenance": {
+            "category": "exercise",
+            "label": "BI Exercise",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 12,
+            "syntheticTasks": 0,
+            "officialTasks": 12,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "ob-2537:D1",
+            "ob-2537:D2",
+            "ob-2537:D3",
+            "ob-2537:D4",
+            "ob-2537:D5",
+            "ob-2537:D6",
+            "ob-2537:D7",
+            "ob-2537:D8",
+            "ob-2537:D9",
+            "ob-2537:D10",
+            "ob-2537:D11",
+            "ob-2537:D12"
+          ],
+          "questionCount": 12,
+          "parMinutes": 48
+        },
+        {
+          "id": "lesson-8",
+          "title": "Mid-Semester Official Review MCQs (L8 Slides 99–107)",
+          "kind": "lecture",
+          "provenance": {
+            "category": "lecture",
+            "label": "Lecture Set",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 9,
+            "syntheticTasks": 0,
+            "officialTasks": 9,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "ob-2537:L8.1",
+            "ob-2537:L8.2",
+            "ob-2537:L8.3",
+            "ob-2537:L8.4",
+            "ob-2537:L8.5",
+            "ob-2537:L8.6",
+            "ob-2537:L8.7",
+            "ob-2537:L8.8",
+            "ob-2537:L8.9"
+          ],
+          "questionCount": 9,
+          "parMinutes": 14
+        },
+        {
+          "id": "tech-structure",
+          "title": "Technology & Structure Official Set (T1–T4)",
+          "kind": "lecture",
+          "provenance": {
+            "category": "lecture",
+            "label": "Lecture Set",
+            "synthetic": false,
+            "llmModel": null,
+            "totalTasks": 4,
+            "syntheticTasks": 0,
+            "officialTasks": 4,
+            "taskModels": [],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0
+          },
+          "questionIds": [
+            "ob-2537:T1",
+            "ob-2537:T2",
+            "ob-2537:T3",
+            "ob-2537:T4"
+          ],
+          "questionCount": 4,
+          "parMinutes": 7
         },
         {
           "id": "nov19-mock-25",
@@ -3812,9 +3302,7 @@
             "ob-2537:N19-25"
           ],
           "questionCount": 25,
-          "parMinutes": 55,
-          "totalPoints": 100.0,
-          "gradingMode": "auto"
+          "parMinutes": 55
         },
         {
           "id": "wiseflow-mock-1",
@@ -3893,9 +3381,48 @@
             "ob-2537:M49",
             "ob-2537:M50"
           ],
-          "parMinutes": 89,
-          "totalPoints": 100.0,
-          "gradingMode": "auto"
+          "parMinutes": 89
+        },
+        {
+          "id": "bi-2026-slide-drills",
+          "title": "BI 2026 Slide & Exam Gap Drills (SD1–SD12)",
+          "kind": "drill",
+          "priorityRank": 5,
+          "questionIds": [
+            "ob-2537:SD1",
+            "ob-2537:SD2",
+            "ob-2537:SD3",
+            "ob-2537:SD4",
+            "ob-2537:SD5",
+            "ob-2537:SD6",
+            "ob-2537:SD7",
+            "ob-2537:SD8",
+            "ob-2537:SD9",
+            "ob-2537:SD10",
+            "ob-2537:SD11",
+            "ob-2537:SD12"
+          ],
+          "questionCount": 12,
+          "provenance": {
+            "category": "ai_synthetic",
+            "label": "BI 2026 Slide Drills",
+            "synthetic": true,
+            "llmModel": "Grounded in BI EXC 3460 Autumn 2026 Lecture Slides",
+            "totalTasks": 12,
+            "syntheticTasks": 12,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Grounded in BI EXC 3460 Autumn 2026 Lecture Slides",
+                "count": 12,
+                "tier": "standard"
+              }
+            ],
+            "hasNonFlagship": true,
+            "nonFlagshipCount": 12,
+            "modelTier": "standard"
+          },
+          "parMinutes": 22
         },
         {
           "id": "wiseflow-mock-2",
@@ -3975,52 +3502,7 @@
             "ob-2537:M99",
             "ob-2537:M100"
           ],
-          "parMinutes": 90,
-          "totalPoints": 100.0,
-          "gradingMode": "auto"
-        },
-        {
-          "id": "bi-2026-slide-drills",
-          "title": "BI 2026 Slide & Exam Gap Drills (SD1–SD12)",
-          "kind": "drill",
-          "priorityRank": 5,
-          "questionIds": [
-            "ob-2537:SD1",
-            "ob-2537:SD2",
-            "ob-2537:SD3",
-            "ob-2537:SD4",
-            "ob-2537:SD5",
-            "ob-2537:SD6",
-            "ob-2537:SD7",
-            "ob-2537:SD8",
-            "ob-2537:SD9",
-            "ob-2537:SD10",
-            "ob-2537:SD11",
-            "ob-2537:SD12"
-          ],
-          "questionCount": 12,
-          "provenance": {
-            "category": "ai_synthetic",
-            "label": "BI 2026 Slide Drills",
-            "synthetic": true,
-            "llmModel": "Grounded in BI EXC 3460 Autumn 2026 Lecture Slides",
-            "totalTasks": 12,
-            "syntheticTasks": 12,
-            "officialTasks": 0,
-            "taskModels": [
-              {
-                "model": "Grounded in BI EXC 3460 Autumn 2026 Lecture Slides",
-                "count": 12,
-                "tier": "standard"
-              }
-            ],
-            "hasNonFlagship": true,
-            "nonFlagshipCount": 12,
-            "modelTier": "standard"
-          },
-          "parMinutes": 22,
-          "totalPoints": 24.0,
-          "gradingMode": "auto"
+          "parMinutes": 90
         },
         {
           "id": "robbins-async-drills",
@@ -4110,9 +3592,7 @@
             "nonFlagshipCount": 60,
             "modelTier": "standard"
           },
-          "parMinutes": 108,
-          "totalPoints": 120.0,
-          "gradingMode": "auto"
+          "parMinutes": 108
         }
       ],
       "obsidian": {
@@ -4982,9 +4462,7 @@
             "prog-3021:E26S1-6.2"
           ],
           "questionCount": 8,
-          "parMinutes": 58,
-          "totalPoints": 100.0,
-          "gradingMode": "rubric"
+          "parMinutes": 58
         },
         {
           "id": "exam-2025h-2",
@@ -5013,9 +4491,7 @@
             "prog-3021:E25H2-4"
           ],
           "questionCount": 4,
-          "parMinutes": 155,
-          "totalPoints": 100.0,
-          "gradingMode": "rubric"
+          "parMinutes": 155
         },
         {
           "id": "exam-2025h-1",
@@ -5046,9 +4522,7 @@
             "prog-3021:E25H1-7"
           ],
           "questionCount": 7,
-          "parMinutes": 49,
-          "totalPoints": 100.0,
-          "gradingMode": "rubric"
+          "parMinutes": 49
         },
         {
           "id": "exam-2024h-2",
@@ -5077,9 +4551,7 @@
             "prog-3021:E24H2-4"
           ],
           "questionCount": 4,
-          "parMinutes": 155,
-          "totalPoints": 100.0,
-          "gradingMode": "rubric"
+          "parMinutes": 155
         },
         {
           "id": "exam-2024h-1",
@@ -5109,9 +4581,7 @@
             "prog-3021:E24H1-4.2"
           ],
           "questionCount": 6,
-          "parMinutes": 43,
-          "totalPoints": 100.0,
-          "gradingMode": "rubric"
+          "parMinutes": 43
         },
         {
           "id": "official-mock-2",
@@ -5137,9 +4607,7 @@
             "prog-3021:M2.2"
           ],
           "questionCount": 2,
-          "parMinutes": 43,
-          "totalPoints": 20.0,
-          "gradingMode": "rubric"
+          "parMinutes": 43
         },
         {
           "id": "official-mock",
@@ -5166,9 +4634,7 @@
             "prog-3021:OM-2"
           ],
           "questionCount": 2,
-          "parMinutes": 24,
-          "totalPoints": 20.0,
-          "gradingMode": "rubric"
+          "parMinutes": 24
         },
         {
           "id": "pandas-viz-exam2",
@@ -5199,9 +4665,7 @@
             "prog-3021:PV-8"
           ],
           "questionCount": 8,
-          "parMinutes": 132,
-          "totalPoints": 100.0,
-          "gradingMode": "rubric"
+          "parMinutes": 132
         },
         {
           "id": "debugging-practice",
@@ -5229,9 +4693,7 @@
             "prog-3021:DBG-5"
           ],
           "questionCount": 5,
-          "parMinutes": 32,
-          "totalPoints": 50.0,
-          "gradingMode": "rubric"
+          "parMinutes": 32
         },
         {
           "id": "ch11-13-pandas-drills",
@@ -5264,9 +4726,7 @@
             "prog-3021:EX-PD10"
           ],
           "questionCount": 10,
-          "parMinutes": 82,
-          "totalPoints": 130.0,
-          "gradingMode": "rubric"
+          "parMinutes": 82
         },
         {
           "id": "ch14-16-viz-ts-drills",
@@ -5297,9 +4757,7 @@
             "prog-3021:EX-VZ08"
           ],
           "questionCount": 8,
-          "parMinutes": 74,
-          "totalPoints": 115.0,
-          "gradingMode": "rubric"
+          "parMinutes": 74
         },
         {
           "id": "ch02-09-python-drills",
@@ -5331,9 +4789,7 @@
             "prog-3021:EX-PY09"
           ],
           "questionCount": 9,
-          "parMinutes": 62,
-          "totalPoints": 110.0,
-          "gradingMode": "rubric"
+          "parMinutes": 62
         },
         {
           "id": "mock-exam-a",
@@ -5371,9 +4827,7 @@
             "prog-3021:MA-7"
           ],
           "questionCount": 7,
-          "parMinutes": 66,
-          "totalPoints": 70.0,
-          "gradingMode": "rubric"
+          "parMinutes": 66
         },
         {
           "id": "mock-exam-b",
@@ -5410,9 +4864,7 @@
             "prog-3021:MB-6"
           ],
           "questionCount": 6,
-          "parMinutes": 67,
-          "totalPoints": 60.0,
-          "gradingMode": "rubric"
+          "parMinutes": 67
         },
         {
           "id": "concept-mcq",
@@ -5483,9 +4935,7 @@
             "prog-3021:MCQ-36"
           ],
           "questionCount": 36,
-          "parMinutes": 54,
-          "totalPoints": 72.0,
-          "gradingMode": "auto"
+          "parMinutes": 54
         },
         {
           "id": "foundation-01",
@@ -5520,9 +4970,7 @@
             "prog-3021:F1.6"
           ],
           "questionCount": 6,
-          "parMinutes": 56,
-          "totalPoints": 60.0,
-          "gradingMode": "rubric"
+          "parMinutes": 56
         },
         {
           "id": "foundation-02",
@@ -5556,9 +5004,7 @@
             "prog-3021:F2.5"
           ],
           "questionCount": 5,
-          "parMinutes": 50,
-          "totalPoints": 50.0,
-          "gradingMode": "rubric"
+          "parMinutes": 50
         },
         {
           "id": "foundation-03",
@@ -5592,9 +5038,7 @@
             "prog-3021:F3.5"
           ],
           "questionCount": 5,
-          "parMinutes": 54,
-          "totalPoints": 50.0,
-          "gradingMode": "rubric"
+          "parMinutes": 54
         }
       ],
       "obsidian": {
@@ -7480,147 +6924,198 @@
       "courseId": "math2-1182",
       "canvasId": "",
       "code": "EBA 1182",
-      "title": "Mathematics for Data Science II",
+      "title": "Mathematics for Data Science II (EBA 1180 Spring)",
       "shortTitle": "Mathematics II",
       "semester": "Spring 2027",
       "color": "#2563eb",
       "examInfo": {
-        "date": "2027-05-25",
-        "format": "3-hour WISEflow school exam (Linear Algebra & Multivariable Optimization)",
-        "durationMinutes": 180,
-        "notes": "Spring 2027 Readiness Track (BI Oslo · Data Science for Business Semester 2) · Core syllabus: Vectors & norms, matrices & Gaussian elimination, determinants & inverses, eigenvalues/PCA, and multivariable calculus with Hessians & Lagrange multipliers.",
-        "shortFormat": "Spring 2027 · School Exam 3h",
+        "date": "2027-05-24",
+        "format": "5-hour written school exam (EBA 11806 · 15 equal-weight subproblems · 60% of EBA 1180)",
+        "durationMinutes": 300,
+        "notes": "Grounded in Prof. Eivind Eriksen's official dr-eriksen.no/teaching/EBA1180/ syllabus (Lectures 25–48, [EMEA] 6th ed., Lecturer Kristina Rognlien Dahl) · EBA 11806 Final Exam: 5h (09:00–14:00), 15 equal-weight subproblems, counts 60% of full-year EBA 1180 (Autumn EBA 11805 3h counts 40%; BOTH must be passed) · Grading scale (2025): A ≥ 88%, B ≥ 75%, C ≥ 58%, D ≥ 46%, E ≥ 40% · Includes official Page-2 Formula Sheet.",
+        "shortFormat": "Spring 2027 · EBA 11806 5h (60%)",
         "primaryType": "school",
         "isHomeExam": false,
         "homeExamPct": null,
-        "aids": "BI-approved calculator",
+        "aids": "BI-approved calculator + official Page-2 Formula Sheet",
         "parts": [
           {
             "type": "school",
-            "label": "Written / Digital School Exam (Linear Algebra & Multivariable Calculus)",
-            "weightPct": 100,
+            "label": "EBA 11806 Final Written Exam (15 subproblems · Integration, Linear Algebra, Multivariable & Lagrange)",
+            "weightPct": 60,
+            "duration": "5h"
+          },
+          {
+            "type": "school",
+            "label": "EBA 11805 Autumn Midterm (completed Dec 2026 — both parts must be passed)",
+            "weightPct": 40,
             "duration": "3h"
           }
         ]
       },
-      "questionCount": 30,
+      "questionCount": 90,
       "officialCount": 0,
       "bookCount": 0,
       "textbookCount": 0,
-      "aiSyntheticCount": 30,
+      "aiSyntheticCount": 90,
       "nonFlagshipSyntheticCount": 0,
       "syntheticModels": [
         {
           "model": "Gemini 3.1 Pro",
-          "count": 30,
+          "count": 90,
           "tier": "flagship",
           "modelId": "gemini-3.1-pro"
         }
       ],
-      "mcqCount": 15,
-      "writtenOrCalcCount": 15,
-      "hardCount": 5,
-      "highDlpfcCount": 5,
-      "medDlpfcCount": 18,
-      "lowDlpfcCount": 7,
+      "mcqCount": 13,
+      "writtenOrCalcCount": 77,
+      "hardCount": 15,
+      "highDlpfcCount": 16,
+      "medDlpfcCount": 55,
+      "lowDlpfcCount": 19,
       "flowmultiCount": 0,
-      "topicCount": 5,
+      "topicCount": 8,
       "topics": [
         {
           "id": "1",
           "number": 1,
-          "title": "Vectors, Dot Products & Linear Independence",
+          "title": "Indefinite Integrals, Substitution & Integration by Parts",
           "obsidianFile": "eba1182-spring-starter.md",
-          "obsidianHeading": "1. Vectors, Norms and Linear Independence",
+          "obsidianHeading": "2. Substitution and Integration by Parts",
           "keywords": [
-            "vector",
-            "dot product",
-            "norm",
-            "orthogonal",
-            "projection",
-            "basis",
-            "linear independence"
+            "integral",
+            "antiderivative",
+            "substitution",
+            "integration by parts",
+            "liate",
+            "exponential"
           ]
         },
         {
           "id": "2",
           "number": 2,
-          "title": "Matrices, Gaussian Elimination & Rank",
+          "title": "Partial Fractions, Definite & Improper Integrals",
           "obsidianFile": "eba1182-spring-starter.md",
-          "obsidianHeading": "2. Matrices, Linear Systems and Gaussian Elimination",
+          "obsidianHeading": "3. Partial Fractions and Rational Integrals",
           "keywords": [
-            "matrix",
-            "gaussian elimination",
-            "rank",
-            "nullity",
-            "transpose",
-            "rref"
+            "partial fractions",
+            "rational integral",
+            "definite integral",
+            "improper integral",
+            "convergence"
           ]
         },
         {
           "id": "3",
           "number": 3,
-          "title": "Determinants, Inverses & Cramer's Rule",
+          "title": "Areas Between Curves, Consumer/Producer Surplus & Continuous PV",
           "obsidianFile": "eba1182-spring-starter.md",
-          "obsidianHeading": "3. Determinants, Matrix Inverses and Cramer's Rule",
+          "obsidianHeading": "4. Definite Integrals, Improper Integrals and Economic Applications",
+          "keywords": [
+            "area",
+            "consumer surplus",
+            "producer surplus",
+            "present value",
+            "continuous cash flow"
+          ]
+        },
+        {
+          "id": "4",
+          "number": 4,
+          "title": "Gaussian Elimination, Linear Systems, Vectors & Degrees of Freedom",
+          "obsidianFile": "eba1182-spring-starter.md",
+          "obsidianHeading": "5. Linear Systems, Gaussian Elimination, Vectors and Degrees of Freedom",
+          "keywords": [
+            "gaussian elimination",
+            "pivot",
+            "free variable",
+            "degrees of freedom",
+            "linear combination",
+            "dot product",
+            "portfolio"
+          ]
+        },
+        {
+          "id": "5",
+          "number": 5,
+          "title": "Determinants, Parameter Systems (t), Inverses & Cramer's Rule",
+          "obsidianFile": "eba1182-spring-starter.md",
+          "obsidianHeading": "6. Determinants, Parameter Systems (t), Inverses and Cramer's Rule",
           "keywords": [
             "determinant",
-            "inverse",
+            "parameter",
+            "inverse matrix",
             "cramer",
             "singular",
             "cofactor"
           ]
         },
         {
-          "id": "4",
-          "number": 4,
-          "title": "Eigenvalues, Eigenvectors & PCA Foundations",
+          "id": "6",
+          "number": 6,
+          "title": "Two-Variable Functions, Partials, Gradients, Level Curves & Linearization",
           "obsidianFile": "eba1182-spring-starter.md",
-          "obsidianHeading": "4. Eigenvalues, Eigenvectors, Diagonalization and PCA",
-          "keywords": [
-            "eigenvalue",
-            "eigenvector",
-            "trace",
-            "spectral theorem",
-            "pca",
-            "covariance"
-          ]
-        },
-        {
-          "id": "5",
-          "number": 5,
-          "title": "Multivariable Calculus, Hessians & Lagrange Multipliers",
-          "obsidianFile": "eba1182-spring-starter.md",
-          "obsidianHeading": "5. Multivariable Calculus, Hessian Classification and Lagrange Multipliers",
+          "obsidianHeading": "7. Functions of Two Variables, Partial Derivatives, Gradients and Level Curves",
           "keywords": [
             "partial derivative",
             "gradient",
+            "level curve",
+            "ellipse",
+            "tangent",
+            "linear approximation"
+          ]
+        },
+        {
+          "id": "7",
+          "number": 7,
+          "title": "Unconstrained Optimization, Hessians & Global Extrema (EVT)",
+          "obsidianFile": "eba1182-spring-starter.md",
+          "obsidianHeading": "8. Unconstrained Optimization, Hessian Matrix and Second Derivative Test",
+          "keywords": [
+            "stationary point",
             "hessian",
+            "second derivative test",
             "saddle point",
-            "lagrange multiplier",
-            "shadow price"
+            "compact",
+            "extreme value theorem"
+          ]
+        },
+        {
+          "id": "8",
+          "number": 8,
+          "title": "Lagrange Multipliers, Degenerate Constraints & Shadow Prices",
+          "obsidianFile": "eba1182-spring-starter.md",
+          "obsidianHeading": "10. Constrained Optimization, Lagrange Multipliers and Shadow Prices",
+          "keywords": [
+            "lagrange",
+            "multiplier",
+            "degenerate constraint",
+            "shadow price",
+            "envelope",
+            "unbounded",
+            "inequality constraint"
           ]
         }
       ],
       "collections": [
         {
-          "id": "spring-readiness-mock",
-          "title": "Spring 2027 Readiness Mock · EBA 1182 (10 Mixed Exam Problems)",
+          "id": "eba11806-mock-exam-1",
+          "title": "5-Hour Final Exam Simulation 1 · EBA 11806 Blueprint (15 Subproblems)",
           "kind": "mock",
           "priorityRank": 1,
-          "examMinutes": 90,
+          "examMinutes": 300,
           "provenance": {
             "category": "ai_mock",
-            "label": "Spring Readiness Mock",
+            "label": "EBA 11806 Exam Simulation",
             "synthetic": true,
             "llmModel": "Gemini 3.1 Pro",
-            "totalTasks": 10,
-            "syntheticTasks": 10,
+            "totalTasks": 15,
+            "syntheticTasks": 15,
             "officialTasks": 0,
             "taskModels": [
               {
                 "model": "Gemini 3.1 Pro",
-                "count": 10,
+                "count": 15,
                 "tier": "flagship",
                 "modelId": "gemini-3.1-pro"
               }
@@ -7631,39 +7126,135 @@
             "llmModelId": "gemini-3.1-pro"
           },
           "questionIds": [
-            "math2-1182:M2-MOCK-01",
-            "math2-1182:M2-MOCK-02",
-            "math2-1182:M2-MOCK-03",
-            "math2-1182:M2-MOCK-04",
-            "math2-1182:M2-MOCK-05",
-            "math2-1182:M2-MOCK-06",
-            "math2-1182:M2-MOCK-07",
-            "math2-1182:M2-MOCK-08",
-            "math2-1182:M2-MOCK-09",
-            "math2-1182:M2-MOCK-10"
+            "math2-1182:SIM1-P1a",
+            "math2-1182:SIM1-P1b",
+            "math2-1182:SIM1-P2a",
+            "math2-1182:SIM1-P2b",
+            "math2-1182:SIM1-P2c",
+            "math2-1182:SIM1-P2d",
+            "math2-1182:SIM1-P3",
+            "math2-1182:SIM1-P4a",
+            "math2-1182:SIM1-P4b",
+            "math2-1182:SIM1-P4c",
+            "math2-1182:SIM1-P5a",
+            "math2-1182:SIM1-P5b",
+            "math2-1182:SIM1-P5c",
+            "math2-1182:SIM1-P6a",
+            "math2-1182:SIM1-P6b"
           ],
-          "questionCount": 10,
-          "parMinutes": 36,
-          "totalPoints": 64.0,
-          "gradingMode": "auto"
+          "questionCount": 15,
+          "parMinutes": 198
         },
         {
-          "id": "linear-algebra-drills",
-          "title": "Linear Algebra Drills · Vectors, Systems, Determinants & Eigenvalues",
-          "kind": "drill",
+          "id": "eba11806-mock-exam-2",
+          "title": "5-Hour Final Exam Simulation 2 · High-Failure Trap Edition (15 Subproblems)",
+          "kind": "mock",
           "priorityRank": 2,
+          "examMinutes": 300,
           "provenance": {
-            "category": "ai_synthetic",
-            "label": "Spring Readiness Drill",
+            "category": "ai_mock",
+            "label": "EBA 11806 Exam Simulation",
             "synthetic": true,
             "llmModel": "Gemini 3.1 Pro",
-            "totalTasks": 12,
-            "syntheticTasks": 12,
+            "totalTasks": 15,
+            "syntheticTasks": 15,
             "officialTasks": 0,
             "taskModels": [
               {
                 "model": "Gemini 3.1 Pro",
-                "count": 12,
+                "count": 15,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-3.1-pro"
+          },
+          "questionIds": [
+            "math2-1182:SIM2-P1a",
+            "math2-1182:SIM2-P1b",
+            "math2-1182:SIM2-P1c",
+            "math2-1182:SIM2-P2a",
+            "math2-1182:SIM2-P2b",
+            "math2-1182:SIM2-P3a",
+            "math2-1182:SIM2-P3b",
+            "math2-1182:SIM2-P3c",
+            "math2-1182:SIM2-P3d",
+            "math2-1182:SIM2-P4a",
+            "math2-1182:SIM2-P4b",
+            "math2-1182:SIM2-P5a",
+            "math2-1182:SIM2-P5b",
+            "math2-1182:SIM2-P6a",
+            "math2-1182:SIM2-P6b"
+          ],
+          "questionCount": 15,
+          "parMinutes": 210
+        },
+        {
+          "id": "winter-break-integration",
+          "title": "Module 1 Drill · Integration, Partial Fractions & Surplus (L25–L30, 15 Qs)",
+          "kind": "drill",
+          "priorityRank": 3,
+          "provenance": {
+            "category": "ai_synthetic",
+            "label": "EBA 1180 Spring Drill",
+            "synthetic": true,
+            "llmModel": "Gemini 3.1 Pro",
+            "totalTasks": 15,
+            "syntheticTasks": 15,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 15,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-3.1-pro"
+          },
+          "questionIds": [
+            "math2-1182:INT-01",
+            "math2-1182:INT-02",
+            "math2-1182:INT-03",
+            "math2-1182:INT-04",
+            "math2-1182:INT-05",
+            "math2-1182:INT-06",
+            "math2-1182:INT-07",
+            "math2-1182:INT-08",
+            "math2-1182:INT-09",
+            "math2-1182:INT-10",
+            "math2-1182:INT-11",
+            "math2-1182:INT-12",
+            "math2-1182:INT-13",
+            "math2-1182:INT-14",
+            "math2-1182:INT-15"
+          ],
+          "questionCount": 15,
+          "parMinutes": 86
+        },
+        {
+          "id": "winter-break-linalg",
+          "title": "Module 2 Drill · Linear Systems, Parameter Determinants & Inverses (L31–L37, 15 Qs)",
+          "kind": "drill",
+          "priorityRank": 4,
+          "provenance": {
+            "category": "ai_synthetic",
+            "label": "EBA 1180 Spring Drill",
+            "synthetic": true,
+            "llmModel": "Gemini 3.1 Pro",
+            "totalTasks": 15,
+            "syntheticTasks": 15,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 15,
                 "tier": "flagship",
                 "modelId": "gemini-3.1-pro"
               }
@@ -7685,30 +7276,31 @@
             "math2-1182:LA-09",
             "math2-1182:LA-10",
             "math2-1182:LA-11",
-            "math2-1182:LA-12"
+            "math2-1182:LA-12",
+            "math2-1182:LA-13",
+            "math2-1182:LA-14",
+            "math2-1182:LA-15"
           ],
-          "questionCount": 12,
-          "parMinutes": 35,
-          "totalPoints": 66.0,
-          "gradingMode": "auto"
+          "questionCount": 15,
+          "parMinutes": 78
         },
         {
-          "id": "multivariable-opt-drills",
-          "title": "Multivariable Calculus & Lagrange Optimization Drills",
+          "id": "winter-break-multivar-opt",
+          "title": "Module 3 Drill · Partials, Level Curves, Hessians & EVT (L38–L44, 15 Qs)",
           "kind": "drill",
-          "priorityRank": 3,
+          "priorityRank": 5,
           "provenance": {
             "category": "ai_synthetic",
-            "label": "Spring Readiness Drill",
+            "label": "EBA 1180 Spring Drill",
             "synthetic": true,
             "llmModel": "Gemini 3.1 Pro",
-            "totalTasks": 8,
-            "syntheticTasks": 8,
+            "totalTasks": 15,
+            "syntheticTasks": 15,
             "officialTasks": 0,
             "taskModels": [
               {
                 "model": "Gemini 3.1 Pro",
-                "count": 8,
+                "count": 15,
                 "tier": "flagship",
                 "modelId": "gemini-3.1-pro"
               }
@@ -7726,12 +7318,63 @@
             "math2-1182:MV-05",
             "math2-1182:MV-06",
             "math2-1182:MV-07",
-            "math2-1182:MV-08"
+            "math2-1182:MV-08",
+            "math2-1182:MV-09",
+            "math2-1182:MV-10",
+            "math2-1182:MV-11",
+            "math2-1182:MV-12",
+            "math2-1182:MV-13",
+            "math2-1182:MV-14",
+            "math2-1182:MV-15"
           ],
-          "questionCount": 8,
-          "parMinutes": 29,
-          "totalPoints": 50.0,
-          "gradingMode": "auto"
+          "questionCount": 15,
+          "parMinutes": 83
+        },
+        {
+          "id": "winter-break-lagrange",
+          "title": "Module 4 Drill · Lagrange Multipliers, Degenerate Checks & Shadow Prices (L45–L48, 15 Qs)",
+          "kind": "drill",
+          "priorityRank": 6,
+          "provenance": {
+            "category": "ai_synthetic",
+            "label": "EBA 1180 Spring Drill",
+            "synthetic": true,
+            "llmModel": "Gemini 3.1 Pro",
+            "totalTasks": 15,
+            "syntheticTasks": 15,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 15,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-3.1-pro"
+          },
+          "questionIds": [
+            "math2-1182:LAG-01",
+            "math2-1182:LAG-02",
+            "math2-1182:LAG-03",
+            "math2-1182:LAG-04",
+            "math2-1182:LAG-05",
+            "math2-1182:LAG-06",
+            "math2-1182:LAG-07",
+            "math2-1182:LAG-08",
+            "math2-1182:LAG-09",
+            "math2-1182:LAG-10",
+            "math2-1182:LAG-11",
+            "math2-1182:LAG-12",
+            "math2-1182:LAG-13",
+            "math2-1182:LAG-14",
+            "math2-1182:LAG-15"
+          ],
+          "questionCount": 15,
+          "parMinutes": 85
         }
       ],
       "obsidian": {
@@ -7864,7 +7507,7 @@
         "date": "2027-06-02",
         "format": "3-hour WISEflow exam (Statistical Inference & Python scipy/statsmodels)",
         "durationMinutes": 180,
-        "notes": "Spring 2027 Readiness Track (BI Oslo · Data Science for Business Semester 2) · Grounded in Moore, McCabe & Craig (10th ed.) + Python scipy.stats & statsmodels: descriptive stats, probability & Bayes, distributions, CLT & CIs, hypothesis tests/ANOVA, and linear regression.",
+        "notes": "Spring 2027 Readiness Track (BI Oslo · Data Science for Business Semester 2) · Aligned with BI's official EBA 2904 syllabus: probability, Python Monte Carlo simulations (density histograms, LLN & CLT, empirical CI coverage & test power), large-sample CIs & t-tests, correlation, and simple linear regression (plus extra classical drills via dr-eriksen.no/teaching/MET1190/).",
         "shortFormat": "Spring 2027 · Exam 3h",
         "primaryType": "school",
         "isHomeExam": false,
@@ -7879,28 +7522,28 @@
           }
         ]
       },
-      "questionCount": 30,
+      "questionCount": 40,
       "officialCount": 0,
       "bookCount": 0,
       "textbookCount": 0,
-      "aiSyntheticCount": 30,
+      "aiSyntheticCount": 40,
       "nonFlagshipSyntheticCount": 0,
       "syntheticModels": [
         {
           "model": "Gemini 3.1 Pro",
-          "count": 30,
+          "count": 40,
           "tier": "flagship",
           "modelId": "gemini-3.1-pro"
         }
       ],
-      "mcqCount": 14,
-      "writtenOrCalcCount": 16,
+      "mcqCount": 19,
+      "writtenOrCalcCount": 21,
       "hardCount": 5,
       "highDlpfcCount": 5,
-      "medDlpfcCount": 15,
-      "lowDlpfcCount": 10,
+      "medDlpfcCount": 22,
+      "lowDlpfcCount": 13,
       "flowmultiCount": 0,
-      "topicCount": 6,
+      "topicCount": 7,
       "topics": [
         {
           "id": "1",
@@ -7986,6 +7629,24 @@
             "statsmodels",
             "scipy.stats"
           ]
+        },
+        {
+          "id": "7",
+          "number": 7,
+          "title": "Monte Carlo Simulation & Statistical Performance (Python)",
+          "obsidianFile": "eba2904-spring-starter.md",
+          "obsidianHeading": "7. Monte Carlo Simulation in Python (BI EBA 2904 Core Focus)",
+          "keywords": [
+            "monte carlo",
+            "simulation",
+            "histogram",
+            "density",
+            "lln",
+            "clt",
+            "coverage",
+            "power",
+            "default_rng"
+          ]
         }
       ],
       "collections": [
@@ -8029,9 +7690,7 @@
             "stats-2904:ST-MOCK-10"
           ],
           "questionCount": 10,
-          "parMinutes": 39,
-          "totalPoints": 72.0,
-          "gradingMode": "mixed"
+          "parMinutes": 39
         },
         {
           "id": "probability-inference-drills",
@@ -8074,9 +7733,7 @@
             "stats-2904:ST-PR-12"
           ],
           "questionCount": 12,
-          "parMinutes": 33,
-          "totalPoints": 64.0,
-          "gradingMode": "auto"
+          "parMinutes": 33
         },
         {
           "id": "python-stats-regression",
@@ -8115,9 +7772,48 @@
             "stats-2904:ST-PY-08"
           ],
           "questionCount": 8,
-          "parMinutes": 32,
-          "totalPoints": 48.0,
-          "gradingMode": "mixed"
+          "parMinutes": 32
+        },
+        {
+          "id": "monte-carlo-python-drills",
+          "title": "BI EBA 2904 Core · Monte Carlo Simulation & Python Inference (10 Qs)",
+          "kind": "drill",
+          "priorityRank": 4,
+          "provenance": {
+            "category": "ai_synthetic",
+            "label": "BI EBA 2904 Monte Carlo Drill",
+            "synthetic": true,
+            "llmModel": "Gemini 3.1 Pro",
+            "totalTasks": 10,
+            "syntheticTasks": 10,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 3.1 Pro",
+                "count": 10,
+                "tier": "flagship",
+                "modelId": "gemini-3.1-pro"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-3.1-pro"
+          },
+          "questionIds": [
+            "stats-2904:ST-MC-01",
+            "stats-2904:ST-MC-02",
+            "stats-2904:ST-MC-03",
+            "stats-2904:ST-MC-04",
+            "stats-2904:ST-MC-05",
+            "stats-2904:ST-MC-06",
+            "stats-2904:ST-MC-07",
+            "stats-2904:ST-MC-08",
+            "stats-2904:ST-MC-09",
+            "stats-2904:ST-MC-10"
+          ],
+          "questionCount": 10,
+          "parMinutes": 38
         }
       ],
       "obsidian": {
@@ -8429,9 +8125,7 @@
             "db-3420:DB-MOCK-10"
           ],
           "questionCount": 10,
-          "parMinutes": 49,
-          "totalPoints": 74.0,
-          "gradingMode": "mixed"
+          "parMinutes": 49
         },
         {
           "id": "sql-query-drills",
@@ -8472,9 +8166,7 @@
             "db-3420:SQL-10"
           ],
           "questionCount": 10,
-          "parMinutes": 64,
-          "totalPoints": 96.0,
-          "gradingMode": "rubric"
+          "parMinutes": 64
         },
         {
           "id": "modeling-norm-acid-drills",
@@ -8515,9 +8207,7 @@
             "db-3420:DM-10"
           ],
           "questionCount": 10,
-          "parMinutes": 28,
-          "totalPoints": 38.0,
-          "gradingMode": "mixed"
+          "parMinutes": 28
         }
       ],
       "obsidian": {
@@ -8814,9 +8504,7 @@
             "ethics-3520:ET-MOCK-10"
           ],
           "questionCount": 10,
-          "parMinutes": 16,
-          "totalPoints": 20.0,
-          "gradingMode": "auto"
+          "parMinutes": 16
         },
         {
           "id": "frameworks-law-mcq",
@@ -8857,9 +8545,7 @@
             "ethics-3520:ET-DR-10"
           ],
           "questionCount": 10,
-          "parMinutes": 16,
-          "totalPoints": 20.0,
-          "gradingMode": "auto"
+          "parMinutes": 16
         },
         {
           "id": "ai-governance-cases",
@@ -8895,9 +8581,7 @@
             "ethics-3520:ET-CASE-05"
           ],
           "questionCount": 5,
-          "parMinutes": 45,
-          "totalPoints": 75.0,
-          "gradingMode": "rubric"
+          "parMinutes": 45
         }
       ],
       "obsidian": {
@@ -9047,7 +8731,7 @@
           "file": "EXC3420-Obsidian/EXC3420-support/Practice.md"
         }
       ],
-      "questionCount": 537,
+      "questionCount": 329,
       "updatedAt": "2026-11-16"
     },
     {
@@ -9244,7 +8928,7 @@
       "id": "math2-1182",
       "courseId": "math2-1182",
       "code": "EBA 1182",
-      "title": "Mathematics for Data Science II",
+      "title": "Mathematics for Data Science II (EBA 1180 Spring)",
       "shortTitle": "Mathematics II",
       "semester": "Spring 2027",
       "termStage": "upcoming_spring",
@@ -9261,7 +8945,7 @@
         "5. Multivariable Calculus, Hessian Classification and Lagrange Multipliers"
       ],
       "companions": [],
-      "questionCount": 30,
+      "questionCount": 90,
       "updatedAt": "2026-12-07"
     },
     {
@@ -9286,7 +8970,7 @@
         "6. Simple and Multiple Linear Regression with scipy.stats and statsmodels"
       ],
       "companions": [],
-      "questionCount": 30,
+      "questionCount": 40,
       "updatedAt": "2026-12-07"
     },
     {

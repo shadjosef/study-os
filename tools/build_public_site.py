@@ -3605,6 +3605,14 @@ def build_site(
                 r_pub["questionCount"] = 0
             exported_refs.append(r_pub)
 
+    if not exported_refs and (pack_static / "bootstrap.json").is_file():
+        pack_boot = json.loads((pack_static / "bootstrap.json").read_text(encoding="utf-8"))
+        if (pack_static / "references").is_dir():
+            shutil.copytree(pack_static / "references", refs_out, dirs_exist_ok=True)
+        if (pack_static / "vault-assets").is_dir():
+            shutil.copytree(pack_static / "vault-assets", vault_assets_out, dirs_exist_ok=True)
+        exported_refs = list(pack_boot.get("references") or [])
+
     bootstrap_payload = {
         "serverTime": datetime.now(timezone.utc).isoformat(),
         "timezone": "Europe/Oslo",

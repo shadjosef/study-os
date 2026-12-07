@@ -275,8 +275,8 @@ class TestBuildPublicSiteBootstrapAndThomas(unittest.TestCase):
             self.assertTrue((out_dir / "courses" / "prog-3021.html").is_file())
 
             for sp_cid, expected_n in (
-                ("math2-1182", 30),
-                ("stats-2904", 30),
+                ("math2-1182", 90),
+                ("stats-2904", 40),
                 ("db-3420", 30),
                 ("ethics-3520", 25),
             ):
@@ -328,8 +328,8 @@ class TestBuildPublicSiteBootstrapAndThomas(unittest.TestCase):
 
         targets = [
             ("prog-3021", "Autumn 2026", None, 138),
-            ("math2-1182", "Spring 2027", "upcoming_spring", 30),
-            ("stats-2904", "Spring 2027", "upcoming_spring", 30),
+            ("math2-1182", "Spring 2027", "upcoming_spring", 90),
+            ("stats-2904", "Spring 2027", "upcoming_spring", 40),
             ("db-3420", "Spring 2027", "upcoming_spring", 30),
             ("ethics-3520", "Spring 2027", "upcoming_spring", 25),
         ]
@@ -408,6 +408,20 @@ class TestBuildPublicSiteBootstrapAndThomas(unittest.TestCase):
             "ch02-09-python-drills", "ch11-13-pandas-drills", "ch14-16-viz-ts-drills",
         ):
             self.assertIn(new_col, prog_colls)
+
+        # Verify EBA 1180 Spring (math2-1182) dr-eriksen.no syllabus alignment & SVG figures
+        math2_ref = json.loads((pack_static / "references" / "eba1182-spring-starter.json").read_text(encoding="utf-8"))
+        self.assertIn("dr-eriksen.no/teaching/EBA1180/", math2_ref["markdown"])
+        for fig_name in (
+            "01-consumer-producer-surplus.svg",
+            "02-area-between-curves.svg",
+            "03-level-curves-compact-region.svg",
+            "04-lagrange-tangency-unbounded.svg",
+            "05-hessian-contours.svg",
+        ):
+            fig_path = pack_static / "vault-assets" / "math-spring-reference" / "figures" / fig_name
+            self.assertTrue(fig_path.is_file(), f"Missing Spring Math SVG figure {fig_path}")
+            self.assertIn(fig_name, math2_ref["markdown"])
 
 
 if __name__ == "__main__":

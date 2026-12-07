@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Area bounded between parabola y = 4x - x^2 and line y = x">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .grid { stroke: #e2e8f0; stroke-width: 0.9; }
+      .axis { stroke: #334155; stroke-width: 1.5; }
+      .tick { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; fill: #475569; }
+      .lbl { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12.5px; font-weight: 600; fill: #0f172a; }
+      .sub { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11.5px; fill: #334155; }
+      .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; font-weight: 700; fill: #0f172a; }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="640" height="360" rx="10" stroke="#e2e8f0" stroke-width="1"/>
+
+  <text class="title" x="64" y="27">Area Between Curves — Upper f(x) = 4x − x² and Lower g(x) = x</text>
+  <line class="grid" x1="118.4" y1="46" x2="118.4" y2="304"/>
+  <text class="tick" x="118.4" y="295.7" text-anchor="middle">0</text>
+  <line class="grid" x1="227.2" y1="46" x2="227.2" y2="304"/>
+  <text class="tick" x="227.2" y="295.7" text-anchor="middle">1</text>
+  <line class="grid" x1="336.0" y1="46" x2="336.0" y2="304"/>
+  <text class="tick" x="336.0" y="295.7" text-anchor="middle">2</text>
+  <line class="grid" x1="444.8" y1="46" x2="444.8" y2="304"/>
+  <text class="tick" x="444.8" y="295.7" text-anchor="middle">3</text>
+  <line class="grid" x1="553.6" y1="46" x2="553.6" y2="304"/>
+  <text class="tick" x="553.6" y="295.7" text-anchor="middle">4</text>
+  <line class="grid" x1="64" y1="278.7" x2="608" y2="278.7"/>
+  <text class="tick" x="109.4" y="282.7" text-anchor="end">0</text>
+  <line class="grid" x1="64" y1="228.1" x2="608" y2="228.1"/>
+  <text class="tick" x="109.4" y="232.1" text-anchor="end">1</text>
+  <line class="grid" x1="64" y1="177.5" x2="608" y2="177.5"/>
+  <text class="tick" x="109.4" y="181.5" text-anchor="end">2</text>
+  <line class="grid" x1="64" y1="126.9" x2="608" y2="126.9"/>
+  <text class="tick" x="109.4" y="130.9" text-anchor="end">3</text>
+  <line class="grid" x1="64" y1="76.4" x2="608" y2="76.4"/>
+  <text class="tick" x="109.4" y="80.4" text-anchor="end">4</text>
+  <polygon points="118.4,278.7 123.8,268.7 129.3,259.0 134.7,249.5 140.2,240.3 145.6,231.3 151.0,222.6 156.5,214.1 161.9,205.9 167.4,197.9 172.8,190.2 178.2,182.7 183.7,175.5 189.1,168.5 194.6,161.8 200.0,155.4 205.4,149.2 210.9,143.3 216.3,137.6 221.8,132.1 227.2,126.9 232.6,122.0 238.1,117.3 243.5,112.9 249.0,108.7 254.4,104.8 259.8,101.1 265.3,97.7 270.7,94.6 276.2,91.7 281.6,89.0 287.0,86.6 292.5,84.4 297.9,82.6 303.4,80.9 308.8,79.5 314.2,78.4 319.7,77.5 325.1,76.9 330.6,76.5 336.0,76.4 341.4,76.5 346.9,76.9 352.3,77.5 357.8,78.4 363.2,79.5 368.6,80.9 374.1,82.6 379.5,84.4 385.0,86.6 390.4,89.0 395.8,91.7 401.3,94.6 406.7,97.7 412.2,101.1 417.6,104.8 423.0,108.7 428.5,112.9 433.9,117.3 439.4,122.0 444.8,126.9 444.8,126.9 118.4,278.7" fill="#0284c7" fill-opacity="0.20"/>
+  <polyline points="96.6,321.2 101.4,311.5 106.2,302.0 111.0,292.7 115.8,283.6 120.6,274.7 125.4,266.0 130.2,257.4 134.9,249.1 139.7,241.0 144.5,233.1 149.3,225.3 154.1,217.8 158.9,210.4 163.7,203.3 168.4,196.3 173.2,189.6 178.0,183.0 182.8,176.6 187.6,170.5 192.4,164.5 197.2,158.7 202.0,153.1 206.7,147.8 211.5,142.6 216.3,137.6 221.1,132.8 225.9,128.2 230.7,123.8 235.5,119.5 240.3,115.5 245.0,111.7 249.8,108.1 254.6,104.7 259.4,101.4 264.2,98.4 269.0,95.5 273.8,92.9 278.6,90.5 283.3,88.2 288.1,86.1 292.9,84.3 297.7,82.6 302.5,81.2 307.3,79.9 312.1,78.8 316.9,77.9 321.6,77.2 326.4,76.7 331.2,76.5 336.0,76.4 340.8,76.5 345.6,76.7 350.4,77.2 355.1,77.9 359.9,78.8 364.7,79.9 369.5,81.2 374.3,82.6 379.1,84.3 383.9,86.1 388.7,88.2 393.4,90.5 398.2,92.9 403.0,95.5 407.8,98.4 412.6,101.4 417.4,104.7 422.2,108.1 427.0,111.7 431.7,115.5 436.5,119.5 441.3,123.8 446.1,128.2 450.9,132.8 455.7,137.6 460.5,142.6 465.3,147.8 470.0,153.1 474.8,158.7 479.6,164.5 484.4,170.5 489.2,176.6 494.0,183.0 498.8,189.6 503.6,196.3 508.3,203.3 513.1,210.4 517.9,217.8 522.7,225.3 527.5,233.1 532.3,241.0 537.1,249.1 541.8,257.4 546.6,266.0 551.4,274.7 556.2,283.6 561.0,292.7 565.8,302.0 570.6,311.5 575.4,321.2" fill="none" stroke="#1d4ed8" stroke-width="2.6"/>
+  <line x1="85.8" y1="293.9" x2="586.2" y2="61.2" stroke="#b45309" stroke-width="2.5"/>
+  <line class="axis" x1="64" y1="278.7" x2="616" y2="278.7" marker-end="url(#arr)"/>
+  <line class="axis" x1="118.4" y1="304" x2="118.4" y2="38" marker-end="url(#arr)"/>
+  <text class="lbl" x="608" y="296.7" text-anchor="end">x</text>
+  <text class="lbl" x="100.4" y="46">y</text>
+  <circle cx="118.4" cy="278.7" r="4.8" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>
+  <text class="lbl" x="128.4" y="268.7" fill="#b91c1c">(0, 0)</text>
+  <circle cx="444.8" cy="126.9" r="4.8" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>
+  <text class="lbl" x="454.8" y="118.9" fill="#b91c1c">(3, 3)</text>
+  <text class="lbl" x="287.0" y="144.6" text-anchor="middle" fill="#0369a1">Area = 9/2 = 4.5</text>
+  <text class="sub" x="287.0" y="164.9" text-anchor="middle" fill="#0369a1">∫₀³ ((4x − x²) − x) dx</text>
+  <text class="lbl" x="385.0" y="68.8" fill="#1d4ed8">y = 4x − x² (upper)</text>
+  <text class="lbl" x="493.8" y="83.9" fill="#b45309">y = x (lower)</text>
+</svg>
