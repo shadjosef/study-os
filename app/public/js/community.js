@@ -4136,7 +4136,7 @@ window.StudyCommunity = (() => {
         : '';
       return `<tr class="lb-row ${rank <= 3 ? `lb-row-top-${rank}` : ''} ${row.id === meId ? 'community-row-me' : ''}">
         <td class="lb-col-rank">${rankBadge}</td>
-        <td>
+        <td class="lb-col-player">
           <div class="community-member-cell">
             <div class="lb-avatar-wrap ${!isDemo ? 'lb-member-trigger' : ''}" ${profileTriggerAttrs}>
               ${avatarHtml(row.nickname, row.avatar, 34)}
@@ -4156,22 +4156,22 @@ window.StudyCommunity = (() => {
             </div>
           </div>
         </td>
-        <td class="lb-col-elo">
+        <td class="lb-col-elo" data-label="ELO">
           <span class="lb-elo-pill ${elo.rated ? 'is-rated' : ''}" title="${elo.rated ? `${elo.rating} ELO · ${elo.matches} duel${elo.matches === 1 ? '' : 's'}` : 'Unrated — starts at 1200'}">
             <b>${elo.rating}</b>
             <small>${elo.rated ? `${elo.matches}m` : 'New'}</small>
           </span>
         </td>
-        <td class="lb-col-num"><strong>${Number(row.completed) || 0}</strong>${!isDemo ? `<small class="muted lb-sub-num">${Number(row.attempts) || 0} att</small>` : ''}</td>
-        <td class="lb-col-num"><strong>${hrs}h</strong>${depthSub ? `<small class="muted lb-sub-num" title="Average study depth: ${minPerQ.toFixed(1)} min per completed question (higher = deeper multi-step / written problems vs quick MCQs)">${depthSub}</small>` : ''}</td>
-        <td class="lb-col-acc">
+        <td class="lb-col-num lb-col-completed" data-label="Completed"><strong>${Number(row.completed) || 0}</strong>${!isDemo ? `<small class="muted lb-sub-num">${Number(row.attempts) || 0} att</small>` : ''}</td>
+        <td class="lb-col-num lb-col-hours" data-label="Hours"><strong>${hrs}h</strong>${depthSub ? `<small class="muted lb-sub-num" title="Average study depth: ${minPerQ.toFixed(1)} min per completed question (higher = deeper multi-step / written problems vs quick MCQs)">${depthSub}</small>` : ''}</td>
+        <td class="lb-col-acc" data-label="Accuracy">
           ${hasAcc ? `<div class="lb-acc-wrap">
             <strong>${accNum}%</strong>
             <div class="lb-acc-bar"><i style="width:${accNum}%"></i></div>
           </div>` : '<span class="muted">—</span>'}
         </td>
-        ${!isDemo ? `<td>${breakCellHtml(row)}</td>` : ''}
-        <td>${presencePillHtml(row, now)}</td>
+        ${!isDemo ? `<td class="lb-col-breaks" data-label="Breaks">${breakCellHtml(row)}</td>` : ''}
+        <td class="lb-col-status" data-label="Status">${presencePillHtml(row, now)}</td>
       </tr>`;
     }).join('');
 
@@ -4195,6 +4195,7 @@ window.StudyCommunity = (() => {
               <button type="button" class="lb-tab-btn ${tab === 'overall' ? 'active' : ''}" data-lb-tab="overall" role="tab" aria-selected="${tab === 'overall'}">Overall</button>
               <button type="button" class="lb-tab-btn ${tab === 'hours' ? 'active' : ''}" data-lb-tab="hours" role="tab" aria-selected="${tab === 'hours'}">Hours</button>
               <button type="button" class="lb-tab-btn ${tab === 'accuracy' ? 'active' : ''}" data-lb-tab="accuracy" role="tab" aria-selected="${tab === 'accuracy'}">Accuracy</button>
+              <button type="button" class="lb-tab-btn ${tab === 'status' ? 'active' : ''}" data-lb-tab="status" role="tab" aria-selected="${tab === 'status'}">Active</button>
               <button type="button" class="lb-tab-btn ${tab === 'elo' ? 'active' : ''}" data-lb-tab="elo" role="tab" aria-selected="${tab === 'elo'}">ELO</button>
             </div>
             ${!isDemo ? '<button type="button" class="ghost-btn" id="community-stats" style="padding:6px 11px;font-size:12.5px">Refresh</button>' : ''}
@@ -4203,7 +4204,7 @@ window.StudyCommunity = (() => {
         ${podiumHtml}
         ${myStandingHtml}
         ${eloBannerHtml}
-        ${rowsHtml ? `<div class="community-table lb-table-wrap"><table class="lb-table">
+        ${rowsHtml ? `<div class="community-table lb-table-wrap" tabindex="0" role="region" aria-label="Leaderboard rankings"><table class="lb-table">
           <thead><tr>
             <th>#</th>
             <th>Player</th>

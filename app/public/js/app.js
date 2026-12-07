@@ -3183,11 +3183,20 @@ window.StudyApp = (() => {
       const sec = document.getElementById(`view-${v}`);
       if (sec) sec.hidden = v !== name;
     }
-    document.querySelectorAll('.tab-btn, .mobile-dock-btn').forEach((b) => {
+    document.querySelectorAll('.tab-btn, .mobile-dock-btn[data-nav]').forEach((b) => {
       b.classList.toggle('active', b.dataset.nav === name);
       if (b.dataset.nav === name) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     });
+    const mobMoreBtn = document.getElementById('mobile-dock-more');
+    if (mobMoreBtn) {
+      const directDockActive = Array.from(document.querySelectorAll('#mobile-tab-bar .mobile-dock-btn[data-nav]'))
+        .some((b) => !b.hidden && b.dataset.nav === name);
+      const isSecondaryView = !directDockActive && ['course', 'schedule', 'analytics', 'community', 'room'].includes(name);
+      mobMoreBtn.classList.toggle('active', isSecondaryView);
+      if (isSecondaryView) mobMoreBtn.setAttribute('aria-current', 'page');
+      else mobMoreBtn.removeAttribute('aria-current');
+    }
     if (resetScroll) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     window.StudyTutor.changed();
     window.StudyAiTutor?.syncContext?.();
@@ -13941,6 +13950,7 @@ window.StudyApp = (() => {
   let openSiteExplorerFn = () => {};
   let toggleSiteExplorerFn = () => {};
   let refreshSiteExplorerIfOpenFn = () => {};
+  let openCommandPaletteFn = () => {};
 
   function toggleSiteReferenceSidebar() {
     if (window.StudyUI.isReferenceDrawerOpen?.()) {
@@ -14036,6 +14046,12 @@ window.StudyApp = (() => {
 
     root.innerHTML = `
       <div class="ref-mobile-strip" role="tablist" aria-label="Choose course note">
+        <button type="button" class="ref-mobile-chip ref-mobile-all-chip" id="ref-mobile-all-sheets" aria-label="Open all course, community, and private sheets">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2.5"></rect><line x1="9" y1="4" x2="9" y2="20"></line>
+          </svg>
+          <strong>All Sheets</strong>
+        </button>
         ${mobileChipsHtml}
       </div>
 
@@ -14129,11 +14145,13 @@ window.StudyApp = (() => {
     `;
 
     const workbench = document.getElementById('ref-workbench');
+    const filePane = document.getElementById('ref-hub-sidebar');
     const outlinePane = document.getElementById('ref-outline-pane');
     const outlineScrim = document.getElementById('ref-outline-scrim');
     const outlineSearchEl = document.getElementById('ref-outline-search');
     const outlineTreeEl = document.getElementById('ref-outline-tree');
     const isCompactOutlineBp = () => window.matchMedia('(max-width: 1120px)').matches;
+    const isCompactFilesBp = () => window.matchMedia('(max-width: 860px)').matches;
 
     let currentToc = [];
     let activeOutlineHeading = '';
@@ -14188,13 +14206,39 @@ window.StudyApp = (() => {
       });
     };
 
+    const syncNotesScrim = () => {
+      if (!outlineScrim) return;
+      const anyOpen = Boolean(outlinePane?.classList.contains('is-mobile-open') || filePane?.classList.contains('is-mobile-open'));
+      outlineScrim.hidden = !anyOpen;
+    };
+
+    const setFilesDrawerMobile = (open) => {
+      if (!filePane) return;
+      if (open && outlinePane?.classList.contains('is-mobile-open')) {
+        outlinePane.classList.remove('is-mobile-open');
+        document.getElementById('ref-toggle-outline-btn')?.setAttribute('aria-expanded', 'false');
+      }
+      filePane.classList.toggle('is-mobile-open', open);
+      document.getElementById('ref-toggle-files-btn')?.setAttribute('aria-expanded', String(open));
+      syncNotesScrim();
+    };
+
     const setOutlineDrawerMobile = (open) => {
       if (!outlinePane || !outlineScrim) return;
+      if (open && filePane?.classList.contains('is-mobile-open')) {
+        filePane.classList.remove('is-mobile-open');
+        document.getElementById('ref-toggle-files-btn')?.setAttribute('aria-expanded', 'false');
+      }
       outlinePane.classList.toggle('is-mobile-open', open);
-      outlineScrim.hidden = !open;
+      document.getElementById('ref-toggle-outline-btn')?.setAttribute('aria-expanded', String(open));
+      syncNotesScrim();
     };
 
     const toggleFilesPane = () => {
+      if (isCompactFilesBp()) {
+        setFilesDrawerMobile(!filePane?.classList.contains('is-mobile-open'));
+        return;
+      }
       const nextCollapsed = !workbench.classList.contains('files-collapsed');
       workbench.classList.toggle('files-collapsed', nextCollapsed);
       setNotesPanePref(REF_FILES_PREF_KEY, !nextCollapsed);
@@ -14213,13 +14257,20 @@ window.StudyApp = (() => {
     };
 
     document.getElementById('ref-toggle-files-btn')?.addEventListener('click', toggleFilesPane);
-    document.getElementById('ref-toggle-files-inner')?.addEventListener('click', toggleFilesPane);
+    document.getElementById('ref-toggle-files-inner')?.addEventListener('click', () => {
+      if (isCompactFilesBp()) setFilesDrawerMobile(false);
+      else toggleFilesPane();
+    });
+    document.getElementById('ref-mobile-all-sheets')?.addEventListener('click', () => setFilesDrawerMobile(true));
     document.getElementById('ref-toggle-outline-btn')?.addEventListener('click', toggleOutlinePane);
     document.getElementById('ref-outline-close-btn')?.addEventListener('click', () => {
       if (isCompactOutlineBp()) setOutlineDrawerMobile(false);
       else toggleOutlinePane();
     });
-    outlineScrim?.addEventListener('click', () => setOutlineDrawerMobile(false));
+    outlineScrim?.addEventListener('click', () => {
+      setOutlineDrawerMobile(false);
+      setFilesDrawerMobile(false);
+    });
 
     const paintOutline = () => {
       if (!outlineTreeEl) return;
@@ -14367,6 +14418,7 @@ window.StudyApp = (() => {
     root.querySelectorAll('[data-ref-pick]').forEach((card) => {
       card.addEventListener('click', async () => {
         const file = card.dataset.refPick;
+        if (isCompactFilesBp()) setFilesDrawerMobile(false);
         if (file === selectedRefFile) return;
         selectedRefFile = file;
         window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
@@ -14467,6 +14519,7 @@ window.StudyApp = (() => {
             btn.addEventListener('click', () => {
               const found = loadPriv().find((x) => x.id === btn.dataset.privSheetId);
               if (found) {
+                if (isCompactFilesBp()) setFilesDrawerMobile(false);
                 window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
                 openPriv(found);
               }
@@ -14495,6 +14548,7 @@ window.StudyApp = (() => {
         commBox.querySelector('#ref-new-comm-sheet-btn').onclick = (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
+          if (isCompactFilesBp()) setFilesDrawerMobile(false);
           openReferenceSheetDialog();
         };
 
@@ -14573,6 +14627,7 @@ window.StudyApp = (() => {
             btn.addEventListener('click', () => {
               const found = sheets.find((x) => x.courseKey === btn.dataset.commSheetKey);
               if (found) {
+                if (isCompactFilesBp()) setFilesDrawerMobile(false);
                 window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
                 renderCommSheetIntoReader(found);
               }
@@ -14605,6 +14660,7 @@ window.StudyApp = (() => {
         box.querySelector('#ref-add-materials-btn').onclick = (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
+          if (isCompactFilesBp()) setFilesDrawerMobile(false);
           openBiSyncHub({ focusMaterials: true });
         };
         window.StudyCommunity.listMaterials().then((res) => {
@@ -17665,6 +17721,7 @@ window.StudyApp = (() => {
       if (!dialog.open) dialog.showModal();
       input.focus();
     }
+    openCommandPaletteFn = openPalette;
 
     input.addEventListener('input', () => {
       selectedIdx = 0;
@@ -18621,11 +18678,11 @@ window.StudyApp = (() => {
     document.querySelector('[data-nav="community"]').hidden = !window.StudyCommunity.enabled;
     const mobComm = document.getElementById('mobile-dock-community');
     const mobExams = document.getElementById('mobile-dock-exams');
-    const mobMetrics = document.getElementById('mobile-dock-metrics');
-    // Keep Apple HIG 5-tab mobile dock: Home, Exams, Courses, Notes, Plan (Community & Metrics via header/Home)
+    const mobCourses = document.getElementById('mobile-dock-courses');
+    // Apple HIG 5-tab mobile dock: Home, Exams, Notes, Community (Leaderboard), More (Courses/Schedule/Metrics/Tools)
     if (mobExams) mobExams.hidden = false;
-    if (mobComm) mobComm.hidden = true;
-    if (mobMetrics) mobMetrics.hidden = true;
+    if (mobComm) mobComm.hidden = !window.StudyCommunity.enabled;
+    if (mobCourses) mobCourses.hidden = Boolean(window.StudyCommunity.enabled);
     document.getElementById('runner-room-popover')?.addEventListener('toggle', (ev) => {
       if (ev.newState === 'open') {
         window.StudyRooms?.renderRunnerPopover?.();
@@ -18649,9 +18706,116 @@ window.StudyApp = (() => {
       }
     });
 
-    document.querySelectorAll('.tab-btn, .mobile-dock-btn').forEach((btn) => {
+    document.querySelectorAll('.tab-btn, .mobile-dock-btn[data-nav]').forEach((btn) => {
       btn.addEventListener('click', () => navigate(btn.dataset.nav));
     });
+    const mobileMoreDialog = document.getElementById('mobile-more-dialog');
+    const mobileMoreBody = document.getElementById('mobile-more-body');
+    const renderMobileMoreSheet = () => {
+      if (!mobileMoreBody) return;
+      const resumeBtn = document.getElementById('hdr-resume-run-btn');
+      const hasResume = Boolean(resumeBtn && !resumeBtn.hidden);
+      const roomActive = Boolean(window.StudyRooms?.running?.());
+      const workPillText = document.getElementById('global-work-pill')?.textContent?.trim() || '0:00 / 75m';
+      const workActBtn = document.getElementById('global-work-action-btn');
+      const workActText = workActBtn?.textContent?.trim() || 'Start 75m';
+      const signinBtn = document.getElementById('hdr-signin-btn');
+      const needsSignIn = Boolean(signinBtn && !signinBtn.hidden);
+      const navItems = [
+        { nav: 'course', title: 'Courses', sub: 'Subjects, filters & Exam Priority', icon: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>' },
+        { nav: 'schedule', title: 'Schedule', sub: 'AI study plan & debt tracker', icon: '<rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>' },
+        { nav: 'analytics', title: 'Metrics', sub: 'Hours, UPI, accuracy & export', icon: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>' },
+        ...(window.StudyCommunity?.enabled ? [{ nav: 'community', title: 'Leaderboard', sub: 'Rankings, 1v1 duels, pods & Ed', icon: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>' }] : []),
+        { nav: 'exams', title: 'Exams', sub: 'WISEflow mocks & past papers', icon: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' },
+        { nav: 'references', title: 'Notes & Sheets', sub: 'Course, community & PDF sheets', icon: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>' },
+      ];
+      mobileMoreBody.innerHTML = `
+        ${hasResume ? `<button type="button" class="primary-btn mobile-more-banner-btn" data-mobile-act="resume"><span>Resume paused run</span><span aria-hidden="true">→</span></button>` : ''}
+        ${roomActive ? `<button type="button" class="primary-btn mobile-more-banner-btn" data-mobile-act="room"><span>Return to active Study Room</span><span aria-hidden="true">→</span></button>` : ''}
+        <div class="mobile-more-timer-row">
+          <div class="mobile-more-timer-meta">
+            <span class="mobile-more-section-label">Focus Interval</span>
+            <strong>${esc(workPillText)}</strong>
+          </div>
+          <button type="button" class="ghost-btn mobile-more-timer-btn" data-mobile-act="work-toggle">${esc(workActText)}</button>
+        </div>
+        <div class="mobile-more-grid" role="navigation" aria-label="Study-OS views">
+          ${navItems.map((it) => {
+            const isAct = currentView === it.nav;
+            return `<button type="button" class="mobile-more-tile ${isAct ? 'is-active' : ''}" data-mobile-nav="${it.nav}" ${isAct ? 'aria-current="page"' : ''}>
+              <span class="mobile-more-tile-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${it.icon}</svg>
+              </span>
+              <span class="mobile-more-tile-copy">
+                <strong>${esc(it.title)}</strong>
+                <small>${esc(it.sub)}</small>
+              </span>
+            </button>`;
+          }).join('')}
+        </div>
+        <div class="mobile-more-tools">
+          <span class="mobile-more-section-label">Quick Tools</span>
+          <div class="mobile-more-tool-chips">
+            <button type="button" class="ghost-btn mobile-more-tool-btn" data-mobile-act="search">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <span>Search</span>
+            </button>
+            <button type="button" class="ghost-btn mobile-more-tool-btn" data-mobile-act="explorer">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V6l-4-4Z"/><path d="M14 2v4h4"/></svg>
+              <span>Explorer</span>
+            </button>
+            <button type="button" class="ghost-btn mobile-more-tool-btn" data-mobile-act="chat">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+              <span>Side Chat</span>
+            </button>
+            <button type="button" class="ghost-btn mobile-more-tool-btn" data-mobile-act="adamlite">
+              <img class="adamlite-avatar-xs" src="./pwa/adamlite-avatar.jpg" alt="" width="16" height="16">
+              <span>Adamlite AI</span>
+            </button>
+            <button type="button" class="ghost-btn mobile-more-tool-btn" data-mobile-act="settings">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span>Settings</span>
+            </button>
+            ${needsSignIn ? `<button type="button" class="primary-btn mobile-more-tool-btn" data-mobile-act="signin"><span>Sign in</span></button>` : ''}
+          </div>
+        </div>
+      `;
+      mobileMoreBody.querySelectorAll('[data-mobile-nav]').forEach((el) => {
+        el.addEventListener('click', () => {
+          mobileMoreDialog?.close();
+          navigate(el.dataset.mobileNav);
+        });
+      });
+      mobileMoreBody.querySelectorAll('[data-mobile-act]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const act = el.dataset.mobileAct;
+          mobileMoreDialog?.close();
+          if (act === 'resume') document.getElementById('hdr-resume-run-btn')?.click();
+          else if (act === 'room') navigate('room');
+          else if (act === 'work-toggle') document.getElementById('global-work-action-btn')?.click();
+          else if (act === 'search') openCommandPaletteFn();
+          else if (act === 'explorer') openSiteExplorerFn();
+          else if (act === 'chat') window.StudyAiTutor?.toggleChat?.();
+          else if (act === 'adamlite') window.StudyAiTutor?.toggle?.();
+          else if (act === 'settings') window.StudyUI.openSettings?.();
+          else if (act === 'signin') document.getElementById('hdr-signin-btn')?.click();
+        });
+      });
+    };
+    document.getElementById('mobile-dock-more')?.addEventListener('click', () => {
+      if (!mobileMoreDialog) return;
+      renderMobileMoreSheet();
+      if (!mobileMoreDialog.open) mobileMoreDialog.showModal();
+    });
+    if (mobileMoreDialog && !('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e) => {
+        const r = mobileMoreDialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      mobileMoreDialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+      mobileMoreDialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e)) mobileMoreDialog.close(); });
+    }
     document.getElementById('nav-brand')?.addEventListener('click', () => navigate('home'));
     document.getElementById('btn-export-backup')?.addEventListener('click', () => {
       exportBackupFile();

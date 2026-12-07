@@ -6740,11 +6740,13 @@ window.StudyRunner = (() => {
            </button>`
         : '';
 
+    const breakBtnLabel = document.getElementById('run-break-btn')?.textContent?.trim() || 'Break';
     const toolsMenuHtml = isBlindUnfinished
       ? `<div class="runner-tools-menu">
            <button type="button" class="st-btn runner-more-btn" id="btn-runner-tools" popovertarget="runner-tools-popover" title="Question tools" aria-label="More question tools">${icon('more', { size: 15 })}</button>
            <div class="runner-tools-popover" id="runner-tools-popover" popover="auto">
              <button type="button" class="runner-menu-item" id="btn-switch-exam-guided"><span>Switch to Guided (Show Answers)</span></button>
+             <button type="button" class="runner-menu-item" id="btn-runner-break-item"><span>Take Recovery Break</span><small>${esc(breakBtnLabel)}</small></button>
              <button type="button" class="runner-menu-item" id="btn-share-run-item"><span>Share / Study together</span></button>
              <button type="button" class="runner-menu-item" id="btn-copy-for-ai"><span>Copy for Adamlite</span></button>
            </div>
@@ -6753,6 +6755,7 @@ window.StudyRunner = (() => {
            <button type="button" class="st-btn runner-more-btn" id="btn-runner-tools" popovertarget="runner-tools-popover" title="Question tools" aria-label="More question tools">${icon('more', { size: 15 })}</button>
            <div class="runner-tools-popover" id="runner-tools-popover" popover="auto">
              ${swapPlaylistItemHtml}
+             <button type="button" class="runner-menu-item" id="btn-runner-break-item"><span>Take Recovery Break</span><small>${esc(breakBtnLabel)}</small></button>
              <button type="button" class="runner-menu-item" id="btn-share-run-item"><span>Share / Study together</span></button>
              <button type="button" class="runner-menu-item" id="btn-copy-for-ai"><span>Copy for Adamlite</span></button>
              <button type="button" class="runner-menu-item" id="btn-open-written-audit" title="Adamlite deferred rubric calibration for written answers (Hydrogen 4 every 30m &amp; breaks, or Own LLM)"><span>Adamlite Rubric Audit</span><small data-written-audit-badge>${window.StudyWrittenAudit?.getQueueCount?.() ? `${window.StudyWrittenAudit.getQueueCount()} queued` : (window.StudyWrittenAudit?.getMode?.() === 'manual' ? 'Manual' : 'Auto')}</small></button>
@@ -7417,6 +7420,10 @@ window.StudyRunner = (() => {
       });
     });
 
+    document.getElementById('btn-runner-break-item')?.addEventListener('click', () => {
+      document.getElementById('runner-tools-popover')?.hidePopover?.();
+      document.getElementById('run-break-btn')?.click();
+    });
     document.getElementById('btn-share-run-item')?.addEventListener('click', openShareCurrentRun);
     document.getElementById('btn-toggle-instant-mcq')?.addEventListener('click', () => {
       const nextInstant = !isInstantMcqEnabled();
