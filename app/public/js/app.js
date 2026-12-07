@@ -14079,6 +14079,15 @@ window.StudyApp = (() => {
             </div>
             <div class="ref-reader-bar-right">
               <select id="ref-pane-doc-sel" class="ref-bar-select" aria-label="Reference document" hidden></select>
+              <div class="ref-details-wrap">
+                <button type="button" class="ghost-btn ref-bar-btn ref-details-btn" id="ref-details-btn" aria-expanded="false" aria-controls="ref-details-popover" title="View which LLM created this sheet, when it was made, and what context it used">
+                  <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>
+                  </svg>
+                  <span>Details</span>
+                </button>
+                <div id="ref-details-popover" class="ref-details-popover" role="dialog" aria-label="Reference sheet details" hidden></div>
+              </div>
               ${activeEntry?.courseId && !activeMaintLocked ? `<button type="button" class="ghost-btn ref-bar-btn" data-ref-practice="${esc(activeEntry.courseId)}">Practice →</button>` : ''}
               ${!isStaticWeb && activeEntry?.obsidianUri ? `<a class="ghost-btn ref-bar-btn" href="${esc(activeEntry.obsidianUri)}">Obsidian ↗</a>` : ''}
               <button type="button" class="runner-icon-btn ref-bar-toggle" id="ref-toggle-outline-btn" title="Toggle chapter outline" aria-label="Toggle chapter outline" aria-expanded="${outlineOpen}">
@@ -14131,6 +14140,53 @@ window.StudyApp = (() => {
     let allCollapsed = false;
     let activeReaderCtrl = null;
     let currentDocPath = '';
+
+    const detailsBtn = document.getElementById('ref-details-btn');
+    const detailsPopover = document.getElementById('ref-details-popover');
+    const closeSheetDetails = () => {
+      if (!detailsPopover || detailsPopover.hidden) return;
+      detailsPopover.hidden = true;
+      detailsBtn?.setAttribute('aria-expanded', 'false');
+    };
+    const toggleSheetDetails = (ev) => {
+      ev?.preventDefault?.();
+      ev?.stopPropagation?.();
+      if (!detailsPopover) return;
+      const nextOpen = detailsPopover.hidden;
+      detailsPopover.hidden = !nextOpen;
+      detailsBtn?.setAttribute('aria-expanded', String(nextOpen));
+    };
+    detailsBtn?.addEventListener('click', toggleSheetDetails);
+    document.addEventListener('click', (ev) => {
+      if (!detailsPopover || detailsPopover.hidden || !detailsPopover.isConnected) return;
+      const target = /** @type {HTMLElement | null} */ (ev.target);
+      if (target?.closest?.('#ref-details-popover, #ref-details-btn, [data-open-sheet-details]')) return;
+      closeSheetDetails();
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && detailsPopover && !detailsPopover.hidden && detailsPopover.isConnected) {
+        closeSheetDetails();
+      }
+    });
+
+    const syncSheetDetailsUi = (meta, opts = {}) => {
+      if (!detailsPopover || !window.StudyProvenance?.describeReferenceSheet) return null;
+      closeSheetDetails();
+      const info = window.StudyProvenance.describeReferenceSheet(meta, opts);
+      detailsPopover.innerHTML = window.StudyProvenance.renderSheetDetailsPopoverHtml(info);
+      if (detailsBtn) {
+        detailsBtn.title = `${info.llmModel}${info.createdLabel ? ` · ${info.createdLabel}` : ''} — click for full sheet details & context`;
+      }
+      return info;
+    };
+
+    const bindTitleDetailsTriggers = () => {
+      const titleEl = document.getElementById('ref-pane-title');
+      if (!titleEl) return;
+      titleEl.querySelectorAll('[data-open-sheet-details]').forEach((el) => {
+        el.addEventListener('click', toggleSheetDetails);
+      });
+    };
 
     const setOutlineDrawerMobile = (open) => {
       if (!outlinePane || !outlineScrim) return;
@@ -14235,6 +14291,24 @@ window.StudyApp = (() => {
         currentToc = res.toc || [];
         activeOutlineHeading = heading || (currentToc.find((h) => h.level === 2)?.title || '');
         paintOutline();
+
+        const titleEl = document.getElementById('ref-pane-title');
+        const info = syncSheetDetailsUi(entry, {
+          kind: 'builtin',
+          markdown: res.markdown || '',
+          toc: currentToc,
+          courseMeta: (boot.catalog || []).find((c) => c.courseId === entry.courseId) || null,
+        });
+        if (titleEl && info) {
+          const tierPillCls = info.tierClass === 'is-good' ? 'good' : '';
+          titleEl.innerHTML = `
+            <span class="ref-breadcrumb-code" style="--note-dot:${esc(entry.color || 'var(--accent)')}">${esc(entry.code || '')}</span>
+            <span class="ref-breadcrumb-sep" aria-hidden="true">/</span>
+            <strong class="ref-breadcrumb-name">${esc(entry.title || 'Reference')}</strong>
+            <button type="button" class="badge ${tierPillCls} ref-model-trigger" data-open-sheet-details title="Click to inspect sheet model, creation date &amp; context sources">${esc(info.shortModel)}</button>
+          `;
+          bindTitleDetailsTriggers();
+        }
 
         activeReaderCtrl = window.StudyUI.renderNoteProgressive(bodyEl, res.markdown || '', {
           scrollRoot: null,
@@ -14356,9 +14430,10 @@ window.StudyApp = (() => {
                 <span class="ref-breadcrumb-code" style="--note-dot:var(--good)">${esc(item.code || 'Private')}</span>
                 <span class="ref-breadcrumb-sep" aria-hidden="true">/</span>
                 <strong class="ref-breadcrumb-name">${esc(item.title)}</strong>
-                <span class="badge good" style="margin-left:6px;font-size:11px">Private · Local</span>
+                <button type="button" class="badge good ref-model-trigger" data-open-sheet-details title="Click to inspect model, creation date &amp; context">Private · Local</button>
                 <button type="button" class="ghost-btn" id="ref-priv-delete-btn" style="margin-left:auto;padding:3px 9px;font-size:11.5px">Delete</button>
               `;
+              bindTitleDetailsTriggers();
               titleEl.querySelector('#ref-priv-delete-btn')?.addEventListener('click', () => {
                 const next = loadPriv().filter((x) => x.id !== item.id);
                 try { localStorage.setItem(PRIV_KEY, JSON.stringify(next)); } catch {}
@@ -14377,6 +14452,7 @@ window.StudyApp = (() => {
             currentToc = toc;
             activeOutlineHeading = toc[0]?.title || '';
             paintOutline();
+            syncSheetDetailsUi(item, { kind: 'private', markdown: item.markdown || '', toc });
             activeReaderCtrl = window.StudyUI.renderNoteProgressive(bodyEl, item.markdown, {
               scrollRoot: null,
               onActiveHeading: (hTitle) => {
@@ -14430,17 +14506,15 @@ window.StudyApp = (() => {
           if (!bodyEl) return;
           if (docSel) docSel.hidden = true;
           if (titleEl) {
-            const provBits = [];
-            if (sheetMeta.status === 'verified') provBits.push(`<span class="badge good" style="font-size:10.5px">${uiIco('check', { size: 11 })} Official Syllabus</span>`);
-            if (Array.isArray(sheetMeta.topics) && sheetMeta.topics.length) provBits.push(`<span class="badge" style="font-size:10.5px">${uiIco('check', { size: 11 })} Canvas Modules</span>`);
             titleEl.innerHTML = `
               <span class="ref-breadcrumb-code" style="--note-dot:var(--accent)">${esc(sheetMeta.code || sheetMeta.courseKey)}</span>
               <span class="ref-breadcrumb-sep" aria-hidden="true">/</span>
               <strong class="ref-breadcrumb-name">${esc(sheetMeta.title)}</strong>
-              <span class="badge ${sheetMeta.status === 'verified' ? 'good' : ''}" style="margin-left:6px;font-size:11px">${sheetMeta.status === 'verified' ? `${uiIco('star', { size: 11 })} Verified` : esc(sheetMeta.modelLabel || 'Community')}</span>
-              ${provBits.join('')}
+              <button type="button" class="badge ${sheetMeta.status === 'verified' ? 'good' : ''} ref-model-trigger" data-open-sheet-details title="Click to inspect LLM model, date created &amp; context sources">${sheetMeta.status === 'verified' ? `${uiIco('star', { size: 11 })} Verified` : esc(sheetMeta.modelLabel || 'Community')}</button>
             `;
+            bindTitleDetailsTriggers();
           }
+          syncSheetDetailsUi(sheetMeta, { kind: 'community', markdown: preloadedSheet?.markdown || '', toc: [] });
           root.querySelectorAll('.obs-file-item').forEach((el) => {
             const active = el.dataset.commSheetKey === sheetMeta.courseKey;
             el.classList.toggle('is-active', active);
@@ -14460,6 +14534,7 @@ window.StudyApp = (() => {
             currentToc = toc;
             activeOutlineHeading = toc[0]?.title || '';
             paintOutline();
+            syncSheetDetailsUi({ ...sheetMeta, ...full }, { kind: 'community', markdown: full.markdown, toc });
             activeReaderCtrl = window.StudyUI.renderNoteProgressive(bodyEl, full.markdown, {
               scrollRoot: null,
               onActiveHeading: (hTitle) => {
@@ -16225,7 +16300,12 @@ window.StudyApp = (() => {
             code: res.sheet.code || code,
             school: res.sheet.school || school,
             title: res.sheet.title || title,
+            language: res.sheet.language || language || 'en',
+            topics: Array.isArray(res.sheet.topics) ? res.sheet.topics : [],
+            modelLabel: res.sheet.modelLabel || 'Gemini 4 Hydrogen',
+            sourceSummary: res.sheet.sourceSummary || (syllabusNotes ? 'Custom syllabus notes & course topics' : 'Course topics'),
             markdown: res.sheet.markdown,
+            createdAt: Date.now(),
             updatedAt: Date.now(),
           };
           const mergedPriv = [nextItem, ...(Array.isArray(existingPriv) ? existingPriv.filter((x) => x && x.id !== nextItem.id) : [])].slice(0, 25);

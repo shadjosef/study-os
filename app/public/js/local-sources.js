@@ -677,6 +677,369 @@ window.StudyProvenance = (() => {
     return `<span class="${cls}" title="${esc(p.tooltip)}">${esc(text)}</span>`;
   }
 
+  const BUILTIN_SHEET_PROVENANCE = {
+    'math2-1182': {
+      llmModel: 'Gemini 4 Neon XHigh',
+      llmModelId: 'gemini-4-neon-xhigh',
+      modelTier: 'flagship',
+      createdAt: '2026-12-07',
+      school: 'BI Oslo',
+      language: 'en',
+      sources: [
+        'Prof. Eivind Eriksen’s official dr-eriksen.no/teaching/EBA1180/ syllabus (Lectures 25–48)',
+        'Textbook [EMEA]: Sydsæter, Hammond, Strøm & Carvajal (6th ed., §§10–18)',
+        'Official 2016–2026 EBA11806 / MET1180 5-hour final exams, solutions & grading stats',
+        'Official EBA11806 Page 2 Formula Sheet & grading scale',
+      ],
+    },
+    'stats-2904': {
+      llmModel: 'Gemini 4 Neon XHigh',
+      llmModelId: 'gemini-4-neon-xhigh',
+      modelTier: 'flagship',
+      createdAt: '2026-12-07',
+      school: 'BI Oslo',
+      language: 'en',
+      sources: [
+        'BI Oslo EBA 2904 (Statistics with Programming) Spring 2027 syllabus',
+        'Core Text: Moore, McCabe & Craig — Introduction to the Practice of Statistics (10th ed.)',
+        'Python scipy.stats, pandas & statsmodels applied exam workflows',
+      ],
+    },
+    'db-3420': {
+      llmModel: 'Gemini 4 Neon XHigh',
+      llmModelId: 'gemini-4-neon-xhigh',
+      modelTier: 'flagship',
+      createdAt: '2026-12-07',
+      school: 'BI Oslo',
+      language: 'en',
+      sources: [
+        'BI Oslo EBA 3420 (Databases) Spring 2027 syllabus',
+        'Core Texts: Elmasri & Navathe (Fundamentals of Database Systems, 7th ed.) + Domdouzis & Lake',
+        'Relational algebra, 1NF–BCNF normalization, SQL & indexing exam patterns',
+      ],
+    },
+    'ethics-3520': {
+      llmModel: 'Gemini 4 Neon XHigh',
+      llmModelId: 'gemini-4-neon-xhigh',
+      modelTier: 'flagship',
+      createdAt: '2026-12-07',
+      school: 'BI Oslo',
+      language: 'en',
+      sources: [
+        'BI Oslo EBA 3520 (AI and Data Ethics) official Talis reading list',
+        'Primary readings: Thomson, Winner, Flanagan & Howe, Barocas & Selbst',
+        'EU AI Act, GDPR accountability & algorithmic fairness frameworks',
+      ],
+    },
+    'econ-2522': {
+      llmModel: 'Study-OS Curated (Flagship AI)',
+      llmModelId: null,
+      modelTier: 'flagship',
+      createdAt: '2026-11-16',
+      school: 'BI Oslo',
+      language: 'en',
+      sources: [
+        'BI Canvas 2522 (EXC 3420) Lectures 1–19 — Thomas Størdal Gundersen',
+        'CORE Econ — The Economy 2.0 (Microeconomics & Macroeconomics)',
+        '2024–2026 EXC 3420 / SØK 9420 past exams, rubrics & worked examples',
+      ],
+    },
+    'acct-2527': {
+      llmModel: 'Study-OS Curated (Flagship AI)',
+      llmModelId: null,
+      modelTier: 'flagship',
+      createdAt: '2026-11-16',
+      school: 'BI Oslo',
+      language: 'en',
+      sources: [
+        'BI Canvas 2527 (EXC 3430) lectures, seminar tasks & bookkeeping solutions',
+        'Atrill & McLaney accounting reconciliations & IAS/IFRS templates',
+        'WISEflow exam worksheets, cash-flow & NPV/IRR drills',
+      ],
+    },
+    'math-2588': {
+      llmModel: 'Study-OS Curated (Flagship AI)',
+      llmModelId: null,
+      modelTier: 'flagship',
+      createdAt: '2026-11-04',
+      school: 'BI Oslo',
+      language: 'en',
+      sources: [
+        'BI Canvas 2588 (EBA 1181) Lectures 1–24 & dr-eriksen.no 51 canonical syllabus topics',
+        'Textbook [EMEA]: Sydsæter, Hammond, Strøm & Carvajal (6th ed.)',
+        '2022–2026 Autumn EBA11805 3-hour midterm exams & solutions',
+      ],
+    },
+    'ob-2537': {
+      llmModel: 'Study-OS Curated (Flagship AI)',
+      llmModelId: null,
+      modelTier: 'flagship',
+      createdAt: '2026-11-16',
+      school: 'BI Oslo',
+      language: 'en',
+      sources: [
+        'BI Canvas 2537 (EXC 3460) Autumn 2026 lecture slides & async activities',
+        'Robbins & Judge — Organizational Behavior (19th ed., 2023)',
+        'BI Nov 19 WISEflow Mock & 30-pair look-alike contrast matrix',
+      ],
+    },
+    'prog-3021': {
+      llmModel: 'Study-OS Curated (Flagship AI)',
+      llmModelId: null,
+      modelTier: 'flagship',
+      createdAt: '2026-11-16',
+      school: 'BI Oslo',
+      language: 'en',
+      sources: [
+        'BI EBA 3400 course notebooks, lab files & Python lecture materials',
+        'Python, pandas, matplotlib & API/HTML extraction exam patterns',
+      ],
+    },
+  };
+
+  function stripMdInline(s) {
+    return String(s || '')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/[*_`>#]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function extractMarkdownContextLines(markdown) {
+    const out = [];
+    const lines = String(markdown || '').split('\n').slice(0, 20);
+    for (const raw of lines) {
+      const line = stripMdInline(raw);
+      if (!line || line.length < 18) continue;
+      if (/^(?:Coverage|Grounded(?:\s+directly)?\s+in|Core\s+Texts?|Sources?|Format|Inspected)\s*:/i.test(line)) {
+        const cleaned = line.replace(/^(?:Coverage|Format)\s*:\s*/i, '').trim();
+        if (cleaned && !/100%\s+original\s+Study-OS/i.test(cleaned)) {
+          out.push(cleaned.slice(0, 220));
+        }
+      } else if (/Grounded directly in|Core Texts?:|Canvas course|dr-eriksen\.no|Talis reading list/i.test(line)) {
+        out.push(line.slice(0, 220));
+      }
+      if (out.length >= 3) break;
+    }
+    return out;
+  }
+
+  function formatSheetDate(raw, nowMs = Date.now()) {
+    if (raw == null || raw === '') return { label: '', relative: '', ms: 0 };
+    let ms = 0;
+    let dateOnly = false;
+    if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+      ms = raw < 1e12 ? raw * 1000 : raw;
+    } else {
+      const str = String(raw).trim();
+      dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(str);
+      ms = Date.parse(dateOnly ? `${str}T12:00:00Z` : str);
+    }
+    if (!Number.isFinite(ms) || ms <= 0) return { label: String(raw), relative: '', ms: 0 };
+    const dt = new Date(ms);
+    let label = '';
+    try {
+      label = dateOnly
+        ? dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+        : dt.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch {
+      label = dt.toISOString().slice(0, 10);
+    }
+    const diffMs = Math.max(0, nowMs - ms);
+    const diffMin = Math.floor(diffMs / 60_000);
+    let relative = '';
+    if (diffMin < 2) relative = 'just now';
+    else if (diffMin < 60) relative = `${diffMin}m ago`;
+    else if (diffMin < 1440) relative = `${Math.floor(diffMin / 60)}h ago`;
+    else if (diffMin < 1440 * 45) relative = `${Math.floor(diffMin / 1440)}d ago`;
+    return { label, relative, ms };
+  }
+
+  function describeReferenceSheet(meta = {}, opts = {}) {
+    const kind = opts.kind || (meta.status === 'private' ? 'private' : (meta.courseKey ? 'community' : 'builtin'));
+    const markdown = String(opts.markdown ?? meta.markdown ?? '');
+    const toc = Array.isArray(opts.toc) ? opts.toc : [];
+    const nowMs = Number(opts.nowMs) || Date.now();
+    const courseId = String(meta.courseId || opts.courseMeta?.courseId || '').trim();
+    const fileStr = String(meta.file || '').trim();
+    const lookupKey = courseId
+      || (/eba3400/i.test(fileStr) ? 'prog-3021' : '')
+      || (/eba1182/i.test(fileStr) ? 'math2-1182' : '')
+      || (/eba2904/i.test(fileStr) ? 'stats-2904' : '')
+      || (/eba3420/i.test(fileStr) ? 'db-3420' : '')
+      || (/eba3520/i.test(fileStr) ? 'ethics-3520' : '');
+    const curated = kind === 'builtin' ? (BUILTIN_SHEET_PROVENANCE[lookupKey] || null) : null;
+    const explicitProv = meta.provenance && typeof meta.provenance === 'object' ? meta.provenance : null;
+
+    let llmModel = explicitProv?.llmModel || meta.llmModel || meta.modelLabel || curated?.llmModel || '';
+    if (!llmModel) {
+      if (kind === 'community') llmModel = meta.status === 'verified' ? 'Study-OS Verified' : 'Gemini 4 Hydrogen';
+      else if (kind === 'private') llmModel = 'Gemini 4 Hydrogen';
+      else llmModel = 'Study-OS Curated';
+    }
+    const llmModelId = explicitProv?.llmModelId || meta.llmModelId || curated?.llmModelId
+      || (/gemini\s*4\s*neon/i.test(llmModel) ? 'gemini-4-neon-xhigh'
+        : /gemini\s*4\s*hydrogen/i.test(llmModel) ? 'gemini-4-hydrogen'
+        : null);
+
+    let tierBadge = '';
+    let tierClass = 'is-unlogged';
+    if (kind === 'private') {
+      tierBadge = 'Private · Local';
+      tierClass = 'is-good';
+    } else if (kind === 'community' && meta.status === 'verified') {
+      tierBadge = 'Verified';
+      tierClass = 'is-good';
+    } else {
+      const ti = classifyModelTier(llmModel, explicitProv?.modelTier || curated?.modelTier || '');
+      tierBadge = ti.label;
+      tierClass = ti.isFlagship ? 'is-good' : (ti.tier === 'standard' ? 'is-warn' : 'is-unlogged');
+    }
+
+    const createdInfo = formatSheetDate(explicitProv?.createdAt || meta.createdAt || curated?.createdAt || meta.updatedAt || '', nowMs);
+    const updatedInfo = formatSheetDate(explicitProv?.updatedAt || meta.updatedAt || meta.createdAt || curated?.createdAt || '', nowMs);
+    const showSeparateUpdated = Boolean(
+      updatedInfo.label && createdInfo.label
+      && updatedInfo.label !== createdInfo.label
+      && Math.abs(updatedInfo.ms - createdInfo.ms) > 120_000
+    );
+
+    const sources = [];
+    const pushSource = (txt) => {
+      const clean = String(txt || '').trim();
+      if (!clean) return;
+      if (sources.some((s) => s.toLowerCase() === clean.toLowerCase())) return;
+      sources.push(clean);
+    };
+    const explicitSources = explicitProv?.sources || meta.sources || curated?.sources || [];
+    for (const s of explicitSources) pushSource(s);
+    if (meta.sourceSummary) pushSource(meta.sourceSummary);
+    if (meta.sourceAttestation && !/^i confirm/i.test(String(meta.sourceAttestation))) {
+      pushSource(meta.sourceAttestation);
+    }
+    if (kind === 'community') {
+      for (const line of extractMarkdownContextLines(markdown)) pushSource(line);
+      if (meta.status === 'verified') pushSource('Official university syllabus verified by Study-OS');
+      if (Array.isArray(meta.topics) && meta.topics.length) {
+        pushSource(`Synced Canvas modules & course index (${meta.topics.length} topic${meta.topics.length === 1 ? '' : 's'})`);
+      }
+    } else if (kind === 'private') {
+      if (Array.isArray(meta.topics) && meta.topics.length) {
+        pushSource(`Course topics (${meta.topics.length} topic${meta.topics.length === 1 ? '' : 's'})`);
+      }
+      for (const line of extractMarkdownContextLines(markdown)) pushSource(line);
+      pushSource('Stored privately in this browser only (never shared)');
+    } else if (!sources.length) {
+      for (const line of extractMarkdownContextLines(markdown)) pushSource(line);
+      if (meta.semester) pushSource(`Study-OS ${meta.semester} reference library`);
+    }
+
+    const topics = Array.isArray(meta.topics) ? meta.topics.filter(Boolean).map((t) => String(t).trim()) : [];
+    const words = markdown ? markdown.replace(/```[\s\S]*?```/g, ' code ').trim().split(/\s+/).filter(Boolean).length : 0;
+    const readMin = words > 0 ? Math.max(1, Math.round(words / 200)) : 0;
+    const sectionCount = toc.filter((h) => Number(h?.level) <= 2).length || Number(meta.headingCount || 0) || toc.length;
+    const school = String(meta.school || curated?.school || '').trim();
+    const language = String(meta.language || curated?.language || '').trim().toUpperCase();
+    const requestCount = Number(meta.requestCount || 0);
+    const shortModel = compactModelName(llmModel)
+      .replace(/^Study-OS Curated \(Flagship AI\)$/i, 'Curated · Flagship AI');
+
+    return {
+      kind,
+      code: String(meta.code || meta.courseKey || '').trim(),
+      title: String(meta.title || 'Reference Sheet').trim(),
+      llmModel,
+      shortModel,
+      llmModelId,
+      tierBadge,
+      tierClass,
+      createdLabel: createdInfo.label,
+      createdRelative: createdInfo.relative,
+      updatedLabel: updatedInfo.label,
+      updatedRelative: updatedInfo.relative,
+      showSeparateUpdated,
+      sources,
+      topics,
+      school,
+      language,
+      sectionCount,
+      words,
+      readMin,
+      requestCount,
+      semester: String(meta.semester || '').trim(),
+    };
+  }
+
+  function renderSheetDetailsPopoverHtml(info) {
+    if (!info) return '';
+    const dateRows = [];
+    if (info.createdLabel) {
+      dateRows.push(`
+        <div class="ref-details-kv">
+          <span class="ref-details-k">${info.showSeparateUpdated ? 'Created' : 'Created / Updated'}</span>
+          <span class="ref-details-v">${esc(info.createdLabel)}${!info.showSeparateUpdated && info.createdRelative ? ` <small class="muted">(${esc(info.createdRelative)})</small>` : ''}</span>
+        </div>
+      `);
+    }
+    if (info.showSeparateUpdated) {
+      dateRows.push(`
+        <div class="ref-details-kv">
+          <span class="ref-details-k">Last updated</span>
+          <span class="ref-details-v">${esc(info.updatedLabel)}${info.updatedRelative ? ` <small class="muted">(${esc(info.updatedRelative)})</small>` : ''}</span>
+        </div>
+      `);
+    }
+
+    const sourcesHtml = info.sources.length
+      ? `<ul class="ref-details-sources">${info.sources.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`
+      : '<p class="muted" style="margin:4px 0 0;font-size:12px">Curated Study-OS reference sheet.</p>';
+
+    let topicsHtml = '';
+    if (info.topics.length) {
+      const preview = info.topics.slice(0, 8);
+      const extra = info.topics.slice(8);
+      topicsHtml = `
+        <div class="ref-details-section">
+          <div class="ref-details-k">Context topics (${info.topics.length})</div>
+          <div class="ref-details-topics">
+            ${preview.map((t) => `<span class="ref-details-topic-chip">${esc(t)}</span>`).join('')}
+          </div>
+          ${extra.length ? `<details class="ref-details-more-topics"><summary>+${extra.length} more topic${extra.length === 1 ? '' : 's'}</summary><div class="ref-details-topics" style="margin-top:6px">${extra.map((t) => `<span class="ref-details-topic-chip">${esc(t)}</span>`).join('')}</div></details>` : ''}
+        </div>
+      `;
+    }
+
+    const metaBits = [
+      info.school,
+      info.semester,
+      info.language === 'NB' ? 'Norsk' : (info.language === 'EN' ? 'English' : info.language),
+      info.sectionCount ? `${info.sectionCount} section${info.sectionCount === 1 ? '' : 's'}` : '',
+      info.words ? `${info.words.toLocaleString('en-US')} words · ~${info.readMin}m read` : '',
+      info.kind === 'community' && info.requestCount > 0 ? `${info.requestCount} student${info.requestCount === 1 ? '' : 's'}` : '',
+    ].filter(Boolean);
+
+    return `
+      <div class="ref-details-head">
+        <span class="ref-details-eyebrow">Sheet Details &amp; Provenance</span>
+        <span class="prov-hc-tier ${info.tierClass}">${esc(info.tierBadge)}</span>
+      </div>
+      <div class="ref-details-model">
+        <span class="ref-details-k">Generated / authored by</span>
+        <div class="ref-details-model-val">
+          <strong>${esc(info.llmModel)}</strong>
+          ${info.llmModelId ? `<code>${esc(info.llmModelId)}</code>` : ''}
+        </div>
+      </div>
+      ${dateRows.length ? `<div class="ref-details-dates">${dateRows.join('')}</div>` : ''}
+      <div class="ref-details-section">
+        <div class="ref-details-k">Context &amp; grounding sources</div>
+        ${sourcesHtml}
+      </div>
+      ${topicsHtml}
+      ${metaBits.length ? `<div class="ref-details-foot">${esc(metaBits.join(' · '))}</div>` : ''}
+    `;
+  }
+
   return {
     classifyModelTier,
     compactModelName,
@@ -690,6 +1053,8 @@ window.StudyProvenance = (() => {
     buildQuestionTipPayload,
     hoverBadgeHtml,
     badgeHtml,
+    describeReferenceSheet,
+    renderSheetDetailsPopoverHtml,
   };
 })();
 

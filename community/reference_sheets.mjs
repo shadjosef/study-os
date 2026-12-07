@@ -187,6 +187,7 @@ function serializeSheetRow(row, includeMarkdown = false) {
     topics: Array.isArray(topics) ? topics : [],
     status: row.status || 'ready',
     modelLabel: row.model_label || '',
+    sourceSummary: row.source_attestation || '',
     requestCount: Number(row.request_count || 1),
     createdAt: Number(row.created_at || 0),
     updatedAt: Number(row.updated_at || 0),
@@ -369,7 +370,7 @@ export async function handlePublicReferenceSheets({ path, request, db, reply }) 
 
   if (path === '/reference-sheets') {
     const res = await db.prepare(`
-      SELECT course_key, school, code, title, language, topics_json, topic_count, status, model_label, request_count, created_at, updated_at
+      SELECT course_key, school, code, title, language, topics_json, topic_count, status, model_label, source_attestation, request_count, created_at, updated_at
       FROM community_reference_sheets
       WHERE status IN ('ready', 'verified')
       ORDER BY CASE status WHEN 'verified' THEN 0 ELSE 1 END, request_count DESC, updated_at DESC
@@ -384,7 +385,7 @@ export async function handlePublicReferenceSheets({ path, request, db, reply }) 
     const rawKey = decodeURIComponent(path.slice('/reference-sheets/'.length)).trim().toUpperCase();
     if (!VALID_COURSE_KEY.test(rawKey)) return reply({ error: 'Invalid course key.' }, 400);
     const row = await db.prepare(`
-      SELECT course_key, school, code, title, language, markdown, topics_json, topic_count, status, model_label, request_count, created_at, updated_at
+      SELECT course_key, school, code, title, language, markdown, topics_json, topic_count, status, model_label, source_attestation, request_count, created_at, updated_at
       FROM community_reference_sheets
       WHERE course_key = ?
     `).bind(rawKey).first();
@@ -513,7 +514,14 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
             topics: finalTopics,
             markdown: generated.markdown,
             modelLabel: generated.modelLabel,
+            sourceSummary: [
+              finalTopics.length ? `${finalTopics.length} syllabus topics` : '',
+              examBlueprint ? 'exam blueprint' : '',
+              examFormat ? 'exam format' : '',
+              syllabusNotes ? 'user syllabus notes' : '',
+            ].filter(Boolean).join(' + ') || 'Custom course prompt',
             status: 'private',
+            createdAt: now,
             updatedAt: Date.now(),
           },
         });
@@ -524,7 +532,7 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
 
     // Check existing sheet first — STRICT ZERO-DUPLICATE GUARANTEE!
     const existing = await db.prepare(`
-      SELECT course_key, school, code, title, language, markdown, topics_json, topic_count, status, model_label, request_count, created_at, updated_at
+      SELECT course_key, school, code, title, language, markdown, topics_json, topic_count, status, model_label, source_attestation, request_count, created_at, updated_at
       FROM community_reference_sheets
       WHERE course_key = ?
     `).bind(courseKey).first();
@@ -598,7 +606,7 @@ export async function handleAuthedReferenceSheets({ path, request, db, env, me, 
       `).bind(generated.markdown, generated.modelLabel, doneAt, courseKey).run();
 
       const fresh = await db.prepare(`
-        SELECT course_key, school, code, title, language, markdown, topics_json, topic_count, status, model_label, request_count, created_at, updated_at
+        SELECT course_key, school, code, title, language, markdown, topics_json, topic_count, status, model_label, source_attestation, request_count, created_at, updated_at
         FROM community_reference_sheets
         WHERE course_key = ?
       `).bind(courseKey).first();

@@ -127,3 +127,62 @@ test('StudyUI.formatSyncAge formats subtle ...h and ...d ...h sync timestamps cl
   assert.equal(fmt(now - 75 * 24 * 3600_000, now).short, '75d ago');
   assert.match(fmt(now - 5 * 3600_000, now).full, /^Last synced .+ Oslo$/);
 });
+
+test('StudyProvenance.describeReferenceSheet resolves LLM, timestamps, and grounding context for built-in, community & private sheets', () => {
+  const sp = loadStudyProvenance();
+  const nowMs = Date.parse('2026-12-07T18:00:00Z');
+
+  // 1. Built-in Spring 2027 reference sheet (Gemini 4 Neon XHigh)
+  const math2 = sp.describeReferenceSheet(
+    { courseId: 'math2-1182', code: 'EBA 1182', title: 'Mathematics for Data Science II', file: 'eba1182-spring-starter.md', semester: 'Spring 2027', updatedAt: '2026-12-07' },
+    { kind: 'builtin', markdown: '# EBA 1182\n\nSome content words here.', toc: [{ level: 2, title: '1. Integrals' }, { level: 2, title: '2. Linear Systems' }], nowMs }
+  );
+  assert.equal(math2.llmModel, 'Gemini 4 Neon XHigh');
+  assert.equal(math2.llmModelId, 'gemini-4-neon-xhigh');
+  assert.equal(math2.tierBadge, 'Flagship');
+  assert.ok(math2.sources.some((s) => /dr-eriksen\.no/i.test(s)));
+  assert.equal(math2.sectionCount, 2);
+
+  // 2. Community sheet (FORK2910) with Coverage line, Canvas topics & created/updated timestamps
+  const fork = sp.describeReferenceSheet(
+    {
+      courseKey: 'FORK2910',
+      code: 'FORK2910',
+      school: 'BI Oslo',
+      title: 'Preliminary Course in Mathematics',
+      status: 'verified',
+      modelLabel: 'Study-OS Verified',
+      topics: ['Graphs', 'Numbers & Symbols', 'Algebraic Expressions'],
+      requestCount: 4,
+      createdAt: nowMs - 6 * 3600_000,
+      updatedAt: nowMs - 2 * 3600_000,
+    },
+    {
+      kind: 'community',
+      markdown: '# FORK 2910\n\n> **Coverage:** Official BI Oslo Canvas syllabus (Topics 1–12) · Bridges directly into EBA 1181.\n\n## 1. Graphs\nDetails here.',
+      toc: [{ level: 2, title: '1. Graphs' }],
+      nowMs,
+    }
+  );
+  assert.equal(fork.llmModel, 'Study-OS Verified');
+  assert.equal(fork.tierBadge, 'Verified');
+  assert.equal(fork.showSeparateUpdated, true);
+  assert.equal(fork.updatedRelative, '2h ago');
+  assert.ok(fork.sources.some((s) => /Official BI Oslo Canvas syllabus/i.test(s)));
+  assert.equal(fork.topics.length, 3);
+  const popHtml = sp.renderSheetDetailsPopoverHtml(fork);
+  assert.match(popHtml, /Generated \/ authored by/);
+  assert.match(popHtml, /Context &amp; grounding sources/);
+  assert.match(popHtml, /Last updated/);
+  assert.match(popHtml, /Graphs/);
+
+  // 3. Private local sheet
+  const priv = sp.describeReferenceSheet(
+    { id: 'priv-1', code: 'MY101', title: 'Custom Notes', modelLabel: 'Gemini 4 Hydrogen', sourceSummary: 'Uploaded PDF syllabus', createdAt: nowMs - 15 * 60_000 },
+    { kind: 'private', markdown: '# Custom Notes\n\n## Intro\nHello world.', toc: [{ level: 2, title: 'Intro' }], nowMs }
+  );
+  assert.equal(priv.tierBadge, 'Private · Local');
+  assert.equal(priv.llmModel, 'Gemini 4 Hydrogen');
+  assert.equal(priv.llmModelId, 'gemini-4-hydrogen');
+  assert.ok(priv.sources.includes('Uploaded PDF syllabus'));
+});
