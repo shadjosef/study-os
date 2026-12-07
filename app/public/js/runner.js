@@ -6765,14 +6765,17 @@ window.StudyRunner = (() => {
          </div>`;
 
     const provInfo = window.StudyProvenance?.describe?.(q, activeRun.bank) || null;
-    const provChipHtml = provInfo
+    // Inside an Exam run you already know you're sitting an official exam paper — hide redundant
+    // "Past Exam" & "Exam Priority" badges to keep the runner chrome distraction-free.
+    const isPracticeMeta = activeRun.mode !== 'exam';
+    const provChipHtml = isPracticeMeta && provInfo
       ? (window.StudyProvenance?.badgeHtml
           ? window.StudyProvenance.badgeHtml(q, activeRun.bank, { short: true, extraClass: 'runner-prov-pill' })
           : `<span class="prov-badge ${esc(provInfo.badgeClass || '')} runner-prov-pill" title="${esc(provInfo.tooltip || provInfo.label)}">${esc(provInfo.shortLabel || provInfo.label)}</span>`)
       : '';
     const prioInfo = window.StudyApp?.getExamPriorityInfo?.(q, activeRun.bank)
       || { isPriority: provInfo?.category === 'past_exam' || provInfo?.category === 'tutoring', isSyllabusGap: false };
-    const examPriorityChipHtml = prioInfo.isPriority
+    const examPriorityChipHtml = isPracticeMeta && prioInfo.isPriority
       ? `<span class="runner-priority-pill" title="${prioInfo.isSyllabusGap ? 'Testable current-year syllabus coverage that could appear on this year’s exam even if absent from past papers' : 'High exam priority official material'}">${icon('star', { size: 11, fill: 'currentColor' })}<span>${prioInfo.isSyllabusGap ? 'Exam Priority · Syllabus Gap' : 'Exam Priority'}</span></span>`
       : '';
     const difficultyLabel = ({ 1: 'Easy', 2: 'Medium', 3: 'Hard' })[Number(q.difficulty)];
