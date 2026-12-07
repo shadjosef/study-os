@@ -1108,8 +1108,14 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
             if route.endswith("/live"):
                 self.send_json(self._live_tutor().current())
             else:
-                self.send_json({"script": str(ROOT_DIR / "tools" / "study_os_mcp.py"),
-                                "port": self.server.server_address[1]})
+                uv_bin = shutil.which("uv") or str(Path.home() / ".local" / "bin" / "uv")
+                if not Path(uv_bin).exists():
+                    uv_bin = "uv"
+                self.send_json({
+                    "script": str(ROOT_DIR / "tools" / "study_os_mcp.py"),
+                    "port": self.server.server_address[1],
+                    "uv": uv_bin,
+                })
             return
 
         if route == "/api/pad/status":

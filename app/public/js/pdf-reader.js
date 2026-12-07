@@ -473,8 +473,13 @@ window.StudyPdf = (() => {
     return pageText.get(key);
   }
 
-  function boundsOf(surface, width, height) {
-    if (geometry.has(surface)) return geometry.get(surface);
+  function boundsOf(surface, width, height, cropRange = null) {
+    const hasCrop = Array.isArray(cropRange) && cropRange.length === 2
+      && Number.isFinite(cropRange[0]) && Number.isFinite(cropRange[1])
+      && cropRange[0] >= 0 && cropRange[0] < cropRange[1] && cropRange[1] <= 1;
+    const cacheKey = hasCrop ? `${cropRange[0].toFixed(3)}:${cropRange[1].toFixed(3)}` : 'full';
+    let surfaceCache = geometry.get(surface);
+    if (surfaceCache && surfaceCache[cacheKey]) return surfaceCache[cacheKey];
     const sampling = Math.min(1, 512 / Math.max(width, height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(width * sampling));
@@ -484,31 +489,47 @@ window.StudyPdf = (() => {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(surface, 0, 0, canvas.width, canvas.height);
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const yStart = hasCrop ? Math.max(0, Math.floor(canvas.height * cropRange[0])) : 0;
+    const yEnd = hasCrop ? Math.min(canvas.height, Math.ceil(canvas.height * cropRange[1])) : canvas.height;
     const columnInk = new Uint16Array(canvas.width);
     const rowInk = new Uint16Array(canvas.height);
-    for (let y = 0; y < canvas.height; y++) {
+    for (let y = yStart; y < yEnd; y++) {
       for (let x = 0; x < canvas.width; x++) {
         const i = (y * canvas.width + x) * 4;
-        if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) < 224) {
+        if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) < 216) {
           columnInk[x]++;
           rowInk[y]++;
         }
       }
     }
-    const extent = (counts) => {
-      // Any column/row with >= 2 dark pixels is real text/diagram ink; avoids tall graph axes clipping nearby text lines
-      const minimum = 2;
-      return [counts.findIndex((n) => n >= minimum), counts.findLastIndex((n) => n >= minimum)];
+    const extent = (counts, from = 0, to = counts.length) => {
+      // Threshold = 1 preserves thin rotated Y-axis labels on downsampled graphs without clipping
+      const minimum = 1;
+      let first = -1;
+      let last = -1;
+      for (let idx = from; idx < to; idx++) {
+        if (counts[idx] >= minimum) {
+          if (first < 0) first = idx;
+          last = idx;
+        }
+      }
+      return [first, last];
     };
     const [left, right] = extent(columnInk);
-    const [top, bottom] = extent(rowInk);
-    const axis = (first, last, limit, padRatio) => first < 0 ? [0, limit] :
-      [Math.max(0, Math.floor(first / sampling) - limit * padRatio),
-        Math.min(limit, Math.ceil((last + 1) / sampling) + limit * padRatio)];
-    const [x0, x1] = axis(left, right, width, 0.024);
-    const [y0, y1] = axis(top, bottom, height, 0.018);
-    const bounds = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
-    geometry.set(surface, bounds);
+    const [top, bottom] = extent(rowInk, yStart, yEnd);
+    const axis = (first, last, loLimit, hiLimit, limit, padRatio) => first < 0 ? [loLimit, hiLimit] :
+      [Math.max(loLimit, Math.floor(first / sampling) - limit * padRatio),
+        Math.min(hiLimit, Math.ceil((last + 1) / sampling) + limit * padRatio)];
+    const yLo = hasCrop ? Math.floor(height * cropRange[0]) : 0;
+    const yHi = hasCrop ? Math.ceil(height * cropRange[1]) : height;
+    const [x0, x1] = axis(left, right, 0, width, width, 0.036);
+    const [y0, y1] = axis(top, bottom, yLo, yHi, height, 0.016);
+    const bounds = { x: x0, y: y0, width: Math.max(1, x1 - x0), height: Math.max(1, y1 - y0) };
+    if (!surfaceCache) {
+      surfaceCache = Object.create(null);
+      geometry.set(surface, surfaceCache);
+    }
+    surfaceCache[cacheKey] = bounds;
     return bounds;
   }
 
@@ -585,15 +606,18 @@ window.StudyPdf = (() => {
     function paint() {
       const { width, height } = sourceSize();
       if (!width || !height || !scroller.clientWidth) return;
-      const full = { x: 0, y: 0, width, height };
+      const activeCrop = Array.isArray(state.cropRange) && !state.showFullPage ? state.cropRange : null;
+      const full = activeCrop
+        ? { x: 0, y: Math.floor(height * activeCrop[0]), width, height: Math.max(1, Math.ceil(height * (activeCrop[1] - activeCrop[0]))) }
+        : { x: 0, y: 0, width, height };
       let box = full;
       if (state.trim) {
         try {
-          box = cachedBoundsGetter ? cachedBoundsGetter(surface, width, height) : boundsOf(surface, width, height);
+          box = cachedBoundsGetter ? cachedBoundsGetter(surface, width, height) : boundsOf(surface, width, height, activeCrop);
         } catch {}
       }
       const isFullViewer = scroller.classList.contains('pdf-document-scroll');
-      const maxReadableWidth = isFullViewer ? 820 : (state.trim ? 640 : 700);
+      const maxReadableWidth = isFullViewer ? 980 : (activeCrop ? 580 : (state.trim ? 780 : 860));
       const baseWidth = Math.min(scroller.clientWidth, maxReadableWidth);
       const scale = (baseWidth / box.width) * (state.zoom / 100);
       paper.style.width = `${box.width * scale}px`;
@@ -604,7 +628,7 @@ window.StudyPdf = (() => {
       }
       Object.assign(surface.style, {
         width: `${width * scale}px`, height: `${height * scale}px`,
-        maxWidth: 'none', left: `${-box.x * scale}px`, top: `${-box.y * scale}px`,
+        maxWidth: 'none', maxHeight: 'none', left: `${-box.x * scale}px`, top: `${-box.y * scale}px`,
       });
       const levelEl = root.querySelector('[data-pdf-level]');
       const isZoomed = Math.abs(state.zoom - 100) >= 2;
@@ -624,6 +648,12 @@ window.StudyPdf = (() => {
           : (button.dataset.pdfFit === 'content') === Boolean(state.trim);
         button.setAttribute('aria-pressed', String(selected));
         button.classList.toggle('active', selected);
+      }
+      for (const cropBtn of root.querySelectorAll('[data-asset-crop-toggle]')) {
+        const showingFull = Boolean(state.showFullPage);
+        cropBtn.textContent = showingFull ? 'Crop figure' : 'Full page';
+        cropBtn.setAttribute('aria-pressed', String(showingFull));
+        cropBtn.classList.toggle('active', showingFull);
       }
     }
 
@@ -653,6 +683,14 @@ window.StudyPdf = (() => {
           paint();
           scroller.scrollTo(0, 0);
         } else setZoom(Math.round(state.zoom) + (button.dataset.pdfScale === '+' ? 20 : -20));
+      };
+    }
+    for (const cropBtn of root.querySelectorAll('[data-asset-crop-toggle]')) {
+      cropBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        state.showFullPage = !state.showFullPage;
+        paint();
+        scroller.scrollTo(0, 0);
       };
     }
     for (const resetBtn of root.querySelectorAll('[data-pdf-zoom-reset], [data-pdf-level]')) {
@@ -800,7 +838,17 @@ window.StudyPdf = (() => {
       const scroller = figure.querySelector('.pdf-zoom-scroll');
       const page = figure.querySelector('.pdf-zoom-page');
       const id = figure.dataset.pdfExcerpt;
-      const state = states[id] ||= { zoom: defZoom, trim: true };
+      const rawCrop = String(figure.dataset.assetCrop || '').trim();
+      let cropRange = null;
+      if (rawCrop) {
+        const parts = rawCrop.split(',').map(Number);
+        if (parts.length === 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1]) && parts[0] >= 0 && parts[0] < parts[1] && parts[1] <= 1) {
+          cropRange = parts;
+        }
+      }
+      const stateKey = cropRange ? `${id}@${rawCrop}` : id;
+      const state = states[stateKey] ||= { zoom: defZoom, trim: true, cropRange, showFullPage: false };
+      state.cropRange = cropRange;
       bindZoom(figure, scroller, page, source, state, () => ({
         width: source.naturalWidth, height: source.naturalHeight,
       }));

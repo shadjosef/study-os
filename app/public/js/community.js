@@ -2758,8 +2758,14 @@ window.StudyCommunity = (() => {
             m.questionId ? `Question ID: ${m.questionId}` : '',
             m.questionTitle ? `Title: ${m.questionTitle}` : '',
             m.kind ? `Kind: ${m.kind}` : '',
-            m.mode ? `Mode: ${m.mode}` : '',
-            m.viewport ? `Viewport: ${m.viewport}` : '',
+            m.mode ? `Mode: ${m.mode}${m.examStyle ? ` (${m.examStyle})` : ''}${m.retryMode && m.retryMode !== 'normal' ? ` · ${m.retryMode}` : ''}` : '',
+            m.questionIndex ? `Position: ${m.questionIndex}${m.questionStatus ? ` · status=${m.questionStatus}` : ''}${m.attemptCount ? ` · attempts=${m.attemptCount}` : ''}` : '',
+            m.readerTab ? `View: ${m.readerTab}${m.splitRatio ? ` · ${m.splitRatio}` : ''}${m.pdfPage ? ` · PDF p.${m.pdfPage}` : ''}${m.pdfZoom ? ` (${m.pdfZoom})` : ''}` : '',
+            m.aiModel ? `Adamlite: ${m.aiModel}${m.aiThinking ? ` (${m.aiThinking})` : ''}${m.aiFallback ? ` · fallback: ${m.aiFallback}` : ''}` : '',
+            m.hostMode ? `Host: ${m.hostMode}${m.lang ? ` · ${m.lang}` : ''}${m.padPaired && m.padPaired !== 'none' ? ` · pad=${m.padPaired}` : ''}` : '',
+            m.clientTime ? `Time: ${m.clientTime}${m.timezone ? ` (${m.timezone})` : ''}` : '',
+            m.viewport ? `Viewport: ${m.viewport}${m.theme ? ` · ${m.theme}` : ''}` : '',
+            m.lastError ? `LastError: ${m.lastError}` : '',
             f.pageContext && !m.questionId ? `Page: ${f.pageContext}` : '',
             shots.length ? `${shots.length} screenshot${shots.length === 1 ? '' : 's'} attached in Admin Feedback Inbox.` : '',
           ].filter(Boolean);
@@ -3535,6 +3541,12 @@ window.StudyCommunity = (() => {
     const form = root.querySelector('#community-feedback-form');
     const status = root.querySelector('#community-feedback-status');
     if (!form) return;
+    form.querySelector('textarea[name="message"]')?.addEventListener('keydown', (ev) => {
+      if ((ev.metaKey || ev.ctrlKey || ev.shiftKey) && !ev.altKey && ev.key === 'Enter' && !ev.isComposing) {
+        ev.preventDefault();
+        form.requestSubmit();
+      }
+    });
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const fd = new FormData(form);
@@ -3613,14 +3625,24 @@ window.StudyCommunity = (() => {
     let draftCategory = activeCat;
     let draftMessage = '';
     const liveCtx = window.StudyQuestionCopy?.tutorContext?.();
+    const aiDiag = window.StudyAiTutor?.getDiagnostics?.() || {};
     const autoMeta = {
       ...(liveCtx && liveCtx.mode === 'practice' ? {
         courseId: liveCtx.courseId || '',
+        courseCode: liveCtx.courseCode || '',
         questionId: liveCtx.questionId || '',
         questionTitle: liveCtx.title || '',
         mode: liveCtx.mode,
       } : {}),
       ...(initialMeta && typeof initialMeta === 'object' ? initialMeta : {}),
+      aiModel: aiDiag.lastModel || '',
+      aiFallback: aiDiag.lastFallback || '',
+      aiThinking: aiDiag.thinking || '',
+      aiByok: aiDiag.byokType || '',
+      hostMode: window.StudyApp?.isStaticMode?.() ? 'web' : 'desktop',
+      lang: document.documentElement.lang || 'en',
+      clientTime: new Date().toISOString(),
+      timezone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })(),
       url: `${window.location.pathname || '/'}${window.location.hash || ''}`.slice(0, 160),
       viewport: `${window.innerWidth}x${window.innerHeight}`,
       theme: document.documentElement.dataset.theme || '',
@@ -3657,8 +3679,8 @@ window.StudyCommunity = (() => {
             <span class="eyebrow">${esc(isPromptQueue ? tr('Study Isolation · Silent Queue', 'Studiefokus · Stille kø') : 'Study-OS')}</span>
             <h2 id="feedback-modal-title" style="margin:2px 0 4px">${esc(isPromptQueue ? tr('Queue for 18:30 Oslo', 'Legg i kø til 18:30 Oslo') : tr('Send Feedback', 'Send tilbakemelding'))}</h2>
             <p class="muted" style="margin:0;font-size:13px">${esc(isPromptQueue
-              ? tr('Fire-and-forget prompt or bug report — zero output now, handled automatically at 18:30 Oslo. (⌘Enter to send, ⌘V to paste screenshot)', 'Send inn en rask melding eller feilrapport — håndteres automatisk kl. 18:30 Oslo. (⌘Enter for å sende, ⌘V for skjermbilde)')
-              : tr('Report a bug, suggest a feature, or request a course.', 'Rapporter en feil, foreslå en funksjon eller etterspør et emne.'))}</p>
+              ? tr('Fire-and-forget prompt or bug report — zero output now, handled automatically at 18:30 Oslo. (Shift+Enter or ⌘Enter to send, ⌘V to paste screenshot)', 'Send inn en rask melding eller feilrapport — håndteres automatisk kl. 18:30 Oslo. (Shift+Enter eller ⌘Enter for å sende, ⌘V for skjermbilde)')
+              : tr('Report a bug, suggest a feature, or request a course. Exercise, timestamp & viewport are auto-attached (Shift+Enter to send).', 'Rapporter en feil, foreslå en funksjon eller etterspør et emne. Oppgave, tidspunkt og skjermstørrelse legges ved automatisk (Shift+Enter for å sende).'))}</p>
             ${ctxChip}
           </div>
           <button type="button" class="ios-done-btn" id="feedback-modal-done">${esc(tr('Done', 'Ferdig'))}</button>
@@ -3720,7 +3742,7 @@ window.StudyCommunity = (() => {
         }
       });
       msgBox?.addEventListener('keydown', (ev) => {
-        if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
+        if ((ev.metaKey || ev.ctrlKey || ev.shiftKey) && !ev.altKey && ev.key === 'Enter' && !ev.isComposing) {
           ev.preventDefault();
           form?.requestSubmit();
         }

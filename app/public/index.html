@@ -309,16 +309,28 @@
   <dialog data-nosnippet id="profile-gate" class="member-dialog auth-sheet" closedby="none" tabindex="-1" aria-label="Sign in to Study-OS"></dialog>
   <dialog data-nosnippet id="account-security-dialog" class="member-dialog security-sheet" tabindex="-1" aria-labelledby="security-sheet-title"></dialog>
   <dialog data-nosnippet id="tutor-dialog" class="member-dialog" aria-labelledby="tutor-title">
-    <h2 id="tutor-title">Adamlite &amp; Desktop MCP</h2>
-    <p>Connect Study-OS to your preferred assistant once. Live sharing sends the current practice question, your working, and readable source text to the local bridge.</p>
-    <div class="row-actions">
-      <button type="button" class="primary-btn" id="tutor-pair" hidden>Connect desktop app</button>
-      <button type="button" class="ghost-btn" id="tutor-copy-prompt">Copy tutor prompt</button>
+    <h2 id="tutor-title">External AI &amp; Desktop MCP</h2>
+    <p class="muted" style="margin-top:0">Choose how you want to connect your AI assistant to the live exercise on screen:</p>
+    <div class="playbook-card" style="margin-bottom:10px">
+      <strong style="display:block;margin-bottom:4px">Web &amp; Phone AI (Google AI Studio, Gemini, ChatGPT, Claude web)</strong>
+      <p class="muted" style="margin:0 0 8px;font-size:12.5px">Browser AI chats cannot connect to local MCP servers on your computer. Copy the active exercise directly or open the live Phone/Web Companion instead:</p>
+      <div class="row-actions">
+        <button type="button" class="primary-btn" id="tutor-copy-live-exercise">Copy live question + working</button>
+        <button type="button" class="ghost-btn" id="tutor-open-companion">Phone / Web Companion</button>
+      </div>
     </div>
-    <div id="tutor-local-controls" class="row-actions" hidden>
-      <button type="button" class="primary-btn" id="tutor-enable">Share current exercise</button>
-      <button type="button" class="ghost-btn" id="tutor-copy-codex">Copy Codex settings</button>
-      <button type="button" class="ghost-btn" id="tutor-copy-config">Copy MCP JSON</button>
+    <div class="playbook-card" style="margin-bottom:10px">
+      <strong style="display:block;margin-bottom:4px">Desktop MCP Apps (Antigravity, Claude Desktop, Cursor, Codex, Gemini CLI)</strong>
+      <p class="muted" style="margin:0 0 8px;font-size:12.5px">Paste the MCP JSON into your desktop app's config file (not into a web chat) — uses your resolved full <code>uv</code> path so GUI apps never hit <code>ENOENT</code>:<br><code>~/.gemini/antigravity/mcp_config.json</code> · <code>~/Library/Application Support/Claude/claude_desktop_config.json</code> · <code>~/.cursor/mcp.json</code></p>
+      <div class="row-actions" style="margin-bottom:6px">
+        <button type="button" class="primary-btn" id="tutor-pair" hidden>Connect desktop app</button>
+        <button type="button" class="ghost-btn" id="tutor-copy-prompt">Copy MCP tutor prompt</button>
+      </div>
+      <div id="tutor-local-controls" class="row-actions" hidden>
+        <button type="button" class="primary-btn" id="tutor-enable">Share current exercise</button>
+        <button type="button" class="ghost-btn" id="tutor-copy-codex">Copy Codex TOML</button>
+        <button type="button" class="ghost-btn" id="tutor-copy-config">Copy MCP JSON</button>
+      </div>
     </div>
     <p id="tutor-status" role="status"></p>
     <textarea readonly hidden id="tutor-copy-text" aria-label="Text to copy"></textarea>

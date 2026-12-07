@@ -476,21 +476,21 @@
   }
 
   /**
-   * Compute calibrated AI-Par target duration in seconds for a question in `learning` or `exam` mode.
-   * Calibrated for realistic-but-optimal A-student exam pacing (~20–30% faster than raw exam budget,
-   * accounting for PDF pointer scans, diagrams, math/code complexity, and written target length).
+   * Compute calibrated Adamlite Study-Sprint AI-Par target duration in seconds for a question in `learning` or `exam` mode.
+   * Calibrated for high-velocity active-recall study sprints (tighter than raw 3-hour exam time budgets
+   * so students cycle more questions per hour while keeping realistic floors for reading, diagrams, and writing).
    * @param {QuestionPacingLike | null | undefined} q
    * @param {'learning' | 'exam' | string} [profile='learning']
    * @returns {number}
    */
   function calibratedParSec(q, profile = 'learning') {
-    if (!q) return 90;
+    if (!q) return 60;
     const prof = profile === 'exam' ? 'exam' : 'learning';
-    const rawLearnSec = Math.max(30, Math.round((Number(q.pacing?.learning?.target) || (q.kind === 'mcq' ? 2.5 : 6)) * 60));
-    const rawExamSec = q.pacing?.exam?.target ? Math.max(30, Math.round(Number(q.pacing.exam.target) * 60)) : 0;
+    const rawLearnSec = Math.max(25, Math.round((Number(q.pacing?.learning?.target) || (q.kind === 'mcq' ? 1.5 : 4.5)) * 60));
+    const rawExamSec = q.pacing?.exam?.target ? Math.max(25, Math.round(Number(q.pacing.exam.target) * 60)) : 0;
+    const tier = resolveIntrinsicTier(q);
 
     if (q.kind === 'mcq') {
-      const tier = resolveIntrinsicTier(q);
       const opts = Array.isArray(q.options) ? q.options : [];
       const promptStr = String(q.promptMarkdown || '');
       const ctxStr = String(q.contextMarkdown || '');
@@ -507,41 +507,53 @@
       const hasMathOrCode = /\$[^$]+\$|\\frac|\\sum|```|\bdef\s+\w+|\bfor\s+\w+\s+in\b/.test(promptStr + ' ' + ctxStr);
 
       const effectiveTier = isPdfPointer ? Math.max(tier, 2) : tier;
-      const effectiveTextLen = isPdfPointer ? Math.max(textLen, 520) : textLen;
-      const baseLearn = effectiveTier === 1 ? 75 : effectiveTier === 2 ? 105 : 145;
-      const extraCap = effectiveTier === 1 ? 35 : effectiveTier === 2 ? 45 : 55;
-      const textExtra = Math.min(extraCap, Math.round(Math.max(0, effectiveTextLen - 140) / 14));
-      const complexityExtra = (hasVisual ? 20 : 0) + (hasMathOrCode ? 15 : 0);
-      const maxLearn = effectiveTier === 1 ? 125 : effectiveTier === 2 ? 175 : 230;
-      const learnCap = isPdfPointer ? Math.max(rawLearnSec, 150) : Math.max(rawLearnSec, baseLearn);
+      const effectiveTextLen = isPdfPointer ? Math.max(textLen, 420) : textLen;
+      const baseLearn = effectiveTier === 1 ? 45 : effectiveTier === 2 ? 65 : 90;
+      const extraCap = effectiveTier === 1 ? 20 : effectiveTier === 2 ? 25 : 35;
+      const textExtra = Math.min(extraCap, Math.round(Math.max(0, effectiveTextLen - 140) / 18));
+      const complexityExtra = (hasVisual ? 15 : 0) + (hasMathOrCode ? 12 : 0);
+      const maxLearn = effectiveTier === 1 ? 75 : effectiveTier === 2 ? 105 : 145;
+      const learnCap = isPdfPointer ? Math.max(rawLearnSec, 95) : Math.max(rawLearnSec, baseLearn);
       const learnSec = Math.min(learnCap, maxLearn, baseLearn + textExtra + complexityExtra);
       if (prof === 'exam') {
-        const examTarget = Math.max(60, Math.round(learnSec * 0.82));
-        if (isPdfPointer) return Math.max(105, examTarget);
-        return rawExamSec >= 60 ? Math.min(rawExamSec, examTarget) : examTarget;
+        const examTarget = Math.max(35, Math.round(learnSec * 0.85));
+        if (isPdfPointer) return Math.max(70, examTarget);
+        return rawExamSec >= 35 ? Math.min(rawExamSec, examTarget) : examTarget;
       }
       return learnSec;
     }
 
-    // Written / calculation / coding tasks: honor realistic word-count / complexity floors
-    const solWords = Number(q.solutionWordCount) > 0
-      ? Number(q.solutionWordCount)
-      : (q.kind === 'written' && q.solutionMarkdown
-          ? String(q.solutionMarkdown).trim().split(/\s+/).filter(Boolean).length
-          : 0);
-    // Realistic optimal written exam typing + structuring speed (~26 words/min, floor 150s, cap 720s floor)
-    const writtenWordFloorExam = q.kind === 'written' && solWords >= 35
-      ? Math.min(720, Math.max(150, Math.round((Math.min(solWords, 320) / 26) * 60)))
-      : 0;
-    const writtenWordFloorLearn = writtenWordFloorExam ? Math.round(writtenWordFloorExam * 1.2) : 0;
+    // Written tasks: sprint-paced active recall (write core mechanism + conclusion fast, ~36 wpm on concise ~58% of examiner prose)
+    if (q.kind === 'written') {
+      const solWords = Number(q.solutionWordCount) > 0
+        ? Number(q.solutionWordCount)
+        : (q.solutionMarkdown
+            ? String(q.solutionMarkdown).trim().split(/\s+/).filter(Boolean).length
+            : 0);
+      const targetWords = solWords >= 25
+        ? Math.min(200, Math.max(45, Math.round(solWords * 0.58)))
+        : (tier === 1 ? 70 : tier === 2 ? 105 : 145);
+      // 30s read/plan + ~36 wpm active-recall typing -> typical 110w written = ~3:30 (213s), capped tightly for sprints
+      const sprintLearnBase = Math.min(360, Math.max(105, Math.round(30 + (targetWords / 36) * 60)));
+      const sprintExamBase = Math.min(300, Math.max(90, Math.round(sprintLearnBase * 0.84)));
+      if (prof === 'exam') {
+        const scaledRaw = rawExamSec ? Math.min(300, Math.round(rawExamSec * 0.6)) : sprintExamBase;
+        return Math.min(300, Math.max(90, Math.round((sprintExamBase + scaledRaw) / 2)));
+      }
+      const scaledLearnRaw = Math.min(360, Math.round(rawLearnSec * 0.55));
+      return Math.min(360, Math.max(105, Math.round((sprintLearnBase + scaledLearnRaw) / 2)));
+    }
 
+    // Calculation / coding / WISEflow multi-field tasks: brisk sprint cap (2:00–7:00) instead of 15–30 min exam padding
+    const tierCapLearn = tier === 1 ? 240 : tier === 2 ? 360 : 450;
+    const tierCapExam = tier === 1 ? 200 : tier === 2 ? 300 : 390;
     if (prof === 'exam') {
       const baseExam = (rawExamSec && rawExamSec < rawLearnSec * 0.92)
-        ? rawExamSec
-        : Math.max(90, Math.round(rawLearnSec * 0.78));
-      return Math.max(90, baseExam, writtenWordFloorExam);
+        ? Math.round(rawExamSec * 0.72)
+        : Math.round(rawLearnSec * 0.6);
+      return Math.min(tierCapExam, Math.max(75, baseExam));
     }
-    return Math.max(120, rawLearnSec, writtenWordFloorLearn);
+    return Math.min(tierCapLearn, Math.max(90, Math.round(rawLearnSec * 0.68)));
   }
 
   /**

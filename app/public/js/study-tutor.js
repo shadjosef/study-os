@@ -149,13 +149,42 @@ window.StudyTutor = (() => {
     try {
       const response = await fetch('/api/tutor/config');
       if (!response.ok) throw new Error();
-      const { script, port } = await response.json();
+      const { script, port, uv } = await response.json();
+      const uvCmd = typeof uv === 'string' && uv.trim() ? uv.trim() : 'uv';
       const args = ['run', '--script', script, '--port', String(port)];
-      await copyText(codex ? `[mcp_servers.study-os]\ncommand = "uv"\nargs = ${JSON.stringify(args)}`
-        : JSON.stringify({ mcpServers: { 'study-os': { command: 'uv', args } } }, null, 2));
+      await copyText(codex ? `[mcp_servers.study-os]\ncommand = ${JSON.stringify(uvCmd)}\nargs = ${JSON.stringify(args)}`
+        : JSON.stringify({ mcpServers: { 'study-os': { command: uvCmd, args } } }, null, 2));
+      status.textContent = codex
+        ? 'Copied Codex TOML (with full uv path). Paste into ~/.codex/config.toml.'
+        : 'Copied Desktop MCP JSON (with full uv path). Paste into your desktop app config file — not into a web chat.';
     } catch {
-      status.textContent = 'Restart Study-OS to load the current desktop setup.';
+      status.textContent = 'Start Study-OS Desktop on 127.0.0.1:8765 to copy the local MCP config.';
     }
+  }
+
+  async function copyLiveExerciseForWebAi() {
+    const ctx = window.StudyQuestionCopy?.tutorContext?.();
+    if (!ctx || ctx.mode === 'waiting') {
+      status.textContent = 'Open an exercise first, then click Copy live question + working.';
+      return;
+    }
+    if (ctx.mode === 'blind') {
+      status.textContent = 'External AI copy is disabled during blind timed exams.';
+      return;
+    }
+    const parts = [
+      `Course: ${ctx.courseCode || ctx.courseId || 'Study-OS'} · ${ctx.title || ctx.questionId || ''}`,
+      ctx.topic ? `Topic: ${ctx.topic}` : '',
+      ctx.context ? `\nShared Context:\n${ctx.context}` : '',
+      ctx.prompt ? `\nQuestion:\n${ctx.prompt}` : '',
+      Array.isArray(ctx.options) && ctx.options.length
+        ? `\nOptions:\n${ctx.options.map((o, i) => `${'ABCDEF'[i] || i + 1}) ${o}`).join('\n')}`
+        : '',
+      ctx.draft ? `\nMy current working:\n${ctx.draft}` : '',
+      '\nTutor me step-by-step with one hint at a time. Check my working first and only give the full solution if I ask.',
+    ].filter(Boolean);
+    await copyText(parts.join('\n'));
+    status.textContent = 'Copied live exercise + working — paste directly into AI Studio, ChatGPT, Gemini, or Claude web.';
   }
 
   function isSharing() {
@@ -230,6 +259,15 @@ window.StudyTutor = (() => {
     status.textContent = 'Live exercise sharing is off.';
     window.StudyUI?.updateSettingsIndicators?.();
   };
+  document.getElementById('tutor-copy-live-exercise')?.addEventListener('click', () => copyLiveExerciseForWebAi());
+  document.getElementById('tutor-open-companion')?.addEventListener('click', () => {
+    if (dialog.open) dialog.close();
+    if (window.StudyPadSnap?.openCompanionModal) {
+      window.StudyPadSnap.openCompanionModal();
+    } else {
+      window.open('./companion.html', '_blank', 'noopener');
+    }
+  });
   document.getElementById('tutor-copy-prompt').onclick = () => copyText(prompt);
   document.getElementById('tutor-copy-codex').onclick = () => copySetup(true);
   document.getElementById('tutor-copy-config').onclick = () => copySetup(false);

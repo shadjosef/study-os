@@ -34,14 +34,37 @@ function cleanMeta(raw) {
   const fields = [
     ['courseId', 64],
     ['courseCode', 32],
+    ['collectionId', 64],
     ['questionId', 120],
     ['questionTitle', 120],
+    ['questionIndex', 24],
     ['kind', 24],
     ['topicId', 32],
     ['mode', 24],
+    ['examStyle', 24],
+    ['retryMode', 16],
+    ['questionStatus', 24],
+    ['attemptCount', 12],
+    ['revealed', 12],
+    ['readerTab', 24],
+    ['splitRatio', 24],
+    ['pdfSource', 120],
+    ['pdfPage', 16],
+    ['pdfZoom', 16],
+    ['contextCardOpen', 12],
+    ['aiModel', 64],
+    ['aiFallback', 120],
+    ['aiThinking', 24],
+    ['aiByok', 24],
+    ['padPaired', 24],
+    ['hostMode', 24],
+    ['lang', 16],
+    ['clientTime', 40],
+    ['timezone', 48],
     ['url', 160],
     ['viewport', 24],
     ['theme', 16],
+    ['lastError', 240],
   ];
   for (const [k, max] of fields) {
     if (raw[k] != null && String(raw[k]).trim()) {
@@ -49,8 +72,15 @@ function cleanMeta(raw) {
     }
   }
   if (!Object.keys(picked).length) return '';
-  const serialized = JSON.stringify(picked);
-  return serialized.length <= 1200 ? serialized : '';
+  let serialized = JSON.stringify(picked);
+  if (serialized.length > 2600) {
+    const keys = Object.keys(picked);
+    while (keys.length && serialized.length > 2600) {
+      delete picked[keys.pop()];
+      serialized = JSON.stringify(picked);
+    }
+  }
+  return Object.keys(picked).length ? serialized : '';
 }
 
 export async function handleFeedback({ request, path, db, me, isAdmin, now, data, reply }) {

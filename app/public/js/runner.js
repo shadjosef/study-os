@@ -2110,6 +2110,21 @@ window.StudyRunner = (() => {
     return normalizeCompareText(q?.contextMarkdown || '');
   }
 
+  function caseSiblingProgress(q, run) {
+    if (!run || !q) return null;
+    const sig = contextSignature(q);
+    if (!sig || sig.length < 40) return null;
+    const siblings = [];
+    for (const qid of run.questionIds || []) {
+      const cand = run.questionsById?.[qid];
+      if (cand && contextSignature(cand) === sig) siblings.push(qid);
+    }
+    if (siblings.length < 2) return null;
+    const pos = siblings.indexOf(q.id);
+    if (pos < 0) return null;
+    return { index: pos + 1, total: siblings.length };
+  }
+
   function isSameCaseContextAsPrevious(q, run) {
     if (!run || !q || (Number(run.index) || 0) <= 0) return false;
     const sig = contextSignature(q);
@@ -2182,9 +2197,11 @@ window.StudyRunner = (() => {
       const rec = window.StudyApp.getProgressRecord(qid) || {};
       const canRestoreWork = !activeRun.freshExamSit && !activeRun.replayMastered;
       const savedWork = canRestoreWork ? (window.StudyApp.getLatestSavedWork?.(qid) || {}) : {};
-      const resumeStructured = canRestoreWork && (
+      const isAlreadyGraded = rec.status === 'done' || rec.status === 'revisit' || Boolean(rec.lastAttemptAt && rec.status !== 'in_progress');
+      const resumeStructured = canRestoreWork && !isAlreadyGraded && (
         activeRun.mode === 'exam'
-        || (rec.status !== 'done' && (rec.status === 'in_progress' || (!rec.lastAttemptAt && !rec.attemptCount && !rec.pbEffectiveSec)))
+        || rec.status === 'in_progress'
+        || (!rec.lastAttemptAt && !rec.attemptCount && !rec.pbEffectiveSec)
       );
       const prof = activeRun.profile || 'learning';
       const pSpec = q?.pacing?.[prof] || q?.pacing?.learning || { target: 3, min: 2, max: 5 };
@@ -2207,7 +2224,9 @@ window.StudyRunner = (() => {
         refOpenCount: 0,
         refSec: 0,
         refLastTickMs: null,
-        choice: resumeStructured ? (rec.savedChoice ?? savedWork.choice ?? null) : null,
+        choice: resumeStructured && rec.status !== 'revisit' && rec.status !== 'done'
+          ? (rec.savedChoice ?? savedWork.choice ?? null)
+          : null,
         optionOrder: buildMcqOptionOrder(q),
         contextCardOpen: null,
         draft: canRestoreWork ? (rec.savedDraft || savedWork.draft || '') : '',
@@ -4136,9 +4155,21 @@ window.StudyRunner = (() => {
                  ${entry.memberAsset ? memberDownload(entry.memberAsset) : `<button type="button" class="mini-tool-btn" data-open-native-pdf="${esc(entry.openAppUrl)}">PDF App</button>`}
                </span>`
             : '';
-        return `<figure class="pdf-figure" data-fig-idx="${idx}" data-pdf-excerpt="${esc(rel)}">
+        const cropArr = Array.isArray(a?.crop) && a.crop.length === 2
+          && Number.isFinite(Number(a.crop[0])) && Number.isFinite(Number(a.crop[1]))
+          && Number(a.crop[0]) >= 0 && Number(a.crop[0]) < Number(a.crop[1]) && Number(a.crop[1]) <= 1
+          ? [Number(a.crop[0]), Number(a.crop[1])]
+          : null;
+        const cropAttr = cropArr ? ` data-asset-crop="${cropArr[0]},${cropArr[1]}"` : '';
+        const cropToggleBtn = cropArr
+          ? '<button type="button" class="mini-tool-btn" data-asset-crop-toggle aria-pressed="false" title="Toggle between cropped figure and full exam page">Full page</button>'
+          : '';
+        const toolbarHtml = cropToggleBtn
+          ? window.StudyPdf.toolbar().replace('</div>', `${cropToggleBtn}</div>`)
+          : window.StudyPdf.toolbar();
+        return `<figure class="pdf-figure" data-fig-idx="${idx}" data-pdf-excerpt="${esc(rel)}"${cropAttr}>
           <figcaption><span>${esc(cap || srcMeta?.title || 'Source excerpt')}</span>${pdfActions}</figcaption>
-          ${window.StudyPdf.toolbar()}
+          ${toolbarHtml}
           <div class="pdf-zoom-scroll pdf-figure-scroll" tabindex="0" aria-label="Scrollable question excerpt">
             <div class="pdf-zoom-page">
               <img ${privateAsset ? memberPreviewAttrs(privateAsset) : `src="${esc(srcUrl)}"`} alt="${esc(cap || 'Question excerpt')}" loading="eager">
@@ -5783,15 +5814,25 @@ window.StudyRunner = (() => {
       const isBareLetterMcq = q.kind === 'mcq' && Array.isArray(q.options) && q.options.length >= 2
         && q.options.every((o) => /^[A-F]$/i.test(String(o || '').trim()));
       const isPointerPrompt = /^\s*open the original paper and answer\b/i.test(rawPromptStr) || isBareLetterMcq;
-      const isStandaloneMcq = !isPointerPrompt && q.kind === 'mcq' && q.options?.length >= 2 && rawPromptStr && !promptAssets.length
-        && !/\b(figure|diagram|graph|table|chart|image|shown (?:above|below))\b/i.test([rawPromptStr, ...q.options].join(' '));
+      const VISUAL_REF_RE = /\b(sheet above|pages? above|shown (?:above|below)|illustrated (?:above|below)|model illustrated|following (?:figure|graph|diagram|table|chart)|(?:the|this|in the|from the|using the|take|use|see)\s+(?:figure|figures|graph|diagram|chart|table)\b|\b(?:figure|graph|diagram|chart|table)\s+(?:above|below|\d+)|figure\s*\d+|fig\.\s*\d+|figur(?:en|ene)?\s*(?:\d+|over|under|nedenfor|ovenfor)?|diagram(?:met)?\s*(?:over|under|nedenfor|ovenfor)?|tabell(?:en)?\s*(?:over|under|nedenfor|ovenfor)?|graf(?:en)?\s*(?:over|under|nedenfor|ovenfor)?)\b/i;
+      const promptAndOptsText = [rawPromptStr, ...(Array.isArray(q.options) ? q.options : [])].join(' ');
+      const promptNeedsVisual = !svgHtml && (
+        VISUAL_REF_RE.test(promptAndOptsText)
+        || (Boolean(contextAssetsHtml) && VISUAL_REF_RE.test(dedupedContextMd))
+      );
+      const isStandaloneMcq = !isPointerPrompt && q.kind === 'mcq' && q.options?.length >= 2 && Boolean(rawPromptStr) && !promptNeedsVisual;
       const hasCompleteMcqDiagram = Boolean(q.kind === 'mcq' && svgHtml);
-      const hasFullTranscribedPrompt = !isPointerPrompt && (hasCompleteMcqDiagram || ((rawPromptStr.length >= 140 || isStandaloneMcq)
-        && !/\b(sheet above|pages? above|shown above|figure\s*\d|in the figure|in the graph|graph below|diagram below|table above|chart above)\b/i.test(rawPromptStr)));
+      const hasFullTranscribedPrompt = !isPointerPrompt && (
+        hasCompleteMcqDiagram
+        || isStandaloneMcq
+        || (rawPromptStr.length >= 40 && !promptNeedsVisual)
+      );
       const rawScanHtml = `${promptAssetsHtml}${inlineLocalPrompt.html}`;
       const scanPageCount = (promptAssets?.length || 0) + (filteredPromptPdfs?.length || 0);
+      const hasInlineFigureAlready = Boolean(svgHtml || contextAssetsHtml);
+      const autoExpandOrigSheet = Boolean(promptNeedsVisual && !hasInlineFigureAlready);
       const collapsedScanHtml = rawScanHtml
-        ? `<details class="orig-sheet-details">
+        ? `<details class="orig-sheet-details"${autoExpandOrigSheet ? ' open' : ''}>
              <summary>Original BI sheet ${scanPageCount > 1 ? `(${scanPageCount} pages)` : '(PDF / scan)'}</summary>
              <div class="orig-sheet-body">${rawScanHtml}</div>
            </details>`
@@ -5801,11 +5842,15 @@ window.StudyRunner = (() => {
 
       const hasRepeatedContext = isSameCaseContextAsPrevious(q, activeRun);
       const hasRepeatedFigure = isSameFigureAssetAsPrevious(q, activeRun);
+      const siblingInfo = caseSiblingProgress(q, activeRun);
+      const subpartChipHtml = siblingInfo
+        ? `<div class="runner-subpart-pill" title="Shared multi-part case — write only this sub-question's answer here"><span>Part ${siblingInfo.index} of ${siblingInfo.total} · Answer only this sub-question here</span></div>`
+        : '';
       const hasFigureOrDiagramInContext = Boolean(
         contextAssetsHtml ||
         /!\[[^\]]*\]\(|<img\b|<svg\b|\b(?:figure|diagram|graph|ws[–-]ps)\b/i.test(dedupedContextMd)
       );
-      const embedScanInContextCard = Boolean(!isPointerPrompt && rawScanHtml && !hasFullTranscribedPrompt && rawPromptStr.length >= 60);
+      const embedScanInContextCard = Boolean(!isPointerPrompt && rawScanHtml && !hasFullTranscribedPrompt && !contextAssetsHtml && rawPromptStr.length >= 60);
       const usePromptFirstCaseLayout = Boolean(
         effectivePromptMdHtml && (
           dedupedContextMd.length > 280 ||
@@ -5823,15 +5868,21 @@ window.StudyRunner = (() => {
           contextHtml,
           embedScanInContextCard ? `<div class="runner-context-figures">${rawScanHtml}</div>` : '',
         ].filter(Boolean);
+        // Auto-keep Shared Case Context & Figure OPEN whenever the current sub-question explicitly needs a figure/model!
+        const defaultContextOpen = (promptNeedsVisual || Boolean(contextAssetsHtml && VISUAL_REF_RE.test(promptAndOptsText)))
+          ? true
+          : !(hasRepeatedContext || hasRepeatedFigure);
         const contextCardOpen = typeof st.contextCardOpen === 'boolean'
           ? st.contextCardOpen
-          : !(hasRepeatedContext || hasRepeatedFigure);
+          : defaultContextOpen;
         const hasAnyVisualFigure = Boolean(
           contextAssetsHtml ||
           embedScanInContextCard ||
           /!\[[^\]]*\]\(|<img\b|<svg\b|\b(?:figure|diagram|graph)\b/i.test(dedupedContextMd)
         );
-        const cardLabel = hasAnyVisualFigure ? 'Shared Case Context & Figure' : 'Shared Case Context';
+        const cardLabel = !dedupedContextMd && contextAssetsHtml
+          ? 'Question Figure'
+          : (hasAnyVisualFigure ? 'Shared Case Context & Figure' : 'Shared Case Context');
         const cardPill = (hasRepeatedContext || hasRepeatedFigure)
           ? '<span class="runner-context-pill">Same setup as previous part</span>'
           : (contextAssetsHtml || embedScanInContextCard || /!\[[^\]]*\]\(|<img\b/i.test(dedupedContextMd))
@@ -5850,11 +5901,12 @@ window.StudyRunner = (() => {
                <div class="runner-context-body">${contextBodyParts.join('')}</div>
              </details>`
           : '';
-        taskContentHtml = `${effectivePromptMdHtml}${svgHtml}${contextCardHtml}${!embedScanInContextCard ? collapsedScanHtml : ''}`;
+        taskContentHtml = `${subpartChipHtml}${effectivePromptMdHtml}${svgHtml}${contextCardHtml}${!embedScanInContextCard ? collapsedScanHtml : ''}`;
       } else {
-        taskContentHtml = `${contextHtml}${hasFullTranscribedPrompt
-          ? `${svgHtml}${effectivePromptMdHtml}${collapsedScanHtml}`
-          : `${rawScanHtml}${svgHtml}${effectivePromptMdHtml}`}`;
+        // Prompt ALWAYS comes before any scan/figure so short prompts never end up orphaned below a full-page sheet!
+        taskContentHtml = `${subpartChipHtml}${contextHtml}${effectivePromptMdHtml}${svgHtml}${hasFullTranscribedPrompt
+          ? collapsedScanHtml
+          : (autoExpandOrigSheet ? rawScanHtml : collapsedScanHtml)}`;
       }
 
       readerBodyHtml = `
@@ -6071,9 +6123,9 @@ window.StudyRunner = (() => {
     const renderDraftMediaBlock = (stObj, autoSaveTxt, { skipStrip = false, skipFileInput = false } = {}) => {
       const desktopAttachMenuHtml = (!skipFileInput && !isPhoneTouch)
         ? `<details class="draft-media-menu" id="draft-media-menu">
-             <summary class="mini-tool-btn draft-media-trigger${hasActivePadOrPeek ? ' is-live' : ''}" title="Tablet Live Pad, Live Peek, screenshot paste &amp; photo upload">
-               ${hasActivePadOrPeek ? '<span class="live-dot" aria-hidden="true"></span>' : icon('tablet', { size: 13 })}
-               <span>${ipadSess ? 'Live Pad' : livePeekActive ? 'Live Peek' : 'Pad &amp; Attach'}</span>
+             <summary class="mini-tool-btn draft-media-trigger${hasActivePadOrPeek && !livePadPillVisible ? ' is-live' : ''}" title="Tablet Live Pad, Live Peek, screenshot paste &amp; photo upload">
+               ${hasActivePadOrPeek && !livePadPillVisible ? '<span class="live-dot" aria-hidden="true"></span>' : icon('tablet', { size: 13 })}
+               <span>${livePadPillVisible ? 'Pad Tools' : (ipadSess ? 'Live Pad' : livePeekActive ? 'Live Peek' : 'Pad &amp; Attach')}</span>
              </summary>
              <div class="draft-media-dropdown">
                ${padSnapBtnHtml}
@@ -6699,7 +6751,8 @@ window.StudyRunner = (() => {
                 <span>Report issue</span>
                 <button type="button" class="quick-fix-close-btn" id="quick-fix-close-btn" aria-label="Close issue report">&times;</button>
               </div>
-              <textarea id="quick-fix-text" rows="3" maxlength="1500" placeholder="What's broken or wrong here? Paste (⌘V) or attach up to 4 screenshots…">${esc(st.quickFixDraft || '')}</textarea>
+              <div class="muted" style="font-size:11px;margin:0 0 6px;line-height:1.35">Auto-attached: <strong>${esc(activeRun.courseMeta?.code || activeRun.courseMeta?.courseId || 'Course')}</strong> · ${esc(String(q.title || q.id || '').slice(0, 44))} (${activeRun.index + 1}/${activeRun.questionIds.length}) · ${esc(st.readerTab || 'task')} · timestamp &amp; viewport</div>
+              <textarea id="quick-fix-text" rows="3" maxlength="1500" placeholder="What's broken or wrong here? Paste (⌘V) screenshots · Shift+Enter to send…">${esc(st.quickFixDraft || '')}</textarea>
               <div class="quick-fix-shots-list" id="quick-fix-shots-list"${(st.quickFixShots?.length > 0) ? '' : ' hidden'}></div>
               <div class="quick-fix-actions">
                 <button type="button" class="ghost-btn quick-fix-shot-btn" id="quick-fix-shot-btn">
@@ -6711,7 +6764,7 @@ window.StudyRunner = (() => {
                   <span id="quick-fix-shot-lbl">${(st.quickFixShots?.length > 0) ? `Add photo (${st.quickFixShots.length}/4)` : 'Screenshot'}</span>
                 </button>
                 <input type="file" id="quick-fix-file" accept="image/*" multiple hidden>
-                <button type="button" class="primary-btn quick-fix-send-btn" id="quick-fix-send-btn">Send</button>
+                <button type="button" class="primary-btn quick-fix-send-btn" id="quick-fix-send-btn" title="Send report (Shift+Enter or ⌘Enter)">Send (⇧↵)</button>
               </div>
             </div>
           </div>
@@ -6722,7 +6775,7 @@ window.StudyRunner = (() => {
 
     // Primary Action Button
     const canHint = st.hintsUsed < hintsArr.length && !st.revealed;
-    const solKeyTip = sc.solution ? `Shortcut: ${sc.solution.toUpperCase()} or Cmd/Ctrl+Enter` : 'Shortcut: Cmd/Ctrl+Enter';
+    const solKeyTip = sc.solution ? `Shortcut: ${sc.solution.toUpperCase()}, Shift+Enter, or Cmd/Ctrl+Enter` : 'Shortcut: Shift+Enter or Cmd/Ctrl+Enter';
     let primaryActionBtn = '';
     if (isBlindUnfinished) {
       primaryActionBtn = hasMoreQuestions
@@ -6814,7 +6867,7 @@ window.StudyRunner = (() => {
     `
         : `
       <div class="kbd-hint-bar" data-study-help>
-        ${q.kind === 'mcq' ? (instantMcq ? `<span><kbd>1–${Math.max(2, mcqOptCount)}</kbd>/<kbd>A–${mcqMaxLetter}</kbd> Answer</span>` : `<span><kbd>1–${Math.max(2, mcqOptCount)}</kbd>/<kbd>A–${mcqMaxLetter}</kbd> Select</span>`) : '<span><kbd>⌘/Ctrl+↵</kbd> Reveal</span>'}
+        ${q.kind === 'mcq' ? (instantMcq ? `<span><kbd>1–${Math.max(2, mcqOptCount)}</kbd>/<kbd>A–${mcqMaxLetter}</kbd> Answer</span>` : `<span><kbd>1–${Math.max(2, mcqOptCount)}</kbd>/<kbd>A–${mcqMaxLetter}</kbd> Select</span>`) : '<span><kbd>⇧/⌘+↵</kbd> Reveal</span>'}
         ${kbdSpan(sc.solution, 'Solution')}
         <span><kbd>→</kbd>${sc.next ? `/<kbd>${esc(sc.next.toUpperCase())}</kbd>` : ''}/<kbd>Enter</kbd> Check/Next</span>
         ${(hintsArr.length || canAiHintFallback) ? kbdSpan(sc.hint, 'Hint') : ''}
@@ -7081,6 +7134,8 @@ window.StudyRunner = (() => {
       ctxCard.querySelectorAll('.pdf-figure img').forEach((img) => {
         img.addEventListener('click', (ev) => {
           if (!img.src || ev.target?.closest?.('.pdf-zoom-tools')) return;
+          const scroller = img.closest('.pdf-zoom-scroll');
+          if (scroller && Date.now() - Number(scroller.dataset.justPanned || 0) < 350) return;
           ev.stopPropagation();
           window.StudyUI?.openLightbox?.(img.src, img.alt || 'Shared case figure', { isPdf: true });
         });
@@ -8687,7 +8742,7 @@ window.StudyRunner = (() => {
       });
       numEl.addEventListener('keydown', (ev) => {
         if (ev.isComposing) return;
-        if (ev.key === 'Enter' && canLiveNum && !(ev.metaKey || ev.ctrlKey)) {
+        if (ev.key === 'Enter' && canLiveNum && !(ev.metaKey || ev.ctrlKey || ev.shiftKey)) {
           ev.preventDefault();
           ev.stopPropagation();
           const prevT = wfAutoCheckTimers.get('_numeric_check');
@@ -9218,14 +9273,41 @@ window.StudyRunner = (() => {
         sendBtn.disabled = true;
         sendBtn.textContent = 'Sending…';
         try {
+          const aiDiag = window.StudyAiTutor?.getDiagnostics?.() || {};
+          const curPdf = Array.isArray(sourcePdfs) ? sourcePdfs[Math.max(0, Math.min(sourcePdfs.length - 1, Number(st.selectedPdfIdx) || 0))] : null;
+          const activePdfZoom = document.querySelector('#runner-question-card [data-pdf-level]')?.textContent?.trim() || '';
+          const padState = window.StudyPadSnap?.getPeerStatus?.() || {};
+          const recNow = window.StudyApp.getProgressRecord(q.id) || {};
           const meta = {
             courseId: activeRun.courseMeta?.courseId || '',
             courseCode: activeRun.courseMeta?.code || '',
+            collectionId: String(q.collectionId || activeRun.examCollectionId || ''),
             questionId: q.id || '',
             questionTitle: String(q.title || '').slice(0, 120),
+            questionIndex: `${activeRun.index + 1}/${activeRun.questionIds.length}`,
             kind: q.kind || '',
             topicId: String(q.topicId ?? ''),
             mode: activeRun.mode || '',
+            examStyle: activeRun.examStyle || '',
+            retryMode: activeRun.retryFailedOnly ? 'retry_failed' : activeRun.freshExamSit ? 'fresh_sit' : 'normal',
+            questionStatus: recNow.status || 'not_started',
+            attemptCount: String(Number(recNow.attemptCount || 0)),
+            revealed: st.revealed ? 'yes' : 'no',
+            readerTab: st.readerTab || 'task',
+            splitRatio: String(getRunnerUiPrefs()?.splitRatio || 'wide-left'),
+            pdfSource: curPdf?.title ? String(curPdf.title).slice(0, 120) : '',
+            pdfPage: curPdf?.page ? String(curPdf.page) : '',
+            pdfZoom: activePdfZoom,
+            contextCardOpen: st.contextCardOpen === null ? 'auto' : (st.contextCardOpen ? 'open' : 'closed'),
+            aiModel: aiDiag.lastModel || '',
+            aiFallback: aiDiag.lastFallback || '',
+            aiThinking: aiDiag.thinking || '',
+            aiByok: aiDiag.byokType || '',
+            padPaired: padState.padOnline ? 'online' : padState.wsConnected ? 'ws_ready' : (window.StudyPadSnap?.getSession?.() ? 'paired' : 'none'),
+            hostMode: window.StudyApp?.isStaticMode?.() ? 'web' : 'desktop',
+            lang: document.documentElement.lang || 'en',
+            clientTime: new Date().toISOString(),
+            timezone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })(),
             url: location.pathname + location.hash,
             viewport: `${window.innerWidth}x${window.innerHeight}`,
             theme: document.documentElement.dataset.theme || 'light',
@@ -9255,7 +9337,7 @@ window.StudyRunner = (() => {
 
       sendBtn.addEventListener('click', doSend);
       ta.addEventListener('keydown', (ev) => {
-        if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
+        if ((ev.metaKey || ev.ctrlKey || ev.shiftKey) && !ev.altKey && ev.key === 'Enter' && !ev.isComposing) {
           ev.preventDefault();
           ev.stopPropagation();
           doSend();
@@ -10477,10 +10559,11 @@ window.StudyRunner = (() => {
         e.stopImmediatePropagation();
       };
 
-      // Cmd/Ctrl + Enter works even while typing inside the answer textarea:
+      // Shift+Enter or Cmd/Ctrl+Enter works even while typing inside the answer textarea:
       // 1st press -> Reveal Solution / Check Answer; 2nd press -> Got It Right & Next Question!
+      // (Plain Enter keeps creating normal line breaks inside textareas.)
       if (e.isComposing) return;
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key === 'Enter') {
+      if ((e.metaKey || e.ctrlKey || e.shiftKey) && !e.altKey && e.key === 'Enter') {
         const primary =
           document.getElementById('btn-check-mcq') ||
           document.getElementById('btn-check-wf') ||

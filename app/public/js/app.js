@@ -1026,10 +1026,12 @@ window.StudyApp = (() => {
     }
 
     if (prof === 'exam') {
-      if (rawExamSec && rawExamSec < rawLearnSec * 0.92) return rawExamSec;
-      return Math.max(45, Math.round(rawLearnSec * 0.78));
+      const scaled = rawExamSec && rawExamSec < rawLearnSec * 0.92
+        ? Math.round(rawExamSec * 0.65)
+        : Math.round(rawLearnSec * 0.58);
+      return Math.min(360, Math.max(45, scaled));
     }
-    return rawLearnSec;
+    return Math.min(420, Math.max(60, Math.round(rawLearnSec * 0.62)));
   }
 
   function isAutoGradedAttempt(a) {

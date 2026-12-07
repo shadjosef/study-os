@@ -86,6 +86,8 @@ window.StudyAiTutor = (() => {
   // ---------------------------------------------------------------------------
   // STORAGE & PREFERENCES
   // ---------------------------------------------------------------------------
+  let lastReplyDiag = { modelLabel: '', modelId: '', fallbackFrom: '', fallbackReason: '', provider: '' };
+
   function loadStoredChats() {
     try {
       const raw = JSON.parse(localStorage.getItem(CHATS_KEY) || '[]');
@@ -107,6 +109,7 @@ window.StudyAiTutor = (() => {
               role: m.role,
               text: m.text,
               meta: String(m.meta || ''),
+              ...(m.fallbackFrom ? { fallbackFrom: String(m.fallbackFrom), fallbackReason: String(m.fallbackReason || '') } : {}),
               attachments: Array.isArray(m.attachments) ? m.attachments.slice(0, 3) : [],
             })),
         }));
@@ -769,7 +772,85 @@ window.StudyAiTutor = (() => {
     return lines.join('\n');
   }
 
+  async function streamDirectOpenRouter(apiKey, thinking, action, contextBlock, history, userPrompt, attachments, onDelta, discipline = 'general') {
+    const hasStudentWork = attachments.some((a) => a.kind === 'image' && a.isStudentWork);
+    const hasAutoImage = attachments.some((a) => a.kind === 'image' && !a.isStudentWork);
+    const systemInstruction = buildSystemInstruction(action, thinking, contextBlock, hasAutoImage, hasStudentWork, discipline);
+    const messages = [{ role: 'system', content: systemInstruction }];
+    for (const turn of history.slice(-8)) {
+      messages.push({ role: turn.role === 'assistant' ? 'assistant' : 'user', content: turn.text });
+    }
+    const textAtts = attachments.filter((a) => a.kind === 'text').map((a) => `ATTACHED FILE (${a.name}):\n${a.text}`).join('\n\n');
+    const finalText = textAtts ? `${textAtts}\n\n${userPrompt}` : userPrompt;
+    const imgAtts = attachments.filter((a) => a.kind === 'image');
+    if (imgAtts.length) {
+      const content = [{ type: 'text', text: finalText }];
+      for (const att of imgAtts) {
+        content.push({ type: 'image_url', image_url: { url: `data:${att.mimeType};base64,${att.base64}` } });
+      }
+      messages.push({ role: 'user', content });
+    } else {
+      messages.push({ role: 'user', content: finalText });
+    }
+    const maxTok = thinking === 'minimal' ? 1024 : thinking === 'low' ? 1400 : thinking === 'medium' ? 2048 : 3072;
+    const orModels = [
+      { id: 'google/gemini-2.5-flash', label: 'OpenRouter · Gemini 2.5 Flash' },
+      { id: 'openai/gpt-4.1-mini', label: 'OpenRouter · GPT-4.1 mini' },
+    ];
+    let lastErr = 'OpenRouter API request failed.';
+    for (const model of orModels) {
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+          'HTTP-Referer': location.origin,
+          'X-Title': 'Study-OS Adamlite',
+        },
+        body: JSON.stringify({ model: model.id, messages, max_tokens: maxTok, temperature: 0.3, stream: true }),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        lastErr = errBody?.error?.message || `OpenRouter HTTP ${res.status}`;
+        if (res.status === 404 || res.status === 429 || res.status === 503) continue;
+        throw new Error(lastErr);
+      }
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      let full = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop() || '';
+        for (const line of lines) {
+          if (!line.startsWith('data:')) continue;
+          const raw = line.slice(5).trim();
+          if (!raw || raw === '[DONE]') continue;
+          try {
+            const payload = JSON.parse(raw);
+            const delta = payload?.choices?.[0]?.delta?.content || '';
+            if (delta) {
+              full += delta;
+              if (typeof onDelta === 'function') onDelta(delta, full);
+            }
+          } catch {}
+        }
+      }
+      if (full.trim()) {
+        return { reply: full.trim(), provider: 'openrouter', modelLabel: `${model.label} · Key`, modelId: model.id };
+      }
+      lastErr = 'Empty response from OpenRouter.';
+    }
+    throw new Error(lastErr);
+  }
+
   async function streamDirectGemini(apiKey, _preferredModel, thinking, action, contextBlock, history, userPrompt, attachments, onDelta, discipline = 'general') {
+    if (/^sk-or-/i.test(String(apiKey || '').trim())) {
+      return streamDirectOpenRouter(apiKey, thinking, action, contextBlock, history, userPrompt, attachments, onDelta, discipline);
+    }
     const models = BYOK_AUTO_CHAIN;
 
     const hasStudentWork = attachments.some((a) => a.kind === 'image' && a.isStudentWork);
@@ -792,7 +873,9 @@ window.StudyAiTutor = (() => {
     const maxTok = thinking === 'minimal' ? 1024 : thinking === 'low' ? 1400 : thinking === 'medium' ? 2048 : 3072;
 
     let lastErr = 'Gemini API request failed.';
-    for (const model of models) {
+    let primarySkipReason = '';
+    for (let idx = 0; idx < models.length; idx++) {
+      const model = models[idx];
       const isLegacy = /^gemini-2\./i.test(model.id);
       const tcChain = isLegacy
         ? [{ thinkingBudget: budgets[thinking] ?? 0 }, { thinkingLevel: thinking }, null]
@@ -819,6 +902,7 @@ window.StudyAiTutor = (() => {
             const errBody = await res.json().catch(() => ({}));
             lastErr = errBody?.error?.message || `Gemini HTTP ${res.status}`;
             if (res.status === 400 && tc !== null) continue; // try next thinkingConfig shape
+            if (idx === 0) primarySkipReason = res.status === 429 ? 'rate-limited (429)' : res.status === 503 ? 'busy (503)' : `HTTP ${res.status}`;
             if (res.status === 404 || res.status === 429 || res.status === 503) break; // next model
             throw new Error(lastErr);
           }
@@ -848,7 +932,13 @@ window.StudyAiTutor = (() => {
             }
           }
           if (full.trim()) {
-            return { reply: full.trim(), provider: 'byok', modelLabel: `${model.label} · Key` };
+            return {
+              reply: full.trim(),
+              provider: 'byok',
+              modelLabel: `${model.label} · Key`,
+              modelId: model.id,
+              ...(idx > 0 ? { fallbackFrom: models[0].label, fallbackReason: primarySkipReason || 'unavailable' } : {}),
+            };
           }
           lastErr = 'Empty response from Gemini.';
           break;
@@ -881,6 +971,7 @@ window.StudyAiTutor = (() => {
   function updatePaneNarrowClass(pane) {
     if (!pane) return;
     const w = pane.getBoundingClientRect().width || getSavedWidth() || 340;
+    pane.classList.toggle('is-compact-bar', w < 372);
     pane.classList.toggle('is-narrow', w < 318);
     pane.classList.toggle('is-ultra-narrow', w < 248);
     pane.classList.toggle('is-micro-narrow', w < 198);
@@ -1074,12 +1165,13 @@ window.StudyAiTutor = (() => {
         </label>
         <div class="ai-menu-sep"></div>
         <div class="ai-set-key-block">
-          <div class="ai-set-field-label">Gemini API key (optional)</div>
+          <div class="ai-set-field-label">Personal API key (Gemini or OpenRouter)</div>
           <div class="ai-set-key-row">
-            <input type="password" id="ai-byok-input" value="${esc(byok)}" placeholder="AIza…" autocomplete="off" spellcheck="false" aria-label="Google Gemini API key">
+            <input type="password" id="ai-byok-input" value="${esc(byok)}" placeholder="AIza… or sk-or-…" autocomplete="off" spellcheck="false" aria-label="Google Gemini or OpenRouter API key">
             <button type="button" class="ai-set-save-btn" id="ai-byok-save">Save</button>
             ${byok ? '<button type="button" class="ai-set-rm-btn" id="ai-byok-clear" title="Remove personal key" aria-label="Remove personal key">×</button>' : ''}
           </div>
+          <small class="muted" style="display:block;margin-top:5px;font-size:11px;line-height:1.35">Paid AI Studio key (<code>AIza…</code>, ~\$1–\$5 or \$300 GCP trial credit) eliminates free-tier Hydrogen 429 fallbacks. OpenRouter keys (<code>sk-or-…</code>) also work.</small>
         </div>
         ${window.StudyApp?.isStaticMode?.() ? '' : `
         <div class="ai-menu-sep"></div>
@@ -1872,6 +1964,7 @@ window.StudyAiTutor = (() => {
                       <span>Copy</span>
                     </button>
                     ${m.meta ? `<span class="ai-turn-model">${esc(m.meta)}</span>` : ''}
+                    ${m.fallbackFrom ? `<span class="ai-fallback-pill" title="Primary model ${esc(m.fallbackFrom)} returned ${esc(m.fallbackReason || 'temporary limit')}; Adamlite automatically served a fallback answer">${esc(m.fallbackReason ? `Hydrogen ${m.fallbackReason}` : 'Fallback')}</span>${!busy && idx === messages.length - 1 ? `<button type="button" class="ai-retry-hydrogen-btn" data-retry-hydrogen="${idx}" title="Re-run this turn on Gemini 4 Hydrogen">↻ Retry Hydrogen</button>` : ''}` : ''}
                   </div>` : ''}
               </div>`;
           }).join('')}
@@ -2402,6 +2495,17 @@ window.StudyAiTutor = (() => {
       renderPane({ focusInput: true });
     });
 
+    // Retry a fallback reply directly on Gemini 4 Hydrogen
+    pane.querySelectorAll('[data-retry-hydrogen]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (busy || !activeConvo) return;
+        const msgIdx = Number(btn.dataset.retryHydrogen);
+        const prevUser = [...messages.slice(0, msgIdx)].reverse().find((m) => m.role === 'user');
+        if (!prevUser?.text) return;
+        sendTurn({ action: 'chat', userMessage: prevUser.text, displayText: prevUser.text });
+      });
+    });
+
     // Copy assistant response
     pane.querySelectorAll('[data-copy-msg]').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -2677,6 +2781,17 @@ window.StudyAiTutor = (() => {
       }
       const speedTag = thinking !== 'minimal' ? ` · ${thinkingShortLabel()}` : '';
       assistantMsg.meta = `${res?.modelLabel || 'Adamlite'}${speedTag}`;
+      if (res?.fallbackFrom) {
+        assistantMsg.fallbackFrom = String(res.fallbackFrom);
+        assistantMsg.fallbackReason = String(res.fallbackReason || '');
+      }
+      lastReplyDiag = {
+        modelLabel: String(res?.modelLabel || ''),
+        modelId: String(res?.modelId || ''),
+        fallbackFrom: String(res?.fallbackFrom || ''),
+        fallbackReason: String(res?.fallbackReason || ''),
+        provider: String(res?.provider || ''),
+      };
       convo.updatedAt = Date.now();
       persistChats();
     } catch (err) {
@@ -2920,6 +3035,18 @@ window.StudyAiTutor = (() => {
     syncContext,
     syncDuelBadge,
     setCourseContext,
+    getDiagnostics: () => {
+      const k = getByokKey();
+      return {
+        thinking: getThinkingSpeed(),
+        preferredModel: PRIMARY_MODEL_ID,
+        byokType: k ? (/^sk-or-/i.test(k) ? 'openrouter' : 'gemini') : 'none',
+        lastModel: lastReplyDiag.modelLabel || serverStatus?.modelLabel || '',
+        lastFallback: lastReplyDiag.fallbackFrom
+          ? `${lastReplyDiag.fallbackFrom} -> ${lastReplyDiag.modelLabel} (${lastReplyDiag.fallbackReason || 'fallback'})`
+          : '',
+      };
+    },
   };
 })();
 window.StudyAITutor = window.StudyAiTutor;

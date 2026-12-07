@@ -26,10 +26,10 @@ test('analytics.js populates globalThis.StudyCore and exports identical function
 // =============================================================================
 // 2. Calibrated AI-Par Seconds & Attempt Classification
 // =============================================================================
-test('calibratedParSec scales MCQ targets by tier, text length, PDF pointers, and exam profile', () => {
-  assert.equal(analytics.calibratedParSec(null), 90);
+test('calibratedParSec scales sprint-paced MCQ and written targets by tier, text length, PDF pointers, and exam profile', () => {
+  assert.equal(analytics.calibratedParSec(null), 60);
 
-  // Short definition MCQ with real full-text options (not bare A/B/C/D PDF pointer)
+  // Short definition MCQ with real full-text options (crisp active-recall sprint pace)
   const shortEasyMcq = {
     kind: 'mcq',
     difficulty: 1,
@@ -39,10 +39,10 @@ test('calibratedParSec scales MCQ targets by tier, text length, PDF pointers, an
   };
   const learnSec = analytics.calibratedParSec(shortEasyMcq, 'learning');
   const examSec = analytics.calibratedParSec(shortEasyMcq, 'exam');
-  assert.equal(learnSec, 75); // baseLearn tier 1 = 75, textLen <= 140 -> extra 0
-  assert.equal(examSec, Math.max(60, Math.round(75 * 0.82))); // 62s realistic minimum
+  assert.equal(learnSec, 45); // baseLearn tier 1 = 45s sprint pace
+  assert.equal(examSec, Math.max(35, Math.round(45 * 0.85))); // 38s exam sprint
 
-  // Thomas PDF pointer MCQ (bare A/B/C/D options + short pointer prompt -> realistic PDF reading + diagram pace!)
+  // Thomas PDF pointer MCQ (bare A/B/C/D options + short pointer prompt -> brisk PDF reading + diagram sprint)
   const pdfPointerMcq = {
     kind: 'mcq',
     difficulty: 2,
@@ -53,8 +53,8 @@ test('calibratedParSec scales MCQ targets by tier, text length, PDF pointers, an
   };
   const pdfLearn = analytics.calibratedParSec(pdfPointerMcq, 'learning');
   const pdfExam = analytics.calibratedParSec(pdfPointerMcq, 'exam');
-  assert.ok(pdfLearn >= 120 && pdfLearn <= 175, `PDF pointer MCQ learnSec=${pdfLearn} should be 120..175s`);
-  assert.ok(pdfExam >= 100 && pdfExam <= 150, `PDF pointer MCQ examSec=${pdfExam} should be 100..150s`);
+  assert.ok(pdfLearn >= 80 && pdfLearn <= 105, `PDF pointer MCQ learnSec=${pdfLearn} should be 80..105s`);
+  assert.ok(pdfExam >= 70 && pdfExam <= 95, `PDF pointer MCQ examSec=${pdfExam} should be 70..95s`);
 
   const longHardMcq = {
     kind: 'mcq',
@@ -64,21 +64,21 @@ test('calibratedParSec scales MCQ targets by tier, text length, PDF pointers, an
     options: ['C'.repeat(120), 'D'.repeat(120)],
     pacing: { learning: { target: 5 } },
   };
-  // tier 3: base 145 + capped extra 55 = 200 <= maxLearn 230
-  assert.equal(analytics.calibratedParSec(longHardMcq, 'learning'), 200);
-  assert.equal(analytics.calibratedParSec(longHardMcq, 'exam'), Math.round(200 * 0.82));
+  // tier 3: base 90 + capped extra 35 = 125 <= maxLearn 145
+  assert.equal(analytics.calibratedParSec(longHardMcq, 'learning'), 125);
+  assert.equal(analytics.calibratedParSec(longHardMcq, 'exam'), Math.round(125 * 0.85));
 
-  // Written/WISEflow question honours explicit faster exam target or 0.78× fallback + realistic word-count floor
-  const writtenQ = { kind: 'written', pacing: { learning: { target: 10 }, exam: { target: 7 } } };
-  assert.equal(analytics.calibratedParSec(writtenQ, 'learning'), 600);
-  assert.equal(analytics.calibratedParSec(writtenQ, 'exam'), 420);
+  // Written question uses brisk active-recall sprint pace (capped <= 5:00 exam / 6:00 learning, never bloated 10:00+)
+  const writtenQ = { kind: 'written', pacing: { learning: { target: 12 }, exam: { target: 10 } } };
+  const wLearn = analytics.calibratedParSec(writtenQ, 'learning');
+  const wExam = analytics.calibratedParSec(writtenQ, 'exam');
+  assert.ok(wLearn >= 180 && wLearn <= 360, `Written sprint learnSec=${wLearn} should be 3:00..6:00`);
+  assert.ok(wExam >= 150 && wExam <= 300, `Written sprint examSec=${wExam} should be 2:30..5:00`);
+  assert.ok(wExam < wLearn, 'Exam sprint target should be tighter than learning sprint target');
 
-  const writtenNoExam = { kind: 'written', pacing: { learning: { target: 10 } } };
-  assert.equal(analytics.calibratedParSec(writtenNoExam, 'exam'), 468);
-
-  // Written question with 110-word solution never gets squeezed to an unrealistic 150s exam target
-  const writtenWordFloor = { kind: 'written', solutionWordCount: 110, pacing: { learning: { target: 6 }, exam: { target: 2.5 } } };
-  assert.ok(analytics.calibratedParSec(writtenWordFloor, 'exam') >= 240);
+  const writtenWordFloor = { kind: 'written', solutionWordCount: 140, pacing: { learning: { target: 12 }, exam: { target: 10 } } };
+  const wfExam = analytics.calibratedParSec(writtenWordFloor, 'exam');
+  assert.ok(wfExam >= 150 && wfExam <= 300, `140w written exam sprint=${wfExam} should be 2:30..5:00, not 10:00`);
 });
 
 test('isAutoGradedAttempt respects explicit flag and falls back to question kind', () => {

@@ -608,9 +608,12 @@ async function fetchGeminiWithThinkingFallback(apiKey, modelId, endpoint, bodyBa
     );
 
     let res = await doReq();
-    // For primary Hydrogen model, give up to 2 brief retries on transient 503/429 before ever falling back
+    // For primary Hydrogen model, retry briefly on transient 503/429 (honoring Retry-After <= 2.5s) before falling back
     if (modelId === 'gemini-4-hydrogen' && (res.status === 503 || res.status === 429)) {
-      for (const delayMs of [300, 700]) {
+      for (const defaultDelay of [350, 950, 1800]) {
+        const raRaw = res.headers?.get?.('retry-after');
+        const raSec = raRaw && /^\d+(?:\.\d+)?$/.test(raRaw.trim()) ? Number(raRaw.trim()) : 0;
+        const delayMs = raSec > 0 && raSec <= 2.5 ? Math.round(raSec * 1000) : defaultDelay;
         await sleep(delayMs);
         res = await doReq();
         if (res.ok || (res.status !== 503 && res.status !== 429)) break;
@@ -651,25 +654,39 @@ export async function callGemini(apiKey, systemInstruction, contextBlock, histor
   };
 
   let lastError = 'Gemini request failed.';
+  let primarySkipReason = '';
   const hasImages = (opts.attachments || []).some((a) => a.kind === 'image');
   const models = orderedGeminiModels(opts.modelId, thinking);
-  for (const model of models) {
+  const primaryModel = models[0] || geminiModels[0];
+  for (let idx = 0; idx < models.length; idx++) {
+    const model = models[idx];
     try {
       const res = await fetchGeminiWithThinkingFallback(apiKey, model.id, 'generateContent', bodyBase, thinking, hasImages);
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
         lastError = errBody?.error?.message || `Gemini HTTP ${res.status}`;
+        if (idx === 0) {
+          primarySkipReason = res.status === 429 ? 'rate-limited (429)' : res.status === 503 ? 'busy (503)' : `HTTP ${res.status}`;
+        }
         if (res.status === 429 || res.status === 503 || res.status === 404) continue;
         break;
       }
       const payload = await res.json();
       const replyText = extractVisibleText(payload?.candidates?.[0]?.content?.parts).trim();
       if (replyText) {
-        return { reply: replyText, provider: 'gemini', modelLabel: model.label, modelId: model.id };
+        return {
+          reply: replyText,
+          provider: 'gemini',
+          modelLabel: model.label,
+          modelId: model.id,
+          ...(idx > 0 ? { fallbackFrom: primaryModel.label, fallbackReason: primarySkipReason || 'unavailable' } : {}),
+        };
       }
       lastError = 'Empty Gemini response.';
+      if (idx === 0 && !primarySkipReason) primarySkipReason = 'empty response';
     } catch (err) {
       lastError = err?.message || 'Network error calling Gemini.';
+      if (idx === 0 && !primarySkipReason) primarySkipReason = 'timeout';
     }
   }
   throw new Error(lastError);
@@ -689,9 +706,12 @@ async function openGeminiStream(apiKey, systemInstruction, contextBlock, history
   };
 
   let lastError = 'Gemini stream failed.';
+  let primarySkipReason = '';
   const hasImages = (opts.attachments || []).some((a) => a.kind === 'image');
   const models = orderedGeminiModels(opts.modelId, thinking);
-  for (const model of models) {
+  const primaryModel = models[0] || geminiModels[0];
+  for (let idx = 0; idx < models.length; idx++) {
+    const model = models[idx];
     try {
       const res = await fetchGeminiWithThinkingFallback(
         apiKey,
@@ -702,14 +722,24 @@ async function openGeminiStream(apiKey, systemInstruction, contextBlock, history
         hasImages
       );
       if (res.ok && res.body) {
-        return { upstream: res.body, provider: 'gemini', modelLabel: model.label, modelId: model.id };
+        return {
+          upstream: res.body,
+          provider: 'gemini',
+          modelLabel: model.label,
+          modelId: model.id,
+          ...(idx > 0 ? { fallbackFrom: primaryModel.label, fallbackReason: primarySkipReason || 'unavailable' } : {}),
+        };
       }
       const errBody = await res.json().catch(() => ({}));
       lastError = errBody?.error?.message || `Gemini HTTP ${res.status}`;
+      if (idx === 0) {
+        primarySkipReason = res.status === 429 ? 'rate-limited (429)' : res.status === 503 ? 'busy (503)' : `HTTP ${res.status}`;
+      }
       if (res.status === 429 || res.status === 503 || res.status === 404) continue;
       break;
     } catch (err) {
       lastError = err?.message || 'Network error streaming Gemini.';
+      if (idx === 0 && !primarySkipReason) primarySkipReason = 'timeout';
     }
   }
   throw new Error(lastError);
@@ -1141,6 +1171,8 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
                 done: true,
                 provider: streamInfo.provider,
                 modelLabel: streamInfo.modelLabel,
+                modelId: streamInfo.modelId,
+                ...(streamInfo.fallbackFrom ? { fallbackFrom: streamInfo.fallbackFrom, fallbackReason: streamInfo.fallbackReason || '' } : {}),
                 used: gotAny ? usedAfter : usedBefore,
                 limit,
                 remaining: Math.max(0, limit - (gotAny ? usedAfter : usedBefore)),
@@ -1203,6 +1235,8 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
       reply: result.reply,
       provider: result.provider,
       modelLabel: result.modelLabel,
+      modelId: result.modelId,
+      ...(result.fallbackFrom ? { fallbackFrom: result.fallbackFrom, fallbackReason: result.fallbackReason || '' } : {}),
       used: usedAfter,
       limit,
       remaining: Math.max(0, limit - usedAfter),

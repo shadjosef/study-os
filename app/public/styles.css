@@ -15537,15 +15537,23 @@ body.ai-pane-left .ai-codex-resize {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
   margin-top: 8px;
+  min-inline-size: 0;
 }
 .ai-codex-bar-left,
 .ai-codex-bar-right {
   display: flex;
   align-items: center;
-  gap: 4px;
-  min-width: 0;
+  gap: 5px;
+  min-inline-size: 0;
+}
+.ai-codex-bar-left {
+  flex-shrink: 0;
+}
+.ai-codex-bar-right {
+  flex: 1 1 auto;
+  justify-content: flex-end;
 }
 .ai-codex-tool-btn {
   width: 28px;
@@ -15648,9 +15656,11 @@ body.ai-pane-left .ai-codex-resize {
   opacity: 1;
   transform: translateY(0);
 }
+.ai-codex-pane.is-compact-bar .ai-ctx-pill,
 .ai-codex-pane.is-narrow .ai-ctx-pill {
   padding: 0 6px;
 }
+.ai-codex-pane.is-compact-bar .ai-ctx-label,
 .ai-codex-pane.is-narrow .ai-ctx-label {
   display: none;
 }
@@ -15678,7 +15688,9 @@ body.ai-pane-left .ai-codex-resize {
   font-size: 12.5px;
   line-height: 1;
   white-space: nowrap;
-  max-width: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
   transition: background 110ms ease;
 }
 .ai-codex-speed-btn:hover,
@@ -24729,15 +24741,16 @@ html[data-theme="dark"] .runner-context-card {
 .runner-context-figures {
   margin-top: 10px;
 }
-.runner-context-card img,
-.runner-context-card .pdf-figure img {
-  max-height: 260px;
-  width: auto;
-  max-width: 100%;
-  height: auto;
+/* Constrain plain markdown images inside case text, but NEVER clamp StudyPdf zoomable .pdf-zoom-page img/canvas
+   (which manage exact width/height/offset in px for Fit width, Trim margins, and 60%–400% zoom). */
+.runner-context-card .markdown-body img {
+  max-block-size: 380px;
+  inline-size: auto;
+  max-inline-size: 100%;
+  block-size: auto;
   object-fit: contain;
   display: block;
-  margin: 0 auto;
+  margin-inline: auto;
   cursor: zoom-in;
   border-radius: 8px;
 }
@@ -24745,27 +24758,79 @@ html[data-theme="dark"] .runner-context-card {
   margin: 8px 0 0;
 }
 .runner-context-card .pdf-figure .pdf-zoom-scroll {
-  max-height: 274px;
+  max-block-size: min(64vh, 660px);
   overflow: auto;
+  overscroll-behavior: contain;
 }
+.runner-context-card .pdf-figure .pdf-zoom-page img,
 .runner-context-card .pdf-figure-inline-local .pdf-zoom-page canvas {
-  max-height: 260px;
-  width: auto !important;
-  max-width: 100%;
-  margin: 0 auto;
-  display: block;
+  max-block-size: none;
+  max-inline-size: none;
+  border-radius: 0;
+  margin: 0;
   cursor: zoom-in;
 }
+.runner-context-card .pdf-figure .pdf-zoom-scroll.is-pdf-zoomed .pdf-zoom-page :is(img, canvas) {
+  cursor: grab;
+}
+.runner-context-card .pdf-figure .pdf-zoom-scroll.is-pdf-panning .pdf-zoom-page :is(img, canvas) {
+  cursor: grabbing;
+}
 .runner-context-card .diagram-wrap svg {
-  max-height: 260px;
-  width: auto;
-  max-width: 100%;
+  max-block-size: 340px;
+  inline-size: auto;
+  max-inline-size: 100%;
   cursor: zoom-in;
 }
 .runner-context-card .diagram-wrap.is-expanded svg {
-  max-height: none;
-  width: 100%;
+  max-block-size: none;
+  inline-size: 100%;
   cursor: zoom-out;
+}
+.runner-subpart-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.ai-fallback-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+}
+:root[data-theme="dark"] .ai-fallback-pill {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(251, 191, 36, 0.36);
+}
+.ai-retry-hydrogen-btn {
+  border: 1px solid var(--line);
+  background: var(--panel-alt);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.ai-retry-hydrogen-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 @media (prefers-reduced-motion: reduce) {
   .runner-context-chev {
