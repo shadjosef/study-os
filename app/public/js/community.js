@@ -3881,6 +3881,7 @@ window.StudyCommunity = (() => {
   ];
 
   let activeBoardTab = 'overall';
+  let activeOnlyFilter = false;
 
   function studyTitleMeta(row) {
     const comp = Number(row.completed) || 0;
@@ -3943,6 +3944,10 @@ window.StudyCommunity = (() => {
     return '<span class="lb-status lb-status-idle" data-presence-mode="idle"><i aria-hidden="true"></i>Offline</span>';
   }
 
+  function isRowActiveOnline(row) {
+    return Boolean(row && (row.mode === 'working' || row.mode === 'break' || row.mode === 'paused'));
+  }
+
   function sortBoardRows(rows, tab) {
     const copy = [...(rows || [])];
     if (tab === 'hours') {
@@ -3960,6 +3965,8 @@ window.StudyCommunity = (() => {
         if (ea.rated !== eb.rated) return eb.rated ? 1 : -1;
         return (eb.rating - ea.rating) || (eb.matches - ea.matches) || ((Number(b.completed) || 0) - (Number(a.completed) || 0));
       });
+    } else if (tab === 'breaks') {
+      copy.sort((a, b) => (Number(b.break_minutes) || 0) - (Number(a.break_minutes) || 0) || (Number(b.break_count) || 0) - (Number(a.break_count) || 0) || (Number(b.study_minutes) || 0) - (Number(a.study_minutes) || 0));
     } else {
       copy.sort((a, b) => (Number(b.completed) || 0) - (Number(a.completed) || 0) || (Number(b.study_minutes) || 0) - (Number(a.study_minutes) || 0));
     }
@@ -3991,8 +3998,9 @@ window.StudyCommunity = (() => {
     return { rows: out, added };
   }
 
-  function chessLeaderboardHtml({ rows, meId = '', offset = 0, now = Date.now(), isDemo = false, isPublicGuest = false, tab = 'overall', hasMoreRanks = false, totalMembers = 0 }) {
+  function chessLeaderboardHtml({ rows, meId = '', offset = 0, now = Date.now(), isDemo = false, isPublicGuest = false, tab = 'overall', activeOnly = false, hasMoreRanks = false, totalMembers = 0 }) {
     const sorted = sortBoardRows(rows, tab);
+    const visibleRows = activeOnly ? sorted.filter(isRowActiveOnline) : sorted;
     const crownSvg = '<svg class="lb-crown" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 18h18v2H3v-2zm0-2L1 7l5.5 3.5L12 4l5.5 6.5L23 7l-2 9H3z"/></svg>';
 
     const podiumHtml = offset === 0 && sorted.length
@@ -4082,7 +4090,7 @@ window.StudyCommunity = (() => {
         </div>`
       : '';
 
-    const rowsHtml = sorted.map((row, index) => {
+    const rowsHtml = visibleRows.map((row, index) => {
       const rank = offset + index + 1;
       const t = studyTitleMeta(row);
       const elo = duelEloMeta(row);
@@ -4165,18 +4173,18 @@ window.StudyCommunity = (() => {
         ${podiumHtml}
         ${myStandingHtml}
         ${eloBannerHtml}
-        ${rowsHtml ? `<div class="community-table lb-table-wrap"><table class="lb-table">
+        ${(rowsHtml || activeOnly) ? `<div class="community-table lb-table-wrap"><table class="lb-table">
           <thead><tr>
             <th>#</th>
             <th>Player</th>
-            <th>ELO</th>
-            <th>Completed</th>
-            <th>Hours</th>
-            <th>Accuracy</th>
-            ${!isDemo ? '<th>Breaks</th>' : ''}
-            <th>Status</th>
+            <th aria-sort="${tab === 'elo' ? 'descending' : 'none'}"><button type="button" class="lb-col-btn${tab === 'elo' ? ' is-sorted' : ''}" data-lb-col-sort="elo" aria-pressed="${tab === 'elo'}" title="${tab === 'elo' ? 'Sorted by ELO — click to reset to default' : 'Sort by Duel ELO'}">ELO</button></th>
+            <th aria-sort="${tab === 'overall' ? 'descending' : 'none'}"><button type="button" class="lb-col-btn" data-lb-col-sort="overall" title="Sort by Completed (default ranking)">Completed</button></th>
+            <th aria-sort="${tab === 'hours' ? 'descending' : 'none'}"><button type="button" class="lb-col-btn${tab === 'hours' ? ' is-sorted' : ''}" data-lb-col-sort="hours" aria-pressed="${tab === 'hours'}" title="${tab === 'hours' ? 'Sorted by most study hours — click to reset to default' : 'Sort by most study hours'}">Hours</button></th>
+            <th aria-sort="${tab === 'accuracy' ? 'descending' : 'none'}"><button type="button" class="lb-col-btn${tab === 'accuracy' ? ' is-sorted' : ''}" data-lb-col-sort="accuracy" aria-pressed="${tab === 'accuracy'}" title="${tab === 'accuracy' ? 'Sorted by highest accuracy — click to reset to default' : 'Sort by highest accuracy'}">Accuracy</button></th>
+            ${!isDemo ? `<th aria-sort="${tab === 'breaks' ? 'descending' : 'none'}"><button type="button" class="lb-col-btn${tab === 'breaks' ? ' is-sorted' : ''}" data-lb-col-sort="breaks" aria-pressed="${tab === 'breaks'}" title="${tab === 'breaks' ? 'Sorted by breaks — click to reset to default' : 'Sort by break time'}">Breaks</button></th>` : ''}
+            <th><button type="button" class="lb-col-btn lb-col-status${activeOnly ? ' is-active-filter' : ''}" data-lb-status-filter="1" aria-pressed="${activeOnly}" title="${activeOnly ? 'Showing active players only — click to show everyone' : 'Click to show only currently active players'}">Status</button></th>
           </tr></thead>
-          <tbody>${rowsHtml}</tbody></table></div>` : '<p class="muted">No ranked members yet.</p>'}
+          <tbody>${rowsHtml || `<tr><td colspan="${isDemo ? 7 : 8}" class="muted" style="text-align:center;padding:22px 12px">No players currently studying live — click <strong>Status</strong> again to show everyone.</td></tr>`}</tbody></table></div>` : '<p class="muted">No ranked members yet.</p>'}
         ${(() => {
           const shownCount = sorted.length;
           const canExpand = !isDemo && Boolean(hasMoreRanks);
@@ -4185,7 +4193,9 @@ window.StudyCommunity = (() => {
           const totalNum = Number(totalMembers) || 0;
           const remaining = totalNum > shownCount ? totalNum - shownCount : 0;
           const nextBatch = remaining > 0 ? Math.min(LEADERBOARD_PAGE_SIZE, remaining) : LEADERBOARD_PAGE_SIZE;
-          const countLabel = totalNum > shownCount
+          const countLabel = activeOnly
+            ? `${visibleRows.length} active of ${totalNum > shownCount ? totalNum : shownCount}`
+            : totalNum > shownCount
             ? `Showing 1–${shownCount} of ${totalNum}`
             : `Showing 1–${shownCount}`;
           return `<div class="lb-pagination-bar">
@@ -4572,7 +4582,7 @@ window.StudyCommunity = (() => {
             </div>
           </div>
         </section>
-        ${chessLeaderboardHtml({ rows: DEMO_LEADERBOARD_ROWS, offset: 0, now: Date.now(), isDemo: true, tab: activeBoardTab })}
+        ${chessLeaderboardHtml({ rows: DEMO_LEADERBOARD_ROWS, offset: 0, now: Date.now(), isDemo: true, tab: activeBoardTab, activeOnly: activeOnlyFilter })}
       </div>`;
   }
 
@@ -4642,6 +4652,7 @@ window.StudyCommunity = (() => {
         isDemo: !isLive,
         isPublicGuest: true,
         tab: activeBoardTab,
+        activeOnly: activeOnlyFilter,
         hasMoreRanks: hasMore,
         totalMembers,
       })}</div>
@@ -4679,6 +4690,7 @@ window.StudyCommunity = (() => {
         isDemo: !isLive,
         isPublicGuest: true,
         tab: activeBoardTab,
+        activeOnly: activeOnlyFilter,
         hasMoreRanks: hasMore,
         totalMembers,
       });
@@ -4691,6 +4703,19 @@ window.StudyCommunity = (() => {
       mount.querySelectorAll('[data-lb-tab]').forEach((btn) => {
         btn.onclick = () => {
           activeBoardTab = btn.dataset.lbTab || 'overall';
+          repaintPublicBoard();
+        };
+      });
+      mount.querySelectorAll('[data-lb-col-sort]').forEach((btn) => {
+        btn.onclick = () => {
+          const col = btn.dataset.lbColSort || 'overall';
+          activeBoardTab = col === 'overall' ? 'overall' : (activeBoardTab === col ? 'overall' : col);
+          repaintPublicBoard();
+        };
+      });
+      mount.querySelectorAll('[data-lb-status-filter]').forEach((btn) => {
+        btn.onclick = () => {
+          activeOnlyFilter = !activeOnlyFilter;
           repaintPublicBoard();
         };
       });
@@ -5470,7 +5495,7 @@ window.StudyCommunity = (() => {
       </section>
       ${adminPanelHtml(me)}
       ${window.StudyRooms.lobbyHtml()}
-      <div id="community-leaderboard-mount">${chessLeaderboardHtml({ rows: loadedRows, meId: me.id, offset: 0, now: boardNow, isDemo: false, tab: activeBoardTab, hasMoreRanks: hasMore })}</div>
+      <div id="community-leaderboard-mount">${chessLeaderboardHtml({ rows: loadedRows, meId: me.id, offset: 0, now: boardNow, isDemo: false, tab: activeBoardTab, activeOnly: activeOnlyFilter, hasMoreRanks: hasMore })}</div>
       ${edDiscussionSectionHtml()}
       ${blocked.length ? `<details class="panel">
         <summary>Blocked members (${blocked.length})</summary>
@@ -5495,7 +5520,7 @@ window.StudyCommunity = (() => {
     const repaintDashboardBoard = () => {
       const mount = root.querySelector('#community-leaderboard-mount');
       if (!mount) return;
-      mount.innerHTML = chessLeaderboardHtml({ rows: loadedRows, meId: me.id, offset: 0, now: boardNow, isDemo: false, tab: activeBoardTab, hasMoreRanks: hasMore });
+      mount.innerHTML = chessLeaderboardHtml({ rows: loadedRows, meId: me.id, offset: 0, now: boardNow, isDemo: false, tab: activeBoardTab, activeOnly: activeOnlyFilter, hasMoreRanks: hasMore });
       bindLeaderboardControls();
     };
     const bindLeaderboardControls = () => {
@@ -5504,6 +5529,19 @@ window.StudyCommunity = (() => {
       mount.querySelectorAll('[data-lb-tab]').forEach((btn) => {
         btn.onclick = () => {
           activeBoardTab = btn.dataset.lbTab || 'overall';
+          repaintDashboardBoard();
+        };
+      });
+      mount.querySelectorAll('[data-lb-col-sort]').forEach((btn) => {
+        btn.onclick = () => {
+          const col = btn.dataset.lbColSort || 'overall';
+          activeBoardTab = col === 'overall' ? 'overall' : (activeBoardTab === col ? 'overall' : col);
+          repaintDashboardBoard();
+        };
+      });
+      mount.querySelectorAll('[data-lb-status-filter]').forEach((btn) => {
+        btn.onclick = () => {
+          activeOnlyFilter = !activeOnlyFilter;
           repaintDashboardBoard();
         };
       });

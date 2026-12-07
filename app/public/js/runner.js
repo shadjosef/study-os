@@ -6537,12 +6537,19 @@ window.StudyRunner = (() => {
         : '';
 
       const isSelfVerified = q.kind !== 'mcq' && !hasWf;
+      const canOutsourceAiAudit = Boolean(
+        isSelfVerified &&
+        q.solutionMarkdown &&
+        String(st.examSubmittedDraft ?? st.draft ?? '').trim().length >= 8 &&
+        window.StudyWrittenAudit
+      );
       const topQuickActionsHtml = isSelfVerified
         ? `
-          <div class="row-actions" style="gap:6px">
+          <div class="row-actions" style="gap:6px;flex-wrap:wrap">
             <button type="button" class="primary-btn btn-got-it-next" style="padding:6px 12px;font-size:12.5px" title="Confirm 100% right, log verified score &amp; jump straight to next question${esc(gotItTip)}">
               ✓ Got It &amp; ${nextShortLbl}${shortcutHelpSpan(sc.gotIt)}
             </button>
+            ${canOutsourceAiAudit ? `<button type="button" class="ghost-btn btn-ai-audit-next" style="padding:6px 10px;font-size:12.5px" title="Skip manual check-boxing — let Adamlite (Hydrogen 4 / Own LLM) grade your written answer, assign rubric boxes &amp; return any misses later">✦ AI Grade &amp; ${nextShortLbl}</button>` : ''}
             <button type="button" class="ghost-btn btn-missed-next" style="padding:6px 10px;font-size:12.5px" title="Mark Revisit (0%) &amp; jump to next question${esc(revisitTip)}">
               Revisit &amp; ${nextShortLbl}${shortcutHelpSpan(sc.revisit)}
             </button>
@@ -6573,6 +6580,7 @@ window.StudyRunner = (() => {
                 <strong class="rubric-title">Self-Verify Checklist</strong>
                 <span class="rubric-progress-pill ${allChecked ? 'is-complete' : ''}" id="rubric-progress-pill">${checkedCount}/${checks.length} checked</span>
                 ${st.loggedAttempt ? '<span class="rubric-logged-tag">Logged</span>' : ''}
+                ${window.StudyWrittenAudit?.isQueued?.(q.id) ? '<span class="audit-queued-chip">Queued for Adamlite</span>' : ''}
               </div>
               <span class="rubric-head-hint" data-study-help>Tap steps you got right${gotItHintCopy}</span>
             </div>
@@ -6595,6 +6603,7 @@ window.StudyRunner = (() => {
               <button type="button" class="primary-btn btn-got-it-next" title="Check all 100%, log verified score &amp; jump to next question${esc(gotItTip)}">
                 ✓ Got It Right (100%) &amp; ${nextShortLbl}${shortcutHelpSpan(sc.gotIt)}
               </button>
+              ${canOutsourceAiAudit ? `<button type="button" class="ghost-btn btn-ai-audit-next" title="Outsource check-boxing to Adamlite — saves your written answer now and auto-checks rubric boxes on your next 30m check or break">✦ Let Adamlite Grade &amp; ${nextShortLbl}</button>` : ''}
               <button type="button" class="ghost-btn" id="btn-verify-and-next" title="Log currently ticked rubric checks &amp; jump to next question${esc(nextEnterTip)}">
                 Log Checked &amp; ${nextShortLbl}${shortcutHelpSpan(sc.next)}
               </button>
@@ -9071,8 +9080,27 @@ window.StudyRunner = (() => {
       });
     });
 
+    const outsourceToAiAuditAndNext = async () => {
+      const hasWfLocal = Array.isArray(q.wiseflowFields) && q.wiseflowFields.length > 0;
+      if (q.kind !== 'mcq' && !hasWfLocal) {
+        const total = Math.max(1, document.querySelectorAll('[data-rubric-idx]').length || rubricChecksForQuestion(activeRun.courseMeta, q).length);
+        // Log provisionally (0.75 if no boxes ticked yet, or current ticked ratio) so momentum keeps flowing;
+        // Adamlite will assign exact rubric boxes & demote/upgrade on the next batch audit.
+        const provisionalAcc = st.checkedRubrics.length > 0 ? st.checkedRubrics.length / total : 0.75;
+        st._outsourcedAudit = true;
+        await submitVerifiedAttempt(q, st, provisionalAcc);
+        st._outsourcedAudit = false;
+        toast('✦ Saved for Adamlite rubric audit — advancing');
+      }
+      advanceToNextOrEnd();
+    };
+
     document.querySelectorAll('.btn-got-it-next').forEach((btn) => {
       btn.addEventListener('click', confirmGotItAndNext);
+    });
+
+    document.querySelectorAll('.btn-ai-audit-next').forEach((btn) => {
+      btn.addEventListener('click', outsourceToAiAuditAndNext);
     });
 
     document.querySelectorAll('.btn-missed-next').forEach((btn) => {
@@ -9620,7 +9648,7 @@ window.StudyRunner = (() => {
     // Queue written self-verified submissions for Adamlite deferred rubric auto-audit (Hydrogen 4 / Own LLM)
     const hasWfSubmit = Array.isArray(q.wiseflowFields) && q.wiseflowFields.length > 0;
     const submittedDraft = String(st.examSubmittedDraft ?? st.draft ?? '').trim();
-    if (q.kind !== 'mcq' && !hasWfSubmit && submittedDraft.length >= 12 && q.solutionMarkdown) {
+    if (q.kind !== 'mcq' && !hasWfSubmit && submittedDraft.length >= 8 && q.solutionMarkdown) {
       const rChecks = rubricChecksForQuestion(run.courseMeta, q);
       if (rChecks.length > 0) {
         window.StudyWrittenAudit?.enqueueAttempt?.({
@@ -9636,6 +9664,7 @@ window.StudyRunner = (() => {
           selfCheckedIndices: Array.isArray(st.checkedRubrics) ? [...st.checkedRubrics] : [],
           selfAccuracy: qualityAccuracy,
           selfStatus: Number(qualityAccuracy) >= 0.75 ? 'done' : 'revisit',
+          outsourced: Boolean(st._outsourcedAudit),
           attemptAt: res?.attempt?.timestamp || new Date().toISOString(),
         });
       }

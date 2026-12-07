@@ -13,7 +13,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : this, function () {
   'use strict';
 
-  const MIN_DRAFT_CHARS = 12;
+  const MIN_DRAFT_CHARS = 8;
   const PASS_THRESHOLD = 0.75;
   const DEFAULT_MAX_CONTEXT_CHARS = 8600;
   const DEFAULT_MAX_BATCH_ITEMS = 4;
@@ -36,6 +36,7 @@
    * @property {number[]} selfCheckedIndices
    * @property {number} selfAccuracy
    * @property {'done' | 'revisit'} selfStatus
+   * @property {boolean} [outsourced]
    * @property {string} attemptAt
    * @property {string} queuedAt
    * @property {string} fingerprint
@@ -164,6 +165,7 @@
       selfCheckedIndices,
       selfAccuracy,
       selfStatus,
+      outsourced: Boolean(input.outsourced),
       attemptAt,
       queuedAt,
       fingerprint: buildAuditFingerprint(questionId, writtenAnswer, selfCheckedIndices),
@@ -180,7 +182,9 @@
     const rubricLines = item.rubricChecks
       .map((lbl, rIdx) => `  [${rIdx}] ${lbl}`)
       .join('\n');
-    const selfStr = item.selfCheckedIndices.length
+    const selfStr = item.outsourced
+      ? '[] (student outsourced rubric box-checking to you — assign every earned box directly)'
+      : item.selfCheckedIndices.length
       ? `[${item.selfCheckedIndices.join(', ')}]`
       : '[] (none checked)';
     return [
