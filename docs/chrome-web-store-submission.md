@@ -1,6 +1,6 @@
 # Publishing **Study-OS Sync** to the Chrome Web Store
 
-This guide contains every copy-paste field, permission justification, privacy declaration, and asset path needed to publish `canvas-sync-extension/` (`v1.4.0`, Manifest V3 with opt-in Auto-Sync) to the Chrome Web Store.
+This guide summarizes the upload steps for `canvas-sync-extension/` (**v1.8.0**, Manifest V3, live Chrome Web Store ID `fmicoggjnplakkankhdjfdebbclohmih`). For the canonical, always-up-to-date copy-paste Store Listing, permission justifications, and privacy disclosures, use [`canvas-sync-extension/CHROMEWEBSTORE.md`](../canvas-sync-extension/CHROMEWEBSTORE.md).
 
 ---
 
@@ -8,10 +8,11 @@ This guide contains every copy-paste field, permission justification, privacy de
 
 | Asset | Exact path | Notes |
 | --- | --- | --- |
-| **Extension ZIP** | `https://studyos.no/downloads/study-os-sync-extension.zip` (built by `python3 tools/build_public_site.py`) | Manifest V3 (`v1.4.0`), `icons/` included, `store-assets/` excluded |
+| **Extension ZIP** | `https://studyos.no/downloads/study-os-sync-extension.zip` (built by `python3 tools/build_public_site.py` or `bash canvas-sync-extension/package-extension.sh`) | Manifest V3 (`v1.8.0`), `icons/` included, `store-assets/` excluded |
 | **Store Icon (128×128)** | `canvas-sync-extension/icons/icon-128.png` | Bundled in ZIP and ready for CWS Store Icon |
 | **Small Promo Tile (440×280)** | `canvas-sync-extension/store-assets/promo-small-440x280.png` | 24-bit RGB PNG, no transparency |
-| **Screenshot 1 (1280×800)** | `canvas-sync-extension/store-assets/screenshot-1280x800.png` | 24-bit RGB PNG, no transparency |
+| **Marquee Promo Tile (1400×560)** | `canvas-sync-extension/store-assets/promo-marquee-1400x560.png` | 24-bit RGB PNG, no transparency |
+| **Screenshots 1–5 (1280×800)** | `canvas-sync-extension/store-assets/screenshot-*.png` | 24-bit RGB PNGs (Popup, 3-Pane Workspace, Past Exams Hub, Emnebase, 120Hz Pad Studio) |
 | **Animated Demo GIF** | `canvas-sync-extension/store-assets/study-os-sync-demo.gif` | 10-second Screen-Studio zoom-in click walkthrough |
 
 > **Tip:** To rebuild a fresh ZIP locally at any time:
@@ -35,31 +36,12 @@ This guide contains every copy-paste field, permission justification, privacy de
 
 - **Name:** `Study-OS Sync`
 - **Summary (132 chars max):**
-  `One-click sync for BI Canvas courses & deadlines, TimeEdit schedules, and Ed Discussion directly into Study-OS.`
-- **Detailed Description:**
-  ```text
-  Study-OS Sync connects your signed-in BI Norwegian Business School tabs to your Study-OS workspace (https://studyos.no) in one click — no OAuth apps, no manual API keys, and no copying session cookies.
-
-  WHAT IT SYNCS
-  • BI Canvas (canvas.bi.no): active courses, module outlines, assignment titles, and due dates.
-  • TimeEdit (cloud.timeedit.net): your class timetable (.ics / JSON schedule events) into Study-OS Schedule Studio.
-  • Ed Discussion (edstem.org / eu.edstem.org): your course list and recent discussion thread titles.
-
-  HOW IT WORKS
-  1. Open studyos.no → click "Sync BI" → generate a 6-character pairing code once.
-  2. Paste the code into the Study-OS Sync extension popup.
-  3. Keep your signed-in BI Canvas, TimeEdit, or Ed tab open and click "Sync open tabs" once.
-
-  PRIVACY & SECURITY
-  • Optional, toggleable Auto-Sync gently refreshes Canvas & Ed every 12h (TimeEdit every 3d) only when you visit your own signed-in tab — or trigger manually anytime in 1 click.
-  • Never reads, stores, or transmits your BI password, Canvas session cookies, or grades.
-  • All requests run inside your own open browser tab with same-origin permissions, and only structured course/deadline/timetable metadata is sent to your Study-OS profile.
-  • Open source & independent student project: https://studyos.no/privacy.html
-  ```
-- **Category:** `Education` (or `Productivity`)
+  `One-click & auto-sync for Canvas LMS, Studentweb, BI Portal, WISEflow/Inspera, TimeEdit/TP timetables & Ed.`
+- **Detailed Description:** Copy verbatim from [`canvas-sync-extension/CHROMEWEBSTORE.md`](../canvas-sync-extension/CHROMEWEBSTORE.md) (keeps all 21 Norwegian universities supported without tripping Chrome Web Store keyword-spam filters).
+- **Category:** `Productivity`
 - **Language:** `English`
-- **Homepage URL:** `https://studyos.no`
-- **Support URL:** `https://studyos.no` (or GitHub Issues URL)
+- **Homepage URL:** `https://studyos.no/welcome.html`
+- **Support URL:** `https://studyos.no/welcome.html#faq`
 - **Privacy Policy URL:** `https://studyos.no/privacy.html`
 
 ---

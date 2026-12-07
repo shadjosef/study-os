@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — Study-OS Sync
 
-> Last Updated: 2026-12-03 (v1.8.0 · Live on Chrome Web Store: `fmicoggjnplakkankhdjfdebbclohmih`)
+> Last Updated: 2026-12-07 (v1.8.0 · Live on Chrome Web Store: `fmicoggjnplakkankhdjfdebbclohmih`)
 
 ## Store Listing
 
@@ -12,10 +12,11 @@ One-click & auto-sync for Canvas LMS, Studentweb, BI Portal, WISEflow/Inspera, T
 
 **Detailed Description** [REQUIRED]
 <!-- NOTE: Never include a comma-separated list of university names/acronyms in the CWS Description — Chrome Web Store flags acronym lists as Keyword Spam (Yellow Argon). -->
-Study-OS Sync connects your already signed-in university Canvas LMS, BI Student Portal, TimeEdit or TP class timetable, and Ed Discussion tabs directly to your Study-OS dashboard in one click.
+Study-OS Sync connects your already signed-in university Canvas LMS, Studentweb, BI Student Portal, WISEflow/Inspera exam portal, TimeEdit or TP class timetable, and Ed Discussion tabs directly to your Study-OS dashboard in one click.
 
 Key Features
 • Multi-university Canvas sync: works across Norwegian universities and colleges as well as any Instructure Canvas institution, syncing your enrolled courses, module topics, and assignment deadlines.
+• Studentweb & exam-portal sync: optionally imports your registered courses, official exam dates, rooms, and exam-format metadata directly from your signed-in Studentweb, WISEflow, or Inspera tabs without storing credentials.
 • Timetable & discussion sync: imports class schedules from TimeEdit and Norwegian TP timetables, plus course categories from Ed Discussion and BI Student Portal.
 • Automatic background refresh: stays up to date whenever you open your signed-in school tabs (Canvas, BI Portal, and Ed every 12 hours; timetables every 3 days), with a one-click pause toggle anytime.
 • Official syllabus & exam archive links: links directly to official university course pages and past-exam portals without downloading or re-hosting copyrighted exam PDFs.
@@ -31,7 +32,7 @@ Privacy & Security
 Study-OS Sync runs strictly through your existing signed-in browser tabs and never asks for your school username, password, or Feide login. Canvas cookies and Ed Discussion session tokens are never stored or sent to Study-OS servers, course PDFs stay local on your device, and opt-in focus stats store only daily numeric totals locally.
 
 Support
-Visit https://studyos.no for help, school requests, or bug reports.
+Visit https://studyos.no/welcome.html for an overview, setup guides, school requests, or bug reports.
 
 **Category** [REQUIRED]
 Productivity
@@ -53,6 +54,7 @@ English
 | Screenshot 2 (3-Pane Workspace) | 1280×800 PNG (24-bit RGB) | ✅ Ready | `store-assets/screenshot-2-workspace-1280x800.png` |
 | Screenshot 3 (Home Dashboard & Exam Formats) | 1280×800 PNG (24-bit RGB) | ✅ Ready | `store-assets/screenshot-3-home-1280x800.png` |
 | Screenshot 4 (Emnebase DBH Grade Explorer) | 1280×800 PNG (24-bit RGB) | ✅ Ready | `store-assets/screenshot-4-emnebase-1280x800.png` |
+| Screenshot 5 (120Hz Pad Studio) | 1280×800 PNG (24-bit RGB) | ✅ Ready | `store-assets/screenshot-5-pad-studio-1280x800.png` |
 | Small Promo Tile [RECOMMENDED] | 440×280 PNG (24-bit RGB) | ✅ Ready | `store-assets/promo-small-440x280.png` |
 | Marquee Promo Tile [OPTIONAL] | 1400×560 PNG (24-bit RGB) | ✅ Ready | `store-assets/promo-marquee-1400x560.png` |
 | Demo Animation (web/docs only, excluded from ZIP) | — | ✅ Ready | `store-assets/study-os-sync-demo.gif` |
@@ -138,10 +140,12 @@ Study-OS
 *(Active monitored email configured in Chrome Web Store Developer Dashboard)*
 
 **Support URL / Email** [RECOMMENDED]
-`https://studyos.no`
+`https://studyos.no/welcome.html#faq`
 
 **Homepage URL** [RECOMMENDED]
-`https://studyos.no`
+`https://studyos.no/welcome.html`
+
+> **SEO Note:** Keep the Chrome Web Store Homepage URL pointed at `https://studyos.no/welcome.html` (the high-converting product overview for new visitors), while keeping `https://studyos.no/` as the un-redirected zero-login-wall interactive workspace (never auto-redirect signed-out visitors from `/` to `/welcome.html`, since Googlebot crawls signed-out and auto-redirecting hurts `/` indexing and shared-exam conversion).
 
 ---
 
