@@ -596,7 +596,11 @@ textarea {
   color: var(--muted);
 }
 
-.task-table-wrap { overflow-x: auto; }
+.task-table-wrap {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  container: exp-table / inline-size;
+}
 .task-table {
   width: 100%;
   border-collapse: collapse;
@@ -18690,6 +18694,8 @@ html[data-theme="dark"] .study-tour-popover {
   color: var(--muted);
 }
 .exp-topic-pill {
+  display: inline-block;
+  vertical-align: middle;
   border: 1px solid var(--line);
   cursor: pointer;
   white-space: nowrap;
@@ -18735,24 +18741,255 @@ html[data-theme="dark"] .study-tour-popover {
     padding: 9px 6px;
   }
 }
-@media (max-width: 600px) {
-  .exp-task-table {
-    table-layout: fixed;
+@media (max-width: 680px) {
+  #course-explorer-root > .panel > .row-between {
+    flex-wrap: wrap;
+    min-width: 0;
   }
-  .exp-task-table .exp-col-status {
+  #course-explorer-root > .panel > .row-between > .row-actions {
+    flex-shrink: 1 !important;
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 6px;
+  }
+  #course-explorer-root .exp-search-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #course-explorer-root .exp-search-row > input,
+  #course-explorer-root .exp-search-row > select {
+    min-width: 0 !important;
+    width: 100%;
+    flex: 1 1 auto !important;
+  }
+  .exp-task-table,
+  .exp-task-table tbody {
+    display: block;
+    width: 100%;
+    table-layout: auto;
+  }
+  .exp-task-table thead {
     display: none;
   }
-  .exp-task-table .exp-col-q {
-    width: auto;
-    word-break: break-word;
+  .exp-task-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
   }
-  .exp-task-table .exp-col-act {
-    width: 78px;
+  .exp-task-table tbody tr.exp-task-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 8px 0;
+    padding: 13px 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--panel);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  }
+  .exp-task-table tbody tr.exp-task-row:hover td {
+    background: transparent;
+  }
+  .exp-task-table tbody tr.exp-task-row:active {
+    background: color-mix(in srgb, var(--accent) 5%, var(--panel));
+  }
+  .exp-task-table tbody tr.exp-task-row td {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    min-width: 0;
+    width: auto;
+  }
+  .exp-task-table tbody tr.exp-task-row .exp-col-q {
+    display: block;
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .exp-task-table tbody tr.exp-task-row .exp-row-title-btn {
+    display: block;
+    width: 100%;
+    font-size: 14.5px;
+    line-height: 1.38;
+    overflow-wrap: break-word;
+  }
+  .exp-task-table tbody tr.exp-task-row .exp-col-topic {
+    display: flex !important;
+    align-items: center;
+    grid-column: 1;
+    justify-self: start;
+    max-width: 100%;
+    padding-right: 8px;
+  }
+  .exp-task-table tbody tr.exp-task-row .exp-topic-pill {
+    max-width: 100%;
+  }
+  .exp-task-table tbody tr.exp-task-row .exp-col-diff {
+    display: flex !important;
+    align-items: center;
+    grid-column: 2;
+    justify-self: end;
+    padding-right: 8px;
+  }
+  .exp-task-table tbody tr.exp-task-row .exp-col-par {
+    display: flex !important;
+    align-items: center;
+    grid-column: 3;
+    justify-self: end;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .exp-task-table tbody tr.exp-task-row .exp-col-fmt,
+  .exp-task-table tbody tr.exp-task-row .exp-col-best {
+    display: none !important;
+  }
+  .exp-task-table tbody tr.exp-task-row .exp-col-status {
+    display: flex !important;
+    align-items: center;
+    grid-column: 1 / 2;
+    width: 100%;
+    padding-top: 9px;
+    border-top: 1px solid var(--line);
+  }
+  .exp-task-table tbody tr.exp-task-row .exp-col-act {
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-end;
+    grid-column: 2 / -1;
+    width: 100%;
+    padding-top: 9px;
+    border-top: 1px solid var(--line);
     text-align: right;
   }
+  .exp-task-table tbody tr.exp-task-row .status-group {
+    gap: 5px;
+  }
+  .exp-task-table tbody tr.exp-task-row .st-btn {
+    min-width: 34px;
+    min-height: 34px;
+    padding: 4px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
   .exp-task-table .exp-open-btn {
-    padding: 6px 9px !important;
-    font-size: 12px !important;
+    min-height: 36px;
+    padding: 6px 12px !important;
+    font-size: 12.5px !important;
+  }
+  .exp-task-table tbody tr.exp-chapter-group-row,
+  .exp-task-table tbody tr.exp-tier-divider-row,
+  .exp-task-table tbody tr.exp-load-more-row,
+  .exp-task-table tbody tr:has(> td[colspan]) {
+    display: block;
+    width: 100%;
+  }
+  .exp-task-table tbody tr > td[colspan] {
+    display: block;
+    width: 100%;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    box-sizing: border-box;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .exp-task-table tbody tr.exp-load-more-row > td[colspan] {
+    border: 0;
+    background: transparent;
+    padding: 6px 0 !important;
+  }
+}
+@container exp-table (inline-size < 540px) {
+  .exp-task-table,
+  .exp-task-table tbody {
+    display: block;
+    width: 100%;
+    table-layout: auto;
+  }
+  .exp-task-table thead {
+    display: none;
+  }
+  .exp-task-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .exp-task-table tbody tr.exp-task-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 8px 0;
+    padding: 13px 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--panel);
+  }
+  .exp-task-table tbody tr.exp-task-row td {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    min-width: 0;
+    width: auto;
+  }
+  .exp-task-table tbody tr.exp-task-row .exp-col-q {
+    display: block;
+    grid-column: 1 / -1;
+    width: 100%;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .exp-task-table tbody tr.exp-task-row .exp-col-topic {
+    display: flex !important;
+    align-items: center;
+    grid-column: 1;
+    justify-self: start;
+    max-width: 100%;
+    padding-right: 8px;
+  }
+  .exp-task-table tbody tr.exp-task-row .exp-col-diff {
+    display: flex !important;
+    align-items: center;
+    grid-column: 2;
+    justify-self: end;
+    padding-right: 8px;
+  }
+  .exp-task-table tbody tr.exp-task-row .exp-col-par {
+    display: flex !important;
+    align-items: center;
+    grid-column: 3;
+    justify-self: end;
+    color: var(--muted);
+  }
+  .exp-task-table tbody tr.exp-task-row .exp-col-fmt,
+  .exp-task-table tbody tr.exp-task-row .exp-col-best {
+    display: none !important;
+  }
+  .exp-task-table tbody tr.exp-task-row .exp-col-status {
+    display: flex !important;
+    align-items: center;
+    grid-column: 1 / 2;
+    width: 100%;
+    padding-top: 9px;
+    border-top: 1px solid var(--line);
+  }
+  .exp-task-table tbody tr.exp-task-row .exp-col-act {
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-end;
+    grid-column: 2 / -1;
+    width: 100%;
+    padding-top: 9px;
+    border-top: 1px solid var(--line);
+  }
+  .exp-task-table tbody tr > td[colspan] {
+    display: block;
+    width: 100%;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    box-sizing: border-box;
+    white-space: normal;
+    overflow-wrap: break-word;
   }
 }
 
@@ -20413,6 +20650,17 @@ html[data-theme="dark"] .runner-prov-pill {
   border-style: solid !important;
   border-color: var(--accent) !important;
   background: color-mix(in srgb, var(--accent) 13%, var(--panel)) !important;
+  color: var(--ink) !important;
+}
+html[data-theme="dark"] .exp-comm-toggle-pill.active {
+  color: var(--ink) !important;
+}
+.exp-comm-toggle-pill.active strong {
+  color: var(--accent);
+}
+.exp-comm-toggle-pill.active small {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
 }
 .exp-comm-plus {
   display: inline-grid;
@@ -20703,7 +20951,9 @@ html[data-theme="dark"] .runner-prov-pill {
   .exp-status-tab {
     justify-content: center;
     padding: 8px 6px;
-    font-size: 12.5px;
+    font-size: 12px;
+    min-height: 40px;
+    white-space: nowrap;
   }
   .exp-filter-sep {
     display: none;

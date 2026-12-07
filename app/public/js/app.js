@@ -11577,7 +11577,7 @@ window.StudyApp = (() => {
               <span class="eyebrow">Courses · Click a subject to switch</span>
               <h2 style="margin:2px 0 0;font-size:19px">${esc(cMeta.code || '')} · ${esc(cMeta.title || '')}</h2>
             </div>
-            <div class="row-actions" style="flex-shrink:0">
+            <div class="row-actions" style="flex-wrap:wrap">
               <span class="badge maintenance">${esc(maint.badge)}</span>
               <button type="button" class="ghost-btn" id="exp-open-ref">Course Notes</button>
             </div>
@@ -11723,7 +11723,7 @@ window.StudyApp = (() => {
             <span class="eyebrow">Courses · Click a subject to switch</span>
             <h2 style="margin:2px 0 0;font-size:19px">${esc(cMeta.code || '')} · ${esc(cMeta.title || bank.title || '')}</h2>
           </div>
-          <div class="row-actions" style="flex-shrink:0">
+          <div class="row-actions" style="flex-wrap:wrap">
             <button type="button" class="ghost-btn" id="exp-open-exams">Mock Exams</button>
             <button type="button" class="ghost-btn" id="exp-open-ref">Reference</button>
             ${cMeta.obsidianUri ? `<a class="ghost-btn" href="${esc(cMeta.obsidianUri)}">Obsidian ↗</a>` : ''}
