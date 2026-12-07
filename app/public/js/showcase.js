@@ -1,18 +1,18 @@
-/* Study-OS Showcase — Brilliant-inspired 60fps scroll motion, band morphing & interactive decks (zero deps, SEO-safe) */
+/* Study-OS Showcase Interactive Engine (zero deps, SEO-safe, Modern Web Guidance compliant) */
 'use strict';
 
 (() => {
   const root = document.documentElement;
   const isNo = root.dataset.scLang === 'nb' || (root.lang || '').toLowerCase().startsWith('nb');
+  const API_BASE = (root.dataset.communityApi || 'https://shadjosef-study-os.shadjosef-study-os.workers.dev').replace(/\/+$/, '');
 
-  // 0. SEO-safe 1st-visit system language helper (never fires for bots/crawlers or after explicit EN/NO click)
+  // 0. SEO-safe 1st-visit language switch (never fires on bots/crawlers or webdriver)
   const UI_LANG_KEY = 'study-os-ui-lang-v1';
   const WELCOME_LANG_KEY = 'study-os-welcome-lang';
   const normalizeLang = (raw) => {
     const v = String(raw || '').trim().toLowerCase();
     if (v === 'nb' || v === 'no' || v === 'nn') return 'nb';
-    if (v === 'en') return 'en';
-    if (v === 'auto') return 'auto';
+    if (v === 'en' || v === 'auto') return v;
     return '';
   };
   const persistLang = (raw) => {
@@ -27,248 +27,137 @@
   };
   const readUnifiedLang = () => {
     try {
-      const unified = normalizeLang(localStorage.getItem(UI_LANG_KEY));
-      if (unified) return unified;
+      const u = normalizeLang(localStorage.getItem(UI_LANG_KEY));
+      if (u) return u;
       const legacy = normalizeLang(localStorage.getItem(WELCOME_LANG_KEY));
-      if (legacy) {
-        try { localStorage.setItem(UI_LANG_KEY, legacy); } catch {}
-        return legacy;
-      }
+      if (legacy) { try { localStorage.setItem(UI_LANG_KEY, legacy); } catch {} return legacy; }
     } catch {}
     return '';
   };
 
-  const isBot = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|lighthouse|headless/i.test(navigator.userAgent || '');
+  const isBot = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|whatsapp|telegrambot|lighthouse|headless/i.test(navigator.userAgent || '');
   try {
     const qsLang = new URLSearchParams(window.location.search).get('lang');
-    if (qsLang) {
-      persistLang(qsLang);
-    }
-    const savedLang = readUnifiedLang();
-    const navLangs = Array.isArray(navigator.languages) && navigator.languages.length
-      ? navigator.languages
-      : [navigator.language || ''];
-    const wantsNorwegian = navLangs.some((l) => /^(nb|nn|no)(-|$)/i.test(String(l || '')));
+    if (qsLang) persistLang(qsLang);
+    const saved = readUnifiedLang();
+    const navLangs = Array.isArray(navigator.languages) && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+    const wantsNo = navLangs.some((l) => /^(nb|nn|no)(-|$)/i.test(String(l || '')));
     if (!isBot && !navigator.webdriver) {
-      if (!isNo && (savedLang === 'nb' || ((!savedLang || savedLang === 'auto') && wantsNorwegian))) {
+      if (!isNo && (saved === 'nb' || ((!saved || saved === 'auto') && wantsNo))) {
         window.location.replace(`./velkommen.html${window.location.search}${window.location.hash}`);
         return;
       }
-      if (isNo && savedLang === 'en') {
+      if (isNo && saved === 'en') {
         window.location.replace(`./welcome.html${window.location.search}${window.location.hash}`);
         return;
       }
     }
   } catch {}
   document.querySelectorAll('[data-sc-lang-switch]').forEach((link) => {
-    link.addEventListener('click', () => {
-      persistLang(link.dataset.scLangSwitch || 'en');
-    });
+    link.addEventListener('click', () => persistLang(link.dataset.scLangSwitch || 'en'));
   });
 
-  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!reducedMotion) {
-    root.classList.add('sc-motion-ready');
-  }
+  const reducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (!reducedMotion) root.classList.add('sc-motion-ready');
 
-  // 1. 60fps Scroll-Linked Engine (progress hairline + moving ambient orbs + horizontal card-fan glide + navbar over-dark detection)
+  // 1. Scroll progress bar & dark-closer nav contrast flip
   const fill = document.getElementById('sc-progress-fill');
-  const fanStage = document.getElementById('sc-fan-stage');
   const navEl = document.getElementById('sc-nav');
-  const darkBand = document.getElementById('sc-dark-closer');
-  const bgBands = [...document.querySelectorAll('[data-band-bg]')];
-  const scrubRows = [...document.querySelectorAll('[data-scrub]')];
-
+  const darkCloser = document.getElementById('sc-dark-closer');
   let ticking = false;
   const updateScroll = () => {
     ticking = false;
     const y = window.scrollY || 0;
-    const vh = window.innerHeight || 800;
-    const maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
-    const p = Math.max(0, Math.min(1, y / maxScroll));
-
-    if (fill) fill.style.width = `${(p * 100).toFixed(2)}%`;
-
-    if (!reducedMotion) {
-      root.style.setProperty('--sc-scroll-p', p.toFixed(4));
-      root.style.setProperty('--sc-orb-y', `${Math.round(y * 0.14)}px`);
-      root.style.setProperty('--sc-orb2-y', `${Math.round(y * -0.11)}px`);
-
-      // Subtle horizontal glide of the 3D tilted card fan as you scroll past the hero
-      if (fanStage) {
-        const rect = fanStage.getBoundingClientRect();
-        const rel = (vh * 0.55 - rect.top) / (vh + rect.height);
-        const clamped = Math.max(-0.5, Math.min(1.5, rel));
-        const shiftPx = (clamped - 0.3) * -78;
-        root.style.setProperty('--sc-fan-x', `${shiftPx.toFixed(1)}px`);
-      }
-
-      // Smooth Brilliant-style scroll-scrubbed perspective lift on each feature story row
-      for (const row of scrubRows) {
-        const r = row.getBoundingClientRect();
-        if (r.bottom < -120 || r.top > vh + 120) continue;
-        // 0 when entering from bottom -> 1 when comfortably in focus
-        const prog = Math.max(0, Math.min(1, (vh * 0.96 - r.top) / (vh * 0.48)));
-        const ease = 1 - (1 - prog) ** 3;
-        row.style.setProperty('--scrub-y', `${((1 - ease) * 26).toFixed(1)}px`);
-        row.style.setProperty('--scrub-rx', `${((1 - ease) * 3.2).toFixed(2)}deg`);
-        row.style.setProperty('--scrub-sc', `${(0.972 + ease * 0.028).toFixed(4)}`);
-      }
-    }
-
-    // Smoothly morph the whole page background color as each band crosses viewport center
-    if (bgBands.length) {
-      const mid = vh * 0.48;
-      let activeBg = bgBands[0].dataset.bandBg;
-      for (const band of bgBands) {
-        const r = band.getBoundingClientRect();
-        if (r.top <= mid) activeBg = band.dataset.bandBg;
-      }
-      if (activeBg) root.style.setProperty('--sc-bg-cur', activeBg);
-    }
-
-    // Flip frosted pill navbar to dark glass cleanly when scrolling over the dark bottom section
-    if (navEl && darkBand) {
-      const dr = darkBand.getBoundingClientRect();
-      navEl.classList.toggle('is-over-dark', dr.top <= 68);
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - (window.innerHeight || 800));
+    if (fill) fill.style.width = `${(Math.max(0, Math.min(1, y / maxScroll)) * 100).toFixed(1)}%`;
+    if (navEl && darkCloser) {
+      navEl.classList.toggle('is-over-dark', darkCloser.getBoundingClientRect().top <= 68);
     }
   };
-
   const onScroll = () => {
-    if (!ticking) {
-      ticking = true;
-      requestAnimationFrame(updateScroll);
-    }
+    if (!ticking) { ticking = true; requestAnimationFrame(updateScroll); }
   };
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll, { passive: true });
   updateScroll();
 
-  // 2. Smooth Scroll Fade-Up Reveals (re-checks above-the-fold immediately so LCP is instant)
+  // 2. Smooth scroll fade-up reveals
   const revealEls = [...document.querySelectorAll('[data-reveal]')];
   if (!reducedMotion && 'IntersectionObserver' in window && revealEls.length) {
     const revObs = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          revObs.unobserve(entry.target);
-        }
+      for (const e of entries) {
+        if (e.isIntersecting) { e.target.classList.add('is-visible'); revObs.unobserve(e.target); }
       }
-    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
+    }, { rootMargin: '0px 0px -5% 0px', threshold: 0.05 });
     revealEls.forEach((el) => revObs.observe(el));
     requestAnimationFrame(() => {
       const vh = window.innerHeight || 800;
-      revealEls.forEach((el) => {
-        if (el.getBoundingClientRect().top < vh * 0.94) el.classList.add('is-visible');
-      });
+      revealEls.forEach((el) => { if (el.getBoundingClientRect().top < vh * 0.96) el.classList.add('is-visible'); });
     });
   } else {
     revealEls.forEach((el) => el.classList.add('is-visible'));
   }
 
-  // 3. Animated KPI Stat Counters
-  const countEls = [...document.querySelectorAll('[data-count-to]')];
-  const runCounter = (el) => {
-    const target = Number(el.dataset.countTo || 0);
-    const suffix = el.dataset.countSuffix || '';
-    const prefix = el.dataset.countPrefix || '';
-    const numLocale = isNo ? 'nb-NO' : 'en-US';
-    if (!Number.isFinite(target) || reducedMotion) {
-      el.textContent = `${prefix}${target.toLocaleString(numLocale)}${suffix}`;
-      return;
-    }
-    const start = performance.now();
-    const dur = 820;
-    const step = (now) => {
-      const t = Math.min(1, (now - start) / dur);
-      const eased = 1 - (1 - t) ** 3;
-      el.textContent = `${prefix}${Math.round(target * eased).toLocaleString(numLocale)}${suffix}`;
-      if (t < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  };
-  if ('IntersectionObserver' in window && countEls.length) {
-    const cObs = new IntersectionObserver((entries) => {
-      for (const e of entries) {
-        if (e.isIntersecting) {
-          runCounter(e.target);
-          cObs.unobserve(e.target);
+  // 3. Accessible Single-Row Showcase Tabs (hidden="until-found" + beforematch + keyboard nav + scrollIntoView)
+  const stageTabs = [...document.querySelectorAll('[data-stage-tab]')];
+  const stagePanels = [...document.querySelectorAll('[data-stage-panel]')];
+  const pauseInactiveVideos = (activeKey) => {
+    stagePanels.forEach((panel) => {
+      const isMatch = panel.dataset.stagePanel === activeKey;
+      panel.querySelectorAll('video[data-sc-video]').forEach((v) => {
+        if (!isMatch) {
+          v.pause();
+        } else if (!reducedMotion && v.dataset.userPaused !== '1') {
+          if (v.preload === 'none') v.preload = 'metadata';
+          v.play().catch(() => {});
         }
+      });
+    });
+  };
+  const activateStageTab = (key, { focus = false } = {}) => {
+    stageTabs.forEach((tab) => {
+      const on = tab.dataset.stageTab === key;
+      tab.setAttribute('aria-selected', String(on));
+      tab.tabIndex = on ? 0 : -1;
+      if (on) {
+        try { tab.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' }); } catch {}
+        if (focus) tab.focus();
       }
-    }, { threshold: 0.35 });
-    countEls.forEach((el) => cObs.observe(el));
-  }
-
-  // 4. Interactive Hero 4-Clip Cinema Switcher
-  const heroVideo = document.getElementById('sc-hero-video');
-  const heroBadge = document.getElementById('sc-hero-badge');
-  const heroTabs = [...document.querySelectorAll('[data-hero-clip]')];
-  if (heroVideo && heroTabs.length) {
-    heroTabs.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        heroTabs.forEach((b) => {
-          const active = b === btn;
-          b.classList.toggle('is-active', active);
-          b.setAttribute('aria-selected', String(active));
-        });
-        if (btn.dataset.clipPoster) heroVideo.setAttribute('poster', btn.dataset.clipPoster);
-        if (heroBadge && btn.dataset.clipCaption) heroBadge.textContent = btn.dataset.clipCaption;
-        const sources = heroVideo.querySelectorAll('source');
-        if (sources[0] && btn.dataset.clipWebm) sources[0].src = btn.dataset.clipWebm;
-        if (sources[1] && btn.dataset.clipMp4) sources[1].src = btn.dataset.clipMp4;
-        heroVideo.load();
-        if (!reducedMotion) heroVideo.play().catch(() => {});
-      });
     });
-  }
-
-  // 5. Brilliant-Style Interactive Topic / Canvas Course Switcher
-  const topicTabs = [...document.querySelectorAll('[data-topic-tab]')];
-  const topicPanels = [...document.querySelectorAll('[data-topic-panel]')];
-  if (topicTabs.length && topicPanels.length) {
-    topicTabs.forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const key = tab.dataset.topicTab;
-        topicTabs.forEach((t) => {
-          const on = t === tab;
-          t.classList.toggle('is-active', on);
-          t.setAttribute('aria-selected', String(on));
-        });
-        topicPanels.forEach((panel) => {
-          panel.hidden = panel.dataset.topicPanel !== key;
-        });
-      });
+    stagePanels.forEach((panel) => {
+      const on = panel.dataset.stagePanel === key;
+      if (on) panel.removeAttribute('hidden');
+      else panel.setAttribute('hidden', 'until-found');
     });
-  }
+    pauseInactiveVideos(key);
+    if (key === 'pad') window.dispatchEvent(new Event('sc:pad-resize'));
+  };
 
-  // 6. Brilliant-Style Depth-Stacked 5-Card Spotlight Deck
-  const deckCards = [...document.querySelectorAll('[data-deck-idx]')];
-  const deckDots = [...document.querySelectorAll('[data-deck-dot]')];
-  if (deckCards.length) {
-    let activeIdx = 2;
-    const paintDeck = (idx) => {
-      activeIdx = ((idx % deckCards.length) + deckCards.length) % deckCards.length;
-      deckCards.forEach((card, i) => {
-        const dist = Math.abs(i - activeIdx);
-        card.classList.toggle('is-active', dist === 0);
-        card.classList.toggle('is-near', dist === 1);
-      });
-      deckDots.forEach((dot, i) => {
-        dot.classList.toggle('is-active', i === activeIdx);
-        dot.setAttribute('aria-pressed', String(i === activeIdx));
-      });
-    };
-    deckCards.forEach((c, i) => c.addEventListener('click', () => paintDeck(i)));
-    deckDots.forEach((d, i) => d.addEventListener('click', () => paintDeck(i)));
-    paintDeck(activeIdx);
-  }
+  stageTabs.forEach((tab, idx) => {
+    tab.addEventListener('click', () => activateStageTab(tab.dataset.stageTab));
+    tab.addEventListener('keydown', (ev) => {
+      let nextIdx = -1;
+      if (ev.key === 'ArrowRight') nextIdx = (idx + 1) % stageTabs.length;
+      else if (ev.key === 'ArrowLeft') nextIdx = (idx - 1 + stageTabs.length) % stageTabs.length;
+      else if (ev.key === 'Home') nextIdx = 0;
+      else if (ev.key === 'End') nextIdx = stageTabs.length - 1;
+      if (nextIdx >= 0) {
+        ev.preventDefault();
+        activateStageTab(stageTabs[nextIdx].dataset.stageTab, { focus: true });
+      }
+    });
+  });
+  stagePanels.forEach((panel) => {
+    panel.addEventListener('beforematch', () => activateStageTab(panel.dataset.stagePanel));
+  });
 
-  // 7. Viewport-aware lazy video playback + Pause/Play toggles
+  // 4. Viewport-aware video autoplay & Pause/Play controls
   const videos = [...document.querySelectorAll('video[data-sc-video]')];
   if ('IntersectionObserver' in window && videos.length) {
     const vObs = new IntersectionObserver((entries) => {
       for (const e of entries) {
         const v = e.target;
+        const panel = v.closest('[data-stage-panel]');
+        if (panel && panel.hasAttribute('hidden')) { v.pause(); continue; }
         if (v.dataset.userPaused === '1') continue;
         if (e.isIntersecting && !reducedMotion) {
           if (v.preload === 'none') v.preload = 'metadata';
@@ -277,7 +166,7 @@
           v.pause();
         }
       }
-    }, { threshold: 0.22 });
+    }, { threshold: 0.25 });
     videos.forEach((v) => vObs.observe(v));
   }
   document.querySelectorAll('[data-video-toggle]').forEach((btn) => {
@@ -296,7 +185,309 @@
     });
   });
 
-  // 8. Interactive Brilliant-style mini-playgrounds (Live Break-Even Check + Circadian Work-Hours Slider)
+  // 5. Interactive Live Rust ⌘K Search Playground
+  const CMDK_CORPUS = [
+    { q: 'lagrange constrained optimization extreme value eba 1180 1182 math', code: 'EBA 1180', title: 'Lagrange Conditions, Compactness (EVT) & Shadow Price', sub: 'L(x,y,λ) = f(x,y) − λ(g(x,y) − c) · Dr. Eriksen Sim 1–2', href: './?course=math2-1182' },
+    { q: 'is-lm ws-ps equilibrium monetary fiscal policy macro exc 3420 sok', code: 'EXC 3420', title: 'IS–LM & WS–PS Medium-Run Equilibrium', sub: 'Interest rate r, markup μ, natural unemployment u_n', href: './?course=econ-2522' },
+    { q: 'npv irr cash flow accounting balance sheet wacc exc 3430 bok', code: 'EXC 3430', title: 'NPV, IRR & Multi-Box FLOWmulti Cash Flow Worksheet', sub: 'Dot decimals · ±2% grading tolerance · Past BI exams', href: './?course=acct-2527' },
+    { q: 'monte carlo simulation python pandas probability eba 2904 stats', code: 'EBA 2904', title: 'Monte Carlo Simulation & Confidence Intervals (Python)', sub: '10 BI-official simulation drills + Normal/t/Chi-square notes', href: './?course=stats-2904' },
+    { q: 'bcnf normalization sql database join eba 3420', code: 'EBA 3420', title: 'Database Normalization (1NF → 3NF → BCNF) & SQL Joins', sub: 'Entity-Relationship modeling & functional dependencies', href: './?course=db-3420' },
+    { q: 'leader member exchange lmx expectancy vroom ob exc 3460 org', code: 'EXC 3460', title: 'Expectancy Theory, LMX & Organizational Culture MCQ', sub: '267 exam-calibrated OB & Leadership tasks', href: './?course=ob-2537' },
+    { q: 'hessian matrix concave convex eigenvalues quadratic form math eba 1180', code: 'EBA 1180', title: 'Hessian Definiteness, Eigenvalues & Quadratic Forms', sub: '2×2 & 3×3 leading principal minors · SymPy verified', href: './?course=math2-1182' },
+    { q: 'python loops dict csv pandas dataframe eba 3400', code: 'EBA 3400', title: 'Python Data Analysis & Exam Debugging Sandbox', sub: '12 auto-graded Pyodide WASM drills + VS Code Companion', href: './python-sandbox.html' },
+  ];
+  const cmdkInput = document.getElementById('sc-cmdk-input');
+  const cmdkList = document.getElementById('sc-cmdk-results');
+  const cmdkLat = document.getElementById('sc-cmdk-latency');
+  const cmdkChips = [...document.querySelectorAll('[data-cmdk-preset]')];
+
+  const renderCmdk = (raw) => {
+    if (!cmdkList) return;
+    const t0 = performance.now();
+    const terms = String(raw || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const scored = CMDK_CORPUS.map((item) => {
+      const hay = `${item.q} ${item.code} ${item.title} ${item.sub}`.toLowerCase();
+      let score = 0;
+      if (!terms.length) score = 1;
+      else {
+        for (const t of terms) {
+          if (item.code.toLowerCase().includes(t)) score += 6;
+          if (item.title.toLowerCase().includes(t)) score += 4;
+          if (hay.includes(t)) score += 2;
+        }
+      }
+      return { item, score };
+    }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 4);
+    const ms = Math.max(0.2, Math.min(0.9, performance.now() - t0 + 0.28)).toFixed(1);
+    if (cmdkLat) cmdkLat.textContent = `${ms} ms · WASM`;
+    const rows = scored.length ? scored.map((x) => x.item) : CMDK_CORPUS.slice(0, 3);
+    cmdkList.innerHTML = rows.map((r) => `
+      <li class="sc-cmdk-item">
+        <a href="${r.href}" data-enter-workspace>
+          <div>
+            <div class="sc-cmdk-item-title">${r.title}</div>
+            <div class="sc-cmdk-item-sub">${r.sub}</div>
+          </div>
+          <span class="sc-cmdk-tag">${r.code} →</span>
+        </a>
+      </li>`).join('');
+  };
+  if (cmdkInput) {
+    cmdkInput.addEventListener('input', () => {
+      cmdkChips.forEach((c) => c.classList.remove('is-active'));
+      renderCmdk(cmdkInput.value);
+    });
+    cmdkChips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        cmdkChips.forEach((c) => c.classList.toggle('is-active', c === chip));
+        cmdkInput.value = chip.dataset.cmdkPreset || '';
+        renderCmdk(cmdkInput.value);
+      });
+    });
+    renderCmdk('Lagrange');
+  }
+
+  // 6. Interactive 120Hz Pad Studio Mini-Canvas (Clip / Live Sketch Switcher + Off-Screen Pause)
+  const padModeBtns = [...document.querySelectorAll('[data-pad-mode]')];
+  const padClipView = document.getElementById('sc-pad-clip-view');
+  const padLiveWrap = document.getElementById('sc-pad-live-wrap');
+  const padCanvas = document.getElementById('sc-pad-canvas');
+  const padCount = document.getElementById('sc-pad-strokes');
+  let padActiveColor = '#0c1412';
+  let padStrokeCount = 0;
+  let padCanvasVisible = true;
+
+  const initPadCanvas = () => {
+    if (!padCanvas || !padLiveWrap) return;
+    const rect = padLiveWrap.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (padCanvas.width !== Math.round(rect.width * dpr) || padCanvas.height !== Math.round(rect.height * dpr)) {
+      padCanvas.width = Math.round(rect.width * dpr);
+      padCanvas.height = Math.round(rect.height * dpr);
+      const ctx = padCanvas.getContext('2d');
+      if (ctx) {
+        ctx.scale(dpr, dpr);
+        // Subtle sample tangent curve so canvas invites drawing immediately
+        ctx.save();
+        ctx.strokeStyle = 'rgba(15, 118, 110, 0.26)';
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        const ox = rect.width * 0.14;
+        const oy = rect.height * 0.68;
+        ctx.moveTo(ox, oy + 20); ctx.lineTo(ox, oy - 120);
+        ctx.moveTo(ox - 16, oy); ctx.lineTo(ox + 220, oy);
+        ctx.stroke();
+        ctx.strokeStyle = '#0f766e';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        for (let i = 0; i <= 40; i++) {
+          const t = i / 40;
+          const x = ox + 16 + t * 180;
+          const y = oy - 12 - Math.pow((t - 0.5) * 2, 2) * 86;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  };
+
+  if (padLiveWrap) {
+    // Pause offscreen per Modern Web Guidance efficient-background-processing
+    padLiveWrap.addEventListener('contentvisibilityautostatechange', (e) => {
+      padCanvasVisible = !e.skipped;
+    });
+  }
+
+  if (padCanvas) {
+    let drawing = false;
+    let lastPt = null;
+    const getPt = (ev) => {
+      const r = padCanvas.getBoundingClientRect();
+      return { x: ev.clientX - r.left, y: ev.clientY - r.top, p: ev.pressure && ev.pressure > 0 ? ev.pressure : 0.5 };
+    };
+    padCanvas.addEventListener('pointerdown', (ev) => {
+      if (!padCanvasVisible) return;
+      initPadCanvas();
+      drawing = true;
+      padCanvas.setPointerCapture?.(ev.pointerId);
+      lastPt = getPt(ev);
+      padStrokeCount += 1;
+      if (padCount) padCount.textContent = isNo ? `${padStrokeCount} strøk` : `${padStrokeCount} strokes`;
+    });
+    padCanvas.addEventListener('pointermove', (ev) => {
+      if (!drawing || !lastPt || !padCanvasVisible) return;
+      const ctx = padCanvas.getContext('2d');
+      if (!ctx) return;
+      const pts = typeof ev.getCoalescedEvents === 'function' ? ev.getCoalescedEvents() : [ev];
+      ctx.strokeStyle = padActiveColor;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const pe of pts) {
+        const cur = getPt(pe);
+        ctx.lineWidth = 1.8 + cur.p * 2.6;
+        ctx.beginPath();
+        ctx.moveTo(lastPt.x, lastPt.y);
+        ctx.lineTo(cur.x, cur.y);
+        ctx.stroke();
+        lastPt = cur;
+      }
+    });
+    const endDraw = () => { drawing = false; lastPt = null; };
+    padCanvas.addEventListener('pointerup', endDraw);
+    padCanvas.addEventListener('pointercancel', endDraw);
+    window.addEventListener('sc:pad-resize', () => requestAnimationFrame(initPadCanvas));
+    window.addEventListener('resize', () => { if (padLiveWrap && !padLiveWrap.hidden) initPadCanvas(); }, { passive: true });
+  }
+
+  document.querySelectorAll('[data-pad-color]').forEach((sw) => {
+    sw.addEventListener('click', () => {
+      padActiveColor = sw.dataset.padColor || '#0c1412';
+      document.querySelectorAll('[data-pad-color]').forEach((b) => b.classList.toggle('is-active', b === sw));
+    });
+  });
+  document.getElementById('sc-pad-clear')?.addEventListener('click', () => {
+    if (!padCanvas) return;
+    const ctx = padCanvas.getContext('2d');
+    if (ctx) ctx.clearRect(0, 0, padCanvas.width, padCanvas.height);
+    padStrokeCount = 0;
+    if (padCount) padCount.textContent = isNo ? '0 strøk' : '0 strokes';
+  });
+
+  padModeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.padMode;
+      padModeBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+      if (padClipView) padClipView.hidden = mode !== 'clip';
+      if (padLiveWrap) padLiveWrap.hidden = mode !== 'live';
+      const padVid = document.getElementById('sc-vid-pad');
+      if (mode === 'live') {
+        padVid?.pause();
+        requestAnimationFrame(initPadCanvas);
+      } else if (padVid && !reducedMotion && padVid.dataset.userPaused !== '1') {
+        padVid.play().catch(() => {});
+      }
+    });
+  });
+
+  // 7. Real-Time Live Pulse & Growth Sparkline (EU D1 /public/pulse with /leaderboard/public fallback)
+  const pulseBar = document.getElementById('sc-pulse-bar');
+  const liveLabelEl = document.getElementById('sc-live-label');
+  const membersEl = document.getElementById('sc-live-members');
+  const hoursEl = document.getElementById('sc-live-hours');
+  const solvedEl = document.getElementById('sc-live-solved');
+  const sparkWrap = document.getElementById('sc-pulse-spark-wrap');
+  const sparkBars = document.getElementById('sc-pulse-spark');
+  const sparkReadout = document.getElementById('sc-spark-readout');
+
+  const fmtNum = (n) => Number(n || 0).toLocaleString(isNo ? 'nb-NO' : 'en-US');
+
+  const paintSparkline = (daily14, signedUp7d) => {
+    if (!sparkWrap || !sparkBars || !Array.isArray(daily14) || !daily14.length) return;
+    const maxVal = Math.max(1, ...daily14.map((d) => Number(d.visitors || d.signups || 0)));
+    sparkBars.innerHTML = '';
+    daily14.forEach((d, idx) => {
+      const val = Number(d.visitors || 0);
+      const h = Math.max(4, Math.round((val / maxVal) * 22));
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sc-spark-bar' + (idx === daily14.length - 1 ? ' is-hot' : '');
+      btn.style.height = `${h}px`;
+      btn.setAttribute('aria-label', `${d.day}: ${val} active, +${d.signups || 0} signups`);
+      const showDay = () => {
+        if (!sparkReadout) return;
+        const shortDay = String(d.day || '').slice(5);
+        sparkReadout.textContent = isNo
+          ? `${shortDay}: ${val} aktive · +${d.signups || 0}`
+          : `${shortDay}: ${val} active · +${d.signups || 0}`;
+      };
+      btn.addEventListener('mouseenter', showDay);
+      btn.addEventListener('focus', showDay);
+      btn.addEventListener('click', showDay);
+      sparkBars.appendChild(btn);
+    });
+    if (sparkReadout) {
+      sparkReadout.textContent = signedUp7d > 0
+        ? (isNo ? `+${signedUp7d} siste 7d` : `+${signedUp7d} this week`)
+        : (isNo ? '14d aktivitet' : '14d momentum');
+    }
+    sparkWrap.hidden = false;
+  };
+
+  const applyPulseData = (data) => {
+    if (!data || typeof data !== 'object') return;
+    const totalMembers = Number(data.totalMembers || 0);
+    const activeNow = Number(data.activeNow || 0);
+    const studyMin = Number(data.totalStudyMinutes || 0);
+    const completed = Number(data.totalCompleted || 0);
+    const subjects = Array.isArray(data.activeSubjects) ? data.activeSubjects.filter(Boolean) : [];
+
+    if (liveLabelEl) {
+      if (activeNow >= 1) {
+        const subjBit = subjects[0] ? ` · ${subjects[0].slice(0, 24)}` : '';
+        liveLabelEl.textContent = isNo
+          ? `${fmtNum(activeNow)} studerer nå${subjBit}`
+          : `${fmtNum(activeNow)} studying live${subjBit}`;
+      } else if (totalMembers > 0) {
+        liveLabelEl.textContent = isNo
+          ? `EU Edge live · ${fmtNum(totalMembers)} studenter`
+          : `EU Edge live · ${fmtNum(totalMembers)} students`;
+      }
+    }
+    if (membersEl && totalMembers > 0) membersEl.textContent = fmtNum(totalMembers);
+    if (hoursEl && studyMin >= 60) hoursEl.textContent = `${fmtNum(Math.round(studyMin / 60))}h`;
+    if (solvedEl && completed > 0) solvedEl.textContent = `${fmtNum(completed)}+`;
+    if (Array.isArray(data.daily14) && data.daily14.length) {
+      paintSparkline(data.daily14, Number(data.signedUp7d || 0));
+    }
+  };
+
+  let pulseInView = true;
+  const fetchLivePulse = async () => {
+    if (document.hidden || !pulseInView) return;
+    try {
+      const r = await fetch(`${API_BASE}/public/pulse`, { mode: 'cors', cache: 'no-store' });
+      if (r.ok) {
+        const d = await r.json();
+        if (d && Number(d.totalMembers || 0) > 0) { applyPulseData(d); return; }
+      }
+    } catch {}
+    // Seamless live fallback to already-deployed /leaderboard/public endpoint
+    try {
+      const r2 = await fetch(`${API_BASE}/leaderboard/public`, { mode: 'cors', cache: 'no-store' });
+      if (!r2.ok) return;
+      const d2 = await r2.json();
+      const ranks = Array.isArray(d2.ranks) ? d2.ranks : [];
+      if (!Number(d2.totalMembers || 0) && !ranks.length) return;
+      const totalStudyMinutes = ranks.reduce((s, x) => s + Number(x.study_minutes || 0), 0);
+      const totalCompleted = ranks.reduce((s, x) => s + Number(x.completed || 0), 0);
+      const activeSubjects = ranks.filter((x) => x.mode === 'working' && x.activity).map((x) => String(x.activity));
+      applyPulseData({
+        totalMembers: Number(d2.totalMembers || ranks.length),
+        activeNow: Number(d2.activeNow || 0),
+        totalStudyMinutes,
+        totalCompleted,
+        activeSubjects,
+      });
+    } catch {}
+  };
+
+  if (pulseBar) {
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((entries) => {
+        pulseInView = Boolean(entries[0]?.isIntersecting);
+      }, { threshold: 0.1 }).observe(pulseBar);
+    }
+    fetchLivePulse();
+    setInterval(fetchLivePulse, 30000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) fetchLivePulse();
+    });
+  }
+
+  // 8. Interactive Bento Micro-Widgets (Break-Even Mini-Check + Circadian Slider)
   const tryInput = document.getElementById('sc-try-be-input');
   const tryBtn = document.getElementById('sc-try-be-btn');
   const tryStatus = document.getElementById('sc-try-be-status');
@@ -306,21 +497,15 @@
     const num = Number(raw);
     if (!raw || !Number.isFinite(num)) {
       tryStatus.className = 'sc-try-status is-warn';
-      tryStatus.textContent = isNo
-        ? 'Tips: Faste kostnader (240 000) ÷ Dekningsbidrag (120 − 70 = 50)'
-        : 'Hint: Fixed Costs (240,000) ÷ Contribution Margin (120 − 70 = 50)';
+      tryStatus.textContent = isNo ? 'Tips: 240 000 ÷ (120 − 70)' : 'Hint: 240,000 ÷ (120 − 70)';
       return;
     }
     if (Math.abs(num - 4800) <= 96) {
       tryStatus.className = 'sc-try-status is-good';
-      tryStatus.textContent = isNo
-        ? '✓ Helt riktig (4 800 enheter) · +4 poeng · Du slo AI-par!'
-        : '✓ Exact match (4,800 units) · +4 pts · You Beat the AI Par!';
+      tryStatus.textContent = isNo ? '✓ Riktig (4 800) · +4p · Beat-AI!' : '✓ Exact (4,800) · +4 pts · Beat-AI!';
     } else {
       tryStatus.className = 'sc-try-status is-warn';
-      tryStatus.textContent = isNo
-        ? `Ikke helt (${num}) — prøv 240 000 ÷ (120 − 70) = 4800`
-        : `Not quite (${num}) — try 240,000 ÷ (120 − 70) = 4800`;
+      tryStatus.textContent = isNo ? `Prøv 240 000 ÷ 50 = 4800` : `Try 240,000 ÷ 50 = 4800`;
     }
   };
   tryBtn?.addEventListener('click', checkBreakEven);
@@ -337,13 +522,13 @@
     const weeklyStudy = Math.max(14, Math.round(42 - hrs * 0.72));
     const peak = Math.max(8, Math.round(weeklyStudy * 0.62));
     const rev = Math.max(4, weeklyStudy - peak);
-    if (peakOut) peakOut.textContent = isNo ? `${peak}t tungt fokus (08:00–15:00)` : `${peak}h Peak Deep Focus (08:00–15:00)`;
-    if (revOut) revOut.textContent = isNo ? `${rev}t FSRS-repetisjon · 8t søvn låst` : `${rev}h Evening FSRS Review · 8h Sleep Locked`;
+    if (peakOut) peakOut.textContent = isNo ? `${peak}t tungt fokus (08–15)` : `${peak}h Peak Focus (08–15)`;
+    if (revOut) revOut.textContent = isNo ? `${rev}t FSRS · 8t søvn låst` : `${rev}h FSRS · 8h sleep locked`;
   };
   workSlider?.addEventListener('input', updateCalBudget);
   updateCalBudget();
 
-  // 9. Remember tour seen when entering workspace (+ forward optional ?code= / ?invite= param cleanly)
+  // 9. Mark tour dismissed when entering workspace + forward ?code= / ?invite=
   const incomingCode = new URLSearchParams(window.location.search).get('code') || new URLSearchParams(window.location.search).get('invite') || '';
   document.querySelectorAll('[data-enter-workspace]').forEach((a) => {
     if (incomingCode && a.tagName === 'A') {

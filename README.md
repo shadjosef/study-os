@@ -16,7 +16,7 @@
 
 <p>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-147d64?style=flat-square&labelColor=334155" alt="License: MIT" /></a>
-  <img src="https://img.shields.io/badge/built%20with-Zero--dep%20JS%20%26%20Python-147d64?style=flat-square&labelColor=334155" alt="Built with zero-dep JS & Python" /><br/>
+  <img src="https://img.shields.io/badge/built%20with-Rust%2FWASM%20%C2%B7%20Zero--dep%20JS%20%C2%B7%20Python-147d64?style=flat-square&labelColor=334155" alt="Built with Rust/WASM, zero-dep JS & Python" /><br/>
   <img src="https://img.shields.io/badge/runs%20on-Web%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-147d64?style=flat-square&labelColor=334155" alt="Runs on Web, macOS, Windows, Linux" />
   <img src="https://img.shields.io/badge/tests-235%20passing-0f5f4c?style=flat-square&labelColor=334155" alt="235 automated tests passing" /><br/>
   <img src="https://img.shields.io/badge/local--first-EU%20GDPR-0f5f4c?style=flat-square&labelColor=334155" alt="Local-first EU GDPR" />
@@ -50,7 +50,7 @@
 </div>
 
 > [!NOTE]
-> **Built in Oslo for university exam season.** Study-OS is free, ad-free, and open source (`MIT`). Works out of the box with 1,185+ curated BI Norwegian Business School exercises and connects to **all 21 Norwegian universities & colleges** (BI, NTNU, UiO, NHH, UiB, UiA, OsloMet, UiS, UiT, USN, NMBU, HVL, Kristiania, Nord, INN, HiØ, MF, VID, AHO, NIH, KHiO) and any `*.instructure.com` Canvas school.
+> **Built with Rust & WebAssembly in Oslo for university exam season.** Study-OS is free, ad-free, and open source (`MIT`). Works out of the box with **1,776+ curated BI Norwegian Business School exercises across 9 courses** (including Spring 2027 `EBA 1180` & `EBA 2904`), `<1ms` Rust `⌘K` search (`39 KB`), **120Hz Rust Pad Ink Studio** (`49 KB`) with Solo Math & Phone AI Companion, and connects to **all 21 Norwegian universities & colleges** (BI, NTNU, UiO, NHH, UiB, UiA, OsloMet, UiS, UiT, USN, NMBU, HVL, Kristiania, Nord, INN, HiØ, MF, VID, AHO, NIH, KHiO) plus any `*.instructure.com` Canvas school.
 
 <p align="center">
   <a href="#walkthrough">Walkthrough</a> ·
@@ -85,7 +85,8 @@
 </p>
 <p align="center"><sub>Verified question bank with source provenance (Past Exams, Tutoring, Book Exercises, AI Practice), difficulty tiers, and Learn/Exam AI-Par pacing targets.</sub></p>
 
-- **1,185+ curated exercises across 5 core subjects.** Filter by source (`Real BI Tasks Only`, `Past Exams`, `Exercises & Tutoring`, `Book Exercises`, `AI Practice`), topic, worksheet format, or cognitive difficulty (`High / Med / Low DLPFC`).
+- **1,776+ curated exercises across 9 subjects** (Economics, Accounting & Finance, OB & Leadership, Python, Mathematics I & II / Spring `EBA 1180`, Statistics & Monte Carlo `EBA 2904`, Databases `EBA 3420`, and AI Ethics `EBA 3520`). Filter by source (`Real BI Tasks Only`, `Past Exams`, `Exercises & Tutoring`, `Book Exercises`, `AI Practice`), topic, worksheet format, or cognitive difficulty (`High / Med / Low DLPFC`).
+- **Rust + WebAssembly instant feel.** Sub-millisecond `⌘K` full-text search via `studyos_search.wasm` (`39 KB`), **120Hz Live Pad Studio** (`/snap.html?solo=1`) powered by `pad_ink_engine.wasm` (`49 KB`) with Solo Pad Math Mode, Cloudflare Durable Objects (`PadRoomDO`) PC mirroring & Phone AI Vision, and local `PdfCraft WASM` up to `260 MB` per PDF.
 - **Fill-in-the-slot accounting worksheets.** Enter numeric answers directly into structured multi-part statements and get instant right/wrong grading, exact expected values, exam pitfalls, and worked solutions.
 - **Live counting timer vs. AI Par.** Every question runs a live pace bar comparing your elapsed time against the calibrated `Adamlite Par` horizon (`Beat-AI` accuracy-gated mastery + FSRS-5 spaced repetition).
 - **Light and dark themes, both designed to be easy on the eyes for long sessions.**

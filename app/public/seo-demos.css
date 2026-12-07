@@ -80,4 +80,7 @@
 @keyframes wsDemoPassPop{0%,55%{opacity:0;transform:translateY(3px)}61%,94%{opacity:1;transform:translateY(0)}100%{opacity:0}}
 @media (max-width:560px){.bi-demo-canvas{grid-template-columns:1fr}}
 @media (max-width:600px){.ws-demo-grid{grid-template-columns:1fr}}
+.bi-demo-pause{margin-left:auto;appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 11.5px/1 inherit;padding:5px 10px;border-radius:999px;cursor:pointer}
+.bi-demo-pause:hover{border-color:var(--accent)}
+.bi-demo-viewport.is-paused *,.bi-demo-viewport.is-paused *::before,.bi-demo-viewport.is-paused *::after,.ws-demo-viewport.is-paused *,.ws-demo-viewport.is-paused *::before,.ws-demo-viewport.is-paused *::after{animation-play-state:paused !important}
 @media (prefers-reduced-motion:reduce){.bi-demo-viewport *,.bi-demo-viewport *::before,.bi-demo-viewport *::after,.ws-demo-viewport *,.ws-demo-viewport *::before,.ws-demo-viewport *::after{animation:none !important}.bi-demo-res,.bi-demo-code-pill,.bi-demo-cap.c3,.ws-demo-passed,.ws-demo-field i,.ws-demo-cap3{opacity:1 !important;transform:none !important}.bi-demo-cursor,.ws-demo-cursor{display:none}}

@@ -755,7 +755,7 @@ def generate_growth_seo_pages(
     seo_page_style: str = "",
     *,
     catalog: list[dict[str, Any]] | None = None,
-    ext_version: str = "1.7.1",
+    ext_version: str = "1.8.0",
     seo_css_root: str = "./seo.css",
     seo_css_sub: str = "../seo.css",
     i18n_js_root: str = "./js/i18n.js",
@@ -1945,7 +1945,8 @@ def generate_growth_seo_pages(
             </tr>
           </thead>
           <tbody>
-            <tr><td><strong>1-Click Canvas LMS Sync (BI, UiA, UiO, NTNU, *.instructure.com)</strong></td><td class="cmp-yes" data-i18n-en="Built-in (v{escape(ext_version, quote=True)})" data-i18n-nb="Innebygd (v{escape(ext_version, quote=True)})">Built-in (v{escape(ext_version)})</td><td data-i18n-en="Manual / paid plugins" data-i18n-nb="Manuelt / betalte tillegg">Manual / paid plugins</td><td data-i18n-en="No" data-i18n-nb="Nei">No</td><td data-i18n-en="No" data-i18n-nb="Nei">No</td><td data-i18n-en="No" data-i18n-nb="Nei">No</td></tr>
+            <tr><td><strong>1-Click Canvas + WISEflow/Inspera Sync (21 NO Unis &amp; *.instructure.com)</strong></td><td class="cmp-yes" data-i18n-en="Built-in (v{escape(ext_version, quote=True)})" data-i18n-nb="Innebygd (v{escape(ext_version, quote=True)})">Built-in (v{escape(ext_version)})</td><td data-i18n-en="Manual / paid plugins" data-i18n-nb="Manuelt / betalte tillegg">Manual / paid plugins</td><td data-i18n-en="No" data-i18n-nb="Nei">No</td><td data-i18n-en="No" data-i18n-nb="Nei">No</td><td data-i18n-en="No" data-i18n-nb="Nei">No</td></tr>
+            <tr><td><strong>Rust/WASM &lt;1ms ⌘K Search &amp; 120Hz Tablet Ink Studio</strong></td><td class="cmp-yes" data-i18n-en="Built-in (39 KB + 49 KB WASM)" data-i18n-nb="Innebygd (39 KB + 49 KB WASM)">Built-in (39 KB + 49 KB WASM)</td><td data-i18n-en="Cloud search / no ink" data-i18n-nb="Skysøk / intet blekk">Cloud search / no ink</td><td data-i18n-en="Basic scratchpad" data-i18n-nb="Enkel skisse">Basic scratchpad</td><td data-i18n-en="No" data-i18n-nb="Nei">No</td><td data-i18n-en="No" data-i18n-nb="Nei">No</td></tr>
             <tr><td><strong>TimeEdit &amp; Norwegian TP (.ics) Auto-Scheduler</strong></td><td class="cmp-yes" data-i18n-en="Built-in" data-i18n-nb="Innebygd">Built-in</td><td data-i18n-en="Manual calendar" data-i18n-nb="Manuell kalender">Manual calendar</td><td data-i18n-en="No" data-i18n-nb="Nei">No</td><td data-i18n-en="No" data-i18n-nb="Nei">No</td><td data-i18n-en="No" data-i18n-nb="Nei">No</td></tr>
             <tr><td><strong>WISEflow FLOWmulti (±2% multi-box exam mode)</strong></td><td class="cmp-yes" data-i18n-en="Built-in" data-i18n-nb="Innebygd">Built-in</td><td data-i18n-en="No" data-i18n-nb="Nei">No</td><td data-i18n-en="No" data-i18n-nb="Nei">No</td><td data-i18n-en="MCQ only" data-i18n-nb="Kun flervalg">MCQ only</td><td data-i18n-en="Partial / paid" data-i18n-nb="Delvis / betalt">Partial / paid</td></tr>
             <tr><td><strong>Instant Split-Screen PDF + In-PDF Search (up to 260 MB local)</strong></td><td class="cmp-yes" data-i18n-en="Built-in (local)" data-i18n-nb="Innebygd (lokal)">Built-in (local)</td><td data-i18n-en="5 MB free cap" data-i18n-nb="5 MB gratisgrense">5 MB free cap</td><td data-i18n-en="Add-ons" data-i18n-nb="Tillegg">Add-ons</td><td data-i18n-en="Paid upload" data-i18n-nb="Betalt opplasting">Paid upload</td><td data-i18n-en="Blurred / paywalled docs" data-i18n-nb="Slørede / betalingsmur">Blurred / paywalled docs</td></tr>

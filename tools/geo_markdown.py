@@ -97,7 +97,7 @@ def generate_geo_markdown(
     sync_faqs: list[tuple[str, str]],
     gpa_faqs: list[tuple[str, str]],
     compare_faqs: list[tuple[str, str]],
-    ext_version: str = "1.7.1",
+    ext_version: str = "1.8.0",
     wiseflow_faqs: list[tuple[str, str]] | None = None,
     showcase_faqs: list[tuple[str, str]] | None = None,
     showcase_faqs_no: list[tuple[str, str]] | None = None,
@@ -177,9 +177,9 @@ def generate_geo_markdown(
     ])
 
     # 1. `/index.md` — Master homepage mirror
-    index_md = f"""# Study-OS — Free Canvas LMS Sync, WISEflow Exam Prep & Study Workspace
+    index_md = f"""# Study-OS — Built with Rust · Free Canvas Sync, 120Hz Pad Studio & WISEflow Exam Prep
 
-> **Quick summary:** Study-OS ([studyos.no]({base}/)) is a 100% free, ad-free, open-source student study workspace built in Oslo, Norway for BI Norwegian Business School, UiA, NTNU, UiO, NHH, UiB, OsloMet, UiS, UiT, USN, NMBU, HVL, Kristiania, and any university running Instructure Canvas (`*.instructure.com`). It includes **{total_qs:,} practice questions** across **{len(catalog)} core university courses**, **{len(references)} multi-semester KaTeX formula reference sheets**, a timed **WISEflow FLOWmulti** exam simulator, 1-click **Canvas + TimeEdit/TP + Ed Discussion** browser sync (`v{ext_version}`), an instant local PDF viewer (up to 260 MB per file, zero uploads), FSRS spaced repetition, live study rooms / 1v1 duels, a free **Norwegian ECTS GPA calculator**, and the **Adamlite AI Tutor**.
+> **Quick summary:** Study-OS ([studyos.no]({base}/)) is a 100% free, ad-free, open-source student study workbench built with **Rust & WebAssembly** in Oslo, Norway for BI Norwegian Business School, UiA, NTNU, UiO, NHH, UiB, OsloMet, UiS, UiT, USN, NMBU, HVL, Kristiania, and any university running Instructure Canvas (`*.instructure.com`). It includes **{total_qs:,} practice questions** across **{len(catalog)} core university courses**, **{len(references)} KaTeX formula reference sheets**, `<1ms` Rust/WASM `⌘K` search (`studyos_search.wasm`, 39 KB), a **120Hz Rust Pad Ink Studio** (`pad_ink_engine.wasm`, 49 KB) with Solo Math Mode & Phone AI Companion, a timed **WISEflow FLOWmulti** exam simulator, 1-click **Canvas + WISEflow/Inspera + TimeEdit/TP + Ed** browser sync (`v{ext_version}`), client-side **PdfCraft WASM** PDFs (up to 260 MB locally, zero uploads), FSRS-5 spaced repetition, 1v1 Elo duels, **1,600+ official HK-dir DBH grade distributions**, and **Adamlite AI** (+ OpenRouter BYOK & Desktop MCP).
 
 {_meta_block(canonical=f"{base}/", md_url=f"{base}/index.md", lang="en, nb-NO", updated=today_iso, extra=[("Full AI corpus", f"{base}/llms-full.txt"), ("Directory index", f"{base}/llms.txt"), ("Source code", "https://github.com/shadjosef/study-os")])}
 
@@ -219,61 +219,60 @@ def generate_geo_markdown(
 """
     _write_md("index.md", index_md)
 
-    # 1B. `/welcome.md` (EN) + `/velkommen.md` (NB) — Interactive Showcase & Video Tour Markdown Mirrors
-    welcome_md = f"""# Study-OS — University Exam Prep, Canvas Sync & AI Tutor
+    # 1B. `/welcome.md` (EN) + `/velkommen.md` (NB) — Compact Rust/WASM Showcase Markdown Mirrors
+    welcome_md = f"""# Study-OS — Built with Rust · Free University Exam Workbench
 
-{_meta_block(canonical=f"{base}/welcome.html", md_url=f"{base}/welcome.md", lang="en", updated=today_iso, extra=[("Norwegian Showcase", f"{base}/velkommen.html"), ("Live App", f"{base}/"), ("Source code", "https://github.com/shadjosef/study-os")])}
+{_meta_block(canonical=f"{base}/welcome.html", md_url=f"{base}/welcome.md", lang="en", updated=today_iso, extra=[("Norwegian Showcase", f"{base}/velkommen.html"), ("Live App", f"{base}/"), ("120Hz Pad Studio", f"{base}/snap.html?solo=1"), ("Source code", "https://github.com/shadjosef/study-os")])}
 
-> Free university exam workspace for BI, BBA, Economics, and any Canvas (`*.instructure.com`) university worldwide. Exercises come directly from real lectures, past exams, Canvas assignments, textbooks, Ed Discussion, and TimeEdit, paired with student-maintained curriculum reference sheets, Beat-the-AI live pacing, Auto-Reveal worked solutions, 3-hour Trial Exams, Adamlite (Hydrogen 4) + Adamlite Synced, live exam grade & GPA estimates in Metrics, Adaptive Calendar, Mobile PWA, Side Chat, and 1v1 Async 24h Duels.
+> Free, open-source university exam workbench built with **Rust + WebAssembly** in Oslo for BI, BBA, Economics, and any Canvas (`*.instructure.com`) university worldwide: **{total_qs:,}+ curated exam problems** across **{len(catalog)} courses**, **`<1ms` ⌘K Rust search** (`39 KB`), **120Hz Rust Pad Ink Studio** (`49 KB`) with Solo Math Mode & Phone AI Companion, **1-click Canvas + WISEflow/Inspera + TimeEdit sync (`v{ext_version}`)**, local **260 MB PdfCraft WASM** reader, **1,600+ official HK-dir DBH grade distributions**, **Adamlite AI (+ OpenRouter BYOK & Desktop MCP)**, circadian dlPFC planning, FSRS-5, and live 1v1 Elo duels.
 
-## Core Capabilities Featured on the Showcase Page
+## Novel Capabilities Highlighted on the Welcome Page
 
-1. **1-Click Canvas, TimeEdit & Ed Sync Chrome Extension (`v{ext_version}` · [Chrome Web Store](https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih))**
-   - Add straight from Chrome Web Store and click **Connect extension** inside Study-OS (zero ZIP installs, zero passwords shared); works for BI, BBA, and any Instructure Canvas university (`*.instructure.com`).
-   - Pulls courses, deadlines, timetables, and Ed Discussion links while keeping course PDFs privately in IndexedDB (up to 260 MB per file).
+1. **Built with Rust → WebAssembly (Zero Server Lag)**
+   - `studyos_search.wasm` (**39 KB**): Sub-millisecond (`~0.4 ms`) trigram fuzzy `⌘K` search across `{total_qs:,}+` problems and `{len(references)}` KaTeX reference sheets.
+   - `pad_ink_engine.wasm` (**49 KB**): Stateful 120Hz spline stylus ink engine for Xiaomi Pad / iPad.
+   - **PdfCraft WASM**: Local split-screen PDF reading, cropping & annotation up to **260 MB/file** in IndexedDB — zero server uploads.
 
-2. **Zero AI Slop Curriculum + Beat the AI, Auto-Reveal, 3h Trial Exams & Adamlite (Hydrogen 4)**
-   - Exercises sourced from real lectures, past exams, Canvas, and textbooks with explicit source tags — plus student-maintained curriculum reference sheets built with frontier models.
-   - Race a calibrated **Beat the AI** Par bar on every question, click **Auto-Reveal** for worked steps, sit timed **3-hour Trial Exams** (Blind & Guided), and ask **Adamlite (Hydrogen 4)** via the explicit `[Context]` toggle pill or **Adamlite Synced** (MCP + Tablet Snap QR).
+2. **120Hz Live Pad Studio, Solo Pad Math Mode & Phone AI Companion**
+   - Write directly on Xiaomi Pad or iPad (`/snap.html?solo=1`) with an offline symbolic math scratchpad (`diff()`, `solve()`, `det()`, `npv()`), stream live ink strokes to your laptop over Cloudflare Durable Objects (`PadRoomDO`), or beam cropped ink snapshots to Phone AI.
 
-3. **Adaptive Circadian Calendar, Study Debt & Mobile/Tablet PWA**
-   - Protects 8h sleep and weekly paid work hours, slotting Deep Focus analytical work into morning focus and rolling missed blocks into visible Study Debt.
-   - Installable offline PWA across Laptop, iPhone, Android, iPad, and Android tablets.
+3. **Real University Exams, Zero AI Slop ({total_qs:,}+ Questions · {len(catalog)} Courses)**
+   - Source-tagged past BI exams including Spring 2027 **EBA 1180 Mathematics II** (Dr. Eriksen syllabus + 5h simulations) and **EBA 2904 Monte Carlo**, multi-box WISEflow `FLOWmulti` (`±2%`) grading, Sprint AI-Par pacing, and **1,600+ official HK-dir DBH course grade distributions**.
 
-4. **Metrics Tab · Live Exam Grade (A–F) & GPA Estimates + FSRS-5**
-   - Calculates live course grade estimates (A–F) and GPA projections alongside Reconciled Focus Efficiency % (zero phantom hours), Beat-the-AI %, 12-week heatmap, FSRS-5 14-day review forecast, opt-in Desktop Edition focus tracking, and SHA-256 JSON/CSV exports.
+4. **1-Click Canvas, WISEflow/Inspera & TimeEdit/TP Sync (`v{ext_version}` · [Chrome Web Store]({CHROME_WEB_STORE_URL}))**
+   - Reads courses, deadlines, timetables, Studentweb, and WISEflow/Inspera exam details strictly inside open signed-in browser tabs across all 21 Norwegian universities & any `*.instructure.com` campus — zero passwords or cookies copied.
 
-5. **Share Exercises, Unified Side Chat & 1v1 Async 24h Duels**
-   - Send tasks straight into the right-docked **Adamlite | Chat** drawer, inspect live classmate studying activity & public-by-default opt-out Study Metrics cards, and play 5-minute 6-question Async 24h Ghost Duels across 36 randomized generators for real Elo ratings.
+5. **Adamlite AI, OpenRouter BYOK & Desktop MCP + Circadian dlPFC / 1v1 Duels**
+   - Explicit `[Context]` toggle, automatic Cloudflare AI fallback, OpenRouter BYOK, clean Web AI copy-pack, and 1-click Desktop MCP (`uv`) for Claude, Cursor & Antigravity — alongside 8h-sleep-protected circadian study blocks, FSRS-5, and live community pulse / 24h async Elo Duels.
 
 {_fmt_faqs(showcase_faqs or [], "## Showcase FAQ")}
 """
     _write_md("welcome.md", welcome_md)
 
-    velkommen_md = f"""# Study-OS · Gratis eksamensworkspace for BI, BBA & alle Canvas-universiteter
+    velkommen_md = f"""# Study-OS — Bygget i Rust · Gratis eksamensverktøy for universitet
 
-{_meta_block(canonical=f"{base}/velkommen.html", md_url=f"{base}/velkommen.md", lang="nb-NO", updated=today_iso, extra=[("English Showcase", f"{base}/welcome.html"), ("Åpne appen", f"{base}/"), ("Kildekode", "https://github.com/shadjosef/study-os")])}
+{_meta_block(canonical=f"{base}/velkommen.html", md_url=f"{base}/velkommen.md", lang="nb-NO", updated=today_iso, extra=[("English Showcase", f"{base}/welcome.html"), ("Åpne appen", f"{base}/"), ("120Hz Pad Studio", f"{base}/snap.html?solo=1"), ("Kildekode", "https://github.com/shadjosef/study-os")])}
 
-> Gratis, reklamefri og åpen studieplattform laget i Oslo for BI-, BBA- og økonomistudenter — som fungerer med alle Canvas-universiteter (`*.instructure.com`). Null AI-slop: ekte oppgaver fra forelesninger, tidligere eksamener, Canvas, pensumbøker, Ed Discussion og TimeEdit, paret med studentvedlikeholdte formelark bygget på pensum med toppmodeller, Beat-the-AI tidslinje, Auto-Reveal fasit, 3-timers prøveeksamener, Adamlite (Hydrogen 4) + Adamlite Synced, live karakter- (A–F) og GPA-estimat i Metrics, adaptiv kalender, mobil-PWA, Side Chat og 1v1 24t-dueller.
+> Gratis, reklamefri og åpen studieplattform bygget med **Rust + WebAssembly** i Oslo for BI og alle norske og globale Canvas-universiteter (`*.instructure.com`): **{total_qs:,}+ kildemerkede eksamensoppgaver** i **{len(catalog)} emner**, **`<1ms` ⌘K Rust-søk** (`39 KB`), **120Hz Rust Pad Ink Studio** (`49 KB`) med Solo-matte og Phone AI Companion, **1-klikks Canvas + WISEflow/Inspera + TimeEdit/TP-synk (`v{ext_version}`)**, lokal **260 MB PdfCraft WASM**-leser, **1 600+ offisielle HK-dir DBH-karakterfordelinger**, **Adamlite AI (+ OpenRouter BYOK & Desktop MCP)**, døgnrytmeplan, FSRS-5 og 1v1 Elo-dueller.
 
-## Hovedfunksjoner på forsiden
+## Nyheter og arkitektur på forsiden
 
-1. **1-klikks Canvas, TimeEdit & Ed Discussion Chrome-utvidelse (`v{ext_version}` · [Chrome Web Store](https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih))**
-   - Installer rett fra Chrome Web Store og klikk **Connect extension** i Study-OS — funker på BI, NTNU, NHH, UiO, UiA, UiB, OsloMet og alle `*.instructure.com`-universiteter uten å dele passord.
-   - Henter emner, innleveringsfrister, forelesninger og Ed Discussion, mens pensum-PDF-er blir liggende privat lokalt (opptil 260 MB per fil).
+1. **Bygget i Rust → WebAssembly (null server-ventetid)**
+   - `studyos_search.wasm` (**39 KB**): Under 1 ms (`~0,4 ms`) trigram `⌘K`-søk i `{total_qs:,}+` oppgaver og `{len(references)}` KaTeX-formelark.
+   - `pad_ink_engine.wasm` (**49 KB**): 120Hz vektor-blekkmotor for Xiaomi Pad og iPad.
+   - **PdfCraft WASM**: Lokal PDF-lesing og redigering opptil **260 MB per fil** i IndexedDB uten serveropplasting.
 
-2. **Null AI-slop pensum + Beat the AI, Auto-Reveal, 3t prøveeksamen & Adamlite (Hydrogen 4)**
-   - Ekte oppgaver fra forelesninger, alle tidligere eksamener, Canvas og pensumbøker med tydelige kilde-tags — pluss studentvedlikeholdte formelark.
-   - Slå kalibrert **Beat the AI** Par-fart, vis trinnvis fasit med **Auto-Reveal**, kjør 3-timers prøveeksamener (Blind & Guidet), og spør **Adamlite (Hydrogen 4)** med `[Context]`-bryter eller **Adamlite Synced** (MCP + Tablet Snap QR).
+2. **120Hz Live Pad Studio, Solo-matte & Phone AI Companion**
+   - Skriv direkte på nettbrett (`/snap.html?solo=1`) med offline symbolsk matte-kladdebok (`diff()`, `solve()`, `npv()`), speil pennestrøk live til PC via Cloudflare Durable Objects (`PadRoomDO`), eller send utsnitt rett til Phone AI.
 
-3. **Adaptiv døgnrytme-kalender, Study Debt & Mobil/Nettbrett PWA**
-   - Låser 8 timer søvn og tar hensyn til deltidsjobb og TimeEdit/TP-forelesninger, med synlig Study Debt-kø og offline mobilapp.
+3. **Ekte eksamener, null AI-slop ({total_qs:,}+ oppgaver · {len(catalog)} emner)**
+   - Tidligere BI-eksamener inkludert vårpensum **EBA 1180 Matematikk II** (Dr. Eriksen) og **EBA 2904 Monte Carlo**, WISEflow `FLOWmulti`-retting (`±2%`), Beat-the-AI Sprint Par og **1 600+ offisielle HK-dir DBH-karakterfordelinger**.
 
-4. **Metrics-fane · Live karakter- (A–F) og snittestimat (GPA) + FSRS-5**
-   - Beregner live karakterestimat (A–F) og karaktersnitt (GPA) fra ekte oppgaveløsning, Fokus-effektivitet %, Beat-the-AI %, 12-ukers heatmap, FSRS-5 14-dagers repetisjon og SHA-256 JSON/CSV-eksport.
+4. **1-klikks Canvas, WISEflow/Inspera & TimeEdit/TP-synk (`v{ext_version}` · [Chrome Web Store]({CHROME_WEB_STORE_URL}))**
+   - Leser emner, frister, forelesninger, Studentweb og WISEflow/Inspera-eksamener rett fra åpne faner på alle 21 norske universiteter og `*.instructure.com` — uten Feide-passord eller cookie-kopiering.
 
-5. **Del oppgaver, Side Chat & 1v1-dueller (24t) med Elo**
-   - Send oppgaver rett inn i høyre **Adamlite | Chat**-skuff, se live studiestatus og klikkbare studiemetrikk-kort, og utfordre medstudenter til 5-minutters 24t-dueller på tvers av 36 generatorer for ekte Elo-rating.
+5. **Adamlite AI, OpenRouter BYOK & Desktop MCP + Døgnrytmeplan & 1v1-dueller**
+   - Eksplisitt `[Context]`-bryter, automatisk Cloudflare-reserve, OpenRouter BYOK, Desktop MCP (`uv`) for Claude, Cursor & Antigravity, samt 8t søvnlås, Study Debt, FSRS-5 og 24t 1v1 Elo-dueller.
 
 {_fmt_faqs(showcase_faqs_no or showcase_faqs or [], "## Ofte stilte spørsmål")}
 """
@@ -795,7 +794,7 @@ We respect intellectual property rights under Norwegian copyright law (*Åndsver
         f"- [Homepage Overview (Markdown)]({base}/index.md): Quick facts, live question counts, and links to all guides.",
         "",
         "## Core Guides & Free Tools (Clean Markdown Mirrors)",
-        f"- [Interactive Showcase & Video Tour]({base}/welcome.md): Live walkthrough of 3-pane accounting worksheets, Adamlite AI, Side Chat, public study metrics, and 1v1 Async 24h Duels.",
+        f"- [Interactive Showcase & Rust/WASM Overview]({base}/welcome.md): Built with Rust/WASM (`<1ms` ⌘K search, 120Hz Pad Studio, 260 MB PdfCraft), live EU D1 pulse, 1-click Canvas + WISEflow sync (`v{ext_version}`), and 1v1 Elo Duels.",
         f"- [BI Oslo Study Guide (English)]({base}/bi-oslo.md): Complete overview of BI Oslo courses (EXC/BØK/SØK/ORG/EBA), WISEflow mocks, and Canvas/TimeEdit sync.",
         f"- [Study-OS på norsk (Bokmål)]({base}/norsk.md): Norwegian guide for BI, UiA, NTNU, UiO, NHH, UiB, and OsloMet students.",
         f"- [WISEflow FLOWmulti & BYOD Exam Simulator]({base}/wiseflow-practice.md): Timed 3-hour exam simulation, dot-decimal (`.`) & `±2%` rounding rules, and exam-day checklist.",

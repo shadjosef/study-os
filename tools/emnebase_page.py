@@ -601,8 +601,8 @@ _UNI_ARCHIVE_CATALOG: list[dict[str, str]] = [
         "archive_label": "BI Tidligere eksamensoppgaver ↗",
         "archive_label_en": "BI Past Exam Papers ↗",
         "guide_url": "./bi-oslo.html",
-        "note": "BI publiserer tidligere eksamener og sensorveiledninger i studentportalen (krever BI-innlogging for nedlasting). Study-OS har i tillegg 1 185 ferdige oppgaver og WISEflow-simulator for 5 kjernefag.",
-        "note_en": "BI publishes past exams and examiner guidelines in the student portal (requires BI login to download). Study-OS also includes 1,185 ready-made practice questions and a WISEflow simulator for 5 core courses.",
+        "note": "BI publiserer tidligere eksamener og sensorveiledninger i studentportalen (krever BI-innlogging for nedlasting). Study-OS har i tillegg 1 776+ ferdige oppgaver og WISEflow-simulator for 9 kurs.",
+        "note_en": "BI publishes past exams and examiner guidelines in the student portal (requires BI login to download). Study-OS also includes 1,776+ ready-made practice questions and a WISEflow simulator across 9 courses.",
     },
     {
         "inst": "1150",

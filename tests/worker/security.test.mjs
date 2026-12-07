@@ -5076,3 +5076,48 @@ test('POST /ai/tutor passes full active study context to Cloudflare AI fallback 
     'Cloudflare AI fallback must receive STUDY CONTEXT instead of empty string'
   );
 });
+
+test('GET /public/pulse returns aggregate-only live telemetry with Cache-Control and strict CORS', async () => {
+  const env = makeEnv({
+    DB: makeMockDb({
+      async first(sql) {
+        if (sql.includes('AS totalStudyMinutes')) {
+          return {
+            totalMembers: 108,
+            totalStudyMinutes: 12480,
+            totalCompleted: 1140,
+            activeNow: 5,
+            workingNow: 4,
+          };
+        }
+        return null;
+      },
+      async all(sql) {
+        if (sql.includes('TRIM(presence.activity)')) {
+          return { results: [{ activity: 'EXC 3420', cnt: 3 }, { activity: 'EBA 1180', cnt: 1 }] };
+        }
+        if (sql.includes('FROM web_daily_visitors')) {
+          return { results: [{ day: '2026-12-07', visitors: 42, signups: 6 }] };
+        }
+        return { results: [] };
+      },
+    }),
+  });
+  const res = await worker.fetch(new Request(`${WORKER_URL}/public/pulse`, {
+    method: 'GET',
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), env);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('cache-control'), 'public, max-age=30');
+  const body = await res.json();
+  assert.equal(body.totalMembers, 108);
+  assert.equal(body.activeNow, 5);
+  assert.equal(body.workingNow, 4);
+  assert.equal(body.totalStudyMinutes, 12480);
+  assert.equal(body.totalCompleted, 1140);
+  assert.deepEqual(body.activeSubjects, ['EXC 3420', 'EBA 1180']);
+  assert.equal(Array.isArray(body.daily14), true);
+  assert.equal(body.daily14.length, 14);
+  assert.equal('ranks' in body, false);
+  assert.equal('emails' in body, false);
+});

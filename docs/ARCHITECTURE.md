@@ -9,11 +9,11 @@ Study-OS is a local-first, zero-dependency university study workbench designed t
 ```mermaid
 flowchart LR
   subgraph Client["Student Browser (Zero-Build Local-First SPA & PWA)"]
-    SPA["Vanilla SPA (app/public/js/)\n3-Pane Runner · KaTeX · Charts · Layouts"]
-    CORE["UMD-Lite Core (app/public/js/core/)\nfsrs.js · grading.js · schedule.js · analytics.js"]
+    SPA["Vanilla SPA (app/public/js/)\n3-Pane Runner · Rust/WASM ⌘K · 120Hz Pad · KaTeX"]
+    CORE["UMD-Lite Core + Rust/WASM Crates\nsearch-wasm (39 KB) · pad-ink-wasm (49 KB) · fsrs/grading/schedule"]
     SW["Service Worker (offline-worker.js)\nv2-option-b · Network-First + SWR"]
-    IDB["IndexedDB Vault + PDF Stack\nPDF.js LRU Cache · Lazy PdfCraft WASM"]
-    EXT["Study-OS Sync v1.7.7\nChrome MV3 Extension"]
+    IDB["IndexedDB Vault + PDF Stack\nPDF.js LRU Cache · Lazy PdfCraft WASM (260 MB)"]
+    EXT["Study-OS Sync v1.8.0\nChrome MV3 Extension (Canvas + WISEflow/Inspera)"]
   end
 
   subgraph Campus["Signed-In University Portals (Same-Origin Only)"]
@@ -113,7 +113,7 @@ The optional cloud backend runs as a single modular Cloudflare Worker backed by 
 
 ### Build & Audit Pipeline (`tools/`)
 1. **`tools/build_public_site.py`**:
-   - Copies `app/public/`, injects cache-busting asset hashes, and exports copyright-safe course banks (`5` public courses, `1,185+` exercises) + Obsidian reference sheets & rewritten SVG assets into `dist/static-data/`.
+   - Copies `app/public/`, injects cache-busting asset hashes, and exports copyright-safe course banks (`9` public courses, `1,776+` exercises) + `10` reference sheets & rewritten SVG assets into `dist/static-data/`.
    - Packages `canvas-sync-extension/` into `dist/downloads/study-os-sync-extension.zip` (excluding store assets/dev files) and optionally unpacks SHA-256-verified `member-library/` and `pdfcraft/` archives.
 2. **SEO & Generative Engine Optimization (`tools/seo_pages.py`, `tools/geo_markdown.py`)**:
    - Generates static, indexable landing pages (`/bi-oslo.html`, `/norsk.html`, `/universities.html`, `/wiseflow-practice.html`, `/gpa-calculator.html`, `/compare.html`, `/notes.html`, `/courses/*.html`, `/uni/*.html`) styled with lightweight `seo.css` (`< 25 KB`) and structured JSON-LD + reciprocal `hreflang`.
@@ -133,7 +133,7 @@ The optional cloud backend runs as a single modular Cloudflare Worker backed by 
 
 ## 5. Extensions, IDE Companion & MCP Bridge
 
-- **Chrome Sync Extension (`canvas-sync-extension/`, v1.7.7, Manifest V3):**
+- **Chrome Sync Extension (`canvas-sync-extension/`, v1.8.0, Manifest V3):**
   - Uses `scripting`, `storage`, and `alarms` (plus optional `tabs` for opt-in local domain-category focus counters and optional `http://127.0.0.1/*` for desktop sync).
   - Scoped host permissions cover all 21 Norwegian universities, BI Student Portal, `*.instructure.com`, TimeEdit/TP, Ed Discussion, and the Study-OS Worker API.
   - Injects same-origin collector functions directly into the student's signed-in tabs (zero password reading, zero cookie export), supports 12h Canvas/Ed & 72h TimeEdit auto-sync cooldowns, and bridges local Canvas PDFs straight into the Study-OS tab's IndexedDB vault via `studyos-bridge.js`.

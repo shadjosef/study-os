@@ -919,7 +919,7 @@ def _extension_version() -> str:
                 return ver
         except Exception:
             pass
-    return "1.7.1"
+    return "1.8.0"
 
 
 def _publisher_ld(base: str) -> dict[str, Any]:
@@ -1689,11 +1689,12 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
       </article>
 
       <section class="bi-demo-card" style="margin-bottom:18px">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
           <span class="eyebrow" style="margin:0;padding:3px 9px;border-radius:999px;background:var(--accent-soft)" data-i18n-en="12s Walkthrough" data-i18n-nb="12s gjennomgang">12s Walkthrough</span>
-          <strong style="font-size:14px" data-i18n-en="See the 3-Pane Study Workspace, Notes &amp; AI Tutor in action" data-i18n-nb="Se 3-panels arbeidsflaten, notater og AI-veileder i praksis">See the 3-Pane Study Workspace, Notes &amp; AI Tutor in action</strong>
+          <strong style="font-size:14px" data-i18n-en="See the Rust-Powered 3-Pane Runner, KaTeX Notes &amp; 120Hz Pad in action" data-i18n-nb="Se den Rust-drevne 3-panels løseren, KaTeX-notater og 120Hz Pad i praksis">See the Rust-Powered 3-Pane Runner, KaTeX Notes &amp; 120Hz Pad in action</strong>
+          <button type="button" class="bi-demo-pause" onclick="const v=this.closest('.bi-demo-card').querySelector('.ws-demo-viewport');const p=v.classList.toggle('is-paused');this.textContent=p?'Play':'Pause'">Pause</button>
         </div>
-        <div class="ws-demo-viewport" role="region" aria-label="Animated walkthrough of Study-OS 3-Pane Workspace, context-matched notes, and solution review">
+        <div class="ws-demo-viewport" role="region" aria-label="Animated walkthrough of Study-OS 3-Pane Workspace, Rust Cmd-K search, context-matched notes, and solution review">
           <div class="ws-demo-camera">
             <div class="bi-demo-browser">
               <div class="bi-demo-chrome">
@@ -1702,25 +1703,26 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
                   <img class="bi-demo-picon" src="./pwa/icon-48-v2.png" width="12" height="12" alt="" loading="lazy" decoding="async" style="width:12px;height:12px">
                   studyos.no · 3-Pane Runner
                 </div>
-                <div class="bi-demo-tab">Adamlite Par 18:00</div>
+                <div class="bi-demo-tab">⌘K Rust 0.4ms</div>
+                <div class="bi-demo-tab">120Hz Pad</div>
                 <div class="bi-demo-tab">FSRS-5</div>
               </div>
               <div class="ws-demo-grid">
                 <div class="ws-demo-pane p-notes">
-                  <span class="ws-demo-ptag">Needed Notes</span>
+                  <span class="ws-demo-ptag">Needed Notes · KaTeX</span>
                   <div style="font-weight:700;color:#e2e8f0">Ch. 2 · Equilibrium &amp; Tax</div>
                   <div class="ws-demo-formula">P* = MC(Q*) · slope = -P_F/P_E</div>
-                  <div style="color:#94a3b8;margin-top:4px">Auto-matched KaTeX notes &amp; inline PDFs</div>
+                  <div style="color:#94a3b8;margin-top:4px">Auto-matched notes &amp; 260 MB PdfCraft WASM</div>
                 </div>
                 <div class="ws-demo-pane">
-                  <span class="ws-demo-ptag">EXC 3420 · Task</span>
+                  <span class="ws-demo-ptag">EXC 3420 · Past Exam</span>
                   <div style="font-weight:700;color:#f8fafc">Aluminium Market &amp; Tariff (a–e)</div>
                   <div style="color:#cbd5e1;margin-top:4px">Competitive market at P = $80; a 25% input tariff raises MC by 15%.</div>
                 </div>
                 <div class="ws-demo-pane p-ans">
-                  <span class="ws-demo-ptag">Answer &amp; AI</span>
+                  <span class="ws-demo-ptag">Sprint Par &amp; Adamlite AI</span>
                   <div class="ws-demo-field"><span>Post-tariff MC: 92</span><i>✓</i></div>
-                  <div class="ws-demo-field"><span>Hint 1/2 · Adamlite AI</span><i>✓</i></div>
+                  <div class="ws-demo-field"><span>[Context] · Adamlite AI</span><i>✓</i></div>
                   <div class="ws-demo-checkbtn">Reveal Solution</div>
                   <div class="ws-demo-passed">✓ Mastered · Beat-AI Pace</div>
                 </div>
@@ -1734,9 +1736,9 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
             </div>
           </div>
           <div class="bi-demo-caption">
-            <span class="bi-demo-cap ws-demo-cap1">1. Context-matched <b>KaTeX Notes &amp; PDFs</b> open beside the task</span>
-            <span class="bi-demo-cap ws-demo-cap2">2. Draft answers, pull <b>Hints / Adamlite AI</b> &amp; reveal official solutions</span>
-            <span class="bi-demo-cap ws-demo-cap3">3. Track <b>FSRS-5 mastery</b>, adaptive schedule &amp; Canvas sync ✓</span>
+            <span class="bi-demo-cap ws-demo-cap1">1. <b>&lt;1ms Rust ⌘K</b> jumps straight to KaTeX notes &amp; local PDFs</span>
+            <span class="bi-demo-cap ws-demo-cap2">2. Solve on laptop or <b>120Hz Pad Studio</b> + ask <b>Adamlite AI</b></span>
+            <span class="bi-demo-cap ws-demo-cap3">3. Track <b>FSRS-5 mastery</b>, A–F projections &amp; Canvas + WISEflow sync ✓</span>
           </div>
           <div class="bi-demo-progress"><i class="ws-demo-bar"></i></div>
         </div>
@@ -1754,8 +1756,8 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         <ul class="seo-topics">
           <li data-i18n-en="WISEflow FLOWmulti &amp; BYOD timing: Practice under realistic 180-minute Oslo exam conditions with automatic score and speed tracking." data-i18n-nb="WISEflow FLOWmulti- og BYOD-tidtaking: Øv under realistiske 180-minutters eksamensforhold med automatisk poeng- og fartsmåling."><strong>WISEflow FLOWmulti &amp; BYOD timing:</strong> Practice under realistic 180-minute Oslo exam conditions with automatic score and speed tracking.</li>
           <li data-i18n-en="Circadian focus scheduling: Match Deep Focus synthesis problems to peak morning energy (08:00–15:00 Oslo) and lighter retrieval drills to evenings." data-i18n-nb="Døgnrytmebasert studieplan: Legg tunge regne- og caseoppgaver til formiddagen (08:00–15:00 Oslo) og lettere repetisjon på kvelden."><strong>Circadian focus scheduling:</strong> Match Deep Focus synthesis problems to peak morning energy (08:00–15:00 Oslo) and lighter retrieval drills to evenings.</li>
-          <li data-i18n-en="1-click BI Canvas, TimeEdit &amp; Ed sync: Pull courses, deadlines, and lectures straight from your open browser tabs with Study-OS Sync v{escape(ext_version, quote=True)} — zero cookie copying." data-i18n-nb="1-klikks synk med BI Canvas, TimeEdit og Ed: Hent emner, frister og forelesninger rett fra åpne nettleserfaner med Study-OS Sync v{escape(ext_version, quote=True)} — uten kopiering av cookies."><strong>1-click BI Canvas, TimeEdit &amp; Ed sync:</strong> Pull courses, deadlines, and lectures straight from your open browser tabs with Study-OS Sync v{escape(ext_version)} — zero cookie copying.</li>
-          <li data-i18n-en="Private curriculum PDFs &amp; AI Tutor: Drop your own lecture slides or textbooks (up to 260 MB locally) and ask Adamlite AI while solving exercises." data-i18n-nb="Private pensum-PDF-er og AI-veileder: Slipp egne forelesningsslides eller bøker (opptil 260 MB lokalt) og spør Adamlite AI mens du løser oppgaver."><strong>Private curriculum PDFs &amp; AI Tutor:</strong> Drop your own lecture slides or textbooks (up to 260 MB locally) and ask Adamlite AI while solving exercises.</li>
+          <li data-i18n-en="1-click BI Canvas, WISEflow/Inspera, TimeEdit &amp; Ed sync: Pull courses, deadlines, lectures, and exam logistics straight from your open tabs with Study-OS Sync v{escape(ext_version, quote=True)} — zero cookie copying." data-i18n-nb="1-klikks synk med BI Canvas, WISEflow/Inspera, TimeEdit og Ed: Hent emner, frister, forelesninger og eksamensinfo rett fra åpne faner med Study-OS Sync v{escape(ext_version, quote=True)} — uten kopiering av cookies."><strong>1-click BI Canvas, WISEflow/Inspera, TimeEdit &amp; Ed sync:</strong> Pull courses, deadlines, lectures, and exam logistics straight from your open tabs with Study-OS Sync v{escape(ext_version)} — zero cookie copying.</li>
+          <li data-i18n-en="Rust/WASM speed &amp; 120Hz Pad Studio: Sub-millisecond ⌘K search (39 KB Rust/WASM), 120Hz tablet ink (49 KB Rust/WASM) with live PC mirror &amp; Phone AI companion, local 260 MB PdfCraft WASM reader, and Adamlite AI + BYOK/MCP." data-i18n-nb="Rust/WASM-fart og 120Hz Pad Studio: Under 1 ms ⌘K-søk (39 KB Rust/WASM), 120Hz nettbrett-blekk (49 KB Rust/WASM) med live PC-speiling og Phone AI, lokal 260 MB PdfCraft WASM-leser og Adamlite AI + BYOK/MCP."><strong>Rust/WASM speed &amp; 120Hz Pad Studio:</strong> Sub-millisecond ⌘K search (39 KB Rust/WASM), 120Hz tablet ink (49 KB Rust/WASM) with live PC mirror &amp; Phone AI companion, local 260 MB PdfCraft WASM reader, and Adamlite AI + BYOK/MCP.</li>
         </ul>
         <div class="seo-cta-row" style="margin-top:10px">
           <a class="ghost-btn" href="./bi-canvas-timeedit-sync.html" data-i18n-en="BI Canvas &amp; TimeEdit Sync Guide" data-i18n-nb="BI Canvas &amp; TimeEdit-synkguide">BI Canvas &amp; TimeEdit Sync Guide</a>
@@ -2549,25 +2551,26 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
       </article>
 
       <section class="bi-demo-card" style="margin-bottom:16px">
-        <div class="row-between" style="margin-bottom:8px;gap:8px">
+        <div class="row-between" style="margin-bottom:8px;gap:8px;flex-wrap:wrap">
           <div style="display:flex;align-items:center;gap:7px">
-            <span class="badge live" data-i18n-en="10s Walkthrough" data-i18n-nb="10s gjennomgang">10s Walkthrough</span>
-            <strong style="font-size:13.5px" data-i18n-en="Watch how 1-Click &amp; Auto-Sync works" data-i18n-nb="Se hvordan 1-klikks og automatisk synk fungerer">Watch how 1-Click &amp; Auto-Sync works</strong>
+            <span class="badge live" data-i18n-en="10s Walkthrough · v{escape(ext_version, quote=True)}" data-i18n-nb="10s gjennomgang · v{escape(ext_version, quote=True)}">10s Walkthrough · v{escape(ext_version)}</span>
+            <strong style="font-size:13.5px" data-i18n-en="Watch how 1-Click Canvas, WISEflow &amp; TimeEdit Auto-Sync works" data-i18n-nb="Se hvordan 1-klikks Canvas-, WISEflow- og TimeEdit-synk fungerer">Watch how 1-Click Canvas, WISEflow &amp; TimeEdit Auto-Sync works</strong>
           </div>
+          <button type="button" class="bi-demo-pause" onclick="const v=this.closest('.bi-demo-card').querySelector('.bi-demo-viewport');const p=v.classList.toggle('is-paused');this.textContent=p?'Play':'Pause'">Pause</button>
         </div>
-        <div class="bi-demo-viewport" role="region" aria-label="Animated walkthrough of 1-click and auto Canvas, TimeEdit and Ed sync">
+        <div class="bi-demo-viewport" role="region" aria-label="Animated walkthrough of 1-click and auto Canvas, WISEflow, TimeEdit and Ed sync">
           <div class="bi-demo-camera">
             <div class="bi-demo-browser">
               <div class="bi-demo-chrome">
                 <span class="bi-demo-dots"><i></i><i></i><i></i></span>
                 <div class="bi-demo-tab active">studyos.no</div>
                 <div class="bi-demo-tab">● canvas.bi.no</div>
+                <div class="bi-demo-tab">● wiseflow.net</div>
                 <div class="bi-demo-tab">● timeedit.net</div>
-                <div class="bi-demo-tab">● eu.edstem.org</div>
               </div>
               <div class="bi-demo-canvas">
                 <div class="bi-demo-left">
-                  <div class="bi-demo-eyebrow">Study-OS · Sync BI</div>
+                  <div class="bi-demo-eyebrow">Study-OS · Sync v{escape(ext_version)}</div>
                   <div class="bi-demo-h">Connect Study-OS Sync</div>
                   <div class="bi-demo-code-btn">Connect extension</div>
                   <div class="bi-demo-code-pill">Connected ✓</div>
@@ -2575,19 +2578,19 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
                 <div class="bi-demo-popup">
                   <div class="bi-demo-phead">
                     <img class="bi-demo-picon" src="./pwa/icon-48-v2.png" width="16" height="16" alt="" loading="lazy" decoding="async">
-                    <b>Study-OS Sync</b>
-                    <span class="bi-demo-ppill">3 tabs ready</span>
+                    <b>Study-OS Sync v{escape(ext_version)}</b>
+                    <span class="bi-demo-ppill">4 tabs ready</span>
                   </div>
                   <div class="bi-demo-pchips">
-                    <span>BI Canvas<i>● Ready</i></span>
+                    <span>Canvas<i>● Ready</i></span>
+                    <span>WISEflow<i>● Auto</i></span>
                     <span>TimeEdit<i>● Ready</i></span>
-                    <span>Ed<i>● Ready</i></span>
                   </div>
-                  <div class="bi-demo-pbtn">Sync all 3 open tabs</div>
+                  <div class="bi-demo-pbtn">Sync all open school tabs</div>
                   <div class="bi-demo-presults">
                     <div class="bi-demo-res r1">✓ Canvas: 5 courses, 18 deadlines</div>
-                    <div class="bi-demo-res r2">✓ TimeEdit: 42 classes synced</div>
-                    <div class="bi-demo-res r3">✓ Ed: 2 courses · Auto-sync ON</div>
+                    <div class="bi-demo-res r2">✓ WISEflow/Inspera: Exam details pulled</div>
+                    <div class="bi-demo-res r3">✓ TimeEdit/TP: 42 classes · Auto-sync ON</div>
                   </div>
                 </div>
               </div>
@@ -2601,8 +2604,8 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
           </div>
           <div class="bi-demo-caption">
             <span class="bi-demo-cap c1">1. Click <b>Connect extension</b> on studyos.no</span>
-            <span class="bi-demo-cap c2">2. Open your school tabs and click <b>Sync</b></span>
-            <span class="bi-demo-cap c3">3. <b>Canvas, TimeEdit &amp; Ed</b> stay synced automatically ✓</span>
+            <span class="bi-demo-cap c2">2. Open Canvas, <b>WISEflow/Inspera</b> or TimeEdit &amp; click Sync</span>
+            <span class="bi-demo-cap c3">3. <b>Courses, exams &amp; timetables</b> stay synced automatically ✓</span>
           </div>
           <div class="bi-demo-progress"><i></i></div>
         </div>

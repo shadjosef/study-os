@@ -12,7 +12,7 @@ import { handleCourses } from './courses.mjs';
 import { handleAi } from './ai.mjs';
 import { handleFeedback } from './feedback.mjs';
 import { handleMaterials } from './materials.mjs';
-import { handleTelemetry } from './telemetry.mjs';
+import { handleTelemetry, osloDayOffset } from './telemetry.mjs';
 import { handleJournal } from './journal.mjs';
 import { handlePadRelay } from './pad_relay.mjs';
 export { PadRoomDO } from './pad_room_do.mjs';
@@ -614,6 +614,80 @@ export default {
           now: nowPublic,
         },
         { status: 200, headers: { ...headers, 'Cache-Control': 'public, max-age=15' } }
+      );
+    }
+
+    if (path === '/public/pulse' && request.method === 'GET') {
+      const nowPublic = Date.now();
+      const start14d = osloDayOffset(13, nowPublic);
+      const start7d = osloDayOffset(6, nowPublic);
+      const [agg, subjRows, dailyRows] = await Promise.all([
+        db.prepare(`
+          SELECT COUNT(*) AS totalMembers,
+            COALESCE(SUM(profiles.study_minutes), 0) AS totalStudyMinutes,
+            COALESCE(SUM(profiles.completed), 0) AS totalCompleted,
+            SUM(CASE WHEN presence.expires_at > ? AND presence.mode IN ('working', 'break')
+              AND (presence.mode <> 'break' OR presence.break_ends_at > ?) THEN 1 ELSE 0 END) AS activeNow,
+            SUM(CASE WHEN presence.expires_at > ? AND presence.mode = 'working' THEN 1 ELSE 0 END) AS workingNow
+          FROM profiles LEFT JOIN presence ON presence.profile = profiles.id
+        `).bind(nowPublic, nowPublic, nowPublic).first(),
+        db.prepare(`
+          SELECT TRIM(presence.activity) AS activity, COUNT(*) AS cnt
+          FROM presence
+          INNER JOIN profiles ON profiles.id = presence.profile
+          WHERE presence.expires_at > ? AND presence.mode = 'working'
+            AND COALESCE(profiles.metrics_public, 1) <> 0
+            AND TRIM(COALESCE(presence.activity, '')) <> ''
+          GROUP BY TRIM(presence.activity)
+          ORDER BY cnt DESC
+          LIMIT 4
+        `).bind(nowPublic).all().catch(() => ({ results: [] })),
+        db.prepare(`
+          SELECT day_oslo AS day,
+            COUNT(*) AS visitors,
+            SUM(COALESCE(has_signup, 0)) AS signups
+          FROM web_daily_visitors
+          WHERE day_oslo >= ?
+          GROUP BY day_oslo
+          ORDER BY day_oslo ASC
+        `).bind(start14d).all().catch(() => ({ results: [] })),
+      ]);
+      const dailyMap = new Map();
+      for (const r of (dailyRows?.results || [])) {
+        if (r?.day) dailyMap.set(String(r.day), { visitors: Number(r.visitors || 0), signups: Number(r.signups || 0) });
+      }
+      const daily14 = [];
+      let signedUp7d = 0;
+      let signedUp14d = 0;
+      let visitors7d = 0;
+      for (let i = 13; i >= 0; i--) {
+        const d = osloDayOffset(i, nowPublic);
+        const entry = dailyMap.get(d) || { visitors: 0, signups: 0 };
+        daily14.push({ day: d, visitors: entry.visitors, signups: entry.signups });
+        signedUp14d += entry.signups;
+        if (d >= start7d) {
+          signedUp7d += entry.signups;
+          visitors7d += entry.visitors;
+        }
+      }
+      const activeSubjects = (subjRows?.results || [])
+        .map((r) => String(r?.activity || '').slice(0, 48).trim())
+        .filter(Boolean);
+      return Response.json(
+        {
+          totalMembers: Number(agg?.totalMembers || 0),
+          activeNow: Number(agg?.activeNow || 0),
+          workingNow: Number(agg?.workingNow || 0),
+          totalStudyMinutes: Number(agg?.totalStudyMinutes || 0),
+          totalCompleted: Number(agg?.totalCompleted || 0),
+          signedUp7d,
+          signedUp14d,
+          visitors7d,
+          activeSubjects,
+          daily14,
+          now: nowPublic,
+        },
+        { status: 200, headers: { ...headers, 'Cache-Control': 'public, max-age=30' } }
       );
     }
 
