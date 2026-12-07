@@ -113,9 +113,9 @@ class TestBuildPublicSiteBootstrapAndThomas(unittest.TestCase):
 
             # Verify OB exact counts & priorityRank preservation
             ob = by_cid["ob-2537"]
-            self.assertEqual(ob["questionCount"], 157)
+            self.assertEqual(ob["questionCount"], 267)
             self.assertEqual(ob["officialCount"], 45)
-            self.assertEqual(ob["aiSyntheticCount"], 112)
+            self.assertEqual(ob["aiSyntheticCount"], 222)
             self.assertEqual(ob["bookCount"], 0)
             ob_ranks = {col["id"]: col.get("priorityRank") for col in ob["collections"]}
             self.assertEqual(ob_ranks["sample-exam"], 1)
@@ -123,10 +123,12 @@ class TestBuildPublicSiteBootstrapAndThomas(unittest.TestCase):
             self.assertEqual(ob_ranks["nov19-mock-25"], 3)
             self.assertEqual(ob_ranks["wiseflow-mock-1"], 4)
             self.assertEqual(ob_ranks["bi-2026-slide-drills"], 5)
+            self.assertEqual(ob_ranks["wiseflow-mock-2"], 6)
+            self.assertEqual(ob_ranks["robbins-async-drills"], 7)
 
             # Verify OB reference questionCount synced too
             ob_ref = next(r for r in boot["references"] if r.get("courseId") == "ob-2537")
-            self.assertEqual(ob_ref["questionCount"], 157)
+            self.assertEqual(ob_ref["questionCount"], 267)
 
             # Verify Econ priorityRank preservation
             econ = by_cid["econ-2522"]
@@ -262,19 +264,21 @@ class TestBuildPublicSiteBootstrapAndThomas(unittest.TestCase):
                 )
 
             ob = by_cid["ob-2537"]
-            self.assertEqual(ob["questionCount"], 157)
+            self.assertEqual(ob["questionCount"], 267)
             self.assertEqual(ob["officialCount"], 45)
-            self.assertEqual(ob["aiSyntheticCount"], 112)
+            self.assertEqual(ob["aiSyntheticCount"], 222)
             ob_ranks = {col["id"]: col.get("priorityRank") for col in ob["collections"]}
             self.assertEqual(ob_ranks["sample-exam"], 1)
             self.assertEqual(ob_ranks["wiseflow-mock-nov19-blueprint"], 2)
             self.assertEqual(ob_ranks["bi-2026-slide-drills"], 5)
+            self.assertEqual(ob_ranks["wiseflow-mock-2"], 6)
+            self.assertEqual(ob_ranks["robbins-async-drills"], 7)
 
             ob_html = (out_dir / "courses" / "ob-2537.html").read_text(encoding="utf-8")
-            self.assertIn("45 official · 112 AI mock", ob_html)
+            self.assertIn("45 official · 222 AI mock", ob_html)
             ob_md = (out_dir / "courses" / "ob-2537.md").read_text(encoding="utf-8")
-            self.assertIn("157", ob_md)
-            self.assertIn("112", ob_md)
+            self.assertIn("267", ob_md)
+            self.assertIn("222", ob_md)
 
             econ = by_cid["econ-2522"]
             econ_ranks = {col["id"]: col.get("priorityRank") for col in econ["collections"]}
