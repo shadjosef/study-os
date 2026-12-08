@@ -5005,6 +5005,218 @@ window.StudyCommunity = (() => {
     if (fresh) showIncomingSharePopup(fresh);
   }
 
+  const EXAM_BRIEFING_SEEN_KEY = 'study-os-exam-briefing-seen-v1';
+  let latestExamBriefing = null;
+  let examBriefingShownId = '';
+
+  function readSeenBriefings() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(EXAM_BRIEFING_SEEN_KEY) || '[]');
+      return new Set(Array.isArray(raw) ? raw.map(String) : []);
+    } catch { return new Set(); }
+  }
+
+  function markBriefingSeenLocal(id) {
+    if (!id) return;
+    try {
+      const s = readSeenBriefings();
+      s.add(String(id));
+      localStorage.setItem(EXAM_BRIEFING_SEEN_KEY, JSON.stringify([...s].slice(-40)));
+    } catch {}
+  }
+
+  function ensureExamBriefingReopenChip(briefing) {
+    if (!briefing?.id || !briefing?.data) return;
+    const host = document.querySelector('#view-home .home-hero-actions') || document.querySelector('#view-home .home-hero');
+    if (!host) return;
+    let btn = document.getElementById('btn-home-exam-briefing');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'btn-home-exam-briefing';
+      btn.className = 'ghost-btn exam-briefing-reopen-btn';
+      btn.innerHTML = `<span class="briefing-live-dot" aria-hidden="true"></span><span>${esc(briefing.examCode || 'Exam')} Briefing</span>`;
+      btn.addEventListener('click', () => openExamBriefingDialog(latestExamBriefing, { manual: true }));
+      host.appendChild(btn);
+    }
+  }
+
+  function openExamBriefingDialog(briefing, { manual = false } = {}) {
+    if (!briefing?.id || !briefing?.data) return;
+    if (!manual && window.StudyRunner?.isInExam?.()) return; // Never interrupt active exam
+    latestExamBriefing = briefing;
+    ensureExamBriefingReopenChip(briefing);
+
+    const d = briefing.data;
+    const stats = d.stats || {};
+    let dlg = document.getElementById('exam-briefing-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'exam-briefing-dialog';
+      dlg.className = 'exam-briefing-sheet';
+      dlg.setAttribute('closedby', 'any');
+      dlg.setAttribute('aria-labelledby', 'exam-briefing-title');
+      document.body.appendChild(dlg);
+      if (!('closedBy' in HTMLDialogElement.prototype)) {
+        const outside = (e) => {
+          const r = dlg.getBoundingClientRect();
+          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        let pressedOutside = false;
+        dlg.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+        dlg.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e)) dlg.close(); });
+      }
+    }
+
+    const dismissBriefing = (syncServer = true) => {
+      markBriefingSeenLocal(briefing.id);
+      if (syncServer && api && token) {
+        request('/briefings/dismiss', { id: briefing.id }).catch(() => {});
+      }
+    };
+
+    const gaps = Array.isArray(d.gaps) ? d.gaps : [];
+    const models = Array.isArray(d.modelAnswers) ? d.modelAnswers : [];
+    const cheat = Array.isArray(d.cheatSheet) ? d.cheatSheet : [];
+    const solid = Array.isArray(d.solidTopics) ? d.solidTopics : [];
+    const drillIds = Array.isArray(d.drillQuestionIds) ? d.drillQuestionIds.filter(Boolean) : [];
+
+    const gapBadgeCls = (k) => (k === 'fix_first' ? 'eb-badge-danger' : k === 'untouched' ? 'eb-badge-warn' : 'eb-badge-info');
+
+    dlg.innerHTML = `
+      <header class="eb-head">
+        <div class="eb-head-copy">
+          <div class="eb-eyebrow-row">
+            <span class="badge good">${esc(d.examCode || briefing.examCode || 'Exam')} · Tailored For You</span>
+            <span class="eb-stat-pill">${Number(stats.econDone || 0)} done · ${Number(stats.topicsCovered || 0)}/${Number(stats.topicsTotal || 9)} topics${stats.econRevisit ? ` · ${stats.econRevisit} revisit` : ''}</span>
+          </div>
+          <h2 id="exam-briefing-title">${esc(d.headline || briefing.title || 'Personal Pre-Exam Briefing')}</h2>
+          <p class="muted eb-subtitle">${esc(d.subtitle || '')}</p>
+        </div>
+        <button type="button" class="runner-icon-btn eb-close-btn" id="eb-close-x" aria-label="Close briefing">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </header>
+      <div class="eb-body">
+        <section class="eb-section">
+          <div class="eb-sec-head">
+            <h3>1. What You're Missing or Weak On</h3>
+            <span class="muted">Ranked by exam weight &amp; your history</span>
+          </div>
+          <div class="eb-gap-list">
+            ${gaps.map((g) => `
+              <article class="eb-gap-card eb-gap-${esc(g.gapKind || 'thin')}">
+                <div class="eb-gap-top">
+                  <strong>Topic ${esc(g.number)} · ${esc(g.title)}</strong>
+                  <span class="eb-badge ${gapBadgeCls(g.gapKind)}">${esc(g.badge)}</span>
+                </div>
+                <p class="eb-gap-reason">${esc(g.reason)}</p>
+                ${Array.isArray(g.missedTitles) && g.missedTitles.length ? `<div class="eb-missed-row"><span class="muted">Recent revisit Qs:</span> ${g.missedTitles.map((t) => `<span class="eb-missed-chip">${esc(t)}</span>`).join('')}</div>` : ''}
+                ${g.formula ? `<div class="eb-formula-line"><b>Key formula:</b> <span>${esc(g.formula)}</span></div>` : ''}
+                ${g.keyRule ? `<p class="eb-rule-line">${esc(g.keyRule)}</p>` : ''}
+                ${g.trap ? `<div class="eb-trap-line"><b>Exam trap:</b> ${esc(g.trap)}</div>` : ''}
+              </article>
+            `).join('')}
+          </div>
+          ${solid.length ? `<div class="eb-solid-strip"><b>Already solid:</b> ${solid.map((s) => `<span class="eb-solid-chip">✓ ${esc(s)}</span>`).join('')}</div>` : ''}
+        </section>
+
+        <section class="eb-section">
+          <div class="eb-sec-head">
+            <h3>2. Full-Mark Written Answer Blueprints (For Your Gaps)</h3>
+            <span class="muted">Include these exact points &amp; terms for 100%</span>
+          </div>
+          <div class="eb-model-list">
+            ${models.map((m, idx) => `
+              <details class="eb-model-card" ${idx < 2 ? 'open' : ''}>
+                <summary class="eb-model-sum">
+                  <span class="eb-model-k">T${esc(m.topicNumber)} · ${esc(m.topicTitle)}</span>
+                  <span class="eb-model-tag">${esc(m.tag || 'Full-mark model')}</span>
+                </summary>
+                <div class="eb-model-inner">
+                  <p class="eb-model-q"><strong>Exam-style prompt:</strong> ${esc(m.question)}</p>
+                  <ol class="eb-model-pts">
+                    ${(Array.isArray(m.points) ? m.points : []).map((pt) => `<li>${esc(pt)}</li>`).join('')}
+                  </ol>
+                  ${m.trap ? `<div class="eb-trap-line"><b>Avoid losing marks:</b> ${esc(m.trap)}</div>` : ''}
+                </div>
+              </details>
+            `).join('')}
+          </div>
+        </section>
+
+        ${cheat.length ? `
+          <section class="eb-section">
+            <div class="eb-sec-head">
+              <h3>3. Final Must-Remember Formulas &amp; Rules</h3>
+              <span class="muted">Quick last-minute scan</span>
+            </div>
+            <div class="eb-cheat-grid">
+              ${cheat.map((c) => `
+                <div class="eb-cheat-item">
+                  <strong>${esc(c.topic)}</strong>
+                  <div class="eb-cheat-formula">${esc(c.formula)}</div>
+                  <small class="muted">${esc(c.trap)}</small>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        ` : ''}
+      </div>
+      <footer class="eb-foot">
+        <div class="eb-foot-left">
+          ${drillIds.length ? `<button type="button" class="primary-btn" id="eb-drill-btn">Drill My Gaps (${drillIds.length} Qs) →</button>` : ''}
+          ${d.refFile ? `<button type="button" class="ghost-btn" id="eb-notes-btn">Open Formula Sheet</button>` : ''}
+        </div>
+        <button type="button" class="ghost-btn" id="eb-done-btn">Got it — Good luck!</button>
+      </footer>
+    `;
+
+    const closeAndAck = () => {
+      dismissBriefing(true);
+      if (dlg.open) dlg.close();
+    };
+    dlg.querySelector('#eb-close-x')?.addEventListener('click', closeAndAck);
+    dlg.querySelector('#eb-done-btn')?.addEventListener('click', closeAndAck);
+    dlg.addEventListener('cancel', () => dismissBriefing(true), { once: true });
+
+    dlg.querySelector('#eb-notes-btn')?.addEventListener('click', () => {
+      closeAndAck();
+      const notesBtn = document.querySelector('.tab-btn[data-nav="references"]');
+      if (notesBtn) notesBtn.click();
+    });
+
+    dlg.querySelector('#eb-drill-btn')?.addEventListener('click', async () => {
+      closeAndAck();
+      if (window.StudyApp?.launchSharedPlaylist && drillIds.length) {
+        await window.StudyApp.launchSharedPlaylist({
+          courseId: d.courseId || briefing.courseId || 'econ-2522',
+          mode: 'practice',
+          questionIds: drillIds,
+          title: `${d.examCode || 'EXC 3420'} Gap Drill`,
+        });
+      }
+    });
+
+    examBriefingShownId = briefing.id;
+    if (!dlg.open) dlg.showModal();
+  }
+
+  function inspectIncomingBriefing(briefing) {
+    if (!briefing?.id || !briefing?.data) return;
+    latestExamBriefing = briefing;
+    ensureExamBriefingReopenChip(briefing);
+    if (examBriefingShownId === briefing.id) return;
+    if (readSeenBriefings().has(String(briefing.id))) return;
+    if (window.StudyRunner?.isInExam?.()) return;
+    // Let initial UI settle cleanly before presenting modal
+    setTimeout(() => {
+      if (examBriefingShownId === briefing.id || readSeenBriefings().has(String(briefing.id))) return;
+      if (window.StudyRunner?.isInExam?.()) return;
+      openExamBriefingDialog(briefing);
+    }, 650);
+  }
+
   async function pollSharesNow() {
     if (!api || !token || sharePollInFlight || sharesEndpointUnavailable) return null;
     sharePollInFlight = true;
@@ -5013,6 +5225,9 @@ window.StudyCommunity = (() => {
       const res = await request('/shares');
       if (res && Array.isArray(res.incoming)) {
         inspectIncomingShares(res.incoming);
+      }
+      if (res && res.briefing) {
+        inspectIncomingBriefing(res.briefing);
       }
       return res;
     } catch (err) {
@@ -5994,6 +6209,21 @@ window.StudyCommunity = (() => {
     listClassmates,
     sendPlaylistToMember,
     pollSharesNow,
+    openExamBriefing: async () => {
+      if (latestExamBriefing) {
+        openExamBriefingDialog(latestExamBriefing, { manual: true });
+        return true;
+      }
+      if (!api || !token) return false;
+      try {
+        const res = await request('/briefings/latest');
+        if (res?.briefing) {
+          openExamBriefingDialog(res.briefing, { manual: true });
+          return true;
+        }
+      } catch {}
+      return false;
+    },
     saveAdminMemberKey: (memberKey) => request('/admin/settings', { memberKey: String(memberKey || '').trim() }),
     redeemAccessCode,
     setPendingAccessCode,

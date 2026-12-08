@@ -1066,7 +1066,28 @@ export default {
           ORDER BY m.created_at DESC LIMIT 30
         `).bind(me.id, me.id, me.id, me.id).all();
         const incoming = (results || []).filter((r) => r.recipient === me.id);
-        return reply({ now, incoming, recent: results || [] });
+        let briefing = null;
+        try {
+          const bRow = await db.prepare(`
+            SELECT id, course_id AS courseId, exam_code AS examCode, title,
+                   briefing_json AS briefingJson, created_at AS createdAt, expires_at AS expiresAt
+            FROM exam_briefings
+            WHERE profile_id = ? AND dismissed_at = 0 AND (expires_at = 0 OR expires_at > ?)
+            ORDER BY created_at DESC LIMIT 1
+          `).bind(me.id, now).first();
+          if (bRow?.briefingJson) {
+            briefing = {
+              id: bRow.id,
+              courseId: bRow.courseId,
+              examCode: bRow.examCode,
+              title: bRow.title,
+              createdAt: bRow.createdAt,
+              expiresAt: bRow.expiresAt,
+              data: JSON.parse(bRow.briefingJson),
+            };
+          }
+        } catch {}
+        return reply({ now, incoming, recent: results || [], briefing });
       }
       if (request.method === 'POST') {
         const recipient = typeof data.recipient === 'string' ? data.recipient.trim() : '';
@@ -1094,6 +1115,43 @@ export default {
           : reply({ error: 'Could not send right now (rate limit or blocked).' }, 409);
       }
       return reply({ error: 'Invalid share action.' }, 405);
+    }
+    if (path === '/briefings/latest' && request.method === 'GET') {
+      try {
+        const bRow = await db.prepare(`
+          SELECT id, course_id AS courseId, exam_code AS examCode, title,
+                 briefing_json AS briefingJson, created_at AS createdAt,
+                 dismissed_at AS dismissedAt, expires_at AS expiresAt
+          FROM exam_briefings
+          WHERE profile_id = ? AND (expires_at = 0 OR expires_at > ?)
+          ORDER BY created_at DESC LIMIT 1
+        `).bind(me.id, now).first();
+        if (!bRow?.briefingJson) return reply({ ok: true, briefing: null });
+        return reply({
+          ok: true,
+          briefing: {
+            id: bRow.id,
+            courseId: bRow.courseId,
+            examCode: bRow.examCode,
+            title: bRow.title,
+            createdAt: bRow.createdAt,
+            dismissedAt: bRow.dismissedAt,
+            expiresAt: bRow.expiresAt,
+            data: JSON.parse(bRow.briefingJson),
+          },
+        });
+      } catch {
+        return reply({ ok: true, briefing: null });
+      }
+    }
+    if (path === '/briefings/dismiss' && request.method === 'POST') {
+      const bid = typeof data.id === 'string' ? data.id.trim().slice(0, 80) : '';
+      if (!bid) return reply({ error: 'Missing briefing id.' }, 400);
+      try {
+        await db.prepare('UPDATE exam_briefings SET dismissed_at = ? WHERE id = ? AND profile_id = ?')
+          .bind(now, bid, me.id).run();
+      } catch {}
+      return reply({ ok: true });
     }
     if (breakRequired.has(path) || path === '/rooms' || path.startsWith('/rooms/')) {
       const breakAccess = isEveningOsloWindow(now)
