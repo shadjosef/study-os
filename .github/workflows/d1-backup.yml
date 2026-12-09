@@ -29,7 +29,7 @@ jobs:
               ("https://studyos.no/sitemap.xml", 200, "<urlset"),
               ("https://studyos.no/downloads/study-os-sync-extension.zip", 200, ""),
               ("https://shadjosef-study-os.shadjosef-study-os.workers.dev/courses", 200, "courses"),
-              ("https://shadjosef-study-os.shadjosef-study-os.workers.dev/public/pulse", 200, "members"),
+              ("https://shadjosef-study-os.shadjosef-study-os.workers.dev/public/pulse", 200, "totalMembers"),
           ]
           for url, expected, needle in checks:
               req = urllib.request.Request(url, headers={
