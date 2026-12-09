@@ -13805,6 +13805,54 @@ html[data-theme="dark"] .ref-breadcrumb-code {
   background: var(--accent-soft);
   color: var(--accent);
 }
+.ref-sources-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.ref-sources-btn.is-active,
+.ref-sources-btn[aria-pressed="true"],
+.ref-sources-mini-btn.is-active,
+.ref-sources-mini-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ref-sources-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--muted);
+}
+.ref-sources-btn[aria-pressed="true"] .ref-sources-count {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+.ref-sources-mini-btn {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+/* Clean Reading Mode by default: hide inline reference source citations until toggled ON */
+.obs-prose .ref-src-cite {
+  display: none;
+}
+html.ref-show-sources .obs-prose .ref-src-cite {
+  display: inline;
+  color: var(--muted);
+  font-size: 0.9em;
+  font-weight: 450;
+}
+html.ref-show-sources .obs-prose .ref-src-cite em,
+html.ref-show-sources .obs-prose .ref-src-cite i,
+html.ref-show-sources .obs-prose .ref-src-cite code {
+  color: inherit;
+}
 .ref-details-popover {
   position: absolute;
   top: calc(100% + 8px);
@@ -14612,9 +14660,12 @@ details.obs-callout[open] > summary.obs-callout-title::after {
   }
   .ref-reader-bar-right {
     flex: 1 1 100%;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     justify-content: flex-start;
     gap: 5px;
+  }
+  .ref-sources-count {
+    display: none;
   }
   .ref-bar-select {
     flex: 1 1 90px;

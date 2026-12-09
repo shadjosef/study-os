@@ -14099,6 +14099,13 @@ window.StudyApp = (() => {
             </div>
             <div class="ref-reader-bar-right">
               <select id="ref-pane-doc-sel" class="ref-bar-select" aria-label="Reference document" hidden></select>
+              <button type="button" class="ghost-btn ref-bar-btn ref-sources-btn${window.StudyRefSources?.isShowingSources?.() ? ' is-active' : ''}" id="ref-sources-btn" data-ref-sources-toggle="1" aria-pressed="${window.StudyRefSources?.isShowingSources?.() ? 'true' : 'false'}" title="Show inline source citations (slides, pages, past exams)">
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                </svg>
+                <span data-ref-sources-label>Sources</span>
+                <span class="ref-sources-count" data-ref-sources-count hidden></span>
+              </button>
               <div class="ref-details-wrap">
                 <button type="button" class="ghost-btn ref-bar-btn ref-details-btn" id="ref-details-btn" aria-expanded="false" aria-controls="ref-details-popover" title="View which LLM created this sheet, when it was made, and what context it used">
                   <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -14179,6 +14186,7 @@ window.StudyApp = (() => {
       detailsBtn?.setAttribute('aria-expanded', String(nextOpen));
     };
     detailsBtn?.addEventListener('click', toggleSheetDetails);
+    window.StudyRefSources?.attach?.(document.getElementById('ref-pane-body'), document.getElementById('ref-sources-btn'));
     document.addEventListener('click', (ev) => {
       if (!detailsPopover || detailsPopover.hidden || !detailsPopover.isConnected) return;
       const target = /** @type {HTMLElement | null} */ (ev.target);

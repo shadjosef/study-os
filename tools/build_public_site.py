@@ -3448,7 +3448,7 @@ def finalize_site(
         "js/search-worker.js", "js/schedule-tools.js", "js/ai-tutor.js", "js/written-audit.js", "js/community.js",
         "js/runner.js", "js/members.js", "js/local-sources.js", "js/question-copy.js",
         "js/study-tutor.js", "js/major-tracks.js", "js/core/grade-scales.js",
-        "js/playbook.js", "js/web-telemetry.js", "js/vault-export.js",
+        "js/playbook.js", "js/web-telemetry.js", "js/vault-export.js", "js/ref-sources.js",
     }
     for path in sorted(out_dir.rglob("*")):
         if path.is_file() and path.name not in seo_skip_files:

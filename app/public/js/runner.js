@@ -4138,6 +4138,7 @@ window.StudyRunner = (() => {
           }
         </div>
         <div class="reader-tools" style="gap:4px">
+          <button type="button" class="mini-tool-btn ref-sources-mini-btn${window.StudyRefSources?.isShowingSources?.() ? ' is-active' : ''}" id="btn-inline-ref-sources" data-ref-sources-toggle="1" aria-pressed="${window.StudyRefSources?.isShowingSources?.() ? 'true' : 'false'}" title="Toggle inline source citations"><span data-ref-sources-label>Sources</span></button>
           ${refData?.obsidianUri ? `<a class="mini-tool-btn" href="${esc(refData.obsidianUri)}" style="text-decoration:none" title="Open in Obsidian">↗</a>` : ''}
           <button type="button" class="mini-tool-btn" data-toggle-ref-pane aria-label="Close Reference" title="Close Reference${esc(shortcutParen(scInlineRef.reference))}">×</button>
         </div>
@@ -7467,6 +7468,7 @@ window.StudyRunner = (() => {
     };
     document.getElementById('btn-inline-ref-browse')?.addEventListener('click', () => setInlineTocOpen(!st.inlineRefTocOpen));
     document.getElementById('btn-inline-ref-toc-done')?.addEventListener('click', () => setInlineTocOpen(false));
+    window.StudyRefSources?.attach?.(card.querySelector('.runner-pane-ref-scroll .obs-prose'), document.getElementById('btn-inline-ref-sources'));
     document.getElementById('inp-inline-ref-filter')?.addEventListener('input', (ev) => {
       st.inlineRefFilter = ev.target.value || '';
       const treeEl = document.getElementById('inline-ref-outline-tree');
