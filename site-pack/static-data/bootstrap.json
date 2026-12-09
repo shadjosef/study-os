@@ -2760,7 +2760,7 @@
         "mockDate": "2026-11-19",
         "format": "3-hour WISEflow BYOD digital school exam (100% MCQ)",
         "durationMinutes": 180,
-        "notes": "Official Mock Exam: Thu 2026-11-19 (25 MCQs, 90 min, WISEflow FLOWmulti with 'I prefer not to answer' option; ~45% crisp definition traps + ~55% two-sentence applied vignettes) · Final Exam: Mon 2026-12-14 14:00–17:00 (50 MCQs × 2 pts = 100 pts, A = 85–100 / >=43 correct).",
+        "notes": "Official Mock Exam: Thu 2026-11-19 (25 MCQs, 90 min, WISEflow FLOWmulti with 'I prefer not to answer' option; ~44% crisp concept/R&J 19e test-bank traps + ~56% clean two-sentence applied vignettes) · Final Exam: Mon 2026-12-14 14:00–17:00 (50 MCQs × 2 pts = 100 pts, zero negative marking, A = 85–100 / >=43 correct).",
         "shortFormat": "School Exam 3h · 100% MCQ",
         "primaryType": "school",
         "isHomeExam": false,
@@ -2775,45 +2775,26 @@
           }
         ]
       },
-      "questionCount": 267,
+      "questionCount": 417,
       "officialCount": 45,
       "bookCount": 0,
       "textbookCount": 0,
-      "aiSyntheticCount": 222,
-      "nonFlagshipSyntheticCount": 222,
+      "aiSyntheticCount": 372,
+      "nonFlagshipSyntheticCount": 0,
       "syntheticModels": [
         {
-          "model": "LLM-generated (legacy — model unlogged)",
-          "count": 75,
-          "tier": "unlogged"
-        },
-        {
-          "model": "Grounded in Robbins & Judge 19e (2023) & BI EXC 3460 2026 Canvas Async Activities",
-          "count": 60,
-          "tier": "standard"
-        },
-        {
-          "model": "Grounded in BI EXC 3460 2026 Slides & Robbins & Judge 19e",
-          "count": 50,
-          "tier": "standard"
-        },
-        {
-          "model": "Calibrated from BI EXC 34601 Nov 19 WISEflow Mock",
-          "count": 25,
-          "tier": "unlogged"
-        },
-        {
-          "model": "Grounded in BI EXC 3460 Autumn 2026 Lecture Slides",
-          "count": 12,
-          "tier": "standard"
+          "model": "Gemini 4 Neon XHigh",
+          "count": 372,
+          "tier": "flagship",
+          "modelId": "gemini-4-neon-xhigh"
         }
       ],
-      "mcqCount": 255,
+      "mcqCount": 405,
       "writtenOrCalcCount": 12,
-      "hardCount": 32,
-      "highDlpfcCount": 32,
-      "medDlpfcCount": 162,
-      "lowDlpfcCount": 73,
+      "hardCount": 68,
+      "highDlpfcCount": 62,
+      "medDlpfcCount": 249,
+      "lowDlpfcCount": 106,
       "flowmultiCount": 0,
       "topicCount": 14,
       "topics": [
@@ -3065,61 +3046,6 @@
       ],
       "collections": [
         {
-          "id": "wiseflow-mock-nov19-blueprint",
-          "title": "Official Nov 19 Blueprint Mock (25 MCQs · 90m)",
-          "kind": "mock_exam",
-          "durationMinutes": 90,
-          "questionIds": [
-            "ob-2537:WF19-1",
-            "ob-2537:WF19-2",
-            "ob-2537:WF19-3",
-            "ob-2537:WF19-4",
-            "ob-2537:WF19-5",
-            "ob-2537:WF19-6",
-            "ob-2537:WF19-7",
-            "ob-2537:WF19-8",
-            "ob-2537:WF19-9",
-            "ob-2537:WF19-10",
-            "ob-2537:WF19-11",
-            "ob-2537:WF19-12",
-            "ob-2537:WF19-13",
-            "ob-2537:WF19-14",
-            "ob-2537:WF19-15",
-            "ob-2537:WF19-16",
-            "ob-2537:WF19-17",
-            "ob-2537:WF19-18",
-            "ob-2537:WF19-19",
-            "ob-2537:WF19-20",
-            "ob-2537:WF19-21",
-            "ob-2537:WF19-22",
-            "ob-2537:WF19-23",
-            "ob-2537:WF19-24",
-            "ob-2537:WF19-25"
-          ],
-          "questionCount": 25,
-          "parMinutes": 55,
-          "provenance": {
-            "category": "ai_mock",
-            "label": "AI Blueprint Mock",
-            "synthetic": true,
-            "llmModel": "Calibrated from BI EXC 34601 Nov 19 WISEflow Mock",
-            "totalTasks": 25,
-            "syntheticTasks": 25,
-            "officialTasks": 0,
-            "taskModels": [
-              {
-                "model": "Calibrated from BI EXC 34601 Nov 19 WISEflow Mock",
-                "count": 25,
-                "tier": "unlogged"
-              }
-            ],
-            "hasNonFlagship": true,
-            "nonFlagshipCount": 25,
-            "modelTier": "unlogged"
-          },
-          "priorityRank": 2
-        },
-        {
           "id": "sample-exam",
           "title": "Official BI Sample Exam (S1–S20)",
           "kind": "exam",
@@ -3250,28 +3176,90 @@
           "parMinutes": 7
         },
         {
+          "id": "wiseflow-mock-nov19-blueprint",
+          "title": "Official Nov 19 Blueprint Mock (25 MCQs · 90m)",
+          "kind": "mock_exam",
+          "durationMinutes": 90,
+          "questionIds": [
+            "ob-2537:WF19-1",
+            "ob-2537:WF19-2",
+            "ob-2537:WF19-3",
+            "ob-2537:WF19-4",
+            "ob-2537:WF19-5",
+            "ob-2537:WF19-6",
+            "ob-2537:WF19-7",
+            "ob-2537:WF19-8",
+            "ob-2537:WF19-9",
+            "ob-2537:WF19-10",
+            "ob-2537:WF19-11",
+            "ob-2537:WF19-12",
+            "ob-2537:WF19-13",
+            "ob-2537:WF19-14",
+            "ob-2537:WF19-15",
+            "ob-2537:WF19-16",
+            "ob-2537:WF19-17",
+            "ob-2537:WF19-18",
+            "ob-2537:WF19-19",
+            "ob-2537:WF19-20",
+            "ob-2537:WF19-21",
+            "ob-2537:WF19-22",
+            "ob-2537:WF19-23",
+            "ob-2537:WF19-24",
+            "ob-2537:WF19-25"
+          ],
+          "questionCount": 25,
+          "parMinutes": 55,
+          "provenance": {
+            "category": "ai_mock",
+            "label": "Official Nov 19 Blueprint Mock",
+            "synthetic": true,
+            "llmModel": "Gemini 4 Neon XHigh",
+            "totalTasks": 25,
+            "syntheticTasks": 25,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 4 Neon XHigh",
+                "count": 25,
+                "tier": "flagship",
+                "modelId": "gemini-4-neon-xhigh"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-4-neon-xhigh",
+            "createdAt": "2026-12-09"
+          },
+          "priorityRank": 2,
+          "scoringNote": "Calibrated 1:1 from the live Nov 19 BI WISEflow Mock (25 MCQs × 4 pts = 100 pts, 90 min, zero negative marking)."
+        },
+        {
           "id": "nov19-mock-25",
           "title": "Timed Blueprint Rehearsal Mock (25 MCQs · 90m)",
           "kind": "mock_exam",
           "durationMinutes": 90,
           "provenance": {
             "category": "ai_mock",
-            "label": "AI Mock Exam",
+            "label": "AI Rehearsal Mock",
             "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 25,
             "syntheticTasks": 25,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "LLM-generated (legacy — model unlogged)",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 25,
-                "tier": "unlogged"
+                "tier": "flagship",
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
-            "hasNonFlagship": true,
-            "nonFlagshipCount": 25,
-            "modelTier": "unlogged"
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-4-neon-xhigh",
+            "createdAt": "2026-12-09"
           },
           "priorityRank": 3,
           "questionIds": [
@@ -3302,33 +3290,38 @@
             "ob-2537:N19-25"
           ],
           "questionCount": 25,
+          "scoringNote": "Half-length WISEflow rehearsal (25 MCQs × 4 pts = 100 pts, 90 min, fully shuffled across Lessons 1–14, zero negative marking).",
           "parMinutes": 55
         },
         {
           "id": "wiseflow-mock-1",
-          "title": "Full 50-Question WISEflow Endurance Mock (M1–M50)",
-          "kind": "mock",
+          "title": "Full 50-Question WISEflow Mock #1 (M1–M50)",
+          "kind": "mock_exam",
           "provenance": {
             "category": "ai_mock",
-            "label": "AI Mock Exam",
+            "label": "AI Full Mock #1",
             "synthetic": true,
-            "llmModel": "LLM-generated (legacy — model unlogged)",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 50,
             "syntheticTasks": 50,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "LLM-generated (legacy — model unlogged)",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 50,
-                "tier": "unlogged"
+                "tier": "flagship",
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
-            "hasNonFlagship": true,
-            "nonFlagshipCount": 50,
-            "modelTier": "unlogged"
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-4-neon-xhigh",
+            "createdAt": "2026-12-09"
           },
           "priorityRank": 4,
           "questionCount": 50,
+          "durationMinutes": 180,
           "questionIds": [
             "ob-2537:M1",
             "ob-2537:M2",
@@ -3381,75 +3374,39 @@
             "ob-2537:M49",
             "ob-2537:M50"
           ],
+          "scoringNote": "Full BI WISEflow format: 50 MCQs × 2 pts = 100 pts, 180 min, 0 negative marking (A = 85–100 / ≥43 correct).",
           "parMinutes": 89
         },
         {
-          "id": "bi-2026-slide-drills",
-          "title": "BI 2026 Slide & Exam Gap Drills (SD1–SD12)",
-          "kind": "drill",
-          "priorityRank": 5,
-          "questionIds": [
-            "ob-2537:SD1",
-            "ob-2537:SD2",
-            "ob-2537:SD3",
-            "ob-2537:SD4",
-            "ob-2537:SD5",
-            "ob-2537:SD6",
-            "ob-2537:SD7",
-            "ob-2537:SD8",
-            "ob-2537:SD9",
-            "ob-2537:SD10",
-            "ob-2537:SD11",
-            "ob-2537:SD12"
-          ],
-          "questionCount": 12,
-          "provenance": {
-            "category": "ai_synthetic",
-            "label": "BI 2026 Slide Drills",
-            "synthetic": true,
-            "llmModel": "Grounded in BI EXC 3460 Autumn 2026 Lecture Slides",
-            "totalTasks": 12,
-            "syntheticTasks": 12,
-            "officialTasks": 0,
-            "taskModels": [
-              {
-                "model": "Grounded in BI EXC 3460 Autumn 2026 Lecture Slides",
-                "count": 12,
-                "tier": "standard"
-              }
-            ],
-            "hasNonFlagship": true,
-            "nonFlagshipCount": 12,
-            "modelTier": "standard"
-          },
-          "parMinutes": 22
-        },
-        {
           "id": "wiseflow-mock-2",
-          "title": "Full 50-Question WISEflow Endurance Mock #2 (M51–M100)",
-          "kind": "mock",
-          "priorityRank": 6,
+          "title": "Full 50-Question WISEflow Mock #2 (M51–M100)",
+          "kind": "mock_exam",
+          "priorityRank": 5,
           "questionCount": 50,
           "scoringNote": "Exact Autumn 2026 BI WISEflow format: 50 MCQs × 2 pts = 100 pts, 3h, 0 negative marking (A = 85–100 / ≥43 correct).",
           "provenance": {
             "category": "ai_mock",
-            "label": "WISEflow Mock #2 (2026 Blueprint)",
+            "label": "AI Full Mock #2",
             "synthetic": true,
-            "llmModel": "Grounded in BI EXC 3460 2026 Slides & Robbins & Judge 19e",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 50,
             "syntheticTasks": 50,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Grounded in BI EXC 3460 2026 Slides & Robbins & Judge 19e",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 50,
-                "tier": "standard"
+                "tier": "flagship",
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
-            "hasNonFlagship": true,
-            "nonFlagshipCount": 50,
-            "modelTier": "standard"
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-4-neon-xhigh",
+            "createdAt": "2026-12-09"
           },
+          "durationMinutes": 180,
           "questionIds": [
             "ob-2537:M51",
             "ob-2537:M52",
@@ -3505,10 +3462,306 @@
           "parMinutes": 90
         },
         {
+          "id": "wiseflow-mock-3",
+          "title": "Full 50-Question WISEflow Mock #3 — Lectures & Core (M101–M150)",
+          "kind": "mock_exam",
+          "priorityRank": 6,
+          "durationMinutes": 180,
+          "parMinutes": 90,
+          "questionCount": 50,
+          "questionIds": [
+            "ob-2537:M101",
+            "ob-2537:M102",
+            "ob-2537:M103",
+            "ob-2537:M104",
+            "ob-2537:M105",
+            "ob-2537:M106",
+            "ob-2537:M107",
+            "ob-2537:M108",
+            "ob-2537:M109",
+            "ob-2537:M110",
+            "ob-2537:M111",
+            "ob-2537:M112",
+            "ob-2537:M113",
+            "ob-2537:M114",
+            "ob-2537:M115",
+            "ob-2537:M116",
+            "ob-2537:M117",
+            "ob-2537:M118",
+            "ob-2537:M119",
+            "ob-2537:M120",
+            "ob-2537:M121",
+            "ob-2537:M122",
+            "ob-2537:M123",
+            "ob-2537:M124",
+            "ob-2537:M125",
+            "ob-2537:M126",
+            "ob-2537:M127",
+            "ob-2537:M128",
+            "ob-2537:M129",
+            "ob-2537:M130",
+            "ob-2537:M131",
+            "ob-2537:M132",
+            "ob-2537:M133",
+            "ob-2537:M134",
+            "ob-2537:M135",
+            "ob-2537:M136",
+            "ob-2537:M137",
+            "ob-2537:M138",
+            "ob-2537:M139",
+            "ob-2537:M140",
+            "ob-2537:M141",
+            "ob-2537:M142",
+            "ob-2537:M143",
+            "ob-2537:M144",
+            "ob-2537:M145",
+            "ob-2537:M146",
+            "ob-2537:M147",
+            "ob-2537:M148",
+            "ob-2537:M149",
+            "ob-2537:M150"
+          ],
+          "scoringNote": "Full BI WISEflow format: 50 MCQs × 2 pts = 100 pts, 180 min, 0 negative marking (A = 85–100 / ≥43 correct). Calibrated to Nov 19 WISEflow DNA across all 14 Autumn 2026 lectures + R&J 19e.",
+          "provenance": {
+            "category": "ai_mock",
+            "label": "AI Full Mock #3",
+            "synthetic": true,
+            "llmModel": "Gemini 4 Neon XHigh",
+            "totalTasks": 50,
+            "syntheticTasks": 50,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 4 Neon XHigh",
+                "count": 50,
+                "tier": "flagship",
+                "modelId": "gemini-4-neon-xhigh"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-4-neon-xhigh",
+            "createdAt": "2026-12-09"
+          }
+        },
+        {
+          "id": "wiseflow-mock-4",
+          "title": "Full 50-Question WISEflow Mock #4 — Robbins & Judge 19e Deep Dive (M151–M200)",
+          "kind": "mock_exam",
+          "priorityRank": 7,
+          "durationMinutes": 180,
+          "parMinutes": 90,
+          "questionCount": 50,
+          "questionIds": [
+            "ob-2537:M151",
+            "ob-2537:M152",
+            "ob-2537:M153",
+            "ob-2537:M154",
+            "ob-2537:M155",
+            "ob-2537:M156",
+            "ob-2537:M157",
+            "ob-2537:M158",
+            "ob-2537:M159",
+            "ob-2537:M160",
+            "ob-2537:M161",
+            "ob-2537:M162",
+            "ob-2537:M163",
+            "ob-2537:M164",
+            "ob-2537:M165",
+            "ob-2537:M166",
+            "ob-2537:M167",
+            "ob-2537:M168",
+            "ob-2537:M169",
+            "ob-2537:M170",
+            "ob-2537:M171",
+            "ob-2537:M172",
+            "ob-2537:M173",
+            "ob-2537:M174",
+            "ob-2537:M175",
+            "ob-2537:M176",
+            "ob-2537:M177",
+            "ob-2537:M178",
+            "ob-2537:M179",
+            "ob-2537:M180",
+            "ob-2537:M181",
+            "ob-2537:M182",
+            "ob-2537:M183",
+            "ob-2537:M184",
+            "ob-2537:M185",
+            "ob-2537:M186",
+            "ob-2537:M187",
+            "ob-2537:M188",
+            "ob-2537:M189",
+            "ob-2537:M190",
+            "ob-2537:M191",
+            "ob-2537:M192",
+            "ob-2537:M193",
+            "ob-2537:M194",
+            "ob-2537:M195",
+            "ob-2537:M196",
+            "ob-2537:M197",
+            "ob-2537:M198",
+            "ob-2537:M199",
+            "ob-2537:M200"
+          ],
+          "scoringNote": "Full BI WISEflow format: 50 MCQs × 2 pts = 100 pts, 180 min, 0 negative marking (A = 85–100 / ≥43 correct). Deep compulsory Robbins & Judge 19e (Ch. 1–18) exam blueprint.",
+          "provenance": {
+            "category": "ai_mock",
+            "label": "AI Full Mock #4",
+            "synthetic": true,
+            "llmModel": "Gemini 4 Neon XHigh",
+            "totalTasks": 50,
+            "syntheticTasks": 50,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 4 Neon XHigh",
+                "count": 50,
+                "tier": "flagship",
+                "modelId": "gemini-4-neon-xhigh"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-4-neon-xhigh",
+            "createdAt": "2026-12-09"
+          }
+        },
+        {
+          "id": "wiseflow-mock-5",
+          "title": "Full 50-Question WISEflow Mock #5 — Target A & Full-Books Synthesis (M201–M250)",
+          "kind": "mock_exam",
+          "priorityRank": 8,
+          "durationMinutes": 180,
+          "parMinutes": 90,
+          "questionCount": 50,
+          "questionIds": [
+            "ob-2537:M201",
+            "ob-2537:M202",
+            "ob-2537:M203",
+            "ob-2537:M204",
+            "ob-2537:M205",
+            "ob-2537:M206",
+            "ob-2537:M207",
+            "ob-2537:M208",
+            "ob-2537:M209",
+            "ob-2537:M210",
+            "ob-2537:M211",
+            "ob-2537:M212",
+            "ob-2537:M213",
+            "ob-2537:M214",
+            "ob-2537:M215",
+            "ob-2537:M216",
+            "ob-2537:M217",
+            "ob-2537:M218",
+            "ob-2537:M219",
+            "ob-2537:M220",
+            "ob-2537:M221",
+            "ob-2537:M222",
+            "ob-2537:M223",
+            "ob-2537:M224",
+            "ob-2537:M225",
+            "ob-2537:M226",
+            "ob-2537:M227",
+            "ob-2537:M228",
+            "ob-2537:M229",
+            "ob-2537:M230",
+            "ob-2537:M231",
+            "ob-2537:M232",
+            "ob-2537:M233",
+            "ob-2537:M234",
+            "ob-2537:M235",
+            "ob-2537:M236",
+            "ob-2537:M237",
+            "ob-2537:M238",
+            "ob-2537:M239",
+            "ob-2537:M240",
+            "ob-2537:M241",
+            "ob-2537:M242",
+            "ob-2537:M243",
+            "ob-2537:M244",
+            "ob-2537:M245",
+            "ob-2537:M246",
+            "ob-2537:M247",
+            "ob-2537:M248",
+            "ob-2537:M249",
+            "ob-2537:M250"
+          ],
+          "scoringNote": "Full BI WISEflow format: 50 MCQs × 2 pts = 100 pts, 180 min, 0 negative marking (A = 85–100 / ≥43 correct). Hard-mode A-grade distinction synthesis across all 14 lectures + Robbins & Judge 19e + No More Heroes 3e + Power, Politics & Org Change 3e.",
+          "provenance": {
+            "category": "ai_mock",
+            "label": "AI Full Mock #5",
+            "synthetic": true,
+            "llmModel": "Gemini 4 Neon XHigh",
+            "totalTasks": 50,
+            "syntheticTasks": 50,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 4 Neon XHigh",
+                "count": 50,
+                "tier": "flagship",
+                "modelId": "gemini-4-neon-xhigh"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-4-neon-xhigh",
+            "createdAt": "2026-12-09"
+          }
+        },
+        {
+          "id": "bi-2026-slide-drills",
+          "title": "BI 2026 Slide & Exam Gap Drills (SD1–SD12)",
+          "kind": "drill",
+          "priorityRank": 9,
+          "questionIds": [
+            "ob-2537:SD1",
+            "ob-2537:SD2",
+            "ob-2537:SD3",
+            "ob-2537:SD4",
+            "ob-2537:SD5",
+            "ob-2537:SD6",
+            "ob-2537:SD7",
+            "ob-2537:SD8",
+            "ob-2537:SD9",
+            "ob-2537:SD10",
+            "ob-2537:SD11",
+            "ob-2537:SD12"
+          ],
+          "questionCount": 12,
+          "provenance": {
+            "category": "ai_synthetic",
+            "label": "BI 2026 Slide Drills",
+            "synthetic": true,
+            "llmModel": "Gemini 4 Neon XHigh",
+            "totalTasks": 12,
+            "syntheticTasks": 12,
+            "officialTasks": 0,
+            "taskModels": [
+              {
+                "model": "Gemini 4 Neon XHigh",
+                "count": 12,
+                "tier": "flagship",
+                "modelId": "gemini-4-neon-xhigh"
+              }
+            ],
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-4-neon-xhigh",
+            "createdAt": "2026-12-09"
+          },
+          "parMinutes": 22
+        },
+        {
           "id": "robbins-async-drills",
           "title": "Robbins & Judge 19e, Myth or Science? & Async Cases (RA1–RA60)",
           "kind": "drill",
-          "priorityRank": 7,
+          "priorityRank": 10,
           "questionCount": 60,
           "questionIds": [
             "ob-2537:RA1",
@@ -3575,22 +3828,25 @@
           "scoringNote": "Covers all 17 remaining Robbins & Judge 19e 'Myth or Science?' boxes, all 6 BI Canvas Async Activities (PepsiCo, Pixar, Adam Grant, AC Milan, Marshmallow Challenge, 16Personalities, Stay Ahead), and 27 high-yield OB contrast traps.",
           "provenance": {
             "category": "ai_synthetic",
-            "label": "Robbins 19e & Async Cases",
+            "label": "Robbins 19e & Async Drills",
             "synthetic": true,
-            "llmModel": "Grounded in Robbins & Judge 19e (2023) & BI EXC 3460 2026 Canvas Async Activities",
+            "llmModel": "Gemini 4 Neon XHigh",
             "totalTasks": 60,
             "syntheticTasks": 60,
             "officialTasks": 0,
             "taskModels": [
               {
-                "model": "Grounded in Robbins & Judge 19e (2023) & BI EXC 3460 2026 Canvas Async Activities",
+                "model": "Gemini 4 Neon XHigh",
                 "count": 60,
-                "tier": "standard"
+                "tier": "flagship",
+                "modelId": "gemini-4-neon-xhigh"
               }
             ],
-            "hasNonFlagship": true,
-            "nonFlagshipCount": 60,
-            "modelTier": "standard"
+            "hasNonFlagship": false,
+            "nonFlagshipCount": 0,
+            "modelTier": "flagship",
+            "llmModelId": "gemini-4-neon-xhigh",
+            "createdAt": "2026-12-09"
           },
           "parMinutes": 108
         }
@@ -8856,8 +9112,8 @@
           "file": "EXC3460-Obsidian/EXC3460-support/Practice.md"
         }
       ],
-      "questionCount": 267,
-      "updatedAt": "2026-11-16"
+      "questionCount": 417,
+      "updatedAt": "2026-12-09"
     },
     {
       "id": "prog-3021",

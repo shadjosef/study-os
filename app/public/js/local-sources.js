@@ -771,16 +771,18 @@ window.StudyProvenance = (() => {
       ],
     },
     'ob-2537': {
-      llmModel: 'Study-OS Curated (Flagship AI)',
-      llmModelId: null,
+      llmModel: 'Gemini 4 Neon XHigh',
+      llmModelId: 'gemini-4-neon-xhigh',
       modelTier: 'flagship',
       createdAt: '2026-11-16',
+      updatedAt: '2026-12-09',
       school: 'BI Oslo',
       language: 'en',
       sources: [
-        'BI Canvas 2537 (EXC 3460) Autumn 2026 lecture slides & async activities',
-        'Robbins & Judge — Organizational Behavior (19th ed., 2023)',
-        'BI Nov 19 WISEflow Mock & 30-pair look-alike contrast matrix',
+        'BI Canvas 2537 (EXC 3460) Autumn 2026 Lessons 1–14 slides, Syllabus, Class Calendar & all 13 async activities',
+        'Compulsory Textbook: Robbins & Judge — Organizational Behavior (19th Global Edition, Ch. 1–18 & all 18 Myth or Science? boxes)',
+        'Suggested Books: Pendleton, Furnham & Cowell — Leadership: No More Heroes (3e) & Buchanan & Badham — Power, Politics, and Organizational Change (3e)',
+        'Official BI Sample Exam (S1–S20), Lesson 8 & Tech Official Sets, & Nov 19 WISEflow Mock (25 MCQs)',
       ],
     },
     'prog-3021': {

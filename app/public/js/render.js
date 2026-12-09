@@ -865,7 +865,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     'variable', 'variables', 'general', 'special', 'case', 'cases', 'kind', 'kinds', 'read', 'sketch',
     'inspect', 'without', 'inside', 'before', 'after', 'multiple', 'single', 'open', 'closed', 'word',
   ]);
-  const META_HEADING_RE = /^(course index|method & formula finder|source map|verification|setup|exam strategy|coverage and sources|quick index|table of contents)/i;
+  const META_HEADING_RE = /^(course index|method & formula finder|source map|verification|setup|exam strategy|coverage and sources|quick index|table of contents|semester roadmap|dual course index|scenario-cue|master \d+-pair|\d+\.\s*exam strategy|robbins & judge .*myth or science)/i;
   const FOUNDATIONAL_HEADING_RE = /\b(basic derivatives|differentiation rules|tangents and differentiation|derivative as a limit|combining functions|lines and simultaneous|quadratic functions|polynomials,?\s*division|factorisation|algebraic|exponential and logarithmic rules|arithmetic|powers and roots|fractions|elementary|fundamentals|prerequisites|beginner map)\b/i;
 
   function stemConceptToken(tok) {
