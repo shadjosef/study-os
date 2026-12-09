@@ -6751,12 +6751,14 @@ window.StudyApp = (() => {
         && !boot.analytics.totalAttempts
         && !window.StudyCommunity?.isSignedIn?.();
       fvtBar.hidden = !showTourBar;
+      document.documentElement.classList.toggle('hide-fvt-bar', !showTourBar);
       const dismissBtn = document.getElementById('fvt-dismiss-btn');
       if (dismissBtn && !dismissBtn.dataset.bound) {
         dismissBtn.dataset.bound = '1';
         dismissBtn.addEventListener('click', () => {
           try { localStorage.setItem('study-os-welcome-dismissed-v1', '1'); } catch {}
           fvtBar.hidden = true;
+          document.documentElement.classList.add('hide-fvt-bar');
         });
       }
       const openBtn = document.getElementById('fvt-open-btn');

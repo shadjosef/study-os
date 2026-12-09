@@ -113,6 +113,7 @@ body.has-compare-bar {
 /* Controls, Search & Instant Autocomplete */
 .eb-controls {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 11px;
   margin-bottom: 16px;
 }
@@ -283,6 +284,9 @@ html[data-theme="dark"] .eb-autocomplete {
   gap: 6px;
   align-items: center;
 }
+#eb-uni-pills {
+  min-height: 34px;
+}
 .eb-pill {
   display: inline-flex;
   align-items: center;
@@ -333,6 +337,8 @@ html[data-theme="dark"] .eb-pill-practice.active {
 .eb-major-pills {
   padding-top: 6px;
   border-top: 1px dashed var(--line);
+  min-height: 76px;
+  align-content: flex-start;
 }
 .eb-major-pill {
   font-size: 12px;
@@ -353,6 +359,7 @@ html[data-theme="dark"] .eb-pill-practice.active {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+  min-height: 44px;
   padding: 9px 12px;
   border-radius: 12px;
   background: var(--panel-alt);

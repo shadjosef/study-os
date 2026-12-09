@@ -6,7 +6,7 @@ Design & SEO principles:
   (12s 60fps Tour, live interactive ⌘K Rust Search playground, 120Hz In-House GoodNotes Pad clip + live drawable canvas,
   3-Pane Exam Runner clip, and Duels/Exams Mastery clip) + Obsidian dark-glass live EU D1 telemetry dashboard strip.
 - Compact 6-card Obsidian Dark-Glass Visual Bento grid featuring real framed UI visuals (In-House 120Hz GoodNotes Studio,
-  Gamified Past Exams & BI Grades, Rust/WASM specs, 1-Click Canvas + WISEflow v1.8.0 Sync Console, Adamlite AI + MCP terminal,
+  Gamified Past Exams & BI Grades, Rust/WASM specs, 1-Click Canvas + WISEflow v1.9.0 Sync Console, Adamlite AI + MCP terminal,
   and Circadian Planner + 1v1 Elo Duels).
 - Dual static pages with bidirectional `hreflang="en"` / `hreflang="nb"` / `hreflang="x-default"`,
   `VideoObject` + `WebPage` + `BreadcrumbList` + `FAQPage` JSON-LD, and `/welcome.md` + `/velkommen.md` GEO mirrors.
@@ -24,15 +24,15 @@ from typing import Any
 SHOWCASE_FAQS: list[tuple[str, str]] = [
     (
         "What parts of Study-OS run in Rust / WebAssembly?",
-        "Full-text ⌘K search runs on a 39 KB Rust/WASM trigram index (studyos_search.wasm, sub-millisecond queries across 1,776+ problems and 10 reference sheets). The 120Hz Live Pad Studio renders pressure strokes via a 49 KB Rust engine (pad_ink_engine.wasm), and private PDF viewing/editing runs client-side in Rust PdfCraft WASM up to 260 MB per file — zero server uploads.",
+        "Full-text ⌘K search runs on a 39 KB Rust/WASM trigram index (studyos_search.wasm, sub-millisecond queries across 1,926+ problems and 10 reference sheets). The 120Hz Live Pad Studio renders pressure strokes via a 49 KB Rust engine (pad_ink_engine.wasm), and private PDF viewing/editing runs client-side in Rust PdfCraft WASM up to 260 MB per file — zero server uploads.",
     ),
     (
         "Are the exercises real university exams or generic AI slop?",
-        "Real curriculum problems first. Study-OS curates 1,776+ exercises across 9 courses (including BI Oslo Economics, Accounting, OB, Python, Statistics/Monte Carlo, and Spring 2027 EBA 1180 Mathematics II) from past exams, lectures, Canvas, and textbooks — every item carries its source tag and separates any optional AI mocks cleanly.",
+        "Real curriculum problems first. Study-OS curates 1,926+ exercises across 9 courses (including BI Oslo Economics, Accounting, OB, Python, Statistics/Monte Carlo, and Spring 2027 EBA 1180 Mathematics II) from past exams, lectures, Canvas, and textbooks — every item carries its source tag and separates any optional AI mocks cleanly.",
     ),
     (
-        "How does 1-click Canvas, WISEflow & TimeEdit sync (v1.8.0) protect my password?",
-        "The Manifest V3 Chrome Extension reads courses, deadlines, TimeEdit/TP timetables, Studentweb, and WISEflow/Inspera exam details strictly inside your already-signed-in browser tabs. It never sees or stores your Feide/university password, works across all 21 Norwegian universities plus any *.instructure.com school, and keeps course PDFs privately in local IndexedDB.",
+        "How does 1-click Canvas, WISEflow & TimeEdit sync (v1.9.0) protect my password?",
+        "The Manifest V3 Chrome Extension reads courses, deadlines, TimeEdit/TP timetables, Studentweb, and WISEflow/Inspera exam details strictly inside your already-signed-in browser tabs. It never sees or stores your Feide/university password, works across all 21 Norwegian universities plus any *.instructure.com school, and keeps course PDFs privately on your device.",
     ),
     (
         "Is Study-OS really 100% free and GDPR compliant?",
@@ -43,15 +43,15 @@ SHOWCASE_FAQS: list[tuple[str, str]] = [
 SHOWCASE_FAQS_NO: list[tuple[str, str]] = [
     (
         "Hva i Study-OS kjører i Rust og WebAssembly?",
-        "⌘K-hurtigsøk kjører på en 39 KB Rust/WASM trigram-indeks (studyos_search.wasm) med under 1 ms søketid på tvers av 1 776+ oppgaver og 10 formelark. 120Hz Live Pad Studio tegner pennestrøk via en 49 KB Rust-motor (pad_ink_engine.wasm), og privat PDF-lesing/redigering kjører lokalt i Rust PdfCraft WASM opptil 260 MB per fil — null serveropplasting.",
+        "⌘K-hurtigsøk kjører på en 39 KB Rust/WASM trigram-indeks (studyos_search.wasm) med under 1 ms søketid på tvers av 1 926+ oppgaver og 10 formelark. 120Hz Live Pad Studio tegner pennestrøk via en 49 KB Rust-motor (pad_ink_engine.wasm), og privat PDF-lesing/redigering kjører lokalt i Rust PdfCraft WASM opptil 260 MB per fil — null serveropplasting.",
     ),
     (
         "Er oppgavene ekte universitetseksamener eller generisk AI-slop?",
-        "Ekte pensumoppgaver først. Study-OS samler 1 776+ oppgaver i 9 emner (inkludert BI Oslo Samfunnsøkonomi, Regnskap/Finans, OB, Python, Statistikk/Monte Carlo og vårsemesteret EBA 1180 Matematikk II) fra tidligere eksamener, forelesninger, Canvas og pensumbøker — hver oppgave har tydelig kildemerking og holder valgfrie AI-prøveeksamener adskilt.",
+        "Ekte pensumoppgaver først. Study-OS samler 1 926+ oppgaver i 9 emner (inkludert BI Oslo Samfunnsøkonomi, Regnskap/Finans, OB, Python, Statistikk/Monte Carlo og vårsemesteret EBA 1180 Matematikk II) fra tidligere eksamener, forelesninger, Canvas og pensumbøker — hver oppgave har tydelig kildemerking og holder valgfrie AI-prøveeksamener adskilt.",
     ),
     (
-        "Hvordan beskytter 1-klikks Canvas-, WISEflow- og TimeEdit-synk (v1.8.0) passordet mitt?",
-        "Chrome-utvidelsen (Manifest V3) leser emner, frister, TimeEdit/TP-timeplaner, Studentweb og WISEflow/Inspera-eksamener direkte fra fanene du allerede er innlogget i. Den ser eller lagrer aldri Feide-passordet ditt, fungerer på alle 21 norske universiteter pluss alle *.instructure.com-skoler, og lagrer kurs-PDF-er privat i lokal IndexedDB.",
+        "Hvordan beskytter 1-klikks Canvas-, WISEflow- og TimeEdit-synk (v1.9.0) passordet mitt?",
+        "Chrome-utvidelsen (Manifest V3) leser emner, frister, TimeEdit/TP-timeplaner, Studentweb og WISEflow/Inspera-eksamener direkte fra fanene du allerede er innlogget i. Den ser eller lagrer aldri Feide-passordet ditt, fungerer på alle 21 norske universiteter pluss alle *.instructure.com-skoler, og lagrer kurs-PDF-er privat på enheten din.",
     ),
     (
         "Er Study-OS virkelig 100 % gratis og GDPR-trygt?",
@@ -113,7 +113,7 @@ def _build_copy(lang: str, *, total_qs: int, total_refs: int, ext_version: str) 
             "pad_cap": "49 KB Rust pad_ink_engine.wasm · Solo-matte + Phone AI Vision",
             "duels_cap": "Live toppliste · Eksamensmestring A–F · Adaptiv studieplan",
             "pause_lbl": "Pause",
-            "cmdk_placeholder": "Søk i 1 776+ oppgaver, formler og kurs…",
+            "cmdk_placeholder": f"Søk i {qs_no}+ oppgaver, formler og kurs…",
             "pad_mode_clip": "Se 60fps-klipp",
             "pad_mode_live": "Tegn live ✎",
             "pad_open_full": "Åpne full Pad Studio ↗",
@@ -151,9 +151,9 @@ def _build_copy(lang: str, *, total_qs: int, total_refs: int, ext_version: str) 
             "c4_p": "Leser emner, frister, forelesninger og eksamensinfo rett fra åpne faner. Null Feide-passord, null cookie-kopiering — virker på alle 21 norske universiteter.",
             "c4_nodes": [
                 ("Canvas LMS", "21 NO + *.instructure.com"),
-                ("WISEflow / Inspera", "Auto-pull v1.8"),
+                ("WISEflow / Inspera", f"Auto-pull v{ext_version[:3]}"),
                 ("TimeEdit / TP", ".ics Forelesninger"),
-                ("Lokal IndexedDB", "260 MB PDF-hvelv"),
+                ("AI-hvelv & PDF", "260 MB lokalt"),
             ],
             "c4_link": "Se oppsett på 30 sekunder →",
             "c5_tag": "AI, Briefer & Utviklerbro",
@@ -239,7 +239,7 @@ def _build_copy(lang: str, *, total_qs: int, total_refs: int, ext_version: str) 
         "pad_cap": "49 KB Rust pad_ink_engine.wasm · Solo Math + Phone AI Vision",
         "duels_cap": "Live Leaderboard · Exam Mastery A–F · Adaptive Circadian Schedule",
         "pause_lbl": "Pause",
-        "cmdk_placeholder": "Search 1,776+ exam tasks, formulas & courses…",
+        "cmdk_placeholder": f"Search {qs_en}+ exam tasks, formulas & courses…",
         "pad_mode_clip": "Watch 60fps Clip",
         "pad_mode_live": "Draw Live ✎",
         "pad_open_full": "Open Full Pad Studio ↗",
@@ -277,9 +277,9 @@ def _build_copy(lang: str, *, total_qs: int, total_refs: int, ext_version: str) 
         "c4_p": "Reads courses, deadlines, timetables, and exam logistics strictly from open tabs. Zero Feide passwords, zero cookie copying — works on all 21 NO unis & *.instructure.com.",
         "c4_nodes": [
             ("Canvas LMS", "21 NO + *.instructure.com"),
-            ("WISEflow / Inspera", "Auto-pull v1.8"),
+            ("WISEflow / Inspera", f"Auto-pull v{ext_version[:3]}"),
             ("TimeEdit / TP", ".ics Lectures"),
-            ("Local IndexedDB", "260 MB PDF Vault"),
+            ("AI Vault & PDFs", "260 MB Local"),
         ],
         "c4_link": "30-second setup guide →",
         "c5_tag": "AI, Briefings & Developer Bridge",
@@ -951,9 +951,9 @@ def generate_showcase_page(
     *,
     base_url: str = "https://studyos.no",
     seo_css_root: str = "./seo.css",
-    total_qs: int = 1776,
+    total_qs: int = 1926,
     total_refs: int = 10,
-    ext_version: str = "1.8.0",
+    ext_version: str = "1.9.0",
     today_iso: str = "2026-12-07",
 ) -> tuple[str, str]:
     """Write `dist/welcome.html` (EN) and `dist/velkommen.html` (NB) and return `(en_url, nb_url)`."""

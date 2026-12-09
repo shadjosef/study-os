@@ -99,12 +99,12 @@
           "browserRequirements": "Requires JavaScript",
           "isAccessibleForFree": true,
           "inLanguage": ["en", "nb"],
-          "description": "Free Rust/WASM-powered study workspace for BI Oslo, UiA, NTNU, UiO, NHH, UiB, OsloMet, and any Instructure Canvas university: 1,776+ practice questions, <1ms Rust Cmd-K search, 120Hz tablet ink studio, timed WISEflow FLOWmulti mock exams, local 260 MB PDF reader, FSRS-5 spaced repetition, and 1-click Canvas + WISEflow sync.",
+          "description": "Free Rust/WASM-powered study workspace for BI Oslo, UiA, NTNU, UiO, NHH, UiB, OsloMet, and any Instructure Canvas university: 1,926+ practice questions, <1ms Rust Cmd-K search, 120Hz tablet ink studio, timed WISEflow FLOWmulti mock exams, local 260 MB PDF reader, FSRS-5 spaced repetition, and 1-click Canvas + WISEflow sync.",
           "featureList": [
             "Rust + WebAssembly <1ms ⌘K full-text search (39 KB) and 120Hz tablet ink studio (49 KB)",
-            "1-click Canvas LMS, WISEflow/Inspera, TimeEdit, TP, and Ed Discussion sync (v1.8.0)",
+            "1-click Canvas LMS, WISEflow/Inspera, TimeEdit, TP, and Ed Discussion sync (v1.9.0)",
             "Timed 3-hour WISEflow FLOWmulti and BYOD exam simulator",
-            "1,776+ practice questions across 9 BI Oslo & university courses",
+            "1,926+ practice questions across 9 BI Oslo & university courses",
             "Instant local inline PdfCraft WASM reader up to 260 MB per file",
             "FSRS-5 spaced repetition, circadian focus scheduling & 1,600+ HK-dir DBH grade stats"
           ],
@@ -142,7 +142,7 @@
     }
   </script>
   <link rel="stylesheet" href="./styles.css">
-  <script>try{if(localStorage.getItem('study-os-active-run-v1'))document.documentElement.classList.add('has-resume-banner');}catch{}</script>
+  <script>try{if(localStorage.getItem('study-os-active-run-v1'))document.documentElement.classList.add('has-resume-banner');var _h=location.hostname;if(_h==='127.0.0.1'||_h==='localhost'||localStorage.getItem('study-os-welcome-dismissed-v1')==='1'||localStorage.getItem('study-os-community-profile'))document.documentElement.classList.add('hide-fvt-bar');}catch{}</script>
   <link rel="stylesheet" href="./vendor/katex.min.css" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="./vendor/katex.min.css"></noscript>
 </head>
@@ -480,7 +480,7 @@
     <!-- VIEW 1: COMMAND CENTER (Zero-Decision-Fatigue Calendar Queue + All Courses) -->
     <section id="view-home" class="view-section">
       <!-- Sleek First-Visit Showcase Strip (only shown on public web to brand-new signed-out visitors) -->
-      <div id="first-visit-tour-bar" class="first-visit-tour-bar" hidden>
+      <div id="first-visit-tour-bar" class="first-visit-tour-bar">
         <div class="fvt-copy">
           <span class="badge good">New</span>
           <span><strong>First time on Study-OS?</strong> Watch the 15s interactive showcase — auto-graded worksheets, Side Chat &amp; 1v1 Async Duels.</span>
@@ -512,7 +512,7 @@
           <div style="flex:1;min-width:240px">
             <span class="eyebrow">Norway &amp; Global Canvas LMS · Free Exam Prep Workspace</span>
             <h1>Study-OS — Free Exam Prep, WISEflow &amp; Canvas Sync</h1>
-            <p class="muted" style="margin:6px 0 12px;max-width:68ch">Free Rust/WASM-powered study workspace for BI Oslo, UiA, NTNU, UiO, NHH, UiB, OsloMet, and any Instructure Canvas university: 1,776+ practice questions, &lt;1ms ⌘K search, 120Hz Pad Studio, timed WISEflow FLOWmulti mocks, Emnebase grade stats, local PDFs, Adamlite AI, and 1-click Canvas + WISEflow sync.</p>
+            <p class="muted" style="margin:6px 0 12px;max-width:68ch">Free Rust/WASM-powered study workspace for BI Oslo, UiA, NTNU, UiO, NHH, UiB, OsloMet, and any Instructure Canvas university: 1,926+ practice questions, &lt;1ms ⌘K search, 120Hz Pad Studio, timed WISEflow FLOWmulti mocks, Emnebase grade stats, local PDFs, Adamlite AI, and 1-click Canvas + WISEflow sync.</p>
             <div class="row-actions" style="flex-wrap:wrap">
               <a class="primary-btn" href="./welcome.html">Interactive Tour</a>
               <a class="ghost-btn" href="./emnebase.html" lang="nb">Emnebase (Grades)</a>
@@ -528,7 +528,7 @@
       </section>
 
       <!-- Global Quick Metrics Strip -->
-      <section id="home-metrics-strip" class="metrics-grid"></section>
+      <section id="home-metrics-strip" class="metrics-grid" hidden></section>
 
       <!-- Synced Personal Canvas Courses (UiA, NHH, UiO, NTNU, extra electives, etc.) -->
       <section id="synced-courses-section" class="synced-courses-section" hidden></section>

@@ -246,7 +246,7 @@ async function refreshState(autoSync = false) {
     vaultMirrorCheckbox.checked = Boolean(info.vaultMirrorEnabled);
     if (vaultMirrorSub) {
       const vm = info.vaultMirrorStatus || {};
-      const shortPath = (info.vaultMirrorPath || vm.vaultPath || '').split('/').slice(-2).join('/');
+      const shortPath = (info.vaultMirrorPath || vm.vaultPath || '').split(/[\\/]/).filter(Boolean).slice(-2).join('/');
       if (info.vaultMirrorEnabled && vm.available && vm.enabled) {
         const counts = `${vm.courseCount || 0} courses, ${vm.fileCount || 0} files`;
         vaultMirrorSub.textContent = shortPath
@@ -395,7 +395,7 @@ vaultMirrorCheckbox?.addEventListener('change', async () => {
       vaultMirrorCheckbox.checked = false;
       if (vaultMirrorSub) vaultMirrorSub.textContent = res?.error || 'Could not connect to Study-OS Desktop Vault.';
     } else if (want) {
-      const shortPath = (res.vaultPath || '').split('/').slice(-2).join('/');
+      const shortPath = (res.vaultPath || '').split(/[\\/]/).filter(Boolean).slice(-2).join('/');
       const vm = res.status || {};
       if (vaultMirrorSub) {
         vaultMirrorSub.textContent = shortPath
@@ -506,15 +506,36 @@ wiseflowBtn?.addEventListener('click', async () => {
   await runWiseflowPull();
 });
 
-CHIP_MAP.portal?.addEventListener('click', () => {
+function optionalOriginPatternForUrl(rawHref) {
+  try {
+    const h = new URL(rawHref).hostname.toLowerCase();
+    if (h === 'fsweb.no') return 'https://fsweb.no/*';
+    if (h === 'studentweb.uio.no') return 'https://studentweb.uio.no/*';
+    if (h === 'europe.wiseflow.net' || h.endsWith('.wiseflow.net')) return 'https://*.wiseflow.net/*';
+    if (h === 'inspera.oslomet.no') return 'https://inspera.oslomet.no/*';
+    if (h.endsWith('.inspera.no')) return 'https://*.inspera.no/*';
+  } catch {}
+  return '';
+}
+
+CHIP_MAP.portal?.addEventListener('click', async (event) => {
   const href = CHIP_MAP.portal?.href || '';
-  if (/fsweb\.no|studentweb\.uio\.no|wiseflow\.net|inspera/i.test(href)) {
-    chrome.permissions?.request?.({ origins: OPTIONAL_PORTAL_ORIGINS }).catch(() => {});
+  const pattern = optionalOriginPatternForUrl(href);
+  if (pattern && chrome.permissions?.request) {
+    event.preventDefault();
+    await chrome.permissions.request({ origins: [pattern] }).catch(() => false);
+    if (/^https:\/\//i.test(href)) await chrome.tabs.create({ url: href }).catch(() => {});
   }
 });
 
-logisticsBar?.addEventListener('click', () => {
-  chrome.permissions?.request?.({ origins: OPTIONAL_PORTAL_ORIGINS }).catch(() => {});
+logisticsBar?.addEventListener('click', async (event) => {
+  const href = logisticsBar?.href || '';
+  const pattern = optionalOriginPatternForUrl(href);
+  if (pattern && chrome.permissions?.request) {
+    event.preventDefault();
+    await chrome.permissions.request({ origins: [pattern] }).catch(() => false);
+    if (/^https:\/\//i.test(href)) await chrome.tabs.create({ url: href }).catch(() => {});
+  }
 });
 
 syncBtn.addEventListener('click', async () => {

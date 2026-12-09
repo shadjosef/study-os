@@ -1,6 +1,6 @@
-# Study-OS Browser Sync Extension (v1.8.0 · Canvas · WISEflow/Inspera · TimeEdit/TP · Ed)
+# Study-OS Browser Sync Extension (v1.9.0 · Canvas · WISEflow/Inspera · TimeEdit/TP · Ed · AI Vault)
 
-One lightweight in-house Chrome extension (`v1.8.0`, Manifest V3) syncs your **Canvas LMS** courses & personal deadlines across all 21 Norwegian universities and any `*.instructure.com` campus, **WISEflow / Inspera** exam details, **Studentweb / BI Portal**, **TimeEdit / TP** timetables, and **Ed Discussion** directly to your **studyos.no** account — with zero password or cookie export and zero local Python server required.
+One lightweight in-house Chrome extension (`v1.9.0`, Manifest V3) syncs your **Canvas LMS** courses & personal deadlines across all 21 Norwegian universities and any `*.instructure.com` campus, **WISEflow / Inspera** exam details, **Studentweb / BI Portal**, **TimeEdit / TP** timetables, and **Ed Discussion** directly to your **studyos.no** account — plus optional mirroring to your local desktop **Study-OS-Vault** folder — with zero password or cookie export and zero local Python server required for cloud sync.
 
 ## Install once (30 seconds)
 [Add Study-OS Sync from the Chrome Web Store](https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih). You can pin it to your Chrome toolbar for easy access.

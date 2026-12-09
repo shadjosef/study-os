@@ -97,7 +97,7 @@ def generate_geo_markdown(
     sync_faqs: list[tuple[str, str]],
     gpa_faqs: list[tuple[str, str]],
     compare_faqs: list[tuple[str, str]],
-    ext_version: str = "1.8.0",
+    ext_version: str = "1.9.0",
     wiseflow_faqs: list[tuple[str, str]] | None = None,
     showcase_faqs: list[tuple[str, str]] | None = None,
     showcase_faqs_no: list[tuple[str, str]] | None = None,
@@ -723,8 +723,8 @@ Practice answers, timers, theme preferences, study schedules, personal PDF files
 - Google Sign-In verifies identity only (OpenID basic profile/email). Study-OS never accesses Gmail, Drive, or other Google services and adheres to the Google API Services User Data Policy (including Limited Use requirements).
 
 ## 3. Optional Browser Sync & AI Tutor
-- The optional **Study-OS Sync** Chrome extension (`v{ext_version}`) runs only on signed-in Canvas LMS, TimeEdit/TP timetable, or Ed Discussion tabs you authorize. It never reads passwords or exports session cookies; any in-tab Ed session lookup stays strictly in memory to query Ed's own API and is never saved or transmitted to Study-OS.
-- **Local-only Canvas PDF viewing:** Direct-fetched Canvas lecture slides stay strictly inside your browser and local IndexedDB and are never uploaded to Study-OS servers.
+- The optional **Study-OS Sync** Chrome extension (`v{ext_version}`) runs only on signed-in Canvas LMS, BI Student Portal, Studentweb, WISEflow/Inspera exam portal, TimeEdit/TP timetable, or Ed Discussion tabs you authorize. It never reads passwords or exports session cookies; any in-tab Ed session lookup stays strictly in memory to query Ed's own API for courses and recent non-private Q&A threads and is never saved or transmitted to Study-OS.
+- **Local-only Canvas PDF viewing & optional Local AI Vault Mirror:** Direct-fetched Canvas lecture slides stay strictly inside your browser and local IndexedDB. If you explicitly opt into Local AI Vault Mirror (off by default, localhost `127.0.0.1:8765` with Study-OS Desktop), course Markdown indexes, pages, announcements, timetables, Ed threads, and delta-synced course files are mirrored directly to your chosen local folder (e.g., OneDrive) and are never uploaded to Study-OS servers.
 - **Toggleable community course catalog:** Can be disabled anytime in one click in the popup; merges only non-personal course codes, course titles, and module headings while keeping personal deadlines, timetables, grades, submissions, and files private.
 - **Opt-in on-device Browser Focus Telemetry:** Off by default; only if explicitly enabled (with Chrome's optional `tabs` permission) does it tally daily Study / Distraction / Other category minutes locally on-device with zero URLs, paths, or page titles stored or uploaded.
 - When you message the **Adamlite AI Tutor**, your prompt, the active question, your working, and the matching Markdown reference section are sent to the configured LLM provider (Cloudflare Workers AI or Google Gemini) solely to produce your tutoring answer.

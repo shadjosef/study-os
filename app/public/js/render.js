@@ -762,11 +762,23 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         tbl.replaceWith(wrap);
         wrap.appendChild(tbl);
         const firstTh = tbl.querySelector('thead th:first-child');
-        if (firstTh && firstTh.textContent.trim().length <= 6) {
+        const firstCells = [...tbl.querySelectorAll('tbody tr td:first-child')];
+        if (
+          firstTh
+          && firstTh.textContent.trim().length <= 6
+          && firstCells.length > 0
+          && firstCells.every((td) => td.textContent.trim().length <= 14)
+        ) {
           tbl.classList.add('md-tbl-compact-first');
         }
         const lastTh = tbl.querySelector('thead th:last-child');
-        if (lastTh && /link|ref|ch\.?|go/i.test(lastTh.textContent.trim())) {
+        const lastCells = [...tbl.querySelectorAll('tbody tr td:last-child')];
+        if (
+          lastTh
+          && /^(?:link|ref|ch\.?|go|sec\.?|chapter)$/i.test(lastTh.textContent.trim())
+          && lastCells.length > 0
+          && lastCells.every((td) => td.textContent.trim().length <= 24)
+        ) {
           tbl.classList.add('md-tbl-compact-last');
         }
       }

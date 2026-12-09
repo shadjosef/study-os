@@ -919,7 +919,7 @@ def _extension_version() -> str:
                 return ver
         except Exception:
             pass
-    return "1.8.0"
+    return "1.9.0"
 
 
 def _publisher_ld(base: str) -> dict[str, Any]:
@@ -2024,10 +2024,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     sitemap_urls.append((f"{base}/norsk.html", "0.9", "weekly"))
 
     # 4. WISEflow FLOWmulti & BYOD Simulator landing page (`/wiseflow-practice.html`)
-    wf_title = "BI WISEflow Practice & FLOWmulti Exam Simulator | Study-OS"
+    wf_title = "WISEflow BI — Free FLOWmulti Exam Simulator | Study-OS"
     wf_desc = (
-        f"Free BI Oslo & NHH WISEflow exam simulator: {total_flowmulti} FLOWmulti tasks, "
-        f"3-hour timed mock exams, dot-decimal (.) rules, and your own exam PDFs."
+        f"Practice for WISEflow BI & NHH digital exams free: {total_flowmulti} FLOWmulti tasks, "
+        f"3-hour timed mocks, dot-decimal (.) rules, and local exam PDFs."
     )
     wf_faqs = [
         (

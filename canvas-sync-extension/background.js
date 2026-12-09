@@ -2654,6 +2654,34 @@ function parseBasicIcsEvents(icsText) {
   return out;
 }
 
+const ALLOWED_CANVAS_FILE_S3_HOSTS = new Set([
+  'instructure-uploads-fra.s3.eu-central-1.amazonaws.com',
+  'instructure-uploads-eu.s3.eu-west-1.amazonaws.com',
+  'instructure-uploads-eu.s3.amazonaws.com',
+  'instructure-uploads.s3.amazonaws.com',
+]);
+
+async function parseCanvasJsonResponse(res) {
+  const txt = await res.text().catch(() => '');
+  if (!txt) return null;
+  try {
+    return JSON.parse(txt.replace(/^\s*while\s*\(1\)\s*;\s*/, ''));
+  } catch {
+    return null;
+  }
+}
+
+function isAllowedCanvasFileDownloadUrl(rawUrl, canvasOrigin) {
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
+    if (u.origin === canvasOrigin) return true;
+    return ALLOWED_CANVAS_FILE_S3_HOSTS.has(u.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 async function collectRichCanvasCourseForVault(canvasOrigin, course) {
   const cid = String(course?.id || '').trim();
   if (!/^\d{1,12}$/.test(cid)) return null;
@@ -2665,7 +2693,7 @@ async function collectRichCanvasCourseForVault(canvasOrigin, course) {
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) return null;
-      return await res.json().catch(() => null);
+      return await parseCanvasJsonResponse(res);
     } catch {
       return null;
     }
@@ -2740,10 +2768,10 @@ async function mirrorSingleCanvasFileToVault(canvasOrigin, fileSpec, token, maxB
   const fid = String(fileSpec.fileId || '');
   const filename = String(fileSpec.filename || `file-${fid}`);
   let targetUrl = String(fileSpec.downloadUrl || '');
-  if (!/^https:\/\//i.test(targetUrl)) {
+  if (!isAllowedCanvasFileDownloadUrl(targetUrl, canvasOrigin)) {
     targetUrl = `${canvasOrigin}/courses/${cid}/files/${fid}/download?download_frd=1`;
   }
-  const isSameOrigin = targetUrl.startsWith(canvasOrigin);
+  const isSameOrigin = (() => { try { return new URL(targetUrl).origin === canvasOrigin; } catch { return false; } })();
   const res = await fetch(targetUrl, {
     credentials: isSameOrigin ? 'include' : 'omit',
     redirect: 'follow',
@@ -3182,7 +3210,7 @@ async function syncWiseflowLogistics() {
     const stored = await chrome.storage.local.get(['cloudToken', 'lastCanvasSchool']).catch(() => ({}));
     if (stored.cloudToken) {
       const detectedSchool = stored.lastCanvasSchool
-        || (items.some((x) => /handelshøyskolen\s+bi/i.test(x.building || x.location || '')) ? 'BI Oslo' : 'BI Oslo');
+        || (items.some((x) => /handelshøyskolen\s+bi/i.test(x.building || x.location || '')) ? 'BI Oslo' : '');
       cloudRequest('/courses/sync', {
         source: 'exam_portal',
         sharePublic: false,
@@ -3263,8 +3291,8 @@ async function fetchCanvasFileDirect(courseId, fileId, originOverride = '') {
       throw new Error(`Sign in to ${schoolName} Canvas (${hostLabel}) in Chrome first, then click Retry inline.`);
     }
     if (metaRes.ok) {
-      const meta = await metaRes.json().catch(() => null);
-      if (meta?.url) signedUrl = String(meta.url);
+      const meta = await parseCanvasJsonResponse(metaRes);
+      if (meta?.url && isAllowedCanvasFileDownloadUrl(String(meta.url), canvasOrigin)) signedUrl = String(meta.url);
       if (meta?.display_name || meta?.filename) apiFilename = String(meta.display_name || meta.filename);
     }
   } catch (err) {
@@ -3272,7 +3300,7 @@ async function fetchCanvasFileDirect(courseId, fileId, originOverride = '') {
   }
 
   const targetUrl = signedUrl || `${canvasOrigin}/courses/${courseId}/files/${fileId}/download?download_frd=1`;
-  const isSameOrigin = targetUrl.startsWith(canvasOrigin);
+  const isSameOrigin = (() => { try { return new URL(targetUrl).origin === canvasOrigin; } catch { return false; } })();
   const res = await fetch(targetUrl, {
     credentials: isSameOrigin ? 'include' : 'omit',
     redirect: 'follow',
@@ -3337,7 +3365,7 @@ async function flashSuccessBadge() {
     await chrome.storage.session.set({ badgeClearAt: clearAt });
     await chrome.action.setBadgeBackgroundColor({ color: '#10b981' });
     await chrome.action.setBadgeText({ text: '✓' });
-    chrome.alarms?.create?.('studyOsClearBadge', { delayInMinutes: 0.1 });
+    chrome.alarms?.create?.('studyOsClearBadge', { delayInMinutes: 0.5 });
     setTimeout(() => {
       clearStaleBadgeIfNeeded().catch(() => {});
     }, BADGE_TTL_MS + 100);
@@ -3485,7 +3513,7 @@ async function handle(message) {
       'vaultMirrorPath',
     ]);
     const openTabs = await findOpenStudyTabs();
-    const vaultMirrorStatus = (stored.vaultMirrorEnabled || await hasLocalDesktopPermission())
+    const vaultMirrorStatus = (stored.vaultMirrorEnabled && await hasLocalDesktopPermission())
       ? await fetchVaultMirrorStatus(1400)
       : { available: false };
     const activeCanvasOrigin = openTabs.canvas?.url ? new URL(openTabs.canvas.url).origin : '';
@@ -3590,7 +3618,16 @@ async function handle(message) {
 
   if (message.action === 'disconnect') {
     await cloudLinkJob?.catch(() => {});
-    await chrome.storage.local.remove(['cloudToken', 'cloudNickname', 'token']);
+    await chrome.storage.local.remove([
+      'cloudToken',
+      'cloudNickname',
+      'token',
+      'vaultMirrorToken',
+      'vaultMirrorEnabled',
+      'vaultMirrorPath',
+      'pendingWiseflowLogistics',
+      'lastWiseflowLogistics',
+    ]);
     return { ok: true };
   }
 
@@ -3688,13 +3725,15 @@ chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {
 
 const BRIDGE_ORIGINS = new Set([
   STUDY_OS_ORIGIN,
-  'https://shadjosef.github.io',
+  'http://127.0.0.1:8765',
+  'http://localhost:8765',
 ]);
 
 function isTrustedBridgeSender(sender) {
   try {
+    if (sender?.frameId !== undefined && sender.frameId !== 0) return false;
     const u = new URL(sender?.url || '');
-    return BRIDGE_ORIGINS.has(u.origin) || u.hostname === '127.0.0.1' || u.hostname === 'localhost';
+    return BRIDGE_ORIGINS.has(u.origin);
   } catch {
     return false;
   }
@@ -3748,7 +3787,10 @@ chrome.alarms?.onAlarm?.addListener((alarm) => {
   try {
     const { focusTelemetryEnabled } = await chrome.storage.local.get(['focusTelemetryEnabled']);
     if (focusTelemetryEnabled) {
-      chrome.alarms?.create?.('studyOsFocusSample', { periodInMinutes: 0.5 });
+      const existing = await chrome.alarms?.get?.('studyOsFocusSample').catch(() => null);
+      if (!existing) {
+        chrome.alarms?.create?.('studyOsFocusSample', { periodInMinutes: 0.5 });
+      }
     }
     await clearStaleBadgeIfNeeded();
   } catch {}

@@ -374,14 +374,14 @@ def generate_emnebase_page(
         <div class="intl-mode-tabs" role="group">
           <button type="button" class="intl-mode-btn is-active" data-intl-mode="norway" aria-pressed="true" {_bi_attrs("Norge (HK-dir DBH)", "Norway (HK-dir DBH)")}>Norge (HK-dir DBH)</button>
           <button type="button" class="intl-mode-btn" data-intl-mode="intl" aria-pressed="false">
-            <span {_bi_attrs("Utveksling & Sommerskole EV", "Exchange & Summer High-EV")}>Utveksling &amp; Sommerskole EV</span>
-            <span class="intl-pill-badge">8 land</span>
+            <span {_bi_attrs("Utveksling & Sommerskole EV", "Exchange & Summer EV")}>Utveksling &amp; Sommerskole EV</span>
+            <span class="intl-pill-badge" {_bi_attrs("8 land", "8 countries")}>8 land</span>
           </button>
-          <button type="button" class="intl-mode-btn" data-intl-mode="compare" aria-pressed="false" {_bi_attrs("Sammenlign land & uni", "Country & Uni Comparator")}>Sammenlign land &amp; uni</button>
+          <button type="button" class="intl-mode-btn" data-intl-mode="compare" aria-pressed="false" {_bi_attrs("Sammenlign land & uni", "Compare Countries")}>Sammenlign land &amp; uni</button>
         </div>
         <div class="intl-mode-links">
-          <a class="ghost-btn" style="font-size:12.5px;padding:6px 11px" href="./exchange-gpa-converter.html" {_bi_attrs("Utvekslings-GPA kalkulator →", "Exchange GPA Converter →")}>Utvekslings-GPA kalkulator →</a>
-          <a class="ghost-btn" style="font-size:12.5px;padding:6px 11px" href="./grades/index.html" {_bi_attrs("Land- og uni-guider →", "Country & Uni Guides →")}>Land- og uni-guider →</a>
+          <a class="ghost-btn" style="font-size:12.5px;padding:6px 10px" href="./exchange-gpa-converter.html" {_bi_attrs("Utvekslings-GPA →", "Exchange GPA →")}>Utvekslings-GPA →</a>
+          <a class="ghost-btn" style="font-size:12.5px;padding:6px 10px" href="./grades/index.html" {_bi_attrs("Land- og uni-guider →", "Country Guides →")}>Land- og uni-guider →</a>
         </div>
       </nav>
 
@@ -601,8 +601,8 @@ _UNI_ARCHIVE_CATALOG: list[dict[str, str]] = [
         "archive_label": "BI Tidligere eksamensoppgaver ↗",
         "archive_label_en": "BI Past Exam Papers ↗",
         "guide_url": "./bi-oslo.html",
-        "note": "BI publiserer tidligere eksamener og sensorveiledninger i studentportalen (krever BI-innlogging for nedlasting). Study-OS har i tillegg 1 776+ ferdige oppgaver og WISEflow-simulator for 9 kurs.",
-        "note_en": "BI publishes past exams and examiner guidelines in the student portal (requires BI login to download). Study-OS also includes 1,776+ ready-made practice questions and a WISEflow simulator across 9 courses.",
+        "note": "BI publiserer tidligere eksamener og sensorveiledninger i studentportalen (krever BI-innlogging for nedlasting). Study-OS har i tillegg 1 926+ ferdige oppgaver og WISEflow-simulator for 9 kurs.",
+        "note_en": "BI publishes past exams and examiner guidelines in the student portal (requires BI login to download). Study-OS also includes 1,926+ ready-made practice questions and a WISEflow simulator across 9 courses.",
     },
     {
         "inst": "1150",

@@ -37,8 +37,14 @@ PUBLIC_STATIC_DIR = REPO_DIR / "site-pack" / "static-data"
 PUBLIC_COURSES_DIR = PUBLIC_STATIC_DIR / "courses"
 PUBLIC_BOOTSTRAP_PATH = PUBLIC_STATIC_DIR / "bootstrap.json"
 THOMAS_MANIFEST = REPO_DIR / "site-pack" / "thomas-translated-papers.json"
-DEFAULT_ARCHIVE_DIR = Path(
+DEFAULT_VAULT_COURSES_DIR = Path(
+    "/Users/s/Library/CloudStorage/OneDrive-BINorwegianBusinessSchool(BIEDU)/Study-OS-Vault/courses"
+)
+LEGACY_ARCHIVE_DIR = Path(
     "/Users/s/Library/CloudStorage/OneDrive-BINorwegianBusinessSchool(BIEDU)/Canvas-Archive"
+)
+DEFAULT_ARCHIVE_DIR = (
+    DEFAULT_VAULT_COURSES_DIR if DEFAULT_VAULT_COURSES_DIR.is_dir() else LEGACY_ARCHIVE_DIR
 )
 DEFAULT_DESKTOP_COURSES_DIR = Path("/Users/s/Applications/Study-OS-Desktop/data/courses")
 DEFAULT_STATE_DIR = Path("/Users/s/Applications/Study-OS-Desktop/data/state")
@@ -150,28 +156,32 @@ def load_reference_index(bootstrap_path: Path = PUBLIC_BOOTSTRAP_PATH) -> dict[s
 
 
 def resolve_archive_folder(course_id: str, bank: dict[str, Any], archive_dir: Path) -> Path | None:
-    """Resolve explicit or auto-matched Canvas-Archive directory for Autumn & Spring courses."""
+    """Resolve explicit or auto-matched Study-OS-Vault / Canvas-Archive directory for Autumn & Spring courses."""
+    scan_root = archive_dir / "courses" if (archive_dir / "courses").is_dir() else archive_dir
     mapped = COURSE_ARCHIVE_MAP.get(course_id)
     if mapped:
-        cand = archive_dir / mapped
+        cand = scan_root / mapped
         try:
             if cand.is_dir():
                 return cand
         except PermissionError:
             return cand
     try:
-        if not archive_dir.is_dir():
+        if not scan_root.is_dir():
             return None
         claimed_folders = set(COURSE_ARCHIVE_MAP.values())
         code_norm = re.sub(r"[^a-z0-9]", "", str(bank.get("code") or "").lower())
         title_norm = re.sub(r"[^a-z0-9]", "", str(bank.get("title") or "").lower())
         suffix_id = course_id.split("-")[-1] if "-" in course_id else ""
-        for d in sorted(archive_dir.iterdir()):
+        # Exact Canvas course-ID suffix match works cleanly across both Study-OS-Vault and Canvas-Archive
+        if suffix_id.isdigit() and len(suffix_id) >= 4:
+            for d in sorted(scan_root.iterdir()):
+                if d.is_dir() and not d.name.startswith(".") and d.name.endswith(f"--{suffix_id}"):
+                    return d
+        for d in sorted(scan_root.iterdir()):
             if not d.is_dir() or d.name.startswith(".") or d.name in claimed_folders:
                 continue
             dn = re.sub(r"[^a-z0-9]", "", d.name.lower())
-            if suffix_id.isdigit() and len(suffix_id) >= 4 and d.name.endswith(f"--{suffix_id}"):
-                return d
             if code_norm and len(code_norm) >= 5 and code_norm in dn:
                 return d
             if title_norm and len(title_norm) >= 12 and dn.startswith(title_norm[:20]):
@@ -302,7 +312,10 @@ def audit_course(
     total_archive_files = 0
 
     if archive_present and archive_folder is not None:
-        files_dir = archive_folder / "Files"
+        files_dir = next(
+            (archive_folder / name for name in ("files", "Files") if (archive_folder / name).is_dir()),
+            archive_folder / "Files",
+        )
         try:
             file_entries = sorted(files_dir.iterdir()) if files_dir.is_dir() else []
         except PermissionError as exc:
@@ -381,7 +394,10 @@ def audit_course(
                 needs_translation.append(entry)
 
         for sub in ("Pages", "Announcements"):
-            sub_dir = archive_folder / sub
+            sub_dir = next(
+                (archive_folder / name for name in (sub.lower(), sub) if (archive_folder / name).is_dir()),
+                archive_folder / sub,
+            )
             try:
                 sub_entries = sorted(sub_dir.iterdir()) if sub_dir.is_dir() else []
             except PermissionError as exc:

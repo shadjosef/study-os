@@ -14354,7 +14354,7 @@ html[data-theme="dark"] .obs-prose mark.md-highlight {
   border-collapse: collapse;
   font-size: 13.5px;
   line-height: 1.5;
-  overflow-wrap: normal;
+  overflow-wrap: break-word;
   word-break: normal;
 }
 .obs-prose .md-table-wrap th,
@@ -14377,7 +14377,8 @@ html[data-theme="dark"] .obs-prose mark.md-highlight {
   background: var(--obs-tbl-head);
   color: var(--obs-tbl-head-ink);
   font-weight: 700;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .obs-prose .md-table-wrap tbody tr:nth-child(even) td {
   background: var(--obs-tbl-zebra);
@@ -20320,7 +20321,7 @@ html[data-theme="dark"] .badge.spring-prep-pill {
   margin-top: 18px;
 }
 #courses-grid:empty {
-  min-height: 220px;
+  min-height: 640px;
 }
 button, a, [role="button"], select, input {
   touch-action: manipulation;
@@ -21698,7 +21699,8 @@ html[data-theme="dark"] .sc-duel-pill.is-accepted, html[data-theme="dark"] .sc-d
   background: color-mix(in srgb, var(--accent) 7%, var(--panel));
   font-size: 13px;
 }
-.first-visit-tour-bar[hidden] { display: none !important; }
+.first-visit-tour-bar[hidden],
+html.hide-fvt-bar .first-visit-tour-bar { display: none !important; }
 .fvt-copy {
   display: flex;
   align-items: center;
@@ -26414,7 +26416,7 @@ html.has-resume-banner #resume-banner[hidden] {
   min-height: 79px;
   margin-bottom: 16px;
 }
-#home-metrics-strip:empty {
+#home-metrics-strip:not([hidden]):empty {
   min-height: 123px;
 }
 #up-next-hero {

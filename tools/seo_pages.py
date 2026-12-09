@@ -53,14 +53,14 @@ UNIVERSITIES: list[dict[str, Any]] = [
         "exam_platform": "Inspera Assessment & WISEflow",
         "program_focus": "Økonomi og administrasjon (ØkAd), finans, teknologi og ledelse",
         "program_focus_en": "Business & Economics (ØkAd), Finance, Technology & Leadership",
-        "title": "UiA Canvas, TP & Tidligere Eksamener (ØkAd) | Study-OS",
+        "title": "Canvas UiA, TP-timeplan & Eksamener (Gratis) | Study-OS",
         "desc": (
-            "Gratis for UiA-studenter: 1-klikk Canvas & TP-synk, karakterstatistikk (stryk %), "
-            "tidligere eksamener og øving til BED-100, MA-155, SE-100 og ORG-100."
+            "Logg inn i Canvas UiA (uia.instructure.com) & synk TP-timeplan med 1 klikk — "
+            "gratis karakterstatistikk, tidligere eksamener og 1 900+ øvingsoppgaver."
         ),
         "desc_en": (
-            "Free for University of Agder students: 1-click Canvas & TP sync, official grade stats (fail %), "
-            "past exams, and drills for BED-100, MA-155, SE-100, and ORG-100."
+            "Connect Canvas UiA (uia.instructure.com) & TP timetable in 1 click — "
+            "free grade stats (fail %), past exams, and 1,900+ practice questions."
         ),
         "lead_en": (
             "Connect your University of Agder Canvas courses and TP timetable in 30 seconds — with automatic "
@@ -755,7 +755,7 @@ def generate_growth_seo_pages(
     seo_page_style: str = "",
     *,
     catalog: list[dict[str, Any]] | None = None,
-    ext_version: str = "1.8.0",
+    ext_version: str = "1.9.0",
     seo_css_root: str = "./seo.css",
     seo_css_sub: str = "../seo.css",
     i18n_js_root: str = "./js/i18n.js",

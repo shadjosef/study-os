@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Study-OS Sync",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "One-click & auto-sync for Canvas LMS, Studentweb, BI Portal, WISEflow/Inspera, TimeEdit/TP timetables & Ed.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -78,10 +78,7 @@
   "content_scripts": [
     {
       "matches": [
-        "https://studyos.no/*",
-        "https://shadjosef.github.io/*",
-        "http://127.0.0.1/*",
-        "http://localhost/*"
+        "https://studyos.no/*"
       ],
       "js": ["studyos-bridge.js"],
       "run_at": "document_idle"

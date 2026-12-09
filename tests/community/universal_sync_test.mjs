@@ -958,17 +958,18 @@ test('POST /courses/sync returns matchedCommunityAssets for Student B immediatel
 // ---------------------------------------------------------------------------
 // 4. Extension Manifest, RGBA Icons, Popup Polish & CHROMEWEBSTORE.md Sync
 // ---------------------------------------------------------------------------
-test('manifest.json v1.8.0, optional Studentweb/WISEflow/Inspera hosts, all 5 RGBA icons (16/24/32/48/128), popup zero-emoji/SVG polish, and CHROMEWEBSTORE.md', async () => {
+test('manifest.json v1.9.0, optional Studentweb/WISEflow/Inspera/localhost hosts, all 5 RGBA icons (16/24/32/48/128), popup zero-emoji/SVG polish, and CHROMEWEBSTORE.md', async () => {
   const manifest = JSON.parse(await fs.readFile(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
   const cwsDoc = await fs.readFile(path.join(EXT_DIR, 'CHROMEWEBSTORE.md'), 'utf8');
   const popupHtml = await fs.readFile(path.join(EXT_DIR, 'popup.html'), 'utf8');
   const popupJs = await fs.readFile(path.join(EXT_DIR, 'popup.js'), 'utf8');
   const bgJs = await fs.readFile(path.join(EXT_DIR, 'background.js'), 'utf8');
 
-  assert.equal(manifest.version, '1.8.0');
+  assert.equal(manifest.version, '1.9.0');
   assert.ok(manifest.description.length > 0 && manifest.description.length <= 132, `Description too long (${manifest.description.length})`);
   assert.ok(cwsDoc.includes(manifest.description), 'CHROMEWEBSTORE.md Short Description must match manifest.json verbatim');
-  assert.ok(cwsDoc.includes('v1.8.0'));
+  assert.ok(cwsDoc.includes('v1.9.0'));
+  assert.deepEqual(manifest.content_scripts[0].matches, ['https://studyos.no/*'], 'content_scripts must only match studyos.no so localhost stays strictly optional');
   assert.ok(manifest.optional_host_permissions.includes('https://fsweb.no/*'));
   assert.ok(manifest.optional_host_permissions.includes('https://studentweb.uio.no/*'));
   assert.ok(manifest.optional_host_permissions.includes('https://europe.wiseflow.net/*'));
