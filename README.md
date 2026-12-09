@@ -41,11 +41,11 @@
 
 <br/>
 
-<a href="https://studyos.no/">
-  <img src="docs/screenshots/hero-workspace-light.png" alt="Study-OS 3-Pane Workspace in Light Mode — context-matched reference notes, accounting problem, live AI-Par timer, and auto-graded fill-in-the-slot inputs" width="900" />
+<a href="https://studyos.no/welcome.html">
+  <img src="app/public/og-image.png" alt="Study-OS — Built with Rust. Engineered for exam speed: 1,776+ practice questions, 9 courses, 10 sheets, 120Hz Rust Pad, and Liquid Glass mobile" width="900" />
 </a>
 
-<p><sub>Study-OS in 3-pane split mode — context-matched reference notes, exam task, live AI-Par pace bar, and auto-graded accounting worksheet side by side.</sub></p>
+<p><sub>Study-OS on desktop &amp; mobile — 1,776+ real university exam questions, sub-millisecond Rust ⌘K search, 120Hz tablet ink studio, Liquid Glass 5-tab mobile dock, and 1-click Canvas + WISEflow sync.</sub></p>
 
 </div>
 
@@ -151,7 +151,7 @@
 </p>
 <p align="center"><sub>Chess-style public leaderboard with GM / IM / FM titles, live study presence, university &amp; major badges, and timed break rooms.</sub></p>
 
-- **Chess-style progression (`GM / IM / FM / CM`) & clickable Study Metrics.** Earn titles from verified study hours, completed questions, and accuracy — inspect any classmate's live studying subject (`Studying · EXC 3430`), public-by-default opt-out Study Metrics card, and head-to-head duel record.
+- **Chess-style progression (`GM / IM / FM / CM`), Live `Active` Sort & Mobile Cards.** Earn titles from verified study hours, completed questions, and accuracy — sort live by `Overall`, `Hours`, `Accuracy`, `Active` (with exact "Active 2m ago" presence), or `ELO` on desktop or inside our **Liquid Glass 5-tab mobile dock** (`Home · Exams · Notes · Community · More`).
 - **1v1 Async 24h Duels, Live Duels & Unified Side Chat.** Play your 6 randomized calculations right now and let a classmate beat your ghost run within 24 hours for real Elo across 36 procedural templates (Maths, Accounting, Economics & Mixed BI) — or share filtered question playlists directly into the right-docked **Adamlite | Chat** drawer.
 
 ---
@@ -178,7 +178,7 @@
 ## VS Code Companion, AI Tutor & MCP
 
 - **VS Code / Antigravity / Cursor Companion (`v0.3.1`):** 1-click deep-link from coding exercises (`EBA 3400`) into exam-format `.ipynb` notebooks with automatic CSV dataset symlinks, top-of-cell per-subpart AI-Par CodeLens timers, and 1-click completion sync back to Study-OS.
-- **Adamlite AI Tutor:** Docked inside the runner (`T`) with full task and reference-sheet awareness.
+- **Adamlite AI Tutor & Tailored Pre-Exam Briefings:** Docked inside the runner (`T`) with full task and reference-sheet awareness, plus personalized 24h pre-exam gap reports, full-mark blueprints, and 1-click "Drill My Gaps" launches.
 - **Local MCP Server (`tools/study_os_mcp.py`):** Register via stdio (`uv run --script /path/to/Study-OS/tools/study_os_mcp.py`) to let AI clients search subjects/questions, read notes, inspect telemetry, preview/apply adaptive schedules, and generate shareable [study sets](docs/study-sets-mcp.md).
 
 ---

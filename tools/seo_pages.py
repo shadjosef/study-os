@@ -863,7 +863,7 @@ def generate_growth_seo_pages(
                     "url": page_url,
                     "name": uni["title"],
                     "description": uni["desc"],
-                    "image": f"{base}/og-image.png?v=2",
+                    "image": f"{base}/{'og-image-nb.png' if is_nb else 'og-image.png'}?v=3",
                     "dateModified": today,
                     "inLanguage": ["nb", "en"] if is_nb else ["en", "nb"],
                     "about": [uni["name"], "Canvas LMS", uni["timetable_name"], "Eksamensøving" if is_nb else "Exam Preparation"],
@@ -960,14 +960,14 @@ def generate_growth_seo_pages(
   <meta property="og:url" content="{escape(page_url, quote=True)}">
   <meta property="og:title" content="{escape(uni['title'], quote=True)}">
   <meta property="og:description" content="{escape(uni['desc'], quote=True)}">
-  <meta property="og:image" content="{base}/og-image.png?v=2">
+  <meta property="og:image" content="{base}/{'og-image-nb.png' if is_nb else 'og-image.png'}?v=3">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Study-OS for {escape(short_u, quote=True)} — Canvas LMS and Timetable Sync">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(uni['title'], quote=True)}">
   <meta name="twitter:description" content="{escape(uni['desc'], quote=True)}">
-  <meta name="twitter:image" content="{base}/og-image.png?v=2">
+  <meta name="twitter:image" content="{base}/{'og-image-nb.png' if is_nb else 'og-image.png'}?v=3">
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {seo_theme_script}
   <title>{escape(uni['title'])}</title>
@@ -1209,7 +1209,7 @@ def generate_growth_seo_pages(
                 "name": hub_title,
                 "url": f"{base}/universities.html",
                 "description": hub_desc,
-                "image": f"{base}/og-image.png?v=2",
+                "image": f"{base}/og-image.png?v=3",
                 "dateModified": today,
                 "inLanguage": ["en", "nb"],
                 "isPartOf": {"@type": "WebSite", "name": "Study-OS", "url": f"{base}/"},
@@ -1247,14 +1247,14 @@ def generate_growth_seo_pages(
   <meta property="og:url" content="{base}/universities.html">
   <meta property="og:title" content="{escape(hub_title, quote=True)}">
   <meta property="og:description" content="{escape(hub_desc, quote=True)}">
-  <meta property="og:image" content="{base}/og-image.png?v=2">
+  <meta property="og:image" content="{base}/og-image.png?v=3">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Study-OS Supported Norwegian and Global Canvas Universities">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(hub_title, quote=True)}">
   <meta name="twitter:description" content="{escape(hub_desc, quote=True)}">
-  <meta name="twitter:image" content="{base}/og-image.png?v=2">
+  <meta name="twitter:image" content="{base}/og-image.png?v=3">
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {seo_theme_script}
   <title>{escape(hub_title)}</title>
@@ -1374,7 +1374,7 @@ def generate_growth_seo_pages(
                 "dateModified": today,
                 "inLanguage": ["nb", "en"],
                 "description": gpa_desc,
-                "image": f"{base}/og-image.png?v=2",
+                "image": f"{base}/og-image-nb.png?v=3",
                 "offers": {"@type": "Offer", "price": "0", "priceCurrency": "NOK"},
                 "publisher": _publisher_ld(base),
             },
@@ -1406,14 +1406,14 @@ def generate_growth_seo_pages(
   <meta property="og:url" content="{base}/gpa-calculator.html">
   <meta property="og:title" content="{escape(gpa_title, quote=True)}">
   <meta property="og:description" content="{escape(gpa_desc, quote=True)}">
-  <meta property="og:image" content="{base}/og-image.png?v=2">
+  <meta property="og:image" content="{base}/og-image-nb.png?v=3">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Study-OS Karaktersnitt Kalkulator for norske universiteter og høyskoler">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(gpa_title, quote=True)}">
   <meta name="twitter:description" content="{escape(gpa_desc, quote=True)}">
-  <meta name="twitter:image" content="{base}/og-image.png?v=2">
+  <meta name="twitter:image" content="{base}/og-image-nb.png?v=3">
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {seo_theme_script}
   <title>{escape(gpa_title)}</title>
@@ -1851,7 +1851,7 @@ def generate_growth_seo_pages(
                 "name": cmp_title,
                 "url": f"{base}/compare.html",
                 "description": cmp_desc,
-                "image": f"{base}/og-image.png?v=2",
+                "image": f"{base}/og-image.png?v=3",
                 "dateModified": today,
                 "inLanguage": ["en", "nb"],
                 "isPartOf": {"@type": "WebSite", "name": "Study-OS", "url": f"{base}/"},
@@ -1883,14 +1883,14 @@ def generate_growth_seo_pages(
   <meta property="og:url" content="{base}/compare.html">
   <meta property="og:title" content="{escape(cmp_title, quote=True)}">
   <meta property="og:description" content="{escape(cmp_desc, quote=True)}">
-  <meta property="og:image" content="{base}/og-image.png?v=2">
+  <meta property="og:image" content="{base}/og-image.png?v=3">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Study-OS vs Notion, Anki, Quizlet, and Norwegian Exam Portals">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(cmp_title, quote=True)}">
   <meta name="twitter:description" content="{escape(cmp_desc, quote=True)}">
-  <meta name="twitter:image" content="{base}/og-image.png?v=2">
+  <meta name="twitter:image" content="{base}/og-image.png?v=3">
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {seo_theme_script}
   <title>{escape(cmp_title)}</title>

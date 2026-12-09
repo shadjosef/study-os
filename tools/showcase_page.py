@@ -156,13 +156,13 @@ def _build_copy(lang: str, *, total_qs: int, total_refs: int, ext_version: str) 
                 ("Lokal IndexedDB", "260 MB PDF-hvelv"),
             ],
             "c4_link": "Se oppsett på 30 sekunder →",
-            "c5_tag": "AI & Utviklerbro",
-            "c5_h3": "Adamlite AI, BYOK & Desktop MCP",
-            "c5_p": "Kontekstbevisst veileder med eksplisitt [Context]-bryter, automatisk Cloudflare-reserve og OpenRouter BYOK — pluss 1-klikks lokal MCP-server (uv).",
+            "c5_tag": "AI, Briefer & Utviklerbro",
+            "c5_h3": "Adamlite AI, Eksamensbriefer & MCP",
+            "c5_p": "Kontekstbevisst veileder med [Context]-bryter, skreddersydde 24t eksamensbriefer, automatisk Cloudflare-reserve og BYOK — pluss 1-klikks lokal MCP-server.",
             "c5_link": "Se AI & verktøysammenligning →",
-            "c6_tag": "Døgnrytme · FSRS-5 · 1v1 Elo",
-            "c6_h3": "Adaptiv studieplan & 1v1-dueller",
-            "c6_p": "Låser 8t søvn, legger tung regning til morgentopp og lar deg utfordre medstudenter i 24t 1v1 Elo-dueller.",
+            "c6_tag": "Døgnrytme · Liquid Glass Mobil · 1v1 Elo",
+            "c6_h3": "Studieplan, Mobil & 1v1-dueller",
+            "c6_p": "Låser 8t søvn, legger tung regning til morgentopp og lar deg følge live Aktiv-toppliste og 1v1 Elo-dueller — med ny Liquid Glass mobilmeny.",
             "c6_vis_alt": "Study-OS live toppliste med GM-titler, Elo-rating og studiestatus",
             "c6_work_lbl": "Deltidsjobb / uke",
             "c6_link": "Åpne Timeplan & Dueller →",
@@ -282,13 +282,13 @@ def _build_copy(lang: str, *, total_qs: int, total_refs: int, ext_version: str) 
             ("Local IndexedDB", "260 MB PDF Vault"),
         ],
         "c4_link": "30-second setup guide →",
-        "c5_tag": "AI & Developer Bridge",
-        "c5_h3": "Adamlite AI, BYOK & Desktop MCP",
-        "c5_p": "Context-aware Socratic tutor with explicit [Context] toggle, automatic Cloudflare fallback, and OpenRouter BYOK — plus 1-click local MCP server (uv).",
+        "c5_tag": "AI, Briefings & Developer Bridge",
+        "c5_h3": "Adamlite AI, Pre-Exam Briefings & MCP",
+        "c5_p": "Context-aware Socratic tutor with [Context] toggle, tailored 24h pre-exam gap briefings, automatic Cloudflare fallback & BYOK — plus 1-click local MCP server.",
         "c5_link": "Compare tools & AI setup →",
-        "c6_tag": "Circadian · FSRS-5 · 1v1 Elo",
-        "c6_h3": "Adaptive Planner & 1v1 Duels",
-        "c6_p": "Locks 8h sleep, slots heavy math/econ into morning peak focus, and lets classmates race 24h async Elo Duels.",
+        "c6_tag": "Circadian · Liquid Glass Mobile · 1v1 Elo",
+        "c6_h3": "Adaptive Planner, Mobile & 1v1 Duels",
+        "c6_p": "Locks 8h sleep, slots heavy math/econ into morning peak focus, and brings live Active leaderboards & 1v1 Elo Duels to our Liquid Glass mobile dock.",
         "c6_vis_alt": "Study-OS Live Community Leaderboard showing GM podium, Elo ratings, and live studying status",
         "c6_work_lbl": "Part-time work / wk",
         "c6_link": "Open Schedule & Duels →",
@@ -344,6 +344,17 @@ def _footer_col(heading: str, links: list[tuple[str, str]]) -> str:
     )
 
 
+def _bento_icon_html(out_dir: Path, stem: str, size: int = 64) -> str:
+    webp = _v_url(out_dir, f"media/{stem}.webp")
+    png = _v_url(out_dir, f"media/{stem}.png")
+    return (
+        f'<picture class="sc-card-3d-icon" aria-hidden="true">'
+        f'<source srcset="{webp}" type="image/webp">'
+        f'<img src="{png}" alt="" width="{size}" height="{size}" loading="lazy" decoding="async">'
+        f"</picture>"
+    )
+
+
 def _render_showcase_variant(
     out_dir: Path,
     *,
@@ -360,6 +371,7 @@ def _render_showcase_variant(
     page_url = f"{base}/{c['filename']}"
     en_url = f"{base}/welcome.html"
     nb_url = f"{base}/velkommen.html"
+    og_image_url = f"{base}/{'og-image-nb.png' if lang == 'nb' else 'og-image.png'}?v=3"
 
     showcase_css = _v_url(out_dir, "showcase.css")
     showcase_js = _v_url(out_dir, "js/showcase.js")
@@ -367,6 +379,12 @@ def _render_showcase_variant(
     hero_webm = _v_url(out_dir, "media/hero-reel.webm")
     hero_mp4 = _v_url(out_dir, "media/hero-reel.mp4")
     hero_poster = _v_url(out_dir, "media/poster-hero.png")
+    hero_poster_webp = _v_url(out_dir, "media/poster-hero.webp")
+
+    hero_backdrop_webp = _v_url(out_dir, "media/hero-backdrop.webp")
+    hero_backdrop_jpg = _v_url(out_dir, "media/hero-backdrop.jpg")
+    brand_s_webp = _v_url(out_dir, "media/brand-s-crystal.webp")
+    brand_s_png = _v_url(out_dir, "media/brand-s-crystal.png")
 
     ws_webm = _v_url(out_dir, "media/clip-workspace.webm")
     ws_mp4 = _v_url(out_dir, "media/clip-workspace.mp4")
@@ -375,12 +393,14 @@ def _render_showcase_variant(
     pad_webm = _v_url(out_dir, "media/clip-pad.webm")
     pad_mp4 = _v_url(out_dir, "media/clip-pad.mp4")
     pad_poster = _v_url(out_dir, "media/poster-pad.png")
+    pad_poster_webp = _v_url(out_dir, "media/poster-pad.webp")
 
     duel_webm = _v_url(out_dir, "media/clip-duels.webm")
     duel_mp4 = _v_url(out_dir, "media/clip-duels.mp4")
     duel_poster = _v_url(out_dir, "media/poster-duels.png")
 
     exams_poster = _v_url(out_dir, "media/poster-exams.png") if (out_dir / "media/poster-exams.png").is_file() else ws_poster
+    exams_poster_webp = _v_url(out_dir, "media/poster-exams.webp") if (out_dir / "media/poster-exams.webp").is_file() else ""
 
     faqs = SHOWCASE_FAQS_NO if lang == "nb" else SHOWCASE_FAQS
     json_ld = {
@@ -394,7 +414,7 @@ def _render_showcase_variant(
                 "inLanguage": c["html_lang"],
                 "dateModified": today_iso,
                 "isPartOf": {"@type": "WebSite", "name": "Study-OS", "url": f"{base}/"},
-                "primaryImageOfPage": {"@type": "ImageObject", "url": f"{base}/media/poster-hero.png"},
+                "primaryImageOfPage": {"@type": "ImageObject", "url": og_image_url},
             },
             {
                 "@type": "VideoObject",
@@ -472,14 +492,16 @@ def _render_showcase_variant(
   <meta property="og:url" content="{escape(page_url, quote=True)}">
   <meta property="og:title" content="{escape(c['og_title'], quote=True)}">
   <meta property="og:description" content="{escape(c['og_desc'], quote=True)}">
-  <meta property="og:image" content="{base}/media/poster-hero.png">
-  <meta property="og:image:width" content="1280">
-  <meta property="og:image:height" content="720">
+  <meta property="og:image" content="{og_image_url}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(c['og_title'], quote=True)}">
   <meta name="twitter:description" content="{escape(c['og_desc'], quote=True)}">
-  <meta name="twitter:image" content="{base}/media/poster-hero.png">
-  <meta name="theme-color" content="#f8f9f8">
+  <meta name="twitter:image" content="{og_image_url}">
+  <meta name="theme-color" content="#060b0a">
+  <link rel="preload" as="image" href="{hero_backdrop_webp}" type="image/webp" fetchpriority="high">
+  <link rel="preload" as="image" href="{hero_poster_webp}" type="image/webp" fetchpriority="high">
   <link rel="shortcut icon" href="/favicon.ico?v=3">
   <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
   <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
@@ -494,10 +516,13 @@ def _render_showcase_variant(
   <a class="skip-link" href="#main-content">{escape(c['skip'])}</a>
   <div class="sc-progress" aria-hidden="true"><span class="sc-progress-fill" id="sc-progress-fill"></span></div>
 
-  <header class="sc-nav" id="sc-nav">
+  <header class="sc-nav is-over-dark" id="sc-nav">
     <nav class="sc-nav-inner" aria-label="Primary navigation">
       <a class="sc-brand" href="./" data-enter-workspace>
-        <img src="./pwa/icon-48-v2.png" alt="Study-OS" width="24" height="24">
+        <picture>
+          <source srcset="{brand_s_webp}" type="image/webp">
+          <img src="{brand_s_png}" alt="Study-OS" width="26" height="26">
+        </picture>
         <span>Study-OS</span>
       </a>
       <div class="sc-nav-links">
@@ -516,10 +541,22 @@ def _render_showcase_variant(
   </header>
 
   <main id="main-content" tabindex="-1">
-    <!-- BAND 1: COMPACT HERO + 60FPS INTERACTIVE SHOWCASE WINDOW + OBSIDIAN LIVE TELEMETRY -->
+    <!-- BAND 1: OBSIDIAN PARALLAX HERO + 60FPS INTERACTIVE SHOWCASE WINDOW + LIVE TELEMETRY -->
     <section class="sc-hero" id="preview">
-      <div class="sc-inner">
+      <div class="sc-hero-parallax" aria-hidden="true">
+        <picture>
+          <source srcset="{hero_backdrop_webp}" type="image/webp">
+          <img src="{hero_backdrop_jpg}" alt="" width="1600" height="900" fetchpriority="high" decoding="async">
+        </picture>
+      </div>
+      <div class="sc-inner sc-hero-inner">
         <div class="sc-hero-head">
+          <div class="sc-hero-emblem" aria-hidden="true">
+            <picture>
+              <source srcset="{brand_s_webp}" type="image/webp">
+              <img src="{brand_s_png}" alt="" width="76" height="76" fetchpriority="high" decoding="async">
+            </picture>
+          </div>
           <div class="sc-kicker">
             <span class="sc-kicker-rust">{escape(c['kicker_rust'])}</span>
             <span class="sc-kicker-sep" aria-hidden="true">·</span>
@@ -662,9 +699,9 @@ def _render_showcase_variant(
             <span class="sc-pulse-sub">{escape(c['pulse_sub'])}</span>
           </div>
           <div class="sc-pulse-kpis">
-            <div class="sc-pulse-kpi is-accent"><strong id="sc-live-members">102</strong><span>{escape(c['pulse_members_lbl'])}</span></div>
-            <div class="sc-pulse-kpi"><strong id="sc-live-hours">200h+</strong><span>{escape(c['pulse_hours_lbl'])}</span></div>
-            <div class="sc-pulse-kpi"><strong id="sc-live-solved">1,160+</strong><span>{escape(c['pulse_solved_lbl'])}</span></div>
+            <div class="sc-pulse-kpi is-accent"><strong id="sc-live-members">104</strong><span>{escape(c['pulse_members_lbl'])}</span></div>
+            <div class="sc-pulse-kpi"><strong id="sc-live-hours">238h+</strong><span>{escape(c['pulse_hours_lbl'])}</span></div>
+            <div class="sc-pulse-kpi"><strong id="sc-live-solved">1,580+</strong><span>{escape(c['pulse_solved_lbl'])}</span></div>
             <div class="sc-pulse-kpi"><strong>{qs_display}</strong><span>{escape(c['pulse_bank_lbl'])}</span></div>
           </div>
           <div class="sc-pulse-spark-wrap" id="sc-pulse-spark-wrap">
@@ -690,8 +727,13 @@ def _render_showcase_variant(
           <!-- Card 1: Built with Rust -> WebAssembly (Span 7) -->
           <article class="sc-card span-7 is-rust" data-reveal>
             <div>
-              <span class="sc-card-tag">{escape(c['c1_tag'])}</span>
-              <h3>{escape(c['c1_h3'])}</h3>
+              <div class="sc-card-head">
+                <div>
+                  <span class="sc-card-tag">{escape(c['c1_tag'])}</span>
+                  <h3>{escape(c['c1_h3'])}</h3>
+                </div>
+                {_bento_icon_html(out_dir, 'bento-rust-3d', 64)}
+              </div>
               <p>{escape(c['c1_p'])}</p>
             </div>
             <div class="sc-rust-specs">
@@ -728,12 +770,20 @@ def _render_showcase_variant(
           <!-- Card 2: In-House 120Hz GoodNotes Studio with Real Visual Preview (Span 5) -->
           <article class="sc-card span-5" data-reveal>
             <div>
-              <span class="sc-card-tag">{escape(c['c2_tag'])}</span>
-              <h3>{escape(c['c2_h3'])}</h3>
+              <div class="sc-card-head">
+                <div>
+                  <span class="sc-card-tag">{escape(c['c2_tag'])}</span>
+                  <h3>{escape(c['c2_h3'])}</h3>
+                </div>
+                {_bento_icon_html(out_dir, 'bento-pad-3d', 64)}
+              </div>
               <p>{escape(c['c2_p'])}</p>
             </div>
             <div class="sc-card-visual">
-              <img src="{pad_poster}" alt="{escape(c['c2_vis_alt'], quote=True)}" width="1280" height="720" loading="lazy" decoding="async">
+              <picture>
+                <source srcset="{pad_poster_webp}" type="image/webp">
+                <img src="{pad_poster}" alt="{escape(c['c2_vis_alt'], quote=True)}" width="1280" height="720" loading="lazy" decoding="async">
+              </picture>
               <div class="sc-card-vis-badges">
                 <span class="sc-vis-badge">49 KB RUST</span>
                 <span class="sc-vis-badge">fx SOLVER</span>
@@ -746,12 +796,20 @@ def _render_showcase_variant(
           <!-- Card 3: Real Past Exams & BI Grade Mastery Visual Card (Span 5) -->
           <article class="sc-card span-5" data-reveal>
             <div>
-              <span class="sc-card-tag">{escape(c['c3_tag'])}</span>
-              <h3>{escape(c['c3_h3'])}</h3>
+              <div class="sc-card-head">
+                <div>
+                  <span class="sc-card-tag">{escape(c['c3_tag'])}</span>
+                  <h3>{escape(c['c3_h3'])}</h3>
+                </div>
+                {_bento_icon_html(out_dir, 'bento-exams-3d', 64)}
+              </div>
               <p>{escape(c['c3_p'])}</p>
             </div>
             <div class="sc-card-visual">
-              <img src="{exams_poster}" alt="{escape(c['c3_vis_alt'], quote=True)}" width="1280" height="720" loading="lazy" decoding="async">
+              <picture>
+                {f'<source srcset="{exams_poster_webp}" type="image/webp">' if exams_poster_webp else ''}
+                <img src="{exams_poster}" alt="{escape(c['c3_vis_alt'], quote=True)}" width="1280" height="720" loading="lazy" decoding="async">
+              </picture>
               <div class="sc-card-vis-badges">
                 <span class="sc-vis-badge">★ GRADE A · 93%</span>
                 <span class="sc-vis-badge">1,600+ DBH</span>
@@ -763,34 +821,49 @@ def _render_showcase_variant(
           <!-- Card 4: 1-Click Canvas, WISEflow & TimeEdit Sync Console (Span 7) -->
           <article class="sc-card span-7" data-reveal>
             <div>
-              <span class="sc-card-tag">{escape(c['c4_tag'])}</span>
-              <h3>{escape(c['c4_h3'])}</h3>
+              <div class="sc-card-head">
+                <div>
+                  <span class="sc-card-tag">{escape(c['c4_tag'])}</span>
+                  <h3>{escape(c['c4_h3'])}</h3>
+                </div>
+                {_bento_icon_html(out_dir, 'bento-sync-3d', 64)}
+              </div>
               <p>{escape(c['c4_p'])}</p>
             </div>
             <div class="sc-sync-flow">{c4_nodes}</div>
             <a class="sc-card-link" href="./bi-canvas-timeedit-sync.html">{escape(c['c4_link'])}</a>
           </article>
 
-          <!-- Card 5: Adamlite AI + OpenRouter BYOK & Desktop MCP Terminal (Span 6) -->
+          <!-- Card 5: Adamlite AI + Pre-Exam Briefings + Desktop MCP Terminal (Span 6) -->
           <article class="sc-card" data-reveal>
             <div>
-              <span class="sc-card-tag">{escape(c['c5_tag'])}</span>
-              <h3>{escape(c['c5_h3'])}</h3>
+              <div class="sc-card-head">
+                <div>
+                  <span class="sc-card-tag">{escape(c['c5_tag'])}</span>
+                  <h3>{escape(c['c5_h3'])}</h3>
+                </div>
+                {_bento_icon_html(out_dir, 'bento-ai-3d', 64)}
+              </div>
               <p>{escape(c['c5_p'])}</p>
             </div>
             <div class="sc-code-mini" aria-label="Study-OS local MCP bridge example">
               <div><span class="m">$</span> <span class="k">uv run</span> tools/study_os_mcp.py</div>
               <div><span class="k">✓</span> Claude · Cursor · Antigravity · Socratic Mode</div>
-              <div><span class="k">✓</span> [Context] Toggle · OpenRouter BYOK · Cloudflare Fallback</div>
+              <div><span class="k">✓</span> 24h Pre-Exam Briefings · BYOK · Cloudflare Fallback</div>
             </div>
             <a class="sc-card-link" href="./compare.html">{escape(c['c5_link'])}</a>
           </article>
 
-          <!-- Card 6: Circadian dlPFC + 1v1 Elo Duels (Span 6) -->
+          <!-- Card 6: Circadian dlPFC + Liquid Glass Mobile + 1v1 Elo Duels (Span 6) -->
           <article class="sc-card" data-reveal>
             <div>
-              <span class="sc-card-tag">{escape(c['c6_tag'])}</span>
-              <h3>{escape(c['c6_h3'])}</h3>
+              <div class="sc-card-head">
+                <div>
+                  <span class="sc-card-tag">{escape(c['c6_tag'])}</span>
+                  <h3>{escape(c['c6_h3'])}</h3>
+                </div>
+                {_bento_icon_html(out_dir, 'bento-duels-3d', 64)}
+              </div>
               <p>{escape(c['c6_p'])}</p>
             </div>
             <div class="sc-cal-mini">
@@ -826,7 +899,13 @@ def _render_showcase_variant(
     </section>
 
     <section class="sc-closer" id="sc-dark-closer" aria-labelledby="closer-title">
-      <div class="sc-inner" data-reveal>
+      <div class="sc-closer-bg" aria-hidden="true">
+        <picture>
+          <source srcset="{hero_backdrop_webp}" type="image/webp">
+          <img src="{hero_backdrop_jpg}" alt="" width="1600" height="900" loading="lazy" decoding="async">
+        </picture>
+      </div>
+      <div class="sc-inner sc-closer-inner" data-reveal>
         <h2 id="closer-title">{escape(c['closer_h2'])}</h2>
         <p>{escape(c['closer_p'])}</p>
         <div class="sc-hero-actions">
@@ -841,7 +920,10 @@ def _render_showcase_variant(
     <div class="sc-footer-grid">
       <div>
         <a class="sc-footer-brand" href="./" data-enter-workspace>
-          <img src="./pwa/icon-48-v2.png" alt="Study-OS" width="24" height="24" style="border-radius:6px">
+          <picture>
+            <source srcset="{brand_s_webp}" type="image/webp">
+            <img src="{brand_s_png}" alt="Study-OS" width="26" height="26">
+          </picture>
           <span>Study-OS</span>
         </a>
         <p style="margin:0;font-size:13px;line-height:1.55;max-width:280px">{escape(c['footer_desc'])}</p>

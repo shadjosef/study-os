@@ -266,7 +266,7 @@ def generate_emnebase_page(
                 "url": f"{base}/emnebase.html",
                 "name": "Emnebase & Karakterstatistikk Norge — BI, NTNU, UiO, UiB, UiA, NHH, OsloMet, UiT | Study-OS",
                 "description": f"Søk i {total_courses} norske universitetsemner med offisiell HK-dir DBH karakterfordeling (A–F), strykprosent, pensumbøker (Oria, NB.no, Bookis, Finn.no) og gratis eksamensøving.",
-                "image": f"{base}/og-image.png?v=2",
+                "image": f"{base}/og-image-nb.png?v=3",
                 "inLanguage": "nb-NO",
                 "dateModified": today_iso,
                 "isPartOf": {"@type": "WebSite", "name": "Study-OS", "url": f"{base}/"},
@@ -317,11 +317,11 @@ def generate_emnebase_page(
   <meta property="og:title" content="Emnebase — Karakterstatistikk &amp; Stryk % | Study-OS">
   <meta property="og:description" content="Offisiell karakterstatistikk (HK-dir DBH), strykprosent, lovlig pensumsøk (Oria, NB.no, Bookis, Finn.no) og gratis eksamensøving for {total_unis} norske universiteter.">
   <meta property="og:url" content="{escape(page_url, quote=True)}">
-  <meta property="og:image" content="{escape(base, quote=True)}/og-image.png?v=2">
+  <meta property="og:image" content="{escape(base, quote=True)}/og-image-nb.png?v=3">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Emnebase &amp; Karakterstatistikk Norge · Study-OS">
   <meta name="twitter:description" content="Offisiell HK-dir DBH karakterstatistikk, strykprosent og lovlig pensumsøk for 8 norske universiteter.">
-  <meta name="twitter:image" content="{escape(base, quote=True)}/og-image.png?v=2">
+  <meta name="twitter:image" content="{escape(base, quote=True)}/og-image-nb.png?v=3">
   <link rel="shortcut icon" href="/favicon.ico?v=3">
   <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
   <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
@@ -893,11 +893,11 @@ def generate_past_exams_page(
   <meta property="og:url" content="{escape(page_url, quote=True)}">
   <meta property="og:title" content="{escape(title, quote=True)}">
   <meta property="og:description" content="{escape(desc, quote=True)}">
-  <meta property="og:image" content="{escape(base, quote=True)}/og-image.png?v=2">
+  <meta property="og:image" content="{escape(base, quote=True)}/og-image-nb.png?v=3">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(title, quote=True)}">
   <meta name="twitter:description" content="{escape(desc, quote=True)}">
-  <meta name="twitter:image" content="{escape(base, quote=True)}/og-image.png?v=2">
+  <meta name="twitter:image" content="{escape(base, quote=True)}/og-image-nb.png?v=3">
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
   {seo_theme_script}
   <link rel="shortcut icon" href="/favicon.ico?v=3">

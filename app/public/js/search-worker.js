@@ -46,17 +46,60 @@ function foldNorwegianJs(s) {
     .trim();
 }
 
-function cleanSnippet(md, maxLen = 115) {
-  const s = String(md || '')
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+function cleanMathText(raw) {
+  return String(raw || '')
     .replace(/\$\$([\s\S]*?)\$\$/g, '$1')
     .replace(/\$([^$]+)\$/g, '$1')
+    .replace(/\\mathbb\{([A-Z])\}/g, (_, ch) => ({ R: 'ℝ', N: 'ℕ', Z: 'ℤ', Q: 'ℚ', C: 'ℂ', E: '𝔼' }[ch] || ch))
+    .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)')
+    .replace(/\\sqrt\{([^{}]+)\}/g, '√($1)')
+    .replace(/\\lambda\b/g, 'λ')
+    .replace(/\\mu\b/g, 'μ')
+    .replace(/\\pi\b/g, 'π')
+    .replace(/\\sigma\b/g, 'σ')
+    .replace(/\\alpha\b/g, 'α')
+    .replace(/\\beta\b/g, 'β')
+    .replace(/\\gamma\b/g, 'γ')
+    .replace(/\\delta\b/g, 'δ')
+    .replace(/\\Delta\b/g, 'Δ')
+    .replace(/\\theta\b/g, 'θ')
+    .replace(/\\rho\b/g, 'ρ')
+    .replace(/\\infty\b/g, '∞')
+    .replace(/\\le(?:q)?\b/g, '≤')
+    .replace(/\\ge(?:q)?\b/g, '≥')
+    .replace(/\\ne(?:q)?\b/g, '≠')
+    .replace(/\\approx\b/g, '≈')
+    .replace(/\\times\b/g, '×')
+    .replace(/\\cdot\b/g, '·')
+    .replace(/\\pm\b/g, '±')
+    .replace(/\\(?:to|rightarrow)\b/g, '→')
+    .replace(/\\(?:Rightarrow|implies)\b/g, '⇒')
+    .replace(/\\partial\b/g, '∂')
+    .replace(/\\sum\b/g, '∑')
+    .replace(/\\int\b/g, '∫')
+    .replace(/\\(?:text|mathrm|mathbf|operatorname)\{([^{}]+)\}/g, '$1')
+    .replace(/\\ast\b/g, '∗')
+    .replace(/\^\{\s*\*\s*\}/g, '∗')
+    .replace(/\^\*/g, '∗')
+    .replace(/\^\{([^{}]+)\}/g, '^($1)')
+    .replace(/\^2\b/g, '²')
+    .replace(/\^3\b/g, '³')
     .replace(/\\[a-zA-Z]+/g, ' ')
-    .replace(/[#*_`>{}|]/g, ' ')
+    .replace(/[{}]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function cleanSnippet(md, maxLen = 115) {
+  const s = cleanMathText(
+    String(md || '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/(^|\n)\s*>\s*/g, ' ')
+      .replace(/\*\*|__|~~/g, '')
+      .replace(/[#`|]/g, ' ')
+  );
   if (s.length <= maxLen) return s;
   return `${s.slice(0, maxLen - 1).trimEnd()}…`;
 }
@@ -257,7 +300,7 @@ async function indexAllSources(cfg) {
             if (!q?.id) continue;
             const topicLabel = topicMap.get(String(q.topicId ?? '')) || q.topic || '';
             const snippet = cleanSnippet(q.promptMarkdown || '', 110);
-            const rawTitle = q.title || snippet || q.id;
+            const rawTitle = cleanMathText(q.title || '') || snippet || q.id;
             addDoc({
               key: `q:${q.id}`,
               kind: 3,

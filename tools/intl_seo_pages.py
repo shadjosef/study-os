@@ -246,11 +246,11 @@ def _head_html(
   <meta property="og:title" content="{escape(title, quote=True)}">
   <meta property="og:description" content="{escape(desc, quote=True)}">
   <meta property="og:url" content="{escape(canonical, quote=True)}">
-  <meta property="og:image" content="{escape(base, quote=True)}/og-image.png?v=2">
+  <meta property="og:image" content="{escape(base, quote=True)}/og-image.png?v=3">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(title, quote=True)}">
   <meta name="twitter:description" content="{escape(desc, quote=True)}">
-  <meta name="twitter:image" content="{escape(base, quote=True)}/og-image.png?v=2">
+  <meta name="twitter:image" content="{escape(base, quote=True)}/og-image.png?v=3">
   <link rel="shortcut icon" href="/favicon.ico?v=3">
   <link rel="icon" type="image/png" href="/pwa/favicon-48-v3.png" sizes="48x48">
   <link rel="icon" type="image/png" href="/pwa/favicon-96-v3.png" sizes="96x96">

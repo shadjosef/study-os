@@ -60,18 +60,32 @@
   const reducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   if (!reducedMotion) root.classList.add('sc-motion-ready');
 
-  // 1. Scroll progress bar & dark-closer nav contrast flip
+  // 1. Scroll progress bar, dark-section nav contrast flip & parallax fallback for browsers without CSS view-timeline
   const fill = document.getElementById('sc-progress-fill');
   const navEl = document.getElementById('sc-nav');
+  const heroSection = document.getElementById('preview');
   const darkCloser = document.getElementById('sc-dark-closer');
+  const supportsViewTimeline = Boolean(
+    window.CSS && typeof window.CSS.supports === 'function' && window.CSS.supports('(animation-timeline: view()) and (animation-range: entry)')
+  );
+  let heroInView = true;
+  if (!reducedMotion && !supportsViewTimeline && heroSection && 'IntersectionObserver' in window) {
+    new IntersectionObserver((entries) => { heroInView = Boolean(entries[0]?.isIntersecting); }, { threshold: 0 }).observe(heroSection);
+  }
   let ticking = false;
   const updateScroll = () => {
     ticking = false;
     const y = window.scrollY || 0;
     const maxScroll = Math.max(1, document.documentElement.scrollHeight - (window.innerHeight || 800));
     if (fill) fill.style.width = `${(Math.max(0, Math.min(1, y / maxScroll)) * 100).toFixed(1)}%`;
-    if (navEl && darkCloser) {
-      navEl.classList.toggle('is-over-dark', darkCloser.getBoundingClientRect().top <= 68);
+    if (navEl) {
+      const overHero = heroSection ? heroSection.getBoundingClientRect().bottom > 68 : false;
+      const overCloser = darkCloser ? darkCloser.getBoundingClientRect().top <= 68 : false;
+      navEl.classList.toggle('is-over-dark', overHero || overCloser);
+    }
+    if (!reducedMotion && !supportsViewTimeline && heroSection && heroInView) {
+      const shift = Math.max(-24, Math.min(48, y * 0.08));
+      heroSection.style.setProperty('--sc-hero-shift', `${shift.toFixed(1)}px`);
     }
   };
   const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(updateScroll); } };

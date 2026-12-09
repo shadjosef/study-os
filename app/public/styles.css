@@ -16061,7 +16061,12 @@ html[data-theme="dark"] .exp-rel-pill.is-exam-soft {
 /* Inline Reference & Notes Figure Zoom (zero-reflow GPU compositor zoom & 2D pan) */
 .markdown-body img {
   cursor: zoom-in;
+  border-radius: 10px;
+  border: 1px solid var(--line);
   transition: box-shadow 140ms ease;
+}
+:root[data-theme="dark"] .markdown-body img {
+  filter: brightness(0.92) contrast(1.03);
 }
 .markdown-body img:hover {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 42%, transparent);
