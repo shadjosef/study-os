@@ -45,8 +45,22 @@ jobs:
                   print(f"OK {resp.status} ({len(body)} bytes): {url}")
           PY
 
+      - name: Check Cloudflare backup credentials
+        id: cf-check
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_D1_ID: ${{ secrets.STUDYOS_D1_DATABASE_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ] && [ -n "$CF_D1_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping remote D1 export — configure CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, and STUDYOS_D1_DATABASE_ID repo secrets to enable weekly SQL backups."
+          fi
+
       - name: Export EU D1 database backup snapshot
-        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' && secrets.STUDYOS_D1_DATABASE_ID != '' }}
+        if: steps.cf-check.outputs.ready == 'true'
         working-directory: community
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -70,7 +84,7 @@ jobs:
           ls -lh "${OUT}.gz"
 
       - name: Upload D1 backup artifact (30-day retention)
-        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' && secrets.STUDYOS_D1_DATABASE_ID != '' }}
+        if: steps.cf-check.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: study-os-d1-backup-${{ github.run_id }}
