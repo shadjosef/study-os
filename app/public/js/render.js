@@ -5508,7 +5508,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     return null;
   }
 
-  async function launchExamCardRun({ courseId, examId, title, durMin, onlyQuestionIds = null, retryFailedOnly = false, freshExamSit = false }) {
+  async function launchExamCardRun({ courseId, examId, title, durMin, onlyQuestionIds = null, retryFailedOnly = false, freshExamSit = false, lastCompletedAt = '', examDateIso = '' }) {
     try {
       const catalog = window.StudyApp?.getCatalog?.() || [];
       const courseMeta = catalog.find((c) => c.courseId === courseId) || null;
@@ -5546,6 +5546,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         durationMinutes: resolvedDur,
         retryFailedOnly: Boolean(retryFailedOnly),
         profile: 'exam',
+        lastCompletedAt: lastCompletedAt || '',
+        examDateIso: examDateIso || courseMeta?.examInfo?.date || '',
       };
       if (!retryFailedOnly) {
         payload.freshExamSit = Boolean(freshExamSit);
@@ -5586,6 +5588,16 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       const failCount = summary.failedIds.length;
       const aiCount = summary.aiAssistedIds.length;
       const bestG = normalizeGradeObj(summary.bestGrade);
+      const lastDoneIso = summary.lastCompletedAt || card.dataset.sitCompletedAt || summary.lastActivityAt || '';
+      const examDateIso = card.dataset.sitExamDate || '';
+      const spacingStatus = window.StudyCore?.computeExamSpacingStatus?.({
+        lastCompletedAt: lastDoneIso,
+        lastActivityAt: summary.lastActivityAt || lastDoneIso,
+        failCount,
+        courseId,
+        examDateIso,
+      }) || null;
+      const elapsedBucket = spacingStatus?.elapsedHours != null ? Math.floor(spacingStatus.elapsedHours) : -1;
       const sig = [
         failCount,
         aiCount,
@@ -5595,6 +5607,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         summary.isMidRetry ? 1 : 0,
         bestG ? `${bestG.letter}:${bestG.pct ?? ''}` : '',
         summary.fromRunner ? 1 : 0,
+        spacingStatus?.state || 'none',
+        elapsedBucket,
       ].join('|');
 
       if (card.dataset.studyosExamSig === sig) return;
@@ -5693,9 +5707,19 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         actionsBar.className = 'exam-card-quick-actions';
         const btnHtml = [];
         if (failCount > 0) {
-          const fixCls = isPassingPaper ? 'exam-fix-btn' : 'exam-retry-failed-btn';
-          const fixLbl = isPassingPaper ? `Fix ${failCount} → 100% ★` : `Fix Missed (${failCount})`;
-          btnHtml.push(`<button type="button" class="${fixCls}" data-exam-retry-failed="1">${icon('refresh', { size: 12 })} ${esc(fixLbl)}</button>`);
+          const spState = spacingStatus?.state || 'none';
+          const spCls = spState !== 'none' ? ` is-${spState}` : '';
+          const fixCls = `${isPassingPaper ? 'exam-fix-btn' : 'exam-retry-failed-btn'}${spCls}`;
+          const fixLbl = spState === 'cooling'
+            ? `Fix ${failCount} · ${spacingStatus.pillSuffix}`
+            : spState === 'ready'
+            ? `Fix ${failCount} · Ready ★`
+            : spState === 'due'
+            ? `Fix ${failCount} · ${spacingStatus.pillSuffix}`
+            : (isPassingPaper ? `Fix ${failCount} → 100% ★` : `Fix Missed (${failCount})`);
+          const fixTip = spacingStatus?.tooltip
+            || `Retry ${failCount} missed question${failCount === 1 ? '' : 's'} blind`;
+          btnHtml.push(`<button type="button" class="${fixCls}" data-exam-retry-failed="1" title="${esc(fixTip)}">${icon(spState === 'cooling' ? 'clock' : 'refresh', { size: 12 })} ${esc(fixLbl)}</button>`);
         }
         if (hasAttempted) {
           const retakeLbl = compCount > 0 ? `Retake #${nextRunNum}` : 'Fresh Sit';
@@ -5731,6 +5755,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
             onlyQuestionIds: summary.failedIds,
             retryFailedOnly: true,
             freshExamSit: false,
+            lastCompletedAt: lastDoneIso,
+            examDateIso,
           }));
         }
         const retakeBtn = actionsBar.querySelector('[data-exam-retake]');

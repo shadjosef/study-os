@@ -153,6 +153,8 @@
    * @property {number | null} [bestCleanPct]
    * @property {boolean} [openBookExam]
    * @property {string} [gradingKind]
+   * @property {string} [completedAt]
+   * @property {string} [bestAt]
    * @property {Array<Record<string, unknown>>} [attemptHistory]
    */
 
@@ -220,6 +222,8 @@
    * @property {number | null} bestCleanPct
    * @property {EctsGradeLike | null} bestCleanGrade
    * @property {number} completedAttempts
+   * @property {string} lastCompletedAt
+   * @property {string} lastActivityAt
    * @property {Array<Record<string, unknown>>} attemptHistory
    * @property {ExamResultEntryLike | null} savedResult
    * @property {string} gradingMode
@@ -1012,7 +1016,7 @@
    * Compute full progress, grade status, and aid metadata for a single exam paper collection.
    * Extracted faithfully from `app.js#computeExamPaperProgress`.
    * @param {string[] | null | undefined} qIds
-   * @param {Record<string, { status?: string }> | null | undefined} records
+   * @param {Record<string, { status?: string, lastAttemptAt?: string, updatedAt?: string }> | null | undefined} records
    * @param {Map<string, number> | Record<string, number> | null | undefined} attemptsByQid
    * @param {ExamResultEntryLike | null} [savedResult=null]
    * @param {{ gradingMode?: string } | null} [col=null]
@@ -1034,6 +1038,7 @@
     let foundUndone = false;
     let accSum = 0;
     let accCount = 0;
+    let latestRecordMs = 0;
 
     ids.forEach((qid, idx) => {
       const rec = recMap[qid];
@@ -1048,6 +1053,8 @@
         if (st === 'revisit') revisit++;
         else if (st === 'in_progress') inProgress++;
       }
+      const recMs = parseTimestampMs(rec?.lastAttemptAt || rec?.updatedAt || '');
+      if (recMs > latestRecordMs) latestRecordMs = recMs;
       const latestAcc = getAcc(qid);
       if (latestAcc !== undefined && latestAcc !== null && Number.isFinite(Number(latestAcc))) {
         accSum += Number(latestAcc);
@@ -1155,6 +1162,25 @@
         : null;
     const bestCleanGrade = bestCleanPct != null ? resolveGradeFromPct(bestCleanPct) : null;
     const attemptHistory = Array.isArray(savedResult?.attemptHistory) ? savedResult.attemptHistory : [];
+    let latestCompletedMs = 0;
+    let latestHistoryMs = 0;
+    for (const h of attemptHistory) {
+      if (!h || typeof h !== 'object') continue;
+      const ms = parseTimestampMs(String(h.completedAt || ''));
+      if (ms > latestHistoryMs) latestHistoryMs = ms;
+      if (h.complete && ms > latestCompletedMs) latestCompletedMs = ms;
+    }
+    const savedCompletedMs = parseTimestampMs(String(savedResult?.completedAt || savedResult?.bestAt || ''));
+    if (savedCompletedMs > latestHistoryMs) latestHistoryMs = savedCompletedMs;
+    if ((savedCompletedAttempts > 0 || status === 'completed') && savedCompletedMs > latestCompletedMs) {
+      latestCompletedMs = savedCompletedMs;
+    }
+    if (status === 'completed' && !latestCompletedMs && latestRecordMs > 0) {
+      latestCompletedMs = latestRecordMs;
+    }
+    const lastActivityMs = Math.max(latestCompletedMs, latestHistoryMs, latestRecordMs);
+    const lastCompletedAt = latestCompletedMs > 0 ? new Date(latestCompletedMs).toISOString() : '';
+    const lastActivityAt = lastActivityMs > 0 ? new Date(lastActivityMs).toISOString() : '';
 
     return {
       total,
@@ -1181,11 +1207,166 @@
       bestCleanPct,
       bestCleanGrade,
       completedAttempts,
+      lastCompletedAt,
+      lastActivityAt,
       attemptHistory,
       savedResult,
       gradingMode,
       gradingLabel,
       isGradeA: Boolean(grade && gradeSource !== 'estimate' && grade.letter === 'A'),
+    };
+  }
+
+  /**
+   * Format an elapsed duration since an ISO timestamp or epoch ms concisely ("14m ago", "3h ago", "2d ago").
+   * @param {string | number | null | undefined} isoOrMs
+   * @param {number} [nowMs=Date.now()]
+   * @returns {string}
+   */
+  function formatTimeSinceCompact(isoOrMs, nowMs = Date.now()) {
+    const ts = typeof isoOrMs === 'number' ? isoOrMs : parseTimestampMs(String(isoOrMs || ''));
+    if (!Number.isFinite(ts) || ts <= 0) return '';
+    const diffMs = Math.max(0, Number(nowMs) - ts);
+    const mins = Math.floor(diffMs / 60_000);
+    if (mins < 2) return 'just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    if (days < 14) return `${days}d ago`;
+    const weeks = Math.floor(days / 7);
+    return `${weeks}w ago`;
+  }
+
+  /**
+   * Subject-aware spaced-retest protocol based on retrieval-practice research:
+   * - Conceptual / MCQ-heavy courses (`ob-2537`, `ethics-3520`) need longer spacing (24-48h) so
+   *   verbatim recognition fades from short-term memory, and should be re-attempted blind first
+   *   (open Reference Sheet only after a 2nd miss).
+   * - Quantitative / procedural / coding courses (`math-*`, `acct-*`, `econ-*`, `prog-*`, `stats-*`, `db-*`)
+   *   benefit from studying the worked formula/method in the Reference Sheet right after a miss,
+   *   sleeping on it (18-36h / 1 sleep cycle), then re-solving completely blind.
+   * - Automatically compresses cooldown when an exam is <= 3 days away.
+   * @param {string | null | undefined} courseId
+   * @param {string | null | undefined} [examDateIso='']
+   * @param {number} [nowMs=Date.now()]
+   */
+  function getSubjectSpacingProtocol(courseId, examDateIso = '', nowMs = Date.now()) {
+    const cid = String(courseId || '').toLowerCase();
+    const isConceptual = cid.startsWith('ob-') || cid.startsWith('ethics-');
+    let minHours = isConceptual ? 24 : 18;
+    let idealMaxHours = 72;
+    let windowLabel = isConceptual ? '24–48h' : '18–36h';
+    let compressed = false;
+
+    if (examDateIso && /^\d{4}-\d{2}-\d{2}/.test(String(examDateIso))) {
+      const examMs = parseTimestampMs(`${String(examDateIso).slice(0, 10)}T09:00:00Z`);
+      if (examMs > nowMs) {
+        const daysLeft = (examMs - nowMs) / 86_400_000;
+        if (daysLeft <= 1.2) {
+          minHours = 6;
+          idealMaxHours = 24;
+          windowLabel = '6–12h (exam tomorrow)';
+          compressed = true;
+        } else if (daysLeft <= 3.5) {
+          minHours = 12;
+          idealMaxHours = 36;
+          windowLabel = '12–24h (final crunch)';
+          compressed = true;
+        }
+      }
+    }
+
+    const summary = isConceptual
+      ? `Conceptual / MCQ protocol: Wait ${windowLabel} (1–2 sleeps) so wording fades from short-term memory, retry blind first, and open the Reference Sheet only on a 2nd miss.`
+      : `Quantitative / Applied protocol: Review the worked method in the Reference Sheet right after missing, wait ${windowLabel} (1 sleep cycle), then re-solve completely blind.`;
+    const retryTip = isConceptual
+      ? 'Attempt blind first — only check Reference Sheet if you miss it a 2nd time.'
+      : 'Review Reference formula after a miss, wait 1 sleep cycle, then re-solve blind.';
+
+    return {
+      track: isConceptual ? 'conceptual' : 'procedural',
+      minHours,
+      idealMinHours: minHours,
+      idealMaxHours,
+      windowLabel,
+      compressed,
+      summary,
+      retryTip,
+    };
+  }
+
+  /**
+   * Compute spaced-retest readiness state for an exam paper card or retry launch.
+   * @param {{
+   *   lastCompletedAt?: string | number | null,
+   *   lastActivityAt?: string | number | null,
+   *   failCount?: number,
+   *   courseId?: string | null,
+   *   examDateIso?: string | null,
+   *   nowMs?: number
+   * }} [opts]
+   */
+  function computeExamSpacingStatus(opts = {}) {
+    const nowMs = Number.isFinite(opts.nowMs) ? Number(opts.nowMs) : Date.now();
+    const failCount = Math.max(0, Number(opts.failCount || 0));
+    const protocol = getSubjectSpacingProtocol(opts.courseId, opts.examDateIso || '', nowMs);
+    const completedTs = typeof opts.lastCompletedAt === 'number'
+      ? opts.lastCompletedAt
+      : parseTimestampMs(String(opts.lastCompletedAt || ''));
+    const activityTs = typeof opts.lastActivityAt === 'number'
+      ? opts.lastActivityAt
+      : parseTimestampMs(String(opts.lastActivityAt || ''));
+    const refTs = completedTs > 0 ? completedTs : activityTs;
+    const elapsedHours = refTs > 0 ? Math.max(0, (nowMs - refTs) / 3_600_000) : null;
+    const elapsedLabel = refTs > 0 ? formatTimeSinceCompact(refTs, nowMs) : '';
+
+    if (failCount <= 0 || elapsedHours === null) {
+      return {
+        state: /** @type {'none' | 'cooling' | 'ready' | 'due'} */ ('none'),
+        elapsedHours,
+        elapsedLabel,
+        waitHoursLeft: 0,
+        protocol,
+        pillSuffix: '',
+        tooltip: elapsedLabel ? `Last completed ${elapsedLabel}` : '',
+      };
+    }
+
+    if (elapsedHours < protocol.minHours) {
+      const waitHoursLeft = Math.max(1, Math.ceil(protocol.minHours - elapsedHours));
+      return {
+        state: /** @type {'none' | 'cooling' | 'ready' | 'due'} */ ('cooling'),
+        elapsedHours,
+        elapsedLabel,
+        waitHoursLeft,
+        protocol,
+        pillSuffix: `Cool ${waitHoursLeft}h`,
+        tooltip: `Last sat ${elapsedLabel} — let misses cool ~${waitHoursLeft}h more (${protocol.windowLabel}) so you test long-term memory instead of short-term recall. ${protocol.retryTip} Click anyway to override.`,
+      };
+    }
+
+    if (elapsedHours <= protocol.idealMaxHours) {
+      return {
+        state: /** @type {'none' | 'cooling' | 'ready' | 'due'} */ ('ready'),
+        elapsedHours,
+        elapsedLabel,
+        waitHoursLeft: 0,
+        protocol,
+        pillSuffix: 'Ready ★',
+        tooltip: `Optimal spaced-retest window (${elapsedLabel} · target ${protocol.windowLabel})! ${protocol.retryTip}`,
+      };
+    }
+
+    const daysAgo = Math.max(3, Math.floor(elapsedHours / 24));
+    return {
+      state: /** @type {'none' | 'cooling' | 'ready' | 'due'} */ ('due'),
+      elapsedHours,
+      elapsedLabel,
+      waitHoursLeft: 0,
+      protocol,
+      pillSuffix: `Due (${daysAgo}d)`,
+      tooltip: `${daysAgo} days since last sit — retest blind now before retention decays further. ${protocol.retryTip}`,
     };
   }
 
@@ -2547,6 +2728,9 @@
     countExamAidUnits,
     inferCompletedAttempts,
     computeExamPaperProgress,
+    formatTimeSinceCompact,
+    getSubjectSpacingProtocol,
+    computeExamSpacingStatus,
     computeExamAidStats,
     isoWeekKey,
     aggregateDailyBuckets,

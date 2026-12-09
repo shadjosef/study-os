@@ -26945,6 +26945,56 @@ html[data-theme="dark"] .exam-to-perfect-pill { color: #fbbf24; }
 }
 .exam-fix-btn:hover { background: #0f766e; color: #ffffff; border-color: #0f766e; }
 html[data-theme="dark"] .exam-fix-btn { color: #5eead4; }
+.exam-fix-btn.is-cooling,
+.exam-retry-failed-btn.is-cooling {
+  color: var(--muted);
+  background: color-mix(in srgb, var(--panel-alt, var(--panel)) 88%, transparent);
+  border-color: var(--line);
+}
+.exam-fix-btn.is-cooling:hover,
+.exam-retry-failed-btn.is-cooling:hover {
+  color: var(--ink);
+  background: var(--panel-alt, var(--panel));
+  border-color: var(--muted);
+}
+.exam-fix-btn.is-ready,
+.exam-retry-failed-btn.is-ready {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.48);
+}
+html[data-theme="dark"] .exam-fix-btn.is-ready,
+html[data-theme="dark"] .exam-retry-failed-btn.is-ready {
+  color: #6ee7b7;
+}
+.exam-fix-btn.is-due,
+.exam-retry-failed-btn.is-due {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.42);
+}
+html[data-theme="dark"] .exam-fix-btn.is-due,
+html[data-theme="dark"] .exam-retry-failed-btn.is-due {
+  color: #fbbf24;
+}
+.exam-spacing-protocol-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+}
+.exam-spacing-protocol-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--accent);
+}
 
 .exam-attempts-pill.is-multi {
   background: rgba(15, 118, 110, 0.14);

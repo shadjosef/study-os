@@ -649,13 +649,13 @@ test('Runner registers global keydown in capture phase with stopImmediatePropaga
   assert.equal(stoppedImmediate, true);
 });
 
-test('resolveSmartNextExamIdx skips both previously-done and in-run passed (qualityAccuracy >= 0.85) tasks', () => {
+test('resolveSmartNextExamIdx visits prior-sit misses/AI items but never loops back to questions already attempted in this sit', () => {
   const records = {
     'econ:Q1': { status: 'done', aiAssisted: false },
     'econ:Q2': { status: 'done', aiAssisted: false },
-    'econ:Q3': { status: 'done', aiAssisted: false },
-    'econ:Q4': { status: 'revisit', aiAssisted: false },
-    'econ:Q5': { status: 'done', aiAssisted: true },
+    'econ:Q3': { status: 'done', aiAssisted: true },   // prior-sit AI-assisted (not yet attempted in this run)
+    'econ:Q4': { status: 'revisit', aiAssisted: false }, // prior-sit failed (not yet attempted in this run)
+    'econ:Q5': { status: 'done', aiAssisted: true },   // prior-sit AI-assisted (not yet attempted in this run)
   };
   const { runner } = createRunnerHarness({ records });
   const run = {
@@ -666,17 +666,60 @@ test('resolveSmartNextExamIdx skips both previously-done and in-run passed (qual
     paperSubmitted: false,
     questionIds: ['econ:Q1', 'econ:Q2', 'econ:Q3', 'econ:Q4', 'econ:Q5'],
     items: {
-      // Q2 just passed 100% solo in this run -> must be skipped!
+      // Q1 & Q2 already attempted in this sit (Q1 failed 0%, Q2 passed 100%)
+      'econ:Q1': { loggedAttempt: { qualityAccuracy: 0.0, aiAssisted: false } },
       'econ:Q2': { loggedAttempt: { qualityAccuracy: 1.0, aiAssisted: false } },
-      // Q3 passed with AI assistance -> must NOT be skipped!
-      'econ:Q3': { loggedAttempt: { qualityAccuracy: 1.0, aiAssisted: true } },
     },
   };
   assert.equal(runner._isSmartSkipExamRun(run), true);
-  // From Q1 (idx 0): skips green Q2 (idx 1), lands on AI-assisted Q3 (idx 2)
+  // From Q1 (idx 0): skips already-logged Q2 (idx 1), lands on prior-sit AI-assisted Q3 (idx 2)
   assert.equal(runner._resolveSmartNextExamIdx(run, 0), 2);
-  // From Q3 (idx 2): lands on red revisit Q4 (idx 3)
+  // From Q3 (idx 2): lands on prior-sit red revisit Q4 (idx 3)
   assert.equal(runner._resolveSmartNextExamIdx(run, 2), 3);
-  // From Q4 (idx 3): lands on AI-assisted record Q5 (idx 4)
+  // From Q4 (idx 3): lands on prior-sit AI-assisted Q5 (idx 4)
   assert.equal(runner._resolveSmartNextExamIdx(run, 3), 4);
+
+  // Once Q3 (AI-assisted), Q4 (missed), and Q5 (passed) are all logged in THIS sit,
+  // pressing Next/N on the final question Q5 MUST return -1 (Finish Exam) instead of looping back to failed Q1/Q4!
+  run.items['econ:Q3'] = { loggedAttempt: { qualityAccuracy: 1.0, aiAssisted: true } };
+  run.items['econ:Q4'] = { loggedAttempt: { qualityAccuracy: 0.0, aiAssisted: false } };
+  run.items['econ:Q5'] = { loggedAttempt: { qualityAccuracy: 1.0, aiAssisted: false } };
+  assert.equal(runner._resolveSmartNextExamIdx(run, 4), -1, 'Final question must finish exam instead of looping back to in-sit misses');
+  assert.equal(runner._resolveSmartNextExamIdx(run, 0), -1, 'When every question has a loggedAttempt in this sit, no wrap-around loop occurs');
+
+  // If Q2 was skipped completely (no loggedAttempt & not previously done), Q5 DOES wrap back to unanswered Q2
+  const recordsWithGap = {
+    'ob:Q1': { status: 'revisit', aiAssisted: false },
+    'ob:Q2': { status: 'not_started', aiAssisted: false },
+    'ob:Q3': { status: 'done', aiAssisted: false },
+  };
+  const { runner: r2 } = createRunnerHarness({ records: recordsWithGap });
+  const gapRun = {
+    mode: 'exam',
+    examStyle: 'guided',
+    freshExamSit: false,
+    retryFailedOnly: false,
+    paperSubmitted: false,
+    questionIds: ['ob:Q1', 'ob:Q2', 'ob:Q3'],
+    items: {
+      'ob:Q1': { loggedAttempt: { qualityAccuracy: 0.0, aiAssisted: false } }, // failed in THIS sit -> skip!
+      'ob:Q3': { loggedAttempt: { qualityAccuracy: 1.0, aiAssisted: false } },
+    },
+  };
+  assert.equal(r2._resolveSmartNextExamIdx(gapRun, 2), 1, 'Wrap-around visits genuinely skipped unanswered Q2, skipping failed-in-this-sit Q1');
+
+  // Retry-failed-only run: finishes cleanly after last item even when Q1 was missed again during the retry sit
+  const retryRun = {
+    mode: 'exam',
+    examStyle: 'guided',
+    freshExamSit: true,
+    retryFailedOnly: true,
+    paperSubmitted: false,
+    questionIds: ['ob:Q1', 'ob:Q2'],
+    items: {
+      'ob:Q1': { loggedAttempt: { qualityAccuracy: 0.0, aiAssisted: false } },
+      'ob:Q2': { loggedAttempt: { qualityAccuracy: 1.0, aiAssisted: false } },
+    },
+  };
+  assert.equal(r2._resolveSmartNextExamIdx(retryRun, 1), -1, 'Retry-failed run finishes cleanly instead of re-looping an in-sit miss');
 });

@@ -3243,6 +3243,7 @@ window.StudyRunner = (() => {
 
     const failedIds = [];
     let passedCount = 0;
+    let latestFailMs = 0;
 
     for (const qid of questionIds) {
       const q = matchingRun?.questionsById?.[qid] || null;
@@ -3253,8 +3254,19 @@ window.StudyRunner = (() => {
         isFreshSit: false,
         courseMeta: matchingRun?.courseMeta || null,
       });
-      if (out.isFailed) failedIds.push(qid);
-      else if (out.status === 'passed') passedCount += 1;
+      if (out.isFailed) {
+        failedIds.push(qid);
+        const fTs = Date.parse(String(
+          st?.loggedAttempt?.timestamp
+          || latestAtt?.timestamp
+          || rec?.lastAttemptAt
+          || rec?.updatedAt
+          || ''
+        ));
+        if (Number.isFinite(fTs) && fTs > latestFailMs) latestFailMs = fTs;
+      } else if (out.status === 'passed') {
+        passedCount += 1;
+      }
     }
 
     const spacing = computeRecentAiSpacingInfo(questionIds, {
@@ -3266,6 +3278,17 @@ window.StudyRunner = (() => {
     for (const qid of spacing.aiAssistedIds) {
       if (!failedIds.includes(qid)) failedIds.push(qid);
     }
+
+    const nowMsVal = Number.isFinite(opts.nowMs) ? Number(opts.nowMs) : Date.now();
+    let lastCompletedMs = 0;
+    for (const h of Array.isArray(examRes?.attemptHistory) ? examRes.attemptHistory : []) {
+      const hMs = Date.parse(String(h?.completedAt || ''));
+      if (h?.complete && Number.isFinite(hMs) && hMs > lastCompletedMs) lastCompletedMs = hMs;
+    }
+    const resCompMs = Date.parse(String(examRes?.completedAt || examRes?.bestAt || ''));
+    if (Number.isFinite(resCompMs) && resCompMs > lastCompletedMs) lastCompletedMs = resCompMs;
+    const lastActivityMs = Math.max(lastCompletedMs, latestFailMs);
+    const hoursSinceLastFail = latestFailMs > 0 ? Math.max(0, (nowMsVal - latestFailMs) / 3_600_000) : null;
 
     const attemptedCount = passedCount + failedIds.length;
     const derivedCoveragePct = totalQuestions > 0 ? Math.round((passedCount / totalQuestions) * 100) : 0;
@@ -3283,6 +3306,9 @@ window.StudyRunner = (() => {
       aiAssistedIds: spacing.aiAssistedIds,
       recentAiIds: spacing.recentAiIds,
       hoursSinceLatestAi: spacing.hoursSinceLatestAi,
+      lastCompletedAt: lastCompletedMs > 0 ? new Date(lastCompletedMs).toISOString() : '',
+      lastActivityAt: lastActivityMs > 0 ? new Date(lastActivityMs).toISOString() : '',
+      hoursSinceLastFail,
       totalQuestions,
       passedCount,
       attemptedCount,
@@ -3302,24 +3328,42 @@ window.StudyRunner = (() => {
       dlg.id = 'spacing-nudge-dialog';
       dlg.className = 'member-dialog';
       dlg.setAttribute('aria-labelledby', 'spacing-nudge-title');
-      dlg.style.maxWidth = '460px';
+      dlg.style.maxWidth = '480px';
       document.body.appendChild(dlg);
     }
-    const agoLabel = formatSpacingHours(spacingInfo?.hoursSinceLatestAi ?? 0);
-    const recentCount = Array.isArray(spacingInfo?.recentAiIds) ? spacingInfo.recentAiIds.length : 1;
+    const isCoolingFail = spacingInfo?.reason === 'recent_fail';
+    const protocol = spacingInfo?.protocol || window.StudyCore?.getSubjectSpacingProtocol?.(
+      config?.courseMeta?.courseId || '',
+      config?.courseMeta?.examInfo?.date || ''
+    );
+    const windowLbl = protocol?.windowLabel || '18–48h';
+    const agoLabel = isCoolingFail
+      ? (spacingInfo?.elapsedLabel || `${formatSpacingHours(spacingInfo?.elapsedHours ?? 0)}h ago`)
+      : `${formatSpacingHours(spacingInfo?.hoursSinceLatestAi ?? 0)}h ago`;
+    const recentCount = isCoolingFail
+      ? Math.max(1, Number(spacingInfo?.failCount || config?.onlyQuestionIds?.length || 1))
+      : (Array.isArray(spacingInfo?.recentAiIds) ? spacingInfo.recentAiIds.length : 1);
+    const waitLeftH = Number(spacingInfo?.waitHoursLeft || 0);
+    const badgeCopy = isCoolingFail
+      ? `${recentCount} missed · ${waitLeftH > 0 ? `cool ~${waitLeftH}h` : 'cooling'}`
+      : `${recentCount} AI-assisted (<12h)`;
+    const headline = isCoolingFail
+      ? `Let misses cool ${windowLbl} first?`
+      : 'Wait 12–24h for stronger recall?';
+    const bodyCopy = isCoolingFail
+      ? `Last sat <strong>${esc(agoLabel)}</strong> — answers and solution wording are still hot in short-term memory. ${esc(protocol?.summary || 'Waiting 1 sleep cycle builds far stronger exam recall.')}`
+      : `Solved with AI <strong>${esc(agoLabel)}</strong> — solution may still sit in short-term memory. Spacing research shows waiting 12–24h or drilling another exam first builds stronger exam recall.`;
     dlg.innerHTML = `
       <div style="display:flex;flex-direction:column;gap:12px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
           <span class="eyebrow" style="margin:0">Spacing Research · Memory Check</span>
-          <span class="badge" style="background:var(--bad-soft);color:var(--bad);border:1px solid color-mix(in srgb, var(--bad) 40%, var(--line));font-weight:700">${icon('clock', { size: 12 })}<span>${recentCount} AI-assisted (&lt;12h)</span></span>
+          <span class="badge" style="background:var(--warn-soft, var(--bad-soft));color:var(--warn, var(--bad));border:1px solid color-mix(in srgb, var(--warn, var(--bad)) 40%, var(--line));font-weight:700">${icon('clock', { size: 12 })}<span>${esc(badgeCopy)}</span></span>
         </div>
-        <h2 id="spacing-nudge-title" style="margin:0;font-size:18px">Wait 12–24h for stronger recall?</h2>
-        <p style="margin:0;font-size:14px;line-height:1.5;color:var(--ink)">
-          Solved with AI <strong>${esc(agoLabel)}h ago</strong> — solution may still sit in short-term memory. Spacing research shows waiting 12–24h or drilling another exam first builds stronger exam recall.
-        </p>
+        <h2 id="spacing-nudge-title" style="margin:0;font-size:18px">${esc(headline)}</h2>
+        <p style="margin:0;font-size:14px;line-height:1.5;color:var(--ink)">${bodyCopy}</p>
         <div class="row-actions" style="justify-content:flex-end;gap:8px;margin-top:4px;flex-wrap:wrap">
-          <button type="button" class="ghost-btn" id="btn-spacing-pick-other">Pick Another Exam</button>
-          <button type="button" class="primary-btn" id="btn-spacing-retry-anyway">Retry Anyway</button>
+          <button type="button" class="ghost-btn" id="btn-spacing-retry-anyway">Retry Anyway</button>
+          <button type="button" class="primary-btn" id="btn-spacing-pick-other">Pick Another Exam</button>
         </div>
       </div>
     `;
@@ -3424,6 +3468,31 @@ window.StudyRunner = (() => {
       if (wantsSpacingCheck && spacingInfo.recentAiIds.length > 0) {
         openSpacingNudgeDialog(config, spacingInfo);
         return null;
+      }
+      if (retryFailedOnly && config.mode === 'exam' && window.StudyCore?.computeExamSpacingStatus) {
+        const failMeta = getExamFailureSummary(
+          config.courseMeta?.courseId || '',
+          config.examCollectionId || '',
+          { questionIds: Array.isArray(config.fullExamQuestionIds) ? config.fullExamQuestionIds : validIds }
+        );
+        const failSpacing = window.StudyCore.computeExamSpacingStatus({
+          lastCompletedAt: config.lastCompletedAt || failMeta.lastCompletedAt || failMeta.lastActivityAt,
+          lastActivityAt: failMeta.lastActivityAt,
+          failCount: validIds.length,
+          courseId: config.courseMeta?.courseId || '',
+          examDateIso: config.courseMeta?.examInfo?.date || config.examDateIso || '',
+        });
+        if (failSpacing.state === 'cooling') {
+          openSpacingNudgeDialog(config, {
+            reason: 'recent_fail',
+            failCount: validIds.length,
+            elapsedHours: failSpacing.elapsedHours,
+            elapsedLabel: failSpacing.elapsedLabel,
+            waitHoursLeft: failSpacing.waitHoursLeft,
+            protocol: failSpacing.protocol,
+          });
+          return null;
+        }
       }
     }
 
@@ -5527,27 +5596,21 @@ window.StudyRunner = (() => {
     if (!isSmartSkipExamRun(run)) {
       return fromIdx + 1 < len ? fromIdx + 1 : -1;
     }
-    const isGreen = (qid) => {
+    const isDoneForThisRun = (qid) => {
       const itemSt = run.items?.[qid];
-      if (itemSt?.loggedAttempt) {
-        if (itemSt.loggedAttempt.aiAssisted) return false;
-        const acc = Number(
-          itemSt.loggedAttempt.qualityAccuracy ??
-          itemSt.loggedAttempt.accuracy ??
-          itemSt.loggedAttempt.score ??
-          0
-        );
-        return Number.isFinite(acc) && acc >= 0.85;
-      }
+      // Once a question has been attempted & logged in THIS sit (whether passed, missed, or AI-assisted),
+      // treat it as completed for this run so pressing Next/N on the final question finishes the exam
+      // instead of immediately looping back to short-term-memory retries.
+      if (itemSt?.loggedAttempt) return true;
       if (run.retryFailedOnly) return false;
       const rec = window.StudyApp?.getProgressRecord?.(qid);
       return rec?.status === 'done' && !rec?.aiAssisted;
     };
     for (let i = fromIdx + 1; i < len; i++) {
-      if (!isGreen(run.questionIds[i])) return i;
+      if (!isDoneForThisRun(run.questionIds[i])) return i;
     }
     for (let i = 0; i < fromIdx; i++) {
-      if (!isGreen(run.questionIds[i])) return i;
+      if (!isDoneForThisRun(run.questionIds[i])) return i;
     }
     return -1;
   }
@@ -6520,8 +6583,11 @@ window.StudyRunner = (() => {
     const smartLabel = isSmartLeap
       ? `${smartTargetIsRed ? 'Next Missed' : 'Next Pending'} (Q${smartNextIdx + 1}) →`
       : 'Next →';
-    const nextShortLbl = hasMoreQuestions ? smartLabel : 'Finish';
-    const nextFullLbl = `${hasMoreQuestions ? (isSmartLeap ? smartLabel : 'Next Question →') : 'Finish Run'}${shortcutHelpSpan(sc.next)}`;
+    const finishLabel = activeRun.mode === 'exam'
+      ? (activeRun.retryFailedOnly ? 'Finish Retry' : 'Finish Exam')
+      : 'Finish Run';
+    const nextShortLbl = hasMoreQuestions ? smartLabel : (activeRun.mode === 'exam' ? 'Finish Exam' : 'Finish');
+    const nextFullLbl = `${hasMoreQuestions ? (isSmartLeap ? smartLabel : 'Next Question →') : finishLabel}${shortcutHelpSpan(sc.next)}`;
     const gotItTip = sc.gotIt ? ` (Shortcut: ${sc.gotIt.toUpperCase()})` : '';
     const revisitTip = sc.revisit ? ` (Shortcut: ${sc.revisit.toUpperCase()})` : '';
     const nextEnterTip = sc.next ? ` (Shortcut: ${sc.next.toUpperCase()} / Enter)` : ' (Shortcut: Enter)';
@@ -10094,6 +10160,14 @@ window.StudyRunner = (() => {
           </div>`
         : '';
 
+      const spacingProtocol = window.StudyCore?.getSubjectSpacingProtocol?.(
+        activeRun.courseMeta?.courseId || '',
+        activeRun.courseMeta?.examInfo?.date || ''
+      );
+      const spacingProtocolHtml = examFailedForRetry.length > 0 && spacingProtocol
+        ? `<div class="exam-spacing-protocol-note">${icon('clock', { size: 13 })}<span><strong>Optimal spaced retest (${esc(spacingProtocol.windowLabel)}):</strong> ${esc(spacingProtocol.summary)}</span></div>`
+        : '';
+
       examBreakdownHtml = `
         <div class="exam-outcome-breakdown" style="margin:12px 0;padding:11px 13px;border-radius:11px;border:1px solid var(--line);background:var(--panel-alt)">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
@@ -10104,9 +10178,10 @@ window.StudyRunner = (() => {
             <span class="muted" style="font-size:12px;font-weight:600">${icon('trophy', { size: 12 })} Attempt #${attemptNumDisplay}${displayPbGrade ? ` · PB ${displayPbGrade.letter} (${displayPbPct}%)` : ''}</span>
           </div>
           ${failedPillsHtml}
+          ${spacingProtocolHtml}
           <div class="row-actions" style="margin-top:10px;gap:8px;flex-wrap:wrap">
             ${examFailedForRetry.length > 0
-              ? `<button type="button" class="primary-btn" id="btn-exam-retry-failed" style="background:var(--bad);border-color:var(--bad);color:#fff">${icon('refresh', { size: 13 })}<span>Retry Failed / AI-Assisted (${examFailedForRetry.length})</span></button>`
+              ? `<button type="button" class="ghost-btn" id="btn-exam-retry-failed" title="Wait ${esc(spacingProtocol?.windowLabel || '18–48h')} for strongest long-term recall, or click to retry now">${icon('refresh', { size: 13 })}<span>Retry Failed Now (${examFailedForRetry.length})</span></button>`
               : ''}
             <button type="button" class="ghost-btn" id="btn-exam-retake-full">${icon('refresh', { size: 13 })}<span>Retake Full Exam (#${nextAttemptNum})</span></button>
           </div>

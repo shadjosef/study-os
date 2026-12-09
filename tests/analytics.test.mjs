@@ -510,3 +510,129 @@ test('retake regression guards: completed exams never demote on partial retake a
   const c1 = forecast.courses[0];
   assert.ok(c1.projectedPct >= 80, `Expected aided 90% mock not to tank forecast via Number(null)===0, got ${c1.projectedPct}%`);
 });
+
+// =============================================================================
+// 8. Time-Since-Completed Formatting & Subject-Aware Exam Spaced-Retest Protocol
+// =============================================================================
+test('formatTimeSinceCompact formats elapsed durations cleanly across ranges', () => {
+  const now = Date.parse('2026-12-09T14:00:00Z');
+  assert.equal(analytics.formatTimeSinceCompact('', now), '');
+  assert.equal(analytics.formatTimeSinceCompact('invalid', now), '');
+  assert.equal(analytics.formatTimeSinceCompact(now - 20_000, now), 'just now');
+  assert.equal(analytics.formatTimeSinceCompact(now - 15 * 60_000, now), '15m ago');
+  assert.equal(analytics.formatTimeSinceCompact(now - 4 * 3_600_000, now), '4h ago');
+  assert.equal(analytics.formatTimeSinceCompact(now - 36 * 3_600_000, now), '1d ago');
+  assert.equal(analytics.formatTimeSinceCompact(now - 10 * DAY_MS, now), '10d ago');
+  assert.equal(analytics.formatTimeSinceCompact(now - 16 * DAY_MS, now), '2w ago');
+});
+
+test('getSubjectSpacingProtocol differentiates conceptual MCQ vs procedural courses and compresses near exam day', () => {
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  // Conceptual / MCQ (EXC 3460 OB, EBA 3520 Ethics) far from exam -> 24-48h, blind first
+  const ob = analytics.getSubjectSpacingProtocol('ob-2537', '2026-12-14', now);
+  assert.equal(ob.track, 'conceptual');
+  assert.equal(ob.minHours, 24);
+  assert.equal(ob.idealMaxHours, 72);
+  assert.equal(ob.windowLabel, '24–48h');
+  assert.equal(ob.compressed, false);
+  assert.match(ob.summary, /retry blind first/i);
+  assert.match(ob.retryTip, /blind first/i);
+
+  const ethics = analytics.getSubjectSpacingProtocol('ethics-3520', '2026-12-20', now);
+  assert.equal(ethics.track, 'conceptual');
+  assert.equal(ethics.minHours, 24);
+
+  // Quantitative / Procedural (Accounting, Math, Econ, Python) -> 18-36h, study method then sleep & re-solve blind
+  const acct = analytics.getSubjectSpacingProtocol('acct-3430', '2026-12-20', now);
+  assert.equal(acct.track, 'procedural');
+  assert.equal(acct.minHours, 18);
+  assert.equal(acct.idealMaxHours, 72);
+  assert.equal(acct.windowLabel, '18–36h');
+  assert.equal(acct.compressed, false);
+  assert.match(acct.summary, /re-solve completely blind/i);
+
+  // Near exam (<= 3.5 days) compresses to 12-24h; exam tomorrow (<= 1.2 days) compresses to 6-12h
+  const obNear = analytics.getSubjectSpacingProtocol('ob-2537', '2026-12-03', now);
+  assert.equal(obNear.minHours, 12);
+  assert.equal(obNear.idealMaxHours, 36);
+  assert.equal(obNear.compressed, true);
+
+  const obTomorrow = analytics.getSubjectSpacingProtocol('ob-2537', '2026-12-02', now);
+  assert.equal(obTomorrow.minHours, 6);
+  assert.equal(obTomorrow.idealMaxHours, 24);
+  assert.equal(obTomorrow.compressed, true);
+});
+
+test('computeExamSpacingStatus transitions cooling -> ready -> due accurately and computeExamPaperProgress exposes lastCompletedAt', () => {
+  const now = Date.parse('2026-12-09T14:00:00Z');
+  // 0 fails -> none
+  assert.equal(
+    analytics.computeExamSpacingStatus({ lastCompletedAt: new Date(now - 2 * 3_600_000).toISOString(), failCount: 0, courseId: 'ob-2537', nowMs: now }).state,
+    'none'
+  );
+  // OB 2h after completing -> cooling (22h left of 24h)
+  const obCool = analytics.computeExamSpacingStatus({
+    lastCompletedAt: new Date(now - 2 * 3_600_000).toISOString(),
+    failCount: 4,
+    courseId: 'ob-2537',
+    examDateIso: '2026-12-14',
+    nowMs: now,
+  });
+  assert.equal(obCool.state, 'cooling');
+  assert.equal(obCool.waitHoursLeft, 22);
+  assert.equal(obCool.pillSuffix, 'Cool 22h');
+
+  // OB 28h after completing -> ready
+  const obReady = analytics.computeExamSpacingStatus({
+    lastCompletedAt: new Date(now - 28 * 3_600_000).toISOString(),
+    failCount: 4,
+    courseId: 'ob-2537',
+    examDateIso: '2026-12-14',
+    nowMs: now,
+  });
+  assert.equal(obReady.state, 'ready');
+  assert.equal(obReady.pillSuffix, 'Ready ★');
+
+  // OB 96h (4d) after completing (> 72h idealMaxHours) -> due
+  const obDue = analytics.computeExamSpacingStatus({
+    lastCompletedAt: new Date(now - 96 * 3_600_000).toISOString(),
+    failCount: 4,
+    courseId: 'ob-2537',
+    examDateIso: '2026-12-14',
+    nowMs: now,
+  });
+  assert.equal(obDue.state, 'due');
+  assert.equal(obDue.pillSuffix, 'Due (4d)');
+
+  // Accounting 20h after completing -> already ready (18-36h procedural window!)
+  const acctReady = analytics.computeExamSpacingStatus({
+    lastCompletedAt: new Date(now - 20 * 3_600_000).toISOString(),
+    failCount: 3,
+    courseId: 'acct-3430',
+    examDateIso: '2026-12-20',
+    nowMs: now,
+  });
+  assert.equal(acctReady.state, 'ready');
+
+  // computeExamPaperProgress exposes lastCompletedAt (newest complete attempt) and lastActivityAt
+  const prog = analytics.computeExamPaperProgress(
+    ['ob:q1', 'ob:q2'],
+    {
+      'ob:q1': { status: 'done', lastAttemptAt: '2026-12-09T11:00:00Z' },
+      'ob:q2': { status: 'revisit', lastAttemptAt: '2026-12-09T11:30:00Z' },
+    },
+    new Map(),
+    {
+      completedAttempts: 1,
+      bestPct: 50,
+      gradedCount: 2,
+      totalCount: 2,
+      attemptHistory: [
+        { sessionId: 's1', pct: 50, gradedCount: 2, totalCount: 2, complete: true, completedAt: '2026-12-08T10:00:00Z' },
+      ],
+    },
+    { id: 'ob-mock-1', gradingMode: 'auto' }
+  );
+  assert.equal(prog.lastCompletedAt, '2026-12-08T10:00:00.000Z');
+  assert.equal(prog.lastActivityAt, '2026-12-09T11:30:00.000Z');
+});

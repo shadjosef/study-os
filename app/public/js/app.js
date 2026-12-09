@@ -9762,11 +9762,16 @@ window.StudyApp = (() => {
       const qUnit = c.courseId === 'prog-3021'
         ? (meta.qCount === 1 ? 'task' : 'tasks')
         : (meta.qCount === 1 ? 'Q' : 'Qs');
+      const lastDoneIso = prog.lastCompletedAt || prog.lastActivityAt || '';
+      const timeSinceLabel = lastDoneIso && window.StudyCore?.formatTimeSinceCompact
+        ? window.StudyCore.formatTimeSinceCompact(lastDoneIso)
+        : '';
       const metaBits = [
         meta.qCount ? `${meta.qCount} ${qUnit}` : '',
         `${meta.durMin} min`,
         prog.gradingLabel,
         prog.revisit > 0 ? `${prog.revisit} revisit` : '',
+        timeSinceLabel ? (prog.status === 'completed' ? `Done ${timeSinceLabel}` : `Sat ${timeSinceLabel}`) : '',
       ].filter(Boolean).join(' · ');
 
       // Best attempt + hint/reference status + completed attempts strip
@@ -9891,7 +9896,7 @@ window.StudyApp = (() => {
           })
         : `<span class="prov-badge ${meta.badgeClass}" title="${esc(meta.tooltip)}">${esc(meta.badgeText)}</span>`;
 
-      return `<div class="${cardClasses}" role="button" tabindex="0" aria-label="${esc(examLabel(col.title))} — ${esc(slotRight)}" data-sit-course="${esc(c.courseId)}" data-sit-coll="${esc(col.id)}" data-sit-dur="${meta.durMin}" data-sit-title="${esc(examLabel(col.title))}" data-sit-start-idx="${startIdx}" data-sit-retake="${isFreshRetake ? '1' : '0'}" data-sit-comp-count="${compCount}" data-sit-flawless="${isFlawless ? '1' : '0'}">
+      return `<div class="${cardClasses}" role="button" tabindex="0" aria-label="${esc(examLabel(col.title))} — ${esc(slotRight)}" data-sit-course="${esc(c.courseId)}" data-sit-coll="${esc(col.id)}" data-sit-dur="${meta.durMin}" data-sit-title="${esc(examLabel(col.title))}" data-sit-start-idx="${startIdx}" data-sit-retake="${isFreshRetake ? '1' : '0'}" data-sit-comp-count="${compCount}" data-sit-flawless="${isFlawless ? '1' : '0'}" data-sit-completed-at="${esc(lastDoneIso)}" data-sit-exam-date="${esc(c.examInfo?.date || '')}">
         <div class="exam-pack-body">
           <div class="exam-pack-top">
             ${examBadgeHtml}
