@@ -1,0 +1,16 @@
+{
+  "name": "study-os-edge-geo",
+  "main": "edge-geo-worker.mjs",
+  "compatibility_date": "2026-11-18",
+  "routes": [
+    { "pattern": "studyos.no/*", "zone_name": "studyos.no" },
+    { "pattern": "www.studyos.no/*", "zone_name": "studyos.no" }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "study-os-community",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+    }
+  ]
+}

@@ -287,12 +287,15 @@ def _footer_html(prefix: str) -> str:
       <span {_bi_attrs("Study-OS · Free open university grade data & exam workspace.", "Study-OS · Gratis åpen karakterstatistikk og eksamensverktøy.")}>Study-OS · Free open university grade data &amp; exam workspace.</span>
       <nav aria-label="Footer navigation">
         <a href="{prefix}">App</a>
+        <a href="{prefix}welcome.html" {_bi_attrs("Tour", "Omvisning")}>Tour</a>
+        <a href="{prefix}velkommen.html" lang="nb">Omvisning (NO)</a>
         <a href="{prefix}emnebase.html" {_bi_attrs("Emnebase", "Emnebase")}>Emnebase</a>
         <a href="{prefix}grades/index.html" {_bi_attrs("Global Grades", "Globale karakterer")}>Global Grades</a>
         <a href="{prefix}exchange-gpa-converter.html" {_bi_attrs("Exchange Converter", "Utvekslingskalkulator")}>Exchange Converter</a>
         <a href="{prefix}python-sandbox.html" {_bi_attrs("Python Sandbox", "Python-øving")}>Python Sandbox</a>
         <a href="{prefix}gpa-calculator.html" {_bi_attrs("Norwegian GPA", "Karaktersnitt")}>Norwegian GPA</a>
         <a href="{prefix}universities.html" {_bi_attrs("Universities", "Universiteter")}>Universities</a>
+        <a href="{prefix}uni/canvas-lms.html">Canvas LMS</a>
         <a href="{prefix}privacy.html" {_bi_attrs("Privacy", "Personvern")}>Privacy</a>
         <a href="{prefix}terms.html" {_bi_attrs("Terms", "Vilkår")}>Terms</a>
       </nav>

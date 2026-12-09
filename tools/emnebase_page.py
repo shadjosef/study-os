@@ -358,7 +358,7 @@ def generate_emnebase_page(
     <main id="main-content" tabindex="-1">
       <article class="panel seo-hero" style="margin-bottom:16px">
         <span class="eyebrow" {_bi_attrs(f"Offisiell HK-dir DBH-data ({year_start}–{year_end}) · {total_unis} norske universiteter", f"Official HK-dir DBH data ({year_start}–{year_end}) · {total_unis} Norwegian universities")}>Offisiell HK-dir DBH-data ({escape(year_start)}–{escape(year_end)}) · {total_unis} norske universiteter</span>
-        <h1 {_bi_attrs("Emnebase, karakterstatistikk og pensum", "Course Directory, Grade Statistics & Reading Lists")}>Emnebase, karakterstatistikk og pensum</h1>
+        <h1 {_bi_attrs("Emnebase & karakterstatistikk", "Course Directory & Grade Stats")}>Emnebase &amp; karakterstatistikk</h1>
         <p class="seo-lead" style="margin:6px 0 0">
           <span {_bi_attrs("Sammenlign offisielle karakterfordelinger (A–F), 5-års utvikling og strykprosent på tvers av", "Compare official grade distributions (A–F), 5-year trends, and fail rates across")}>Sammenlign offisielle karakterfordelinger (A–F), 5-års utvikling og strykprosent på tvers av</span> <strong {_bi_attrs(f"{total_courses_fmt} emner", f"{total_courses_en} courses")}>{escape(total_courses_fmt)} emner</strong> <span {_bi_attrs("fra BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT — sammenlign emner side-om-side, legg inn egen eksamenskarakter 100% anonymt, finn gratis bibliotek/NB.no eller laveste bokpris, og øv gratis til eksamen.", "from BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet, and UiT — compare courses side by side, log your own exam grade 100% anonymously, find free library/NB.no editions or the lowest book price, and practice for exams for free.")}>fra BI Oslo, NTNU, UiO, UiB, UiA, NHH, OsloMet og UiT — sammenlign emner side-om-side, legg inn egen eksamenskarakter 100% anonymt, finn gratis bibliotek/NB.no eller laveste bokpris, og øv gratis til eksamen.</span>
         </p>
@@ -497,10 +497,13 @@ def generate_emnebase_page(
       <span {_bi_attrs("Study-OS · Uavhengig studentprosjekt i Norge · Karakterdata fra HK-dir DBH (NLOD).", "Study-OS · Independent student project in Norway · Grade data from HK-dir DBH (NLOD).")}>Study-OS · Uavhengig studentprosjekt i Norge · Karakterdata fra HK-dir DBH (NLOD).</span>
       <nav aria-label="Bunnavigasjon" {_bi_attr("aria-label", "Bunnavigasjon", "Footer navigation")}>
         <a href="./">App</a>
+        <a href="./velkommen.html" lang="nb">Omvisning</a>
+        <a href="./welcome.html">Tour (EN)</a>
         <a href="./tidligere-eksamener.html" {_bi_attrs("Tidligere eksamener", "Past Exams")}>Tidligere eksamener</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
         <a href="./bi-oslo.html">BI Oslo</a>
         <a href="./universities.html" {_bi_attrs("Universiteter", "Universities")}>Universiteter</a>
+        <a href="./uni/canvas-lms.html">Canvas LMS</a>
         <a href="./gpa-calculator.html" {_bi_attrs("Karaktersnitt", "GPA Calculator")}>Karaktersnitt</a>
         <a href="./exchange-gpa-converter.html" {_bi_attrs("Utveksling GPA", "Exchange GPA")}>Utveksling GPA</a>
         <a href="./grades/index.html" {_bi_attrs("Globale karakterer", "Global Grades")}>Globale karakterer</a>
@@ -965,6 +968,7 @@ def generate_past_exams_page(
         <a href="./emnebase.html" {_bi_attrs("Emnebase", "Course Directory")}>Emnebase</a>
         <a href="./norsk.html" lang="nb">Norsk</a>
         <a href="./universities.html" {_bi_attrs("Universiteter", "Universities")}>Universiteter</a>
+        <a href="./uni/canvas-lms.html">Canvas LMS</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
         <a href="./gpa-calculator.html" {_bi_attrs("Karaktersnitt", "GPA Calculator")}>Karaktersnitt</a>
         <a href="./bi-oslo.html">BI Oslo</a>

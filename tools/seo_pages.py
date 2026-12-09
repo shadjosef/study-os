@@ -1076,6 +1076,7 @@ def generate_growth_seo_pages(
       <span data-i18n-nb="{escape(foot_nb, quote=True)}" data-i18n-en="{escape(foot_en, quote=True)}">{escape(foot_nb if is_nb else foot_en)}</span>
       <nav aria-label="{'Bunnlenker' if is_nb else 'Footer links'}">
         <a href="../">App</a>
+        <a href="../{'velkommen.html' if is_nb else 'welcome.html'}" data-i18n-nb="Omvisning" data-i18n-en="Tour">{'Omvisning' if is_nb else 'Tour'}</a>
         <a href="../emnebase.html" data-i18n-nb="Emnebase" data-i18n-en="Course Grades">{'Emnebase' if is_nb else 'Course Grades'}</a>
         <a href="../tidligere-eksamener.html" data-i18n-nb="Tidligere eksamener" data-i18n-en="Past Exams">{'Tidligere eksamener' if is_nb else 'Past Exams'}</a>
         <a href="../universities.html" data-i18n-nb="Universiteter" data-i18n-en="Universities">{'Universiteter' if is_nb else 'Universities'}</a>
@@ -1327,6 +1328,8 @@ def generate_growth_seo_pages(
       <span data-i18n-en="Study-OS · Independent open-source student workspace in Norway." data-i18n-nb="Study-OS · Uavhengig åpen kildekode-studieplattform i Norge.">Study-OS · Independent open-source student workspace in Norway.</span>
       <nav aria-label="Footer links">
         <a href="./">App</a>
+        <a href="./welcome.html" data-i18n-en="Tour" data-i18n-nb="Omvisning">Tour</a>
+        <a href="./velkommen.html" lang="nb">Omvisning (NO)</a>
         <a href="./emnebase.html" data-i18n-en="Course Grades" data-i18n-nb="Emnebase">Course Grades</a>
         <a href="./grades/index.html" data-i18n-en="Global Grades" data-i18n-nb="Globale karakterer">Global Grades</a>
         <a href="./exchange-gpa-converter.html" data-i18n-en="Exchange GPA" data-i18n-nb="Utveksling GPA">Exchange GPA</a>
@@ -1336,6 +1339,7 @@ def generate_growth_seo_pages(
         <a href="./gpa-calculator.html" data-i18n-en="GPA Calculator" data-i18n-nb="Karaktersnitt">GPA Calculator</a>
         <a href="./compare.html" data-i18n-en="Compare" data-i18n-nb="Sammenlign">Compare</a>
         <a href="./bi-canvas-timeedit-sync.html">Canvas Sync</a>
+        <a href="./uni/canvas-lms.html">Canvas LMS</a>
         <a href="./notes.html" data-i18n-en="Notes" data-i18n-nb="Notater">Notes</a>
         <a href="./privacy.html" data-i18n-en="Privacy" data-i18n-nb="Personvern">Privacy</a>
         <a href="./terms.html" data-i18n-en="Terms" data-i18n-nb="Vilkår">Terms</a>
@@ -1540,6 +1544,8 @@ def generate_growth_seo_pages(
       <span data-i18n-nb="Study-OS · Gratis studentverktøy i Norge · Ingen sporing eller reklame." data-i18n-en="Study-OS · Free student tool in Norway · No tracking or ads.">Study-OS · Gratis studentverktøy i Norge · Ingen sporing eller reklame.</span>
       <nav aria-label="Bunnlenker">
         <a href="./">App</a>
+        <a href="./velkommen.html" lang="nb">Omvisning</a>
+        <a href="./welcome.html">Tour (EN)</a>
         <a href="./emnebase.html" data-i18n-nb="Emnebase" data-i18n-en="Course Grades">Emnebase</a>
         <a href="./exchange-gpa-converter.html" data-i18n-nb="Utveksling GPA" data-i18n-en="Exchange GPA">Utveksling GPA</a>
         <a href="./grades/index.html" data-i18n-nb="Globale karakterer" data-i18n-en="Global Grades">Globale karakterer</a>
@@ -1980,6 +1986,8 @@ def generate_growth_seo_pages(
       <span data-i18n-en="Study-OS · Independent open-source student workspace." data-i18n-nb="Study-OS · Uavhengig åpen kildekode-studieplattform.">Study-OS · Independent open-source student workspace.</span>
       <nav aria-label="Footer links">
         <a href="./">App</a>
+        <a href="./welcome.html" data-i18n-en="Tour" data-i18n-nb="Omvisning">Tour</a>
+        <a href="./velkommen.html" lang="nb">Omvisning (NO)</a>
         <a href="./emnebase.html" data-i18n-en="Course Grades" data-i18n-nb="Emnebase">Course Grades</a>
         <a href="./grades/index.html" data-i18n-en="Global Grades" data-i18n-nb="Globale karakterer">Global Grades</a>
         <a href="./exchange-gpa-converter.html" data-i18n-en="Exchange GPA" data-i18n-nb="Utveksling GPA">Exchange GPA</a>
@@ -1989,6 +1997,7 @@ def generate_growth_seo_pages(
         <a href="./norsk.html" lang="nb">Norsk</a>
         <a href="./wiseflow-practice.html">WISEflow</a>
         <a href="./bi-canvas-timeedit-sync.html">Canvas Sync</a>
+        <a href="./uni/canvas-lms.html">Canvas LMS</a>
         <a href="./notes.html" data-i18n-en="Notes" data-i18n-nb="Notater">Notes</a>
         <a href="./privacy.html" data-i18n-en="Privacy" data-i18n-nb="Personvern">Privacy</a>
         <a href="./terms.html" data-i18n-en="Terms" data-i18n-nb="Vilkår">Terms</a>

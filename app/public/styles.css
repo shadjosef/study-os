@@ -14362,7 +14362,7 @@ html[data-theme="dark"] .obs-prose mark.md-highlight {
   border: 0;
   border-bottom: 1px solid var(--obs-tbl-border);
   border-right: 1px solid var(--obs-tbl-border);
-  padding: 9px 12px;
+  padding: 8px 10px;
   vertical-align: top;
   text-align: left;
 }

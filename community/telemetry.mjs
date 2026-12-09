@@ -30,6 +30,7 @@ const ALLOWED_EVENTS = new Set([
   'signup',
   'desktop_download',
   'copy_question',
+  'cwv',
 ]);
 
 const BOT_UA_RE = /bot\b|crawler|spider|slurp|bingpreview|facebookexternalhit|whatsapp|telegrambot|discordbot|headlesschrome|lighthouse|pagespeed|curl\/|wget\/|python-requests|go-http-client|uptime|pingdom|datadog/i;
@@ -455,6 +456,7 @@ export async function getAdminTelemetrySummary(db, now = Date.now()) {
       features: pickTop('feature_use', 16),
       linkLands: pickTop('link_land', 10),
       clientErrors: pickTop('client_error', 10),
+      cwvVitals: pickTop('cwv', 12),
       topPages: pickTop('page_view', 8),
       topTabs: pickTop('tab_view', 8),
       topCourses: pickTop('course_open', 8),

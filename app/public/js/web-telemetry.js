@@ -219,15 +219,69 @@ window.StudyWebTelemetry = (() => {
     track('desktop_download', platform);
   }, true);
 
+  // Real-User Core Web Vitals (RUM: LCP, CLS, INP — bucketed, zero PII, sent once on leave)
+  const cwvState = { lcpMs: -1, cls: 0, inpMs: -1, sent: false };
+  try {
+    if (typeof PerformanceObserver === 'function') {
+      const supported = Array.isArray(PerformanceObserver.supportedEntryTypes)
+        ? PerformanceObserver.supportedEntryTypes
+        : [];
+      if (supported.includes('largest-contentful-paint')) {
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            if (entry.startTime >= 0) cwvState.lcpMs = entry.startTime;
+          }
+        }).observe({ type: 'largest-contentful-paint', buffered: true });
+      }
+      if (supported.includes('layout-shift')) {
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            if (!entry.hadRecentInput && Number.isFinite(entry.value)) {
+              cwvState.cls += entry.value;
+            }
+          }
+        }).observe({ type: 'layout-shift', buffered: true });
+      }
+      if (supported.includes('event')) {
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            const dur = Number(entry.duration || 0);
+            if (entry.interactionId && dur > cwvState.inpMs) cwvState.inpMs = dur;
+          }
+        }).observe({ type: 'event', durationThreshold: 40, buffered: true });
+      }
+    }
+  } catch {}
+
+  function recordCwvOnce() {
+    if (cwvState.sent) return;
+    cwvState.sent = true;
+    const p = cleanPath().slice(0, 32);
+    if (cwvState.lcpMs >= 0) {
+      const b = cwvState.lcpMs <= 2500 ? 'good' : (cwvState.lcpMs <= 4000 ? 'needs_imp' : 'poor');
+      track('cwv', `lcp:${b}:${p}`);
+    }
+    const clsB = cwvState.cls <= 0.1 ? 'good' : (cwvState.cls <= 0.25 ? 'needs_imp' : 'poor');
+    track('cwv', `cls:${clsB}:${p}`);
+    if (cwvState.inpMs >= 0) {
+      const inpB = cwvState.inpMs <= 200 ? 'good' : (cwvState.inpMs <= 500 ? 'needs_imp' : 'poor');
+      track('cwv', `inp:${inpB}:${p}`);
+    }
+  }
+
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
+      recordCwvOnce();
       recordActiveTick(true);
     } else {
       lastTickAt = Date.now();
       lastInputAt = Date.now();
     }
   });
-  window.addEventListener('pagehide', () => recordActiveTick(true));
+  window.addEventListener('pagehide', () => {
+    recordCwvOnce();
+    recordActiveTick(true);
+  });
 
   return { enabled: true, track, flush };
 })();

@@ -21,9 +21,11 @@ from datetime import datetime, timezone
 import hashlib
 from html import escape
 import json
+import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 from typing import Any
 from urllib.parse import quote, unquote, urlsplit
@@ -3100,6 +3102,9 @@ _LAZY_JS_FILES = (
     "duels.js",
     "spotlight-tour.js",
     "exam-recall.js",
+    "vault-export.js",
+    "playbook.js",
+    "pdfcraft-editor.js",
 )
 
 
@@ -3162,6 +3167,60 @@ def _minify_emitted_css(out_dir: Path) -> None:
             minified = minify_css_safe(raw)
             if minified and len(minified) < len(raw):
                 fp.write_text(minified, encoding="utf-8")
+
+
+def _find_esbuild_bin() -> str | None:
+    env_bin = os.environ.get("STUDYOS_ESBUILD_BIN", "").strip()
+    if env_bin and Path(env_bin).is_file():
+        return env_bin
+    found = shutil.which("esbuild")
+    if found:
+        return found
+    for cand in (
+        Path("/tmp/pw-ci/node_modules/.bin/esbuild"),
+        ROOT_DIR / "node_modules" / ".bin" / "esbuild",
+    ):
+        if cand.is_file():
+            return str(cand)
+    return None
+
+
+def _minify_emitted_js(out_dir: Path) -> None:
+    """Minify emitted dist/js/**/*.js in-place via esbuild when available (keeps app/public/ source zero-build)."""
+    esbuild_bin = _find_esbuild_bin()
+    js_dir = out_dir / "js"
+    if not esbuild_bin or not js_dir.is_dir():
+        return
+    targets = [
+        str(p)
+        for p in sorted(js_dir.rglob("*.js"))
+        if p.is_file() and not p.name.endswith(".min.js")
+    ]
+    if not targets:
+        return
+    before_bytes = sum(Path(p).stat().st_size for p in targets)
+    proc = subprocess.run(
+        [
+            esbuild_bin,
+            *targets,
+            "--minify",
+            "--target=es2020",
+            "--keep-names",
+            "--legal-comments=none",
+            "--allow-overwrite",
+            f"--outbase={js_dir}",
+            f"--outdir={js_dir}",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"esbuild JS minification failed: {proc.stderr.strip() or proc.stdout.strip()}")
+    after_bytes = sum(Path(p).stat().st_size for p in targets)
+    saved_kb = (before_bytes - after_bytes) / 1024
+    pct = (1.0 - after_bytes / before_bytes) * 100 if before_bytes else 0.0
+    print(f"Minified {len(targets)} JS files via esbuild: {before_bytes // 1024} KB -> {after_bytes // 1024} KB (-{saved_kb:.0f} KB / -{pct:.1f}%)")
 
 
 def _build_lazy_hash_map(out_dir: Path) -> str:
@@ -3343,6 +3402,7 @@ def finalize_site(
         )
 
     _minify_emitted_css(out_dir)
+    _minify_emitted_js(out_dir)
     out_root = out_dir.resolve()
 
     def _stamp_asset(match: re.Match[str]) -> str:

@@ -92,6 +92,16 @@ window.StudyLazy = (() => {
 
   makeProxy('StudySpotlightTour', 'spotlight-tour.js', ['start', 'maybeStartAfterSignup', 'reset']);
 
+  makeProxy('StudyVaultExport', 'vault-export.js', ['openVaultDialog', 'exportVaultZip']);
+
+  makeProxy('StudyPlaybook', 'playbook.js', ['open', 'close']);
+
+  makeProxy('StudyPdfCraft', 'pdfcraft-editor.js', ['openSource', 'open', 'close'], {
+    isAvailable() {
+      return document.documentElement.dataset.pdfcraft === '1';
+    },
+  });
+
   makeProxy('StudyExamRecall', 'exam-recall.js', ['open', 'close', 'refresh'], {
     init(opts) {
       // Defer lightweight recall badge check until after first paint / idle

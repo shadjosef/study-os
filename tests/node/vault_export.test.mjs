@@ -104,8 +104,10 @@ test('buildZipBytes creates a spec-compliant PKZIP archive readable by Python zi
 
 test('SPA index.html and extension popup wire AI Vault Export & Auto-Mirror cleanly without emojis', () => {
   const indexHtml = fs.readFileSync(path.join(ROOT, 'app', 'public', 'index.html'), 'utf8');
+  const lazyLoader = fs.readFileSync(path.join(ROOT, 'app', 'public', 'js', 'lazy-loader.js'), 'utf8');
   assert.match(indexHtml, /id="btn-ai-vault-export"/);
-  assert.match(indexHtml, /src="\.\/js\/vault-export\.js"/);
+  assert.match(indexHtml, /src="\.\/js\/lazy-loader\.js"/);
+  assert.match(lazyLoader, /makeProxy\('StudyVaultExport',\s*'vault-export\.js'/);
 
   const popupHtml = fs.readFileSync(path.join(ROOT, 'canvas-sync-extension', 'popup.html'), 'utf8');
   assert.match(popupHtml, /id="vault-mirror"/);

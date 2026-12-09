@@ -52,7 +52,7 @@ jobs:
       - name: JSDoc TypeScript check (jsconfig.json)
         run: |
           mkdir -p /tmp/pw-ci
-          npm --prefix /tmp/pw-ci install --no-save typescript@latest playwright-core@latest
+          npm --prefix /tmp/pw-ci install --no-save typescript@latest playwright-core@latest esbuild@latest
           /tmp/pw-ci/node_modules/.bin/tsc --noEmit -p jsconfig.json
 
       - name: Run Node unit tests
@@ -94,10 +94,9 @@ jobs:
             mkdir -p /tmp/pw-ci
             npm --prefix /tmp/pw-ci install --no-save playwright-core@latest
           fi
-          if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
-            /tmp/pw-ci/node_modules/.bin/playwright-core install chromium
-          fi
+          /tmp/pw-ci/node_modules/.bin/playwright-core install chromium
           PLAYWRIGHT_MODULE=/tmp/pw-ci/node_modules/playwright-core node tools/smoke_test_e2e.mjs /tmp/study-os-ci-dist
+          PLAYWRIGHT_MODULE=/tmp/pw-ci/node_modules/playwright-core node tests/e2e/extension_mv3_test.mjs
 
       - name: Fresh-clone CLI & HTTP smoke test (zero data/)
         run: |

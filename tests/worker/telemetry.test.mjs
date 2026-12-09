@@ -255,6 +255,8 @@ test('POST /t rejects untrusted origins and oversized bodies, filters bots, and 
         { event: 'feature_use', dim: 'swap_home' },
         { event: 'link_land', dim: 'course:acct-2527:ch' },
         { event: 'box_check', dim: 'auto_ok' },
+        { event: 'cwv', dim: 'lcp:good:/bi-oslo.html' },
+        { event: 'cwv', dim: 'cls:good:/bi-oslo.html' },
         { event: 'not_allowed_event', dim: 'drop_me' },
       ],
     }),
@@ -290,6 +292,8 @@ test('POST /t rejects untrusted origins and oversized bodies, filters bots, and 
   assert.equal(summary.features[0].dim, 'swap_home');
   assert.equal(summary.linkLands[0].dim, 'course:acct-2527:ch');
   assert.equal(summary.boxCheckBreakdown[0].dim, 'auto_ok');
+  assert.ok(summary.cwvVitals.some((r) => r.dim === 'lcp:good:/bi-oslo.html' && r.total === 1));
+  assert.ok(summary.cwvVitals.some((r) => r.dim === 'cls:good:/bi-oslo.html' && r.total === 1));
   assert.equal(summary.deviceFunnel[0].device, 'desktop');
   assert.equal(summary.deviceFunnel[0].activeSec, 135);
   assert.equal(summary.topPages[0].dim, '/bi-oslo.html');
