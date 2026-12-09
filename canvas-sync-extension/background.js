@@ -92,6 +92,7 @@ function examPortalUrlForSchool(school) {
 const ED_ORIGINS = new Set(['https://edstem.org', 'https://eu.edstem.org', 'https://us.edstem.org', 'https://au.edstem.org']);
 const CLOUD_API = 'https://shadjosef-study-os.shadjosef-study-os.workers.dev';
 const DESKTOP = 'http://127.0.0.1:8765';
+const VAULT_MIRROR_API = `${DESKTOP}/api/vault-mirror`;
 const STUDY_OS_ORIGIN = 'https://studyos.no';
 const STUDY_OS_CONNECT_URL = `${STUDY_OS_ORIGIN}/?connect_extension=1`;
 
@@ -2557,6 +2558,286 @@ async function findOpenStudyTabs() {
   return found;
 }
 
+// ─── Localhost-Only AI Study Vault Mirror (Study-OS Desktop / OneDrive) ───────
+// Strictly opt-in and localhost-only (`127.0.0.1:8765`). Never uploads course PDFs
+// or personal textbooks to Cloudflare or any remote server.
+
+async function hasLocalDesktopPermission() {
+  if (!chrome.permissions?.contains) return true;
+  return await chrome.permissions.contains({ origins: ['http://127.0.0.1/*'] }).catch(() => false);
+}
+
+async function fetchVaultMirrorStatus(timeoutMs = 2200) {
+  if (!(await hasLocalDesktopPermission())) return { available: false, needsPermission: true };
+  try {
+    const res = await fetch(`${VAULT_MIRROR_API}/status`, {
+      method: 'GET',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) return { available: false };
+    const data = await res.json().catch(() => null);
+    return data && typeof data === 'object' ? { available: true, ...data } : { available: false };
+  } catch {
+    return { available: false };
+  }
+}
+
+async function pairVaultMirror() {
+  const res = await fetch(`${VAULT_MIRROR_API}/pair`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+    signal: AbortSignal.timeout(4000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.token) {
+    throw new Error(data?.error || 'Enable Local Study-OS Vault Auto-Sync in Study-OS Desktop Settings first.');
+  }
+  await chrome.storage.local.set({
+    vaultMirrorToken: data.token,
+    vaultMirrorPath: data.vaultPath || '',
+  }).catch(() => {});
+  return data;
+}
+
+async function ensureVaultMirrorToken(forceRepair = false) {
+  if (!forceRepair) {
+    const { vaultMirrorToken = '' } = await chrome.storage.local.get(['vaultMirrorToken']).catch(() => ({}));
+    if (vaultMirrorToken) return vaultMirrorToken;
+  }
+  const paired = await pairVaultMirror();
+  return paired.token;
+}
+
+async function vaultMirrorJson(action, payload, retry = true) {
+  const token = await ensureVaultMirrorToken(false);
+  const res = await fetch(`${VAULT_MIRROR_API}/${action}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(25_000),
+  });
+  if (res.status === 403 && retry) {
+    await ensureVaultMirrorToken(true);
+    return vaultMirrorJson(action, payload, false);
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error || `Local Vault Mirror returned HTTP ${res.status}`);
+  return data;
+}
+
+function parseBasicIcsEvents(icsText) {
+  if (typeof icsText !== 'string' || !icsText.includes('BEGIN:VEVENT')) return [];
+  const unfolded = icsText.replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '');
+  const blocks = unfolded.split('BEGIN:VEVENT').slice(1);
+  const out = [];
+  const fmtDt = (raw) => {
+    const m = String(raw || '').match(/(\d{4})(\d{2})(\d{2})T?(\d{2})?(\d{2})?/);
+    if (!m) return String(raw || '').trim();
+    return m[4] ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}` : `${m[1]}-${m[2]}-${m[3]}`;
+  };
+  for (const blk of blocks.slice(0, 250)) {
+    const body = blk.split('END:VEVENT')[0] || '';
+    const pick = (key) => {
+      const m = body.match(new RegExp(`^${key}(?:;[^:]*)?:(.*)$`, 'mi'));
+      return m ? m[1].replace(/\\n/g, ' ').replace(/\\,/g, ',').trim() : '';
+    };
+    const summary = pick('SUMMARY');
+    const start = fmtDt(pick('DTSTART'));
+    const end = fmtDt(pick('DTEND'));
+    const location = pick('LOCATION');
+    if (summary || start) out.push({ summary, start, end, location });
+  }
+  return out;
+}
+
+async function collectRichCanvasCourseForVault(canvasOrigin, course) {
+  const cid = String(course?.id || '').trim();
+  if (!/^\d{1,12}$/.test(cid)) return null;
+  const apiGet = async (path, timeoutMs = 10_000) => {
+    try {
+      const res = await fetch(`${canvasOrigin}${path}`, {
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!res.ok) return null;
+      return await res.json().catch(() => null);
+    } catch {
+      return null;
+    }
+  };
+
+  const [detail, annsRaw, pagesList, filesRaw] = await Promise.all([
+    apiGet(`/api/v1/courses/${cid}?include[]=syllabus_body&include[]=term`),
+    apiGet(`/api/v1/courses/${cid}/discussion_topics?only_announcements=true&per_page=15`),
+    apiGet(`/api/v1/courses/${cid}/pages?per_page=40&sort=updated_at&order=desc`),
+    apiGet(`/api/v1/courses/${cid}/files?per_page=100&sort=updated_at&order=desc`),
+  ]);
+
+  const announcements = Array.isArray(annsRaw)
+    ? annsRaw.slice(0, 15).map((a) => ({
+        title: String(a?.title || 'Announcement').slice(0, 180),
+        postedAt: String(a?.posted_at || a?.created_at || ''),
+        url: String(a?.html_url || ''),
+        messageHtml: String(a?.message || '').slice(0, 40_000),
+      }))
+    : [];
+
+  const pages = [];
+  if (Array.isArray(pagesList)) {
+    const candidates = pagesList.filter((p) => p?.url && p?.published !== false).slice(0, 22);
+    for (let i = 0; i < candidates.length; i += 4) {
+      const batch = candidates.slice(i, i + 4);
+      const fetched = await Promise.all(
+        batch.map((p) => apiGet(`/api/v1/courses/${cid}/pages/${encodeURIComponent(p.url)}`, 8000)),
+      );
+      for (let j = 0; j < batch.length; j += 1) {
+        const full = fetched[j];
+        if (!full || !full.body) continue;
+        pages.push({
+          title: String(full.title || batch[j].title || batch[j].url).slice(0, 180),
+          urlSlug: String(full.url || batch[j].url),
+          url: String(full.html_url || `${canvasOrigin}/courses/${cid}/pages/${batch[j].url}`),
+          updatedAt: String(full.updated_at || batch[j].updated_at || ''),
+          bodyHtml: String(full.body || '').slice(0, 80_000),
+        });
+      }
+    }
+  }
+
+  const files = Array.isArray(filesRaw)
+    ? filesRaw.slice(0, 100).map((f) => ({
+        id: String(f?.id || ''),
+        name: String(f?.display_name || f?.filename || ''),
+        size: Number(f?.size || 0),
+        updatedAt: String(f?.updated_at || f?.modified_at || ''),
+        downloadUrl: String(f?.url || ''),
+      })).filter((f) => /^\d{1,12}$/.test(f.id) && f.name)
+    : [];
+
+  return {
+    id: cid,
+    code: String(course.code || detail?.course_code || ''),
+    name: String(course.name || detail?.name || `Course ${cid}`),
+    term: String(detail?.term?.name || course.term || ''),
+    url: `${canvasOrigin}/courses/${cid}`,
+    syllabusHtml: String(detail?.syllabus_body || '').slice(0, 80_000),
+    topics: Array.isArray(course.topics) ? course.topics : [],
+    assignments: Array.isArray(course.assignments) ? course.assignments : [],
+    examLinks: Array.isArray(course.examLinks) ? course.examLinks : [],
+    announcements,
+    pages,
+    files,
+  };
+}
+
+async function mirrorSingleCanvasFileToVault(canvasOrigin, fileSpec, token, maxBytes) {
+  const cid = String(fileSpec.courseId || '');
+  const fid = String(fileSpec.fileId || '');
+  const filename = String(fileSpec.filename || `file-${fid}`);
+  let targetUrl = String(fileSpec.downloadUrl || '');
+  if (!/^https:\/\//i.test(targetUrl)) {
+    targetUrl = `${canvasOrigin}/courses/${cid}/files/${fid}/download?download_frd=1`;
+  }
+  const isSameOrigin = targetUrl.startsWith(canvasOrigin);
+  const res = await fetch(targetUrl, {
+    credentials: isSameOrigin ? 'include' : 'omit',
+    redirect: 'follow',
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok || /login|saml|microsoftonline|feide/i.test(res.url || '')) return false;
+  const ctype = (res.headers.get('Content-Type') || '').toLowerCase();
+  const isHtmlExpected = /\.(html?|htm)$/i.test(filename);
+  if (!isHtmlExpected && ctype.includes('text/html')) return false;
+  const buf = await res.arrayBuffer();
+  if (!buf.byteLength || buf.byteLength > maxBytes) return false;
+
+  const uploadRes = await fetch(`${VAULT_MIRROR_API}/file`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/octet-stream',
+      'X-StudyOS-Course-Id': cid,
+      'X-StudyOS-File-Id': fid,
+      'X-StudyOS-Filename': encodeURIComponent(filename),
+      'X-StudyOS-Updated-At': String(fileSpec.updatedAt || ''),
+    },
+    body: buf,
+    signal: AbortSignal.timeout(35_000),
+  });
+  return uploadRes.ok;
+}
+
+async function maybeMirrorCanvasToVault(snapshot, canvasOrigin, school) {
+  const { vaultMirrorEnabled = false } = await chrome.storage.local.get(['vaultMirrorEnabled']).catch(() => ({}));
+  if (!vaultMirrorEnabled) return null;
+  if (!(await hasLocalDesktopPermission())) return null;
+  const status = await fetchVaultMirrorStatus(2000);
+  if (!status.available || !status.enabled) return null;
+
+  const rawCourses = Array.isArray(snapshot?.courses) ? snapshot.courses.slice(0, 24) : [];
+  if (!rawCourses.length) return null;
+
+  const richCourses = [];
+  for (let i = 0; i < rawCourses.length; i += 3) {
+    const batch = rawCourses.slice(i, i + 3);
+    const collected = await Promise.all(batch.map((c) => collectRichCanvasCourseForVault(canvasOrigin, c)));
+    for (const item of collected) {
+      if (item) richCourses.push(item);
+    }
+  }
+  if (!richCourses.length) return null;
+
+  const syncRes = await vaultMirrorJson('sync', {
+    canvasOrigin,
+    school,
+    capturedAt: snapshot.capturedAt || new Date().toISOString(),
+    courses: richCourses,
+  });
+
+  const needed = Array.isArray(syncRes?.neededFiles) ? syncRes.neededFiles : [];
+  let filesMirrored = 0;
+  if (needed.length && status.downloadFiles !== false) {
+    const token = await ensureVaultMirrorToken(false);
+    const maxBytes = Math.min(Number(status.maxFileMb || 50), 150) * 1024 * 1024;
+    // Polite concurrency = 2 to stay gentle on Canvas servers
+    for (let i = 0; i < needed.length; i += 2) {
+      const pair = needed.slice(i, i + 2);
+      const outcomes = await Promise.all(
+        pair.map((f) => mirrorSingleCanvasFileToVault(canvasOrigin, f, token, maxBytes).catch(() => false)),
+      );
+      filesMirrored += outcomes.filter(Boolean).length;
+      if (i + 2 < needed.length) {
+        await new Promise((r) => setTimeout(r, 140));
+      }
+    }
+  }
+  if (syncRes?.vaultPath) {
+    await chrome.storage.local.set({ vaultMirrorPath: syncRes.vaultPath }).catch(() => {});
+  }
+  return {
+    mirrored: true,
+    vaultPath: syncRes?.vaultPath || status.vaultPath || '',
+    coursesWritten: syncRes?.coursesWritten || richCourses.length,
+    pagesWritten: syncRes?.pagesWritten || 0,
+    filesMirrored,
+    totalNeededFiles: syncRes?.totalNeededFiles || 0,
+  };
+}
+
+async function maybeMirrorAuxiliaryToVault(action, payload) {
+  const { vaultMirrorEnabled = false } = await chrome.storage.local.get(['vaultMirrorEnabled']).catch(() => ({}));
+  if (!vaultMirrorEnabled) return null;
+  if (!(await hasLocalDesktopPermission())) return null;
+  const status = await fetchVaultMirrorStatus(1500);
+  if (!status.available || !status.enabled) return null;
+  return await vaultMirrorJson(action, payload).catch(() => null);
+}
+
 async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken) {
   if (site === 'canvas') {
     const [{ result } = {}] = await chrome.scripting.executeScript({ target: { tabId }, func: collectCanvas });
@@ -2582,7 +2863,8 @@ async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken
     if (desktopToken) {
       desktopSummary = await desktopRequest('snapshot', result.snapshot, desktopToken).catch(() => null);
     }
-    if (!cloudSummary && !desktopSummary) {
+    const vaultSummary = await maybeMirrorCanvasToVault(result.snapshot, canvasOrigin, school).catch(() => null);
+    if (!cloudSummary && !desktopSummary && !vaultSummary) {
       throw new Error('Pair your Study-OS account first (paste a 6-char code from studyos.no).');
     }
     const discoveredExamLinks = (Array.isArray(result.snapshot?.courses) ? result.snapshot.courses : [])
@@ -2602,6 +2884,9 @@ async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken
       sharedPublic: Boolean(cloudSummary?.sharedPublic),
       matchedCommunityAssets: cloudSummary?.matchedCommunityAssets || {},
       syncedDesktop: Boolean(desktopSummary),
+      vaultMirrored: Boolean(vaultSummary?.mirrored),
+      vaultMirroredFiles: Number(vaultSummary?.filesMirrored || 0),
+      vaultMirroredPages: Number(vaultSummary?.pagesWritten || 0),
     };
   }
 
@@ -2686,6 +2971,11 @@ async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken
       saveMeta.lastExamLogisticsPlatform = portalLabel;
     }
     await chrome.storage.local.set(saveMeta).catch(() => {});
+    await maybeMirrorAuxiliaryToVault('portal', {
+      examLogistics: Array.isArray(result.examLogistics) ? result.examLogistics : [],
+      deadlines: result.deadlines || [],
+      events: result.events || [],
+    });
     return {
       site: 'portal',
       portalLabel,
@@ -2716,6 +3006,10 @@ async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken
     if (tab?.url && /^https:\/\//i.test(tab.url)) {
       await chrome.storage.local.set({ lastTimeEditUrl: tab.url }).catch(() => {});
     }
+    const vaultEvents = parseBasicIcsEvents(result.calendar || '');
+    if (vaultEvents.length) {
+      await maybeMirrorAuxiliaryToVault('schedule', { events: vaultEvents });
+    }
     return {
       site: 'timeedit',
       eventCount: pushed.eventCount || 0,
@@ -2736,6 +3030,9 @@ async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken
       courses: result.courses,
       threads: Array.isArray(result.threads) ? result.threads : [],
     }, cloudToken);
+    if (Array.isArray(result.threads) && result.threads.length) {
+      await maybeMirrorAuxiliaryToVault('ed', { threads: result.threads });
+    }
     return {
       site: 'ed',
       courses: pushed.syncedCourses || result.courses.length,
@@ -2916,6 +3213,7 @@ async function syncWiseflowLogistics() {
     if (delivered > 0) {
       await chrome.storage.local.remove('pendingWiseflowLogistics').catch(() => {});
     }
+    await maybeMirrorAuxiliaryToVault('portal', { examLogistics: items });
     await flashSuccessBadge();
   }
 
@@ -3183,8 +3481,13 @@ async function handle(message) {
       'lastExamLogisticsPlatform',
       'lastTimeEditUrl',
       'focusTelemetryEnabled',
+      'vaultMirrorEnabled',
+      'vaultMirrorPath',
     ]);
     const openTabs = await findOpenStudyTabs();
+    const vaultMirrorStatus = (stored.vaultMirrorEnabled || await hasLocalDesktopPermission())
+      ? await fetchVaultMirrorStatus(1400)
+      : { available: false };
     const activeCanvasOrigin = openTabs.canvas?.url ? new URL(openTabs.canvas.url).origin : '';
     const canvasOrigin = isCanvasOrigin(activeCanvasOrigin)
       ? activeCanvasOrigin
@@ -3223,6 +3526,9 @@ async function handle(message) {
       wiseflowTabOpen: Boolean(openTabs.wiseflow),
       timeeditUrl: openTabs.timeedit?.url || stored.lastTimeEditUrl || defaultTimetableUrl,
       focusTelemetryEnabled: Boolean(stored.focusTelemetryEnabled),
+      vaultMirrorEnabled: Boolean(stored.vaultMirrorEnabled),
+      vaultMirrorPath: vaultMirrorStatus?.vaultPath || stored.vaultMirrorPath || '',
+      vaultMirrorStatus,
       openSites: {
         canvas: Boolean(openTabs.canvas),
         portal: Boolean(openTabs.portal),
@@ -3252,6 +3558,34 @@ async function handle(message) {
   if (message.action === 'setAutoSync') {
     await chrome.storage.local.set({ autoSyncEnabled: Boolean(message.autoSyncEnabled) });
     return { ok: true };
+  }
+
+  if (message.action === 'setVaultMirror') {
+    const enabled = Boolean(message.enabled);
+    if (!enabled) {
+      await chrome.storage.local.set({ vaultMirrorEnabled: false });
+      return { ok: true, enabled: false };
+    }
+    if (!(await hasLocalDesktopPermission())) {
+      return { ok: false, error: 'Grant local Desktop (127.0.0.1) access in Chrome to enable Vault Auto-Sync.' };
+    }
+    const status = await fetchVaultMirrorStatus(2500);
+    if (!status.available) {
+      return { ok: false, error: 'Study-OS Desktop is not running on 127.0.0.1:8765. Launch Study-OS Desktop first.' };
+    }
+    if (!status.enabled) {
+      return { ok: false, error: 'Turn on Local AI Vault Mirror in Study-OS Desktop Settings first.' };
+    }
+    try {
+      const paired = await pairVaultMirror();
+      await chrome.storage.local.set({
+        vaultMirrorEnabled: true,
+        vaultMirrorPath: paired.vaultPath || status.vaultPath || '',
+      });
+      return { ok: true, enabled: true, vaultPath: paired.vaultPath || status.vaultPath || '', status };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Could not pair with Study-OS Desktop Vault.' };
+    }
   }
 
   if (message.action === 'disconnect') {

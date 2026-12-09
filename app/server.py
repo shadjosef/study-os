@@ -97,6 +97,11 @@ from timetable_planner import (  # noqa: E402
 )
 from tutor_bridge import LiveTutor, with_source_links  # noqa: E402
 from tz import oslo_tz  # noqa: E402
+from vault_mirror import (  # noqa: E402
+    HARD_MAX_FILE_MB,
+    MAX_SYNC_JSON_BYTES,
+    VaultMirror,
+)
 
 OSLO_TZ = oslo_tz()
 STATE_LOCK = threading.RLock()
@@ -745,6 +750,22 @@ LOCAL_PAD_HUB = LocalPadHub()
 CANVAS_BROWSER = CanvasBrowser(STORE.data_dir / "state" / "canvas-browser.json", atomic_write_json)
 CANVAS_BROWSER_API = "/api/canvas/browser/"
 CANVAS_EXTENSION_ROUTES = {CANVAS_BROWSER_API + "link", CANVAS_BROWSER_API + "snapshot"}
+VAULT_MIRROR = VaultMirror(STORE.data_dir, ROOT_DIR)
+VAULT_MIRROR_API = "/api/vault-mirror/"
+VAULT_MIRROR_EXTENSION_ROUTES = {
+    VAULT_MIRROR_API + "status",
+    VAULT_MIRROR_API + "pair",
+    VAULT_MIRROR_API + "sync",
+    VAULT_MIRROR_API + "file",
+    VAULT_MIRROR_API + "schedule",
+    VAULT_MIRROR_API + "portal",
+    VAULT_MIRROR_API + "ed",
+}
+VAULT_MIRROR_WEB_BRIDGE_ROUTES = {
+    VAULT_MIRROR_API + "status",
+    VAULT_MIRROR_API + "config",
+    VAULT_MIRROR_API + "migrate-legacy",
+}
 DESKTOP_BRIDGE_GET_ROUTES = frozenset({
     "/api/desktop/status",
     "/api/desktop/export",
@@ -796,6 +817,15 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
     def _canvas_browser(self) -> CanvasBrowser:
         return getattr(self.server, "canvas_browser", CANVAS_BROWSER)
 
+    def _vault_mirror(self) -> VaultMirror:
+        vm = getattr(self.server, "vault_mirror", None)
+        if vm is not None:
+            return vm
+        store = self._store()
+        if store is STORE:
+            return VAULT_MIRROR
+        return VaultMirror(store.data_dir, store.root)
+
     def _desktop_tracker(self) -> DesktopTracker:
         tracker = getattr(self.server, "desktop_tracker", None)
         if tracker is not None:
@@ -837,6 +867,25 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
                     self.send_header("Access-Control-Allow-Origin", origin)
                     self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
                     self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+        elif route.startswith(VAULT_MIRROR_API):
+            self.send_header("Vary", "Origin")
+            if route in VAULT_MIRROR_EXTENSION_ROUTES and self.is_loopback_request() and extension_origin(origin):
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header(
+                    "Access-Control-Allow-Headers",
+                    "Authorization, Content-Type, X-StudyOS-Course-Id, X-StudyOS-File-Id, X-StudyOS-Filename, X-StudyOS-Updated-At",
+                )
+            elif route in VAULT_MIRROR_WEB_BRIDGE_ROUTES and self.is_loopback_request() and origin in self._trusted_tutor_web_origins():
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
+                if (self.headers.get("Access-Control-Request-Private-Network") or "").strip().lower() == "true":
+                    self.send_header("Access-Control-Allow-Private-Network", "true")
+            elif origin and self.is_valid_host() and origin in self._trusted_local_origins():
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
         elif route == "/api/tutor/live" and self.command in ("POST", "OPTIONS"):
             if self.is_loopback_request() and origin in self._trusted_tutor_web_origins():
                 self.send_header("Vary", "Origin")
@@ -1131,6 +1180,23 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
                     result = self._canvas_browser().status()
             except (ValueError, OSError):
                 self.send_json({"error": "Study-OS could not read the saved Canvas sync."}, status=503)
+                return
+            self.send_json(result)
+            return
+
+        if route == VAULT_MIRROR_API + "status":
+            origin = self.headers.get("Origin") or ""
+            allowed = self.is_desktop_bridge_request(require_origin=False) or (
+                self.is_loopback_request() and extension_origin(origin)
+            )
+            if not allowed:
+                self.send_json({"error": "Vault Mirror status is available locally only."}, status=403)
+                return
+            try:
+                with STATE_LOCK:
+                    result = self._vault_mirror().status(origin=origin if extension_origin(origin) else "")
+            except (ValueError, OSError):
+                self.send_json({"error": "Study-OS could not read local Vault Mirror status."}, status=503)
                 return
             self.send_json(result)
             return
@@ -1570,7 +1636,190 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
             return
         self.send_json(result)
 
-    def handle_canvas_sync(self) -> None:
+    def handle_vault_mirror(self, route: str) -> None:
+        action = route[len(VAULT_MIRROR_API):]
+        if action not in ("config", "migrate-legacy", "pair", "sync", "file", "schedule", "portal", "ed"):
+            self.send_json({"error": "Unknown Vault Mirror action."}, status=404)
+            return
+        origin = self.headers.get("Origin") or ""
+        vm = self._vault_mirror()
+
+        # Desktop UI / studyos.no localhost bridge config routes
+        if action in ("config", "migrate-legacy"):
+            allowed = self.is_local_canvas_request() or (
+                self.is_loopback_request() and origin in self._trusted_tutor_web_origins()
+            )
+            if not allowed:
+                self.send_json({"error": "Configure Local Study-OS Vault from Study-OS Desktop."}, status=403)
+                return
+            if self.headers.get_content_type() != "application/json":
+                self.send_json({"error": "Content-Type must be application/json."}, status=400)
+                return
+            try:
+                payload = self.read_json_body(max_bytes=16_384)
+            except PayloadTooLargeError:
+                self.send_json({"error": "Request body too large."}, status=413)
+                return
+            except (ValueError, BadRequestError) as exc:
+                self.send_json({"error": str(exc)}, status=400)
+                return
+            try:
+                with STATE_LOCK:
+                    if action == "config":
+                        result = vm.configure(payload)
+                    else:
+                        raw_legacy = str(payload.get("legacyPath") or "").strip()
+                        legacy_dir = Path(raw_legacy).expanduser().resolve() if raw_legacy else None
+                        if legacy_dir is None:
+                            home = Path.home()
+                            candidates: list[Path] = []
+                            cs = home / "Library" / "CloudStorage"
+                            if cs.is_dir():
+                                candidates.extend(p / "Canvas-Archive" for p in sorted(cs.glob("OneDrive*")))
+                            candidates.extend(p / "Canvas-Archive" for p in sorted(home.glob("OneDrive*")) if p.is_dir())
+                            candidates.extend([home / "Canvas-Archive", self._store().root.parent / "Canvas-Archive"])
+                            legacy_dir = next((c.resolve() for c in candidates if c.is_dir()), None)
+                        if legacy_dir is None or not legacy_dir.is_dir():
+                            self.send_json({"error": "No legacy Canvas-Archive folder found to migrate."}, status=404)
+                            return
+                        result = vm.import_legacy_canvas_archive(legacy_dir)
+            except PermissionError as exc:
+                self.send_json({"error": str(exc)}, status=403)
+                return
+            except ValueError as exc:
+                self.send_json({"error": str(exc)}, status=400)
+                return
+            except OSError as exc:
+                self.send_json({"error": f"Vault operation failed: {exc}"}, status=503)
+                return
+            self.send_json(result)
+            return
+
+        # Extension-only loopback routes
+        if not (self.is_loopback_request() and extension_origin(origin)):
+            self.send_json({"error": "Vault Mirror sync is only allowed from the Study-OS Chrome extension."}, status=403)
+            return
+
+        if action == "pair":
+            try:
+                if int(self.headers.get("Content-Length", "0") or "0") > 4096:
+                    self.send_json({"error": "Oversized pair request."}, status=413)
+                    return
+                if int(self.headers.get("Content-Length", "0") or "0") > 0:
+                    _ = self.read_json_body(max_bytes=4096)
+                with STATE_LOCK:
+                    result = vm.pair_extension(origin)
+            except PermissionError as exc:
+                self.send_json({"error": str(exc)}, status=403)
+                return
+            except (ValueError, BadRequestError) as exc:
+                self.send_json({"error": str(exc)}, status=400)
+                return
+            self.send_json(result)
+            return
+
+        auth = self.headers.get("Authorization", "")
+        if action == "file":
+            try:
+                with STATE_LOCK:
+                    cfg = vm.verify_extension(origin, auth)
+            except PermissionError as exc:
+                self.send_json({"error": str(exc)}, status=403)
+                return
+            if self.headers.get("Transfer-Encoding"):
+                self.send_json({"error": "Transfer-Encoding is not supported."}, status=400)
+                return
+            try:
+                size = int(self.headers.get("Content-Length", "-1"))
+            except ValueError:
+                self.send_json({"error": "Invalid Content-Length."}, status=400)
+                return
+            max_bytes = min(int(cfg.get("maxFileMb") or 50), HARD_MAX_FILE_MB) * 1024 * 1024
+            if size <= 0:
+                self.send_json({"error": "Empty file body."}, status=400)
+                return
+            if size > max_bytes:
+                self.close_connection = True
+                self.send_json({"error": f"File exceeds {cfg.get('maxFileMb', 50)} MB vault mirror limit."}, status=413)
+                return
+            course_id = (self.headers.get("X-StudyOS-Course-Id") or "").strip()
+            file_id = (self.headers.get("X-StudyOS-File-Id") or "").strip()
+            raw_fname = (self.headers.get("X-StudyOS-Filename") or "").strip()
+            updated_at = (self.headers.get("X-StudyOS-Updated-At") or "").strip()
+            try:
+                filename = urllib.parse.unquote(raw_fname, errors="strict")
+            except Exception:
+                self.send_json({"error": "Invalid X-StudyOS-Filename header."}, status=400)
+                return
+            self.connection.settimeout(45)
+            chunks: list[bytes] = []
+            remaining = size
+            while remaining > 0:
+                chunk = self.rfile.read(min(remaining, 1024 * 1024))
+                if not chunk:
+                    self.send_json({"error": "Incomplete file upload."}, status=400)
+                    return
+                chunks.append(chunk)
+                remaining -= len(chunk)
+            raw_bytes = b"".join(chunks)
+            try:
+                with STATE_LOCK:
+                    result = vm.save_course_file(
+                        course_id=course_id,
+                        file_id=file_id,
+                        filename=filename,
+                        raw_bytes=raw_bytes,
+                        updated_at=updated_at,
+                    )
+            except PermissionError as exc:
+                self.send_json({"error": str(exc)}, status=403)
+                return
+            except ValueError as exc:
+                self.send_json({"error": str(exc)}, status=400)
+                return
+            except OSError as exc:
+                self.send_json({"error": f"Could not write vault file: {exc}"}, status=503)
+                return
+            self.send_json(result, status=201)
+            return
+
+        # JSON sync actions: sync, schedule, portal, ed
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length > MAX_SYNC_JSON_BYTES:
+                self.close_connection = True
+                self.send_json({"error": "Oversized Vault Mirror sync payload."}, status=413)
+                return
+            if length <= 0 or self.headers.get_content_type() != "application/json":
+                raise BadRequestError("Content-Type must be application/json.")
+            payload = self.read_json_body(max_bytes=MAX_SYNC_JSON_BYTES)
+        except PayloadTooLargeError:
+            self.send_json({"error": "Oversized Vault Mirror sync payload."}, status=413)
+            return
+        except (ValueError, BadRequestError, RecursionError) as exc:
+            self.send_json({"error": str(exc)}, status=400)
+            return
+        try:
+            with STATE_LOCK:
+                vm.verify_extension(origin, auth)
+                if action == "sync":
+                    result = vm.sync_canvas_snapshot(payload)
+                elif action == "schedule":
+                    result = vm.sync_schedule_portal("timeedit", payload)
+                elif action == "portal":
+                    result = vm.sync_schedule_portal("portal", payload)
+                else:
+                    result = vm.sync_ed_threads(payload)
+        except PermissionError as exc:
+            self.send_json({"error": str(exc)}, status=403)
+            return
+        except ValueError as exc:
+            self.send_json({"error": str(exc)}, status=400)
+            return
+        except OSError as exc:
+            self.send_json({"error": f"Could not write to Study-OS Vault: {exc}"}, status=503)
+            return
+        self.send_json(result)
         store = self._store()
         if not self.is_local_canvas_request():
             self.send_json({"error": "Open Canvas Sync from the local Study-OS app."}, status=403)
@@ -2021,6 +2270,10 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
 
         if route.startswith(CANVAS_BROWSER_API):
             self.handle_canvas_browser(route)
+            return
+
+        if route.startswith(VAULT_MIRROR_API):
+            self.handle_vault_mirror(route)
             return
 
         if route == "/api/canvas/sync":

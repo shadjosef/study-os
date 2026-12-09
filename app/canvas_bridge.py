@@ -101,6 +101,7 @@ def looks_like_canvas_archive(path: Path) -> bool:
     if not path.is_dir():
         return False
     markers = (
+        path / "vault-manifest.json",
         path / "SYNC_REPORT.json",
         path / ".canvas-sync.json",
         path / "canvas-sync" / "resync_app.py",
@@ -110,51 +111,76 @@ def looks_like_canvas_archive(path: Path) -> bool:
     if any(m.exists() for m in markers):
         return True
     try:
-        return any(
+        if any(
             sub.is_dir() and re.search(r"--\d+$", sub.name)
             for sub in path.iterdir()
-        )
+        ):
+            return True
+        courses_dir = path / "courses"
+        if courses_dir.is_dir():
+            return any(
+                sub.is_dir() and re.search(r"--\d+$", sub.name)
+                for sub in courses_dir.iterdir()
+            )
+        return False
     except OSError:
         return False
 
 
 def resolve_canvas_archive(study_os_root: Path, data_dir: Path | None = None) -> Path | None:
-    """Locate the student's `Canvas-Archive` directory across env, settings, sibling, or OneDrive."""
+    """Locate the student's `Study-OS-Vault` or `Canvas-Archive` directory across env, settings, sibling, or OneDrive."""
     candidates: list[Path] = []
 
     env_val = os.environ.get("STUDY_OS_CANVAS_ARCHIVE", "").strip()
     if env_val:
         candidates.append(Path(env_val).expanduser())
 
+    vault_env = os.environ.get("STUDY_OS_VAULT_MIRROR", "").strip()
+    if vault_env:
+        candidates.append(Path(vault_env).expanduser())
+
     if data_dir is not None:
-        cfg_val = str(load_settings(data_dir).get("canvasArchivePath") or "").strip()
+        settings = load_settings(data_dir)
+        vault_cfg = str(settings.get("vaultMirrorPath") or "").strip()
+        if vault_cfg:
+            candidates.append(Path(vault_cfg).expanduser())
+        cfg_val = str(settings.get("canvasArchivePath") or "").strip()
         if cfg_val:
             candidates.append(Path(cfg_val).expanduser())
 
-    candidates.append(study_os_root.parent / "Canvas-Archive")
+    candidates.extend(
+        [
+            study_os_root.parent / "Study-OS-Vault",
+            study_os_root.parent / "Canvas-Archive",
+        ]
+    )
 
     home = Path.home()
     candidates.extend(
         [
+            home / "Study-OS-Vault",
+            home / "Documents" / "Study-OS-Vault",
             home / "Canvas-Archive",
             home / "Documents" / "Canvas-Archive",
         ]
     )
 
-    # Check macOS / Windows OneDrive roots if sibling lookup did not match
+    # Check macOS / Windows OneDrive roots if sibling lookup did not match (prefer Study-OS-Vault over legacy Canvas-Archive)
     cloud_storage = home / "Library" / "CloudStorage"
+    od_roots: list[Path] = []
     if cloud_storage.is_dir():
         try:
-            for od in sorted(cloud_storage.glob("OneDrive*")):
-                candidates.append(od / "Canvas-Archive")
+            od_roots.extend(sorted(p for p in cloud_storage.glob("OneDrive*") if p.is_dir()))
         except OSError:
             pass
     try:
-        for od in sorted(home.glob("OneDrive*")):
-            if od.is_dir():
-                candidates.append(od / "Canvas-Archive")
+        od_roots.extend(sorted(p for p in home.glob("OneDrive*") if p.is_dir()))
     except OSError:
         pass
+    for od in od_roots:
+        candidates.append(od / "Study-OS-Vault")
+    for od in od_roots:
+        candidates.append(od / "Canvas-Archive")
 
     for cand in candidates:
         try:
@@ -214,31 +240,77 @@ def _extract_course_codes_from_current(archive_dir: Path) -> dict[str, str]:
 
 
 def _infer_course_code(canvas_id: str, folder_path: Path, code_map: dict[str, str]) -> str:
+    course_json = folder_path / "course.json"
+    if course_json.is_file():
+        try:
+            c_meta = json.loads(course_json.read_text(encoding="utf-8"))
+            raw_c = str(c_meta.get("code") or "").strip()
+            m_c = re.search(r"\b([A-ZÆØÅ]{2,4})\s?(\d{4,5})\b", raw_c, re.I)
+            if m_c:
+                return f"{m_c.group(1).upper()} {m_c.group(2)}"
+        except Exception:
+            pass
     if canvas_id in code_map:
         return code_map[canvas_id]
-    files_dir = folder_path / "Files"
-    if files_dir.is_dir():
-        counts: dict[str, int] = {}
+    m_name = re.match(r"^([A-ZÆØÅ]{2,4})\s?(\d{4,5})\b", folder_path.name, re.I)
+    if m_name:
+        return f"{m_name.group(1).upper()} {m_name.group(2)}"
+    seen_dirs: set[Path] = set()
+    counts: dict[str, int] = {}
+    for sub_name in ("Files", "files"):
+        files_dir = folder_path / sub_name
+        if not files_dir.is_dir():
+            continue
+        rdir = files_dir.resolve()
+        if rdir in seen_dirs:
+            continue
+        seen_dirs.add(rdir)
         for f in files_dir.iterdir():
             m = re.search(r"\b([A-ZÆØÅ]{2,4}\s?\d{4,5})\b", f.name)
             if m:
                 norm = re.sub(r"^([A-ZÆØÅ]{2,4})\s*(\d{4,5})$", r"\1 \2", m.group(1).upper())
                 counts[norm] = counts.get(norm, 0) + 1
-        if counts:
-            return max(counts.items(), key=lambda kv: kv[1])[0]
+    if counts:
+        return max(counts.items(), key=lambda kv: kv[1])[0]
     return f"CANVAS {canvas_id}"
 
 
 def _discover_archive_courses(archive_dir: Path) -> list[dict[str, str]]:
-    report_path = archive_dir / "SYNC_REPORT.json"
     found: dict[str, dict[str, str]] = {}
+
+    # 1. Study-OS-Vault manifest (`vault-manifest.json` + `courses/<folder>`)
+    vault_manifest = archive_dir / "vault-manifest.json"
+    if vault_manifest.is_file():
+        try:
+            vm = json.loads(vault_manifest.read_text(encoding="utf-8"))
+            courses_obj = vm.get("courses") if isinstance(vm, dict) else None
+            if isinstance(courses_obj, dict):
+                for cid_key, c in courses_obj.items():
+                    if not isinstance(c, dict):
+                        continue
+                    cid = str(c.get("canvasId") or cid_key or "").strip()
+                    folder = str(c.get("folder") or "").strip()
+                    if not cid or not folder:
+                        continue
+                    rel_folder = folder if folder.startswith("courses/") else f"courses/{folder}"
+                    if (archive_dir / rel_folder).is_dir():
+                        found[cid] = {
+                            "canvasId": cid,
+                            "name": str(c.get("name") or folder.rsplit("--", 1)[0]),
+                            "folder": rel_folder,
+                        }
+        except Exception:
+            pass
+
+    # 2. Legacy `SYNC_REPORT.json`
+    report_path = archive_dir / "SYNC_REPORT.json"
     if report_path.is_file():
         try:
             rep = json.loads(report_path.read_text(encoding="utf-8"))
             for c in rep.get("courses") or []:
                 cid = str(c.get("id") or "").strip()
                 folder = str(c.get("folder") or "").strip()
-                if cid and folder and (archive_dir / folder).is_dir():
+                if cid and folder and cid not in found and (archive_dir / folder).is_dir():
                     found[cid] = {
                         "canvasId": cid,
                         "name": str(c.get("name") or folder.rsplit("--", 1)[0]),
@@ -246,6 +318,20 @@ def _discover_archive_courses(archive_dir: Path) -> list[dict[str, str]]:
                     }
         except Exception:
             pass
+
+    # 3. Direct folder scan inside `courses/` (Study-OS-Vault) and root (legacy Canvas-Archive)
+    courses_sub = archive_dir / "courses"
+    if courses_sub.is_dir():
+        for sub in sorted(courses_sub.iterdir()):
+            if not sub.is_dir():
+                continue
+            m = re.match(r"^(.+)--(\d+|local-[1-9]\d*)$", sub.name)
+            if m and m.group(2) not in found:
+                found[m.group(2)] = {
+                    "canvasId": m.group(2),
+                    "name": m.group(1),
+                    "folder": f"courses/{sub.name}",
+                }
 
     for sub in sorted(archive_dir.iterdir()):
         if not sub.is_dir():
@@ -266,8 +352,13 @@ def canvas_course_documents(archive_dir: Path, canvas_id: str, *, tutoring: bool
     if not course:
         return []
     course_folder = archive_dir / course["folder"]
-    folder = (course_folder if tutoring else course_folder / "Files").resolve()
-    if archive_dir not in folder.parents:
+    if tutoring:
+        folder = course_folder.resolve()
+    else:
+        cand_upper = course_folder / "Files"
+        cand_lower = course_folder / "files"
+        folder = (cand_upper if cand_upper.is_dir() else cand_lower).resolve()
+    if archive_dir not in folder.parents or not folder.is_dir():
         return []
     types = TUTOR_DOCUMENT_TYPES if tutoring else COURSE_DOCUMENT_TYPES
     return [
@@ -319,16 +410,30 @@ def inspect_canvas_archive(
     has_resync = resync_script.is_file() or mac_app.is_dir() or win_cmd.is_file()
 
     report_path = archive_dir / "SYNC_REPORT.json"
+    vault_manifest_path = archive_dir / "vault-manifest.json"
     last_sync_iso: str | None = None
-    if report_path.is_file():
+    timetable_available = False
+
+    if vault_manifest_path.is_file():
+        try:
+            vm_meta = json.loads(vault_manifest_path.read_text(encoding="utf-8"))
+            if isinstance(vm_meta, dict):
+                if vm_meta.get("lastSyncAt"):
+                    last_sync_iso = str(vm_meta["lastSyncAt"])
+                sched_obj = vm_meta.get("schedule") if isinstance(vm_meta.get("schedule"), dict) else {}
+                if sched_obj.get("events") or sched_obj.get("examLogistics"):
+                    timetable_available = True
+        except Exception:
+            pass
+    if not last_sync_iso and report_path.is_file():
         last_sync_iso = datetime.fromtimestamp(report_path.stat().st_mtime, tz=OSLO_TZ).isoformat()
 
     current_path = archive_dir / "ASSISTANT_CONTEXT" / "CURRENT.json"
-    timetable_available = False
     if current_path.is_file():
         try:
             cur_meta = json.loads(current_path.read_text(encoding="utf-8"))
-            timetable_available = bool((cur_meta.get("timetable") or {}).get("events"))
+            if (cur_meta.get("timetable") or {}).get("events"):
+                timetable_available = True
             if not last_sync_iso and cur_meta.get("published_at"):
                 last_sync_iso = str(cur_meta["published_at"])
         except Exception:
@@ -347,9 +452,14 @@ def inspect_canvas_archive(
 
         pdfs: list[Path] = []
         notebooks: list[Path] = []
-        for sub_rel in ("Files", "Practice"):
+        seen_sub_dirs: set[Path] = set()
+        for sub_rel in ("Files", "files", "Practice"):
             sub_dir = folder_path / sub_rel
             if sub_dir.is_dir():
+                rsub = sub_dir.resolve()
+                if rsub in seen_sub_dirs:
+                    continue
+                seen_sub_dirs.add(rsub)
                 pdfs.extend(sorted(sub_dir.rglob("*.pdf")))
                 notebooks.extend(sorted(sub_dir.rglob("*.ipynb")))
 
@@ -399,8 +509,9 @@ def inspect_canvas_archive(
 
     return {
         "connected": True,
-        "configuredPath": cfg.get("canvasArchivePath") or "",
+        "configuredPath": cfg.get("vaultMirrorPath") or cfg.get("canvasArchivePath") or "",
         "archivePath": str(archive_dir),
+        "vaultFormat": "study-os-vault-v1" if vault_manifest_path.is_file() else "legacy-canvas-archive",
         "hasResyncApp": has_resync,
         "lastSyncAt": last_sync_iso,
         "timetableAvailable": timetable_available,
@@ -763,9 +874,14 @@ def build_course_bank_from_canvas_folder(
 
     all_pdfs: list[Path] = []
     all_nbs: list[Path] = []
-    for sub_name in ("Files", "Practice"):
+    seen_sub_dirs: set[Path] = set()
+    for sub_name in ("Files", "files", "Practice"):
         sub_dir = folder_path / sub_name
         if sub_dir.is_dir():
+            rsub = sub_dir.resolve()
+            if rsub in seen_sub_dirs:
+                continue
+            seen_sub_dirs.add(rsub)
             all_pdfs.extend(sorted(sub_dir.rglob("*.pdf")))
             all_nbs.extend(sorted(sub_dir.rglob("*.ipynb")))
 

@@ -3155,6 +3155,10 @@ window.StudyApp = (() => {
       const sub = document.getElementById('settings-archive-path-sub');
       if (sub) sub.textContent = ca.connected ? (ca.archivePath || 'Connected') : 'Not connected — tap to choose folder';
     }
+    const vaultValEl = document.getElementById('settings-vault-export-value');
+    if (vaultValEl) {
+      vaultValEl.textContent = (!isStaticWeb && ca.vaultFormat === 'study-os-vault-v1') ? 'Auto-Sync' : 'Export';
+    }
 
     window.StudyUI.updateSettingsIndicators?.();
   }
@@ -18817,6 +18821,19 @@ window.StudyApp = (() => {
       mobileMoreDialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e)) mobileMoreDialog.close(); });
     }
     document.getElementById('nav-brand')?.addEventListener('click', () => navigate('home'));
+    document.getElementById('btn-ai-vault-export')?.addEventListener('click', () => {
+      window.StudyUI.closeSettings?.();
+      const ws = isStaticWeb ? loadWebState() : {};
+      const snap = ws?.canvasSnapshot || {};
+      const syncedCourses = Array.isArray(snap.courses) ? snap.courses : [];
+      const deadlines = syncedCourses.flatMap((c) => (Array.isArray(c.assignments) ? c.assignments.map((a) => ({ ...a, courseCode: c.code || '', canvasCourseId: c.id || '' })) : []));
+      window.StudyVaultExport?.openVaultDialog?.({
+        boot,
+        syncedCourses,
+        deadlines,
+        onToast: toast,
+      });
+    });
     document.getElementById('btn-export-backup')?.addEventListener('click', () => {
       exportBackupFile();
       toast('Exported Study-OS backup.');

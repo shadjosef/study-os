@@ -10,6 +10,9 @@ const shareWrap = document.getElementById('share-wrap');
 const shareCheckbox = document.getElementById('share-public');
 const telemetryWrap = document.getElementById('telemetry-wrap');
 const telemetryCheckbox = document.getElementById('focus-telemetry');
+const vaultMirrorWrap = document.getElementById('vault-mirror-wrap');
+const vaultMirrorCheckbox = document.getElementById('vault-mirror');
+const vaultMirrorSub = document.getElementById('vault-mirror-sub');
 const syncBtn = document.getElementById('sync-btn');
 const wiseflowBtn = document.getElementById('wiseflow-sync-btn');
 const wiseflowBtnLabel = document.getElementById('wiseflow-sync-label');
@@ -181,6 +184,7 @@ function showPair(message = 'Connect Study-OS Sync to your account.') {
   autoSyncWrap.hidden = true;
   shareWrap.hidden = true;
   if (telemetryWrap) telemetryWrap.hidden = true;
+  if (vaultMirrorWrap) vaultMirrorWrap.hidden = true;
   syncBtn.hidden = true;
   disconnectBtn.hidden = true;
 }
@@ -210,10 +214,13 @@ function formatResultLine(item) {
   }
   const school = s.school ? `${s.school} Canvas` : 'Canvas';
   const examBits = s.examLinks ? `, ${s.examLinks} exam link${s.examLinks === 1 ? '' : 's'}` : '';
+  const vaultBits = s.vaultMirrored
+    ? (s.vaultMirroredFiles > 0 ? ` · Vault +${s.vaultMirroredFiles} file${s.vaultMirroredFiles === 1 ? '' : 's'}` : ' · Vault synced')
+    : '';
   const note = s.sharedPublic ? ` · ${s.createdCount} new, ${s.updatedCount} merged` : ' · private';
   return {
     cls: 'ok',
-    text: `${school}: ${s.courses} course${s.courses === 1 ? '' : 's'}, ${s.deadlines} deadlines${examBits}${note}`,
+    text: `${school}: ${s.courses} course${s.courses === 1 ? '' : 's'}, ${s.deadlines} deadlines${examBits}${vaultBits}${note}`,
   };
 }
 
@@ -235,6 +242,25 @@ async function refreshState(autoSync = false) {
   autoSyncCheckbox.checked = info.autoSyncEnabled !== false;
   shareCheckbox.checked = info.sharePublic !== false;
   if (telemetryCheckbox) telemetryCheckbox.checked = Boolean(info.focusTelemetryEnabled);
+  if (vaultMirrorCheckbox) {
+    vaultMirrorCheckbox.checked = Boolean(info.vaultMirrorEnabled);
+    if (vaultMirrorSub) {
+      const vm = info.vaultMirrorStatus || {};
+      const shortPath = (info.vaultMirrorPath || vm.vaultPath || '').split('/').slice(-2).join('/');
+      if (info.vaultMirrorEnabled && vm.available && vm.enabled) {
+        const counts = `${vm.courseCount || 0} courses, ${vm.fileCount || 0} files`;
+        vaultMirrorSub.textContent = shortPath
+          ? `Live -> ${shortPath} (${counts})`
+          : `Live localhost mirror active (${counts})`;
+      } else if (info.vaultMirrorEnabled) {
+        vaultMirrorSub.textContent = shortPath
+          ? `Paused (open Study-OS Desktop to mirror to ${shortPath})`
+          : 'Paused (open Study-OS Desktop on 127.0.0.1:8765 to mirror)';
+      } else {
+        vaultMirrorSub.textContent = 'Mirrors courses, Markdown pages, deadlines & PDFs straight to your Study-OS Desktop folder over localhost.';
+      }
+    }
+  }
 
   if (!info.connectedCloud && !info.connectedDesktop) {
     showPair();
@@ -246,6 +272,7 @@ async function refreshState(autoSync = false) {
   autoSyncWrap.hidden = false;
   shareWrap.hidden = false;
   if (telemetryWrap) telemetryWrap.hidden = false;
+  if (vaultMirrorWrap) vaultMirrorWrap.hidden = false;
 
   if (openCount === 0) {
     const who = info.nickname ? `Connected as ${info.nickname}. ` : 'Connected to Study-OS. ';
@@ -349,6 +376,40 @@ telemetryCheckbox?.addEventListener('change', async () => {
   try {
     await chrome.runtime.sendMessage({ action: 'setFocusTelemetry', enabled: want });
   } catch {}
+});
+
+vaultMirrorCheckbox?.addEventListener('change', async () => {
+  const want = Boolean(vaultMirrorCheckbox.checked);
+  if (want) {
+    const granted = await chrome.permissions.request({ origins: ['http://127.0.0.1/*'] }).catch(() => false);
+    if (!granted) {
+      vaultMirrorCheckbox.checked = false;
+      if (vaultMirrorSub) vaultMirrorSub.textContent = 'Localhost (127.0.0.1) access is required for Desktop Vault auto-sync.';
+      return;
+    }
+  }
+  vaultMirrorCheckbox.disabled = true;
+  try {
+    const res = await chrome.runtime.sendMessage({ action: 'setVaultMirror', enabled: want });
+    if (!res?.ok) {
+      vaultMirrorCheckbox.checked = false;
+      if (vaultMirrorSub) vaultMirrorSub.textContent = res?.error || 'Could not connect to Study-OS Desktop Vault.';
+    } else if (want) {
+      const shortPath = (res.vaultPath || '').split('/').slice(-2).join('/');
+      const vm = res.status || {};
+      if (vaultMirrorSub) {
+        vaultMirrorSub.textContent = shortPath
+          ? `Live -> ${shortPath} (${vm.courseCount || 0} courses, ${vm.fileCount || 0} files)`
+          : 'Live localhost mirror connected to Study-OS Desktop.';
+      }
+    } else if (vaultMirrorSub) {
+      vaultMirrorSub.textContent = 'Mirrors courses, Markdown pages, deadlines & PDFs straight to your Study-OS Desktop folder over localhost.';
+    }
+  } catch {
+    vaultMirrorCheckbox.checked = false;
+  } finally {
+    vaultMirrorCheckbox.disabled = false;
+  }
 });
 
 const OPTIONAL_PORTAL_ORIGINS = [
