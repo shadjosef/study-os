@@ -254,3 +254,15 @@ Checks required fields, duplicate IDs, image asset existence, and `wiseflowField
    pkill -f "Study-OS/app/server.py" || true
    nohup python3 app/server.py >> "$HOME/Library/Logs/StudyOS/server.log" 2>&1 </dev/null &
    ```
+
+---
+
+## 5. Reference Sheet & Question Bank Typography Standard (Enforced in CI)
+
+All LLMs authoring or editing Obsidian Reference Sheets (`../Obsidian Vault/*/*.md`) or course banks (`data/courses/*/bank.json`, `site-pack/static-data/`) MUST obey these 5 formatting rules (verified automatically by `tests/python/test_build_and_obsidian.py`):
+
+1. **Zero prose backtick spam**: Reserve backticks (`` `...` ``) strictly for code, formulas/identifiers in coding/SQL courses, filenames (`Lesson 1.pdf`, `bank.json`), and CLI commands. Never wrap ordinary numbers (`25`, `85%`), years (`2019`), citations (`Sverdrup & Schei, 2015`), slide numbers, or conceptual theory names (`Status Characteristics Theory`, `SDT`) in backticks — backticks render as monospace code pills and break clean reading flow & Clean Reading Mode citation toggling.
+2. **Never put LaTeX inside backticks**: Write `$\beta = .58$`, NEVER `` `\beta = .58` ``.
+3. **Never write unescaped `$amount ... $amount` pairs on the same line/paragraph**: Escape literal currency signs (`\$1,200/seat`, `\$950/seat`) or write `USD 1,200` / `NOK 1,200` so KaTeX and Obsidian never mistake prose between two prices for inline math.
+4. **Use `≈` instead of bare `~` pairs for approximations**: Write `≈35–37%` and `≈75%` instead of `~35–37% ... ~75%` so GFM single-tilde strikethrough (`~...~`) never corrupts paragraphs.
+5. **Cross-referenced figures**: Whenever prose cites `(Figure X.Y)` or `(Figure X.Yb)`, ensure the note contains a matching `![alt](path)` immediately followed by `*Figure X.Y: ...*` so both Desktop (`obsidian_sync.py`) and Static Web (`app.js`) automatically attach the diagram inside Focused Reference subsections.

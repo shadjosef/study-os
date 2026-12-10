@@ -27683,4 +27683,20 @@ html[data-theme="dark"] .access-lock-overlay {
   resize: vertical;
 }
 
+/* Timeless Flow Mode (opt-in clockless ambient session pill) */
+.live-clock-pill.is-flow-clockless {
+  letter-spacing: 0.01em;
+  background: color-mix(in srgb, var(--accent) 11%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+  color: var(--accent);
+}
+.live-clock-pill.is-flow-clockless:hover {
+  border-color: var(--accent);
+}
+.live-clock-pill.is-flow-clockless.flow-pill-prime {
+  background: color-mix(in srgb, var(--good) 14%, var(--panel));
+  border-color: color-mix(in srgb, var(--good) 40%, var(--line));
+  color: var(--good);
+}
+
 

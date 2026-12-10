@@ -202,6 +202,53 @@ def normalize_heading_match(raw: str) -> str:
     return re.sub(r"\s+", " ", cleaned.lower()).strip()
 
 
+def attach_referenced_figures(full_md: str, slice_md: str) -> str:
+    """When a focused subsection cites `Figure X.Y` located elsewhere in the note,
+    automatically attach the matching image + caption block right under the section heading
+    if the image is not already inside `slice_md`."""
+    if not full_md or not slice_md:
+        return slice_md
+    cited = list(dict.fromkeys(re.findall(r"\bFigure\s+(\d+\.\d+)", slice_md, re.I)))
+    if not cited:
+        return slice_md
+    full_lines = full_md.splitlines()
+    fig_blocks: dict[str, tuple[str, str]] = {}
+    for idx, ln in enumerate(full_lines):
+        stripped = ln.strip()
+        if not (stripped.startswith("![") or stripped.startswith("![[")):
+            continue
+        cap_line = ""
+        for look in range(idx + 1, min(len(full_lines), idx + 3)):
+            nxt = full_lines[look].strip()
+            if not nxt:
+                continue
+            if re.search(r"\bFigure\s+\d+\.\d+", nxt, re.I):
+                cap_line = nxt
+            break
+        block_text = f"{stripped}\n{cap_line}".strip()
+        for fnum in re.findall(r"\bFigure\s+(\d+\.\d+)", block_text, re.I):
+            fig_blocks.setdefault(fnum, (stripped, block_text))
+    to_attach: list[str] = []
+    seen_img: set[str] = set()
+    for fnum in cited:
+        entry = fig_blocks.get(fnum)
+        if not entry:
+            continue
+        img_line, block_text = entry
+        if img_line in slice_md or img_line in seen_img:
+            continue
+        seen_img.add(img_line)
+        to_attach.append(block_text)
+    if not to_attach:
+        return slice_md
+    s_lines = slice_md.splitlines()
+    insert_block = "\n\n".join(to_attach)
+    if s_lines and s_lines[0].lstrip().startswith("#"):
+        rest = "\n".join(s_lines[1:]).lstrip("\n")
+        return f"{s_lines[0]}\n\n{insert_block}\n\n{rest}".strip()
+    return f"{insert_block}\n\n{slice_md}".strip()
+
+
 def extract_reference_section(
     study_os_root: Path,
     rel_file: str,
@@ -256,6 +303,7 @@ def extract_reference_section(
                     end_line = nxt["line"]
                     break
             slice_md = "\n".join(lines[start_line:end_line]).strip()
+            slice_md = attach_referenced_figures(body, slice_md)
 
     if not slice_md:
         # Return concise overview (first ~160 lines) + full TOC so user can click any section!

@@ -5170,8 +5170,8 @@
         "lesson-10",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "synthesis",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -5392,8 +5392,8 @@
         "lesson-7",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "synthesis",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -5540,8 +5540,8 @@
         "lesson-1",
         "vignette"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "procedural",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -5688,8 +5688,8 @@
         "lesson-7",
         "vignette"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "procedural",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -5909,8 +5909,8 @@
         "lesson-4",
         "vignette"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "procedural",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -6057,8 +6057,8 @@
         "lesson-14",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "synthesis",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -6353,8 +6353,8 @@
         "lesson-3",
         "vignette"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "procedural",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -6575,8 +6575,8 @@
         "lesson-6",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "synthesis",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -6649,8 +6649,8 @@
         "lesson-2",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "synthesis",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -6723,8 +6723,8 @@
         "lesson-3",
         "vignette"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "procedural",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -6797,8 +6797,8 @@
         "lesson-9",
         "vignette"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "procedural",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -6871,8 +6871,8 @@
         "lesson-11",
         "vignette"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "procedural",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -6945,8 +6945,8 @@
         "lesson-2",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "synthesis",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -7093,8 +7093,8 @@
         "lesson-8",
         "vignette"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "procedural",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -7389,8 +7389,8 @@
         "lesson-12",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "synthesis",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -7414,7 +7414,7 @@
       "kind": "mcq",
       "difficulty": 3,
       "title": "Wiseflow Mock · Question 33",
-      "promptMarkdown": "After reading about a $1,200/seat luxury platform, a buyer happily accepts $950/seat despite a $650 benchmark, while her CFO avoids a safe airline after seeing a televised crash. Which pair of biases is illustrated?",
+      "promptMarkdown": "After reading about a \\$1,200/seat luxury platform, a buyer happily accepts \\$950/seat despite a \\$650 benchmark, while her CFO avoids a safe airline after seeing a televised crash. Which pair of biases is illustrated?",
       "promptAssets": [],
       "contextMarkdown": "",
       "contextAssets": [],
@@ -7463,8 +7463,8 @@
         "lesson-13",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "synthesis",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -7685,8 +7685,8 @@
         "lesson-9",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "synthesis",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -7759,8 +7759,8 @@
         "lesson-11",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "synthesis",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -7833,8 +7833,8 @@
         "lesson-10",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "synthesis",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -7982,8 +7982,8 @@
         "contingency",
         "lesson-5"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "synthesis",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -8205,8 +8205,8 @@
         "lesson-3",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "synthesis",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -8500,8 +8500,8 @@
         "lesson-2",
         "vignette"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "procedural",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -8723,8 +8723,8 @@
         "lesson-1",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "synthesis",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -9324,8 +9324,8 @@
         "lesson-6",
         "vignette"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "procedural",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -10524,8 +10524,8 @@
         "lesson-14",
         "vignette"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "procedural",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -15163,8 +15163,8 @@
         "lesson-7",
         "vignette"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "procedural",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -16199,8 +16199,8 @@
         "lesson-11",
         "conceptual"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "procedural",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "provenance": {
         "category": "ai_mock",
@@ -18981,7 +18981,7 @@
         "Recall Hall's four proxemic distance zones: Intimate, Personal, Social, and Public.",
         "Which zone fits stage/lecture presentations (>3.6 m) vs. everyday colleague interaction (~0.5–3.6 m)?"
       ],
-      "solutionMarkdown": "**Correct Answer: D** — *From Public distance (>3.6 m) into Social/Personal workplace distance.*\n- **Why D works:** Edward Hall's **Proxemics** maps four spatial zones—**Intimate** (~0–0.45 m), **Personal** (~0.45–1.2 m), **Social** (~1.2–3.6 m), and **Public** (>3.6 m)—with norms varying across cultures so misjudging distance triggers discomfort.\n- **Why distractors fail:**\n  - `A`: Proxemics specifically studies physical spatial distance, not digital filtering.\n  - `B`: Proxemics concerns physical distance rather than formal vs. grapevine channels.\n  - `C`: Intimate space (<0.45 m) is reserved for close family/partners, not routine colleague presentations.\n  - `E`: Automatic vs. controlled processing describes cognitive effort, not spatial zones.",
+      "solutionMarkdown": "**Correct Answer: D** — *From Public distance (>3.6 m) into Social/Personal workplace distance.*\n- **Why D works:** Edward Hall's **Proxemics** maps four spatial zones—**Intimate** (≈0–0.45 m), **Personal** (≈0.45–1.2 m), **Social** (≈1.2–3.6 m), and **Public** (>3.6 m)—with norms varying across cultures so misjudging distance triggers discomfort.\n- **Why distractors fail:**\n  - `A`: Proxemics specifically studies physical spatial distance, not digital filtering.\n  - `B`: Proxemics concerns physical distance rather than formal vs. grapevine channels.\n  - `C`: Intimate space (<0.45 m) is reserved for close family/partners, not routine colleague presentations.\n  - `E`: Automatic vs. controlled processing describes cognitive effort, not spatial zones.",
       "solutionAssets": [],
       "pitfall": "Hall's Proxemics = Intimate (<0.45m) → Personal (0.45–1.2m) → Social (1.2–3.6m) → Public (>3.6m) — culturally variable!",
       "obsidianLink": {
@@ -19455,8 +19455,8 @@
         "lesson-14",
         "canvas-async"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "procedural",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "provenance": {
         "category": "ai_synthetic",
@@ -21527,8 +21527,8 @@
         "lesson-1",
         "concept-trap"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "procedural",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "provenance": {
         "category": "ai_synthetic",
@@ -21603,7 +21603,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -21691,7 +21691,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -21779,7 +21779,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -21867,7 +21867,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -21955,7 +21955,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -22043,7 +22043,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -22131,7 +22131,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -22219,7 +22219,7 @@
         "concept"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -22307,7 +22307,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -22395,7 +22395,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -22482,8 +22482,8 @@
         "lesson-11",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -22571,7 +22571,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -22658,8 +22658,8 @@
         "lesson-8",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -22747,7 +22747,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -22834,8 +22834,8 @@
         "lesson-10",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -22923,7 +22923,7 @@
         "concept"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -23099,7 +23099,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -23187,7 +23187,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -23275,7 +23275,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -23363,7 +23363,7 @@
         "concept"
       ],
       "dlpfcBase": 1,
-      "cognitiveType": "conceptual",
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -23450,8 +23450,8 @@
         "lesson-5",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -23539,7 +23539,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -23627,7 +23627,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -23715,7 +23715,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -23891,7 +23891,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -23978,8 +23978,8 @@
         "lesson-5",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -24066,8 +24066,8 @@
         "lesson-11",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -24330,7 +24330,7 @@
         "lesson-1",
         "concept"
       ],
-      "dlpfcBase": 2,
+      "dlpfcBase": 1,
       "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
@@ -24390,7 +24390,7 @@
       ],
       "solutionMarkdown": "**Correct Answer: A** — *Broader abstract thinking, stronger creativity, and higher reported well-being*\n- **Why A works:** Workspace aesthetics research shows that higher ceilings (around 3m vs. 2m) prime freedom and abstract, creative thinking, while natural light and biophilic elements substantially boost well-being, productivity, and creativity.\n- **Why distractors fail:**\n  - `B`: Biophilic and architectural effects are grounded in sustained environmental psychology mechanisms, not merely short-lived Hawthorne novelty.\n  - `C`: Lower ceilings—not high ceilings—prime narrow, concrete, item-specific detail processing.\n  - `D`: Physical design influences cognition and mood, but does not eliminate human perceptual biases.\n  - `E`: High ceilings and biophilic light promote openness and autonomy rather than bureaucratic conformity.",
       "solutionAssets": [],
-      "pitfall": "Remember Rice's ceiling-height contrast: high ceilings (~3m) support abstract, creative associations; lower ceilings (~2m) support concrete, detail-specific focus.",
+      "pitfall": "Remember Rice's ceiling-height contrast: high ceilings (≈3m) support abstract, creative associations; lower ceilings (≈2m) support concrete, detail-specific focus.",
       "obsidianLink": {
         "file": "EXC3460-Obsidian/EXC3460 - Organizational Behavior and Leadership.md",
         "heading": "2.3 The Culture Iceberg, Workspaces, Ceremonies & Tall vs. Flat Hierarchies"
@@ -24419,7 +24419,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -24506,8 +24506,8 @@
         "lesson-4",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -24594,8 +24594,8 @@
         "lesson-14",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -24683,7 +24683,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -24771,7 +24771,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -24859,7 +24859,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -24947,7 +24947,7 @@
         "concept"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -25034,8 +25034,8 @@
         "lesson-13",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -25123,7 +25123,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -25211,7 +25211,7 @@
         "concept"
       ],
       "dlpfcBase": 1,
-      "cognitiveType": "conceptual",
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -25270,7 +25270,7 @@
       ],
       "solutionMarkdown": "**Correct Answer: C** — *Traits capture valid continuous spectra, whereas forced binary types lack predictive reliability*\n- **Why C works:** Trait frameworks measure continuous degrees along empirically validated dimensions (especially Conscientiousness predicting performance across jobs), whereas MBTI forces people into binary categories with poor test–retest reliability and weak job-performance validity.\n- **Why distractors fail:**\n  - `A`: Personality works via TRAIT → BEHAVIOUR → JOB outcomes and depends on Trait Activation and job fit rather than guaranteeing success everywhere.\n  - `B`: Personality is roughly 40% heritable and 60% shaped by environment and experience—never 100% genetic.\n  - `D`: Big Five self-reports can still face applicant impression management/faking; MBTI's flaw is psychometric validity, not clinical licensing.\n  - `E`: MBTI intentionally uses flattering positive descriptions rather than dark-side pathology.",
       "solutionAssets": [],
-      "pitfall": "Never pick options claiming personality is '100% genetic'—De Molli's Lesson 7 explicitly notes ~40% heritability and ~60% environment/experience.",
+      "pitfall": "Never pick options claiming personality is '100% genetic'—De Molli's Lesson 7 explicitly notes ≈40% heritability and ≈60% environment/experience.",
       "obsidianLink": {
         "file": "EXC3460-Obsidian/EXC3460 - Organizational Behavior and Leadership.md",
         "heading": "3.4 Personality Frameworks: Big Five vs. MBTI & Dark Triad"
@@ -25298,8 +25298,8 @@
         "lesson-7",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -25387,7 +25387,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -25475,7 +25475,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -25562,8 +25562,8 @@
         "lesson-14",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -25650,8 +25650,8 @@
         "lesson-9",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -25738,8 +25738,8 @@
         "lesson-6",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -25826,8 +25826,8 @@
         "lesson-5",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -25915,7 +25915,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -26002,8 +26002,8 @@
         "lesson-2",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -26090,8 +26090,8 @@
         "lesson-7",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -26179,7 +26179,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -26267,7 +26267,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -26354,7 +26354,7 @@
         "lesson-3",
         "concept"
       ],
-      "dlpfcBase": 2,
+      "dlpfcBase": 1,
       "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
@@ -26442,7 +26442,7 @@
         "lesson-8",
         "concept"
       ],
-      "dlpfcBase": 2,
+      "dlpfcBase": 1,
       "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
@@ -26530,7 +26530,7 @@
         "lesson-10",
         "concept"
       ],
-      "dlpfcBase": 2,
+      "dlpfcBase": 1,
       "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
@@ -26707,7 +26707,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -26794,7 +26794,7 @@
         "lesson-13",
         "concept"
       ],
-      "dlpfcBase": 2,
+      "dlpfcBase": 1,
       "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
@@ -26883,7 +26883,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -26971,7 +26971,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -27059,7 +27059,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -27147,7 +27147,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -27234,8 +27234,8 @@
         "lesson-14",
         "concept"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -27323,7 +27323,7 @@
         "concept"
       ],
       "dlpfcBase": 1,
-      "cognitiveType": "conceptual",
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -27410,7 +27410,7 @@
         "lesson-5",
         "concept"
       ],
-      "dlpfcBase": 2,
+      "dlpfcBase": 1,
       "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
@@ -27499,7 +27499,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -27587,7 +27587,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -27674,8 +27674,8 @@
         "lesson-9",
         "concept"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -27762,8 +27762,8 @@
         "lesson-4",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -27850,8 +27850,8 @@
         "lesson-6",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -27939,7 +27939,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -28026,8 +28026,8 @@
         "lesson-14",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -28115,7 +28115,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -28202,8 +28202,8 @@
         "lesson-11",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -28290,8 +28290,8 @@
         "lesson-6",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -28467,7 +28467,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -28554,8 +28554,8 @@
         "lesson-13",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -28642,8 +28642,8 @@
         "lesson-3",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -28731,7 +28731,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -28818,7 +28818,7 @@
         "lesson-12",
         "concept"
       ],
-      "dlpfcBase": 2,
+      "dlpfcBase": 1,
       "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
@@ -28994,8 +28994,8 @@
         "lesson-5",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -29083,7 +29083,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -29171,7 +29171,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -29258,7 +29258,7 @@
         "lesson-1",
         "concept"
       ],
-      "dlpfcBase": 2,
+      "dlpfcBase": 1,
       "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
@@ -29347,7 +29347,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -29435,7 +29435,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -29611,7 +29611,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -29698,7 +29698,7 @@
         "lesson-9",
         "concept"
       ],
-      "dlpfcBase": 2,
+      "dlpfcBase": 1,
       "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
@@ -29786,8 +29786,8 @@
         "lesson-14",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -29875,7 +29875,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -29963,7 +29963,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -30050,8 +30050,8 @@
         "lesson-8",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -30138,7 +30138,7 @@
         "lesson-10",
         "concept"
       ],
-      "dlpfcBase": 2,
+      "dlpfcBase": 1,
       "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
@@ -30226,8 +30226,8 @@
         "lesson-12",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -30315,7 +30315,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -30402,8 +30402,8 @@
         "lesson-11",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -30490,8 +30490,8 @@
         "lesson-5",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -30579,7 +30579,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -30666,7 +30666,7 @@
         "lesson-2",
         "concept"
       ],
-      "dlpfcBase": 2,
+      "dlpfcBase": 1,
       "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
@@ -30754,8 +30754,8 @@
         "lesson-4",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -30843,7 +30843,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -30930,8 +30930,8 @@
         "lesson-6",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -31018,8 +31018,8 @@
         "lesson-14",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -31106,8 +31106,8 @@
         "lesson-4",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -31194,8 +31194,8 @@
         "lesson-6",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -31282,8 +31282,8 @@
         "lesson-10",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -31371,7 +31371,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -31459,7 +31459,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -31547,7 +31547,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -31634,8 +31634,8 @@
         "lesson-9",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -31723,7 +31723,7 @@
         "vignette"
       ],
       "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "cognitiveType": "synthesis",
       "sources": {},
       "sourceRefs": [
         {
@@ -31810,8 +31810,8 @@
         "lesson-5",
         "concept"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -31899,7 +31899,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -31986,8 +31986,8 @@
         "lesson-11",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -32075,7 +32075,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -32162,8 +32162,8 @@
         "lesson-3",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -32250,8 +32250,8 @@
         "lesson-13",
         "concept"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -32339,7 +32339,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -32426,8 +32426,8 @@
         "lesson-5",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -32515,7 +32515,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -32602,8 +32602,8 @@
         "lesson-3",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -32691,7 +32691,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -32779,7 +32779,7 @@
         "vignette"
       ],
       "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "cognitiveType": "synthesis",
       "sources": {},
       "sourceRefs": [
         {
@@ -32866,8 +32866,8 @@
         "lesson-11",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -32954,8 +32954,8 @@
         "lesson-13",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -33043,7 +33043,7 @@
         "concept"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -33131,7 +33131,7 @@
         "concept"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -33219,7 +33219,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -33306,8 +33306,8 @@
         "lesson-14",
         "concept"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -33394,7 +33394,7 @@
         "lesson-8",
         "concept"
       ],
-      "dlpfcBase": 2,
+      "dlpfcBase": 1,
       "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
@@ -33483,7 +33483,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -33570,8 +33570,8 @@
         "lesson-5",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -33658,8 +33658,8 @@
         "lesson-12",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -33747,7 +33747,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -33834,8 +33834,8 @@
         "lesson-10",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -33922,8 +33922,8 @@
         "lesson-11",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -34011,7 +34011,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -34098,8 +34098,8 @@
         "lesson-13",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -34186,8 +34186,8 @@
         "lesson-6",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -34274,8 +34274,8 @@
         "lesson-14",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -34362,8 +34362,8 @@
         "lesson-3",
         "concept"
       ],
-      "dlpfcBase": 2,
-      "cognitiveType": "conceptual",
+      "dlpfcBase": 1,
+      "cognitiveType": "recall",
       "sources": {},
       "sourceRefs": [
         {
@@ -34451,7 +34451,7 @@
         "vignette"
       ],
       "dlpfcBase": 2,
-      "cognitiveType": "application",
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -34538,8 +34538,8 @@
         "lesson-1",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -34626,8 +34626,8 @@
         "lesson-2",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {
@@ -34714,8 +34714,8 @@
         "lesson-7",
         "vignette"
       ],
-      "dlpfcBase": 3,
-      "cognitiveType": "application",
+      "dlpfcBase": 2,
+      "cognitiveType": "procedural",
       "sources": {},
       "sourceRefs": [
         {

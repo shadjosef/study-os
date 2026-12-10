@@ -2351,6 +2351,52 @@ window.StudyApp = (() => {
       .replace(/\s+/g, ' ');
   }
 
+  function attachReferencedFigures(fullMd, sliceMd) {
+    if (!fullMd || !sliceMd) return sliceMd;
+    const cited = [];
+    const citeRe = /\bFigure\s+(\d+\.\d+)/gi;
+    let cm;
+    while ((cm = citeRe.exec(sliceMd)) !== null) {
+      if (!cited.includes(cm[1])) cited.push(cm[1]);
+    }
+    if (!cited.length) return sliceMd;
+    const fullLines = String(fullMd).split('\n');
+    const figMap = new Map();
+    for (let i = 0; i < fullLines.length; i++) {
+      const ln = fullLines[i].trim();
+      if (!ln.startsWith('![') && !ln.startsWith('![[')) continue;
+      let cap = '';
+      for (let j = i + 1; j < Math.min(fullLines.length, i + 3); j++) {
+        const nxt = fullLines[j].trim();
+        if (!nxt) continue;
+        if (/\bFigure\s+\d+\.\d+/i.test(nxt)) cap = nxt;
+        break;
+      }
+      const block = cap ? `${ln}\n${cap}` : ln;
+      const numRe = /\bFigure\s+(\d+\.\d+)/gi;
+      let nm;
+      while ((nm = numRe.exec(block)) !== null) {
+        if (!figMap.has(nm[1])) figMap.set(nm[1], { img: ln, block });
+      }
+    }
+    const toAttach = [];
+    const seenImgs = new Set();
+    for (const fnum of cited) {
+      const hit = figMap.get(fnum);
+      if (!hit || sliceMd.includes(hit.img) || seenImgs.has(hit.img)) continue;
+      seenImgs.add(hit.img);
+      toAttach.push(hit.block);
+    }
+    if (!toAttach.length) return sliceMd;
+    const sLines = sliceMd.split('\n');
+    const insertBlock = toAttach.join('\n\n');
+    if (sLines.length && sLines[0].trimStart().startsWith('#')) {
+      const rest = sLines.slice(1).join('\n').replace(/^\n+/, '');
+      return `${sLines[0]}\n\n${insertBlock}\n\n${rest}`.trim();
+    }
+    return `${insertBlock}\n\n${sliceMd}`.trim();
+  }
+
   async function fetchReferenceSection(relFile, heading = '') {
     if (!isStaticWeb) {
       return apiGet(`/api/obsidian/section?file=${encodeURIComponent(relFile)}&heading=${encodeURIComponent(heading || '')}`);
@@ -2388,7 +2434,7 @@ window.StudyApp = (() => {
     }
     return {
       available: true,
-      markdown: lines.slice(match.line, endIdx).join('\n'),
+      markdown: attachReferencedFigures(doc.markdown, lines.slice(match.line, endIdx).join('\n')),
       toc,
       selectedHeading: match.title,
       obsidianUri: '',
@@ -2492,7 +2538,7 @@ window.StudyApp = (() => {
         endLine: endIdx,
         level: match.level,
         chapterHeading,
-        markdown: lines.slice(match.line, endIdx).join('\n'),
+        markdown: attachReferencedFigures(doc.markdown, lines.slice(match.line, endIdx).join('\n')),
       });
     }
     // Avoid duplicating a child section already fully contained in an included parent span

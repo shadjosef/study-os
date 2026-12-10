@@ -2652,6 +2652,8 @@ window.StudyRunner = (() => {
     renderAutoPauseHeaderUi();
   }
 
+  let lastRunnerWallTickMs = 0;
+
   function pauseCurrentTimer(now = Date.now()) {
     const q = currentQuestion();
     if (!q) return;
@@ -2660,6 +2662,7 @@ window.StudyRunner = (() => {
       st.elapsedMs += Math.max(0, now - st.runningSince);
       st.runningSince = null;
     }
+    lastRunnerWallTickMs = 0;
   }
 
   function resumeCurrentTimer() {
@@ -2671,8 +2674,54 @@ window.StudyRunner = (() => {
     if (st.pauseActive) return;
     if (activeRun.examStyle === 'blind' ? activeRun.paperSubmitted : st.revealed) return;
     if (st.runningSince == null) {
-      st.runningSince = Date.now();
+      const now = Date.now();
+      st.runningSince = now;
+      lastRunnerWallTickMs = now;
     }
+  }
+
+  function detectSleepGapAndFreeze(now = Date.now()) {
+    if (devMode.isActive() || !activeRun) {
+      lastRunnerWallTickMs = 0;
+      return false;
+    }
+    const q = currentQuestion();
+    if (!q) {
+      lastRunnerWallTickMs = 0;
+      return false;
+    }
+    const st = itemState(q.id);
+    if (st.runningSince == null || st.pauseActive) {
+      lastRunnerWallTickMs = 0;
+      return false;
+    }
+    const prevTick = lastRunnerWallTickMs || st.runningSince;
+    const gapMs = Math.max(0, now - prevTick);
+    // Visible 250ms timer stalling >= 20s or hidden tab stalling >= 3m (above Chrome's 60s bg throttle) means OS sleep/shutdown
+    const hidden = typeof document !== 'undefined' && Boolean(document.hidden);
+    const thresholdMs = hidden ? 180_000 : 20_000;
+    if (gapMs >= thresholdMs) {
+      const freezeAtMs = Math.max(st.runningSince, prevTick);
+      st.elapsedMs += Math.max(0, freezeAtMs - st.runningSince);
+      st.runningSince = null;
+      st.pauseActive = {
+        reason: 'system_sleep',
+        startedAtMs: freezeAtMs,
+        startedAtIso: new Date(freezeAtMs).toISOString(),
+      };
+      lastRunnerWallTickMs = 0;
+      workClock?.setPaused?.(true, 'computer sleep');
+      persistActiveRun();
+      const isBlindUnfinished = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
+      renderRunnerNotice(isBlindUnfinished);
+      toast(uiT(
+        'Auto-paused while your computer was asleep — timer preserved.',
+        'Automatisk pauset mens maskinen var i hvilemodus — tiden er bevart.'
+      ));
+      return true;
+    }
+    lastRunnerWallTickMs = now;
+    return false;
   }
 
   function closePauseRecord(st, minLogSec = 1.5) {
@@ -2795,8 +2844,8 @@ window.StudyRunner = (() => {
       return;
     }
     const st = itemState(q.id);
-    if (st.pauseActive?.reason === 'manual_pause') {
-      return; // Respect explicit manual pause until user resumes
+    if (st.pauseActive?.reason === 'manual_pause' || st.pauseActive?.reason === 'system_sleep') {
+      return; // Respect explicit manual pause and computer-sleep safety pause until user resumes
     }
     workClock?.setPaused?.(false);
     if (st.pauseActive) {
@@ -3554,6 +3603,13 @@ window.StudyRunner = (() => {
       items: {},
       completedAttempts: {},
     };
+
+    if (isExam && examStyle === 'guided' && !activeRun.freshExamSit && !retryFailedOnly) {
+      const initSummary = recomputeExamRunGrade({ includeUnverifiedAsZero: false });
+      if (initSummary && initSummary.gradedCount > 0) {
+        activeRun.paperScoreSummary = initSummary;
+      }
+    }
 
     // Auto-start universal non-pausable 75m working interval when entering any run
     workClock?.ensureWorking?.();
@@ -5394,6 +5450,7 @@ window.StudyRunner = (() => {
     let totalPts = 0;
     let gradedPts = 0;
     let gradedCount = 0;
+    let priorGradedCount = 0;
     let autoCount = 0;
     let rubricCount = 0;
     let manualRemaining = 0;
@@ -5401,6 +5458,8 @@ window.StudyRunner = (() => {
     let hintedQCount = 0;
     let refQCount = 0;
     let refTotalSec = 0;
+    const includePriorMerged = Boolean(!activeRun.freshExamSit && !activeRun.retryFailedOnly && !activeRun.paperSubmitted);
+    const priorAttemptsMap = includePriorMerged ? latestAttemptsMap(readStoredAttempts(), activeRun) : null;
 
     for (const qid of activeRun.questionIds) {
       const q = activeRun.questionsById[qid];
@@ -5431,6 +5490,7 @@ window.StudyRunner = (() => {
       else rubricCount += 1;
 
       let acc = null;
+      let fromPrior = false;
       if (includeWritingEstimate && isWrittenExamQuestion(q) && st.examWritingGrade) {
         acc = Math.max(0, Math.min(1, st.examWritingGrade.points / qPts));
       } else if (st.loggedAttempt && Number.isFinite(Number(st.loggedAttempt.qualityAccuracy))) {
@@ -5443,11 +5503,21 @@ window.StudyRunner = (() => {
       } else if (!isAuto && st.revealed && Array.isArray(st.checkedRubrics) && st.checkedRubrics.length > 0) {
         const totalChecks = Math.max(1, rubricChecksForQuestion(activeRun.courseMeta, q).length);
         acc = Math.min(1, st.checkedRubrics.length / totalChecks);
+      } else if (includePriorMerged) {
+        const rec = window.StudyApp?.getProgressRecord?.(qid) || null;
+        const out = classifyQuestionOutcome(qid, q, null, rec, priorAttemptsMap?.get(qid) || null, {
+          isFreshSit: false,
+          courseMeta: activeRun.courseMeta,
+        });
+        if (out.status === 'passed' || out.status === 'failed') {
+          acc = out.acc !== null ? Math.max(0, Math.min(1, out.acc)) : (out.status === 'passed' ? 1.0 : 0.0);
+          fromPrior = true;
+        }
       }
 
       if (acc !== null) {
         const rawQ = acc * qPts;
-        const adjQ = rawQ * aidFactor;
+        const adjQ = fromPrior ? rawQ : rawQ * aidFactor;
         const lostQ = rawQ - adjQ;
         const sumFrac = hintFrac + refFrac;
         const lostHint = sumFrac > 0 ? lostQ * (hintFrac / sumFrac) : 0;
@@ -5458,6 +5528,7 @@ window.StudyRunner = (() => {
         refPenaltyPts += lostRef;
         gradedPts += qPts;
         gradedCount += 1;
+        if (fromPrior) priorGradedCount += 1;
       } else if (!isAuto) {
         manualRemaining += 1;
       }
@@ -5481,6 +5552,7 @@ window.StudyRunner = (() => {
       totalPts,
       gradedPts,
       gradedCount,
+      priorGradedCount,
       totalCount,
       manualCount: manualRemaining,
       pct,
@@ -5624,7 +5696,8 @@ window.StudyRunner = (() => {
     const breaksCount = Number(activeRun.examBreakCount || 0);
     const curQ = currentQuestion();
     const curSt = curQ ? itemState(curQ.id) : null;
-    const isManualPaused = Boolean(curSt?.pauseActive?.reason === 'manual_pause' && !devMode.isActive());
+    const isSleepPaused = Boolean(curSt?.pauseActive?.reason === 'system_sleep' && !devMode.isActive());
+    const isManualPaused = Boolean((curSt?.pauseActive?.reason === 'manual_pause' || isSleepPaused) && !devMode.isActive());
 
     if (activeRun.mode === 'exam' && activeRun.retryFailedOnly && !isBlindUnfinished) {
       const merged = computeRetryMergedMastery(activeRun);
@@ -5657,7 +5730,14 @@ window.StudyRunner = (() => {
       const g = score.grade || fallbackGradeFromPct(score.pct);
       const star = g.letter === 'A' ? icon('star', { size: 11, fill: 'currentColor' }) : '';
       const modeTag = score.gradingKind === 'auto' ? 'Auto-graded' : score.gradingKind === 'rubric' ? 'Rubric-graded' : 'Auto + Rubric';
-      const pendingTag = score.manualCount > 0 ? ` · ${score.manualCount} written left` : g.toA > 0 ? ` · +${g.toA}% to A` : ' · Target A hit!';
+      const isEarlyProgress = !activeRun.paperSubmitted && score.totalCount >= 8 && score.gradedCount < 5;
+      const pendingTag = score.manualCount > 0
+        ? ` · ${score.manualCount} written left`
+        : isEarlyProgress
+        ? ` · ${score.gradedCount}/${score.totalCount} graded`
+        : g.toA > 0
+        ? ` · +${g.toA}% to A`
+        : ' · Target A hit!';
       const hTotal = Math.max(Number(score.hintsTotal || 0), liveAids.hintsTotal);
       const hPen = Number(score.hintPenaltyPts || 0);
       const rCount = Math.max(Number(score.refQCount || 0), liveAids.refQCount);
@@ -5680,7 +5760,38 @@ window.StudyRunner = (() => {
         aidChips.push(`<span class="exam-hint-chip ${refCls}" title="${esc(refTip)}">${icon('book', { size: 12 })}<span>${rCount} ref${!openBookExam && rPen >= 0.05 ? ` (-${rPen.toFixed(1)} pts)` : ''}</span></span>`);
       }
       const breakTag = breaksCount > 0 ? `<span class="runner-notice-sep" aria-hidden="true">·</span><span class="runner-notice-bit">${icon('coffee', { size: 12 })}<span>${breaksCount} break${breaksCount === 1 ? '' : 's'}</span></span>` : '';
-      notice.innerHTML = `<span class="exam-grade-medal is-inline ${g.cls}"><b>${star}${g.letter}</b><small>${Math.round(score.pct)}%</small></span>${aidChips.join('')}<span class="runner-notice-bits"><span>${score.earnedPts.toFixed(1)} / ${score.totalPts} pts · ${modeTag}${pendingTag}</span>${breakTag}</span>`;
+      const scoreBadgeHtml = isEarlyProgress
+        ? `<span class="exam-status-pill is-prog" title="Live accuracy across ${score.gradedCount} graded questions so far — BI letter grade appears after 5 graded questions">${Math.round(score.pct)}% so far</span>`
+        : `<span class="exam-grade-medal is-inline ${g.cls}"><b>${star}${g.letter}</b><small>${Math.round(score.pct)}%</small></span>`;
+      const freshSitBtnHtml = score.priorGradedCount > 0 && !activeRun.freshExamSit && !activeRun.paperSubmitted
+        ? `<button type="button" class="mini-tool-btn" id="btn-notice-fresh-sit" title="Includes ${score.priorGradedCount} previously answered question${score.priorGradedCount === 1 ? '' : 's'} from earlier practice — click for a completely clean Q1 fresh exam sit">Fresh Sit ↺</button>`
+        : '';
+      const sleepResumeHtml = isSleepPaused
+        ? `<button type="button" class="mini-tool-btn" id="btn-run-resume-notice">${esc(uiT('Resume (was asleep)', 'Fortsett (hvilemodus)'))}</button>`
+        : '';
+      notice.innerHTML = `${scoreBadgeHtml}${aidChips.join('')}<span class="runner-notice-bits"><span>${score.earnedPts.toFixed(1)} / ${score.totalPts} pts · ${modeTag}${pendingTag}</span>${breakTag}</span>${freshSitBtnHtml}${sleepResumeHtml}`;
+      document.getElementById('btn-run-resume-notice')?.addEventListener('click', toggleManualPause);
+      document.getElementById('btn-notice-fresh-sit')?.addEventListener('click', () => {
+        const snap = {
+          courseMeta: activeRun.courseMeta,
+          bank: activeRun.bank,
+          questionIds: [...activeRun.questionIds],
+          fullExamQuestionIds: [...(activeRun.fullExamQuestionIds || activeRun.questionIds)],
+          startIndex: 0,
+          mode: 'exam',
+          examStyle: activeRun.examStyle || 'guided',
+          examCollectionId: activeRun.examCollectionId || '',
+          examTitle: activeRun.examTitle || '',
+          durationMinutes: activeRun.examBudgetSec ? Math.round(activeRun.examBudgetSec / 60) : 180,
+          freshExamSit: true,
+          retryFailedOnly: false,
+          profile: 'exam',
+          returnTo: activeRun.returnTo,
+          bypassSpacingNudge: true,
+        };
+        startRun(snap);
+        toast('Fresh exam sit started cleanly from Q1 — prior practice excluded.');
+      });
     } else if (score) {
       notice.textContent = score.manualCount > 0
         ? `Paper submitted — tick your marking checklist steps (${score.manualCount} written problem${score.manualCount === 1 ? '' : 's'}) to calculate your BI grade.`
@@ -5697,10 +5808,13 @@ window.StudyRunner = (() => {
       ].filter(Boolean);
       notice.innerHTML = parts.join('');
     } else if (isManualPaused) {
-      notice.innerHTML = `<span>${esc(uiT(
-        'Timer paused · Resume when back from interruption (reading notes & AI discussion count as focus)',
-        'Klokken er satt på pause · Fortsett når du er tilbake (notatlesing og KI-hjelp teller som fokus)'
-      ))}</span><button type="button" class="mini-tool-btn" id="btn-run-resume-notice">${esc(uiT('Resume', 'Fortsett'))}</button>`;
+      const pauseMsg = isSleepPaused
+        ? uiT('Auto-paused while your computer was asleep — timer preserved.', 'Automatisk pauset mens maskinen var i hvilemodus — tiden er bevart.')
+        : uiT(
+            'Timer paused · Resume when back from interruption (reading notes & AI discussion count as focus)',
+            'Klokken er satt på pause · Fortsett når du er tilbake (notatlesing og KI-hjelp teller som fokus)'
+          );
+      notice.innerHTML = `<span>${esc(pauseMsg)}</span><button type="button" class="mini-tool-btn" id="btn-run-resume-notice">${esc(uiT('Resume', 'Fortsett'))}</button>`;
       document.getElementById('btn-run-resume-notice')?.addEventListener('click', toggleManualPause);
     } else if (suggestBreak) {
       notice.innerHTML = '<span>Two misses in a row</span><button type="button" class="mini-tool-btn" id="btn-run-break-nudge">Take a break</button>';
@@ -9070,6 +9184,7 @@ window.StudyRunner = (() => {
     });
 
     const advanceToNextOrEnd = () => {
+      workClock?.checkSweetSpotBoundary?.();
       if (isSmartSkipExamRun(activeRun)) {
         const nextPending = resolveSmartNextExamIdx(activeRun, activeRun.index);
         if (nextPending >= 0) {
@@ -9823,6 +9938,7 @@ window.StudyRunner = (() => {
     if (!activeRun || document.getElementById('view-runner').hidden) return;
     const q = currentQuestion();
     if (!q) return;
+    detectSleepGapAndFreeze(Date.now());
     const st = itemState(q.id);
     const activeSec = itemActiveSec(st);
     const isBlindUnfinished = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
@@ -10696,12 +10812,15 @@ window.StudyRunner = (() => {
       }
     });
 
-    // Automatic Display / Window / Tab Focus-Loss Pause & Resume + Safe Reload Persistence
-    window.addEventListener('pagehide', () => {
+    // Automatic Display / Window / Tab Focus-Loss Pause & Resume + Safe Reload/Shutdown Persistence
+    const freezeOnUnload = () => {
       if (!activeRun) return;
+      pauseCurrentTimer();
       window.StudyApp?.flushPendingDrafts?.();
       persistActiveRun();
-    });
+    };
+    window.addEventListener('pagehide', freezeOnUnload);
+    window.addEventListener('beforeunload', freezeOnUnload);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         clearTimeout(blurTimer);
@@ -10710,8 +10829,12 @@ window.StudyRunner = (() => {
           window.StudyApp?.flushPendingDrafts?.();
           persistActiveRun();
         }
-      } else if (autoPauseMode === 'tab' || document.hasFocus()) {
-        clearFocusAutoPause();
+      } else {
+        // Check for OS sleep / lid-close gap BEFORE auto-resuming timers on wake
+        const slept = detectSleepGapAndFreeze(Date.now());
+        if (!slept && (autoPauseMode === 'tab' || document.hasFocus())) {
+          clearFocusAutoPause();
+        }
       }
     });
 
@@ -11556,6 +11679,8 @@ window.StudyRunner = (() => {
     _resolveSmartNextExamIdx: resolveSmartNextExamIdx,
     _remapMcqSolutionMarkdown: remapMcqSolutionMarkdown,
     _computeRecentAiSpacingInfo: computeRecentAiSpacingInfo,
+    _detectSleepGapAndFreeze: detectSleepGapAndFreeze,
+    _recomputeExamRunGrade: recomputeExamRunGrade,
     restorePersistedRun,
     discardPausedRun,
     syncGlobalResumeUi,

@@ -15,3 +15,9 @@ Resolve all paths relative to this directory (`Study-OS`). Handing this folder t
    - `../Canvas-Archive`: Strictly **read-only** source for Canvas PDFs, notebooks, TimeEdit `CURRENT.json`, and `Canvas Resync` cookie-session launcher. Never overwrite `canvas-sync` outputs or `.canvas-sync.json`.
    - `../Obsidian Vault`: Canonical multi-semester reference notes. Only `../Obsidian Vault/01_Study_OS_Dashboard.md` is auto-written by `app/obsidian_sync.py`.
    - Google Calendar (`app/calendar_sync.py`): Strictly **read-only**.
+5. **Reference Sheet & Question Bank Formatting Standard (MANDATORY for all LLM content authors)**:
+   - **Never wrap plain prose in backticks**: Inline code spans (`` `...` ``) are strictly for code, SQL/Python syntax, filenames (`.pdf`, `.py`, `.md`), CLI commands, and identifiers. NEVER backtick ordinary numbers (`25`, `85%`), years (`2017`), author citations (`Edmondson, 1999`), slide numbers, or English theory names (`Status Characteristics Theory`) — use **bold**, *italics*, or plain text instead.
+   - **Never wrap LaTeX inside backticks**: Math symbols and coefficients (`\beta = .58`, `\frac{...}{...}`) MUST use `$...$` / `$$...$$`, never backticks.
+   - **Currency safety**: When two or more `$` currency values share a line or paragraph (`$1,200/seat ... $950/seat`), escape every literal currency sign as `\$` (or write `USD`/`NOK`) so neither KaTeX nor Obsidian parses prose between two dollar signs as inline math.
+   - **Approximations**: Use `≈` (e.g. `≈35–37%`, `≈75%`) instead of paired bare `~` signs so GFM single-tilde strikethrough never corrupts prose.
+   - **Figures in subsections**: Every `*Figure X.Y...*` reference in a subsection must match an actual `![...](...)` + `*Figure X.Y...*` image block in the note so Focused Reference mode auto-attaches the model diagram cleanly.

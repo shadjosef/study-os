@@ -24,7 +24,9 @@ function extractFn(src, name) {
 const escMatch = renderSrc.match(/const esc = [\s\S]*?;\n/);
 assert.ok(escMatch, 'Missing const esc helper in render.js');
 const escFn = escMatch[0];
+const currencyFn = extractFn(renderSrc, 'looksLikeCurrencyProse');
 const renderInlineMathFn = extractFn(renderSrc, 'renderInlineMath');
+const attachFigsFn = extractFn(appSrc, 'attachReferencedFigures');
 
 function runRenderInlineMath(input, withKatex = true) {
   const sandbox = {
@@ -32,7 +34,7 @@ function runRenderInlineMath(input, withKatex = true) {
       ? { katex: { renderToString: (tex) => `<span class="katex-mock">${tex}</span>` } }
       : {},
   };
-  vm.runInNewContext(`${escFn}\n${renderInlineMathFn}\nglobalThis.out = renderInlineMath(${JSON.stringify(input)});`, sandbox);
+  vm.runInNewContext(`${escFn}\n${currencyFn}\n${renderInlineMathFn}\nglobalThis.out = renderInlineMath(${JSON.stringify(input)});`, sandbox);
   return sandbox.out;
 }
 
@@ -50,13 +52,42 @@ test('renderInlineMath renders $...$ and \\(...\\) in question titles while esca
   assert.ok(!xssHtml.includes('<img '));
 });
 
-test('renderInlineMath preserves bare currency prose and degrades safely without KaTeX', () => {
+test('renderInlineMath preserves bare currency prose (including /seat, /hr, M/B suffixes) and degrades safely without KaTeX', () => {
   const currency = 'Price rises from $50 to $80 per unit';
-  const html = runRenderInlineMath(currency, true);
-  assert.equal(html, currency);
+  assert.equal(runRenderInlineMath(currency, true), currency);
+
+  const m33 = 'After reading about a $1,200/seat luxury platform, a buyer happily accepts $950/seat despite a $650 benchmark.';
+  assert.equal(runRenderInlineMath(m33, true), m33);
+
+  const hourly = 'Ainsley earns $15/hr vs senior $30/hr.';
+  assert.equal(runRenderInlineMath(hourly, true), hourly);
+
+  const mathBeta = 'Autonomous motivation predicts adaptive outcomes ($\\beta = .58$) and $0 < p < 1$.';
+  const renderedBeta = runRenderInlineMath(mathBeta, true);
+  assert.match(renderedBeta, /<span class="katex-mock">\\beta = \.58<\/span>/);
+  assert.match(renderedBeta, /<span class="katex-mock">0 < p < 1<\/span>/);
 
   const noKatex = runRenderInlineMath('Solve $x^2 = 4$', false);
   assert.equal(noKatex, 'Solve <code>x^2 = 4</code>');
+});
+
+test('attachReferencedFigures auto-attaches referenced chapter diagrams into focused subsections', () => {
+  const sandbox = {};
+  const fullMd = [
+    '## 2. Organizational Culture',
+    '![Organizational Culture Iceberg and Groysberg 8 Culture Styles](./static-data/vault-assets/EXC3460-Obsidian/EXC3460-support/assets/02-culture-styles-iceberg.svg)',
+    '*Figure 2.1: (a) Culture Iceberg; (b) Groysberg et al. (2018) Eight Culture Styles.*',
+    '',
+    '### 2.6 Groysberg et al. (2018): Eight Culture Styles',
+    'Groysberg mapped organizational cultures along two orthogonal dimensions (*Figure 2.1b*):',
+  ].join('\n');
+  const sliceMd = [
+    '### 2.6 Groysberg et al. (2018): Eight Culture Styles',
+    'Groysberg mapped organizational cultures along two orthogonal dimensions (*Figure 2.1b*):',
+  ].join('\n');
+  vm.runInNewContext(`${attachFigsFn}\nglobalThis.out = attachReferencedFigures(${JSON.stringify(fullMd)}, ${JSON.stringify(sliceMd)});`, sandbox);
+  assert.ok(sandbox.out.includes('02-culture-styles-iceberg.svg'), 'Should auto-attach Figure 2.1 SVG for Figure 2.1b reference');
+  assert.ok(sandbox.out.includes('*Figure 2.1:'), 'Should preserve Figure 2.1 caption');
 });
 
 test('Safari/iPadOS/Firefox sync hub detection and -webkit-backdrop-filter coverage', () => {

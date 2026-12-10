@@ -539,6 +539,18 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     return `<figure class="mf-figure" data-mf-dir="${esc(dir)}" aria-label="${esc(dirLabel)} diagram">${bodyHtml}</figure>`;
   }
 
+  function looksLikeCurrencyProse(tex) {
+    const t = String(tex || '');
+    if (!t) return true;
+    // Real LaTeX commands, subscripts/superscripts, braces, or math relations are math, not currency prose
+    if (/[\\^_{}=<>≤≥≠≈]/.test(t)) return false;
+    // Two or more consecutive multi-letter English prose words without LaTeX commands -> prose between two $ prices
+    if (/[a-zA-Z]{2,}\s+[a-zA-Z]{2,}/.test(t)) return true;
+    // Price starting with a number followed by unit/slash/punctuation/space + English word ($1,200/seat, $10M, $50 to)
+    if (/^\d[\d,.]*(?:[kKmMbB](?:n)?\b|[/\-–—),;:\s*_])/.test(t) && /\b[a-zA-Z]{2,}\b/.test(t)) return true;
+    return false;
+  }
+
   function renderMarkdownWithMath(rawMd, opts = null) {
     const text = String(rawMd || '').trim();
     if (!text) return '';
@@ -595,11 +607,24 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     safe = safe.replace(/\\\(([\s\S]+?)\\\)/g, (_, tex) => stash(tex, false));
     safe = safe.replace(/(^|[^\\$])\$([^\n$]+?)\$/g, (m, pre, tex) => {
       if (/^\s|\s$/.test(tex) && !/[\\^_{}=+\-*/]/.test(tex)) return m;
-      // Avoid mistaking prose between two currency amounts ($20,000 in cash... $8,000) for inline math,
-      // while still rendering pure math expressions starting with a number ($0 < p < 1$, $100 - 2p$, $83 - 68$, $0, 2, 5$)
-      if (/^\d[\d,.]*(?:\s|[*_:])/.test(tex) && /\b[a-zA-Z]{2,}\b/.test(tex) && !/[\\^_{}=+<>≤≥≠≈]/.test(tex)) return m;
+      // Avoid mistaking prose between two currency amounts ($1,200/seat... $950/seat or $20,000 in cash... $8,000) for inline math,
+      // while preserving pure math expressions ($0 < p < 1$, $100 - 2p$, $83 - 68$, $0, 2, 5$, $\beta = .58$)
+      if (looksLikeCurrencyProse(tex)) return m;
       return `${pre}${stash(tex, false)}`;
     });
+
+    // 2.5 Protect inline code spans before single-tilde protection, callout extraction, and ==highlight==
+    const inlineCodeTokens = [];
+    safe = safe.replace(/`[^`\n]+`/g, (span) => {
+      const idx = inlineCodeTokens.length;
+      inlineCodeTokens.push(span);
+      return `@@INL_CODE_${idx}@@`;
+    });
+    const restoreInlineCode = (str) => String(str || '').replace(/@@INL_CODE_(\d+)@@/g, (_, idx) => inlineCodeTokens[Number(idx)] || '');
+
+    // Prevent Marked GFM single-tilde (~35% ... ~75%) from turning approximation ranges into <del> strikethrough,
+    // while keeping genuine double-tilde ~~strikethrough~~ intact.
+    safe = safe.replace(/(^|[^~])~(?!~)/g, '$1&#126;');
 
     // 3. Transform Obsidian callouts `> [!kind](+|-)? Title` + contiguous `>` lines into rich colored callouts
     const calloutTokens = [];
@@ -613,7 +638,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       }
       const rawKind = m[1].toLowerCase();
       const fold = m[2] || '';
-      const rawTitle = (m[3] || '').trim();
+      const rawTitle = restoreInlineCode((m[3] || '').trim());
       const bodyLines = [];
       while (i + 1 < srcLines.length && /^>/.test(srcLines[i + 1])) {
         i++;
@@ -624,7 +649,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       const titleHtml = window.marked && typeof window.marked.parseInline === 'function'
         ? window.marked.parseInline(label)
         : esc(label);
-      const bodyRaw = bodyLines.join('\n').trim();
+      const bodyRaw = restoreInlineCode(bodyLines.join('\n').trim().replace(/==([^=\n]+?)==/g, '<mark class="md-highlight">$1</mark>'));
       const bodyHtml = bodyRaw
         ? (window.marked ? window.marked.parse(bodyRaw, { breaks: false, gfm: true }) : `<p>${esc(bodyRaw)}</p>`)
         : '';
@@ -641,15 +666,9 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     }
     safe = outLines.join('\n');
 
-    // 4. Support Obsidian ==highlight== outside inline code spans
-    const inlineCodeTokens = [];
-    safe = safe.replace(/`[^`\n]+`/g, (span) => {
-      const idx = inlineCodeTokens.length;
-      inlineCodeTokens.push(span);
-      return `@@INL_CODE_${idx}@@`;
-    });
+    // 4. Support Obsidian ==highlight== outside inline code spans, then restore code spans & fenced blocks
     safe = safe.replace(/==([^=\n]+?)==/g, '<mark class="md-highlight">$1</mark>');
-    safe = safe.replace(/@@INL_CODE_(\d+)@@/g, (_, idx) => inlineCodeTokens[Number(idx)] || '');
+    safe = restoreInlineCode(safe);
     safe = safe.replace(/@@CODE_BLOCK_(\d+)@@/g, (_, idx) => codeTokens[Number(idx)] || '');
 
     let html = window.marked ? window.marked.parse(safe, { breaks: false, gfm: true }) : `<p>${esc(safe)}</p>`;
@@ -3234,7 +3253,55 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         screenHistory: this.getScreenHistory(),
       };
     },
+    isFlowClockless() {
+      try { return localStorage.getItem('study-os-flow-clockless-v1') === '1'; } catch { return false; }
+    },
+    setFlowClockless(enabled) {
+      try { localStorage.setItem('study-os-flow-clockless-v1', enabled ? '1' : '0'); } catch {}
+      renderWorkClockDom();
+    },
+    toggleFlowClockless() {
+      const next = !this.isFlowClockless();
+      this.setFlowClockless(next);
+      toast(
+        next
+          ? 'Timeless Flow Mode on — session clock hidden until you hover or finish in the 55–75m sweet spot.'
+          : 'Session clock restored (MM:SS / 75m).'
+      );
+      return next;
+    },
+    checkSweetSpotBoundary() {
+      if (!this.isFlowClockless() || workState.mode !== 'working' || !workState.waveStartedAtMs || workState.wavePausedSinceMs) {
+        return false;
+      }
+      const elSec = currentWaveElapsedSec();
+      if (elSec < 55 * 60 || elSec >= WORK_CAP_SEC) return false;
+      if (workState._sweetSpotNudgedWave === workState.waveStartedAtMs) return false;
+      workState._sweetSpotNudgedWave = workState.waveStartedAtMs;
+      const bMin = recommendedWaveBreakMin(elSec);
+      toast(`Sweet spot reached (${Math.round(elSec / 60)}m) — clean finish! Press Break (${bMin}m) now or keep rolling to 75m.`);
+      return true;
+    },
   };
+
+  function bindWorkPillFlowToggle(el) {
+    if (!el || el.dataset.flowToggleBound) return;
+    el.dataset.flowToggleBound = '1';
+    el.style.cursor = 'pointer';
+    el.setAttribute('role', 'button');
+    el.setAttribute('tabindex', '0');
+    el.addEventListener('click', () => {
+      if (devModeActive || workState.devPausedAtMs || workState.mode === 'break') return;
+      workClock.toggleFlowClockless();
+    });
+    el.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        if (devModeActive || workState.devPausedAtMs || workState.mode === 'break') return;
+        workClock.toggleFlowClockless();
+      }
+    });
+  }
 
   function renderWorkClockDom() {
     const now = Date.now();
@@ -3340,27 +3407,38 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       const elSec = currentWaveElapsedSec(now);
       const bMin = recommendedWaveBreakMin(elSec);
       const isPaused = Boolean(workState.wavePausedSinceMs);
+      const clockless = workClock.isFlowClockless();
+      const flowZoneLabel = elSec >= 55 * 60
+        ? tr('Sweet Spot ★', 'Gullsonen ★')
+        : elSec >= 20 * 60
+        ? tr('In Flow', 'I flytsone')
+        : tr('Flow · Warm-up', 'Flyt · Oppvarming');
       const cls = isPaused
-        ? 'live-clock-pill non-interactive flow-pill-warn'
-        : 'live-clock-pill non-interactive' +
-          (elSec >= 65 * 60 ? ' flow-pill-warn' : elSec >= 45 * 60 ? ' flow-pill-prime' : '');
-      const txt = isPaused ? tr(`Paused ${clockSec(elSec)}`, `Pauset ${clockSec(elSec)}`) : `${clockSec(elSec)} / 75m`;
+        ? 'live-clock-pill flow-pill-warn'
+        : 'live-clock-pill' +
+          (elSec >= 65 * 60 ? ' flow-pill-warn' : elSec >= 45 * 60 ? ' flow-pill-prime' : '') +
+          (clockless ? ' is-flow-clockless' : '');
+      const txt = isPaused
+        ? (clockless ? tr('Flow · Paused', 'Flyt · Pauset') : tr(`Paused ${clockSec(elSec)}`, `Pauset ${clockSec(elSec)}`))
+        : (clockless ? flowZoneLabel : `${clockSec(elSec)} / 75m`);
       const tip = isPaused
         ? tr(
-            `Session paused (${workState.wavePauseReason || 'focus away'}) — resumes on focus · Screen today: ${scr.screenLabel} · Off-screen: ${scr.offScreenLabel}`,
-            `Økt pauset (${workState.wavePauseReason || 'uten fokus'}) — gjenopptas ved fokus · Skjermtid i dag: ${scr.screenLabel} · Av skjerm: ${scr.offScreenLabel}`
+            `Session paused (${workState.wavePauseReason || 'focus away'} · ${clockSec(elSec)} elapsed) — resumes on focus · Click to ${clockless ? 'show' : 'hide'} clock · Screen today: ${scr.screenLabel}`,
+            `Økt pauset (${workState.wavePauseReason || 'uten fokus'} · ${clockSec(elSec)}) — gjenopptas ved fokus · Klikk for å ${clockless ? 'vise' : 'skjule'} klokke · Skjermtid i dag: ${scr.screenLabel}`
           )
         : tr(
-            `75m working interval (15m break at 75:00) · Screen today: ${scr.screenLabel} · Off-screen: ${scr.offScreenLabel}`,
-            `75m arbeidsøkt (15m pause ved 75:00) · Skjermtid i dag: ${scr.screenLabel} · Av skjerm: ${scr.offScreenLabel}`
+            `${clockless ? `Timeless Flow (${clockSec(elSec)} / 75m hidden — click to show digits)` : '75m working interval (click to hide clock in Timeless Flow Mode)'} · 15m break at 75:00 · Screen today: ${scr.screenLabel} · Off-screen: ${scr.offScreenLabel}`,
+            `${clockless ? `Tidløs flyt (${clockSec(elSec)} / 75m skjult — klikk for å vise tall)` : '75m arbeidsøkt (klikk for å skjule klokken i Tidløs flyt)'} · 15m pause ved 75:00 · Skjermtid i dag: ${scr.screenLabel}`
           );
       if (gPill) {
+        bindWorkPillFlowToggle(gPill);
         gPill.hidden = false;
         gPill.className = cls;
         gPill.textContent = txt;
         gPill.title = tip;
       }
       if (rPill) {
+        bindWorkPillFlowToggle(rPill);
         rPill.className = cls;
         rPill.textContent = txt;
         rPill.title = tip;
@@ -6004,9 +6082,9 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     while ((m = re.exec(raw)) !== null) {
       out += esc(raw.slice(last, m.index));
       const tex = (m[1] ?? m[2] ?? '').trim();
-      // Preserve bare currency ranges like "$50 to $80" if the match looks like plain prose between two prices
-      const looksLikeCurrencyProse = m[1] !== undefined && /^\d+(?:[.,]\d+)?\s+[a-zA-Z]/.test(tex) && !/[\\^_{}=<>+\-*/()]/.test(tex);
-      if (looksLikeCurrencyProse || !tex) {
+      // Preserve bare currency ranges like "$1,200/seat ... $950/seat" or "$50 to $80" if the match looks like prose between two prices
+      const isCurrencyProse = m[1] !== undefined && looksLikeCurrencyProse(tex);
+      if (isCurrencyProse || !tex) {
         out += esc(m[0]);
       } else if (window.katex) {
         try {

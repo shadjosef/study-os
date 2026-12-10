@@ -441,6 +441,66 @@ class TestBuildPublicSiteBootstrapAndThomas(unittest.TestCase):
             self.assertTrue(fig_path.is_file(), f"Missing Spring Math SVG figure {fig_path}")
             self.assertIn(fig_name, math2_ref["markdown"])
 
+    def test_attach_referenced_figures_includes_groysberg_diagram_in_focused_section(self) -> None:
+        full_md = (
+            "## 2. Organizational Culture\n"
+            "![Culture Iceberg and Groysberg](assets/02-culture-styles-iceberg.svg)\n"
+            "*Figure 2.1: (a) Culture Iceberg; (b) Groysberg et al. (2018) Eight Culture Styles.*\n\n"
+            "### 2.6 Groysberg et al. (2018): Eight Culture Styles\n"
+            "Groysberg mapped organizational cultures along two orthogonal dimensions (*Figure 2.1b*):\n"
+            "- Independence vs Interdependence\n"
+        )
+        slice_md = (
+            "### 2.6 Groysberg et al. (2018): Eight Culture Styles\n"
+            "Groysberg mapped organizational cultures along two orthogonal dimensions (*Figure 2.1b*):\n"
+            "- Independence vs Interdependence"
+        )
+        enriched = obsidian_sync.attach_referenced_figures(full_md, slice_md)
+        self.assertIn("02-culture-styles-iceberg.svg", enriched)
+        self.assertIn("*Figure 2.1:", enriched)
+        # Idempotent: calling again does not duplicate the image
+        self.assertEqual(obsidian_sync.attach_referenced_figures(full_md, enriched), enriched)
+
+    def test_reference_sheets_and_banks_obey_typography_and_math_safety_rules(self) -> None:
+        import re
+        pack_static = REPO_ROOT / "site-pack" / "static-data"
+        # 1. Non-coding reference sheets must not contain LaTeX inside backticks or excessive prose backtick spam
+        for ref_path in sorted((pack_static / "references").glob("*.json")):
+            doc = json.loads(ref_path.read_text(encoding="utf-8"))
+            md = doc.get("markdown") or ""
+            no_fences = re.sub(r"```[\s\S]*?```", "", md)
+            ticks = re.findall(r"`([^`\n]+)`", no_fences)
+            latex_ticks = [t for t in ticks if re.search(r"\\(?:beta|alpha|gamma|delta|sigma|lambda|frac|sum|int|times|cdot|leq|geq|neq|approx|to|rightarrow)\b", t)]
+            self.assertEqual(
+                latex_ticks,
+                [],
+                f"{ref_path.name}: LaTeX expression trapped inside backticks: {latex_ticks}",
+            )
+            if not any(tag in ref_path.name for tag in ("eba3400", "eba3420", "eba2904")):
+                prose_ticks = [
+                    t for t in ticks
+                    if not re.search(r"\.(?:pdf|md|svg|png|webp|css|py|json|html|js)\b|[=<>_{}\[\]\\]", t, re.I)
+                ]
+                self.assertLessEqual(
+                    len(prose_ticks),
+                    120,
+                    f"{ref_path.name}: excessive prose backtick spam ({len(prose_ticks)} inline code spans)",
+                )
+        # 2. No question bank may contain unescaped currency pairs ($1,200/seat ... $950/seat) that break KaTeX
+        for bank_path in sorted((pack_static / "courses").glob("*.json")):
+            bank = json.loads(bank_path.read_text(encoding="utf-8"))
+            for q in bank.get("questions", []):
+                for field in ("promptMarkdown", "contextMarkdown", "solutionMarkdown", "pitfall"):
+                    val = q.get(field) or ""
+                    if not isinstance(val, str):
+                        continue
+                    stripped = re.sub(r"```[\s\S]*?```|`[^`\n]+`", "", val)
+                    for ln in stripped.splitlines():
+                        self.assertIsNone(
+                            re.search(r"(?<!\\)\$\d[\d,.]*(?:[/\s][^\n$]{2,140})(?<!\\)\$\d", ln),
+                            f"{bank_path.name} {q.get('id')}.{field}: unescaped currency pair risks KaTeX corruption: {ln[:120]}",
+                        )
+
 
 if __name__ == "__main__":
     unittest.main()

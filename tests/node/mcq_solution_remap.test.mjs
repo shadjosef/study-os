@@ -723,3 +723,88 @@ test('resolveSmartNextExamIdx visits prior-sit misses/AI items but never loops b
   };
   assert.equal(r2._resolveSmartNextExamIdx(retryRun, 1), -1, 'Retry-failed run finishes cleanly instead of re-looping an in-sit miss');
 });
+
+test('detectSleepGapAndFreeze preserves elapsed timer and pauses on OS sleep gaps instead of counting hours offline', () => {
+  const { runner } = createRunnerHarness();
+  const baseMs = Date.now() - 5000;
+  runner.startRun({
+    courseMeta: { courseId: 'ob-2537', shortTitle: 'OB', examInfo: { durationMinutes: 90 } },
+    bank: {
+      questions: [
+        { id: 'ob-2537:M32', kind: 'mcq', title: 'Q32', promptMarkdown: 'Test?', options: ['A', 'B'], answerIndex: 0, points: 2 },
+      ],
+      sources: {},
+    },
+    questionIds: ['ob-2537:M32'],
+    mode: 'exam',
+    examStyle: 'guided',
+    examCollectionId: 'wiseflow-mock-1',
+    durationMinutes: 90,
+    freshExamSit: true,
+    profile: 'exam',
+  });
+  const run = runner.getRun();
+  const st = run.items['ob-2537:M32'];
+  st.elapsedMs = 15_000;
+  st.runningSince = baseMs;
+  // Seed a normal tick 1s after start, then simulate a 2-hour laptop sleep jump
+  assert.equal(runner._detectSleepGapAndFreeze(baseMs + 1000), false);
+  const afterSleepMs = baseMs + 1000 + 2 * 3_600_000;
+  const froze = runner._detectSleepGapAndFreeze(afterSleepMs);
+  assert.equal(froze, true, '2-hour wall-clock jump must trigger system_sleep freeze');
+  assert.equal(st.runningSince, null, 'runningSince must be cleared on sleep freeze');
+  assert.equal(st.pauseActive?.reason, 'system_sleep');
+  assert.ok(st.elapsedMs >= 15_000 && st.elapsedMs <= 18_000, `elapsedMs should stay ~16s instead of 2h+, got ${st.elapsedMs}`);
+});
+
+test('recomputeExamRunGrade aligns with bottom pills on Guided Continue sits and stays clean on Fresh Sits', () => {
+  const records = {
+    'ob:Q1': { status: 'done', aiAssisted: false, lastAccuracy: 1.0 },
+    'ob:Q2': { status: 'revisit', aiAssisted: false, lastAccuracy: 0.0 },
+    'ob:Q3': { status: 'done', aiAssisted: false, lastAccuracy: 1.0 },
+  };
+  const bank = {
+    questions: [
+      { id: 'ob:Q1', kind: 'mcq', title: 'Q1', options: ['A', 'B'], answerIndex: 0, points: 2 },
+      { id: 'ob:Q2', kind: 'mcq', title: 'Q2', options: ['A', 'B'], answerIndex: 0, points: 2 },
+      { id: 'ob:Q3', kind: 'mcq', title: 'Q3', options: ['A', 'B'], answerIndex: 0, points: 2 },
+      { id: 'ob:Q4', kind: 'mcq', title: 'Q4', options: ['A', 'B'], answerIndex: 0, points: 2 },
+    ],
+    sources: {},
+  };
+  const { runner } = createRunnerHarness({ records });
+  // 1. Guided Continue sit: prior Q1(done), Q2(revisit), Q3(done) count -> 4/6 pts (67%), NOT F 0%!
+  runner.startRun({
+    courseMeta: { courseId: 'ob-2537', shortTitle: 'OB', examInfo: { durationMinutes: 90 } },
+    bank,
+    questionIds: ['ob:Q1', 'ob:Q2', 'ob:Q3', 'ob:Q4'],
+    startIndex: 3,
+    mode: 'exam',
+    examStyle: 'guided',
+    examCollectionId: 'wiseflow-mock-1',
+    freshExamSit: false,
+    profile: 'exam',
+  });
+  const contGrade = runner._recomputeExamRunGrade({ includeUnverifiedAsZero: false });
+  assert.equal(contGrade.gradedCount, 3);
+  assert.equal(contGrade.priorGradedCount, 3);
+  assert.equal(contGrade.earnedPts, 4);
+  assert.equal(Math.round(contGrade.pct), 67);
+
+  // 2. Fresh Exam Sit: prior practice records are completely excluded -> 0 graded!
+  runner.startRun({
+    courseMeta: { courseId: 'ob-2537', shortTitle: 'OB', examInfo: { durationMinutes: 90 } },
+    bank,
+    questionIds: ['ob:Q1', 'ob:Q2', 'ob:Q3', 'ob:Q4'],
+    startIndex: 0,
+    mode: 'exam',
+    examStyle: 'guided',
+    examCollectionId: 'wiseflow-mock-1',
+    freshExamSit: true,
+    profile: 'exam',
+  });
+  const freshGrade = runner._recomputeExamRunGrade({ includeUnverifiedAsZero: false });
+  assert.equal(freshGrade.gradedCount, 0);
+  assert.equal(freshGrade.priorGradedCount, 0);
+  assert.equal(freshGrade.earnedPts, 0);
+});

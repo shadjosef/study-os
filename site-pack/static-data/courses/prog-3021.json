@@ -273,6 +273,25 @@
       "verified": true
     },
     {
+      "id": "pandas-viz-exam2",
+      "title": "Home Exam 2: Pandas, DateTime & Visualisation",
+      "kind": "exam",
+      "provenance": {
+        "category": "past_exam",
+        "label": "Past Exam",
+        "synthetic": false,
+        "llmModel": null,
+        "totalTasks": 8,
+        "syntheticTasks": 0,
+        "officialTasks": 8,
+        "taskModels": [],
+        "hasNonFlagship": false,
+        "nonFlagshipCount": 0
+      },
+      "priorityRank": 8,
+      "verified": true
+    },
+    {
       "id": "official-mock",
       "title": "Official Short Mock Exam (Email & BMI)",
       "kind": "exercise",
@@ -291,25 +310,6 @@
       },
       "priorityRank": 7,
       "examMinutes": 60,
-      "verified": true
-    },
-    {
-      "id": "pandas-viz-exam2",
-      "title": "Home Exam 2: Pandas, DateTime & Visualisation",
-      "kind": "exam",
-      "provenance": {
-        "category": "past_exam",
-        "label": "Past Exam",
-        "synthetic": false,
-        "llmModel": null,
-        "totalTasks": 8,
-        "syntheticTasks": 0,
-        "officialTasks": 8,
-        "taskModels": [],
-        "hasNonFlagship": false,
-        "nonFlagshipCount": 0
-      },
-      "priorityRank": 8,
       "verified": true
     },
     {
@@ -623,261 +623,261 @@
     "EXAM2": {
       "id": "EXAM2",
       "title": "2024H & 2025H Exam 2 + Pandas 11–15 Solutions",
-      "filename": "2025H_Exam2_EvaluationGuideline.ipynb",
+      "filename": "2024H & 2025H Exam 2 + Pandas 11–15 Solutions",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "155343",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/155343",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "E25H2_QP": {
       "id": "E25H2_QP",
       "title": "Autumn 2025 Home Exam 2 Question Paper (100 pts)",
-      "filename": "2025H_EBA3400_Exam2.pdf",
+      "filename": "Autumn 2025 Home Exam 2 Question Paper (100 pts)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "155347",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/155347",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": false
     },
     "E25H2_EG": {
       "id": "E25H2_EG",
       "title": "Autumn 2025 Home Exam 2 Evaluation Guideline (.ipynb)",
-      "filename": "2025H_Exam2_EvaluationGuideline.ipynb",
+      "filename": "Autumn 2025 Home Exam 2 Evaluation Guideline (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "155343",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/155343",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "E24H2_QP": {
       "id": "E24H2_QP",
       "title": "Autumn 2024 Home Exam 2 Question Paper (100 pts)",
-      "filename": "2024H_EBA3400_Exam02_QP.pdf",
+      "filename": "Autumn 2024 Home Exam 2 Question Paper (100 pts)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "155348",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/155348",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": false
     },
     "E24H2_EG": {
       "id": "E24H2_EG",
       "title": "Autumn 2024 Home Exam 2 Evaluation Guideline (.ipynb)",
-      "filename": "2024H_Exam2_EvaluationGuideline.ipynb",
+      "filename": "Autumn 2024 Home Exam 2 Evaluation Guideline (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "155350",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/155350",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "L16_TS": {
       "id": "L16_TS",
       "title": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
-      "filename": "16_Time Series.pdf",
+      "filename": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "207234",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/207234",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": false
     },
     "MOCK2_QP": {
       "id": "MOCK2_QP",
       "title": "Official Short Mock Exam 2 · Question Paper (Luggage & Spotify)",
-      "filename": "Mock Exam2.pdf",
+      "filename": "Official Short Mock Exam 2 · Question Paper (Luggage & Spotify)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "213102",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/213102",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": false
     },
     "MOCK2_SOL": {
       "id": "MOCK2_SOL",
       "title": "Official Short Mock Exam 2 · Solutions (.ipynb)",
-      "filename": "Mock Exam2_solution.ipynb",
+      "filename": "Official Short Mock Exam 2 · Solutions (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "214942",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/214942",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "E26S1_SOL": {
       "id": "E26S1_SOL",
       "title": "Spring 2026 Home Exam 1 Solution (.ipynb)",
-      "filename": "2026S_EBA3400_Exam01_solution.ipynb",
+      "filename": "Spring 2026 Home Exam 1 Solution (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "155355",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/155355",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "E25H1_QP": {
       "id": "E25H1_QP",
       "title": "Autumn 2025 Home Exam 1 Question Paper (.ipynb)",
-      "filename": "2025H_EBA3400_Exam01_QP.ipynb",
+      "filename": "Autumn 2025 Home Exam 1 Question Paper (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "155344",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/155344",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": false
     },
     "E25H1_EG": {
       "id": "E25H1_EG",
       "title": "Autumn 2025 Home Exam 1 Evaluation Guideline (.ipynb)",
-      "filename": "2025H_Exam1_EvaluationGuideline.ipynb",
+      "filename": "Autumn 2025 Home Exam 1 Evaluation Guideline (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "155353",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/155353",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "E24H1_EG": {
       "id": "E24H1_EG",
       "title": "Autumn 2024 Home Exam 1 Evaluation Guideline (.ipynb)",
-      "filename": "2024H_Exam1_EvaluationGuideline.ipynb",
+      "filename": "Autumn 2024 Home Exam 1 Evaluation Guideline (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "155345",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/155345",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "CH02_SOL": {
       "id": "CH02_SOL",
       "title": "Ch. 02 Variables & Data Types Solution (.ipynb)",
-      "filename": "02_Variables and Data Types_Solution.ipynb",
+      "filename": "Ch. 02 Variables & Data Types Solution (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "131509",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/131509",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "CH03_SOL": {
       "id": "CH03_SOL",
       "title": "Ch. 03 Lists Solution (.ipynb)",
-      "filename": "03_Lists_Solution.ipynb",
+      "filename": "Ch. 03 Lists Solution (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "131511",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/131511",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "CH04_SOL": {
       "id": "CH04_SOL",
       "title": "Ch. 04 Conditional Statements Solution (.ipynb)",
-      "filename": "04_Conditional_Statement_Solution.ipynb",
+      "filename": "Ch. 04 Conditional Statements Solution (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "155317",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/155317",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "CH05_SOL": {
       "id": "CH05_SOL",
       "title": "Ch. 05 Loop Statements I Solution (.ipynb)",
-      "filename": "05_Loop Statements_Solution.ipynb",
+      "filename": "Ch. 05 Loop Statements I Solution (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "147531",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/147531",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "CH06_SOL": {
       "id": "CH06_SOL",
       "title": "Ch. 06 Loop Statements II Solution (.ipynb)",
-      "filename": "06_Loop Statements_Solution.ipynb",
+      "filename": "Ch. 06 Loop Statements II Solution (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "155315",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/155315",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "CH07_SOL": {
       "id": "CH07_SOL",
       "title": "Ch. 07 Functions Solution (.ipynb)",
-      "filename": "07_Functions_Solution.ipynb",
+      "filename": "Ch. 07 Functions Solution (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "162250",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/162250",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "CH08_SOL": {
       "id": "CH08_SOL",
       "title": "Ch. 08 Dictionary, Tuple & Set Solution (.ipynb)",
-      "filename": "08_Dictionary_Tuple_Set_Solution.ipynb",
+      "filename": "Ch. 08 Dictionary, Tuple & Set Solution (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "169451",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/169451",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "CH09_SOL": {
       "id": "CH09_SOL",
       "title": "Ch. 09 Scope, Scripts & Modules Solution (.ipynb)",
-      "filename": "09_Scope_Scripts_Modules_Solution.ipynb",
+      "filename": "Ch. 09 Scope, Scripts & Modules Solution (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "169462",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/169462",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "CH11_SOL": {
       "id": "CH11_SOL",
       "title": "Ch. 11 Pandas 1 Objects Solution (.ipynb)",
-      "filename": "11_Pandas1_Solution.ipynb",
+      "filename": "Ch. 11 Pandas 1 Objects Solution (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "186582",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/186582",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "CH12_SOL": {
       "id": "CH12_SOL",
       "title": "Ch. 12 Pandas 2 Preprocessing Solution (.ipynb)",
-      "filename": "12_Pandas2_Solution.ipynb",
+      "filename": "Ch. 12 Pandas 2 Preprocessing Solution (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "191450",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/191450",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "CH13_SOL": {
       "id": "CH13_SOL",
       "title": "Ch. 13 Pandas 3 Calculations Solution (.ipynb)",
-      "filename": "13_Pandas3_Solution.ipynb",
+      "filename": "Ch. 13 Pandas 3 Calculations Solution (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "191707",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/191707",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "CH14_SOL": {
       "id": "CH14_SOL",
       "title": "Ch. 14 Pandas 4 Visualization Solution (.ipynb)",
-      "filename": "14_Pandas4_Solution.ipynb",
+      "filename": "Ch. 14 Pandas 4 Visualization Solution (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "198234",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/198234",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": true
     },
     "CH15_EX": {
       "id": "CH15_EX",
       "title": "Ch. 15 Matplotlib & Seaborn Exercise (.ipynb)",
-      "filename": "15_Matplotlib and Seaborn_Exercise.ipynb",
+      "filename": "Ch. 15 Matplotlib & Seaborn Exercise (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "155386",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/155386",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": false
     },
     "CH16_TS": {
       "id": "CH16_TS",
       "title": "Ch. 16 Time Series Notebook (.ipynb)",
-      "filename": "16_Time series.ipynb",
+      "filename": "Ch. 16 Time Series Notebook (.ipynb)",
       "kind": "canvas",
       "canvasCourseId": "3021",
-      "canvasFileId": "207233",
-      "canvasUrl": "https://canvas.bi.no/courses/3021/files/207233",
+      "canvasFileId": "",
+      "canvasUrl": "https://canvas.bi.no/courses/3021/files",
       "isSolution": false
     }
   },
@@ -946,6 +946,7 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Foundation 01: Input, Strings & Conditionals"
       },
       "expectedParSec": 390
@@ -1014,6 +1015,7 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Foundation 01: Input, Strings & Conditionals"
       },
       "expectedParSec": 600
@@ -1082,6 +1084,7 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Foundation 01: Input, Strings & Conditionals"
       },
       "expectedParSec": 600
@@ -1150,6 +1153,7 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Foundation 01: Input, Strings & Conditionals"
       },
       "expectedParSec": 600
@@ -1218,6 +1222,7 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Foundation 01: Input, Strings & Conditionals"
       },
       "expectedParSec": 600
@@ -1286,6 +1291,7 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Foundation 01: Input, Strings & Conditionals"
       },
       "expectedParSec": 600
@@ -1354,6 +1360,7 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Foundation 02: Loops, Comprehensions & Simulations"
       },
       "expectedParSec": 390
@@ -1422,6 +1429,7 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Foundation 02: Loops, Comprehensions & Simulations"
       },
       "expectedParSec": 600
@@ -1490,6 +1498,7 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Foundation 02: Loops, Comprehensions & Simulations"
       },
       "expectedParSec": 600
@@ -1558,6 +1567,7 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Foundation 02: Loops, Comprehensions & Simulations"
       },
       "expectedParSec": 600
@@ -1626,6 +1636,7 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Foundation 02: Loops, Comprehensions & Simulations"
       },
       "expectedParSec": 810
@@ -1694,6 +1705,7 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Foundation 03: Functions, Tuples & Dictionaries"
       },
       "expectedParSec": 390
@@ -1762,6 +1774,7 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Foundation 03: Functions, Tuples & Dictionaries"
       },
       "expectedParSec": 600
@@ -1830,6 +1843,7 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Foundation 03: Functions, Tuples & Dictionaries"
       },
       "expectedParSec": 810
@@ -1898,6 +1912,7 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Foundation 03: Functions, Tuples & Dictionaries"
       },
       "expectedParSec": 810
@@ -1966,6 +1981,7 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Foundation 03: Functions, Tuples & Dictionaries"
       },
       "expectedParSec": 600
@@ -2034,6 +2050,7 @@
         "label": "AI Mock Exam",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Midterm Mock Exam A (100 pts)"
       },
       "expectedParSec": 390
@@ -2102,6 +2119,7 @@
         "label": "AI Mock Exam",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Midterm Mock Exam A (100 pts)"
       },
       "expectedParSec": 600
@@ -2170,6 +2188,7 @@
         "label": "AI Mock Exam",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Midterm Mock Exam A (100 pts)"
       },
       "expectedParSec": 600
@@ -2238,6 +2257,7 @@
         "label": "AI Mock Exam",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Midterm Mock Exam A (100 pts)"
       },
       "expectedParSec": 390
@@ -2306,6 +2326,7 @@
         "label": "AI Mock Exam",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Midterm Mock Exam A (100 pts)"
       },
       "expectedParSec": 390
@@ -2374,6 +2395,7 @@
         "label": "AI Mock Exam",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Midterm Mock Exam A (100 pts)"
       },
       "expectedParSec": 810
@@ -2442,6 +2464,7 @@
         "label": "AI Mock Exam",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Midterm Mock Exam A (100 pts)"
       },
       "expectedParSec": 810
@@ -2510,6 +2533,7 @@
         "label": "AI Mock Exam",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Midterm Mock Exam B (100 pts)"
       },
       "expectedParSec": 600
@@ -2578,6 +2602,7 @@
         "label": "AI Mock Exam",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Midterm Mock Exam B (100 pts)"
       },
       "expectedParSec": 600
@@ -2646,6 +2671,7 @@
         "label": "AI Mock Exam",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Midterm Mock Exam B (100 pts)"
       },
       "expectedParSec": 600
@@ -2714,6 +2740,7 @@
         "label": "AI Mock Exam",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Midterm Mock Exam B (100 pts)"
       },
       "expectedParSec": 600
@@ -2782,6 +2809,7 @@
         "label": "AI Mock Exam",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Midterm Mock Exam B (100 pts)"
       },
       "expectedParSec": 810
@@ -2850,6 +2878,7 @@
         "label": "AI Mock Exam",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
+        "modelTier": "unlogged",
         "sourceDetail": "Midterm Mock Exam B (100 pts)"
       },
       "expectedParSec": 810
@@ -3506,13 +3535,13 @@
           "sourceId": "L16_TS",
           "kind": "canvas",
           "title": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
-          "filename": "16_Time Series.pdf",
+          "filename": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
           "page": 1,
           "role": "prompt",
           "caption": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf) · p. 1",
           "canvasCourseId": "3021",
-          "canvasFileId": "207234",
-          "canvasUrl": "https://canvas.bi.no/courses/3021/files/207234",
+          "canvasFileId": "",
+          "canvasUrl": "https://canvas.bi.no/courses/3021/files",
           "isSolution": false
         }
       ],
@@ -3589,13 +3618,13 @@
           "sourceId": "L16_TS",
           "kind": "canvas",
           "title": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
-          "filename": "16_Time Series.pdf",
+          "filename": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
           "page": 1,
           "role": "prompt",
           "caption": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf) · p. 1",
           "canvasCourseId": "3021",
-          "canvasFileId": "207234",
-          "canvasUrl": "https://canvas.bi.no/courses/3021/files/207234",
+          "canvasFileId": "",
+          "canvasUrl": "https://canvas.bi.no/courses/3021/files",
           "isSolution": false
         }
       ],
@@ -3672,13 +3701,13 @@
           "sourceId": "L16_TS",
           "kind": "canvas",
           "title": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
-          "filename": "16_Time Series.pdf",
+          "filename": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
           "page": 1,
           "role": "prompt",
           "caption": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf) · p. 1",
           "canvasCourseId": "3021",
-          "canvasFileId": "207234",
-          "canvasUrl": "https://canvas.bi.no/courses/3021/files/207234",
+          "canvasFileId": "",
+          "canvasUrl": "https://canvas.bi.no/courses/3021/files",
           "isSolution": false
         }
       ],
@@ -3755,13 +3784,13 @@
           "sourceId": "L16_TS",
           "kind": "canvas",
           "title": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
-          "filename": "16_Time Series.pdf",
+          "filename": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
           "page": 1,
           "role": "prompt",
           "caption": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf) · p. 1",
           "canvasCourseId": "3021",
-          "canvasFileId": "207234",
-          "canvasUrl": "https://canvas.bi.no/courses/3021/files/207234",
+          "canvasFileId": "",
+          "canvasUrl": "https://canvas.bi.no/courses/3021/files",
           "isSolution": false
         }
       ],
@@ -3838,13 +3867,13 @@
           "sourceId": "L16_TS",
           "kind": "canvas",
           "title": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
-          "filename": "16_Time Series.pdf",
+          "filename": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
           "page": 1,
           "role": "prompt",
           "caption": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf) · p. 1",
           "canvasCourseId": "3021",
-          "canvasFileId": "207234",
-          "canvasUrl": "https://canvas.bi.no/courses/3021/files/207234",
+          "canvasFileId": "",
+          "canvasUrl": "https://canvas.bi.no/courses/3021/files",
           "isSolution": false
         }
       ],
@@ -3921,13 +3950,13 @@
           "sourceId": "L16_TS",
           "kind": "canvas",
           "title": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
-          "filename": "16_Time Series.pdf",
+          "filename": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
           "page": 1,
           "role": "prompt",
           "caption": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf) · p. 1",
           "canvasCourseId": "3021",
-          "canvasFileId": "207234",
-          "canvasUrl": "https://canvas.bi.no/courses/3021/files/207234",
+          "canvasFileId": "",
+          "canvasUrl": "https://canvas.bi.no/courses/3021/files",
           "isSolution": false
         }
       ],
@@ -3998,7 +4027,8 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "modelTier": "unlogged",
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)"
       },
       "expectedParSec": 90
     },
@@ -4067,7 +4097,8 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "modelTier": "unlogged",
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)"
       },
       "expectedParSec": 90
     },
@@ -4136,7 +4167,8 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "modelTier": "unlogged",
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)"
       },
       "expectedParSec": 90
     },
@@ -4205,7 +4237,8 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "modelTier": "unlogged",
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)"
       },
       "expectedParSec": 90
     },
@@ -4274,7 +4307,8 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "modelTier": "unlogged",
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)"
       },
       "expectedParSec": 90
     },
@@ -4343,7 +4377,8 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "modelTier": "unlogged",
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)"
       },
       "expectedParSec": 90
     },
@@ -5156,13 +5191,13 @@
           "sourceId": "L16_TS",
           "kind": "canvas",
           "title": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
-          "filename": "16_Time Series.pdf",
+          "filename": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
           "page": 1,
           "role": "prompt",
           "caption": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf) · p. 1",
           "canvasCourseId": "3021",
-          "canvasFileId": "207234",
-          "canvasUrl": "https://canvas.bi.no/courses/3021/files/207234",
+          "canvasFileId": "",
+          "canvasUrl": "https://canvas.bi.no/courses/3021/files",
           "isSolution": false
         }
       ],
@@ -5243,13 +5278,13 @@
           "sourceId": "L16_TS",
           "kind": "canvas",
           "title": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
-          "filename": "16_Time Series.pdf",
+          "filename": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf)",
           "page": 1,
           "role": "prompt",
           "caption": "Lecture 16 · Time Series Slides (207234--16_Time Series.pdf) · p. 1",
           "canvasCourseId": "3021",
-          "canvasFileId": "207234",
-          "canvasUrl": "https://canvas.bi.no/courses/3021/files/207234",
+          "canvasFileId": "",
+          "canvasUrl": "https://canvas.bi.no/courses/3021/files",
           "isSolution": false
         }
       ],
@@ -5321,7 +5356,8 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "modelTier": "unlogged",
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)"
       },
       "expectedParSec": 90
     },
@@ -5391,7 +5427,8 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "LLM-generated (legacy — model unlogged)",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "modelTier": "unlogged",
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)"
       },
       "expectedParSec": 90
     },
@@ -5472,26 +5509,26 @@
           "sourceId": "MOCK2_QP",
           "kind": "canvas",
           "title": "Official Short Mock Exam 2 · Question Paper (Luggage & Spotify)",
-          "filename": "Mock Exam2.pdf",
+          "filename": "Official Short Mock Exam 2 · Question Paper (Luggage & Spotify)",
           "page": 1,
           "role": "prompt",
           "caption": "Official Short Mock Exam 2 · Question Paper (Luggage & Spotify) · p. 1",
           "canvasCourseId": "3021",
-          "canvasFileId": "213102",
-          "canvasUrl": "https://canvas.bi.no/courses/3021/files/213102",
+          "canvasFileId": "",
+          "canvasUrl": "https://canvas.bi.no/courses/3021/files",
           "isSolution": false
         },
         {
           "sourceId": "MOCK2_SOL",
           "kind": "canvas",
           "title": "Official Short Mock Exam 2 · Solutions (.ipynb)",
-          "filename": "Mock Exam2_solution.ipynb",
+          "filename": "Official Short Mock Exam 2 · Solutions (.ipynb)",
           "page": 1,
           "role": "solution",
           "caption": "Official Short Mock Exam 2 · Solutions (.ipynb) · p. 1",
           "canvasCourseId": "3021",
-          "canvasFileId": "214942",
-          "canvasUrl": "https://canvas.bi.no/courses/3021/files/214942",
+          "canvasFileId": "",
+          "canvasUrl": "https://canvas.bi.no/courses/3021/files",
           "isSolution": true
         }
       ],
@@ -5578,26 +5615,26 @@
           "sourceId": "MOCK2_QP",
           "kind": "canvas",
           "title": "Official Short Mock Exam 2 · Question Paper (Luggage & Spotify)",
-          "filename": "Mock Exam2.pdf",
+          "filename": "Official Short Mock Exam 2 · Question Paper (Luggage & Spotify)",
           "page": 1,
           "role": "prompt",
           "caption": "Official Short Mock Exam 2 · Question Paper (Luggage & Spotify) · p. 1",
           "canvasCourseId": "3021",
-          "canvasFileId": "213102",
-          "canvasUrl": "https://canvas.bi.no/courses/3021/files/213102",
+          "canvasFileId": "",
+          "canvasUrl": "https://canvas.bi.no/courses/3021/files",
           "isSolution": false
         },
         {
           "sourceId": "MOCK2_SOL",
           "kind": "canvas",
           "title": "Official Short Mock Exam 2 · Solutions (.ipynb)",
-          "filename": "Mock Exam2_solution.ipynb",
+          "filename": "Official Short Mock Exam 2 · Solutions (.ipynb)",
           "page": 1,
           "role": "solution",
           "caption": "Official Short Mock Exam 2 · Solutions (.ipynb) · p. 1",
           "canvasCourseId": "3021",
-          "canvasFileId": "214942",
-          "canvasUrl": "https://canvas.bi.no/courses/3021/files/214942",
+          "canvasFileId": "",
+          "canvasUrl": "https://canvas.bi.no/courses/3021/files",
           "isSolution": true
         }
       ],
@@ -9473,7 +9510,7 @@
       "kind": "coding",
       "difficulty": 2,
       "title": "Ch. 15 Matplotlib · Dual-Scale Secondary Y-Axis (`ax.twinx()`) Comparison",
-      "promptMarkdown": "Given monthly retail metrics:\n```python\nmonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']\norders = [120, 145, 160, 138, 190, 210]\nrevenue_nok = [95000, 118000, 131000, 112000, 162000, 185000]\n```\nBecause `orders` (~150) and `revenue_nok` (~150,000) differ by 1000×, create a Matplotlib figure using `ax2 = ax1.twinx()` so bars show `orders` on the left y-axis and a marked line shows `revenue_nok` on the right y-axis, with distinct colors and labeled axes.",
+      "promptMarkdown": "Given monthly retail metrics:\n```python\nmonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']\norders = [120, 145, 160, 138, 190, 210]\nrevenue_nok = [95000, 118000, 131000, 112000, 162000, 185000]\n```\nBecause `orders` (≈150) and `revenue_nok` (≈150,000) differ by 1000×, create a Matplotlib figure using `ax2 = ax1.twinx()` so bars show `orders` on the left y-axis and a marked line shows `revenue_nok` on the right y-axis, with distinct colors and labeled axes.",
       "promptAssets": [],
       "contextMarkdown": "",
       "contextAssets": [],
@@ -9869,9 +9906,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -9941,9 +9978,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -10013,9 +10050,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -10085,9 +10122,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -10157,9 +10194,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -10229,9 +10266,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -10301,9 +10338,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -10373,9 +10410,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -10445,9 +10482,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -10517,9 +10554,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -10589,9 +10626,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -10661,9 +10698,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -10733,9 +10770,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -10805,9 +10842,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -10877,9 +10914,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -10949,9 +10986,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -11021,9 +11058,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -11093,9 +11130,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -11165,9 +11202,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -11237,9 +11274,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -11309,9 +11346,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -11381,9 +11418,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -11453,9 +11490,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 2,
@@ -11525,9 +11562,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -11597,9 +11634,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -11669,9 +11706,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -11741,9 +11778,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
@@ -11813,9 +11850,9 @@
         "label": "AI Synthetic",
         "synthetic": true,
         "llmModel": "Gemini 4 Neon XHigh",
-        "llmModelId": "gemini-4-neon-xhigh",
         "modelTier": "flagship",
-        "sourceDetail": "Python & Pandas Trap Diagnostics (MCQ)"
+        "sourceDetail": "Python, Pandas & Visualisation Trap Diagnostics (36 MCQs)",
+        "llmModelId": "gemini-4-neon-xhigh"
       },
       "points": 2,
       "dlpfcBase": 1,
