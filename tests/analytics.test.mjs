@@ -560,7 +560,65 @@ test('getSubjectSpacingProtocol differentiates conceptual MCQ vs procedural cour
   const obTomorrow = analytics.getSubjectSpacingProtocol('ob-2537', '2026-12-02', now);
   assert.equal(obTomorrow.minHours, 6);
   assert.equal(obTomorrow.idealMaxHours, 24);
+  assert.equal(obTomorrow.phase, 'exam_tomorrow');
   assert.equal(obTomorrow.compressed, true);
+
+  // Exam day (< 6h to exam) -> 0h cooldown (instant ready, zero throttling on exam morning)
+  const examMorning = Date.parse('2026-12-14T06:00:00Z');
+  const obExamDay = analytics.getSubjectSpacingProtocol('ob-2537', '2026-12-14', examMorning);
+  assert.equal(obExamDay.phase, 'exam_day');
+  assert.equal(obExamDay.minHours, 0);
+  assert.equal(obExamDay.compressed, true);
+
+  // Long-term / no exam constraint (> 21d out, empty examDate, or past examDate) -> deep_mastery + expanding retrieval
+  const obDeep1 = analytics.getSubjectSpacingProtocol('ob-2537', '', now, 1);
+  assert.equal(obDeep1.phase, 'deep_mastery');
+  assert.equal(obDeep1.minHours, 24);
+  assert.equal(obDeep1.idealMaxHours, 120);
+  assert.equal(obDeep1.compressed, false);
+
+  const obDeep2 = analytics.getSubjectSpacingProtocol('ob-2537', '2027-02-15', now, 2);
+  assert.equal(obDeep2.phase, 'deep_mastery');
+  assert.equal(obDeep2.minHours, 48);
+  assert.equal(obDeep2.idealMaxHours, 168);
+  assert.match(obDeep2.windowLabel, /48–96h/);
+
+  const acctDeep2 = analytics.getSubjectSpacingProtocol('acct-3430', '', now, 2);
+  assert.equal(acctDeep2.phase, 'deep_mastery');
+  assert.equal(acctDeep2.minHours, 36);
+  assert.equal(acctDeep2.idealMaxHours, 144);
+
+  const pastExam = analytics.getSubjectSpacingProtocol('ob-2537', '2026-11-01', now, 1);
+  assert.equal(pastExam.phase, 'deep_mastery');
+  assert.equal(pastExam.compressed, false);
+});
+
+test('computeExamSpacingStatus honors exam-day instant ready and expanding deep-mastery cooldown', () => {
+  const examMorning = Date.parse('2026-12-14T06:30:00Z');
+  const examDayStatus = analytics.computeExamSpacingStatus({
+    lastCompletedAt: new Date(examMorning - 15 * 60_000).toISOString(),
+    failCount: 3,
+    courseId: 'ob-2537',
+    examDateIso: '2026-12-14',
+    nowMs: examMorning,
+  });
+  assert.equal(examDayStatus.state, 'ready');
+  assert.equal(examDayStatus.waitHoursLeft, 0);
+  assert.equal(examDayStatus.pillSuffix, 'Ready ★');
+
+  // Deep mastery (no exam constraint) on 2nd completed attempt expands OB cooldown to 48h
+  const now = Date.parse('2026-10-01T12:00:00Z');
+  const expandedCool = analytics.computeExamSpacingStatus({
+    lastCompletedAt: new Date(now - 30 * 3_600_000).toISOString(),
+    failCount: 2,
+    completedAttempts: 2,
+    courseId: 'ob-2537',
+    examDateIso: '',
+    nowMs: now,
+  });
+  assert.equal(expandedCool.state, 'cooling');
+  assert.equal(expandedCool.waitHoursLeft, 18);
+  assert.equal(expandedCool.pillSuffix, 'Cool 18h');
 });
 
 test('computeExamSpacingStatus transitions cooling -> ready -> due accurately and computeExamPaperProgress exposes lastCompletedAt', () => {

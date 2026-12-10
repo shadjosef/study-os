@@ -609,6 +609,20 @@ window.StudyRunner = (() => {
     }
     toast(enabled ? 'Par auto-reveal ON (final answers only, zero penalty)' : 'Par auto-reveal OFF');
   }
+  function isSpacingGuardEnabled(prefs = getRunnerUiPrefs()) {
+    return prefs.spacingGuard !== false;
+  }
+  function setSpacingGuardEnabled(enabled) {
+    const on = Boolean(enabled);
+    saveRunnerUiPrefs({ spacingGuard: on });
+    const chk = document.getElementById('settings-spacing-guard');
+    if (chk) chk.checked = on;
+    window.StudyUI?.enhanceExamCards?.();
+    toast(on
+      ? 'Adaptive spaced-retry guard ON — cooldowns scale to your exam date.'
+      : 'Spaced-retry guard OFF — instant Fix retries with no cooldown popups.');
+    window.StudyWebTelemetry?.track?.('feature_use', on ? 'spacing_guard_on' : 'spacing_guard_off');
+  }
 
   // ---------------------------------------------------------------------------
   // FINAL-ANSWERS-ONLY EXTRACTOR (Zero-Penalty Answer Check · No Worked Steps)
@@ -3393,15 +3407,18 @@ window.StudyRunner = (() => {
       ? Math.max(1, Number(spacingInfo?.failCount || config?.onlyQuestionIds?.length || 1))
       : (Array.isArray(spacingInfo?.recentAiIds) ? spacingInfo.recentAiIds.length : 1);
     const waitLeftH = Number(spacingInfo?.waitHoursLeft || 0);
+    const aiWinHrs = Number.isFinite(spacingInfo?.windowHours) && spacingInfo.windowHours > 0
+      ? Math.round(spacingInfo.windowHours)
+      : AI_SPACING_WINDOW_HOURS;
     const badgeCopy = isCoolingFail
       ? `${recentCount} missed · ${waitLeftH > 0 ? `cool ~${waitLeftH}h` : 'cooling'}`
-      : `${recentCount} AI-assisted (<12h)`;
+      : `${recentCount} AI-assisted (<${aiWinHrs}h)`;
     const headline = isCoolingFail
       ? `Let misses cool ${windowLbl} first?`
-      : 'Wait 12–24h for stronger recall?';
+      : `Wait ${aiWinHrs}–${Math.max(aiWinHrs * 2, 12)}h for stronger recall?`;
     const bodyCopy = isCoolingFail
       ? `Last sat <strong>${esc(agoLabel)}</strong> — answers and solution wording are still hot in short-term memory. ${esc(protocol?.summary || 'Waiting 1 sleep cycle builds far stronger exam recall.')}`
-      : `Solved with AI <strong>${esc(agoLabel)}</strong> — solution may still sit in short-term memory. Spacing research shows waiting 12–24h or drilling another exam first builds stronger exam recall.`;
+      : `Solved with AI <strong>${esc(agoLabel)}</strong> — solution may still sit in short-term memory. Spacing research shows waiting ${aiWinHrs}–${Math.max(aiWinHrs * 2, 12)}h or drilling another exam first builds stronger exam recall.`;
     dlg.innerHTML = `
       <div style="display:flex;flex-direction:column;gap:12px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
@@ -3413,6 +3430,9 @@ window.StudyRunner = (() => {
         <div class="row-actions" style="justify-content:flex-end;gap:8px;margin-top:4px;flex-wrap:wrap">
           <button type="button" class="ghost-btn" id="btn-spacing-retry-anyway">Retry Anyway</button>
           <button type="button" class="primary-btn" id="btn-spacing-pick-other">Pick Another Exam</button>
+        </div>
+        <div style="display:flex;justify-content:flex-end">
+          <button type="button" id="btn-spacing-disable-guard" style="background:none;border:none;padding:2px 0;font-size:12px;color:var(--muted);cursor:pointer;text-decoration:underline;text-underline-offset:2px">Turn off spaced-retry guard (can re-enable in Settings)</button>
         </div>
       </div>
     `;
@@ -3434,6 +3454,15 @@ window.StudyRunner = (() => {
     });
     dlg.querySelector('#btn-spacing-retry-anyway')?.addEventListener('click', () => {
       closeDlg();
+      if (typeof onRetryAnyway === 'function') {
+        onRetryAnyway();
+        return;
+      }
+      startRun({ ...config, bypassSpacingNudge: true });
+    });
+    dlg.querySelector('#btn-spacing-disable-guard')?.addEventListener('click', () => {
+      closeDlg();
+      setSpacingGuardEnabled(false);
       if (typeof onRetryAnyway === 'function') {
         onRetryAnyway();
         return;
@@ -3506,8 +3535,16 @@ window.StudyRunner = (() => {
     }
 
     const retryFailedOnly = Boolean(config.retryFailedOnly);
-    if (!config.bypassSpacingNudge) {
-      const spacingInfo = computeRecentAiSpacingInfo(validIds);
+    if (!config.bypassSpacingNudge && isSpacingGuardEnabled()) {
+      const spacingCourseId = config.courseMeta?.courseId || '';
+      const spacingExamDateIso = config.courseMeta?.examInfo?.date || config.examDateIso || '';
+      const activeProtocol = window.StudyCore?.getSubjectSpacingProtocol?.(spacingCourseId, spacingExamDateIso) || null;
+      const aiWindowHours = activeProtocol && Number.isFinite(activeProtocol.minHours)
+        ? Math.min(AI_SPACING_WINDOW_HOURS, activeProtocol.minHours)
+        : AI_SPACING_WINDOW_HOURS;
+      const spacingInfo = aiWindowHours > 0
+        ? computeRecentAiSpacingInfo(validIds, { windowHours: aiWindowHours })
+        : { aiAssistedIds: [], recentAiIds: [], hoursSinceLatestAi: null };
       const wantsSpacingCheck = Boolean(
         retryFailedOnly
         || hasOnlyFilter
@@ -3515,12 +3552,12 @@ window.StudyRunner = (() => {
         || (validIds.length > 0 && spacingInfo.aiAssistedIds.length === validIds.length)
       );
       if (wantsSpacingCheck && spacingInfo.recentAiIds.length > 0) {
-        openSpacingNudgeDialog(config, spacingInfo);
+        openSpacingNudgeDialog(config, { ...spacingInfo, windowHours: aiWindowHours, protocol: activeProtocol });
         return null;
       }
       if (retryFailedOnly && config.mode === 'exam' && window.StudyCore?.computeExamSpacingStatus) {
         const failMeta = getExamFailureSummary(
-          config.courseMeta?.courseId || '',
+          spacingCourseId,
           config.examCollectionId || '',
           { questionIds: Array.isArray(config.fullExamQuestionIds) ? config.fullExamQuestionIds : validIds }
         );
@@ -3528,8 +3565,9 @@ window.StudyRunner = (() => {
           lastCompletedAt: config.lastCompletedAt || failMeta.lastCompletedAt || failMeta.lastActivityAt,
           lastActivityAt: failMeta.lastActivityAt,
           failCount: validIds.length,
-          courseId: config.courseMeta?.courseId || '',
-          examDateIso: config.courseMeta?.examInfo?.date || config.examDateIso || '',
+          completedAttempts: failMeta.completedAttempts,
+          courseId: spacingCourseId,
+          examDateIso: spacingExamDateIso,
         });
         if (failSpacing.state === 'cooling') {
           openSpacingNudgeDialog(config, {
@@ -10276,10 +10314,15 @@ window.StudyRunner = (() => {
           </div>`
         : '';
 
-      const spacingProtocol = window.StudyCore?.getSubjectSpacingProtocol?.(
-        activeRun.courseMeta?.courseId || '',
-        activeRun.courseMeta?.examInfo?.date || ''
-      );
+      const guardOn = isSpacingGuardEnabled();
+      const spacingProtocol = guardOn
+        ? window.StudyCore?.getSubjectSpacingProtocol?.(
+            activeRun.courseMeta?.courseId || '',
+            activeRun.courseMeta?.examInfo?.date || '',
+            Date.now(),
+            attemptNumDisplay
+          )
+        : null;
       const spacingProtocolHtml = examFailedForRetry.length > 0 && spacingProtocol
         ? `<div class="exam-spacing-protocol-note">${icon('clock', { size: 13 })}<span><strong>Optimal spaced retest (${esc(spacingProtocol.windowLabel)}):</strong> ${esc(spacingProtocol.summary)}</span></div>`
         : '';
@@ -10357,9 +10400,21 @@ window.StudyRunner = (() => {
         returnTo: activeRun.returnTo || { view: 'exams', focusCourseId: activeRun.courseMeta?.courseId || '' },
       };
       const launchAfterFinalize = async (nextCfg, toastMsg = '') => {
-        const spacingInfo = !nextCfg.bypassSpacingNudge ? computeRecentAiSpacingInfo(nextCfg.onlyQuestionIds || nextCfg.questionIds) : null;
+        const guardActive = !nextCfg.bypassSpacingNudge && isSpacingGuardEnabled();
+        const modalProto = guardActive
+          ? window.StudyCore?.getSubjectSpacingProtocol?.(
+              nextCfg.courseMeta?.courseId || '',
+              nextCfg.courseMeta?.examInfo?.date || ''
+            )
+          : null;
+        const modalAiWin = modalProto && Number.isFinite(modalProto.minHours)
+          ? Math.min(AI_SPACING_WINDOW_HOURS, modalProto.minHours)
+          : AI_SPACING_WINDOW_HOURS;
+        const spacingInfo = guardActive && modalAiWin > 0
+          ? computeRecentAiSpacingInfo(nextCfg.onlyQuestionIds || nextCfg.questionIds, { windowHours: modalAiWin })
+          : null;
         if (spacingInfo && spacingInfo.recentAiIds.length > 0) {
-          openSpacingNudgeDialog(nextCfg, spacingInfo, {
+          openSpacingNudgeDialog(nextCfg, { ...spacingInfo, windowHours: modalAiWin, protocol: modalProto }, {
             onPickAnother: async () => {
               await finalizeSession(false, { skipNavigate: false, silentToast: true });
             },
@@ -11708,6 +11763,8 @@ window.StudyRunner = (() => {
     setMathParAutoRevealEnabled,
     isWfAutoCheckEnabled,
     setWfAutoCheckEnabled,
+    isSpacingGuardEnabled,
+    setSpacingGuardEnabled,
     SHORTCUT_META,
     getShortcutConfig,
     setShortcutKey,

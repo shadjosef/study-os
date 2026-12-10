@@ -1239,53 +1239,95 @@
   }
 
   /**
-   * Subject-aware spaced-retest protocol based on retrieval-practice research:
-   * - Conceptual / MCQ-heavy courses (`ob-2537`, `ethics-3520`) need longer spacing (24-48h) so
-   *   verbatim recognition fades from short-term memory, and should be re-attempted blind first
+   * Subject- and horizon-aware adaptive spaced-retest protocol grounded in retrieval-practice
+   * research (Cepeda et al., 2008 lag-to-retention ratio ~10-20%; sleep-dependent consolidation;
+   * expanding retrieval on repeat passes):
+   * - Conceptual / MCQ-heavy courses (`ob-*`, `ethics-*`) need longer cooling so verbatim phrasing
+   *   and answer-position familiarity fade from short-term memory, and should be retried blind first
    *   (open Reference Sheet only after a 2nd miss).
    * - Quantitative / procedural / coding courses (`math-*`, `acct-*`, `econ-*`, `prog-*`, `stats-*`, `db-*`)
-   *   benefit from studying the worked formula/method in the Reference Sheet right after a miss,
-   *   sleeping on it (18-36h / 1 sleep cycle), then re-solving completely blind.
-   * - Automatically compresses cooldown when an exam is <= 3 days away.
+   *   benefit from reviewing the worked method right after a miss, sleeping on it, then re-solving blind.
+   * - Adapts continuously to the exam date horizon:
+   *   - `exam_day` (< 6h to exam): 0h cooldown (instant ready — never throttles exam-morning review)
+   *   - `exam_tomorrow` (6h–36h): 6–12h (`idealMaxHours: 24`)
+   *   - `final_4d` (1.5d–4.5d): 12–24h (`idealMaxHours: 36`)
+   *   - `pre_exam` (4.5d–21d): conceptual 24–48h / procedural 18–36h (`idealMaxHours: 72`)
+   *   - `deep_mastery` (> 21d, no exam date, or past exam date):
+   *     - 1st pass (`completedAttempts <= 1`): conceptual 24–72h (due 5d) / procedural 18–48h (due 4d)
+   *     - 2nd+ pass (`completedAttempts >= 2`, expanding retrieval): conceptual 48–96h (due 7d) / procedural 36–72h (due 6d)
    * @param {string | null | undefined} courseId
    * @param {string | null | undefined} [examDateIso='']
    * @param {number} [nowMs=Date.now()]
+   * @param {number} [completedAttempts=0]
    */
-  function getSubjectSpacingProtocol(courseId, examDateIso = '', nowMs = Date.now()) {
+  function getSubjectSpacingProtocol(courseId, examDateIso = '', nowMs = Date.now(), completedAttempts = 0) {
     const cid = String(courseId || '').toLowerCase();
     const isConceptual = cid.startsWith('ob-') || cid.startsWith('ethics-');
+    const compRuns = Math.max(0, Number(completedAttempts || 0));
+
     let minHours = isConceptual ? 24 : 18;
-    let idealMaxHours = 72;
-    let windowLabel = isConceptual ? '24–48h' : '18–36h';
+    let idealMaxHours = isConceptual ? 120 : 96;
+    let windowLabel = isConceptual ? '24–72h (deep mastery)' : '18–48h (deep mastery)';
     let compressed = false;
+    /** @type {'exam_day' | 'exam_tomorrow' | 'final_4d' | 'pre_exam' | 'deep_mastery'} */
+    let phase = 'deep_mastery';
+    /** @type {number | null} */
+    let daysUntilExam = null;
 
     if (examDateIso && /^\d{4}-\d{2}-\d{2}/.test(String(examDateIso))) {
       const examMs = parseTimestampMs(`${String(examDateIso).slice(0, 10)}T09:00:00Z`);
       if (examMs > nowMs) {
         const daysLeft = (examMs - nowMs) / 86_400_000;
-        if (daysLeft <= 1.5) {
+        daysUntilExam = Math.round(daysLeft * 10) / 10;
+        if (daysLeft <= 0.25) {
+          minHours = 0;
+          idealMaxHours = 72;
+          windowLabel = 'exam day (instant)';
+          compressed = true;
+          phase = 'exam_day';
+        } else if (daysLeft <= 1.5) {
           minHours = 6;
           idealMaxHours = 24;
           windowLabel = '6–12h (exam tomorrow)';
           compressed = true;
+          phase = 'exam_tomorrow';
         } else if (daysLeft <= 4.5) {
           minHours = 12;
           idealMaxHours = 36;
           windowLabel = '12–24h (final 4d window)';
           compressed = true;
+          phase = 'final_4d';
+        } else if (daysLeft <= 21) {
+          minHours = isConceptual ? 24 : 18;
+          idealMaxHours = 72;
+          windowLabel = isConceptual ? '24–48h' : '18–36h';
+          compressed = false;
+          phase = 'pre_exam';
         }
       }
     }
 
-    const summary = isConceptual
-      ? `Conceptual / MCQ protocol: Wait ${windowLabel} (1–2 sleeps) so wording fades from short-term memory, retry blind first, and open the Reference Sheet only on a 2nd miss.`
-      : `Quantitative / Applied protocol: Review the worked method in the Reference Sheet right after missing, wait ${windowLabel} (1 sleep cycle), then re-solve completely blind.`;
-    const retryTip = isConceptual
+    if (phase === 'deep_mastery' && compRuns >= 2) {
+      minHours = isConceptual ? 48 : 36;
+      idealMaxHours = isConceptual ? 168 : 144;
+      windowLabel = isConceptual ? '48–96h (expanding mastery)' : '36–72h (expanding mastery)';
+    }
+
+    const summary = phase === 'exam_day'
+      ? 'Exam day: cooldown paused — do quick blind sanity checks without over-fatiguing.'
+      : isConceptual
+      ? `Conceptual / MCQ protocol: Wait ${windowLabel} so wording fades from short-term memory, retry blind first, and open the Reference Sheet only on a 2nd miss.`
+      : `Quantitative / Applied protocol: Review the worked method in the Reference Sheet right after missing, wait ${windowLabel} (sleep consolidation), then re-solve completely blind.`;
+    const retryTip = phase === 'exam_day'
+      ? 'Quick blind sanity check — trust your recall and save energy for the exam.'
+      : isConceptual
       ? 'Attempt blind first — only check Reference Sheet if you miss it a 2nd time.'
       : 'Review Reference formula after a miss, wait 1 sleep cycle, then re-solve blind.';
 
     return {
       track: isConceptual ? 'conceptual' : 'procedural',
+      phase,
+      daysUntilExam,
       minHours,
       idealMinHours: minHours,
       idealMaxHours,
@@ -1302,6 +1344,7 @@
    *   lastCompletedAt?: string | number | null,
    *   lastActivityAt?: string | number | null,
    *   failCount?: number,
+   *   completedAttempts?: number,
    *   courseId?: string | null,
    *   examDateIso?: string | null,
    *   nowMs?: number
@@ -1310,7 +1353,12 @@
   function computeExamSpacingStatus(opts = {}) {
     const nowMs = Number.isFinite(opts.nowMs) ? Number(opts.nowMs) : Date.now();
     const failCount = Math.max(0, Number(opts.failCount || 0));
-    const protocol = getSubjectSpacingProtocol(opts.courseId, opts.examDateIso || '', nowMs);
+    const protocol = getSubjectSpacingProtocol(
+      opts.courseId,
+      opts.examDateIso || '',
+      nowMs,
+      Number(opts.completedAttempts || 0)
+    );
     const completedTs = typeof opts.lastCompletedAt === 'number'
       ? opts.lastCompletedAt
       : parseTimestampMs(String(opts.lastCompletedAt || ''));
@@ -1333,7 +1381,7 @@
       };
     }
 
-    if (elapsedHours < protocol.minHours) {
+    if (protocol.minHours > 0 && elapsedHours < protocol.minHours) {
       const waitHoursLeft = Math.max(1, Math.ceil(protocol.minHours - elapsedHours));
       return {
         state: /** @type {'none' | 'cooling' | 'ready' | 'due'} */ ('cooling'),
@@ -1342,7 +1390,7 @@
         waitHoursLeft,
         protocol,
         pillSuffix: `Cool ${waitHoursLeft}h`,
-        tooltip: `Last sat ${elapsedLabel} — let misses cool ~${waitHoursLeft}h more (${protocol.windowLabel}) so you test long-term memory instead of short-term recall. ${protocol.retryTip} Click anyway to override.`,
+        tooltip: `Last sat ${elapsedLabel} — let misses cool ~${waitHoursLeft}h more (${protocol.windowLabel}) so you test long-term memory instead of short-term recall. ${protocol.retryTip} Click anyway to override (or disable in Settings).`,
       };
     }
 
@@ -1358,7 +1406,7 @@
       };
     }
 
-    const daysAgo = Math.max(3, Math.floor(elapsedHours / 24));
+    const daysAgo = Math.max(1, Math.floor(elapsedHours / 24));
     return {
       state: /** @type {'none' | 'cooling' | 'ready' | 'due'} */ ('due'),
       elapsedHours,
@@ -1366,7 +1414,7 @@
       waitHoursLeft: 0,
       protocol,
       pillSuffix: `Due (${daysAgo}d)`,
-      tooltip: `${daysAgo} days since last sit — retest blind now before retention decays further. ${protocol.retryTip}`,
+      tooltip: `${daysAgo} day${daysAgo === 1 ? '' : 's'} since last sit — retest blind now before retention decays further. ${protocol.retryTip}`,
     };
   }
 

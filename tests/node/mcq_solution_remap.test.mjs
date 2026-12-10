@@ -485,6 +485,18 @@ test('startRun triggers non-blocking 12h soft spacing nudge and supports bypassS
   assert.equal(midSummary.isMidRetry, true);
   assert.equal(midSummary.bestGrade, 'B');
   assert.equal(recordedCalls.length, 0, 'Mid-retry must not call recordExamResult');
+
+  // Turning off Adaptive spaced-retry guard in Settings bypasses all spacing popups immediately
+  assert.equal(runner.isSpacingGuardEnabled(), true, 'Spacing guard should default to ON');
+  runner.setSpacingGuardEnabled(false);
+  assert.equal(runner.isSpacingGuardEnabled(), false, 'Spacing guard should toggle OFF');
+  dlg.close();
+  const instantRun = runner.startRun(baseCfg);
+  assert.notEqual(instantRun, null, 'startRun should NOT be blocked when spacing guard is OFF');
+  assert.equal(dlg.open, false, 'Spacing nudge dialog must stay closed when spacing guard is OFF');
+  assert.deepEqual([...runner.getRun().questionIds], ['ob:Q2', 'ob:Q3']);
+  runner.setSpacingGuardEnabled(true);
+  assert.equal(runner.isSpacingGuardEnabled(), true, 'Spacing guard should toggle back ON');
 });
 
 test('Revealed shuffled MCQ renders Answer Breakdown with right/wrong displayed letters and passes remapped solution to StudyQuestionCopy', () => {

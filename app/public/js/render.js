@@ -4322,6 +4322,10 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     if (copyHiddenSolEl && window.StudyQuestionCopy?.isCopyHiddenSolutionEnabled) {
       copyHiddenSolEl.checked = Boolean(window.StudyQuestionCopy.isCopyHiddenSolutionEnabled());
     }
+    const spacingGuardEl = document.getElementById('settings-spacing-guard');
+    if (spacingGuardEl && window.StudyRunner?.isSpacingGuardEnabled) {
+      spacingGuardEl.checked = Boolean(window.StudyRunner.isSpacingGuardEnabled());
+    }
     window.StudyApp?.syncSettingsRows?.();
     window.StudyCommunity?.renderSettingsSchoolMajor?.();
     if (!dialog.open) {
@@ -4606,6 +4610,9 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       toast(on
         ? tr('Hidden solution included on page copy (Practice Mode).', 'Skjult løsning inkluderes ved sidekopiering (øvingsmodus).')
         : tr('Hidden solution excluded on page copy.', 'Skjult løsning utelates ved sidekopiering.'));
+    });
+    document.getElementById('settings-spacing-guard')?.addEventListener('change', (ev) => {
+      window.StudyRunner?.setSpacingGuardEnabled?.(ev.target.checked);
     });
     document.querySelectorAll('#settings-autopause-seg [data-autopause-val]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -5666,25 +5673,37 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       const failCount = summary.failedIds.length;
       const aiCount = summary.aiAssistedIds.length;
       const bestG = normalizeGradeObj(summary.bestGrade);
+      const compCount = Math.max(Number(summary.completedAttempts || 0), Number(card.dataset.sitCompCount || 0));
       const lastDoneIso = summary.lastCompletedAt || card.dataset.sitCompletedAt || summary.lastActivityAt || '';
       const examDateIso = card.dataset.sitExamDate || '';
-      const spacingStatus = window.StudyCore?.computeExamSpacingStatus?.({
-        lastCompletedAt: lastDoneIso,
-        lastActivityAt: summary.lastActivityAt || lastDoneIso,
-        failCount,
-        courseId,
-        examDateIso,
-      }) || null;
+      const spacingGuardOn = window.StudyRunner?.isSpacingGuardEnabled
+        ? Boolean(window.StudyRunner.isSpacingGuardEnabled())
+        : (() => {
+            try { return JSON.parse(localStorage.getItem('study-os-runner-ui-v1') || '{}')?.spacingGuard !== false; }
+            catch { return true; }
+          })();
+      const spacingStatus = spacingGuardOn
+        ? (window.StudyCore?.computeExamSpacingStatus?.({
+            lastCompletedAt: lastDoneIso,
+            lastActivityAt: summary.lastActivityAt || lastDoneIso,
+            failCount,
+            completedAttempts: compCount,
+            courseId,
+            examDateIso,
+          }) || null)
+        : null;
       const elapsedBucket = spacingStatus?.elapsedHours != null ? Math.floor(spacingStatus.elapsedHours) : -1;
       const sig = [
         failCount,
         aiCount,
         summary.totalQuestions,
         summary.passedCount,
+        compCount,
         summary.hasCompletedAttempt ? 1 : 0,
         summary.isMidRetry ? 1 : 0,
         bestG ? `${bestG.letter}:${bestG.pct ?? ''}` : '',
         summary.fromRunner ? 1 : 0,
+        spacingGuardOn ? 1 : 0,
         spacingStatus?.state || 'none',
         elapsedBucket,
       ].join('|');
@@ -5769,7 +5788,6 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
 
       // 3. Motivating "Fix N → 100% ★" & "Retake #N" action bar
       card.querySelectorAll('.exam-card-quick-actions').forEach((el) => el.remove());
-      const compCount = Math.max(Number(summary.completedAttempts || 0), Number(card.dataset.sitCompCount || 0));
       const nextRunNum = Math.max(2, compCount + 1);
       const hasAttempted = Boolean(
         summary.hasCompletedAttempt

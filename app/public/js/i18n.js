@@ -631,6 +631,8 @@ window.StudyI18n = (() => {
     'Gradually shows final answers (no steps, zero penalty) as par elapses': 'Viser sluttsvar gradvis (uten utregning, uten trekk) når måltiden løper ut',
     'Include hidden solution on page copy': 'Ta med skjult fasit ved sidekopiering',
     'Appends official solution on Alt+A / Cmd+A copy in Practice Mode without showing it on screen': 'Legger ved offisiell fasit ved Alt+A / Cmd+A i øvingsmodus uten å vise den på skjermen',
+    'Adaptive spaced-retry guard': 'Tilpasset repetisjonssperre',
+    'Adapts retry cooldowns to your exam date (long-term mastery → crunch compression). Turn off for instant Fix retries with no popups': 'Tilpasser ventetid før nytt forsøk etter eksamensdato. Slå av for umiddelbare forsøk uten varsler',
     'Fullscreen Mode': 'Fullskjermmodus',
     'Hide browser tabs & chrome while studying': 'Skjul nettleserfaner og verktøylinjer mens du studerer',
     'Open Current Question in Obsidian': 'Åpne aktiv oppgave i Obsidian',
