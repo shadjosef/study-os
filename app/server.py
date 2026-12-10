@@ -79,6 +79,7 @@ from dlpfc import (  # noqa: E402
     effective_dlpfc_tier,
 )
 from obsidian_sync import (  # noqa: E402
+    attach_referenced_figures,
     discover_reference_library,
     extract_reference_section,
     make_obsidian_uri,
@@ -654,6 +655,7 @@ class StudyStore:
                         end_line = nxt["line"]
                         break
                 slice_md = "\n".join(lines[start_line:end_line]).strip()
+                slice_md = attach_referenced_figures(markdown, slice_md)
         return {
             "available": True,
             "bundled": True,

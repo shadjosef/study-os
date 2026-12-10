@@ -68,6 +68,28 @@ class TestObsidianHeadingNormalization(unittest.TestCase):
             self.assertNotIn("Conflict content", res["markdown"])
             self.assertNotIn("Norms content", res["markdown"])
 
+    def test_extract_reference_section_full_note_is_never_truncated_at_160_lines_or_80_toc(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            vault = root / "Obsidian Vault"
+            note_dir = vault / "EXC3460-Obsidian"
+            note_dir.mkdir(parents=True)
+            note_file = note_dir / "LongNote.md"
+            blocks = ["# Long Reference Note"]
+            for i in range(1, 96):
+                blocks.append(f"## {i}. Section {i}\nBody line A for section {i}.\nBody line B for section {i}.\n")
+            blocks.append("## 96. Final Chapter\nFINAL_SENTINEL_MARKER_AT_END")
+            note_file.write_text("\n".join(blocks), encoding="utf-8")
+            study_root = root / "study-os"
+            study_root.mkdir()
+            with mock.patch.dict("os.environ", {"STUDY_OS_OBSIDIAN_VAULT": str(vault)}):
+                res = obsidian_sync.extract_reference_section(
+                    study_root, "EXC3460-Obsidian/LongNote.md", ""
+                )
+            self.assertTrue(res["available"])
+            self.assertIn("FINAL_SENTINEL_MARKER_AT_END", res["markdown"])
+            self.assertGreaterEqual(len(res["toc"]), 96)
+
 
 class TestBuildPublicSiteBootstrapAndThomas(unittest.TestCase):
     def test_sync_bootstrap_recomputes_counts_and_preserves_priority_rank(self) -> None:

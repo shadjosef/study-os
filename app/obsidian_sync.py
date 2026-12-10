@@ -306,8 +306,8 @@ def extract_reference_section(
             slice_md = attach_referenced_figures(body, slice_md)
 
     if not slice_md:
-        # Return concise overview (first ~160 lines) + full TOC so user can click any section!
-        slice_md = "\n".join(lines[:160]).strip()
+        # Return the full note markdown for progressive chapter-chunked reading + full-page scrolling
+        slice_md = body.strip()
 
     rewritten = rewrite_obsidian_markdown(slice_md, clean_rel, "Obsidian Vault", v_root=v_root)
     return {
@@ -316,7 +316,7 @@ def extract_reference_section(
         "selectedHeading": selected_heading,
         "obsidianUri": make_obsidian_uri("Obsidian Vault", clean_rel, selected_heading or heading_query),
         "markdown": rewritten,
-        "toc": [{"level": h["level"], "title": h["title"]} for h in headings if h["level"] <= 3][:80],
+        "toc": [{"level": h["level"], "title": h["title"]} for h in headings if h["level"] <= 3],
     }
 
 
