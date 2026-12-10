@@ -1263,15 +1263,15 @@
       const examMs = parseTimestampMs(`${String(examDateIso).slice(0, 10)}T09:00:00Z`);
       if (examMs > nowMs) {
         const daysLeft = (examMs - nowMs) / 86_400_000;
-        if (daysLeft <= 1.2) {
+        if (daysLeft <= 1.5) {
           minHours = 6;
           idealMaxHours = 24;
           windowLabel = '6–12h (exam tomorrow)';
           compressed = true;
-        } else if (daysLeft <= 3.5) {
+        } else if (daysLeft <= 4.5) {
           minHours = 12;
           idealMaxHours = 36;
-          windowLabel = '12–24h (final crunch)';
+          windowLabel = '12–24h (final 4d window)';
           compressed = true;
         }
       }
@@ -1317,7 +1317,7 @@
     const activityTs = typeof opts.lastActivityAt === 'number'
       ? opts.lastActivityAt
       : parseTimestampMs(String(opts.lastActivityAt || ''));
-    const refTs = completedTs > 0 ? completedTs : activityTs;
+    const refTs = Math.max(completedTs > 0 ? completedTs : 0, activityTs > 0 ? activityTs : 0);
     const elapsedHours = refTs > 0 ? Math.max(0, (nowMs - refTs) / 3_600_000) : null;
     const elapsedLabel = refTs > 0 ? formatTimeSinceCompact(refTs, nowMs) : '';
 

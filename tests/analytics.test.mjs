@@ -551,8 +551,8 @@ test('getSubjectSpacingProtocol differentiates conceptual MCQ vs procedural cour
   assert.equal(acct.compressed, false);
   assert.match(acct.summary, /re-solve completely blind/i);
 
-  // Near exam (<= 3.5 days) compresses to 12-24h; exam tomorrow (<= 1.2 days) compresses to 6-12h
-  const obNear = analytics.getSubjectSpacingProtocol('ob-2537', '2026-12-03', now);
+  // Near exam (<= 4.5 days, e.g. 4 days out) compresses to 12-24h; exam tomorrow (<= 1.5 days) compresses to 6-12h
+  const obNear = analytics.getSubjectSpacingProtocol('ob-2537', '2026-12-05', now);
   assert.equal(obNear.minHours, 12);
   assert.equal(obNear.idealMaxHours, 36);
   assert.equal(obNear.compressed, true);
@@ -570,24 +570,37 @@ test('computeExamSpacingStatus transitions cooling -> ready -> due accurately an
     analytics.computeExamSpacingStatus({ lastCompletedAt: new Date(now - 2 * 3_600_000).toISOString(), failCount: 0, courseId: 'ob-2537', nowMs: now }).state,
     'none'
   );
-  // OB 2h after completing -> cooling (22h left of 24h)
+  // OB 2h after completing (> 4.5d from exam) -> cooling (22h left of 24h)
   const obCool = analytics.computeExamSpacingStatus({
     lastCompletedAt: new Date(now - 2 * 3_600_000).toISOString(),
     failCount: 4,
     courseId: 'ob-2537',
-    examDateIso: '2026-12-14',
+    examDateIso: '2026-12-16',
     nowMs: now,
   });
   assert.equal(obCool.state, 'cooling');
   assert.equal(obCool.waitHoursLeft, 22);
   assert.equal(obCool.pillSuffix, 'Cool 22h');
 
+  // Recent retry miss (1h ago) resets cooldown even if paper was completed 48h ago
+  const obRecentRetryMiss = analytics.computeExamSpacingStatus({
+    lastCompletedAt: new Date(now - 48 * 3_600_000).toISOString(),
+    lastActivityAt: new Date(now - 1 * 3_600_000).toISOString(),
+    failCount: 2,
+    courseId: 'ob-2537',
+    examDateIso: '2026-12-13',
+    nowMs: now,
+  });
+  assert.equal(obRecentRetryMiss.state, 'cooling');
+  assert.equal(obRecentRetryMiss.waitHoursLeft, 11);
+  assert.equal(obRecentRetryMiss.pillSuffix, 'Cool 11h');
+
   // OB 28h after completing -> ready
   const obReady = analytics.computeExamSpacingStatus({
     lastCompletedAt: new Date(now - 28 * 3_600_000).toISOString(),
     failCount: 4,
     courseId: 'ob-2537',
-    examDateIso: '2026-12-14',
+    examDateIso: '2026-12-16',
     nowMs: now,
   });
   assert.equal(obReady.state, 'ready');
@@ -598,7 +611,7 @@ test('computeExamSpacingStatus transitions cooling -> ready -> due accurately an
     lastCompletedAt: new Date(now - 96 * 3_600_000).toISOString(),
     failCount: 4,
     courseId: 'ob-2537',
-    examDateIso: '2026-12-14',
+    examDateIso: '2026-12-16',
     nowMs: now,
   });
   assert.equal(obDue.state, 'due');
