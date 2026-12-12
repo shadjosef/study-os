@@ -521,7 +521,7 @@ test('formatTimeSinceCompact formats elapsed durations cleanly across ranges', (
   assert.equal(analytics.formatTimeSinceCompact(now - 20_000, now), 'just now');
   assert.equal(analytics.formatTimeSinceCompact(now - 15 * 60_000, now), '15m ago');
   assert.equal(analytics.formatTimeSinceCompact(now - 4 * 3_600_000, now), '4h ago');
-  assert.equal(analytics.formatTimeSinceCompact(now - 36 * 3_600_000, now), '1d ago');
+  assert.equal(analytics.formatTimeSinceCompact(now - 36 * 3_600_000, now), '1d 12h ago');
   assert.equal(analytics.formatTimeSinceCompact(now - 10 * DAY_MS, now), '10d ago');
   assert.equal(analytics.formatTimeSinceCompact(now - 16 * DAY_MS, now), '2w ago');
 });
@@ -706,4 +706,14 @@ test('computeExamSpacingStatus transitions cooling -> ready -> due accurately an
   );
   assert.equal(prog.lastCompletedAt, '2026-12-08T10:00:00.000Z');
   assert.equal(prog.lastActivityAt, '2026-12-09T11:30:00.000Z');
+});
+
+test('retry labels keep hours after a day and show minutes until ready', () => {
+  const nowMs = Date.parse('2026-12-12T08:00:00Z');
+  const opts = { nowMs, courseId: 'ob-2537', examDateIso: '2026-12-14', failCount: 1 };
+  const cooling = analytics.computeExamSpacingStatus({ ...opts, lastActivityAt: nowMs - 10.5 * 3600000 });
+  assert.equal(cooling.pillSuffix, 'Cool 1h 30m');
+  assert.match(cooling.tooltip, /Suggested retry at/);
+  const due = analytics.computeExamSpacingStatus({ ...opts, lastActivityAt: nowMs - 39 * 3600000 });
+  assert.equal(due.pillSuffix, 'Due (1d 15h)');
 });

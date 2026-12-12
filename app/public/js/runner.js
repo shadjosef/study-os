@@ -21,6 +21,7 @@ window.StudyRunner = (() => {
   let activeRun = null;
   let parkedRun = null;
   let tickInterval = null;
+  let paceMotion = null;
   let pendingSaves = 0;
 
   // ---------------------------------------------------------------------------
@@ -2669,6 +2670,10 @@ window.StudyRunner = (() => {
   let lastRunnerWallTickMs = 0;
 
   function pauseCurrentTimer(now = Date.now()) {
+    if (paceMotion) {
+      paceMotion.animation.pause();
+      paceMotion.end = 0;
+    }
     const q = currentQuestion();
     if (!q) return;
     const st = itemState(q.id);
@@ -9968,8 +9973,25 @@ window.StudyRunner = (() => {
     if (status.title !== statusTip) status.title = statusTip;
     if (pace.dataset.tone !== tone) pace.dataset.tone = tone;
     pace.toggleAttribute('data-paused', paused);
-    const progress = Math.min(1, elapsed / st.targetSec);
-    pace.style.setProperty('--pace-position', `${(progress * 100).toFixed(2)}%`);
+    // Interpolate the bar on the compositor between clock samples. Only
+    // restart on a new question, pause, hint penalty, or clock correction.
+    const fill = pace.querySelector?.('.runner-pace-fill');
+    if (!fill) return;
+    const progress = Math.min(1, Math.max(0, elapsed / Math.max(1, st.targetSec)));
+    const transform = `translateX(${(progress - 1) * 100}%)`;
+    const moving = !paused && !finished && !devPaused && remaining > 0
+      && fill.animate && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const motion = paceMotion;
+    if (moving && motion?.item === st && motion.fill === fill
+        && Math.abs(motion.end - Date.now() - remaining * 1000) < 100) return;
+    motion?.animation.cancel();
+    paceMotion = null;
+    fill.style.transform = transform;
+    if (moving) {
+      const animation = fill.animate([{ transform }, { transform: 'translateX(0%)' }],
+        { duration: remaining * 1000, easing: 'linear', fill: 'forwards' });
+      paceMotion = { item: st, fill, animation, end: Date.now() + remaining * 1000 };
+    }
   }
 
   function tickLiveClocks() {
@@ -10156,11 +10178,15 @@ window.StudyRunner = (() => {
     if (activeRun.mode === 'exam' && (activeRun.paperSubmitted || m.reviewed > 0)) {
       activeRun.paperScoreSummary = recomputeExamRunGrade({ includeUnverifiedAsZero: Boolean(activeRun.paperSubmitted) });
     }
-    const isGradedExam = activeRun.mode === 'exam' && (
+    // A resumed paper can include passes from an earlier session. Count
+    // those the same way as Next does, even on very short final sessions.
+    const examFinished = activeRun.mode === 'exam' && (
       Boolean(activeRun.paperSubmitted)
       || (m.reviewed > 0 && m.reviewed >= m.total)
-      || (Boolean(activeRun.retryFailedOnly) && m.reviewed > 0)
+      || (isSmartSkipExamRun(activeRun) && Boolean(activeRun.items[activeRun.questionIds[activeRun.index]]?.loggedAttempt)
+        && resolveSmartNextExamIdx(activeRun, activeRun.index) < 0)
     );
+    const isGradedExam = examFinished || (activeRun.mode === 'exam' && activeRun.retryFailedOnly && m.reviewed > 0);
     const shouldPromptFeedback = writingEntries.length > 0 || isGradedExam || m.activeSec >= CHECKIN_MIN_ACTIVE_SEC;
     if (!shouldPromptFeedback) {
       finalizeSession(false);
@@ -10323,9 +10349,20 @@ window.StudyRunner = (() => {
             attemptNumDisplay
           )
         : null;
-      const spacingProtocolHtml = examFailedForRetry.length > 0 && spacingProtocol
-        ? `<div class="exam-spacing-protocol-note">${icon('clock', { size: 13 })}<span><strong>Optimal spaced retest (${esc(spacingProtocol.windowLabel)}):</strong> ${esc(spacingProtocol.summary)}</span></div>`
-        : '';
+      let spacingProtocolHtml = '';
+      if (examFailedForRetry.length && spacingProtocol) {
+        const hours = spacingProtocol.minHours;
+        const retryAt = new Date(Date.now() + hours * 3_600_000)
+          .toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+        const timing = hours ? `Try again in ${hours}h · ${retryAt}` : 'Ready to retry now';
+        const why = hours
+          ? 'Spacing practice can improve later recall. Waiting gives the wording time to fade so you can test what you remember. StudyOS estimates the delay from your subject, exam date and attempts.'
+          : 'Your exam is close, so StudyOS has paused the usual wait.';
+        spacingProtocolHtml = `<div class="exam-spacing-protocol-note" title="${esc(why)}">
+          ${icon('clock', { size: 13 })}<div><strong>${esc(timing)}</strong>
+          <details><summary>Why this timing?</summary>${esc(why)} ${esc(spacingProtocol.retryTip)}
+          <a href="https://pubmed.ncbi.nlm.nih.gov/19076480/" target="_blank" rel="noopener noreferrer">Cepeda et al. (2008)</a></details></div></div>`;
+      }
 
       examBreakdownHtml = `
         <div class="exam-outcome-breakdown" style="margin:12px 0;padding:11px 13px;border-radius:11px;border:1px solid var(--line);background:var(--panel-alt)">
@@ -10340,7 +10377,7 @@ window.StudyRunner = (() => {
           ${spacingProtocolHtml}
           <div class="row-actions" style="margin-top:10px;gap:8px;flex-wrap:wrap">
             ${examFailedForRetry.length > 0
-              ? `<button type="button" class="ghost-btn" id="btn-exam-retry-failed" title="Wait ${esc(spacingProtocol?.windowLabel || '18–48h')} for strongest long-term recall, or click to retry now">${icon('refresh', { size: 13 })}<span>Retry Failed Now (${examFailedForRetry.length})</span></button>`
+              ? `<button type="button" class="ghost-btn" id="btn-exam-retry-failed" title="Retry the missed questions immediately">${icon('refresh', { size: 13 })}<span>Retry Failed Now (${examFailedForRetry.length})</span></button>`
               : ''}
             <button type="button" class="ghost-btn" id="btn-exam-retake-full">${icon('refresh', { size: 13 })}<span>Retake Full Exam (#${nextAttemptNum})</span></button>
           </div>
@@ -10373,7 +10410,7 @@ window.StudyRunner = (() => {
            </details>`
         : '';
     hdr.innerHTML = `
-      <span class="eyebrow">${esc(activeRun.courseMeta.shortTitle)} · ${activeRun.mode === 'exam' ? (activeRun.retryFailedOnly ? 'Exam Retry Report' : 'Exam Grade Report') : 'Run Summary'}</span>
+      <span class="eyebrow">${esc(activeRun.courseMeta.shortTitle)} · ${activeRun.mode === 'exam' ? (examFinished ? (activeRun.retryFailedOnly ? 'Retry finished' : 'Exam finished') : 'Exam progress') : 'Run Summary'}</span>
       <h2>${m.reviewed} / ${m.total} Verified · Run UPI ${m.liveUpi ?? '—'}</h2>
       ${scoringNote ? `<p class="muted">${esc(scoringNote)}</p>` : ''}
       ${examGradeHtml}

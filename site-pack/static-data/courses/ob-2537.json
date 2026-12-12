@@ -7660,7 +7660,7 @@
       "pitfall": "Under Amabile's Componential Model, domain skill and creative techniques produce zero breakthroughs if controlling blame audits destroy Intrinsic task motivation and psychological safety.",
       "obsidianLink": {
         "file": "EXC3460-Obsidian/EXC3460 - Organizational Behavior and Leadership.md",
-        "heading": "9.3 Defining Creativity (`Mumford, 2003`) & Refuting the Three Myths"
+        "heading": "Amabile’s componential model of creativity"
       },
       "pacing": {
         "learning": {
@@ -20688,7 +20688,7 @@
       "pitfall": "Grapevine facts: Fast, impossible to eliminate, ~75% accurate, fueled by importance + ambiguity + anxiety. Cure = transparent, timely formal updates.",
       "obsidianLink": {
         "file": "EXC3460-Obsidian/EXC3460 - Organizational Behavior and Leadership.md",
-        "heading": "8.3 Barriers, High/Low Context, Active vs. Reflective Listening"
+        "heading": "The grapevine and informal communication"
       },
       "pacing": {
         "learning": {
@@ -25009,7 +25009,7 @@
       "pitfall": "Hindsight bias = 'I knew it would happen all along'; Outcome bias = 'It ended well, so the decision must have been smart (even if it was reckless).'",
       "obsidianLink": {
         "file": "EXC3460-Obsidian/EXC3460 - Organizational Behavior and Leadership.md",
-        "heading": "13.4 Why Experience $\\neq$ Learning (`4 Barriers` & `Learning Formula`)"
+        "heading": "Outcome bias and organizational learning"
       },
       "pacing": {
         "learning": {
@@ -26241,7 +26241,7 @@
       "pitfall": "Small-group networks trio: Wheel = Fast + High Accuracy + Strong Leader + LOW Satisfaction; All-Channel = Fast + High Satisfaction + NO single central leader; Chain = Rigid hierarchy + Moderate speed/satisfaction.",
       "obsidianLink": {
         "file": "EXC3460-Obsidian/EXC3460 - Organizational Behavior and Leadership.md",
-        "heading": "8.1 The Communication Process, Perceptual Filters & Watzlawick's Axiom"
+        "heading": "Small-group communication networks — wheel, chain and all-channel"
       },
       "pacing": {
         "learning": {
@@ -26417,7 +26417,7 @@
       "pitfall": "Grapevine exam facts: ~75% accurate, fueled by Importance + Ambiguity + Anxiety, cannot be abolished—manage it by reducing ambiguity transparently.",
       "obsidianLink": {
         "file": "EXC3460-Obsidian/EXC3460 - Organizational Behavior and Leadership.md",
-        "heading": "8.1 The Communication Process, Perceptual Filters & Watzlawick's Axiom"
+        "heading": "The grapevine and informal communication"
       },
       "pacing": {
         "learning": {
@@ -28617,7 +28617,7 @@
       "pitfall": "Remember R&J 19e's expansion of attribution theory: Internal (self/other) vs. External (situation) vs. Relational (the chemistry/interaction between the two parties).",
       "obsidianLink": {
         "file": "EXC3460-Obsidian/EXC3460 - Organizational Behavior and Leadership.md",
-        "heading": "3.2 Kelley's Attribution Theory and Bias Traps"
+        "heading": "Relational attribution and the three covariation cues"
       },
       "pacing": {
         "learning": {
@@ -29849,7 +29849,7 @@
       "pitfall": "Map Competing Values cleanly: Clan = Internal/Flex; Adhocracy = External/Flex; Hierarchy = Internal/Control; Market = External/Control.",
       "obsidianLink": {
         "file": "EXC3460-Obsidian/EXC3460 - Organizational Behavior and Leadership.md",
-        "heading": "2.6 Groysberg et al. (2018): Eight Culture Styles"
+        "heading": "Competing Values Framework — clan, adhocracy, market and hierarchy"
       },
       "pacing": {
         "learning": {
@@ -30001,31 +30001,31 @@
       "difficulty": 2,
       "points": 2,
       "title": "WISEflow Mock #4 · Question 47",
-      "promptMarkdown": "What biological and interpersonal mechanism explains why genuinely supportive active listening builds workplace trust far better than impatient interrupting?",
+      "promptMarkdown": "After a missed deadline, a teammate says, “Every time I raise a risk, the discussion moves straight to what I did wrong.” Which reply best demonstrates reflective listening?",
       "promptAssets": [],
       "contextMarkdown": "",
       "contextAssets": [],
       "svgDiagram": "",
       "options": [
-        "Active listening eliminates perceptual filtering permanently by replacing schemas with raw transcripts",
-        "Listening silently prevents listeners from engaging controlled processing so speakers dominate decisions",
-        "Impatient interrupting boosts cortisol solely in high-context Asian cultures while improving speed in Nordic cultures",
-        "Reflective paraphrasing signals low formal authority and lowers leader status across all teams",
-        "Feeling deeply heard lowers threat-linked cortisol and fosters bonding-linked oxytocin, encouraging openness and cooperation"
+        "“Let’s go through the timeline together and find the first missed milestone.”",
+        "“I can raise this with the project lead and ask for a separate risk meeting.”",
+        "“That sounds frustrating. I felt the same way on my last project.”",
+        "“Would it help if we added a risk column to the weekly status report?”",
+        "“It sounds like you feel blamed when you flag a risk. Did I get that right?”"
       ],
       "answerIndex": 4,
       "numericCheck": null,
       "rubricChecks": [],
       "hints": [
-        "Recall the neurobiological listening insight in R&J 19e / Lesson 8: threat hormone (cortisol) vs. trust/bonding hormone (oxytocin).",
-        "How does physiological safety translate into candor and collaboration?"
+        "What does the speaker want the listener to understand?",
+        "Look for a paraphrase that invites the speaker to correct it."
       ],
-      "solutionMarkdown": "**Correct Answer: E** — *Feeling deeply heard lowers threat-linked cortisol and fosters bonding-linked oxytocin, encouraging openness and cooperation*\n- **Why E works:** When employees feel truly listened to without defensive interruption, physiological stress responses (cortisol) subside while trust- and bonding-related chemistry (oxytocin) rises, unlocking candid upward voice and psychological safety.\n- **Why distractors fail:**\n  - `A`: Active listening reduces misunderstandings via feedback checks, but never eliminates human perceptual filtering completely.\n  - `B`: Active listening requires high attentive controlled processing—not passive surrender.\n  - `C`: Interruptive, dismissive communication triggers defensiveness across cultures, including Nordic organizations.\n  - `D`: Skilled reflective listening strengthens referent power and leader credibility rather than weakening status.",
+      "solutionMarkdown": "**Correct Answer: E** — *“It sounds like you feel blamed when you flag a risk. Did I get that right?”*\n\n- **Why E works:** The listener reflects both the concern and the feeling, then checks whether the interpretation fits.\n- **Why the alternatives fall short:**\n  - A starts an investigation before checking the concern.\n  - B offers to intervene before establishing what the speaker needs.\n  - C acknowledges frustration but shifts attention to the listener’s own experience.\n  - D proposes a reporting change before checking what went wrong in the conversation.",
       "solutionAssets": [],
-      "pitfall": "Connect Lesson 8 listening science: Active/reflective listening → lowers defensive cortisol & builds oxytocin-mediated trust → unlocks candid feedback.",
+      "pitfall": "Empathy can help, but reflective listening also checks the meaning of what the speaker said.",
       "obsidianLink": {
         "file": "EXC3460-Obsidian/EXC3460 - Organizational Behavior and Leadership.md",
-        "heading": "8.3 Barriers, High/Low Context, Active vs. Reflective Listening"
+        "heading": "Active and reflective listening"
       },
       "pacing": {
         "learning": {
@@ -30048,10 +30048,10 @@
         "wiseflow-mock-4",
         "mcq",
         "lesson-8",
-        "concept"
+        "vignette"
       ],
       "dlpfcBase": 1,
-      "cognitiveType": "recall",
+      "cognitiveType": "applied",
       "sources": {},
       "sourceRefs": [
         {
@@ -31609,7 +31609,7 @@
       "pitfall": "Amabile's 3 Creativity Ingredients: Expertise (domain-specific!) + Creative-Thinking Skills + Intrinsic Task Motivation.",
       "obsidianLink": {
         "file": "EXC3460-Obsidian/EXC3460 - Organizational Behavior and Leadership.md",
-        "heading": "9.3 Defining Creativity (`Mumford, 2003`) & Refuting the Three Myths"
+        "heading": "Amabile’s componential model of creativity"
       },
       "pacing": {
         "learning": {

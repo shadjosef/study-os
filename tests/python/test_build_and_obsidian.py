@@ -68,6 +68,33 @@ class TestObsidianHeadingNormalization(unittest.TestCase):
             self.assertNotIn("Conflict content", res["markdown"])
             self.assertNotIn("Norms content", res["markdown"])
 
+    def test_desktop_outline_preserves_nested_search_targets_and_lines(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            vault = Path(tmp)
+            note = "# Course\n## Chapter\n### Topic\n#### A model\nContent\n#### Next\nOther"
+            (vault / "Example.md").write_text(note, encoding="utf-8")
+            with mock.patch.dict("os.environ", {"STUDY_OS_OBSIDIAN_VAULT": str(vault)}):
+                result = obsidian_sync.extract_reference_section(vault, "Example.md", "A model")
+            self.assertEqual(result["toc"], obsidian_sync.parse_headings(note))
+            self.assertEqual(result["toc"][3], {"level": 4, "title": "A model", "line": 3})
+            self.assertEqual(result["markdown"].strip(), "#### A model\nContent")
+
+    def test_mock_questions_open_the_matching_concept(self) -> None:
+        data = Path(__file__).resolve().parents[2] / "site-pack" / "static-data"
+        bank = json.loads((data / "courses" / "ob-2537.json").read_text(encoding="utf-8"))
+        doc = json.loads(next((data / "references").glob("exc3460*leadership.json")).read_text(encoding="utf-8"))
+        self.assertEqual(doc["toc"], obsidian_sync.parse_headings(doc["markdown"]))
+        prompts = {q["localId"]: q for q in bank["questions"]}
+        lines = doc["markdown"].splitlines()
+        for qid, term in {"M36": "intrinsic task motivation", "M140": "behavioral change",
+                          "M154": "wheel", "M156": "grapevine", "M181": "relational attribution",
+                          "M195": "adhocracy", "M197": "paraphrasing"}.items():
+            heading = prompts[qid]["obsidianLink"]["heading"]
+            entry = next(h for h in doc["toc"] if h["title"] == heading)
+            start = entry["line"]
+            end = next((h["line"] for h in doc["toc"] if h["line"] > start and h["level"] <= entry["level"]), len(lines))
+            self.assertIn(term, " ".join(lines[start + 1:end]).lower(), qid)
+
     def test_extract_reference_section_full_note_is_never_truncated_at_160_lines_or_80_toc(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

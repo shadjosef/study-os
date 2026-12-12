@@ -316,7 +316,7 @@ def extract_reference_section(
         "selectedHeading": selected_heading,
         "obsidianUri": make_obsidian_uri("Obsidian Vault", clean_rel, selected_heading or heading_query),
         "markdown": rewritten,
-        "toc": [{"level": h["level"], "title": h["title"]} for h in headings if h["level"] <= 3],
+        "toc": headings,
     }
 
 
