@@ -1,7 +1,7 @@
 // Cross-Device Cloud Progress Sync stored in Cloudflare D1 (EU)
 import { courseMetadata, cleanCanvasOrigin, schoolForOrigin, cleanEdSnapshot, cleanPortalSnapshot, detectMajorFromCourseList } from './courses.mjs';
 
-const MAX_PAYLOAD_BYTES = 900_000;
+import { parseBackup, tooLarge, backupError } from './backup.mjs';
 const MAX_RECORDS = 5000;
 const MAX_ATTEMPTS = 5000;
 const MAX_SESSIONS = 500;
@@ -578,24 +578,34 @@ function mergeLoggedGrades(existingRaw, incomingRaw) {
   return Object.fromEntries(entries.slice(0, 80));
 }
 
+const millis = (value) => typeof value === 'number' ? value : Date.parse(value) || 0;
+const recordTime = (record) => Math.max(millis(record?.updatedAt), millis(record?.lastAttemptAt), millis(record?.draftResetAt));
+
+function mergeHistory(previous, incoming, key, time, cap) {
+  const rows = new Map();
+  for (const item of [...(previous || []), ...incoming]) {
+    if (!isObj(item)) continue;
+    rows.set(key(item), item);
+  }
+  return [...rows.values()].sort((a, b) => millis(a[time]) - millis(b[time])).slice(-cap);
+}
+
 export async function handleSync({ request, db, me, now, data, reply }) {
   if (request.method === 'GET') {
     const row = await db.prepare(
       'SELECT payload, updated_at, record_count, attempt_count, session_count FROM study_backups WHERE profile_id = ?'
     ).bind(me.id).first();
     if (!row) return reply({ hasBackup: false });
-    try {
-      return reply({
-        hasBackup: true,
-        updatedAt: Number(row.updated_at || 0),
-        recordCount: Number(row.record_count || 0),
-        attemptCount: Number(row.attempt_count || 0),
-        sessionCount: Number(row.session_count || 0),
-        data: JSON.parse(row.payload),
-      });
-    } catch {
-      return reply({ hasBackup: false });
-    }
+    const stored = parseBackup(row);
+    if (!stored) return backupError('invalid', reply);
+    return reply({
+      hasBackup: true,
+      updatedAt: Number(row.updated_at || 0),
+      recordCount: Number(row.record_count || 0),
+      attemptCount: Number(row.attempt_count || 0),
+      sessionCount: Number(row.session_count || 0),
+      data: stored,
+    });
   }
 
   if (request.method === 'POST') {
@@ -603,17 +613,27 @@ export async function handleSync({ request, db, me, now, data, reply }) {
     if (!isObj(rawRecords)) {
       return reply({ error: 'Invalid sync payload.' }, 400);
     }
-    const recordEntries = Object.entries(rawRecords)
-      .filter(([qid, rec]) => isSafeKey(qid) && qid.includes(':') && qid.length <= 160 && isObj(rec))
-      .slice(0, MAX_RECORDS);
-    const records = Object.fromEntries(recordEntries);
-
-    const attempts = Array.isArray(data.attempts)
-      ? data.attempts.filter((a) => isObj(a) && typeof a.questionId === 'string').slice(-MAX_ATTEMPTS)
-      : [];
-    const sessions = Array.isArray(data.sessions)
-      ? data.sessions.filter((s) => isObj(s) && typeof s.sessionId === 'string').slice(-MAX_SESSIONS)
-      : [];
+    const prevRow = await db.prepare('SELECT payload, updated_at FROM study_backups WHERE profile_id = ?')
+      .bind(me.id).first();
+    const previous = parseBackup(prevRow);
+    if (!previous) return backupError('invalid', reply);
+    // Background pushes can arrive before this device has pulled the latest
+    // backup. Keep questions the other device saw, and the newer of two edits.
+    const incoming = Object.entries(rawRecords)
+      .filter(([qid, rec]) => isSafeKey(qid) && qid.includes(':') && qid.length <= 160 && isObj(rec));
+    const records = { ...previous.progress?.records };
+    for (const [id, rec] of incoming) {
+      if (!records[id] || recordTime(rec) >= recordTime(records[id])) records[id] = rec;
+    }
+    const recordCount = Object.keys(records).length;
+    if (recordCount > MAX_RECORDS) return reply({ error: 'Too many progress records. Previous backup preserved.' }, 413);
+    const attempts = mergeHistory(previous.attempts,
+      Array.isArray(data.attempts) ? data.attempts.filter((a) => typeof a?.questionId === 'string') : [],
+      (a) => JSON.stringify([a.questionId, a.sessionId || '', millis(a.timestamp) || a.timestamp || a]),
+      'timestamp', MAX_ATTEMPTS);
+    const sessions = mergeHistory(previous.sessions,
+      Array.isArray(data.sessions) ? data.sessions.filter((s) => typeof s?.sessionId === 'string') : [],
+      (s) => s.sessionId, 'endedAt', MAX_SESSIONS);
     const customSchedule = isObj(data.customSchedule) && typeof data.customSchedule.enabled === 'boolean'
       && isObj(data.customSchedule.prefs) && Array.isArray(data.customSchedule.blocks)
       ? {
@@ -629,29 +649,10 @@ export async function handleSync({ request, db, me, now, data, reply }) {
         }
       : { enabled: false, prefs: {}, blocks: [], completedEvents: {}, dismissedEvents: {} };
 
-    const prevRow = await db.prepare(
-      "SELECT json_extract(payload, '$.screenHistory') AS sh, json_extract(payload, '$.examResults') AS er, json_extract(payload, '$.telemetryByDevice') AS tb, json_extract(payload, '$.loggedGrades') AS lg FROM study_backups WHERE profile_id = ?"
-    ).bind(me.id).first();
-    let existingScreenHistory = {};
-    if (prevRow?.sh) {
-      try { existingScreenHistory = JSON.parse(prevRow.sh); } catch {}
-    }
-    let existingExamResults = {};
-    if (prevRow?.er) {
-      try { existingExamResults = JSON.parse(prevRow.er); } catch {}
-    }
-    let existingTelemetryByDevice = {};
-    if (prevRow?.tb) {
-      try { existingTelemetryByDevice = JSON.parse(prevRow.tb); } catch {}
-    }
-    let existingLoggedGrades = {};
-    if (prevRow?.lg) {
-      try { existingLoggedGrades = JSON.parse(prevRow.lg); } catch {}
-    }
-    const screenHistory = mergeScreenHistories(existingScreenHistory, data.screenHistory);
-    const examResults = mergeExamResults(existingExamResults, data.examResults);
-    const telemetryByDevice = mergeTelemetryByDevice(existingTelemetryByDevice, data.telemetryByDevice);
-    const loggedGrades = mergeLoggedGrades(existingLoggedGrades, data.loggedGrades);
+    const screenHistory = mergeScreenHistories(previous.screenHistory, data.screenHistory);
+    const examResults = mergeExamResults(previous.examResults, data.examResults);
+    const telemetryByDevice = mergeTelemetryByDevice(previous.telemetryByDevice, data.telemetryByDevice);
+    const loggedGrades = mergeLoggedGrades(previous.loggedGrades, data.loggedGrades);
 
     const cleanPayload = {
       format: 'study-os-backup-v1',
@@ -670,46 +671,36 @@ export async function handleSync({ request, db, me, now, data, reply }) {
       loggedGrades,
     };
 
-    const serialized = JSON.stringify(cleanPayload);
-    if (serialized.length > MAX_PAYLOAD_BYTES) {
-      return reply({ error: 'Sync payload exceeds 900 KB limit.' }, 413);
+    // Size the final merged JSON, including newer server-side snapshots.
+    for (const field of ['canvasSnapshot', 'portalSnapshot', 'edSnapshot', 'customSchedule']) {
+      const key = field === 'customSchedule' ? 'updatedAt' : 'syncedAt';
+      if (millis(previous[field]?.[key]) > millis(cleanPayload[field]?.[key])) {
+        cleanPayload[field] = previous[field];
+      }
     }
-
-    await db.prepare(`
+    if (isObj(cleanPayload.customSchedule?.prefs)) delete cleanPayload.customSchedule.prefs.timeeditUrl;
+    const serialized = JSON.stringify(cleanPayload);
+    if (tooLarge(serialized)) return backupError('overflow', reply);
+    const updatedAt = Math.max(now, Number(prevRow?.updated_at || 0) + 1);
+    // The precomputed merge is valid only for the exact revision read above.
+    // A simultaneous first insert cannot match a NULL expected revision.
+    const saved = await db.prepare(`
       INSERT INTO study_backups(profile_id, payload, updated_at, record_count, attempt_count, session_count)
       VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(profile_id) DO UPDATE SET
-        payload = json_set(excluded.payload,
-          '$.customSchedule', json_remove(json(CASE
-            WHEN COALESCE(julianday(json_extract(study_backups.payload, '$.customSchedule.updatedAt')), 0)
-              > COALESCE(julianday(json_extract(excluded.payload, '$.customSchedule.updatedAt')), 0)
-            THEN json_extract(study_backups.payload, '$.customSchedule')
-            ELSE json_extract(excluded.payload, '$.customSchedule') END), '$.prefs.timeeditUrl'),
-          '$.canvasSnapshot', json(CASE
-            WHEN COALESCE(julianday(json_extract(study_backups.payload, '$.canvasSnapshot.syncedAt')), 0)
-              > COALESCE(julianday(json_extract(excluded.payload, '$.canvasSnapshot.syncedAt')), 0)
-            THEN json_extract(study_backups.payload, '$.canvasSnapshot')
-            ELSE json_extract(excluded.payload, '$.canvasSnapshot') END),
-          '$.edSnapshot', json(CASE
-            WHEN COALESCE(julianday(json_extract(study_backups.payload, '$.edSnapshot.syncedAt')), 0)
-              > COALESCE(julianday(json_extract(excluded.payload, '$.edSnapshot.syncedAt')), 0)
-            THEN json_extract(study_backups.payload, '$.edSnapshot')
-            ELSE json_extract(excluded.payload, '$.edSnapshot') END),
-          '$.portalSnapshot', json(CASE
-            WHEN COALESCE(julianday(json_extract(study_backups.payload, '$.portalSnapshot.syncedAt')), 0)
-              > COALESCE(julianday(json_extract(excluded.payload, '$.portalSnapshot.syncedAt')), 0)
-            THEN json_extract(study_backups.payload, '$.portalSnapshot')
-            ELSE json_extract(excluded.payload, '$.portalSnapshot') END)),
+        payload = excluded.payload,
         updated_at = excluded.updated_at,
         record_count = excluded.record_count,
         attempt_count = excluded.attempt_count,
         session_count = excluded.session_count
-    `).bind(me.id, serialized, now, recordEntries.length, attempts.length, sessions.length).run();
+      WHERE study_backups.updated_at = ?
+    `).bind(me.id, serialized, updatedAt, recordCount, attempts.length, sessions.length, prevRow?.updated_at ?? null).run();
+    if (saved.meta?.changes === 0) return backupError('conflict', reply);
 
     return reply({
       ok: true,
-      updatedAt: now,
-      recordCount: recordEntries.length,
+      updatedAt,
+      recordCount,
       attemptCount: attempts.length,
       sessionCount: sessions.length,
     });

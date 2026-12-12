@@ -86,14 +86,25 @@ function cleanMeta(raw) {
 export async function handleFeedback({ request, path, db, me, isAdmin, now, data, reply }) {
   if (path === '/feedback' && request.method === 'GET') {
     if (isAdmin) {
+      // A routine inbox check should not need to download 80 reports'
+      // worth of screenshots. Keep the existing web client's default shape.
+      const params = new URL(request.url).searchParams;
+      const compact = params.get('attachments') === 'none';
+      const status = params.get('status');
+      const id = params.get('id');
+      if (id !== null && !ID_RE.test(id)) return reply({ error: 'Invalid feedback id.' }, 400);
+      if (status !== null && !['open', 'done'].includes(status)) return reply({ error: 'Invalid status.' }, 400);
       const { results } = await db.prepare(`
         SELECT id, profile_id AS profileId, nickname, category, message,
-               page_context AS pageContext, screenshot_data AS screenshotData,
+               page_context AS pageContext,
+               CASE WHEN ? = 1 THEN NULL ELSE screenshot_data END AS screenshotData,
+               CASE WHEN screenshot_data != '' THEN 1 ELSE 0 END AS hasScreenshot,
                meta_json AS metaJson, status, created_at AS createdAt
         FROM user_feedback
-        ORDER BY CASE WHEN status = 'open' THEN 0 ELSE 1 END, created_at DESC
+        WHERE (? IS NULL OR status = ?) AND (? IS NULL OR id = ?)
+        ORDER BY CASE WHEN status = 'open' THEN 0 ELSE 1 END, created_at DESC, id DESC
         LIMIT 80
-      `).all();
+      `).bind(compact ? 1 : 0, status, status, id, id).all();
       const items = (results || []).map((row) => {
         let meta = null;
         if (row.metaJson) {
@@ -107,8 +118,7 @@ export async function handleFeedback({ request, path, db, me, isAdmin, now, data
           category: row.category,
           message: row.message,
           pageContext: row.pageContext || '',
-          screenshotData: shots[0] || '',
-          screenshots: shots,
+          ...(compact ? { hasScreenshot: Boolean(row.hasScreenshot) } : { screenshotData: shots[0] || '', screenshots: shots }),
           meta,
           status: row.status,
           createdAt: row.createdAt,

@@ -1281,3 +1281,82 @@ test('examLogistics: strict sanitization, newest-wins merging, URL validation, c
     assert.equal(publicGetDump.includes(secret), false, `GET /courses must NEVER leak ${secret}`);
   }
 });
+
+async function isolatedSync(t) {
+  const db = createSqliteD1();
+  t.after(() => db.sqlite.close());
+  const token = 'soc1_' + 'c'.repeat(64);
+  const id = '55555555-5555-4555-8555-555555555555';
+  await seedProfile(db, { id, token, nickname: 'BackupTest' });
+  const env = makeEnv(db, { ADMIN_PROFILE_IDS: id });
+  const call = (route, data) => worker.fetch(new Request(WORKER_URL + route, {
+    headers: { Origin: ALLOWED_ORIGIN, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    ...(data ? { method: 'POST', body: JSON.stringify(data) } : {}),
+  }), env);
+  return { db, call, id, env };
+}
+
+test('real SQLite sync handles a large semester, merges two devices and counts UTF-8 bytes', async t => {
+  const { call, db } = await isolatedSync(t);
+  const now = '2026-12-12T08:00:00Z';
+  const records = Object.fromEntries(Array.from({ length: 630 }, (_, i) =>
+    ['exam:q' + i, { updatedAt: now, savedDraft: 'ø'.repeat(840), status: 'done' }]));
+  const attempts = Array.from({ length: 886 }, (_, i) =>
+    ({ questionId: 'exam:q' + i % 630, timestamp: new Date(1750000000000 + 1000 * i).toISOString(), sessionId: String(i % 107) }));
+  const sessions = Array.from({ length: 107 }, (_, i) => ({ sessionId: String(i), endedAt: attempts[i].timestamp }));
+  const first = await call('/sync', { progress: { records }, attempts, sessions });
+  assert.equal(first.status, 200);
+  const second = await call('/sync', { records: {
+    'exam:q0': { updatedAt: '2026-12-01T03:00:00Z', status: 'revisit' }, 'exam:overflow': { status: 'done' },
+  }, attempts: [attempts[0]], sessions: [sessions[0]] });
+  assert.equal(second.status, 200);
+  const get = async () => (await call('/sync')).json();
+  const backup = await get();
+  assert.equal(backup.recordCount, 631);
+  assert.equal(backup.attemptCount, 886);
+  assert.equal(backup.sessionCount, 107);
+  assert.deepEqual(backup.data.progress.records['exam:q0'], records['exam:q0']);
+  assert.equal((await call('/sync', { records: { 'exam:more': { savedDraft: 'ø'.repeat(440000) } } })).status, 413);
+  assert.deepEqual(await get(), backup);
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM study_backups').get().n, 1);
+});
+
+test('unreadable backups and concurrent writes are preserved', async t => {
+  const { db, call, id } = await isolatedSync(t);
+  const { saveSnapshot } = await import('../../community/backup.mjs');
+  const input = { records: { 'exam:test': { status: 'done' } } };
+  assert.equal((await call('/sync', input)).status, 200);
+  const row = () => db.sqlite.prepare('SELECT * FROM study_backups').get();
+  const before = row();
+  assert.equal((await call('/sync', { records: { 'exam:later': { status: 'done' } } })).status, 200);
+  const current = row();
+  assert.equal(await saveSnapshot(db, id, before, JSON.parse(before.payload), Date.now()), 'conflict');
+  assert.equal(await saveSnapshot(db, id, null, JSON.parse(before.payload), Date.now()), 'conflict');
+  assert.equal(row().payload, current.payload);
+  db.sqlite.exec("UPDATE study_backups SET payload = '{'");
+  assert.equal((await call('/sync')).status, 503);
+  assert.equal((await call('/sync', input)).status, 503);
+  assert.equal((await call('/courses/sync', { source: 'canvas', courses: [{ id: '2527', name: 'EXC 3430', code: 'EXC 3430' }] })).status, 503);
+  assert.equal(row().payload, '{');
+});
+
+test('admin triage reads open reports without screenshots and retrieves a single attachment on demand', async t => {
+  const { call, env } = await isolatedSync(t);
+  const screenshot = 'data:image/png;base64,' + 'a'.repeat(3000);
+  const send = async (message) => (await (await call('/feedback', { category: 'bug', message, screenshot })).json()).item;
+  const a = await send('first'), b = await send('second');
+  assert.equal((await call('/admin/feedback', { id: b.id, action: 'done' })).status, 200);
+  const open = await (await call('/feedback?status=open&attachments=none')).json();
+  assert.equal(open.items.length, 1);
+  assert.equal(open.items[0].id, a.id);
+  assert.equal(open.items[0].hasScreenshot, true);
+  assert.ok(!JSON.stringify(open).includes(screenshot));
+  const full = await (await call('/feedback?id=' + b.id)).json();
+  assert.equal(full.items.length, 1);
+  assert.deepEqual(full.items[0].screenshots, [screenshot]);
+  assert.equal((await call('/feedback?status=invalid')).status, 400);
+  env.ADMIN_PROFILE_IDS = '';
+  const own = await (await call('/feedback?id=' + b.id)).json();
+  assert.equal(own.isAdmin, false);
+  assert.ok(!JSON.stringify(own).includes(screenshot));
+});

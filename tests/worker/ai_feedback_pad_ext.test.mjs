@@ -238,7 +238,7 @@ test('handleFeedback accepts 4 screenshots without legacy screenshot field and e
   assert.match(body5.error, /up to 4 screenshots/i);
 });
 
-test('worker /feedback accepts payloads up to 1,150,000 bytes while keeping /sync capped at 950,000 bytes', async () => {
+test('worker /feedback accepts payloads up to 1,150,000 bytes with a separate 1,900,000 byte progress sync limit', async () => {
   const tokenHashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(VALID_TOKEN));
   const tokenHash = [...new Uint8Array(tokenHashBuf)].map((b) => b.toString(16).padStart(2, '0')).join('');
   const fbRows = [];
@@ -313,8 +313,8 @@ test('worker /feedback accepts payloads up to 1,150,000 bytes while keeping /syn
   }), fakeEnv);
   assert.equal(hugeFbRes.status, 413);
 
-  // > 950,000 bytes on /sync -> still 413
-  const hugeSyncPayload = JSON.stringify({ blob: 'x'.repeat(960_000) });
+  // Larger progress exports must not increase other endpoint limits.
+  const hugeSyncPayload = JSON.stringify({ blob: 'x'.repeat(1_901_000) });
   const hugeSyncRes = await worker.fetch(new Request(`${WORKER_URL}/sync`, {
     method: 'POST',
     headers: {
@@ -324,7 +324,7 @@ test('worker /feedback accepts payloads up to 1,150,000 bytes while keeping /syn
     },
     body: hugeSyncPayload,
   }), fakeEnv);
-  assert.equal(hugeSyncRes.status, 413, '/sync payload limit must remain strictly capped at 950,000 bytes');
+  assert.equal(hugeSyncRes.status, 413, '/sync payload limit must remain strictly capped at 1,900,000 bytes');
 });
 
 // ---------------------------------------------------------------------------

@@ -10,6 +10,7 @@ import { checkHuman } from './human.mjs';
 import { readTimeEdit, pushTimeEditFeed, getTimeEditFeed } from './timeedit.mjs';
 import { handleCourses } from './courses.mjs';
 import { handleAi } from './ai.mjs';
+import { SYNC_REQUEST_BYTES } from './backup.mjs';
 import { handleFeedback } from './feedback.mjs';
 import { handleMaterials } from './materials.mjs';
 import { handleTelemetry, osloDayOffset } from './telemetry.mjs';
@@ -515,7 +516,8 @@ export default {
               ? maxIcsBytes
               : path === '/feedback'
                 ? maxFeedbackBytes
-                : (path === '/sync' || path === '/courses/sync' || path === '/materials/chunk' || path === '/pad/push' || path === '/reference-sheets/generate' || path === '/contributions/submit' || path === '/admin/reference-sheets' || path === '/admin/contributions') ? maxSyncBytes : maxInputBytes;
+                : path === '/sync' ? SYNC_REQUEST_BYTES
+                : (path === '/courses/sync' || path === '/materials/chunk' || path === '/pad/push' || path === '/reference-sheets/generate' || path === '/contributions/submit' || path === '/admin/reference-sheets' || path === '/admin/contributions') ? maxSyncBytes : maxInputBytes;
       try { data = await readJson(request, limit); }
       catch (err) {
         if (err instanceof PayloadTooLargeError) return reply({ error: 'Request too large.' }, 413);

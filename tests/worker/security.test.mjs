@@ -3158,7 +3158,6 @@ test('POST /courses/sync (source: portal) stores portalSnapshot privately, hides
 
 test('POST /sync preserves sanitized portalSnapshot in study_backups and returns it via GET /sync', async () => {
   let savedRow = null;
-  let upsertSql = '';
   const env = await makeAuthedEnv({
     extraDb: {
       async first(sql) {
@@ -3172,7 +3171,6 @@ test('POST /sync preserves sanitized portalSnapshot in study_backups and returns
       },
       async run(sql, bound) {
         if (sql.includes('INSERT INTO study_backups')) {
-          upsertSql = sql;
           savedRow = {
             payload: bound[1],
             updated_at: bound[2],
@@ -3215,10 +3213,12 @@ test('POST /sync preserves sanitized portalSnapshot in study_backups and returns
 
   assert.equal(postRes.status, 200);
   assert.ok(savedRow, 'Expected study_backups row to be saved');
-  // Verify ON CONFLICT clause preserves newer portalSnapshot in D1
-  assert.ok(upsertSql.includes("'$.portalSnapshot'"), 'Expected ON CONFLICT SQL to merge $.portalSnapshot');
-  assert.ok(upsertSql.includes("'$.portalSnapshot.syncedAt'"), 'Expected ON CONFLICT SQL to compare $.portalSnapshot.syncedAt');
-
+  // A second device with no portal snapshot must preserve the server copy.
+  const second = await worker.fetch(new Request(`${WORKER_URL}/sync`, {
+    method: 'POST', headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${VALID_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ records: {} }),
+  }), env);
+  assert.equal(second.status, 200);
   const stored = JSON.parse(savedRow.payload);
   assert.ok(stored.portalSnapshot);
   assert.equal(stored.portalSnapshot.syncedAt, '2026-12-01T15:00:00.000Z');

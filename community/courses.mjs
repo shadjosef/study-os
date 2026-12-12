@@ -3,6 +3,7 @@
 // topic headings (never copyrighted PDFs, slides, or private student posts).
 // Personal assignment deadlines stay strictly private inside the student's own study_backups.
 
+import { parseBackup, saveSnapshot, backupError } from './backup.mjs';
 import { recordCourseSyncLineage } from './lineage.mjs';
 
 const numericId = /^[1-9][0-9]{0,19}$/;
@@ -867,7 +868,12 @@ export function cleanEdSnapshot(raw) {
   return { syncedAt, courses, threads };
 }
 
-const MAX_BACKUP_PAYLOAD_BYTES = 900_000;
+function initialBackup(syncedAt) {
+  return {
+    format: 'study-os-backup-v1', syncedAt, progress: { records: {} }, attempts: [], sessions: [],
+    customSchedule: { enabled: false, prefs: {}, blocks: [] },
+  };
+}
 
 export function cleanBiPortalUrl(rawUrl, fallback = 'https://portal.bi.no/') {
   if (typeof rawUrl !== 'string' || !rawUrl.trim()) return fallback;
@@ -1184,12 +1190,10 @@ export function cleanPortalSnapshot(raw, prevSnapshot = null) {
 }
 
 async function mergePersonalPortalBackup(db, profileId, rawPortal, syncedAtIso, now) {
-  const row = await db.prepare('SELECT payload FROM study_backups WHERE profile_id = ?')
+  const row = await db.prepare('SELECT payload, updated_at FROM study_backups WHERE profile_id = ?')
     .bind(profileId).first();
-  let existingPayload = null;
-  if (row) {
-    try { existingPayload = JSON.parse(row.payload); } catch { existingPayload = null; }
-  }
+  const existingPayload = row ? parseBackup(row) : initialBackup(syncedAtIso);
+  if (!existingPayload) return { backupError: 'invalid' };
   const snapshot = cleanPortalSnapshot(
     { ...rawPortal, syncedAt: syncedAtIso },
     existingPayload?.portalSnapshot || null
@@ -1197,36 +1201,9 @@ async function mergePersonalPortalBackup(db, profileId, rawPortal, syncedAtIso, 
   if (!snapshot) {
     return { syncedCourses: 0, deadlineCount: 0, eventCount: 0, examLinkCount: 0, logisticsCount: 0, overflow: false };
   }
-  if (row) {
-    const payload = (existingPayload && typeof existingPayload === 'object')
-      ? existingPayload
-      : { format: 'study-os-backup-v1', syncedAt: syncedAtIso, progress: { records: {} }, attempts: [], sessions: [], customSchedule: { enabled: false, prefs: {}, blocks: [] } };
-    payload.portalSnapshot = snapshot;
-    const serialized = JSON.stringify(payload);
-    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) {
-      return { syncedCourses: 0, deadlineCount: 0, eventCount: 0, examLinkCount: 0, logisticsCount: 0, overflow: true };
-    }
-    await db.prepare('UPDATE study_backups SET payload = ?, updated_at = ? WHERE profile_id = ?')
-      .bind(serialized, now, profileId).run();
-  } else {
-    const payload = {
-      format: 'study-os-backup-v1',
-      syncedAt: syncedAtIso,
-      progress: { records: {} },
-      attempts: [],
-      sessions: [],
-      customSchedule: { enabled: false, prefs: {}, blocks: [] },
-      portalSnapshot: snapshot,
-    };
-    const serialized = JSON.stringify(payload);
-    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) {
-      return { syncedCourses: 0, deadlineCount: 0, eventCount: 0, examLinkCount: 0, logisticsCount: 0, overflow: true };
-    }
-    await db.prepare(`
-      INSERT INTO study_backups(profile_id, payload, updated_at, record_count, attempt_count, session_count)
-      VALUES (?, ?, ?, 0, 0, 0)
-    `).bind(profileId, serialized, now).run();
-  }
+  existingPayload.portalSnapshot = snapshot;
+  const error = await saveSnapshot(db, profileId, row, existingPayload, now);
+  if (error) return { backupError: error };
   return {
     syncedCourses: snapshot.courses.length,
     deadlineCount: snapshot.deadlines.length,
@@ -1240,36 +1217,13 @@ async function mergePersonalPortalBackup(db, profileId, rawPortal, syncedAtIso, 
 async function mergePersonalEdBackup(db, profileId, courses, threads, syncedAtIso, now) {
   const snapshot = cleanEdSnapshot({ syncedAt: syncedAtIso, courses, threads });
   if (!snapshot) return { syncedCourses: 0, threadCount: 0, overflow: false };
-  const row = await db.prepare('SELECT payload FROM study_backups WHERE profile_id = ?')
+  const row = await db.prepare('SELECT payload, updated_at FROM study_backups WHERE profile_id = ?')
     .bind(profileId).first();
-  if (row) {
-    let payload;
-    try { payload = JSON.parse(row.payload); } catch { payload = null; }
-    if (!payload || typeof payload !== 'object') {
-      payload = { format: 'study-os-backup-v1', syncedAt: syncedAtIso, progress: { records: {} }, attempts: [], sessions: [], customSchedule: { enabled: false, prefs: {}, blocks: [] } };
-    }
-    payload.edSnapshot = snapshot;
-    const serialized = JSON.stringify(payload);
-    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) return { syncedCourses: 0, threadCount: 0, overflow: true };
-    await db.prepare('UPDATE study_backups SET payload = ?, updated_at = ? WHERE profile_id = ?')
-      .bind(serialized, now, profileId).run();
-  } else {
-    const payload = {
-      format: 'study-os-backup-v1',
-      syncedAt: syncedAtIso,
-      progress: { records: {} },
-      attempts: [],
-      sessions: [],
-      customSchedule: { enabled: false, prefs: {}, blocks: [] },
-      edSnapshot: snapshot,
-    };
-    const serialized = JSON.stringify(payload);
-    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) return { syncedCourses: 0, threadCount: 0, overflow: true };
-    await db.prepare(`
-      INSERT INTO study_backups(profile_id, payload, updated_at, record_count, attempt_count, session_count)
-      VALUES (?, ?, ?, 0, 0, 0)
-    `).bind(profileId, serialized, now).run();
-  }
+  const existingPayload = row ? parseBackup(row) : initialBackup(syncedAtIso);
+  if (!existingPayload) return { backupError: 'invalid' };
+  existingPayload.edSnapshot = snapshot;
+  const error = await saveSnapshot(db, profileId, row, existingPayload, now);
+  if (error) return { backupError: error };
   return { syncedCourses: snapshot.courses.length, threadCount: snapshot.threads.length, overflow: false };
 }
 
@@ -1493,12 +1447,10 @@ async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, no
       ...(meta.examFormat ? { examFormat: meta.examFormat } : {}),
     });
   }
-  const row = await db.prepare('SELECT payload, record_count, attempt_count, session_count FROM study_backups WHERE profile_id = ?')
+  const row = await db.prepare('SELECT payload, updated_at FROM study_backups WHERE profile_id = ?')
     .bind(profileId).first();
-  let existingPayload = null;
-  if (row) {
-    try { existingPayload = JSON.parse(row.payload); } catch { existingPayload = null; }
-  }
+  const existingPayload = row ? parseBackup(row) : initialBackup(syncedAtIso);
+  if (!existingPayload) return { backupError: 'invalid' };
   const lastSyncDiff = computeCanvasSyncDiff(existingPayload?.canvasSnapshot || null, cleanCourses, syncedAtIso);
   const snapshot = {
     syncedAt: syncedAtIso,
@@ -1508,32 +1460,9 @@ async function mergePersonalCanvasBackup(db, profileId, courses, syncedAtIso, no
     courses: cleanCourses,
     lastSyncDiff,
   };
-  if (row) {
-    const payload = (existingPayload && typeof existingPayload === 'object')
-      ? existingPayload
-      : { format: 'study-os-backup-v1', syncedAt: syncedAtIso, progress: { records: {} }, attempts: [], sessions: [], customSchedule: { enabled: false, prefs: {}, blocks: [] } };
-    payload.canvasSnapshot = snapshot;
-    const serialized = JSON.stringify(payload);
-    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) return { syncedCourses: 0, deadlineCount: 0, examLinkCount: 0, newCount: 0, lockedCount: 0, detectedMajor: '', overflow: true };
-    await db.prepare('UPDATE study_backups SET payload = ?, updated_at = ? WHERE profile_id = ?')
-      .bind(serialized, now, profileId).run();
-  } else {
-    const payload = {
-      format: 'study-os-backup-v1',
-      syncedAt: syncedAtIso,
-      progress: { records: {} },
-      attempts: [],
-      sessions: [],
-      customSchedule: { enabled: false, prefs: {}, blocks: [] },
-      canvasSnapshot: snapshot,
-    };
-    const serialized = JSON.stringify(payload);
-    if (serialized.length > MAX_BACKUP_PAYLOAD_BYTES) return { syncedCourses: 0, deadlineCount: 0, examLinkCount: 0, newCount: 0, lockedCount: 0, detectedMajor: '', overflow: true };
-    await db.prepare(`
-      INSERT INTO study_backups(profile_id, payload, updated_at, record_count, attempt_count, session_count)
-      VALUES (?, ?, ?, 0, 0, 0)
-    `).bind(profileId, serialized, now).run();
-  }
+  existingPayload.canvasSnapshot = snapshot;
+  const error = await saveSnapshot(db, profileId, row, existingPayload, now);
+  if (error) return { backupError: error };
   return {
     syncedCourses: cleanCourses.length,
     deadlineCount,
@@ -2081,7 +2010,7 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
     let personal = { syncedCourses: 0, deadlineCount: 0, threadCount: 0, eventCount: 0, examLinkCount: 0, logisticsCount: 0, detectedMajor: '', overflow: false };
     if (source === 'canvas') {
       personal = { ...(await mergePersonalCanvasBackup(db, me.id, data.courses, syncedAtIso, now, canvasOrigin)), threadCount: 0, eventCount: 0, logisticsCount: 0 };
-      if (personal.overflow) return reply({ error: 'Synced backup exceeds storage limit.' }, 413);
+      if (personal.backupError) return backupError(personal.backupError, reply);
       // Auto-populate profile school & Canvas origin if not chosen yet
       if (!me.school && school) {
         await db.prepare(`
@@ -2104,7 +2033,7 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
         pastExamLinks: Array.isArray(data.pastExamLinks) ? data.pastExamLinks : [],
         examLogistics: Array.isArray(data.examLogistics) ? data.examLogistics : [],
       }, syncedAtIso, now);
-      if (pRes.overflow) return reply({ error: 'Synced backup exceeds storage limit.' }, 413);
+      if (pRes.backupError) return backupError(pRes.backupError, reply);
       personal = { ...pRes, threadCount: 0 };
       if (!me.school && school) {
         await db.prepare(`
@@ -2114,7 +2043,7 @@ export async function handleCourses({ path, request, url, db, data, me, isAdmin,
       }
     } else if (source === 'ed') {
       const edRes = await mergePersonalEdBackup(db, me.id, data.courses, Array.isArray(data.threads) ? data.threads : [], syncedAtIso, now);
-      if (edRes.overflow) return reply({ error: 'Synced backup exceeds storage limit.' }, 413);
+      if (edRes.backupError) return backupError(edRes.backupError, reply);
       personal = { syncedCourses: edRes.syncedCourses, deadlineCount: 0, threadCount: edRes.threadCount, eventCount: 0, examLinkCount: 0, logisticsCount: 0, overflow: false };
     }
 
