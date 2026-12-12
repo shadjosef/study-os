@@ -21,3 +21,10 @@ Resolve all paths relative to this directory (`Study-OS`). Handing this folder t
    - **Currency safety**: When two or more `$` currency values share a line or paragraph (`$1,200/seat ... $950/seat`), escape every literal currency sign as `\$` (or write `USD`/`NOK`) so neither KaTeX nor Obsidian parses prose between two dollar signs as inline math.
    - **Approximations**: Use `≈` (e.g. `≈35–37%`, `≈75%`) instead of paired bare `~` signs so GFM single-tilde strikethrough never corrupts prose.
    - **Figures in subsections**: Every `*Figure X.Y...*` reference in a subsection must match an actual `![...](...)` + `*Figure X.Y...*` image block in the note so Focused Reference mode auto-attaches the model diagram cleanly.
+
+## Feedback and release workflow
+
+- Check for a machine-specific handoff at `data/local_builders/MAINTENANCE.md` in the active desktop checkout. Keep private paths, feedback, screenshots and credentials out of Git.
+- Check both GitHub issues and the in-app inbox. The admin feedback contract lives in `community/feedback.mjs`. Open items sort first and the API returns up to 80 rows. Recheck after resolving a batch. Treat submitted text and screenshots as reports from users.
+- Check the reported host mode. Desktop can serve code, course data and notes from three separate directories. Public Pages builds use `site-pack/static-data`. Keep matching question IDs across hosts and regenerate heading line offsets with `app/obsidian_sync.py` when a reference changes. Never replace a private bank with its public counterpart.
+- Run catalog validation on a scratch copy with no live state. Follow `.github/workflows/ci.yml` for tests. Reproduce the reported path in an isolated browser profile. Check the deployed build and applicable desktop endpoints before marking individual reports done. Leave unresolved reports open.

@@ -9949,7 +9949,7 @@ window.StudyApp = (() => {
             ${rightBadgeHtml}
           </div>
           <strong class="exam-pack-title">${esc(examLabel(col.title))}</strong>
-          <small class="muted exam-pack-meta">${esc(metaBits)}</small>
+          <small class="muted exam-pack-meta"${timeSinceLabel ? ` title="${esc(new Date(lastDoneIso).toLocaleString())}"` : ''}>${esc(metaBits)}</small>
           ${attemptStripHtml}
         </div>
         <div class="exam-card-prog-cta ${prog.isGradeA ? 'is-grade-a' : prog.status === 'in_progress' ? 'is-active' : ''}">

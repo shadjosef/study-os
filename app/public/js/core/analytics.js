@@ -1233,7 +1233,7 @@
     const hours = Math.floor(mins / 60);
     if (hours < 24) return `${hours}h ago`;
     const days = Math.floor(hours / 24);
-    if (days < 14) return `${days}d ago`;
+    if (days < 14) return `${days}d${hours % 24 ? ` ${hours % 24}h` : ''} ago`;
     const weeks = Math.floor(days / 7);
     return `${weeks}w ago`;
   }
@@ -1382,15 +1382,20 @@
     }
 
     if (protocol.minHours > 0 && elapsedHours < protocol.minHours) {
-      const waitHoursLeft = Math.max(1, Math.ceil(protocol.minHours - elapsedHours));
+      const waitMinutes = Math.ceil((protocol.minHours - elapsedHours) * 60);
+      const waitHoursLeft = Math.ceil(waitMinutes / 60);
+      const delay = [waitMinutes >= 60 ? `${Math.floor(waitMinutes / 60)}h` : '',
+        waitMinutes % 60 ? `${waitMinutes % 60}m` : ''].filter(Boolean).join(' ');
+      const retryAt = new Date(refTs + protocol.minHours * 3_600_000)
+        .toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
       return {
         state: /** @type {'none' | 'cooling' | 'ready' | 'due'} */ ('cooling'),
         elapsedHours,
         elapsedLabel,
         waitHoursLeft,
         protocol,
-        pillSuffix: `Cool ${waitHoursLeft}h`,
-        tooltip: `Last sat ${elapsedLabel} — let misses cool ~${waitHoursLeft}h more (${protocol.windowLabel}) so you test long-term memory instead of short-term recall. ${protocol.retryTip} Click anyway to override (or disable in Settings).`,
+        pillSuffix: `Cool ${delay}`,
+        tooltip: `Last activity ${elapsedLabel}. Suggested retry at ${retryAt} (in ${delay}). ${protocol.retryTip} You can also retry now.`,
       };
     }
 
@@ -1406,15 +1411,15 @@
       };
     }
 
-    const daysAgo = Math.max(1, Math.floor(elapsedHours / 24));
+    const elapsedDuration = elapsedLabel.replace(/ ago$/, '');
     return {
       state: /** @type {'none' | 'cooling' | 'ready' | 'due'} */ ('due'),
       elapsedHours,
       elapsedLabel,
       waitHoursLeft: 0,
       protocol,
-      pillSuffix: `Due (${daysAgo}d)`,
-      tooltip: `${daysAgo} day${daysAgo === 1 ? '' : 's'} since last sit — retest blind now before retention decays further. ${protocol.retryTip}`,
+      pillSuffix: `Due (${elapsedDuration})`,
+      tooltip: `Last activity ${elapsedLabel}. Try again now. ${protocol.retryTip}`,
     };
   }
 

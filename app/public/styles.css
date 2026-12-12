@@ -748,7 +748,6 @@ textarea {
 
 .runner-pace {
   --pace-color: var(--accent);
-  --pace-position: 0%;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -803,10 +802,10 @@ textarea {
 .runner-pace-fill {
   position: relative;
   height: 100%;
-  width: var(--pace-position);
+  width: 100%;
+  transform: translateX(-100%);
   background: var(--pace-color);
   border-radius: 999px;
-  transition: width 0.22s linear;
 }
 .runner-pace-fill::after, .runner-pace-track::after {
   content: "";
@@ -821,9 +820,9 @@ textarea {
 .runner-pace:is([data-tone="urgent"], [data-tone="overtime"]) .runner-pace-track {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--pace-color) 22%, transparent);
 }
-@media (prefers-reduced-motion: reduce) {
-  .runner-pace-fill { transition: none; }
-}
+/* Clip the translated fill at the start while keeping the end marker visible. */
+.runner-pace-track { clip-path: inset(-5px -4px -5px 0); }
+.exam-spacing-protocol-note summary { cursor: pointer; color: var(--accent); }
 
 /* Question Content & PDF Excerpts */
 .question-card { padding-bottom: 90px; }

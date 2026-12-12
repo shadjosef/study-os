@@ -1105,6 +1105,15 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       usedLines.add(primary.line);
     }
 
+    // A linked H4 targets a specific concept. Adding its parent duplicates the
+    // same material and can bury that concept under a whole chapter.
+    if (primary?.level === 4) {
+      return {
+        ...empty, primaryHeading, primaryChapterLine, primaryChapterTitle,
+        coreHeadings: [primaryHeading],
+      };
+    }
+
     // Prefer specific H3 candidates over parent H2s that already have H3 matches
     const matchedH3Chapters = new Set(candidates.filter((c) => c.h.level === 3).map((c) => c.chLine));
     const filtered = candidates
@@ -5692,7 +5701,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
             examDateIso,
           }) || null)
         : null;
-      const elapsedBucket = spacingStatus?.elapsedHours != null ? Math.floor(spacingStatus.elapsedHours) : -1;
+      const elapsedBucket = spacingStatus?.elapsedHours != null ? Math.floor(spacingStatus.elapsedHours * 60) : -1;
       const sig = [
         failCount,
         aiCount,
