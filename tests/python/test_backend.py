@@ -984,6 +984,56 @@ class TestLocalHttpServer(unittest.TestCase):
         self.assertEqual(headers.get("referrer-policy"), "strict-origin-when-cross-origin")
         self.assertEqual(headers.get("cache-control"), "no-store")
 
+    def test_progress_read_errors_never_replace_existing_data(self) -> None:
+        path = self.store.progress_path
+        valid = path.read_bytes()
+        origin = {"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{self.port}"}
+        body = json.dumps({"questionId": "econ-2522:q2", "draft": "retry"}).encode()
+        for damaged in (b'{"records":', b'{"records":[]}', b'\xff', None):
+            if damaged is None:
+                path.unlink()
+            else:
+                path.write_bytes(damaged)
+            for method, route, payload in (("GET", "/api/export-backup", None),
+                                           ("POST", "/api/progress/draft", body),
+                                           ("POST", "/api/sync-merge", b'{"progress":{"records":{}}}')):
+                status, _, raw = self._request(method, route, body=payload, headers=origin)
+                self.assertEqual(status, 503)
+                self.assertEqual(json.loads(raw)["code"], "progress_unavailable")
+                self.assertEqual(path.read_bytes() if path.exists() else None, damaged)
+        path.write_bytes(valid)
+        self.assertEqual(self._request("POST", "/api/progress/draft", body=body, headers=origin)[0], 200)
+        self.assertEqual(self.store.load_progress()["records"]["secret"]["status"], "done")
+        fresh = study_server.StudyStore(self.tmp_root, self.tmp_path / "fresh")
+        self.assertEqual(fresh.load_progress()["records"], {})
+
+    def test_course_catalog_tracks_bank_replacements_and_skips_repeat_writes(self) -> None:
+        catalog, _ = self.store.discover_courses()
+        original = catalog[0]["title"]
+        catalog[0]["title"] = "mutated"
+        with mock.patch.object(study_server, "atomic_write_json", wraps=study_server.atomic_write_json) as write:
+            self.assertEqual(self.store.discover_courses()[0][0]["title"], original)
+            write.assert_not_called()
+            path = self.store.courses_dir / "econ-2522" / "bank.json"
+            bank = json.loads(path.read_text())
+            bank["title"] = "Replacement"
+            study_server.atomic_write_json(path, bank)
+            self.assertEqual(self.store.discover_courses()[0][0]["title"], "Replacement")
+            self.store.catalog_path.unlink()
+            self.store.discover_courses()
+            self.assertTrue(self.store.catalog_path.exists())
+            path.unlink()
+            self.assertEqual(self.store.discover_courses(), ([], {}))
+
+    def test_reference_uses_the_active_data_directory(self) -> None:
+        vault = self.tmp_path / "ActiveNotes"
+        vault.mkdir()
+        (vault / "chapter.md").write_text("# Title\n#### Detail\nActive content")
+        (self.tmp_data / "state" / "settings.json").write_text(json.dumps({"obsidianVaultPath": str(vault)}))
+        status, _, raw = self._request("GET", "/api/obsidian/section?file=chapter.md&heading=Detail")
+        self.assertEqual(status, 200)
+        self.assertIn("Active content", json.loads(raw)["markdown"])
+
     def test_ping_bootstrap_and_security_headers(self) -> None:
         status, hdrs, raw = self._request("GET", "/api/ping")
         self.assertEqual(status, 200)

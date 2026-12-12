@@ -8,6 +8,7 @@ directly into OneDrive (`Study-OS/data/`) for cross-PC sync and AI agent access.
 from __future__ import annotations
 
 import argparse
+import copy
 from datetime import datetime, timedelta, tzinfo
 import glob
 from http import HTTPStatus
@@ -113,6 +114,10 @@ LOOPBACK_CLIENT_IPS = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
 
 class PayloadTooLargeError(ValueError):
     """Raised when a client request exceeds the allowed byte limit."""
+
+
+class ProgressUnavailableError(RuntimeError):
+    """An existing progress file could not be read safely."""
 
 
 class BadRequestError(ValueError):
@@ -372,7 +377,11 @@ class StudyStore:
         self.attempts_path = self.data_dir / "logs" / "attempts.jsonl"
         self.sessions_path = self.data_dir / "logs" / "sessions.jsonl"
         self.catalog_path = self.data_dir / "catalog.json"
-        self._bank_cache: dict[str, tuple[tuple[int, int], dict[str, Any]]] = {}
+        self._bank_cache: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] = {}
+        self._catalog_banks: dict[str, dict[str, Any]] = {}
+        self._catalog_cache: list[dict[str, Any]] | None = None
+        self._catalog_signature = None
+        self._progress_seen = self.progress_path.exists()
         self._desktop_tracker: DesktopTracker | None = None
         self._activity_watch: ActivityWatchAdapter = ActivityWatchAdapter()
 
@@ -396,19 +405,29 @@ class StudyStore:
             tracker.stop()
 
     def load_progress(self) -> dict[str, Any]:
-        if not self.progress_path.is_file():
-            return {"version": 1, "updatedAt": datetime.now(OSLO_TZ).isoformat(), "records": {}}
+        # Only a new installation starts empty. A sync conflict or partial
+        # write must never turn the next autosave into a full progress reset.
         try:
-            data = json.loads(self.progress_path.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and isinstance(data.get("records"), dict):
-                return data
-        except Exception:
-            pass
-        return {"version": 1, "updatedAt": datetime.now(OSLO_TZ).isoformat(), "records": {}}
+            raw = self.progress_path.read_text(encoding="utf-8")
+        except FileNotFoundError as exc:
+            if self._progress_seen or self.progress_path.is_symlink():
+                raise ProgressUnavailableError from exc
+            return {"version": 1, "updatedAt": datetime.now(OSLO_TZ).isoformat(), "records": {}}
+        except (OSError, UnicodeError) as exc:
+            raise ProgressUnavailableError from exc
+        self._progress_seen = True
+        try:
+            data = json.loads(raw)
+        except ValueError as exc:
+            raise ProgressUnavailableError from exc
+        if not isinstance(data, dict) or not isinstance(data.get("records"), dict):
+            raise ProgressUnavailableError
+        return data
 
     def save_progress(self, state: dict[str, Any]) -> None:
         state["updatedAt"] = datetime.now(OSLO_TZ).isoformat()
         atomic_write_json(self.progress_path, state)
+        self._progress_seen = True
 
     def load_course_bank(self, course_id: str) -> dict[str, Any] | None:
         if (
@@ -447,8 +466,8 @@ class StudyStore:
         has_supplement = course_id == "math-2588" and supplement_file.is_file() and bank_file.parent.parent == courses_root
         signature = (
             str(bank_file),
-            bank_file.stat().st_mtime_ns,
-            supplement_file.stat().st_mtime_ns if has_supplement else 0,
+            self._file_signature(bank_file),
+            self._file_signature(supplement_file) if has_supplement else None,
         )
         cached = self._bank_cache.get(course_id)
         if cached and cached[0] == signature:
@@ -466,6 +485,14 @@ class StudyStore:
                 return bank
         self._bank_cache[course_id] = (signature, bank)
         return bank
+
+    @staticmethod
+    def _file_signature(path: Path) -> tuple[int, int, int, int] | None:
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            return None
+        return stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
 
     def discover_courses(self) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
         courses_by_id: dict[str, dict[str, Any]] = {}
@@ -488,6 +515,16 @@ class StudyStore:
                 if bank and bank.get("courseId"):
                     courses_by_id[bank["courseId"]] = bank
 
+        # load_course_bank reuses a bank object only while the source file
+        # and its supplement are unchanged. Keep strong references so an
+        # edited bank or a switch to the bundled fallback always invalidates.
+        if (self._catalog_cache is not None
+                and self._catalog_banks.keys() == courses_by_id.keys()
+                and all(self._catalog_banks[k] is bank for k, bank in courses_by_id.items())
+                and self._catalog_signature is not None
+                and self._catalog_signature == self._file_signature(self.catalog_path)):
+            return copy.deepcopy(self._catalog_cache), courses_by_id
+
         # Order nicely: Economics, Accounting, Mathematics, OB, Programming, then any future courses
         preferred = ["econ-2522", "acct-2527", "math-2588", "ob-2537", "prog-3021"]
         ordered_ids = [cid for cid in preferred if cid in courses_by_id] + [
@@ -498,6 +535,10 @@ class StudyStore:
         for cid in ordered_ids:
             b = courses_by_id[cid]
             qs = [q for q in b.get("questions", []) if q.get("available", True)]
+            groups: dict[str, list[dict[str, Any]]] = {}
+            for question in qs:
+                groups.setdefault(str(question.get("collectionId") or ""), []).append(question)
+            synthetic_models, non_flagship_count = _summarize_course_synth_models(qs)
             obs = b.get("obsidian") or {}
             main_ref = obs.get("mainReference") or ""
             catalog.append(
@@ -527,23 +568,20 @@ class StudyStore:
                     "officialCount": sum(1 for q in qs if not _infer_question_synth_model(q)[0] and q.get("origin") != "textbook"),
                     "bookCount": sum(1 for q in qs if q.get("origin") == "textbook"),
                     "aiSyntheticCount": sum(1 for q in qs if _infer_question_synth_model(q)[0]),
-                    "syntheticModels": _summarize_course_synth_models(qs)[0],
-                    "nonFlagshipSyntheticCount": _summarize_course_synth_models(qs)[1],
+                    "syntheticModels": synthetic_models,
+                    "nonFlagshipSyntheticCount": non_flagship_count,
                     "topicCount": len(b.get("topics") or []),
                     "topics": b.get("topics") or [],
                     "collections": [
                         {
                             **col,
-                            "questionIds": [q["id"] for q in qs if str(q.get("collectionId") or "") == str(col.get("id") or "")],
-                            "questionCount": sum(1 for q in qs if str(q.get("collectionId") or "") == str(col.get("id") or "")),
-                            "provenance": _summarize_collection_provenance(
-                                col,
-                                [q for q in qs if str(q.get("collectionId") or "") == str(col.get("id") or "")],
-                            ),
+                            "questionIds": [q["id"] for q in c_qs],
+                            "questionCount": len(c_qs),
+                            "provenance": _summarize_collection_provenance(col, c_qs),
                             "gradingMode": (
                                 "auto"
                                 if (
-                                    (c_qs := [q for q in qs if str(q.get("collectionId") or "") == str(col.get("id") or "")])
+                                    c_qs
                                     and all(q.get("kind") == "mcq" or q.get("wiseflowFields") or q.get("numericCheck") for q in c_qs)
                                 )
                                 else (
@@ -554,6 +592,7 @@ class StudyStore:
                             ),
                         }
                         for col in (b.get("collections") or [])
+                        for c_qs in [groups.get(str(col.get("id") or ""), [])]
                     ],
                     "obsidian": obs,
                     "obsidianMainReference": main_ref,
@@ -562,6 +601,9 @@ class StudyStore:
             )
 
         atomic_write_json(self.catalog_path, {"version": 1, "updatedAt": datetime.now(OSLO_TZ).isoformat(), "courses": catalog})
+        self._catalog_cache = copy.deepcopy(catalog)
+        self._catalog_banks = courses_by_id.copy()
+        self._catalog_signature = self._file_signature(self.catalog_path)
         return catalog, courses_by_id
 
     def load_or_refresh_calendar(
@@ -713,7 +755,7 @@ class StudyStore:
 
             # Keep Obsidian Dashboard fresh!
             try:
-                write_obsidian_dashboard(self.root, catalog, analytics, enriched_blocks, sessions)
+                write_obsidian_dashboard(self.root, catalog, analytics, enriched_blocks, sessions, data_dir=self.data_dir)
             except Exception:
                 pass
 
@@ -1085,6 +1127,11 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
             pass
         except BadRequestError as exc:
             self.send_json({"error": str(exc)}, status=400)
+        except ProgressUnavailableError:
+            self.send_json({
+                "code": "progress_unavailable",
+                "error": "Progress could not be read. Saving is paused to protect your work. Check the local progress file or its sync status, then retry.",
+            }, status=503)
         except Exception:
             self.send_json({"error": "Internal server error."}, status=500)
 
@@ -1314,7 +1361,7 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
             if not rel_file or "\x00" in rel_file:
                 self.send_json({"available": False, "error": "Missing file parameter"}, status=400)
                 return
-            section = extract_reference_section(store.root, rel_file, heading)
+            section = extract_reference_section(store.root, rel_file, heading, data_dir=store.data_dir)
             if not section.get("available"):
                 bundled = store.extract_bundled_reference_section(rel_file, heading)
                 if bundled:
@@ -2222,6 +2269,11 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
             self.send_json({"error": "Request body too large."}, status=413)
         except BadRequestError as exc:
             self.send_json({"error": str(exc)}, status=400)
+        except ProgressUnavailableError:
+            self.send_json({
+                "code": "progress_unavailable",
+                "error": "Progress could not be read. Saving is paused to protect your work. Check the local progress file or its sync status, then retry.",
+            }, status=503)
         except Exception:
             self.send_json({"error": "Internal server error."}, status=500)
 
@@ -2894,14 +2946,14 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
             }
 
             with STATE_LOCK:
-                append_jsonl(store.sessions_path, session_row)
-                catalog, courses_by_id = store.discover_courses()
                 prog = store.load_progress()
+                catalog, courses_by_id = store.discover_courses()
+                append_jsonl(store.sessions_path, session_row)
                 analytics = build_full_analytics(store.root, courses_by_id, prog, data_dir=store.data_dir)
                 cal = store.load_or_refresh_calendar(force=False, courses_by_id=courses_by_id)
                 sessions = read_jsonl(store.sessions_path, max_lines=200)
                 try:
-                    write_obsidian_dashboard(store.root, catalog, analytics, cal.get("blocks") or [], sessions)
+                    write_obsidian_dashboard(store.root, catalog, analytics, cal.get("blocks") or [], sessions, data_dir=store.data_dir)
                 except Exception:
                     pass
 

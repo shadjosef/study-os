@@ -92,7 +92,7 @@ The optional cloud backend runs as a single modular Cloudflare Worker backed by 
 | --- | --- |
 | `worker.mjs` | Request router, strict CORS enforcement, base security headers, streaming JSON body caps, public leaderboard (`Cache-Control: public, max-age=15`), profile/chat/DM/block/share endpoints |
 | `auth.mjs` | WebAuthn Passkeys (atomic single-use 5-min challenges, RP ID hash verification, `crossOrigin` rejection, signature counter validation), Google Sign-In (`RS256` JWKS verification of `aud`/`iss`/`email_verified`/`exp`/`nbf`), 5-min 6-char device link codes, 160-bit recovery keys (SHA-256 hashed), multi-device session revocation (max 25 sessions, 10 passkeys/profile) |
-| `sync.mjs` | Cross-device progress, FSRS, schedule, custom set, and Canvas metadata sync (`MAX_PAYLOAD_BYTES = 500 KB`, strict schema sanitization, prototype-pollution key stripping) |
+| `sync.mjs` and `backup.mjs` | Cross-device sync merges questions by edit time, deduplicates attempt and session history, and keeps newer course snapshots. A version check prevents concurrent writes from replacing a newer backup. The stored JSON limit is 1,800,000 UTF-8 bytes. |
 | `timeedit.mjs` | Server-side timetable `.ics` fetch/push strictly allowlisted to `cloud.timeedit.net`, `tp.educloud.no`, and `tp.uio.no` (`redirect: 'error'`, 2 MB cap, private/IPv4/IPv6 literal host rejection) |
 | `materials.mjs` | Strictly per-profile private curriculum file sync in D1 chunks (`240 KB` raw chunks, `50 MB`/file, `200 MB`/user, `100` files max, MIME allowlist, atomic quota enforcement, `CSP: default-src 'none'; sandbox` on download) |
 | `ai.mjs` | Streaming SSE Socratic tutor ("Adamlite"): primary Google Gemini API with automatic fallback to Cloudflare Workers AI (`env.AI`), daily per-user quota (40/day default, 200/day admin), sanitized upstream error handling |
@@ -103,7 +103,7 @@ The optional cloud backend runs as a single modular Cloudflare Worker backed by 
 
 ### Security Model Summary
 - **Strict CORS:** Exact allowlist from `WEB_ORIGIN` and `WEB_ADDITIONAL_ORIGIN`, plus `chrome-extension://<id>` (optionally pinned via `CHROME_EXTENSION_IDS`) restricted to `extensionAllowedPaths` (`/auth/extension-link`, `/courses/sync`, `/schedule/timeedit-push`, `/schedule/timeedit-feed`, `/profile`). Zero wildcard reflection; `Access-Control-Allow-Credentials` is never emitted.
-- **SQL & Payload Hygiene:** 100% parameterized D1 queries (`?` bindings), constant-time 64-hex digest comparison (`equalProof`), streaming byte limits (`64 KB` standard, `512 KB` sync/chunks/feedback, `2.1 MB` ICS/AI, HTTP `413` on overflow), and forbidden-key filtering (`__proto__`, `constructor`, `prototype`).
+- **SQL & Payload Hygiene:** 100% parameterized D1 queries (`?` bindings), constant-time 64-hex digest comparison (`equalProof`), streaming byte limits (`64 KB` standard, 1,900,000 bytes for progress sync, 950,000 for course sync and chunks, 1,150,000 for feedback, `2.1 MB` ICS/AI, HTTP `413` on overflow), and forbidden-key filtering (`__proto__`, `constructor`, `prototype`).
 - **Headers & Error Isolation:** `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, and `Cache-Control: no-store` on authenticated/sync responses; internal exceptions never leak stack traces or upstream provider details.
 - **Automated Verification:** Covered by `tests/worker/security.test.mjs` (runs in CI via `node --test`).
 
@@ -143,3 +143,14 @@ The optional cloud backend runs as a single modular Cloudflare Worker backed by 
 - **Local Desktop Server (`app/server.py`) & Python MCP Server (`tools/study_os_mcp.py`):**
   - `app/server.py` binds exclusively to loopback (`127.0.0.1:8765`) using Python's `ThreadingHTTPServer`, serving the SPA and persisting student state under `data/`.
   - `tools/study_os_mcp.py` runs as a local `stdio` FastMCP server (`NoRedirect` loopback HTTP client) exposing read/write tools (`list_courses`, `get_current_exercise`, reference/file readers, analytics telemetry, adaptive schedule preview/apply, and shareable study-set generation) with strict Socratic defaults and blind-exam lockouts (`mode == 'blind'` suppresses all hints and solutions).
+
+
+## Maintenance checks
+
+Desktop reads progress, settings and course overrides from the configured data directory. A missing file on first use initializes empty progress. If a previously seen file disappears or an existing file cannot be parsed, the API returns HTTP 503 with `progress_unavailable`. Restore access to the original file before retrying. The catalog cache is refreshed when a bank or its supplement changes, when courses appear or disappear, or when the catalog itself is replaced.
+
+A cloud sync conflict returns HTTP 409. Fetch the latest backup and retry the merge. HTTP 413 means the request or merged result exceeded its limit. HTTP 503 for an unreadable backup leaves the stored row intact. No D1 schema change is required.
+
+For routine admin triage, `GET /feedback?status=open&attachments=none` fetches open reports without encoded images. Retrieve one full report with `GET /feedback?id=<id>` only when the screenshot is needed. The existing unfiltered endpoint still supports the web inbox. Non-admin callers retain their own limited history.
+
+Run `node --test tests/community/universal_sync_test.mjs` alongside the Node and Python suites to exercise real SQLite backup merges, simultaneous writes, size limits and feedback filters.

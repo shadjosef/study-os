@@ -253,8 +253,9 @@ def extract_reference_section(
     study_os_root: Path,
     rel_file: str,
     heading_query: str = "",
+    *, data_dir: Path | None = None,
 ) -> dict[str, Any]:
-    v_root = vault_root(study_os_root)
+    v_root = vault_root(study_os_root, data_dir)
     clean_rel = rel_file.lstrip("/\\")
     target_path = (v_root / clean_rel).resolve()
     if not target_path.is_file() or v_root not in target_path.parents:
@@ -326,9 +327,10 @@ def write_obsidian_dashboard(
     analytics_summary: dict[str, Any],
     calendar_blocks: list[dict[str, Any]],
     recent_sessions: list[dict[str, Any]],
+    *, data_dir: Path | None = None,
 ) -> Path | None:
     """Writes a clean, auto-updated `01_Study_OS_Dashboard.md` inside Obsidian Vault."""
-    v_root = vault_root(study_os_root)
+    v_root = vault_root(study_os_root, data_dir)
     if not v_root.is_dir():
         return None
 

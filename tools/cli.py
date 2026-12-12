@@ -107,10 +107,10 @@ def cmd_rebuild_catalog(_args: argparse.Namespace) -> int:
     total_q, errors = validate_banks()
     catalog, courses_by_id = STORE.discover_courses()
     prog = STORE.load_progress()
-    analytics = build_full_analytics(ROOT_DIR, courses_by_id, prog)
+    analytics = build_full_analytics(ROOT_DIR, courses_by_id, prog, data_dir=STORE.data_dir)
     cal = STORE.load_or_refresh_calendar(force=False)
     sessions = read_jsonl(STORE.sessions_path, max_lines=200)
-    dash = write_obsidian_dashboard(ROOT_DIR, catalog, analytics, cal.get("blocks") or [], sessions)
+    dash = write_obsidian_dashboard(ROOT_DIR, catalog, analytics, cal.get("blocks") or [], sessions, data_dir=STORE.data_dir)
 
     print(f"Validated {len(catalog)} course banks ({total_q} total questions).")
     for c in catalog:
@@ -129,7 +129,7 @@ def cmd_rebuild_catalog(_args: argparse.Namespace) -> int:
 def cmd_status(_args: argparse.Namespace) -> int:
     catalog, courses_by_id = STORE.discover_courses()
     prog = STORE.load_progress()
-    summary = build_full_analytics(ROOT_DIR, courses_by_id, prog)
+    summary = build_full_analytics(ROOT_DIR, courses_by_id, prog, data_dir=STORE.data_dir)
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0
 
