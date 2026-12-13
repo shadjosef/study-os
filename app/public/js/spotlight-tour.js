@@ -11,13 +11,14 @@
  *   and Auto-Play product-video mode.
  */
 window.StudySpotlightTour = (() => {
-  const STORAGE_KEY = 'study-os-spotlight-tour-v2';
+  const STORAGE_KEY = 'study-os-spotlight-tour-v3';
   const VOICE_PREF_KEY = 'study-os-tour-voice-pref-v1';
   const DEFAULT_AUDIO_BASE = './audio/tour';
   const DEFAULT_IMG_BASE = './img/tour';
   const { esc } = window.StudyUI || { esc: (s) => String(s ?? '') };
 
   let active = false;
+  let pendingStart = false;
   let stepIndex = 0;
   let stepToken = 0;
   let overlayEl = null;
@@ -378,17 +379,33 @@ window.StudySpotlightTour = (() => {
     ];
   }
 
+  function seenStorageKey() {
+    try {
+      const pid = String(window.StudyCommunity?.getCurrentProfile?.()?.id || '').trim();
+      if (pid) return `${STORAGE_KEY}:${pid}`;
+    } catch {}
+    return STORAGE_KEY;
+  }
+
   function hasSeen() {
-    try { return localStorage.getItem(STORAGE_KEY) === 'done'; } catch { return false; }
+    try {
+      const key = seenStorageKey();
+      return localStorage.getItem(key) === 'done';
+    } catch { return false; }
   }
 
   function markSeen() {
-    try { localStorage.setItem(STORAGE_KEY, 'done'); } catch {}
+    try {
+      localStorage.setItem(seenStorageKey(), 'done');
+      localStorage.setItem(STORAGE_KEY, 'done');
+    } catch {}
   }
 
   function reset() {
     try {
+      localStorage.removeItem(seenStorageKey());
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem('study-os-spotlight-tour-v2');
       localStorage.removeItem('study-os-ref-o-tip-v1');
     } catch {}
   }
@@ -1096,10 +1113,14 @@ window.StudySpotlightTour = (() => {
     if (!skipped) {
       window.StudyUI?.toast?.(t('Tour complete — press O inside any exercise for split-screen Reference!', 'Omvisning ferdig — trykk O i enhver oppgave for Referanse side om side!'));
     }
+    setTimeout(() => {
+      try { window.StudyApp?.onSpotlightTourClosed?.(); } catch {}
+    }, 280);
   }
 
   function start({ force = false, autoVoice = true } = {}) {
     if (active) return false;
+    pendingStart = false;
     if (!force && hasSeen()) return false;
     const runnerEl = document.getElementById('view-runner');
     if (runnerEl && !runnerEl.hidden) return false;
@@ -1123,20 +1144,42 @@ window.StudySpotlightTour = (() => {
     return true;
   }
 
-  function maybeStartAfterSignup() {
-    if (hasSeen() || active) return;
+  function maybeStartAfterSignup({ isNewAccount = false } = {}) {
+    if (active) return;
+    if (!isNewAccount && hasSeen()) return;
     try {
       if (new URLSearchParams(window.location.search).get('desktop_auth') === '1') return;
     } catch {}
-    setTimeout(() => {
+    pendingStart = true;
+
+    const launchOrWait = () => {
       try {
-        if (new URLSearchParams(window.location.search).get('desktop_auth') === '1') return;
+        if (new URLSearchParams(window.location.search).get('desktop_auth') === '1') {
+          pendingStart = false;
+          return;
+        }
       } catch {}
       const runnerEl = document.getElementById('view-runner');
-      if (runnerEl && !runnerEl.hidden) return;
-      if (document.querySelector('dialog[open]')) return;
-      start({ force: false, autoVoice: true });
-    }, 650);
+      if (runnerEl && !runnerEl.hidden) {
+        pendingStart = false;
+        return;
+      }
+      const openDialog = document.querySelector('dialog[open]');
+      if (openDialog) {
+        // Never silently abort forever when another onboarding dialog (e.g. Passkey/Sync) is open:
+        // wait cleanly for that dialog to close, then launch the Cinema Walkthrough.
+        if (typeof openDialog.addEventListener === 'function') {
+          openDialog.addEventListener('close', () => {
+            setTimeout(launchOrWait, 220);
+          }, { once: true });
+        }
+        return;
+      }
+      pendingStart = false;
+      start({ force: Boolean(isNewAccount), autoVoice: true });
+    };
+
+    setTimeout(launchOrWait, 260);
   }
 
   return {
@@ -1146,6 +1189,7 @@ window.StudySpotlightTour = (() => {
     maybeStartAfterSignup,
     getSteps,
     isActive: () => active,
+    isPendingOrUnseen: () => active || pendingStart || !hasSeen(),
     hasSeen,
   };
 })();

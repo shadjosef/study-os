@@ -300,3 +300,87 @@ test('Spotlight Tour v3 ships multi-frame zoomy scenes, Gemini TTS MP3s, desktop
     }
   }
 });
+
+test('Cinema Walkthrough scopes seen state per account, launches on new Google signup, and waits for open dialogs instead of silently aborting', () => {
+  const storage = new Map([['study-os-spotlight-tour-v3:old-user', 'done']]);
+  let openDialog = null;
+  const dialogCloseListeners = [];
+  let createdOverlay = null;
+  let closedHookCalls = 0;
+
+  const windowObj = {
+    location: { search: '' },
+    StudyUI: { esc: (s) => String(s ?? ''), toast: () => {}, closeSettings: () => {} },
+    StudyI18n: { getLang: () => 'en' },
+    StudyCommunity: { getCurrentProfile: () => ({ id: 'new-google-user' }) },
+    StudyApp: { onSpotlightTourClosed: () => { closedHookCalls++; } },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+  };
+  const makeEl = () => ({
+    isConnected: true,
+    className: '',
+    innerHTML: '',
+    classList: { add: () => {}, remove: () => {}, toggle: () => {} },
+    setAttribute: () => {},
+    appendChild: () => {},
+    addEventListener: () => {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    remove: () => {},
+  });
+  const sandbox = {
+    window: windowObj,
+    document: {
+      documentElement: { dataset: {} },
+      getElementById: () => null,
+      querySelector: (sel) => (sel === 'dialog[open]' ? openDialog : null),
+      createElement: () => {
+        const el = makeEl();
+        createdOverlay = el;
+        return el;
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      body: { appendChild: () => {} },
+    },
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k),
+    },
+    URLSearchParams,
+    performance: { now: () => 0 },
+    setTimeout: (fn) => { fn(); return 1; },
+    clearTimeout: () => {},
+    requestAnimationFrame: windowObj.requestAnimationFrame,
+    cancelAnimationFrame: windowObj.cancelAnimationFrame,
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(TOUR_JS, sandbox, { filename: 'spotlight-tour.js' });
+  const tour = sandbox.window.StudySpotlightTour;
+
+  // New Google user has NOT seen the tour even though old-user saw it in the same browser
+  assert.equal(tour.hasSeen(), false);
+  assert.equal(tour.isPendingOrUnseen(), true);
+
+  // If another dialog (e.g. Passkey/Sync) is open during signup, tour waits for close instead of aborting!
+  openDialog = {
+    addEventListener: (ev, fn) => { if (ev === 'close') dialogCloseListeners.push(fn); },
+  };
+  tour.maybeStartAfterSignup({ isNewAccount: true });
+  assert.equal(tour.isActive(), false);
+  assert.equal(dialogCloseListeners.length, 1);
+
+  // When that dialog closes, Cinema Walkthrough launches automatically!
+  openDialog = null;
+  dialogCloseListeners[0]();
+  assert.equal(tour.isActive(), true);
+  assert.ok(createdOverlay);
+
+  // Finishing the tour marks new-google-user seen AND triggers StudyApp.onSpotlightTourClosed() for deferred BI Sync prompt
+  tour.finish(false);
+  assert.equal(tour.isActive(), false);
+  assert.equal(storage.get('study-os-spotlight-tour-v3:new-google-user'), 'done');
+  assert.equal(closedHookCalls, 1);
+});

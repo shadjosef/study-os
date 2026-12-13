@@ -2062,8 +2062,8 @@ window.StudyCommunity = (() => {
       return unlocked;
     }
 
-    const maybeStartTour = () => {
-      if (!parseDesktopAuthRequest()) window.StudySpotlightTour?.maybeStartAfterSignup?.();
+    const maybeStartTour = (opts = {}) => {
+      if (!parseDesktopAuthRequest()) window.StudySpotlightTour?.maybeStartAfterSignup?.(opts);
     };
     if (isDesktopLoopback) {
       root.querySelector('#community-desktop-web-cta')?.addEventListener('click', (ev) => {
@@ -2185,7 +2185,7 @@ window.StudyCommunity = (() => {
       const provName = providerDisplayName(res.provider || element.dataset.oauthProvider);
       toast(unlocked ? `Welcome, ${res.nickname}! Course PDFs unlocked.` : `Welcome, ${res.nickname}! ${provName} Sign-In is now linked.`);
       await onSignedIn();
-      maybeStartTour();
+      maybeStartTour({ isNewAccount: true });
     }, status);
 
     const joinNewsletterCb = root.querySelector('#community-join input[name="newsletterOptIn"]');
@@ -2267,8 +2267,9 @@ window.StudyCommunity = (() => {
       if (form.get('withPasskey') === 'on') {
         await openSecuritySheet();
         window.requestAnimationFrame(() => document.getElementById('sec-add-passkey')?.focus());
+        maybeStartTour({ isNewAccount: true });
       } else {
-        maybeStartTour();
+        maybeStartTour({ isNewAccount: true });
       }
     }, status);
 

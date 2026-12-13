@@ -5110,21 +5110,43 @@ window.StudyApp = (() => {
     return `<button type="button" class="ghost-btn" id="btn-web-bi-sync">${esc(label)} Synced ${uiIco('check', { size: 12 })}</button>`;
   }
 
-  function maybePromptFirstLoginBiSync() {
+  let deferredBiSyncPromptAfterTour = false;
+
+  function maybePromptFirstLoginBiSync({ afterTour = false } = {}) {
     if (!isStaticWeb || !window.StudyCommunity?.isSignedIn?.()) return;
     const st = getBiSyncStatus();
     if (st.hasEverSynced) return;
+    const pid = String(window.StudyCommunity?.getCurrentProfile?.()?.id || '').trim();
+    const promptKey = pid ? `study-os-bi-sync-prompted:${pid}` : 'study-os-bi-sync-prompted';
     try {
-      if (localStorage.getItem('study-os-bi-sync-prompted') === '1') return;
-      localStorage.setItem('study-os-bi-sync-prompted', '1');
+      if (localStorage.getItem(promptKey) === '1') return;
+    } catch {
+      return;
+    }
+    // Always let the Cinema Walkthrough introduce Study-OS first on new sign-up,
+    // then cleanly prompt Canvas extension setup right after the user finishes or closes the tour.
+    if (!afterTour && window.StudySpotlightTour?.isPendingOrUnseen?.()) {
+      deferredBiSyncPromptAfterTour = true;
+      return;
+    }
+    try {
+      localStorage.setItem(promptKey, '1');
     } catch {
       return;
     }
     setTimeout(() => {
-      if (!document.querySelector('dialog[open]')) {
+      if (!document.querySelector('dialog[open]') && !window.StudySpotlightTour?.isActive?.()) {
         openBiSyncHub({ firstLogin: true });
       }
-    }, 550);
+    }, afterTour ? 180 : 550);
+  }
+
+  function onSpotlightTourClosed() {
+    if (!deferredBiSyncPromptAfterTour) return;
+    deferredBiSyncPromptAfterTour = false;
+    if (isStaticWeb && !members.isUnlocked()) {
+      maybePromptFirstLoginBiSync({ afterTour: true });
+    }
   }
 
   function biSyncWalkthroughHtml({ quickConnect = false } = {}) {
@@ -19155,7 +19177,11 @@ window.StudyApp = (() => {
       const isDesktopAuthFlow = isStaticWeb && Boolean(window.StudyCommunity?.parseDesktopAuthRequest?.());
       if (signedIn) {
         syncCloudProgress().catch(() => {});
-        if (isStaticWeb && !sharedExamSignIn && !isDesktopAuthFlow && params.get('connect_extension') !== '1' && !members.isUnlocked()) {
+        const allowOnboardingModals = !sharedExamSignIn && !isDesktopAuthFlow && params.get('connect_extension') !== '1' && !oauthReturn?.needsJoin && !oauthReturn?.linked;
+        if (allowOnboardingModals && !window.StudySpotlightTour?.hasSeen?.()) {
+          window.StudySpotlightTour?.maybeStartAfterSignup?.();
+        }
+        if (isStaticWeb && allowOnboardingModals && !members.isUnlocked()) {
           maybePromptFirstLoginBiSync();
         }
       }
@@ -20809,6 +20835,7 @@ window.StudyApp = (() => {
     onSchoolChanged,
     getBiSyncStatus,
     openBiSyncHub,
+    onSpotlightTourClosed,
     getEdSnapshot: () => (loadWebState().edSnapshot || null),
     renderEdFeedInto,
     fetchCanvasPdfViaExtension,
