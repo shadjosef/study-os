@@ -742,6 +742,14 @@ window.StudyI18n = (() => {
 
     // Community, Auth, Metrics, Official Grades, Journal, Rooms, Duels, Study Sets, Pensum
     'Welcome to Study-OS': 'Velkommen til Study-OS',
+    'Desktop Edition · Local + Cloud': 'Desktop-utgave · Lokal + Sky',
+    'Continue with studyos.no →': 'Fortsett med studyos.no →',
+    'Enter 6-character device code or key': 'Skriv inn 6-tegns enhetskode eller nøkkel',
+    'Connect Study-OS Desktop': 'Koble til Study-OS Desktop',
+    'Approve Desktop Sign-In': 'Godkjenn Desktop-innlogging',
+    'Manage on studyos.no ↗': 'Administrer på studyos.no ↗',
+    'Open studyos.no ↗': 'Åpne studyos.no ↗',
+    'Create account': 'Opprett konto',
     'Community privacy & rules': 'Personvern og regler i fellesskapet',
     'Class code': 'Klassekode',
     'Device code': 'Enhetskode',
