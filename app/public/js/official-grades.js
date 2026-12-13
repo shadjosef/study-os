@@ -15,7 +15,41 @@ window.StudyGradesMetrics = (() => {
   const WEB_STATE_KEY = 'study-os-web-state-v1';
 
   const GRADE_POINTS = { A: 5, B: 4, C: 3, D: 2, E: 1, F: 0 };
+  const GRADE_COLORS = {
+    A: '#10b981',
+    B: '#14b8a6',
+    C: '#3b82f6',
+    D: '#f59e0b',
+    E: '#f97316',
+    F: '#ef4444',
+    PASS: '#10b981',
+    FAIL: '#ef4444',
+  };
   const VALID_GRADES = new Set(['A', 'B', 'C', 'D', 'E', 'F', 'PASS', 'FAIL']);
+
+  function isLocalDesktopMode() {
+    try {
+      const h = window.location?.hostname || '';
+      return document.documentElement?.dataset?.studyMode === 'local'
+        || h === '127.0.0.1'
+        || h === 'localhost';
+    } catch {
+      return false;
+    }
+  }
+
+  function resolveEmnebaseHref(query = '') {
+    const base = isLocalDesktopMode() ? 'https://studyos.no/emnebase.html' : './emnebase.html';
+    return `${base}${query}`;
+  }
+
+  function buildEmnebaseCourseHref(dbh, courseObj) {
+    const id = String(dbh?.id || '').trim();
+    if (id) return resolveEmnebaseHref(`?course=${encodeURIComponent(id)}`);
+    const code = String(dbh?.code || courseObj?.code || '').trim();
+    if (code) return resolveEmnebaseHref(`?q=${encodeURIComponent(code)}`);
+    return resolveEmnebaseHref('');
+  }
   const INST_RE = /^[0-9]{3,6}$/;
   const COURSE_CODE_RE = /^[A-ZÆØÅ0-9-]{2,20}$/;
   const KEY_RE = /^[0-9]{3,6}:[A-ZÆØÅ0-9-]{2,20}$/;
@@ -1360,7 +1394,7 @@ window.StudyGradesMetrics = (() => {
         </div>
         <div class="mc-controls">
           <button type="button" class="ghost-btn" id="mc-og-add-btn">+ Log any course</button>
-          <a class="ghost-btn" href="./emnebase.html" rel="noopener">All 1,600 courses ↗</a>
+          <a class="ghost-btn" href="${esc(resolveEmnebaseHref(''))}"${isLocalDesktopMode() ? ' target="_blank"' : ''} rel="noopener">All 1,600 courses ↗</a>
         </div>
       </div>
       <div id="mc-og-kpi-slot"></div>
@@ -1530,6 +1564,385 @@ window.StudyGradesMetrics = (() => {
     };
   }
 
+  function buildModalMetricsStripHtml(dbh) {
+    if (!dbh) return '';
+    const total = Math.max(0, Number(dbh.total || 0));
+    const failPct = Math.max(0, Math.min(100, Number(dbh.failPct || 0)));
+    const passPct = Math.max(0, Math.min(100, 100 - failPct));
+    const isAf = dbh.scale === 'A-F' && Array.isArray(dbh.dist) && dbh.dist.length === 6;
+    const hist = Array.isArray(dbh.hist) ? dbh.hist : [];
+    const sortedHist = [...hist]
+      .filter((r) => Array.isArray(r) && Number.isFinite(Number(r[0])))
+      .sort((a, b) => Number(a[0]) - Number(b[0]));
+
+    let avgSub = 'HK-dir DBH';
+    if (sortedHist.length >= 2) {
+      const prev = sortedHist[sortedHist.length - 2];
+      const latest = sortedHist[sortedHist.length - 1];
+      if (isAf && prev[1] != null && latest[1] != null) {
+        const d = Number(latest[1]) - Number(prev[1]);
+        avgSub = `${d >= 0 ? '+' : ''}${d.toFixed(2)} vs ${prev[0]}`;
+      } else {
+        const dPass = (100 - Number(latest[2] || 0)) - (100 - Number(prev[2] || 0));
+        avgSub = `${dPass >= 0 ? '+' : ''}${dPass.toFixed(1)}% vs ${prev[0]}`;
+      }
+    }
+
+    const gradeLetter = isAf ? (dbh.grade || (dbh.avg != null ? letterFromAvg(dbh.avg) : '—')) : 'B/IB';
+    const gradeColor = GRADE_COLORS[gradeLetter] || GRADE_COLORS.PASS;
+    const avgHeadline = isAf && dbh.avg != null
+      ? `<span style="color:${gradeColor}">${esc(gradeLetter)}</span> <small class="muted" style="font-size:12.5px;font-weight:700">(${Number(dbh.avg).toFixed(2)})</small>`
+      : `<span style="color:${GRADE_COLORS.PASS}">${passPct.toFixed(1)}%</span>`;
+
+    let topBandVal = 'Pass/Fail';
+    let topBandSub = 'B / IB scale';
+    if (isAf && total > 0) {
+      const aCnt = Number(dbh.dist[0] || 0);
+      const bCnt = Number(dbh.dist[1] || 0);
+      const aPct = (aCnt / total) * 100;
+      const bPct = (bCnt / total) * 100;
+      topBandVal = `${(aPct + bPct).toFixed(1)}%`;
+      topBandSub = `A ${aPct.toFixed(1)}% · B ${bPct.toFixed(1)}%`;
+    }
+
+    const yearSpan = sortedHist.length >= 2
+      ? `${sortedHist[0][0]}–${sortedHist[sortedHist.length - 1][0]} DBH`
+      : sortedHist.length === 1
+        ? `${sortedHist[0][0]} DBH`
+        : 'HK-dir DBH';
+
+    return `<div class="mc-og-modal-kpis" aria-label="Official HK-dir DBH course metrics">
+      <div class="mc-og-modal-kpi">
+        <small>${isAf ? 'Avg Grade' : 'Pass Rate'}</small>
+        <b>${avgHeadline}</b>
+        <span>${esc(avgSub)}</span>
+      </div>
+      <div class="mc-og-modal-kpi${failPct >= 15 ? ' is-warn' : ''}">
+        <small>Fail Rate</small>
+        <b class="${failPct >= 15 ? 'is-fail-num' : ''}">${failPct.toFixed(1)}%</b>
+        <span>Pass ${passPct.toFixed(1)}%</span>
+      </div>
+      <div class="mc-og-modal-kpi">
+        <small>${isAf ? 'A–B Share' : 'Grading Scale'}</small>
+        <b>${esc(topBandVal)}</b>
+        <span>${esc(topBandSub)}</span>
+      </div>
+      <div class="mc-og-modal-kpi">
+        <small>Candidates</small>
+        <b>${total.toLocaleString('en-US')}</b>
+        <span>${esc(yearSpan)}</span>
+      </div>
+    </div>`;
+  }
+
+  function buildModalDistSvgChartHtml(dbh, myGrade = '') {
+    if (!dbh || !Array.isArray(dbh.dist) || !dbh.dist.length) return '';
+    const isAf = dbh.scale === 'A-F' && dbh.dist.length === 6;
+    const items = isAf
+      ? ['A', 'B', 'C', 'D', 'E', 'F'].map((lbl, idx) => ({
+          key: lbl,
+          label: lbl,
+          count: Math.max(0, Number(dbh.dist[idx] || 0)),
+          color: GRADE_COLORS[lbl],
+        }))
+      : [
+          { key: 'PASS', label: 'Pass', count: Math.max(0, Number(dbh.dist[0] || 0)), color: GRADE_COLORS.PASS },
+          { key: 'FAIL', label: 'Fail', count: Math.max(0, Number(dbh.dist[1] || 0)), color: GRADE_COLORS.FAIL },
+        ];
+
+    const total = items.reduce((s, it) => s + it.count, 0);
+    if (!total) return '';
+
+    let cumBetter = 0;
+    const enriched = items.map((it) => {
+      const pct = (it.count / total) * 100;
+      const strictlyWorse = total - cumBetter - it.count;
+      const topPct = Math.max(1, Math.min(100, Math.round(((cumBetter + it.count * 0.5) / total) * 100)));
+      const beatPct = Math.max(0, Math.min(99, Math.round((strictlyWorse / total) * 100)));
+      cumBetter += it.count;
+      return { ...it, pct, topPct, beatPct };
+    });
+
+    const maxPct = Math.max(...enriched.map((x) => x.pct), 10);
+    const axisMax = maxPct <= 35 ? 40 : maxPct <= 55 ? 60 : maxPct <= 75 ? 80 : 100;
+    const ticks = axisMax === 40 ? [0, 20, 40] : axisMax === 60 ? [0, 30, 60] : axisMax === 80 ? [0, 40, 80] : [0, 25, 50, 75, 100];
+
+    const W = 560;
+    const H = 194;
+    const padL = 40;
+    const padR = 14;
+    const padT = 36;
+    const padB = 38;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const baseY = padT + plotH;
+
+    const myNorm = String(myGrade || '').toUpperCase();
+    let defaultActive = 0;
+    if (myNorm) {
+      const myIdx = enriched.findIndex((it) => it.key === myNorm);
+      if (myIdx >= 0) defaultActive = myIdx;
+    } else {
+      for (let i = 1; i < enriched.length; i++) {
+        if (enriched[i].count > enriched[defaultActive].count) defaultActive = i;
+      }
+    }
+
+    const formatReadout = (it) => {
+      const base = `${it.label}: ${it.count.toLocaleString('en-US')} candidates (${it.pct.toFixed(1)}%)`;
+      if (isAf) {
+        const extra = it.key === 'F'
+          ? 'Fail share in course'
+          : `Top ${it.topPct}% · higher than ${it.beatPct}%`;
+        return `${base} · ${extra}${myNorm === it.key ? ' · Your grade' : ''}`;
+      }
+      return `${base}${myNorm === it.key ? ' · Your grade' : ''}`;
+    };
+
+    const gridSvg = ticks.map((tick) => {
+      const y = +(baseY - (tick / axisMax) * plotH).toFixed(1);
+      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="mc-og-svg-grid${tick === 0 ? ' is-base' : ''}" />`
+        + `<text x="${padL - 7}" y="${y + 3.5}" text-anchor="end" class="mc-og-svg-axis">${tick}%</text>`;
+    }).join('');
+
+    const slotW = plotW / enriched.length;
+    const barW = Math.min(isAf ? 52 : 104, slotW * 0.62);
+
+    const barsSvg = enriched.map((it, idx) => {
+      const cx = padL + slotW * (idx + 0.5);
+      const bx = +(cx - barW / 2).toFixed(1);
+      const bh = Math.max(it.count > 0 ? 4 : 2, +((it.pct / axisMax) * plotH).toFixed(1));
+      const by = +(baseY - bh).toFixed(1);
+      const isMine = Boolean(myNorm && myNorm === it.key);
+      const pctText = `${it.pct < 1 && it.pct > 0 ? it.pct.toFixed(1) : Math.round(it.pct)}%`;
+      const readoutStr = formatReadout(it);
+
+      return `<g class="mc-og-svg-bar-grp${idx === defaultActive ? ' is-active' : ''}${isMine ? ' is-mine' : ''}" tabindex="0" role="button" aria-label="${esc(readoutStr)}" data-og-bar-idx="${idx}" data-og-readout="${esc(readoutStr)}">`
+        + `<rect x="${(cx - slotW / 2 + 2).toFixed(1)}" y="${padT - 12}" width="${Math.max(10, slotW - 4).toFixed(1)}" height="${plotH + padB + 8}" fill="transparent" />`
+        + (isMine ? `<rect x="${(bx - 3.5).toFixed(1)}" y="${(by - 3.5).toFixed(1)}" width="${(barW + 7).toFixed(1)}" height="${(bh + 5).toFixed(1)}" rx="9" fill="none" stroke="${it.color}" stroke-width="2" stroke-dasharray="4 2" />` : '')
+        + `<rect class="mc-og-svg-bar" x="${bx}" y="${by}" width="${barW.toFixed(1)}" height="${bh}" rx="6.5" fill="${it.color}" />`
+        + (isMine ? `<rect class="mc-og-svg-mine-pill" x="${(cx - 17).toFixed(1)}" y="${Math.max(2, by - 33).toFixed(1)}" width="34" height="15" rx="7.5" /><text x="${cx.toFixed(1)}" y="${Math.max(12.5, by - 22.5).toFixed(1)}" text-anchor="middle" class="mc-og-svg-mine-txt">YOU</text>` : '')
+        + `<text x="${cx.toFixed(1)}" y="${Math.max(13, by - 5).toFixed(1)}" text-anchor="middle" class="mc-og-svg-pct">${esc(pctText)}</text>`
+        + `<text x="${cx.toFixed(1)}" y="${(baseY + 16).toFixed(1)}" text-anchor="middle" class="mc-og-svg-grade">${esc(it.label)}</text>`
+        + `<text x="${cx.toFixed(1)}" y="${(baseY + 31).toFixed(1)}" text-anchor="middle" class="mc-og-svg-cnt">${esc(it.count.toLocaleString('en-US'))}</text>`
+        + `</g>`;
+    }).join('');
+
+    return `<div class="mc-og-chart-card" data-og-dist-chart>
+      <div class="mc-og-chart-head">
+        <strong>Official Grade Distribution (${isAf ? 'A–F' : 'Pass/Fail'})</strong>
+        <span class="muted" style="font-size:11px">Hover or click a bar</span>
+      </div>
+      <div class="mc-og-chart-readout" data-og-dist-readout>${esc(formatReadout(enriched[defaultActive]))}</div>
+      <svg class="mc-og-svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Official HK-dir DBH grade distribution for ${esc(dbh.code)}">
+        ${gridSvg}
+        ${barsSvg}
+      </svg>
+    </div>`;
+  }
+
+  function buildModalTrendSvgChartHtml(dbh) {
+    const rawHist = Array.isArray(dbh?.hist) ? dbh.hist : [];
+    const rows = rawHist
+      .filter((r) => Array.isArray(r) && Number.isFinite(Number(r[0])))
+      .map(([yr, avg, fail, tot]) => ({
+        yr: Number(yr),
+        avg: avg != null && Number.isFinite(Number(avg)) ? Number(avg) : null,
+        fail: Math.max(0, Math.min(100, Number(fail || 0))),
+        tot: Math.max(0, Number(tot || 0)),
+      }))
+      .sort((a, b) => a.yr - b.yr);
+
+    if (!rows.length) return '';
+
+    const isAfMode = dbh.scale === 'A-F' && rows.some((r) => r.avg !== null);
+    const defaultIdx = rows.length - 1;
+    const readoutForRow = (r) => {
+      if (r.avg !== null) {
+        return `${r.yr}: Avg ${letterFromAvg(r.avg)} (${r.avg.toFixed(2)}) · Fail ${r.fail.toFixed(1)}% · ${r.tot.toLocaleString('en-US')} candidates`;
+      }
+      return `${r.yr}: Pass ${Math.max(0, 100 - r.fail).toFixed(1)}% · Fail ${r.fail.toFixed(1)}% · ${r.tot.toLocaleString('en-US')} candidates`;
+    };
+
+    let svgHtml = '';
+    if (rows.length >= 2) {
+      const W = 560;
+      const H = 178;
+      const padL = 40;
+      const padR = 44;
+      const padT = 18;
+      const padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const baseY = padT + plotH;
+
+      const maxFail = Math.max(...rows.map((r) => r.fail), 0);
+      const failAxisMax = isAfMode
+        ? Math.max(20, Math.min(100, Math.ceil((maxFail + 4) / 10) * 10))
+        : 100;
+
+      const barW = Math.min(34, (plotW / rows.length) * 0.38);
+      const xPad = Math.min(plotW * 0.24, Math.max(18, barW / 2 + 6));
+      const innerW = Math.max(1, plotW - xPad * 2);
+      const xForIdx = (i) => +(padL + xPad + (i / (rows.length - 1)) * innerW).toFixed(1);
+      const yForAf = (val) => +(baseY - (Math.max(0, Math.min(5, val)) / 5) * plotH).toFixed(1);
+      const yForPct = (val, maxScale) => +(baseY - (Math.max(0, Math.min(maxScale, val)) / maxScale) * plotH).toFixed(1);
+
+      let gridSvg = '';
+      if (isAfMode) {
+        [[0, 'F'], [1, 'E'], [2, 'D'], [3, 'C'], [4, 'B'], [5, 'A']].forEach(([val, lbl]) => {
+          const y = yForAf(val);
+          gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="mc-og-svg-grid${val === 0 ? ' is-base' : ''}" />`
+            + `<text x="${padL - 8}" y="${y + 3.5}" text-anchor="end" class="mc-og-svg-axis is-strong">${lbl}</text>`;
+        });
+        [0, Math.round(failAxisMax / 2), failAxisMax].forEach((tick) => {
+          const y = yForPct(tick, failAxisMax);
+          gridSvg += `<text x="${W - padR + 7}" y="${y + 3.5}" text-anchor="start" class="mc-og-svg-axis is-fail">${tick}%</text>`;
+        });
+      } else {
+        [0, 25, 50, 75, 100].forEach((tick) => {
+          const y = yForPct(tick, 100);
+          gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="mc-og-svg-grid${tick === 0 ? ' is-base' : ''}" />`
+            + `<text x="${padL - 7}" y="${y + 3.5}" text-anchor="end" class="mc-og-svg-axis">${tick}%</text>`;
+        });
+      }
+
+      const xs = rows.map((_, i) => xForIdx(i));
+      const failBarsSvg = rows.map((r, i) => {
+        const bh = Math.max(r.fail > 0 ? 3 : 0, +((r.fail / failAxisMax) * plotH).toFixed(1));
+        if (bh <= 0) return '';
+        const by = +(baseY - bh).toFixed(1);
+        return `<rect x="${(xs[i] - barW / 2).toFixed(1)}" y="${by}" width="${barW.toFixed(1)}" height="${bh}" rx="5" class="mc-og-svg-fail-bar" />`;
+      }).join('');
+
+      const linePts = [];
+      rows.forEach((r, i) => {
+        if (isAfMode) {
+          if (r.avg !== null) linePts.push({ x: xs[i], y: yForAf(r.avg) });
+        } else {
+          linePts.push({ x: xs[i], y: yForPct(Math.max(0, 100 - r.fail), 100) });
+        }
+      });
+      const strokePath = linePts.length >= 2
+        ? linePts.map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`).join(' ')
+        : '';
+      const areaPath = strokePath
+        ? `${strokePath} L ${linePts[linePts.length - 1].x} ${baseY} L ${linePts[0].x} ${baseY} Z`
+        : '';
+
+      const dotsSvg = rows.map((r, i) => {
+        const cx = xs[i];
+        const rawLeft = i === 0 ? padL : (xs[i - 1] + xs[i]) / 2;
+        const rawRight = i === rows.length - 1 ? (W - padR) : (xs[i] + xs[i + 1]) / 2;
+        const hitX = Math.max(padL, Math.min(W - padR, rawLeft));
+        const hitW = Math.max(1, Math.max(hitX, Math.min(W - padR, rawRight)) - hitX);
+        const cy = isAfMode
+          ? (r.avg !== null ? yForAf(r.avg) : yForPct(r.fail, failAxisMax))
+          : yForPct(Math.max(0, 100 - r.fail), 100);
+        const tip = readoutForRow(r);
+        return `<g class="mc-og-svg-yr-pt${i === defaultIdx ? ' is-active' : ''}" tabindex="0" role="button" aria-label="${esc(tip)}" data-og-yr-idx="${i}" data-og-readout="${esc(tip)}">`
+          + `<rect x="${hitX.toFixed(1)}" y="${padT - 8}" width="${hitW.toFixed(1)}" height="${plotH + padB + 4}" fill="transparent" />`
+          + `<line x1="${cx}" y1="${padT}" x2="${cx}" y2="${baseY}" class="mc-og-svg-guide" />`
+          + `<circle cx="${cx}" cy="${cy}" r="5.5" class="mc-og-svg-dot" />`
+          + `<text x="${cx}" y="${(baseY + 19).toFixed(1)}" text-anchor="middle" class="mc-og-svg-yr-lbl">${r.yr}</text>`
+          + `</g>`;
+      }).join('');
+
+      svgHtml = `<svg class="mc-og-svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="5-year official HK-dir DBH trend for ${esc(dbh.code)}">
+        <defs>
+          <linearGradient id="mc-og-trend-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#10b981" stop-opacity="0.28" />
+            <stop offset="100%" stop-color="#10b981" stop-opacity="0.01" />
+          </linearGradient>
+        </defs>
+        ${gridSvg}
+        ${failBarsSvg}
+        ${areaPath ? `<path d="${areaPath}" fill="url(#mc-og-trend-grad)" />` : ''}
+        ${strokePath ? `<path d="${strokePath}" fill="none" stroke="#10b981" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+        ${dotsSvg}
+      </svg>`;
+    }
+
+    const cardsHtml = rows.map((r, i) => {
+      const prev = i > 0 ? rows[i - 1] : null;
+      let deltaHtml = '';
+      if (isAfMode && r.avg !== null && prev && prev.avg !== null) {
+        const d = r.avg - prev.avg;
+        const cls = d >= 0.05 ? 'is-up' : d <= -0.05 ? 'is-down' : 'is-flat';
+        deltaHtml = `<span class="mc-og-delta ${cls}">${d >= 0 ? '+' : ''}${d.toFixed(2)}</span>`;
+      } else if (!isAfMode && prev) {
+        const d = (100 - r.fail) - (100 - prev.fail);
+        const cls = d >= 0.5 ? 'is-up' : d <= -0.5 ? 'is-down' : 'is-flat';
+        deltaHtml = `<span class="mc-og-delta ${cls}">${d >= 0 ? '+' : ''}${d.toFixed(1)}%</span>`;
+      }
+      const letter = r.avg != null ? letterFromAvg(r.avg) : 'B/IB';
+      const col = GRADE_COLORS[letter] || GRADE_COLORS.PASS;
+      return `<div class="mc-og-trend-card${i === defaultIdx ? ' is-active' : ''}" data-og-yr-card="${i}" tabindex="0">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
+          <small class="muted" style="font-size:11px;font-weight:700">${r.yr}</small>
+          ${deltaHtml}
+        </div>
+        <strong style="font-size:16px;line-height:1.15;color:${col}">${esc(letter)}</strong>
+        <span class="muted" style="font-size:10.5px;line-height:1.3">${r.avg != null ? `Avg ${r.avg.toFixed(2)}` : `Pass ${Math.max(0, 100 - r.fail).toFixed(1)}%`}<br>Fail ${r.fail.toFixed(1)}% · ${r.tot.toLocaleString('en-US')}</span>
+      </div>`;
+    }).join('');
+
+    return `<div class="mc-og-chart-card" data-og-trend-chart>
+      <div class="mc-og-chart-head">
+        <strong>5-Year Official HK-dir DBH Trend</strong>
+        <div class="mc-og-chart-legend" aria-hidden="true">
+          <span><i class="mc-og-leg-dot is-avg"></i>${isAfMode ? 'Avg Grade' : 'Pass %'}</span>
+          <span><i class="mc-og-leg-dot is-fail"></i>Fail %</span>
+        </div>
+      </div>
+      <div class="mc-og-chart-readout" data-og-trend-readout>${esc(readoutForRow(rows[defaultIdx]))}</div>
+      ${svgHtml}
+      <div class="mc-og-trend-grid">${cardsHtml}</div>
+    </div>`;
+  }
+
+  function wireModalCharts(rootEl) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll('[data-og-dist-chart]').forEach((wrap) => {
+      const readout = wrap.querySelector('[data-og-dist-readout]');
+      const groups = [...wrap.querySelectorAll('.mc-og-svg-bar-grp')];
+      const activate = (g) => {
+        groups.forEach((x) => x.classList.toggle('is-active', x === g));
+        if (readout && g.dataset.ogReadout) readout.textContent = g.dataset.ogReadout;
+      };
+      groups.forEach((g) => {
+        g.addEventListener('mouseenter', () => activate(g));
+        g.addEventListener('focus', () => activate(g));
+        g.addEventListener('click', () => activate(g));
+      });
+    });
+    rootEl.querySelectorAll('[data-og-trend-chart]').forEach((wrap) => {
+      const readout = wrap.querySelector('[data-og-trend-readout]');
+      const pts = [...wrap.querySelectorAll('.mc-og-svg-yr-pt')];
+      const cards = [...wrap.querySelectorAll('[data-og-yr-card]')];
+      const activateIdx = (idx) => {
+        pts.forEach((p) => {
+          const on = Number(p.dataset.ogYrIdx) === idx;
+          p.classList.toggle('is-active', on);
+          if (on && readout && p.dataset.ogReadout) readout.textContent = p.dataset.ogReadout;
+        });
+        cards.forEach((c) => c.classList.toggle('is-active', Number(c.dataset.ogYrCard) === idx));
+      };
+      pts.forEach((p) => {
+        const idx = Number(p.dataset.ogYrIdx);
+        p.addEventListener('mouseenter', () => activateIdx(idx));
+        p.addEventListener('focus', () => activateIdx(idx));
+        p.addEventListener('click', () => activateIdx(idx));
+      });
+      cards.forEach((c) => {
+        const idx = Number(c.dataset.ogYrCard);
+        c.addEventListener('mouseenter', () => activateIdx(idx));
+        c.addEventListener('focus', () => activateIdx(idx));
+        c.addEventListener('click', () => activateIdx(idx));
+      });
+    });
+  }
+
   async function openModalForCourse(opts) {
     const reqId = ++modalFetchSeq;
     const courseObj = await resolveCourseForModal(opts);
@@ -1559,23 +1972,15 @@ window.StudyGradesMetrics = (() => {
       termOptions.sort((a, b) => b.localeCompare(a));
     }
 
-    const hist = Array.isArray(dbh?.hist) ? dbh.hist : [];
-    const trendSectionHtml = hist.length
-      ? `<section style="display:flex;flex-direction:column;gap:8px">
-           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-             <strong style="font-size:13px">5-Year Official HK-dir DBH Trend</strong>
-             <span class="muted" style="font-size:11.5px">${Number(dbh.total || 0).toLocaleString('en-US')} candidates · Avg ${esc(dbh.grade)}${dbh.avg != null ? ` (${Number(dbh.avg).toFixed(2)})` : ''} · Fail ${Number(dbh.failPct || 0).toFixed(1)}%</span>
-           </div>
-           <div class="mc-og-trend-grid">
-             ${hist.map(([yr, avg, fail, tot]) => `
-               <div class="mc-og-trend-card">
-                 <small class="muted" style="font-size:11px;font-weight:700">${esc(yr)}</small>
-                 <strong style="font-size:16px;line-height:1.15">${esc(avg != null ? letterFromAvg(avg) : 'B/IB')}</strong>
-                 <span class="muted" style="font-size:10.5px;line-height:1.3">${avg != null ? `Avg ${Number(avg).toFixed(2)}` : 'Pass/Fail'}<br>Fail ${Number(fail || 0).toFixed(1)}% · ${Number(tot || 0)}</span>
-               </div>`).join('')}
-           </div>
-         </section>`
+    const emnebaseHref = buildEmnebaseCourseHref(dbh, courseObj);
+    const emnebaseTargetAttr = isLocalDesktopMode() ? ' target="_blank" rel="noopener"' : ' rel="noopener"';
+    const metaSubParts = [dbh?.dept, dbh?.sem].filter(Boolean);
+    const examFormatChip = dbh?.examFormat?.shortLabel
+      ? `<span class="mc-og-school">${esc(dbh.examFormat.shortLabel)}</span>`
       : '';
+    const metricsStripHtml = buildModalMetricsStripHtml(dbh);
+    const distChartHtml = buildModalDistSvgChartHtml(dbh, chosenGrade);
+    const trendSectionHtml = buildModalTrendSvgChartHtml(dbh);
 
     const renderGradePillsHtml = (scale, selected) => {
       const optsList = scale === 'A-F'
@@ -1589,17 +1994,25 @@ window.StudyGradesMetrics = (() => {
     dlg.innerHTML = `
       <div class="mc-og-dialog-head">
         <div style="min-width:0">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
             <span class="mc-og-school">${esc(courseObj.school)}</span>
             <span class="mc-ef-code">${esc(courseObj.code)}</span>
+            ${courseObj.credits ? `<span class="mc-og-school">${esc(String(courseObj.credits))} ECTS</span>` : ''}
+            ${examFormatChip}
             ${courseObj.studyosQuestions > 0 ? `<span class="mc-og-live-chip">${courseObj.studyosQuestions} Qs solved in Study-OS</span>` : ''}
           </div>
           <h2 style="margin:0;font-size:16.5px;line-height:1.3">${esc(courseObj.name)}</h2>
+          ${metaSubParts.length ? `<div class="muted" style="font-size:11.5px;margin-top:2px">${esc(metaSubParts.join(' · '))}</div>` : ''}
         </div>
-        <button type="button" class="ghost-btn" id="mc-og-close" aria-label="Close">Close</button>
+        <div class="mc-og-head-actions">
+          <a class="ghost-btn mc-og-emnebase-btn" id="mc-og-emnebase-link" href="${esc(emnebaseHref)}"${emnebaseTargetAttr} title="Open full course analytics, pensum & comparisons in Emnebase">Emnebase ↗</a>
+          <button type="button" class="ghost-btn" id="mc-og-close" aria-label="Close">Close</button>
+        </div>
       </div>
 
       <div class="mc-og-dialog-body">
+        ${metricsStripHtml}
+        <div id="mc-og-dist-slot">${distChartHtml}</div>
         ${trendSectionHtml}
 
         <section style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px;border:1px solid var(--border,var(--line));background:var(--panel-alt,#f4f7f8)">
@@ -1691,13 +2104,20 @@ window.StudyGradesMetrics = (() => {
     `;
 
     const pillsSlot = dlg.querySelector('#mc-og-grade-pills');
+    const distSlot = dlg.querySelector('#mc-og-dist-slot');
     const percSlot = dlg.querySelector('#mc-og-percentile-slot');
     const liveSlot = dlg.querySelector('#mc-og-live-slot');
     const statusEl = dlg.querySelector('#mc-og-status');
     const submitBtn = dlg.querySelector('#mc-og-submit');
     const removeBtn = dlg.querySelector('#mc-og-remove');
 
+    wireModalCharts(dlg);
+
     const updatePercentilePreview = (g) => {
+      if (distSlot && dbh) {
+        distSlot.innerHTML = buildModalDistSvgChartHtml(dbh, g);
+        wireModalCharts(distSlot);
+      }
       if (!percSlot) return;
       if (!g) {
         percSlot.innerHTML = '';
