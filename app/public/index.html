@@ -781,9 +781,13 @@
 
   <!-- SCALED 1:5 OFF-SCREEN RECOVERY BREAK MODAL (TIED TO UNIVERSAL 75M WORKING CAP) -->
   <dialog data-nosnippet id="break-modal" class="break-dialog" closedby="none" aria-labelledby="break-modal-title" aria-describedby="break-ratio-note">
-    <h2 id="break-modal-title">Study break</h2>
-    <div class="break-timer-display" id="break-countdown-lbl" role="timer" aria-label="Break time remaining">05:00</div>
-    <p class="muted" id="break-ratio-note"></p>
+    <div class="break-modal-header">
+      <div class="break-modal-head-copy">
+        <h2 id="break-modal-title">Study break</h2>
+        <p class="muted" id="break-ratio-note"></p>
+      </div>
+      <div class="break-timer-display" id="break-countdown-lbl" role="timer" aria-label="Break time remaining">05:00</div>
+    </div>
     <div id="break-performance" hidden></div>
     <div id="break-duel-slot" class="break-duel-slot" hidden></div>
     <div class="break-session-actions">
@@ -791,14 +795,16 @@
       <button type="button" class="ghost-btn" id="break-add-1m">+1 min</button>
       <button type="button" class="ghost-btn" id="break-add-5m">+5 min</button>
     </div>
-    <div class="break-tool-list" id="break-tool-list" role="group" aria-label="Break tools" hidden>
-      <button type="button" class="ghost-btn" id="break-community-btn" hidden>Open Community</button>
-      <button type="button" class="ghost-btn" id="break-sets-btn">My study sets</button>
-      <button type="button" class="ghost-btn" id="break-layout-btn">Layout presets</button>
-    </div>
-    <div class="break-footer" id="break-footer" hidden>
-      <button type="button" class="ghost-btn" id="break-end-session-btn" hidden>End session</button>
-      <button type="button" class="ghost-btn" id="break-close-btn" hidden>Close</button>
+    <div class="break-secondary-bar">
+      <div class="break-tool-list" id="break-tool-list" role="group" aria-label="Break tools" hidden>
+        <button type="button" class="ghost-btn" id="break-community-btn" hidden>Open Community</button>
+        <button type="button" class="ghost-btn" id="break-sets-btn">My study sets</button>
+        <button type="button" class="ghost-btn" id="break-layout-btn">Layout presets</button>
+      </div>
+      <div class="break-footer" id="break-footer" hidden>
+        <button type="button" class="ghost-btn break-end-btn" id="break-end-session-btn" hidden>End session</button>
+        <button type="button" class="ghost-btn" id="break-close-btn" hidden>Close</button>
+      </div>
     </div>
   </dialog>
 

@@ -505,6 +505,48 @@ function mergeTelemetryByDevice(existingRaw, incomingRaw) {
   return merged;
 }
 
+function cleanWaveHistory(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const r of raw) {
+    if (!isObj(r)) continue;
+    const end = Math.round(Number(r.end) || 0);
+    const seconds = Math.min(86400, Math.max(0, Math.round(Number(r.seconds) || 0)));
+    if (!Number.isFinite(end) || end <= 0) continue;
+    const count = Math.min(500, Math.max(0, Math.round(Number(r.count) || 0)));
+    const score = Math.min(count, Math.max(0, Math.round((Number(r.score) || 0) * 100) / 100));
+    const beatAi = Math.min(count, Math.max(0, Math.round(Number(r.beatAi) || 0)));
+    const clean = Math.min(count, Math.max(0, Math.round(Number(r.clean) || 0)));
+    const hints = Math.min(500, Math.max(0, Math.round(Number(r.hints) || 0)));
+    const refs = Math.min(500, Math.max(0, Math.round(Number(r.refs) || 0)));
+    const activeSec = Math.min(86400, Math.max(0, Math.round(Number(r.activeSec) || 0)));
+    const parSec = Math.min(86400, Math.max(0, Math.round(Number(r.parSec) || 0)));
+    const courseCode = typeof r.courseCode === 'string' ? r.courseCode.trim().slice(0, 24) : '';
+    const start = Math.round(Number(r.start) || 0);
+    const entry = { end, seconds, count, score, beatAi, clean, hints, refs, activeSec, parSec, courseCode };
+    if (start > 0) entry.start = start;
+    out.push(entry);
+    if (out.length >= 25) break;
+  }
+  return out;
+}
+
+function mergeWaveHistories(existingRaw, incomingRaw) {
+  const combined = [...cleanWaveHistory(existingRaw), ...cleanWaveHistory(incomingRaw)]
+    .sort((a, b) => b.end - a.end);
+  const merged = [];
+  for (const row of combined) {
+    const dup = merged.find((m) => Math.abs(m.end - row.end) <= 5000);
+    if (!dup) {
+      merged.push(row);
+    } else if (row.count > dup.count || (row.count === dup.count && row.seconds > dup.seconds)) {
+      Object.assign(dup, row);
+    }
+    if (merged.length >= 15) break;
+  }
+  return merged;
+}
+
 const VALID_LOGGED_GRADES = new Set(['A', 'B', 'C', 'D', 'E', 'F', 'PASS', 'FAIL']);
 const LOGGED_GRADE_KEY_RE = /^[0-9]{3,6}:[A-ZÆØÅ0-9-]{2,20}$/;
 const LOGGED_GRADE_TERM_RE = /^20[2-3][0-9]-(?:H|V)$/;
@@ -653,6 +695,7 @@ export async function handleSync({ request, db, me, now, data, reply }) {
     const examResults = mergeExamResults(previous.examResults, data.examResults);
     const telemetryByDevice = mergeTelemetryByDevice(previous.telemetryByDevice, data.telemetryByDevice);
     const loggedGrades = mergeLoggedGrades(previous.loggedGrades, data.loggedGrades);
+    const waveHistory = mergeWaveHistories(previous.waveHistory, data.waveHistory);
 
     const cleanPayload = {
       format: 'study-os-backup-v1',
@@ -669,6 +712,7 @@ export async function handleSync({ request, db, me, now, data, reply }) {
       examResults,
       telemetryByDevice,
       loggedGrades,
+      waveHistory,
     };
 
     // Size the final merged JSON, including newer server-side snapshots.

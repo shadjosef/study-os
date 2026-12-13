@@ -3777,7 +3777,9 @@ function isTrustedBridgeSender(sender) {
 }
 
 // Tier 2 Opt-In On-Device Browser Focus Telemetry (strictly domain category totals — zero URLs/titles stored)
-const STUDY_HOST_RE = /^(?:canvas\.[a-z0-9-]+\.no|(?:[a-z0-9-]+\.)*(?:studyos\.no|instructure\.com|mitt\.uib\.no|wiseflow\.net|inspera\.no|inspera\.com|oria\.no|leganto\.exlibrisgroup\.com|talis\.com|bi\.no|ntnu\.no|uio\.no|uib\.no|uia\.no|nhh\.no|oslomet\.no|uit\.no|uis\.no|nmbu\.no|usn\.no|hvl\.no|kristiania\.no|nord\.no|inn\.no|hiof\.no|mf\.no|vid\.no|aho\.no|nih\.no|khio\.no|edstem\.org|timeedit\.net|tp\.educloud\.no|tp\.uio\.no|colab\.research\.google\.com|github\.com|docs\.python\.org|pandas\.pydata\.org|matplotlib\.org|seaborn\.pydata\.org|dr-eriksen\.no|core-econ\.org|localhost|127\.0\.0\.1))$/i;
+// Exclude Study-OS itself (studyos.no, localhost, 127.0.0.1) so in-app solvingSec/readingSec is never double-counted.
+const STUDY_OS_SELF_HOST_RE = /^(?:(?:[a-z0-9-]+\.)*studyos\.no|localhost|127\.0\.0\.1)$/i;
+const STUDY_HOST_RE = /^(?:canvas\.[a-z0-9-]+\.no|(?:[a-z0-9-]+\.)*(?:instructure\.com|mitt\.uib\.no|wiseflow\.net|inspera\.no|inspera\.com|oria\.no|leganto\.exlibrisgroup\.com|talis\.com|bi\.no|ntnu\.no|uio\.no|uib\.no|uia\.no|nhh\.no|oslomet\.no|uit\.no|uis\.no|nmbu\.no|usn\.no|hvl\.no|kristiania\.no|nord\.no|inn\.no|hiof\.no|mf\.no|vid\.no|aho\.no|nih\.no|khio\.no|edstem\.org|timeedit\.net|tp\.educloud\.no|tp\.uio\.no|colab\.research\.google\.com|github\.com|docs\.python\.org|pandas\.pydata\.org|matplotlib\.org|seaborn\.pydata\.org|dr-eriksen\.no|core-econ\.org))$/i;
 const DISTRACT_HOST_RE = /(?:^|\.)(?:youtube\.com|youtu\.be|tiktok\.com|instagram\.com|x\.com|twitter\.com|reddit\.com|twitch\.tv|netflix\.com|facebook\.com|snapchat\.com|9gag\.com|vg\.no|dagbladet\.no)$/i;
 
 function osloDateKeyExt(now = Date.now()) {
@@ -3801,6 +3803,7 @@ async function sampleActiveTabCategory() {
   if (!/^https?:/i.test(urlStr)) return;
   let host = '';
   try { host = new URL(urlStr).hostname.toLowerCase(); } catch { return; }
+  if (STUDY_OS_SELF_HOST_RE.test(host)) return;
   const bucket = STUDY_HOST_RE.test(host) ? 'studySec' : DISTRACT_HOST_RE.test(host) ? 'distractSec' : 'otherSec';
   const day = osloDateKeyExt();
   const daily = (focusTelemetryDaily && typeof focusTelemetryDaily === 'object') ? { ...focusTelemetryDaily } : {};

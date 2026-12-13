@@ -381,8 +381,52 @@ test('Report 8 (dc336a8c): Visual Break Debrief renders SVG accuracy ring + 7d b
   assert.match(html, /break-ring-bench-tick/);
   assert.match(html, /\+22% ↑ vs prev/);
   assert.match(html, /\+14% ↑ vs 7d \(72%\)/);
-  assert.match(html, /Above 7d pace/);
+  assert.match(html, /Above 7d avg/);
   assert.match(html, /EXC 3460/);
+  assert.match(html, /preserveAspectRatio="xMidYMid meet"/);
+  assert.match(html, /break-spark-val/);
+
+  // 100% accuracy adds is-three-digit class so text fits cleanly inside ring
+  const html100 = ui.renderBreakPerformanceHtml({
+    current: { end: now, seconds: 451, count: 1, score: 1, beatAi: 0, clean: 0, hints: 0, refs: 1, activeSec: 195, parSec: 55, courseCode: 'EXC 3460' },
+    rows: [
+      { end: now, seconds: 451, count: 1, score: 1, beatAi: 0, clean: 0, hints: 0, refs: 1 },
+      { end: now - 3600_000, seconds: 600, count: 4, score: 1, beatAi: 1, clean: 4, hints: 0, refs: 0 },
+    ],
+    todayFocusMin: 130,
+    todayBreakMin: 177,
+    todayWaves: 3,
+    benchmark: { last7: { count: 500, accPct: 73, beatAiPct: 43, upi: 83 }, today: { activeMin: 130, targetMin: 270 }, overall: { streakDays: 5 } },
+  });
+  assert.match(html100, /class="is-three-digit">100%</);
+  assert.match(html100, /0\.7:1/);
+
+  // Cross-origin telemetry deduplication: extStudySec/extDistractSec take Math.max across origins, never sum
+  ui.workClock.mergeTelemetryByDevice({
+    dev_desktop: { '2026-12-13': { solvingSec: 6374, breakSec: 9274, extStudySec: 13140, extDistractSec: 2100 } },
+    dev_website: { '2026-12-13': { solvingSec: 1440, breakSec: 1359, extStudySec: 16350, extDistractSec: 2340 } },
+  });
+  const agg = ui.workClock.exportTelemetryJson().aggregatedByDay['2026-12-13'];
+  assert.equal(agg.solvingSec, 6374 + 1440);
+  assert.equal(agg.breakSec, 9274 + 1359);
+  assert.equal(agg.extStudySec, 16350);
+  assert.equal(agg.extDistractSec, 2340);
+
+  // Wave history merges cleanly across origins & deduplicates timestamps within 5s
+  ui.workClock.mergeWaveHistory([
+    { end: now - 10_000, seconds: 451, count: 1, score: 1, courseCode: 'EXC 3460' },
+    { end: now - 3_600_000, seconds: 1200, count: 5, score: 4, courseCode: 'EXC 3460' },
+  ]);
+  ui.workClock.mergeWaveHistory([
+    { end: now - 12_000, seconds: 451, count: 2, score: 2, courseCode: 'EXC 3460' }, // dedup within 5s -> richer count wins
+  ]);
+  const waves = ui.workClock.getWaveHistory();
+  assert.equal(waves.length, 2);
+  assert.equal(waves[0].count, 2);
+
+  // Extension skips self-hosts (studyos.no, localhost, 127.0.0.1) so extStudySec never double-counts Study-OS
+  const extBg = fs.readFileSync(path.join(REPO, 'canvas-sync-extension/background.js'), 'utf8');
+  assert.match(extBg, /if \(STUDY_OS_SELF_HOST_RE\.test\(host\)\) return;/);
 
   // Beat-AI bullet bar + 7d benchmark tick + Closed-Book bar
   assert.match(html, /1\/7 \(14%\)/);

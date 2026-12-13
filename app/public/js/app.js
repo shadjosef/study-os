@@ -980,6 +980,9 @@ window.StudyApp = (() => {
     const telemetryMerged = isRecord(data.telemetryByDevice)
       ? (window.StudyUI?.workClock?.mergeTelemetryByDevice?.(data.telemetryByDevice) || 0)
       : 0;
+    const wavesMerged = Array.isArray(data.waveHistory)
+      ? (window.StudyUI?.workClock?.mergeWaveHistory?.(data.waveHistory) || 0)
+      : 0;
     const examResMerge = isRecord(data.examResults)
       ? mergeExamResultsMaps(ws.examResults, data.examResults)
       : { merged: ws.examResults || {}, changed: 0 };
@@ -1002,7 +1005,7 @@ window.StudyApp = (() => {
       edChanged ? 'Ed Discussion posts' : '',
       portalChanged ? 'BI Portal events & upcoming courses' : '',
       addedSets ? `${addedSets} study set${addedSets === 1 ? '' : 's'}` : '',
-      (screenMerged || telemetryMerged) ? 'Oslo telemetry history' : '',
+      (screenMerged || telemetryMerged || wavesMerged) ? 'Oslo telemetry history' : '',
       examResMerge.changed ? `${examResMerge.changed} exam grade${examResMerge.changed === 1 ? '' : 's'}` : '',
       loggedGradesMerged ? `${loggedGradesMerged} official grade${loggedGradesMerged === 1 ? '' : 's'}` : '',
     ].filter(Boolean);
@@ -2726,6 +2729,7 @@ window.StudyApp = (() => {
       customSets: window.StudySets?.exportForSync?.() || [],
       screenHistory: window.StudyUI?.workClock?.getScreenHistory?.() || {},
       telemetryByDevice: window.StudyUI?.workClock?.getTelemetryByDevice?.() || {},
+      waveHistory: window.StudyUI?.workClock?.getWaveHistory?.() || [],
       examResults: isStaticWeb ? (isRecord(ws.examResults) ? ws.examResults : {}) : loadExamResultsMap(),
       loggedGrades: window.StudyGradesMetrics?.getAllLoggedGrades?.({ includeDeleted: true }) || {},
     };

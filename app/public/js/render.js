@@ -3381,9 +3381,11 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         acc.afkIdleSec += Math.round(Number(entry.afkIdleSec) || 0);
         acc.awaySec += Math.round(Number(entry.awaySec) || 0);
         acc.breakSec += Math.round(Number(entry.breakSec) || 0);
-        acc.extStudySec += Math.round(Number(entry.extStudySec) || 0);
-        acc.extDistractSec += Math.round(Number(entry.extDistractSec) || 0);
-        acc.extOtherSec += Math.round(Number(entry.extOtherSec) || 0);
+        // Extension browser-wide totals are broadcast to every Study-OS origin on the same browser;
+        // deduplicate with Math.max across origins instead of summing so Desktop + Web never multiply them.
+        acc.extStudySec = Math.max(acc.extStudySec, Math.round(Number(entry.extStudySec) || 0));
+        acc.extDistractSec = Math.max(acc.extDistractSec, Math.round(Number(entry.extDistractSec) || 0));
+        acc.extOtherSec = Math.max(acc.extOtherSec, Math.round(Number(entry.extOtherSec) || 0));
         if (entry.courseSec && typeof entry.courseSec === 'object') {
           for (const [cid, sec] of Object.entries(entry.courseSec)) {
             acc.courseSec[cid] = (acc.courseSec[cid] || 0) + Math.round(Number(sec) || 0);
@@ -3589,7 +3591,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     if (curAcc != null && benchAcc != null) {
       const diff = curAcc - benchAcc;
       if (diff >= 5) {
-        verdictText = tr('Above 7d pace', 'Over 7d-snitt');
+        verdictText = tr('Above 7d avg', 'Over 7d-snitt');
         verdictCls = 'is-up';
       } else if (diff <= -5) {
         verdictText = tr('Below 7d baseline', 'Under 7d-snitt');
@@ -3603,8 +3605,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       verdictCls = curAcc >= 80 ? 'is-up' : curAcc >= 60 ? 'is-steady' : 'is-down';
     }
 
-    // SVG Accuracy Ring Gauge (r=28, circumference ≈ 175.93) with 7-day benchmark notch on the ring!
-    const ringR = 28;
+    // SVG Accuracy Ring Gauge (r=32 inside 78x78 box -> 58px clear inner diameter so "100%" has crisp padding)
+    const ringR = 32;
     const ringCirc = 2 * Math.PI * ringR;
     const ringVal = curAcc != null ? Math.max(0, Math.min(100, curAcc)) : 0;
     const ringOffset = ringCirc * (1 - ringVal / 100);
@@ -3612,10 +3614,10 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     let benchNotchSvg = '';
     if (benchAcc != null) {
       const angleRad = (benchAcc / 100) * 2 * Math.PI;
-      const x1 = (36 + (ringR - 4.5) * Math.cos(angleRad)).toFixed(1);
-      const y1 = (36 + (ringR - 4.5) * Math.sin(angleRad)).toFixed(1);
-      const x2 = (36 + (ringR + 4.5) * Math.cos(angleRad)).toFixed(1);
-      const y2 = (36 + (ringR + 4.5) * Math.sin(angleRad)).toFixed(1);
+      const x1 = (39 + (ringR - 4.2) * Math.cos(angleRad)).toFixed(1);
+      const y1 = (39 + (ringR - 4.2) * Math.sin(angleRad)).toFixed(1);
+      const x2 = (39 + (ringR + 4.2) * Math.cos(angleRad)).toFixed(1);
+      const y2 = (39 + (ringR + 4.2) * Math.sin(angleRad)).toFixed(1);
       benchNotchSvg = `<line class="break-ring-bench-tick" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><title>${esc(`${benchTag} avg: ${benchAcc}%`)}</title></line>`;
     }
 
@@ -3658,41 +3660,51 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     const gradedSeries = rows.slice(0, 8).reverse().filter((r) => r.count > 0);
     let trendSvgHtml = '';
     if (gradedSeries.length >= 2) {
-      const W = 320;
-      const H = 64;
-      const padX = 14;
-      const padY = 10;
+      const W = 472;
+      const H = 68;
+      const padX = 24;
+      const padTop = 17;
+      const padBot = 14;
       const plotW = W - padX * 2;
-      const plotH = H - padY * 2;
+      const plotH = H - padTop - padBot;
       const pts = gradedSeries.map((r, i) => {
         const pct = accPct(r) ?? 0;
         const x = padX + (gradedSeries.length === 1 ? plotW / 2 : (i / (gradedSeries.length - 1)) * plotW);
-        const y = padY + ((100 - pct) / 100) * plotH;
+        const y = padTop + ((100 - pct) / 100) * plotH;
         return { x, y, pct, r, isLatest: i === gradedSeries.length - 1 };
       });
       const polyPts = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-      const areaPts = `${pts[0].x.toFixed(1)},${(H - padY).toFixed(1)} ${polyPts} ${pts[pts.length - 1].x.toFixed(1)},${(H - padY).toFixed(1)}`;
+      const areaPts = `${pts[0].x.toFixed(1)},${(H - padBot).toFixed(1)} ${polyPts} ${pts[pts.length - 1].x.toFixed(1)},${(H - padBot).toFixed(1)}`;
       let benchLineSvg = '';
       if (benchAcc != null) {
-        const by = (padY + ((100 - benchAcc) / 100) * plotH).toFixed(1);
+        const by = (padTop + ((100 - benchAcc) / 100) * plotH).toFixed(1);
         benchLineSvg = `<line class="break-spark-bench" x1="${padX}" y1="${by}" x2="${W - padX}" y2="${by}" />`;
       }
-      const dotsSvg = pts.map((p, idx) => {
+      const dotsSvg = pts.map((p) => {
         const lbl = p.isLatest ? tr('This wave', 'Denne økten') : new Date(p.r.end).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         const tip = `${lbl}: ${p.pct}% (${p.r.count} Qs · ${clockSec(p.r.seconds)})`;
-        return `<circle class="break-spark-dot${p.isLatest ? ' is-latest' : ''}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.isLatest ? 4.2 : 2.8}"><title>${esc(tip)}</title></circle>`;
+        return `<circle class="break-spark-dot${p.isLatest ? ' is-latest' : ''}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.isLatest ? 4.2 : 3}"><title>${esc(tip)}</title></circle>`;
       }).join('');
+      const firstPt = pts[0];
+      const lastPt = pts[pts.length - 1];
+      const firstLblY = firstPt.pct <= 35 ? firstPt.y + 13 : firstPt.y - 7;
+      const lastLblY = lastPt.pct <= 25 ? lastPt.y + 13 : lastPt.y - 8;
+      const labelsSvg = `
+        <text class="break-spark-val" x="${firstPt.x.toFixed(1)}" y="${firstLblY.toFixed(1)}" text-anchor="middle">${firstPt.pct}%</text>
+        <text class="break-spark-val is-latest" x="${lastPt.x.toFixed(1)}" y="${lastLblY.toFixed(1)}" text-anchor="middle">${lastPt.pct}%</text>
+      `;
       trendSvgHtml = `
         <div class="break-trend-card">
           <div class="break-trend-head">
             <span>${tr('Wave accuracy trajectory', 'Utvikling per økt')} (${gradedSeries.length})</span>
             ${benchAcc != null ? `<span class="break-trend-bench-lbl">${esc(`${benchTag} avg ${benchAcc}%`)}</span>` : ''}
           </div>
-          <svg class="break-spark-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(tr('Accuracy trend across recent study waves', 'Nøyaktighetstrend over siste økter'))}">
+          <svg class="break-spark-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(tr('Accuracy trend across recent study waves', 'Nøyaktighetstrend over siste økter'))}">
             <polygon class="break-spark-area" points="${areaPts}" />
             ${benchLineSvg}
             <polyline class="break-spark-line" points="${polyPts}" />
             ${dotsSvg}
+            ${labelsSvg}
           </svg>
         </div>
       `;
@@ -3732,13 +3744,13 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       <div class="break-hero-grid">
         <div class="break-ring-card">
           <div class="break-ring-wrap">
-            <svg class="break-ring-svg ${ringTone}" viewBox="0 0 72 72" width="72" height="72" aria-hidden="true">
-              <circle class="break-ring-track" cx="36" cy="36" r="${ringR}" />
-              <circle class="break-ring-fill" cx="36" cy="36" r="${ringR}" stroke-dasharray="${ringCirc.toFixed(2)}" stroke-dashoffset="${ringOffset.toFixed(2)}" />
+            <svg class="break-ring-svg ${ringTone}" viewBox="0 0 78 78" width="78" height="78" aria-hidden="true">
+              <circle class="break-ring-track" cx="39" cy="39" r="${ringR}" />
+              <circle class="break-ring-fill" cx="39" cy="39" r="${ringR}" stroke-dasharray="${ringCirc.toFixed(2)}" stroke-dashoffset="${ringOffset.toFixed(2)}" />
               ${benchNotchSvg}
             </svg>
             <div class="break-ring-center">
-              <strong>${curAcc != null ? `${curAcc}%` : '—'}</strong>
+              <strong${curAcc != null && curAcc >= 100 ? ' class="is-three-digit"' : ''}>${curAcc != null ? `${curAcc}%` : '—'}</strong>
             </div>
           </div>
           <div class="break-ring-meta">
@@ -3821,10 +3833,15 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       panel.hidden = !matchesBreak;
       if (!panel.hidden && panel.dataset.end !== String(current.end)) {
         panel.dataset.end = String(current.end);
-        const todayFocusMin = Math.round((workState.dayBankedSec || 0) / 60);
+        const { td } = getTodayTelemetryTotals();
+        const syncedInAppFocusMin = Math.round(((td?.solvingSec || 0) + (td?.readingSec || 0)) / 60);
+        const todayFocusMin = Math.max(Math.round((workState.dayBankedSec || 0) / 60), syncedInAppFocusMin);
         const brkStats = computeBreakStats();
-        const todayBreakMin = Math.max(0, Number(brkStats.dayBreakMinutes || 0));
-        const todayWaves = Math.max(1, Number(workState.dayWaves || 0));
+        const syncedBreakMin = Math.round((td?.breakSec || 0) / 60);
+        const todayBreakMin = Math.max(0, Number(brkStats.dayBreakMinutes || 0), syncedBreakMin);
+        const todayKeyNow = localDayKey();
+        const todayWaveRowsCount = rows.filter((r) => localDayKey(r.end) === todayKeyNow).length;
+        const todayWaves = Math.max(1, Number(workState.dayWaves || 0), todayWaveRowsCount);
         const benchmark = window.StudyApp?.getBreakBenchmark?.() || null;
         panel.innerHTML = renderBreakPerformanceHtml({
           current,
@@ -3846,8 +3863,11 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
   let recentWaves = [];
   function waveHistory() {
     try {
-      const rows = JSON.parse(localStorage.getItem(historyKey) || '[]');
-      if (Array.isArray(rows)) return rows.filter(r => r && Number.isFinite(r.end) && Number.isFinite(r.seconds)).slice(0, 10);
+      const raw = localStorage.getItem(historyKey);
+      if (raw) {
+        const rows = JSON.parse(raw);
+        if (Array.isArray(rows)) return rows.filter(r => r && Number.isFinite(r.end) && Number.isFinite(r.seconds)).slice(0, 15);
+      }
     } catch {}
     return recentWaves;
   }
@@ -4162,6 +4182,34 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       lastUserInteractionMs = Date.now();
       toast(paperModeActive ? 'Paper / IDE Mode ON — off-screen solving counts as active study.' : 'Paper / IDE Mode OFF.');
       return paperModeActive;
+    },
+    getWaveHistory() {
+      return waveHistory();
+    },
+    mergeWaveHistory(incoming) {
+      if (!Array.isArray(incoming) || !incoming.length) return 0;
+      const existing = waveHistory();
+      const combined = [...existing, ...incoming]
+        .filter((r) => r && Number.isFinite(Number(r.end)) && Number(r.end) > 0 && Number.isFinite(Number(r.seconds)))
+        .sort((a, b) => Number(b.end) - Number(a.end));
+      const merged = [];
+      for (const row of combined) {
+        const end = Math.round(Number(row.end));
+        const dup = merged.find((m) => Math.abs(Number(m.end) - end) <= 5000);
+        if (!dup) {
+          merged.push({ ...row, end });
+        } else if (Number(row.count || 0) > Number(dup.count || 0)
+          || (Number(row.count || 0) === Number(dup.count || 0) && Number(row.seconds || 0) > Number(dup.seconds || 0))) {
+          Object.assign(dup, { ...row, end });
+        }
+        if (merged.length >= 15) break;
+      }
+      const prevJson = JSON.stringify(existing);
+      const nextJson = JSON.stringify(merged);
+      if (prevJson === nextJson) return 0;
+      recentWaves = merged;
+      try { localStorage.setItem(historyKey, nextJson); } catch {}
+      return Math.max(1, merged.length - existing.length);
     },
     getTelemetryByDevice() {
       return telemetryLedger.byDevice || {};
@@ -4512,7 +4560,14 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     document.getElementById('break-modal-title').textContent = evening ? tr('Evening break tools', 'Kveldspause-verktøy')
       : breakEnded ? (inExamBreak ? tr('Exam break ended', 'Eksamenspause ferdig') : tr('Break ended', 'Pause ferdig'))
       : (inExamBreak ? tr('Exam break', 'Eksamenspause') : tr('Study break', 'Studiepause'));
-    const workedMin = Math.round((workState.lastWaveSec || 0) / 60);
+    const lastWaveSec = Math.max(0, Math.round(Number(workState.lastWaveSec) || 0));
+    const workedMin = Math.round(lastWaveSec / 60);
+    const workedPhraseEn = lastWaveSec > 0 && lastWaveSec < 900
+      ? `${Math.floor(lastWaveSec / 60)}m ${String(lastWaveSec % 60).padStart(2, '0')}s`
+      : workedMin ? `${workedMin} ${workedMin === 1 ? 'minute' : 'minutes'}` : '';
+    const workedPhraseNb = lastWaveSec > 0 && lastWaveSec < 900
+      ? `${Math.floor(lastWaveSec / 60)}m ${String(lastWaveSec % 60).padStart(2, '0')}s`
+      : workedMin ? `${workedMin} ${workedMin === 1 ? 'minutt' : 'minutter'}` : '';
     document.getElementById('break-ratio-note').textContent = evening ? tr('Available 18:00–22:30 Oslo time.', 'Tilgjengelig 18:00–22:30 norsk tid.')
       : breakEnded
         ? (inExamBreak
@@ -4520,11 +4575,11 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
             : tr('Add a minute to reopen break tools, or start your next session.', 'Legg til et minutt for å åpne pauseverktøy igjen, eller start neste økt.'))
       : inExamBreak
         ? tr(
-            `Exam countdown & question timer are paused.${workedMin ? ` After ${workedMin} ${workedMin === 1 ? 'minute' : 'minutes'} of study.` : ''}`,
-            `Eksamensnedtelling og oppgavetidtaker er pauset.${workedMin ? ` Etter ${workedMin} ${workedMin === 1 ? 'minutt' : 'minutter'} med øving.` : ''}`
+            `Exam countdown & question timer are paused.${workedPhraseEn ? ` After ${workedPhraseEn} of study.` : ''}`,
+            `Eksamensnedtelling og oppgavetidtaker er pauset.${workedPhraseNb ? ` Etter ${workedPhraseNb} med øving.` : ''}`
           )
-      : workedMin
-        ? tr(`After ${workedMin} ${workedMin === 1 ? 'minute' : 'minutes'} of study.`, `Etter ${workedMin} ${workedMin === 1 ? 'minutt' : 'minutter'} med øving.`)
+      : workedPhraseEn
+        ? tr(`After ${workedPhraseEn} of study.`, `Etter ${workedPhraseNb} med øving.`)
       : tr('Take a moment before your next session.', 'Ta et lite pusterom før neste økt.');
     document.querySelector('main').inert = breakEnded;
     document.getElementById('global-header').inert = breakEnded;
