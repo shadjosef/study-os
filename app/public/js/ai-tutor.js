@@ -80,6 +80,23 @@ window.StudyAiTutor = (() => {
   let chatPendingFile = null; // { file, name, mimeType, size, previewUrl }
   let anonDmThreadId = '';
   let anonDmThread = null;
+  let chatMediaTab = ''; // '' | 'gif' | 'emoji'
+  let chatReactTarget = null; // { scope, messageId } when picking an emoji reaction for a message
+  let chatGifQuery = '';
+  let chatGifCat = 'trending';
+  let chatGifItems = [];
+  let chatGifProvider = 'curated';
+  let chatGifLoading = false;
+  let chatGifFetchSeq = 0;
+  let chatGifDebounce = null;
+  const chatGifCache = new Map();
+  let chatEmojiQuery = '';
+  let chatEmojiCat = 'smileys';
+  let chatShortcodeOpen = false;
+  let chatShortcodeQuery = '';
+  let chatShortcodeActiveIdx = 0;
+  const CHAT_FAV_GIFS_KEY = 'study-os-chat-fav-gifs-v1';
+  const CHAT_RECENT_EMOJIS_KEY = 'study-os-chat-recent-emojis-v1';
   let anonDmMessages = []; // decrypted messages for active anon_dm thread
   let anonDmSafetyCode = '';
   let anonDmLoading = false;
@@ -1446,7 +1463,7 @@ window.StudyAiTutor = (() => {
         const prefix = m.sender === meId ? 'You: ' : '';
         t.preview = parsed.share
           ? `${prefix}${parsed.share.isPod ? 'Pod: ' : 'Shared: '}${parsed.cleanText.replace(/^(?:📚\s*)?(?:Shared playlist|Study Together invite)\s*:\s*/i, '') || 'Shared task'}`
-          : `${prefix}${parsed.cleanText}`;
+          : `${prefix}${formatChatPreviewSnippet(parsed.cleanText, 72)}`;
       }
     }
 
@@ -1552,9 +1569,494 @@ window.StudyAiTutor = (() => {
     return `${(n / (1024 * 1024)).toFixed(1)} MB`;
   }
 
+  const DISCORD_EMOJIS = [
+    // Smileys
+    { e: '😂', s: 'joy', c: 'smileys', k: 'laugh lol haha crying' },
+    { e: '😭', s: 'sob', c: 'smileys', k: 'cry cooked pain sad' },
+    { e: '💀', s: 'skull', c: 'smileys', k: 'dead cooked ded bruh' },
+    { e: '🔥', s: 'fire', c: 'reactions', k: 'lit hot streak cook' },
+    { e: '❤️', s: 'heart', c: 'hearts', k: 'love red' },
+    { e: '😎', s: 'sunglasses', c: 'smileys', k: 'cool vibe chad' },
+    { e: '🤓', s: 'nerd', c: 'smileys', k: 'study smart glasses geek' },
+    { e: '🤯', s: 'mind_blown', c: 'smileys', k: 'shocked brain explode' },
+    { e: '🫡', s: 'salute', c: 'smileys', k: 'respect yes sir gg' },
+    { e: '🥹', s: 'holding_back_tears', c: 'smileys', k: 'cute emotional proud' },
+    { e: '😅', s: 'sweat_smile', c: 'smileys', k: 'nervous relief exam' },
+    { e: '🤣', s: 'rofl', c: 'smileys', k: 'laughing floor lmao' },
+    { e: '😊', s: 'blush', c: 'smileys', k: 'happy smile warm' },
+    { e: '😏', s: 'smirk', c: 'smileys', k: 'cheeky smug sly' },
+    { e: '😈', s: 'smiling_imp', c: 'smileys', k: 'cheeky devil evil' },
+    { e: '🤔', s: 'thinking', c: 'smileys', k: 'hmm think study question' },
+    { e: '🤨', s: 'raised_eyebrow', c: 'smileys', k: 'sus rock doubt what' },
+    { e: '😐', s: 'neutral_face', c: 'smileys', k: 'bruh stare blank' },
+    { e: '🫠', s: 'melting_face', c: 'smileys', k: 'cooked tired exam melt' },
+    { e: '😮‍💨', s: 'exhale', c: 'smileys', k: 'phew tired sigh relief' },
+    { e: '😴', s: 'sleeping', c: 'smileys', k: 'sleep tired late night' },
+    { e: '🥱', s: 'yawn', c: 'smileys', k: 'bored tired sleepy' },
+    { e: '😵‍💫', s: 'dizzy', c: 'smileys', k: 'confused math overload' },
+    { e: '🤡', s: 'clown', c: 'smileys', k: 'fool cooked meme' },
+    { e: '🥶', s: 'cold_face', c: 'smileys', k: 'ice cold clutch' },
+    { e: '😤', s: 'triumph', c: 'smileys', k: 'grind locked in focus' },
+    { e: '🥳', s: 'partying_face', c: 'smileys', k: 'party win celebrate grade' },
+    { e: '🤩', s: 'star_struck', c: 'smileys', k: 'wow hype amazing' },
+    { e: '😬', s: 'grimacing', c: 'smileys', k: 'awkward yikes oof' },
+    { e: '🫣', s: 'peeking', c: 'smileys', k: 'nervous shy grade check' },
+    { e: '😱', s: 'scream', c: 'smileys', k: 'panic exam shocked' },
+    { e: '🙃', s: 'upside_down', c: 'smileys', k: 'fine sarcasm pain' },
+    // Study / Exam
+    { e: '📚', s: 'books', c: 'study', k: 'study read notes exam' },
+    { e: '🧠', s: 'brain', c: 'study', k: 'smart big brain genius' },
+    { e: '📝', s: 'memo', c: 'study', k: 'notes write exam paper' },
+    { e: '💯', s: '100', c: 'study', k: 'perfect full score a' },
+    { e: '🎓', s: 'grad', c: 'study', k: 'university degree bi' },
+    { e: '☕', s: 'coffee', c: 'study', k: 'caffeine morning night grind' },
+    { e: '💻', s: 'laptop', c: 'study', k: 'code wiseflow work' },
+    { e: '📐', s: 'math', c: 'study', k: 'geometry calculus stats' },
+    { e: '📊', s: 'chart', c: 'study', k: 'econ finance graph data' },
+    { e: '⏰', s: 'alarm', c: 'study', k: 'timer deadline morning' },
+    { e: '🎯', s: 'dart', c: 'study', k: 'target focus accurate' },
+    { e: '💡', s: 'bulb', c: 'study', k: 'idea insight aha' },
+    { e: '⚡', s: 'zap', c: 'study', k: 'fast speed sprint duel' },
+    { e: '🏆', s: 'trophy', c: 'study', k: 'win champion rank 1' },
+    { e: '👑', s: 'crown', c: 'study', k: 'king queen goat rank 1' },
+    { e: '🚀', s: 'rocket', c: 'study', k: 'launch hype fast moon' },
+    { e: '📖', s: 'book', c: 'study', k: 'reference textbook read' },
+    { e: '🧪', s: 'test_tube', c: 'study', k: 'science experiment lab' },
+    { e: '🧮', s: 'abacus', c: 'study', k: 'accounting calc math' },
+    { e: '📌', s: 'pin', c: 'study', k: 'important remember' },
+    { e: '✅', s: 'check', c: 'study', k: 'done correct pass' },
+    { e: '❌', s: 'x', c: 'study', k: 'wrong fail miss' },
+    { e: '⚔️', s: 'swords', c: 'study', k: 'duel 1v1 battle' },
+    { e: '🔒', s: 'lock', c: 'study', k: 'locked in focus e2ee' },
+    // Reactions & Memes
+    { e: '👀', s: 'eyes', c: 'reactions', k: 'look watching sus tea' },
+    { e: '🍳', s: 'cooked', c: 'reactions', k: 'cooking let him cook' },
+    { e: '🐐', s: 'goat', c: 'reactions', k: 'greatest legend' },
+    { e: '🎉', s: 'tada', c: 'reactions', k: 'confetti celebrate win' },
+    { e: '✨', s: 'sparkles', c: 'reactions', k: 'magic clean nice' },
+    { e: '💥', s: 'boom', c: 'reactions', k: 'explode impact' },
+    { e: '🚩', s: 'red_flag', c: 'reactions', k: 'warning trap distractor' },
+    { e: '💎', s: 'gem', c: 'reactions', k: 'gold rare tip' },
+    { e: '🧊', s: 'ice', c: 'reactions', k: 'cold chill clutch' },
+    { e: '🗿', s: 'moai', c: 'reactions', k: 'bruh stone face chad' },
+    { e: '🍿', s: 'popcorn', c: 'reactions', k: 'drama watching' },
+    { e: '🎭', s: 'anon', c: 'reactions', k: 'anonymous mask secret' },
+    { e: '🚨', s: 'siren', c: 'reactions', k: 'alert exam urgent' },
+    { e: '💤', s: 'zzz', c: 'reactions', k: 'sleep tired nap' },
+    { e: '🔊', s: 'loud', c: 'reactions', k: 'facts true preach' },
+    { e: '📈', s: 'stonks', c: 'reactions', k: 'up growth elo win' },
+    { e: '📉', s: 'down', c: 'reactions', k: 'drop cooked rip' },
+    { e: '⚰️', s: 'coffin', c: 'reactions', k: 'rip dead exam' },
+    // Gestures
+    { e: '🙏', s: 'pray', c: 'gestures', k: 'please thanks hope exam' },
+    { e: '👏', s: 'clap', c: 'gestures', k: 'applause bravo gg' },
+    { e: '👍', s: 'thumbsup', c: 'gestures', k: 'yes ok nice good' },
+    { e: '👎', s: 'thumbsdown', c: 'gestures', k: 'no bad' },
+    { e: '🤝', s: 'handshake', c: 'gestures', k: 'deal respect agree gg' },
+    { e: '💪', s: 'muscle', c: 'gestures', k: 'strong grind gym lock in' },
+    { e: '🙌', s: 'raised_hands', c: 'gestures', k: 'hype praise win' },
+    { e: '✌️', s: 'v', c: 'gestures', k: 'peace bye chill' },
+    { e: '👋', s: 'wave', c: 'gestures', k: 'hi hello hey' },
+    { e: '🫶', s: 'heart_hands', c: 'gestures', k: 'love thanks appreciate' },
+    { e: '🤌', s: 'pinched_fingers', c: 'gestures', k: 'chefs kiss perfect' },
+    { e: '☝️', s: 'point_up', c: 'gestures', k: 'actually nerd fact' },
+    { e: '🤞', s: 'crossed_fingers', c: 'gestures', k: 'luck hope exam grade' },
+    { e: '🤦', s: 'facepalm', c: 'gestures', k: 'bruh dumb mistake' },
+    { e: '🤷', s: 'shrug', c: 'gestures', k: 'idk dunno whatever' },
+    { e: '✊', s: 'fist', c: 'gestures', k: 'solidarity power' },
+    // Hearts
+    { e: '💚', s: 'green_heart', c: 'hearts', k: 'studyos emerald love' },
+    { e: '💜', s: 'purple_heart', c: 'hearts', k: 'anon love violet' },
+    { e: '💙', s: 'blue_heart', c: 'hearts', k: 'blue love' },
+    { e: '🧡', s: 'orange_heart', c: 'hearts', k: 'orange love' },
+    { e: '🖤', s: 'black_heart', c: 'hearts', k: 'dark love' },
+    { e: '🤍', s: 'white_heart', c: 'hearts', k: 'pure love' },
+    { e: '💔', s: 'broken_heart', c: 'hearts', k: 'pain sad fail' },
+    { e: '❤️‍🔥', s: 'heart_on_fire', c: 'hearts', k: 'passion hype love' },
+    { e: '⭐', s: 'star', c: 'hearts', k: 'fav gold bookmark' },
+    { e: '🌟', s: 'glowing_star', c: 'hearts', k: 'shine amazing' },
+    // Animals & Food
+    { e: '🦉', s: 'owl', c: 'animals', k: 'night study anon' },
+    { e: '🦊', s: 'fox', c: 'animals', k: 'clever anon' },
+    { e: '🐺', s: 'wolf', c: 'animals', k: 'grind alpha anon' },
+    { e: '🐱', s: 'cat', c: 'animals', k: 'cute kitty' },
+    { e: '🐶', s: 'dog', c: 'animals', k: 'dawg good boy' },
+    { e: '🐸', s: 'frog', c: 'animals', k: 'pepe tea meme' },
+    { e: '🦅', s: 'eagle', c: 'animals', k: 'hawk fly' },
+    { e: '🐧', s: 'penguin', c: 'animals', k: 'cute chill' },
+    { e: '🍕', s: 'pizza', c: 'animals', k: 'food break dinner' },
+    { e: '🍔', s: 'burger', c: 'animals', k: 'food break lunch' },
+    { e: '🍜', s: 'ramen', c: 'animals', k: 'noodles late night student' },
+    { e: ' energy', s: 'redbull', c: 'animals', k: 'monster caffeine drink' },
+  ].map((item) => item.e === ' energy' ? { e: '🥤', s: 'energy', c: 'animals', k: 'redbull monster caffeine drink' } : item);
+
+  const EMOJI_CATS = [
+    { id: 'recent', ico: '🕒', label: 'Recent' },
+    { id: 'smileys', ico: '😀', label: 'Smileys' },
+    { id: 'study', ico: '📚', label: 'Study' },
+    { id: 'reactions', ico: '🔥', label: 'React' },
+    { id: 'gestures', ico: '🙏', label: 'Hands' },
+    { id: 'hearts', ico: '❤️', label: 'Hearts' },
+    { id: 'animals', ico: '🦉', label: 'More' },
+  ];
+
+  const GIF_CATS = [
+    { id: 'favs', label: '⭐ Favs' },
+    { id: 'trending', label: '🔥 Trending' },
+    { id: 'study', label: '📚 Study' },
+    { id: 'hype', label: '🏆 W / Hype' },
+    { id: 'cooked', label: '💀 Cooked' },
+    { id: 'mind', label: '🤯 Mind' },
+    { id: 'lol', label: '😂 LOL' },
+    { id: 'respect', label: '🫡 GG' },
+  ];
+
+  const QUICK_REACT_EMOJIS = ['😂', '🔥', '❤️'];
+
+  function loadFavGifs() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CHAT_FAV_GIFS_KEY) || '[]');
+      return Array.isArray(raw) ? raw.filter((g) => g && g.url) : [];
+    } catch { return []; }
+  }
+
+  function toggleFavGif(gif) {
+    if (!gif?.url) return false;
+    const list = loadFavGifs();
+    const idx = list.findIndex((g) => g.url === gif.url);
+    let saved = false;
+    if (idx >= 0) {
+      list.splice(idx, 1);
+    } else {
+      list.unshift({
+        id: gif.id || gif.url,
+        title: String(gif.title || 'GIF').slice(0, 64),
+        url: gif.url,
+        previewUrl: gif.previewUrl || gif.url,
+      });
+      saved = true;
+    }
+    try { localStorage.setItem(CHAT_FAV_GIFS_KEY, JSON.stringify(list.slice(0, 48))); } catch {}
+    return saved;
+  }
+
+  function loadRecentEmojis() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CHAT_RECENT_EMOJIS_KEY) || '[]');
+      if (Array.isArray(raw) && raw.length) return raw.slice(0, 24);
+    } catch {}
+    return ['😂', '🔥', '💀', '😭', '❤️', '🫡', '🤯', '💯', '🤓', '🙏', '👀', '📚', '☕', '👑', '🤝', '✨'];
+  }
+
+  function rememberEmoji(emoji) {
+    if (!emoji) return;
+    const list = loadRecentEmojis().filter((e) => e !== emoji);
+    list.unshift(emoji);
+    try { localStorage.setItem(CHAT_RECENT_EMOJIS_KEY, JSON.stringify(list.slice(0, 24))); } catch {}
+  }
+
+  function sanitizeGifUrl(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    if (!/^https:\/\//i.test(u) || u.length > 500) return '';
+    try {
+      const parsed = new URL(u);
+      const host = parsed.hostname.toLowerCase();
+      const allowedHost = host === 'media.giphy.com'
+        || /^media\d\.giphy\.com$/.test(host)
+        || host === 'i.giphy.com'
+        || host === 'static.klipy.com'
+        || host.endsWith('.klipy.com')
+        || host === 'media.tenor.com'
+        || host === 'c.tenor.com'
+        || host === 'media1.tenor.com';
+      if (!allowedHost) return '';
+      if (!/\.(?:gif|webp|png|jpg|jpeg)(?:\?.*)?$/i.test(parsed.pathname) && !host.includes('giphy.com') && !host.includes('klipy.com') && !host.includes('tenor.com')) {
+        return '';
+      }
+      return parsed.href;
+    } catch {
+      return '';
+    }
+  }
+
+  function extractMessageGifs(rawText) {
+    const gifs = [];
+    let text = String(rawText || '');
+    // Format 1: [gif:https://...|Title]
+    text = text.replace(/\[gif:(https:\/\/[^\s\]|]+)(?:\|([^\]]{0,80}))?\]/gi, (_m, u, title) => {
+      const safe = sanitizeGifUrl(u);
+      if (safe) {
+        gifs.push({ url: safe, title: String(title || 'GIF').trim() || 'GIF' });
+        return '';
+      }
+      return _m;
+    });
+    // Format 2: Bare pasted trusted GIF URL
+    text = text.replace(/\b(https:\/\/(?:media\d?\.giphy\.com|i\.giphy\.com|static\.klipy\.com|media1?\.tenor\.com|c\.tenor\.com)\/[^\s<>"']+\.(?:gif|webp)(?:\?[^\s<>"']*)?)/gi, (u) => {
+      const safe = sanitizeGifUrl(u);
+      if (safe) {
+        gifs.push({ url: safe, title: 'GIF' });
+        return '';
+      }
+      return u;
+    });
+    return { text: text.trim(), gifs };
+  }
+
+  function isJumbojiText(text) {
+    const s = String(text || '').trim();
+    if (!s || s.length > 24) return false;
+    const stripped = s.replace(/\s+/g, '');
+    if (!stripped) return false;
+    // Strip pictographic emoji sequences; if nothing left and 1..3 clusters -> Jumboji!
+    const withoutEmoji = stripped.replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u{1F3FB}-\u{1F3FF}]/gu, '');
+    if (withoutEmoji.length > 0) return false;
+    const segs = typeof Intl !== 'undefined' && Intl.Segmenter
+      ? [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(stripped)]
+      : [...stripped];
+    return segs.length >= 1 && segs.length <= 3;
+  }
+
+  function formatDiscordClock(ts) {
+    const n = Number(ts || 0);
+    if (!n) return '';
+    try {
+      const d = new Date(n);
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    } catch { return ''; }
+  }
+
+  function formatDiscordTimestamp(ts, nowTs = Date.now()) {
+    const n = Number(ts || 0);
+    if (!n) return '';
+    const diffMs = Math.max(0, nowTs - n);
+    if (diffMs < 45_000) return 'Just now';
+    const d = new Date(n);
+    const cur = new Date(nowTs);
+    const sameDay = d.getFullYear() === cur.getFullYear() && d.getMonth() === cur.getMonth() && d.getDate() === cur.getDate();
+    const hm = formatDiscordClock(n);
+    if (sameDay) return `Today at ${hm}`;
+    const yest = new Date(nowTs - 86_400_000);
+    const isYest = d.getFullYear() === yest.getFullYear() && d.getMonth() === yest.getMonth() && d.getDate() === yest.getDate();
+    if (isYest) return `Yesterday at ${hm}`;
+    return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} at ${hm}`;
+  }
+
+  function formatDiscordDayDivider(ts, nowTs = Date.now()) {
+    const n = Number(ts || 0);
+    if (!n) return '';
+    const d = new Date(n);
+    const cur = new Date(nowTs);
+    if (d.getFullYear() === cur.getFullYear() && d.getMonth() === cur.getMonth() && d.getDate() === cur.getDate()) return 'Today';
+    const yest = new Date(nowTs - 86_400_000);
+    if (d.getFullYear() === yest.getFullYear() && d.getMonth() === yest.getMonth() && d.getDate() === yest.getDate()) return 'Yesterday';
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  function dayBucketKey(ts) {
+    const d = new Date(Number(ts || 0));
+    return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  }
+
+  function parseInlineDmReply(raw) {
+    const s = String(raw || '');
+    const m = s.match(/^>\s*([^:\n]{1,36}):\s*([^\n]{1,120})\n([\s\S]*)$/);
+    if (!m) return { quoteAuthor: '', quoteText: '', body: s };
+    return { quoteAuthor: m[1].trim(), quoteText: m[2].trim(), body: m[3].trim() };
+  }
+
+  function formatChatPreviewSnippet(raw, maxLen = 70) {
+    let s = parseInlineDmReply(raw).body;
+    s = String(s || '').replace(/\[gif:https:\/\/[^\s\]|]+(?:\|([^\]]{0,80}))?\]/gi, (_m, title) => {
+      const clean = String(title || '').trim();
+      return clean && clean.toLowerCase() !== 'gif' ? `🎞️ ${clean}` : '🎞️ GIF';
+    });
+    s = s.replace(/\bhttps:\/\/(?:media\d?\.giphy\.com|i\.giphy\.com|static\.klipy\.com|media1?\.tenor\.com|c\.tenor\.com)\/[^\s<>"']+/gi, '🎞️ GIF');
+    return s.replace(/\s+/g, ' ').trim().slice(0, maxLen);
+  }
+
   function renderChatTextWithMentions(raw) {
-    const safe = esc(String(raw || ''));
-    return safe.replace(/(^|\s)(@(?:Anon\s+[A-Za-z]+\s+#\d{3}|[A-Za-z0-9_ÆØÅæøå.-]{2,24}))/g, '$1<span class="sc-mention-chip">$2</span>');
+    let safe = esc(String(raw || ''));
+    // Discord inline code first (protect inner tokens)
+    const codeTokens = [];
+    safe = safe.replace(/`([^`\n]{1,160})`/g, (_m, code) => {
+      const idx = codeTokens.push(`<code class="sc-inline-code">${code}</code>`) - 1;
+      return `\u0000CODE${idx}\u0000`;
+    });
+    // Discord spoilers ||text||
+    safe = safe.replace(/\|\|([^|\n]{1,220})\|\|/g, '<span class="sc-spoiler" role="button" tabindex="0" title="Click to reveal spoiler">$1</span>');
+    // Discord bold, italic, strikethrough
+    safe = safe.replace(/\*\*([^*\n]{1,300})\*\*/g, '<strong>$1</strong>');
+    safe = safe.replace(/~~([^~\n]{1,220})~~/g, '<del>$1</del>');
+    safe = safe.replace(/(^|[\s(])\*([^*\n]{1,220})\*(?=[\s).,!?]|$)/g, '$1<em>$2</em>');
+    // @mentions
+    safe = safe.replace(/(^|\s)(@(?:Anon\s+[A-Za-z]+\s+#\d{3}|[A-Za-z0-9_ÆØÅæøå.-]{2,24}))/g, '$1<span class="sc-mention-chip">$2</span>');
+    // Restore inline code
+    safe = safe.replace(/\u0000CODE(\d+)\u0000/g, (_m, i) => codeTokens[Number(i)] || '');
+    return safe;
+  }
+
+  function renderDiscordBodyHtml(rawText) {
+    const { text, gifs } = extractMessageGifs(rawText);
+    const favSet = new Set(loadFavGifs().map((g) => g.url));
+    const parts = [];
+    if (text) {
+      if (isJumbojiText(text)) {
+        parts.push(`<div class="sc-dc-text sc-jumboji">${esc(text)}</div>`);
+      } else {
+        parts.push(`<div class="sc-dc-text">${renderChatTextWithMentions(text)}</div>`);
+      }
+    }
+    for (const g of gifs) {
+      const isFav = favSet.has(g.url);
+      parts.push(`<div class="sc-gif-card">`
+        + `<img class="sc-gif-img" src="${esc(g.url)}" alt="${esc(g.title)}" loading="lazy" decoding="async">`
+        + `<span class="sc-gif-badge">GIF</span>`
+        + `<button type="button" class="sc-gif-fav-btn${isFav ? ' is-fav' : ''}" data-sc-fav-gif-url="${esc(g.url)}" data-sc-fav-gif-title="${esc(g.title)}" title="${isFav ? 'Remove from Favorite GIFs' : 'Save to Favorite GIFs'}" aria-label="Favorite GIF">${isFav ? '★' : '☆'}</button>`
+        + `</div>`);
+    }
+    return parts.join('');
+  }
+
+  function renderReactionsBarHtml(reactions, scope, messageId, canReact) {
+    const list = Array.isArray(reactions) ? reactions.filter((r) => r && r.emoji && Number(r.count) > 0) : [];
+    if (!list.length) return '';
+    return `<div class="sc-reactions-bar">${list.map((r) =>
+      `<button type="button" class="sc-react-pill${r.me ? ' is-me' : ''}" data-sc-react-scope="${esc(scope)}" data-sc-react-msg="${esc(messageId)}" data-sc-react-emoji="${esc(r.emoji)}" ${canReact ? '' : 'disabled'} title="${r.me ? 'Remove reaction' : 'Add reaction'}"><span>${esc(r.emoji)}</span><b>${Number(r.count)}</b></button>`
+    ).join('')}${canReact ? `<button type="button" class="sc-react-add-pill" data-sc-open-react-picker="${esc(messageId)}" data-sc-react-scope="${esc(scope)}" title="Add reaction" aria-label="Add reaction">☺+</button>` : ''}</div>`;
+  }
+
+  function getShortcodeMatches(q = '') {
+    const term = String(q || '').trim().toLowerCase();
+    const hits = DISCORD_EMOJIS.filter((item) => !term || item.s.includes(term) || item.k.includes(term));
+    return hits.slice(0, 7);
+  }
+
+  async function loadChatGifs({ q = chatGifQuery, category = chatGifCat, force = false } = {}) {
+    const rerenderKeepGifFocus = () => {
+      if (!(isOpen && paneTab === 'chat' && chatMediaTab === 'gif')) return;
+      const cur = document.activeElement;
+      const wasGifSearch = cur?.id === 'sc-gif-search';
+      const selStart = wasGifSearch ? cur.selectionStart : null;
+      const selEnd = wasGifSearch ? cur.selectionEnd : null;
+      renderPane({ preserveChatFocus: false });
+      if (wasGifSearch) {
+        const el = document.getElementById('sc-gif-search');
+        if (el) {
+          el.focus();
+          try { el.setSelectionRange(selStart ?? el.value.length, selEnd ?? el.value.length); } catch {}
+        }
+      }
+    };
+    if (category === 'favs' && !String(q || '').trim()) {
+      chatGifItems = loadFavGifs();
+      chatGifLoading = false;
+      rerenderKeepGifFocus();
+      return;
+    }
+    const cacheKey = `${String(category || 'trending').toLowerCase()}|${String(q || '').trim().toLowerCase()}`;
+    if (!force && chatGifCache.has(cacheKey)) {
+      const cached = chatGifCache.get(cacheKey);
+      chatGifItems = cached.items || [];
+      chatGifProvider = cached.provider || 'curated';
+      chatGifLoading = false;
+      rerenderKeepGifFocus();
+      return;
+    }
+    const seq = ++chatGifFetchSeq;
+    chatGifLoading = true;
+    rerenderKeepGifFocus();
+    try {
+      const res = await window.StudyCommunity?.searchChatGifs?.({ q, category });
+      if (seq !== chatGifFetchSeq) return;
+      const items = Array.isArray(res?.items) ? res.items : [];
+      chatGifProvider = String(res?.provider || 'curated');
+      chatGifItems = items;
+      chatGifCache.set(cacheKey, { items, provider: chatGifProvider });
+    } catch {
+      if (seq !== chatGifFetchSeq) return;
+      chatGifItems = [];
+    } finally {
+      if (seq === chatGifFetchSeq) {
+        chatGifLoading = false;
+        rerenderKeepGifFocus();
+      }
+    }
+  }
+
+  function renderChatMediaPopoverHtml() {
+    if (!chatMediaTab) return '';
+    const isReactPick = Boolean(chatReactTarget && chatMediaTab === 'emoji');
+    const favSet = new Set(loadFavGifs().map((g) => g.url));
+    if (chatMediaTab === 'gif') {
+      const catBar = GIF_CATS.map((c) =>
+        `<button type="button" class="sc-media-cat${chatGifCat === c.id && !chatGifQuery.trim() ? ' is-active' : ''}" data-sc-gif-cat="${esc(c.id)}">${esc(c.label)}</button>`
+      ).join('');
+      const directGifUrl = sanitizeGifUrl(chatGifQuery.trim());
+      const gridHtml = directGifUrl
+        ? `<div class="sc-gif-direct-box"><img class="sc-gif-img" src="${esc(directGifUrl)}" alt="Custom GIF"><button type="button" class="primary-btn sc-mini-act" data-sc-send-gif-url="${esc(directGifUrl)}" data-sc-send-gif-title="GIF">Send this GIF →</button></div>`
+        : chatGifLoading
+          ? '<div class="sc-media-empty muted">Loading GIFs…</div>'
+          : chatGifItems.length
+            ? `<div class="sc-gif-grid">${chatGifItems.map((g) => {
+                const isFav = favSet.has(g.url);
+                return `<div class="sc-gif-tile">`
+                  + `<button type="button" class="sc-gif-pick-btn" data-sc-send-gif-url="${esc(g.url)}" data-sc-send-gif-title="${esc(g.title || 'GIF')}" title="${esc(g.title || 'Send GIF')}">`
+                  + `<img src="${esc(g.previewUrl || g.url)}" alt="${esc(g.title || 'GIF')}" loading="lazy" decoding="async">`
+                  + `</button>`
+                  + `<button type="button" class="sc-gif-fav-btn${isFav ? ' is-fav' : ''}" data-sc-fav-gif-url="${esc(g.url)}" data-sc-fav-gif-prev="${esc(g.previewUrl || g.url)}" data-sc-fav-gif-title="${esc(g.title || 'GIF')}" title="${isFav ? 'Unfavorite' : 'Favorite'}" aria-label="Favorite">${isFav ? '★' : '☆'}</button>`
+                  + `</div>`;
+              }).join('')}</div>`
+            : `<div class="sc-media-empty muted">${chatGifCat === 'favs' ? 'Star ⭐ any GIF to save it to your Favorites!' : 'No matching GIFs — try "study", "cooked", "hype", "lol", or paste a GIPHY/KLIPY/Tenor .gif link.'}</div>`;
+      const providerBadge = chatGifProvider === 'klipy'
+        ? 'KLIPY · Live'
+        : chatGifProvider === 'giphy'
+          ? 'GIPHY · Live'
+          : 'Study-OS GIFs · KLIPY-ready';
+      return `<div class="sc-media-popover" id="sc-media-popover" role="dialog" aria-label="GIF Picker">`
+        + `<div class="sc-media-head">`
+        + `<div class="sc-media-tabs"><button type="button" class="sc-media-tab is-active" data-sc-media-tab="gif">GIFs</button><button type="button" class="sc-media-tab" data-sc-media-tab="emoji">Emoji</button></div>`
+        + `<span class="sc-media-prov">${esc(providerBadge)}</span>`
+        + `<button type="button" class="sc-act-ico" id="sc-close-media-pop" aria-label="Close picker">×</button>`
+        + `</div>`
+        + `<div class="sc-media-search-row"><input type="search" id="sc-gif-search" value="${esc(chatGifQuery)}" placeholder="Search GIFs or paste a .gif link…" autocomplete="off"></div>`
+        + `<div class="sc-media-cats">${catBar}</div>`
+        + `<div class="sc-media-scroll">${gridHtml}</div>`
+        + `</div>`;
+    }
+    // Emoji Tab (inserts into composer OR reacts to chatReactTarget)
+    const q = chatEmojiQuery.trim().toLowerCase();
+    const recentList = loadRecentEmojis();
+    const emojiItems = q
+      ? DISCORD_EMOJIS.filter((item) => item.s.includes(q) || item.k.includes(q) || item.e === q)
+      : chatEmojiCat === 'recent'
+        ? recentList.map((e) => DISCORD_EMOJIS.find((x) => x.e === e) || { e, s: '', k: '' })
+        : DISCORD_EMOJIS.filter((item) => item.c === chatEmojiCat);
+    const catTabs = EMOJI_CATS.map((c) =>
+      `<button type="button" class="sc-emoji-cat-btn${chatEmojiCat === c.id && !q ? ' is-active' : ''}" data-sc-emoji-cat="${esc(c.id)}" title="${esc(c.label)}">${c.ico}</button>`
+    ).join('');
+    return `<div class="sc-media-popover" id="sc-media-popover" role="dialog" aria-label="Emoji Picker">`
+      + `<div class="sc-media-head">`
+      + (isReactPick
+          ? `<span class="sc-media-react-hdr">Add reaction</span>`
+          : `<div class="sc-media-tabs"><button type="button" class="sc-media-tab" data-sc-media-tab="gif">GIFs</button><button type="button" class="sc-media-tab is-active" data-sc-media-tab="emoji">Emoji</button></div>`)
+      + `<button type="button" class="sc-act-ico" id="sc-close-media-pop" aria-label="Close picker">×</button>`
+      + `</div>`
+      + `<div class="sc-media-search-row"><input type="search" id="sc-emoji-search" value="${esc(chatEmojiQuery)}" placeholder="Search emoji (:fire, skull, study)…" autocomplete="off"></div>`
+      + `<div class="sc-emoji-cat-bar">${catTabs}</div>`
+      + `<div class="sc-media-scroll"><div class="sc-emoji-grid">${emojiItems.map((it) =>
+          `<button type="button" class="sc-emoji-btn" data-sc-pick-emoji="${esc(it.e)}" title="${it.s ? `:${esc(it.s)}:` : ''}">${esc(it.e)}</button>`
+        ).join('') || '<div class="sc-media-empty muted">No matching emoji.</div>'}</div></div>`
+      + `</div>`;
+  }
+
+  function renderShortcodePopoverHtml() {
+    if (!chatShortcodeOpen) return '';
+    const hits = getShortcodeMatches(chatShortcodeQuery);
+    if (!hits.length) return '';
+    return `<div class="sc-mention-pop" id="sc-shortcode-pop">${hits.map((h, idx) =>
+      `<button type="button" class="sc-mention-item${idx === chatShortcodeActiveIdx ? ' is-active' : ''}" data-sc-shortcode-pick="${esc(h.e)}"><span>${esc(h.e)} <strong>:${esc(h.s)}:</strong></span><small class="muted">${esc(h.k.split(' ')[0] || '')}</small></button>`
+    ).join('')}</div>`;
   }
 
   function getMentionCandidates(queryStr = '') {
@@ -1791,69 +2293,85 @@ window.StudyAiTutor = (() => {
             <p class="muted">Global chat unlocks during timed breaks or 18:00–22:30 Oslo time. Your shared tasks &amp; duel history stay open in Inbox.</p>
           </div>`;
       } else {
-        bodyHtml = `
-          <div class="sc-timeline" id="sc-timeline">
-            ${msgs.length ? msgs.map((m) => {
-              const parsed = window.StudyCommunity?.parseMessageDisplay?.(m.message) || { cleanText: m.message, share: null, roomCode: '' };
-              const isAnon = Boolean(m.isAnon);
-              const isMe = Boolean(m.isMine || (!isAnon && m.sender === inboxData?.me?.id));
-              const authorLabel = isAnon ? (m.anonHandle || m.nickname || 'Anonymous') : (m.nickname || 'Student');
-              const avHtml = isAnon
-                ? anonAvatarBadgeHtml(authorLabel, m.anonColor || '#4338ca', 26)
-                : `<button type="button" class="sc-avatar-btn" data-sc-profile-nick="${esc(authorLabel)}" data-sc-profile-id="${esc(m.sender || '')}" title="View ${esc(authorLabel)}'s profile">${avatarHtml(authorLabel, m.avatar, 26)}</button>`;
-              const nameHtml = isAnon
-                ? `<span class="sc-nick-btn" style="cursor:default">${esc(authorLabel)}</span><span class="sc-anon-tag">ANON</span>${isAdminUser && m.adminRealNickname ? `<small class="muted" title="Visible only to Admin">(${esc(m.adminRealNickname)})</small>` : ''}`
-                : `<button type="button" class="sc-nick-btn" data-sc-profile-nick="${esc(authorLabel)}" data-sc-profile-id="${esc(m.sender || '')}">${esc(authorLabel)}</button>`;
-              const replyQuoteHtml = m.replyPreview
-                ? `<div class="sc-reply-quote" data-sc-jump-msg="${esc(m.replyPreview.id)}"><span>↩</span><strong>${esc(m.replyPreview.author)}</strong><span>${esc(m.replyPreview.snippet)}</span></div>`
-                : '';
-              const attHtml = m.attachment
-                ? `<div><button type="button" class="sc-att-chip" data-sc-open-att="${esc(m.attachment.id)}" data-sc-att-name="${esc(m.attachment.filename)}" data-sc-att-mime="${esc(m.attachment.mimeType)}" title="Open ${esc(m.attachment.filename)}">📎 <span>${esc(m.attachment.filename)}</span> <small class="muted">${esc(formatFileBytes(m.attachment.sizeBytes))}</small></button></div>`
-                : '';
-              const dmBtnHtml = !isMe
-                ? (isAnon
-                    ? `<button type="button" class="sc-act-ico" data-sc-anon-dm="${esc(m.id)}" title="DM ${esc(authorLabel)} anonymously (E2EE)">✉</button>`
-                    : `<button type="button" class="sc-act-ico" data-sc-open-dm="${esc(m.sender || '')}" data-sc-open-name="${esc(authorLabel)}" title="Direct message ${esc(authorLabel)}">✉</button>`)
-                : '';
-              const reportBtnHtml = !isMe
-                ? `<button type="button" class="sc-act-ico" data-sc-report-msg="${esc(m.id)}" title="Report message">⚑</button>`
-                : '';
-              const adminBtnsHtml = isAdminUser
-                ? `<button type="button" class="sc-act-ico is-danger" data-sc-admin-mod="delete" data-sc-mod-msg="${esc(m.id)}" title="Admin: Delete message">×</button>${!isMe ? `<button type="button" class="sc-act-ico is-danger" data-sc-admin-mod="mute_24h" data-sc-mod-msg="${esc(m.id)}" title="Admin: Mute real account 24h &amp; delete">🔇</button>` : ''}`
-                : '';
-              return `<div class="sc-comm-msg ${isMe ? 'is-me' : ''}${isAnon ? ' is-anon' : ''}" data-sc-msg-id="${esc(m.id || '')}" style="${isAnon && m.anonColor ? `--sc-anon-color:${esc(m.anonColor)}` : ''}">
-                ${avHtml}
-                <div class="sc-comm-body">
-                  ${replyQuoteHtml}
-                  <div class="sc-comm-meta">
-                    ${nameHtml}
-                    <small class="muted">${esc(formatRelativeShort(m.createdAt, nowTs))}</small>
-                  </div>
-                  ${parsed.cleanText ? `<div class="sc-comm-text">${renderChatTextWithMentions(parsed.cleanText)}</div>` : ''}
-                  ${attHtml}
-                  ${parsed.share ? `<div class="sc-share-chip"><button type="button" class="primary-btn sc-open-share-btn" data-sc-share-url="${esc(parsed.share.url)}">${parsed.share.isPod ? 'Open & Join Pod →' : 'Open Playlist →'}</button></div>` : ''}
-                  ${parsed.roomCode ? `<div class="sc-share-chip"><button type="button" class="primary-btn sc-join-room-btn" data-sc-room="${esc(parsed.roomCode)}">Join Room ${esc(parsed.roomCode)} →</button></div>` : ''}
-                </div>
-                <div class="sc-msg-actions" role="toolbar" aria-label="Message actions">
-                  <button type="button" class="sc-act-ico" data-sc-reply-id="${esc(m.id || '')}" data-sc-reply-author="${esc(authorLabel)}" data-sc-reply-anon="${isAnon ? '1' : '0'}" data-sc-reply-snip="${esc(String(parsed.cleanText || m.attachment?.filename || '').slice(0, 80))}" title="Reply">↩</button>
-                  <button type="button" class="sc-act-ico" data-sc-mention="${esc(authorLabel)}" title="Mention @${esc(authorLabel)}">@</button>
-                  ${dmBtnHtml}
-                  ${reportBtnHtml}
-                  ${adminBtnsHtml}
-                </div>
-              </div>`;
-            }).join('') : '<div class="sc-empty-state"><p class="muted">No messages yet — say hi normally or toggle <strong>🎭 Anon</strong> below!</p></div>'}
-          </div>`;
+        const meNick = inboxData?.me?.nickname || 'You';
+        let prevDay = '';
+        let prevGroupKey = '';
+        let prevTs = 0;
+        const rowsHtml = msgs.length ? msgs.map((m) => {
+          const parsed = window.StudyCommunity?.parseMessageDisplay?.(m.message) || { cleanText: m.message, share: null, roomCode: '' };
+          const isAnon = Boolean(m.isAnon);
+          const isMe = Boolean(m.isMine || (!isAnon && m.sender === inboxData?.me?.id));
+          const authorLabel = isAnon ? (m.anonHandle || m.nickname || 'Anonymous') : (m.nickname || meNick);
+          const dayKey = dayBucketKey(m.createdAt);
+          const dividerHtml = dayKey && dayKey !== prevDay
+            ? `<div class="sc-day-divider"><span>${esc(formatDiscordDayDivider(m.createdAt, nowTs))}</span></div>`
+            : '';
+          const groupKey = isAnon ? `anon:${authorLabel}` : `user:${m.sender || authorLabel}`;
+          const isGrouped = !m.replyPreview && !parsed.share && dayKey === prevDay && groupKey === prevGroupKey && (Number(m.createdAt || 0) - prevTs) <= 300_000;
+          prevDay = dayKey;
+          prevGroupKey = groupKey;
+          prevTs = Number(m.createdAt || 0);
+
+          const avHtml = isAnon
+            ? anonAvatarBadgeHtml(authorLabel, m.anonColor || '#4338ca', 34)
+            : `<button type="button" class="sc-avatar-btn" data-sc-profile-nick="${esc(authorLabel)}" data-sc-profile-id="${esc(m.sender || '')}" title="View ${esc(authorLabel)}'s profile">${avatarHtml(authorLabel, m.avatar, 34)}</button>`;
+          const nameHtml = isAnon
+            ? `<span class="sc-nick-btn" style="cursor:default">${esc(authorLabel)}</span><span class="sc-anon-tag">ANON</span>${isAdminUser && m.adminRealNickname ? `<small class="muted" title="Visible only to Admin">(${esc(m.adminRealNickname)})</small>` : ''}`
+            : `<button type="button" class="sc-nick-btn${isMe ? ' is-self' : ''}" data-sc-profile-nick="${esc(authorLabel)}" data-sc-profile-id="${esc(m.sender || '')}">${esc(authorLabel)}</button>`;
+          const replyQuoteHtml = m.replyPreview
+            ? `<div class="sc-dc-reply-head" data-sc-jump-msg="${esc(m.replyPreview.id)}"><span class="sc-dc-reply-spine" aria-hidden="true"></span><strong>@${esc(m.replyPreview.author)}</strong><span>${esc(m.replyPreview.snippet || 'Attachment')}</span></div>`
+            : '';
+          const attHtml = m.attachment
+            ? `<div class="sc-att-row"><button type="button" class="sc-att-chip" data-sc-open-att="${esc(m.attachment.id)}" data-sc-att-name="${esc(m.attachment.filename)}" data-sc-att-mime="${esc(m.attachment.mimeType)}" title="Open ${esc(m.attachment.filename)}">${/^image\//i.test(m.attachment.mimeType || '') ? '🖼️' : '📎'} <span>${esc(m.attachment.filename)}</span> <small class="muted">${esc(formatFileBytes(m.attachment.sizeBytes))}</small></button></div>`
+            : '';
+          const reactHtml = renderReactionsBarHtml(m.reactions, 'global', m.id, canChat && !myMod.blocked);
+          const dmBtnHtml = !isMe
+            ? (isAnon
+                ? `<button type="button" class="sc-act-ico" data-sc-anon-dm="${esc(m.id)}" title="DM ${esc(authorLabel)} anonymously (E2EE)">✉</button>`
+                : `<button type="button" class="sc-act-ico" data-sc-open-dm="${esc(m.sender || '')}" data-sc-open-name="${esc(authorLabel)}" title="Direct message ${esc(authorLabel)}">✉</button>`)
+            : '';
+          const reportBtnHtml = !isMe
+            ? `<button type="button" class="sc-act-ico" data-sc-report-msg="${esc(m.id)}" title="Report message">⚑</button>`
+            : '';
+          const adminBtnsHtml = isAdminUser
+            ? `<button type="button" class="sc-act-ico is-danger" data-sc-admin-mod="delete" data-sc-mod-msg="${esc(m.id)}" title="Admin: Delete message">×</button>${!isMe ? `<button type="button" class="sc-act-ico is-danger" data-sc-admin-mod="mute_24h" data-sc-mod-msg="${esc(m.id)}" title="Admin: Mute real account 24h &amp; delete">🔇</button>` : ''}`
+            : '';
+          const quickReacts = !myMod.blocked
+            ? QUICK_REACT_EMOJIS.map((em) => `<button type="button" class="sc-act-ico sc-act-emoji" data-sc-react-scope="global" data-sc-react-msg="${esc(m.id)}" data-sc-react-emoji="${esc(em)}" title="React ${esc(em)}">${em}</button>`).join('')
+              + `<button type="button" class="sc-act-ico" data-sc-open-react-picker="${esc(m.id)}" data-sc-react-scope="global" title="Add reaction">☺+</button>`
+            : '';
+          return `${dividerHtml}<div class="sc-dc-msg sc-comm-msg${isGrouped ? ' is-grouped' : ''}${isMe ? ' is-me' : ''}${isAnon ? ' is-anon' : ''}" data-sc-msg-id="${esc(m.id || '')}" style="${isAnon && m.anonColor ? `--sc-anon-color:${esc(m.anonColor)}` : ''}">`
+            + `${replyQuoteHtml}`
+            + `<div class="sc-dc-row">`
+            + (isGrouped
+                ? `<span class="sc-dc-gutter-time" aria-hidden="true">${esc(formatDiscordClock(m.createdAt))}</span>`
+                : `<div class="sc-dc-avatar-col">${avHtml}</div>`)
+            + `<div class="sc-dc-content">`
+            + (isGrouped ? '' : `<div class="sc-dc-meta">${nameHtml}<time class="sc-dc-time" title="${esc(formatDiscordTimestamp(m.createdAt, nowTs))}">${esc(formatDiscordTimestamp(m.createdAt, nowTs))}</time></div>`)
+            + `${parsed.cleanText ? renderDiscordBodyHtml(parsed.cleanText) : ''}`
+            + `${attHtml}`
+            + `${parsed.share ? `<div class="sc-share-chip"><button type="button" class="primary-btn sc-open-share-btn" data-sc-share-url="${esc(parsed.share.url)}">${parsed.share.isPod ? 'Open & Join Pod →' : 'Open Playlist →'}</button></div>` : ''}`
+            + `${parsed.roomCode ? `<div class="sc-share-chip"><button type="button" class="primary-btn sc-join-room-btn" data-sc-room="${esc(parsed.roomCode)}">Join Room ${esc(parsed.roomCode)} →</button></div>` : ''}`
+            + `${reactHtml}`
+            + `</div></div>`
+            + `<div class="sc-msg-actions" role="toolbar" aria-label="Message actions">`
+            + `${quickReacts}`
+            + `<button type="button" class="sc-act-ico" data-sc-reply-id="${esc(m.id || '')}" data-sc-reply-author="${esc(authorLabel)}" data-sc-reply-anon="${isAnon ? '1' : '0'}" data-sc-reply-snip="${esc(formatChatPreviewSnippet(parsed.cleanText || m.attachment?.filename || '', 80))}" title="Reply">↩</button>`
+            + `<button type="button" class="sc-act-ico" data-sc-mention="${esc(authorLabel)}" title="Mention @${esc(authorLabel)}">@</button>`
+            + `${dmBtnHtml}${reportBtnHtml}${adminBtnsHtml}`
+            + `</div></div>`;
+        }).join('') : `<div class="sc-dc-welcome"><div class="sc-dc-welcome-ico">#</div><h3>Welcome to #Community!</h3><p class="muted">Say hi to classmates on break, send GIFs &amp; reactions, or flip <strong>🎭 Anon</strong> below.</p></div>`;
+
+        bodyHtml = `<div class="sc-timeline sc-dc-timeline" id="sc-timeline">${rowsHtml}</div>`;
         const draft = chatDraftByKey.get('community') || '';
         const mentionCands = chatMentionOpen ? getMentionCandidates(chatMentionQuery) : [];
         const mentionPopHtml = chatMentionOpen && mentionCands.length
-          ? `<div class="sc-mention-pop" id="sc-mention-pop">${mentionCands.map((c, idx) => `
-              <button type="button" class="sc-mention-item${idx === chatMentionActiveIdx ? ' is-active' : ''}" data-sc-mention-pick="${esc(c.label)}">
-                <span><strong>@${esc(c.label)}</strong></span>
-                ${c.isAnon ? '<span class="sc-anon-tag">ANON</span>' : '<small class="muted">Member</small>'}
-              </button>
-            `).join('')}</div>`
+          ? `<div class="sc-mention-pop" id="sc-mention-pop">${mentionCands.map((c, idx) =>
+              `<button type="button" class="sc-mention-item${idx === chatMentionActiveIdx ? ' is-active' : ''}" data-sc-mention-pick="${esc(c.label)}"><span><strong>@${esc(c.label)}</strong></span>${c.isAnon ? '<span class="sc-anon-tag">ANON</span>' : '<small class="muted">Member</small>'}</button>`
+            ).join('')}</div>`
           : '';
+        const shortcodePopHtml = !mentionPopHtml ? renderShortcodePopoverHtml() : '';
+        const mediaPopHtml = renderChatMediaPopoverHtml();
         const replyBarHtml = chatReplyTarget
           ? `<div class="sc-composer-context"><span>↩ Replying to <strong>${esc(chatReplyTarget.author)}</strong>: ${esc(chatReplyTarget.snippet.slice(0, 48))}</span><button type="button" class="sc-act-ico" id="sc-clear-reply" aria-label="Cancel reply">×</button></div>`
           : '';
@@ -1865,25 +2383,28 @@ window.StudyAiTutor = (() => {
           : '';
         composerHtml = myMod.blocked
           ? `<div class="ai-composer-zone ai-codex-composer-zone"><div class="sc-mod-banner">${esc(myMod.banned ? 'Your account is banned from Study-OS chat.' : 'Your account is currently muted in Study-OS chat.')}</div></div>`
-          : `<div class="ai-composer-zone ai-codex-composer-zone">
-            ${mentionPopHtml}
-            <form class="ai-composer-card ai-codex-composer sc-composer${chatAnonMode ? ' is-anon-mode' : ''}" id="sc-chat-form">
-              ${anonHintHtml}
-              ${replyBarHtml}
-              ${fileBarHtml}
+          : `<div class="ai-composer-zone ai-codex-composer-zone sc-dc-composer-zone">
+            ${mediaPopHtml}${mentionPopHtml}${shortcodePopHtml}
+            <form class="sc-dc-composer sc-composer${chatAnonMode ? ' is-anon-mode' : ''}" id="sc-chat-form">
+              ${anonHintHtml}${replyBarHtml}${fileBarHtml}
               <input type="file" id="sc-file-input" accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.txt,.md,.csv,.py,.json" hidden>
-              <textarea id="sc-chat-input" rows="1" maxlength="1500" placeholder="${esc(chatAnonMode ? `Message #Community as ${myAnonAlias.handle}…` : 'Message #Community… (@ to mention)')}" ${chatSending ? 'disabled' : ''}>${esc(draft)}</textarea>
-              <div class="sc-composer-bar">
-                <div class="sc-composer-tools">
-                  <div class="sc-layer-toggle" role="group" aria-label="Chat identity layer">
-                    <button type="button" class="sc-layer-btn${!chatAnonMode ? ' is-active' : ''}" data-sc-layer="normal" title="Post with your real Study-OS profile">Normal</button>
-                    <button type="button" class="sc-layer-btn${chatAnonMode ? ' is-active is-anon' : ''}" data-sc-layer="anon" title="Post anonymously as ${esc(myAnonAlias.handle)} — others can DM you anonymously (E2EE)">🎭 Anon</button>
-                  </div>
-                  <button type="button" class="sc-act-ico" id="sc-attach-btn" title="Attach image, PDF, or study file (max 1.5 MB)" aria-label="Attach file">📎</button>
+              <div class="sc-dc-input-row">
+                <button type="button" class="sc-dc-plus-btn" id="sc-attach-btn" title="Attach image, PDF, or study file (max 1.5 MB)" aria-label="Attach file">+</button>
+                <textarea id="sc-chat-input" rows="1" maxlength="1500" placeholder="${esc(chatAnonMode ? `Message #Community as ${myAnonAlias.handle}` : 'Message #Community')}" ${chatSending ? 'disabled' : ''}>${esc(draft)}</textarea>
+                <div class="sc-dc-input-tools">
+                  <button type="button" class="sc-dc-gif-btn${chatMediaTab === 'gif' ? ' is-active' : ''}" id="sc-open-gif-btn" title="Send a GIF" aria-label="Open GIF picker">GIF</button>
+                  <button type="button" class="sc-dc-tool-btn${chatMediaTab === 'emoji' && !chatReactTarget ? ' is-active' : ''}" id="sc-open-emoji-btn" title="Insert emoji" aria-label="Open emoji picker">☺</button>
+                  <button type="submit" class="ai-send-circle ai-codex-send sc-dc-send" id="sc-send-btn" title="Send (Enter)" aria-label="Send message" ${chatSending || (!draft.trim() && !chatPendingFile) ? 'disabled' : ''}>
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
+                  </button>
                 </div>
-                <button type="submit" class="ai-send-circle ai-codex-send" id="sc-send-btn" title="Send (Enter)" aria-label="Send message" ${chatSending || (!draft.trim() && !chatPendingFile) ? 'disabled' : ''}>
-                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
-                </button>
+              </div>
+              <div class="sc-dc-composer-foot">
+                <div class="sc-layer-toggle" role="group" aria-label="Chat identity layer">
+                  <button type="button" class="sc-layer-btn${!chatAnonMode ? ' is-active' : ''}" data-sc-layer="normal" title="Post with your real Study-OS profile">Normal</button>
+                  <button type="button" class="sc-layer-btn${chatAnonMode ? ' is-active is-anon' : ''}" data-sc-layer="anon" title="Post anonymously as ${esc(myAnonAlias.handle)} — others can DM you anonymously (E2EE)">🎭 Anon</button>
+                </div>
+                <span class="sc-dc-hint muted">**bold** · ||spoiler|| · :emoji:</span>
               </div>
             </form>
           </div>`;
@@ -1891,6 +2412,7 @@ window.StudyAiTutor = (() => {
     } else if (chatView === 'anon_dm' && anonDmThreadId) {
       const th = anonDmThread || (inboxData?.anonDmThreads || []).find((t) => t.threadId === anonDmThreadId) || {};
       const peerAlias = th.peerAlias || 'Anonymous';
+      const myAliasLabel = th.myAlias || myAnonAlias.handle;
       const displayPeer = th.mutualReveal && th.peerRealNickname ? `${peerAlias} · ${th.peerRealNickname}` : peerAlias;
       const e2eeBadge = th.e2eeReady
         ? `<span class="sc-e2ee-pill" title="End-to-end encrypted (ECDH P-256 + AES-GCM-256)${anonDmSafetyCode ? ` · Safety code ${anonDmSafetyCode}` : ''}">🔒 E2EE${anonDmSafetyCode ? ` · ${esc(anonDmSafetyCode)}` : ''}</span>`
@@ -1899,7 +2421,7 @@ window.StudyAiTutor = (() => {
         <div class="ai-codex-subbar sc-dm-subbar">
           <button type="button" class="ai-codex-back-btn" id="sc-back-inbox" title="Back to Inbox">←</button>
           <div class="sc-peer-header-btn" style="cursor:default">
-            ${anonAvatarBadgeHtml(peerAlias, th.peerColor || '#4338ca', 26)}
+            ${anonAvatarBadgeHtml(peerAlias, th.peerColor || '#4338ca', 28)}
             <span class="sc-peer-header-copy">
               <strong>${esc(displayPeer)}</strong>
               <small class="muted">${e2eeBadge}</small>
@@ -1913,27 +2435,56 @@ window.StudyAiTutor = (() => {
           </div>
         </div>`;
       const byIdMap = new Map(anonDmMessages.map((m) => [m.id, m]));
+      let prevDay = '';
+      let prevMine = null;
+      let prevTs = 0;
       const timelineHtml = anonDmLoading && !anonDmMessages.length
         ? '<div class="sc-empty-state"><p class="muted">Decrypting anonymous thread…</p></div>'
         : anonDmMessages.length
           ? anonDmMessages.map((m) => {
               const rep = m.replyToId ? byIdMap.get(m.replyToId) : null;
+              const dayKey = dayBucketKey(m.createdAt);
+              const dividerHtml = dayKey && dayKey !== prevDay
+                ? `<div class="sc-day-divider"><span>${esc(formatDiscordDayDivider(m.createdAt, nowTs))}</span></div>`
+                : '';
+              const isGrouped = !rep && dayKey === prevDay && prevMine === Boolean(m.isMine) && (Number(m.createdAt || 0) - prevTs) <= 300_000;
+              prevDay = dayKey;
+              prevMine = Boolean(m.isMine);
+              prevTs = Number(m.createdAt || 0);
+              const authorLabel = m.isMine ? myAliasLabel : peerAlias;
+              const authorColor = m.isMine ? (myAnonAlias.color || '#0f766e') : (th.peerColor || '#4338ca');
               const repHtml = rep
-                ? `<div class="sc-reply-quote"><span>↩</span><strong>${esc(rep.isMine ? 'You' : peerAlias)}</strong><span>${esc(String(rep.text || rep.attachment?.filename || '').slice(0, 60))}</span></div>`
+                ? `<div class="sc-dc-reply-head" data-sc-jump-msg="${esc(rep.id)}"><span class="sc-dc-reply-spine" aria-hidden="true"></span><strong>@${esc(rep.isMine ? myAliasLabel : peerAlias)}</strong><span>${esc(formatChatPreviewSnippet(rep.text || rep.attachment?.filename || '', 60))}</span></div>`
                 : '';
               const attHtml = m.attachment
-                ? `<div><button type="button" class="sc-att-chip" data-sc-open-att="${esc(m.attachment.id)}" data-sc-att-name="${esc(m.attachment.filename)}" data-sc-att-mime="${esc(m.attachment.mimeType)}" data-sc-att-enc="${m.attachment.isEncrypted ? '1' : '0'}" data-sc-att-spub="${esc(m.senderPubJwk || '')}">${m.attachment.isEncrypted ? '🔒' : '📎'} <span>${esc(m.attachment.filename)}</span> <small class="muted">${esc(formatFileBytes(m.attachment.sizeBytes))}</small></button></div>`
+                ? `<div class="sc-att-row"><button type="button" class="sc-att-chip" data-sc-open-att="${esc(m.attachment.id)}" data-sc-att-name="${esc(m.attachment.filename)}" data-sc-att-mime="${esc(m.attachment.mimeType)}" data-sc-att-enc="${m.attachment.isEncrypted ? '1' : '0'}" data-sc-att-spub="${esc(m.senderPubJwk || '')}">${m.attachment.isEncrypted ? '🔒' : '📎'} <span>${esc(m.attachment.filename)}</span> <small class="muted">${esc(formatFileBytes(m.attachment.sizeBytes))}</small></button></div>`
                 : '';
-              return `<div class="sc-event-row ${m.isMine ? 'is-me' : 'is-them'}" style="position:relative">`
-                + `<div class="sc-dm-bubble is-rich">${repHtml}${m.text ? `<div class="sc-dm-text">${renderChatTextWithMentions(m.text)}</div>` : ''}${attHtml}<small class="sc-dm-time">${m.isEncrypted ? '🔒 ' : ''}${esc(formatRelativeShort(m.createdAt, nowTs))}</small></div>`
-                + `<div class="sc-msg-actions"><button type="button" class="sc-act-ico" data-sc-reply-id="${esc(m.id)}" data-sc-reply-author="${esc(m.isMine ? 'You' : peerAlias)}" data-sc-reply-anon="1" data-sc-reply-snip="${esc(String(m.text || m.attachment?.filename || '').slice(0, 70))}" title="Reply">↩</button></div>`
+              const reactHtml = renderReactionsBarHtml(m.reactions, 'anon_dm', m.id, canChat && !myMod.blocked);
+              const quickReacts = canChat && !myMod.blocked
+                ? QUICK_REACT_EMOJIS.map((em) => `<button type="button" class="sc-act-ico sc-act-emoji" data-sc-react-scope="anon_dm" data-sc-react-msg="${esc(m.id)}" data-sc-react-emoji="${esc(em)}" title="React ${esc(em)}">${em}</button>`).join('')
+                  + `<button type="button" class="sc-act-ico" data-sc-open-react-picker="${esc(m.id)}" data-sc-react-scope="anon_dm" title="Add reaction">☺+</button>`
+                : '';
+              return `${dividerHtml}<div class="sc-dc-msg is-anon${isGrouped ? ' is-grouped' : ''}${m.isMine ? ' is-me' : ''}" data-sc-msg-id="${esc(m.id)}" style="--sc-anon-color:${esc(authorColor)}">`
+                + `${repHtml}`
+                + `<div class="sc-dc-row">`
+                + (isGrouped
+                    ? `<span class="sc-dc-gutter-time" aria-hidden="true">${esc(formatDiscordClock(m.createdAt))}</span>`
+                    : `<div class="sc-dc-avatar-col">${anonAvatarBadgeHtml(authorLabel, authorColor, 34)}</div>`)
+                + `<div class="sc-dc-content">`
+                + (isGrouped ? '' : `<div class="sc-dc-meta"><span class="sc-nick-btn" style="cursor:default">${esc(authorLabel)}</span>${m.isEncrypted ? '<span class="sc-anon-tag" title="End-to-end encrypted">🔒 E2EE</span>' : ''}<time class="sc-dc-time">${esc(formatDiscordTimestamp(m.createdAt, nowTs))}</time></div>`)
+                + `${m.text ? renderDiscordBodyHtml(m.text) : ''}`
+                + `${attHtml}${reactHtml}`
+                + `</div></div>`
+                + `<div class="sc-msg-actions" role="toolbar" aria-label="Message actions">${quickReacts}<button type="button" class="sc-act-ico" data-sc-reply-id="${esc(m.id)}" data-sc-reply-author="${esc(m.isMine ? myAliasLabel : peerAlias)}" data-sc-reply-anon="1" data-sc-reply-snip="${esc(formatChatPreviewSnippet(m.text || m.attachment?.filename || '', 70))}" title="Reply">↩</button></div>`
                 + `</div>`;
             }).join('')
-          : `<div class="sc-empty-state"><p class="muted">🔒 Private anonymous thread with <strong>${esc(peerAlias)}</strong>. Messages &amp; shared files are end-to-end encrypted — neither of you sees the other's real account unless you both click <strong>Reveal</strong>.</p></div>`;
+          : `<div class="sc-dc-welcome">${anonAvatarBadgeHtml(peerAlias, th.peerColor || '#4338ca', 48)}<h3>${esc(peerAlias)}</h3><p class="muted">🔒 End-to-end encrypted anonymous thread. Messages, GIFs &amp; files stay private unless you both click <strong>Reveal</strong>.</p></div>`;
       bodyHtml = `
         ${!canChat ? '<div class="sc-focus-bar">Focus mode · Previous messages stay readable. Live sending unlocks on break or 18:00–22:30 Oslo.</div>' : ''}
-        <div class="sc-timeline" id="sc-timeline">${timelineHtml}</div>`;
+        <div class="sc-timeline sc-dc-timeline" id="sc-timeline">${timelineHtml}</div>`;
       const draft = chatDraftByKey.get(`anon_dm:${anonDmThreadId}`) || '';
+      const shortcodePopHtml = renderShortcodePopoverHtml();
+      const mediaPopHtml = renderChatMediaPopoverHtml();
       const replyBarHtml = chatReplyTarget
         ? `<div class="sc-composer-context"><span>↩ Replying to <strong>${esc(chatReplyTarget.author)}</strong>: ${esc(chatReplyTarget.snippet.slice(0, 48))}</span><button type="button" class="sc-act-ico" id="sc-clear-reply" aria-label="Cancel reply">×</button></div>`
         : '';
@@ -1943,21 +2494,23 @@ window.StudyAiTutor = (() => {
       composerHtml = myMod.blocked
         ? `<div class="ai-composer-zone ai-codex-composer-zone"><div class="sc-mod-banner">${esc(myMod.banned ? 'Your account is banned from Study-OS chat.' : 'Your account is currently muted in Study-OS chat.')}</div></div>`
         : canChat
-          ? `<div class="ai-composer-zone ai-codex-composer-zone">
-              <form class="ai-composer-card ai-codex-composer sc-composer is-anon-mode" id="sc-chat-form">
-                ${replyBarHtml}
-                ${fileBarHtml}
+          ? `<div class="ai-composer-zone ai-codex-composer-zone sc-dc-composer-zone">
+              ${mediaPopHtml}${shortcodePopHtml}
+              <form class="sc-dc-composer sc-composer is-anon-mode" id="sc-chat-form">
+                ${replyBarHtml}${fileBarHtml}
                 <input type="file" id="sc-file-input" accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.txt,.md,.csv,.py,.json" hidden>
-                <textarea id="sc-chat-input" rows="1" maxlength="1500" placeholder="🔒 Encrypted message to ${esc(peerAlias)}…" ${chatSending ? 'disabled' : ''}>${esc(draft)}</textarea>
-                <div class="sc-composer-bar">
-                  <div class="sc-composer-tools">
-                    <button type="button" class="sc-act-ico" id="sc-attach-btn" title="Share encrypted image, PDF, or file (max 1.5 MB)" aria-label="Attach encrypted file">📎</button>
-                    <small class="muted">You: <strong>${esc(th.myAlias || myAnonAlias.handle)}</strong></small>
+                <div class="sc-dc-input-row">
+                  <button type="button" class="sc-dc-plus-btn" id="sc-attach-btn" title="Share encrypted image, PDF, or file (max 1.5 MB)" aria-label="Attach encrypted file">+</button>
+                  <textarea id="sc-chat-input" rows="1" maxlength="1500" placeholder="🔒 Message ${esc(peerAlias)}…" ${chatSending ? 'disabled' : ''}>${esc(draft)}</textarea>
+                  <div class="sc-dc-input-tools">
+                    <button type="button" class="sc-dc-gif-btn${chatMediaTab === 'gif' ? ' is-active' : ''}" id="sc-open-gif-btn" title="Send encrypted GIF" aria-label="Open GIF picker">GIF</button>
+                    <button type="button" class="sc-dc-tool-btn${chatMediaTab === 'emoji' && !chatReactTarget ? ' is-active' : ''}" id="sc-open-emoji-btn" title="Insert emoji" aria-label="Open emoji picker">☺</button>
+                    <button type="submit" class="ai-send-circle ai-codex-send sc-dc-send" id="sc-send-btn" title="Send encrypted (Enter)" aria-label="Send encrypted message" ${chatSending || (!draft.trim() && !chatPendingFile) ? 'disabled' : ''}>
+                      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
+                    </button>
                   </div>
-                  <button type="submit" class="ai-send-circle ai-codex-send" id="sc-send-btn" title="Send encrypted (Enter)" aria-label="Send encrypted message" ${chatSending || (!draft.trim() && !chatPendingFile) ? 'disabled' : ''}>
-                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
-                  </button>
                 </div>
+                <div class="sc-dc-composer-foot"><small class="muted">🔒 You: <strong>${esc(myAliasLabel)}</strong></small><span class="sc-dc-hint muted">E2EE · GIFs &amp; files</span></div>
               </form>
             </div>`
           : `<div class="sc-locked-composer"><span>${uiIco('lock', { size: 13 })} Live messaging opens on break or 18:00–22:30 Oslo</span></div>`;
@@ -1965,6 +2518,9 @@ window.StudyAiTutor = (() => {
       const contact = (inboxData?.contacts || []).find((c) => c.id === chatPeerId);
       const peerName = contact?.nickname || chatPeerName || 'Classmate';
       const peerAvatar = contact?.avatar || '';
+      const peerOnline = contact?.mode === 'working' || contact?.mode === 'break';
+      const meName = inboxData?.me?.nickname || 'You';
+      const meAvatar = inboxData?.me?.avatar || '';
       const lastAct = contact?.mode === 'working'
         ? (contact?.activity ? `Studying · ${contact.activity}` : 'Studying now')
         : contact?.mode === 'break' ? 'On break'
@@ -1975,7 +2531,7 @@ window.StudyAiTutor = (() => {
         <div class="ai-codex-subbar sc-dm-subbar">
           <button type="button" class="ai-codex-back-btn" id="sc-back-inbox" title="Back to Inbox">←</button>
           <button type="button" class="sc-peer-header-btn" data-sc-profile-id="${esc(chatPeerId)}" data-sc-profile-nick="${esc(peerName)}" title="Inspect ${esc(peerName)}'s profile">
-            ${avatarHtml(peerName, peerAvatar, 26)}
+            <span class="lb-avatar-wrap">${avatarHtml(peerName, peerAvatar, 28)}${peerOnline ? `<span class="lb-online-dot ${contact?.mode === 'break' ? 'is-break' : ''}"></span>` : ''}</span>
             <span class="sc-peer-header-copy">
               <strong>${esc(peerName)}</strong>
               <small class="muted">${esc(lastAct)}</small>
@@ -1987,9 +2543,20 @@ window.StudyAiTutor = (() => {
           </div>
         </div>`;
 
+      let prevDay = '';
+      let prevSenderKey = '';
+      let prevTs = 0;
       const timelineHtml = events.length
         ? events.map((ev) => {
+            const evTs = Number(ev.ts || 0);
+            const dayKey = dayBucketKey(evTs);
+            const dividerHtml = dayKey && dayKey !== prevDay
+              ? `<div class="sc-day-divider"><span>${esc(formatDiscordDayDivider(evTs, nowTs))}</span></div>`
+              : '';
             if (ev.kind === 'duel') {
+              prevDay = dayKey;
+              prevSenderKey = '';
+              prevTs = evTs;
               const d = ev.data;
               const isAsync = Boolean(d.isAsync && d.roomCode);
               const sm = d.roomClosed && d.myScore != null && d.oppScore != null
@@ -2026,64 +2593,91 @@ window.StudyAiTutor = (() => {
                 }
                 acts.push(`<button type="button" class="ghost-btn sc-mini-act" data-sc-duel-rematch="${esc(d.subject || 'mixed')}">${uiIco('swords', { size: 13 })} Rematch</button>`);
               }
-              return `
-                <div class="sc-event-row ${ev.fromMe ? 'is-me' : 'is-them'}">
-                  <div class="sc-duel-card ${sm.cls}">
-                    <div class="sc-duel-top">
-                      <span>${isAsync ? uiIco('zap', { size: 13 }) : uiIco('swords', { size: 13 })} ${d.direction === 'incoming' ? `${esc(peerName)} challenged you` : 'You sent a duel'}</span>
-                      <span class="sc-duel-pill ${sm.cls}">${esc(sm.label)}</span>
-                    </div>
-                    <div class="sc-duel-sub">${esc(subj)}${eloTag} · <small>${esc(formatRelativeShort(d.updatedAt || d.createdAt, nowTs))}</small></div>
-                    ${d.note ? `<div class="sc-duel-note">“${esc(d.note)}”</div>` : ''}
-                    ${acts.length ? `<div class="sc-duel-acts">${acts.join('')}</div>` : ''}
-                  </div>
-                </div>`;
+              return `${dividerHtml}<div class="sc-dc-embed-row"><div class="sc-duel-card ${sm.cls}">`
+                + `<div class="sc-duel-top"><span>${isAsync ? uiIco('zap', { size: 13 }) : uiIco('swords', { size: 13 })} ${d.direction === 'incoming' ? `${esc(peerName)} challenged you` : 'You sent a duel'}</span><span class="sc-duel-pill ${sm.cls}">${esc(sm.label)}</span></div>`
+                + `<div class="sc-duel-sub">${esc(subj)}${eloTag} · <small>${esc(formatRelativeShort(d.updatedAt || d.createdAt, nowTs))}</small></div>`
+                + `${d.note ? `<div class="sc-duel-note">“${esc(d.note)}”</div>` : ''}`
+                + `${acts.length ? `<div class="sc-duel-acts">${acts.join('')}</div>` : ''}`
+                + `</div></div>`;
             }
             const m = ev.data;
             const parsed = window.StudyCommunity?.parseMessageDisplay?.(m.message) || { cleanText: m.message, share: null, roomCode: '' };
+            const authorName = ev.fromMe ? meName : peerName;
+            const authorAvatar = ev.fromMe ? meAvatar : peerAvatar;
+            const authorId = ev.fromMe ? (inboxData?.me?.id || '') : chatPeerId;
             if (parsed.share) {
+              prevDay = dayKey;
+              prevSenderKey = '';
+              prevTs = evTs;
               const cleanTitle = parsed.cleanText.replace(/^(?:📚\s*)?(?:Shared playlist|Study Together invite)\s*:\s*/i, '').trim() || 'Shared Study Task';
-              return `
-                <div class="sc-event-row ${ev.fromMe ? 'is-me' : 'is-them'}">
-                  <div class="sc-share-card">
-                    <div class="sc-share-head">
-                      <span>${uiIco('book', { size: 13 })} ${parsed.share.isPod ? 'Study Together Invite' : 'Shared Task / Playlist'}</span>
-                      <small class="muted">${esc(formatRelativeShort(m.createdAt, nowTs))}</small>
-                    </div>
-                    <div class="sc-share-title">${esc(cleanTitle)}</div>
-                    <button type="button" class="primary-btn sc-open-share-btn" data-sc-share-url="${esc(parsed.share.url)}">${parsed.share.isPod ? 'Open & Join Pod →' : 'Open Playlist →'}</button>
-                  </div>
-                </div>`;
+              return `${dividerHtml}<div class="sc-dc-msg${ev.fromMe ? ' is-me' : ''}"><div class="sc-dc-row">`
+                + `<div class="sc-dc-avatar-col">${avatarHtml(authorName, authorAvatar, 34)}</div>`
+                + `<div class="sc-dc-content"><div class="sc-dc-meta"><span class="sc-nick-btn${ev.fromMe ? ' is-self' : ''}">${esc(authorName)}</span><time class="sc-dc-time">${esc(formatDiscordTimestamp(m.createdAt, nowTs))}</time></div>`
+                + `<div class="sc-share-card"><div class="sc-share-head"><span>${uiIco('book', { size: 13 })} ${parsed.share.isPod ? 'Study Together Invite' : 'Shared Task / Playlist'}</span></div><div class="sc-share-title">${esc(cleanTitle)}</div><button type="button" class="primary-btn sc-open-share-btn" data-sc-share-url="${esc(parsed.share.url)}">${parsed.share.isPod ? 'Open & Join Pod →' : 'Open Playlist →'}</button></div>`
+                + `</div></div></div>`;
             }
-            return `
-              <div class="sc-event-row ${ev.fromMe ? 'is-me' : 'is-them'}">
-                <div class="sc-dm-bubble">
-                  <div>${esc(parsed.cleanText)}</div>
-                  ${parsed.roomCode ? `<div class="sc-share-chip"><button type="button" class="primary-btn sc-join-room-btn" data-sc-room="${esc(parsed.roomCode)}">Join Room ${esc(parsed.roomCode)} →</button></div>` : ''}
-                  <small class="sc-dm-time">${esc(formatRelativeShort(m.createdAt, nowTs))}</small>
-                </div>
-              </div>`;
+            const dmRep = parseInlineDmReply(parsed.cleanText);
+            const senderKey = ev.fromMe ? 'me' : 'peer';
+            const isGrouped = !dmRep.quoteAuthor && dayKey === prevDay && senderKey === prevSenderKey && (evTs - prevTs) <= 300_000;
+            prevDay = dayKey;
+            prevSenderKey = senderKey;
+            prevTs = evTs;
+            const repHtml = dmRep.quoteAuthor
+              ? `<div class="sc-dc-reply-head"><span class="sc-dc-reply-spine" aria-hidden="true"></span><strong>@${esc(dmRep.quoteAuthor)}</strong><span>${esc(dmRep.quoteText)}</span></div>`
+              : '';
+            const reactHtml = renderReactionsBarHtml(m.reactions, 'dm', m.id, canChat && !myMod.blocked);
+            const quickReacts = canChat && !myMod.blocked && m.id
+              ? QUICK_REACT_EMOJIS.map((em) => `<button type="button" class="sc-act-ico sc-act-emoji" data-sc-react-scope="dm" data-sc-react-msg="${esc(m.id)}" data-sc-react-emoji="${esc(em)}" title="React ${esc(em)}">${em}</button>`).join('')
+                + `<button type="button" class="sc-act-ico" data-sc-open-react-picker="${esc(m.id)}" data-sc-react-scope="dm" title="Add reaction">☺+</button>`
+              : '';
+            const snip = formatChatPreviewSnippet(dmRep.body || parsed.cleanText || '', 75);
+            return `${dividerHtml}<div class="sc-dc-msg${isGrouped ? ' is-grouped' : ''}${ev.fromMe ? ' is-me' : ''}" data-sc-msg-id="${esc(m.id || '')}">`
+              + `${repHtml}`
+              + `<div class="sc-dc-row">`
+              + (isGrouped
+                  ? `<span class="sc-dc-gutter-time" aria-hidden="true">${esc(formatDiscordClock(m.createdAt))}</span>`
+                  : `<div class="sc-dc-avatar-col"><button type="button" class="sc-avatar-btn" data-sc-profile-nick="${esc(authorName)}" data-sc-profile-id="${esc(authorId)}">${avatarHtml(authorName, authorAvatar, 34)}</button></div>`)
+              + `<div class="sc-dc-content">`
+              + (isGrouped ? '' : `<div class="sc-dc-meta"><button type="button" class="sc-nick-btn${ev.fromMe ? ' is-self' : ''}" data-sc-profile-nick="${esc(authorName)}" data-sc-profile-id="${esc(authorId)}">${esc(authorName)}</button><time class="sc-dc-time">${esc(formatDiscordTimestamp(m.createdAt, nowTs))}</time></div>`)
+              + `${renderDiscordBodyHtml(dmRep.body)}`
+              + `${parsed.roomCode ? `<div class="sc-share-chip"><button type="button" class="primary-btn sc-join-room-btn" data-sc-room="${esc(parsed.roomCode)}">Join Room ${esc(parsed.roomCode)} →</button></div>` : ''}`
+              + `${reactHtml}`
+              + `</div></div>`
+              + `<div class="sc-msg-actions" role="toolbar" aria-label="Message actions">${quickReacts}<button type="button" class="sc-act-ico" data-sc-reply-id="${esc(m.id || '')}" data-sc-reply-author="${esc(authorName)}" data-sc-reply-anon="0" data-sc-reply-snip="${esc(snip)}" title="Reply">↩</button></div>`
+              + `</div>`;
           }).join('')
-        : `<div class="sc-empty-state"><p class="muted">No messages, shared tasks, or duels with <strong>${esc(peerName)}</strong> yet.${canChat ? ' Send a message below!' : ''}</p></div>`;
+        : `<div class="sc-dc-welcome">${avatarHtml(peerName, peerAvatar, 54)}<h3>${esc(peerName)}</h3><p class="muted">This is the beginning of your direct message history with <strong>${esc(peerName)}</strong>.${canChat ? ' Send a message, GIF, or emoji below!' : ''}</p></div>`;
 
       bodyHtml = `
         ${!canChat ? '<div class="sc-focus-bar">Focus mode · Shared tasks &amp; duel history shown. Live DMs unlock on break or 18:00–22:30 Oslo.</div>' : ''}
-        <div class="sc-timeline" id="sc-timeline">${timelineHtml}</div>`;
+        <div class="sc-timeline sc-dc-timeline" id="sc-timeline">${timelineHtml}</div>`;
 
       const draft = chatDraftByKey.get(`dm:${chatPeerId}`) || '';
-      composerHtml = canChat
-        ? `<div class="ai-composer-zone ai-codex-composer-zone">
-            <form class="ai-composer-card ai-codex-composer sc-composer" id="sc-chat-form">
-              <textarea id="sc-chat-input" rows="1" maxlength="1500" placeholder="Message ${esc(peerName)}…" ${chatSending ? 'disabled' : ''}>${esc(draft)}</textarea>
-              <div class="sc-composer-bar">
-                <small class="muted">Enter to send</small>
-                <button type="submit" class="ai-send-circle ai-codex-send" id="sc-send-btn" title="Send (Enter)" aria-label="Send message" ${chatSending || !draft.trim() ? 'disabled' : ''}>
-                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
-                </button>
-              </div>
-            </form>
-          </div>`
-        : `<div class="sc-locked-composer"><span>${uiIco('lock', { size: 13 })} Live messaging opens on break or 18:00–22:30 Oslo</span></div>`;
+      const shortcodePopHtml = renderShortcodePopoverHtml();
+      const mediaPopHtml = renderChatMediaPopoverHtml();
+      const replyBarHtml = chatReplyTarget
+        ? `<div class="sc-composer-context"><span>↩ Replying to <strong>${esc(chatReplyTarget.author)}</strong>: ${esc(chatReplyTarget.snippet.slice(0, 48))}</span><button type="button" class="sc-act-ico" id="sc-clear-reply" aria-label="Cancel reply">×</button></div>`
+        : '';
+      composerHtml = myMod.blocked
+        ? `<div class="ai-composer-zone ai-codex-composer-zone"><div class="sc-mod-banner">${esc(myMod.banned ? 'Your account is banned from Study-OS chat.' : 'Your account is currently muted in Study-OS chat.')}</div></div>`
+        : canChat
+          ? `<div class="ai-composer-zone ai-codex-composer-zone sc-dc-composer-zone">
+              ${mediaPopHtml}${shortcodePopHtml}
+              <form class="sc-dc-composer sc-composer" id="sc-chat-form">
+                ${replyBarHtml}
+                <div class="sc-dc-input-row">
+                  <textarea id="sc-chat-input" rows="1" maxlength="1500" placeholder="Message @${esc(peerName)}" ${chatSending ? 'disabled' : ''}>${esc(draft)}</textarea>
+                  <div class="sc-dc-input-tools">
+                    <button type="button" class="sc-dc-gif-btn${chatMediaTab === 'gif' ? ' is-active' : ''}" id="sc-open-gif-btn" title="Send a GIF" aria-label="Open GIF picker">GIF</button>
+                    <button type="button" class="sc-dc-tool-btn${chatMediaTab === 'emoji' && !chatReactTarget ? ' is-active' : ''}" id="sc-open-emoji-btn" title="Insert emoji" aria-label="Open emoji picker">☺</button>
+                    <button type="submit" class="ai-send-circle ai-codex-send sc-dc-send" id="sc-send-btn" title="Send (Enter)" aria-label="Send message" ${chatSending || !draft.trim() ? 'disabled' : ''}>
+                      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>`
+          : `<div class="sc-locked-composer"><span>${uiIco('lock', { size: 13 })} Live messaging opens on break or 18:00–22:30 Oslo</span></div>`;
     } else {
       const threads = buildDirectThreads(inboxData);
       const lastGlobal = (inboxData?.communityChat || [])[0];
@@ -2146,7 +2740,7 @@ window.StudyAiTutor = (() => {
                 <span class="sc-pill ${canChat ? 'is-live' : 'is-lock'}">${canChat ? 'Live' : 'Break'}</span>
               </span>
               <small class="muted sc-thread-prev">${canChat
-                ? (lastGlobal ? `${esc(lastGlobal.nickname)}: ${esc(String(lastGlobal.message || '').slice(0, 56))}` : 'Say hi to everyone studying')
+                ? (lastGlobal ? `${esc(lastGlobal.nickname)}: ${esc(formatChatPreviewSnippet(lastGlobal.message || '', 56))}` : 'Say hi to everyone studying')
                 : 'Unlocks on break or 18:00–22:30 Oslo'}</small>
             </span>
           </button>
@@ -2249,12 +2843,17 @@ window.StudyAiTutor = (() => {
       chatReplyTarget = null;
       chatPendingFile = null;
       chatMentionOpen = false;
+      chatShortcodeOpen = false;
+      chatMediaTab = '';
+      chatReactTarget = null;
       renderPane();
     });
     pane.querySelector('#sc-open-community')?.addEventListener('click', () => {
       chatView = 'community';
       chatReplyTarget = null;
       chatPendingFile = null;
+      chatMediaTab = '';
+      chatReactTarget = null;
       renderPane({ preserveChatFocus: true });
     });
     pane.querySelectorAll('[data-sc-open-anon-dm]').forEach((btn) => {
@@ -2567,30 +3166,327 @@ window.StudyAiTutor = (() => {
       });
     });
 
+    // Discord spoilers click-to-reveal
+    pane.querySelectorAll('.sc-spoiler').forEach((sp) => {
+      const reveal = () => sp.classList.toggle('is-revealed');
+      sp.addEventListener('click', reveal);
+      sp.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); reveal(); }
+      });
+    });
+
+    // Discord inline GIF lightbox + Favorite star toggle
+    pane.querySelectorAll('.sc-gif-card .sc-gif-img').forEach((img) => {
+      img.addEventListener('click', () => {
+        if (typeof window.StudyRender?.openImageLightbox === 'function') {
+          window.StudyRender.openImageLightbox(img.src, img.alt || 'GIF');
+        }
+      });
+    });
+    pane.querySelectorAll('[data-sc-fav-gif-url]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const saved = toggleFavGif({
+          url: btn.dataset.scFavGifUrl || '',
+          previewUrl: btn.dataset.scFavGifPrev || btn.dataset.scFavGifUrl || '',
+          title: btn.dataset.scFavGifTitle || 'GIF',
+        });
+        toast(saved ? 'Saved to Favorite GIFs ★' : 'Removed from Favorite GIFs');
+        if (chatMediaTab === 'gif' && chatGifCat === 'favs') {
+          chatGifItems = loadFavGifs();
+        }
+        renderPane({ preserveChatFocus: false });
+      });
+    });
+
+    // Helper: toggle an emoji reaction with optimistic UI update + server persistence
+    const applyReactionToggle = async (scope, messageId, emoji) => {
+      if (!messageId || !emoji || !window.StudyCommunity?.toggleChatReaction) return;
+      rememberEmoji(emoji);
+      const applyLocal = (list) => {
+        const msg = (list || []).find((m) => String(m.id) === String(messageId));
+        if (!msg) return;
+        const arr = Array.isArray(msg.reactions) ? msg.reactions.map((r) => ({ ...r })) : [];
+        const hit = arr.find((r) => r.emoji === emoji);
+        if (hit) {
+          if (hit.me) {
+            hit.count = Math.max(0, Number(hit.count || 1) - 1);
+            hit.me = false;
+          } else {
+            hit.count = Number(hit.count || 0) + 1;
+            hit.me = true;
+          }
+          msg.reactions = arr.filter((r) => r.count > 0);
+        } else {
+          arr.push({ emoji, count: 1, me: true });
+          msg.reactions = arr;
+        }
+      };
+      if (scope === 'global') applyLocal(inboxData?.communityChat);
+      else if (scope === 'dm') applyLocal(inboxData?.messages);
+      else if (scope === 'anon_dm') applyLocal(anonDmMessages);
+      renderPane({ preserveChatFocus: false });
+      try {
+        const res = await window.StudyCommunity.toggleChatReaction({ scope, messageId, emoji });
+        if (Array.isArray(res?.reactions)) {
+          const setExact = (list) => {
+            const msg = (list || []).find((m) => String(m.id) === String(messageId));
+            if (msg) msg.reactions = res.reactions;
+          };
+          if (scope === 'global') setExact(inboxData?.communityChat);
+          else if (scope === 'dm') setExact(inboxData?.messages);
+          else if (scope === 'anon_dm') setExact(anonDmMessages);
+          if (isOpen && paneTab === 'chat') renderPane({ preserveChatFocus: false });
+        }
+      } catch (err) {
+        toast(err?.message || 'Could not update reaction.');
+        refreshInbox({ silent: true }).catch(() => {});
+      }
+    };
+
+    pane.querySelectorAll('[data-sc-react-emoji]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        applyReactionToggle(btn.dataset.scReactScope || 'global', btn.dataset.scReactMsg || '', btn.dataset.scReactEmoji || '');
+      });
+    });
+
+    pane.querySelectorAll('[data-sc-open-react-picker]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        chatReactTarget = {
+          scope: btn.dataset.scReactScope || 'global',
+          messageId: btn.dataset.scOpenReactPicker || '',
+        };
+        chatMediaTab = 'emoji';
+        chatEmojiQuery = '';
+        renderPane({ preserveChatFocus: false });
+        pane.querySelector('#sc-emoji-search')?.focus();
+      });
+    });
+
+    // Helper: send a GIF immediately across #Community, Normal DM, or E2EE Anon DM
+    const sendGifImmediate = async (gifUrl, gifTitle = 'GIF') => {
+      const safe = sanitizeGifUrl(gifUrl);
+      if (!safe || chatSending) return;
+      const cleanTitle = String(gifTitle || 'GIF').replace(/[\[\]|]/g, '').trim().slice(0, 60) || 'GIF';
+      const payloadText = `[gif:${safe}|${cleanTitle}]`;
+      chatMediaTab = '';
+      chatReactTarget = null;
+      chatSending = true;
+      renderPane({ preserveChatFocus: false });
+      try {
+        const meId = inboxData?.me?.id || '';
+        if (chatView === 'community') {
+          if (chatAnonMode && meId) window.StudyChatE2EE?.ensureRegistered?.(meId).catch(() => {});
+          await window.StudyCommunity.postChatMessage(payloadText, {
+            isAnon: chatAnonMode,
+            replyToId: chatReplyTarget?.id || '',
+          });
+        } else if (chatView === 'anon_dm' && anonDmThreadId) {
+          const encPayload = window.StudyChatE2EE?.encryptText
+            ? await window.StudyChatE2EE.encryptText(meId, payloadText, anonDmThread?.peerPubJwk || '')
+            : { isEncrypted: false, ciphertext: payloadText, iv: '', senderPubJwk: '' };
+          await window.StudyCommunity.sendAnonDmMessage({
+            threadId: anonDmThreadId,
+            ciphertext: encPayload.ciphertext,
+            iv: encPayload.iv,
+            isEncrypted: encPayload.isEncrypted,
+            senderPubJwk: encPayload.senderPubJwk,
+            replyToId: chatReplyTarget?.id || '',
+          });
+          await loadAnonDmThread(anonDmThreadId, { silent: true });
+        } else if (chatView === 'dm' && chatPeerId) {
+          const dmPayload = chatReplyTarget
+            ? `> ${chatReplyTarget.author}: ${chatReplyTarget.snippet.slice(0, 80)}\n${payloadText}`
+            : payloadText;
+          await window.StudyCommunity.sendDirectMessage(chatPeerId, dmPayload);
+        }
+        chatReplyTarget = null;
+        await refreshInbox({ silent: true });
+      } catch (err) {
+        toast(err?.message || 'Could not send GIF.');
+      } finally {
+        chatSending = false;
+        if (isOpen && paneTab === 'chat') renderPane({ preserveChatFocus: true });
+      }
+    };
+
+    // Media Picker open/close/tabs/search/picks
+    pane.querySelector('#sc-open-gif-btn')?.addEventListener('click', () => {
+      chatReactTarget = null;
+      if (chatMediaTab === 'gif') {
+        chatMediaTab = '';
+        renderPane({ preserveChatFocus: true });
+      } else {
+        chatMediaTab = 'gif';
+        renderPane({ preserveChatFocus: false });
+        loadChatGifs({ q: chatGifQuery, category: chatGifCat });
+        document.getElementById('sc-gif-search')?.focus();
+      }
+    });
+    pane.querySelector('#sc-open-emoji-btn')?.addEventListener('click', () => {
+      if (chatMediaTab === 'emoji' && !chatReactTarget) {
+        chatMediaTab = '';
+        renderPane({ preserveChatFocus: true });
+      } else {
+        chatReactTarget = null;
+        chatMediaTab = 'emoji';
+        renderPane({ preserveChatFocus: false });
+        document.getElementById('sc-emoji-search')?.focus();
+      }
+    });
+    pane.querySelector('#sc-close-media-pop')?.addEventListener('click', () => {
+      chatMediaTab = '';
+      chatReactTarget = null;
+      renderPane({ preserveChatFocus: true });
+    });
+    pane.querySelectorAll('[data-sc-media-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.scMediaTab === 'gif' ? 'gif' : 'emoji';
+        chatReactTarget = null;
+        chatMediaTab = next;
+        renderPane({ preserveChatFocus: false });
+        if (next === 'gif') {
+          loadChatGifs({ q: chatGifQuery, category: chatGifCat });
+          document.getElementById('sc-gif-search')?.focus();
+        } else {
+          document.getElementById('sc-emoji-search')?.focus();
+        }
+      });
+    });
+    pane.querySelectorAll('[data-sc-gif-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        chatGifCat = btn.dataset.scGifCat || 'trending';
+        chatGifQuery = '';
+        loadChatGifs({ q: '', category: chatGifCat });
+      });
+    });
+    const bindPopEsc = (sel) => {
+      pane.querySelector(sel)?.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          ev.stopPropagation();
+          chatMediaTab = '';
+          chatReactTarget = null;
+          renderPane({ preserveChatFocus: true });
+        }
+      });
+    };
+    bindPopEsc('#sc-gif-search');
+    bindPopEsc('#sc-emoji-search');
+    pane.querySelector('#sc-gif-search')?.addEventListener('input', (ev) => {
+      chatGifQuery = ev.target.value || '';
+      clearTimeout(chatGifDebounce);
+      const direct = sanitizeGifUrl(chatGifQuery.trim());
+      if (direct) {
+        renderPane({ preserveChatFocus: false });
+        const el = document.getElementById('sc-gif-search');
+        if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch {} }
+        return;
+      }
+      chatGifDebounce = setTimeout(() => {
+        loadChatGifs({ q: chatGifQuery, category: chatGifCat }).then(() => {
+          const el = document.getElementById('sc-gif-search');
+          if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch {} }
+        });
+      }, 220);
+    });
+    pane.querySelectorAll('[data-sc-send-gif-url]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sendGifImmediate(btn.dataset.scSendGifUrl || '', btn.dataset.scSendGifTitle || 'GIF');
+      });
+    });
+    pane.querySelectorAll('[data-sc-emoji-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        chatEmojiCat = btn.dataset.scEmojiCat || 'smileys';
+        chatEmojiQuery = '';
+        renderPane({ preserveChatFocus: false });
+      });
+    });
+    pane.querySelector('#sc-emoji-search')?.addEventListener('input', (ev) => {
+      chatEmojiQuery = ev.target.value || '';
+      const pos = ev.target.selectionStart;
+      renderPane({ preserveChatFocus: false });
+      const el = document.getElementById('sc-emoji-search');
+      if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch {} }
+    });
+    pane.querySelectorAll('[data-sc-pick-emoji]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const emoji = btn.dataset.scPickEmoji || '';
+        if (!emoji) return;
+        rememberEmoji(emoji);
+        if (chatReactTarget) {
+          const target = chatReactTarget;
+          chatReactTarget = null;
+          chatMediaTab = '';
+          applyReactionToggle(target.scope, target.messageId, emoji);
+          return;
+        }
+        const inp = pane.querySelector('#sc-chat-input');
+        if (inp) {
+          const s = inp.selectionStart ?? inp.value.length;
+          const e = inp.selectionEnd ?? inp.value.length;
+          inp.value = `${inp.value.slice(0, s)}${emoji}${inp.value.slice(e)}`;
+          if (draftKey) chatDraftByKey.set(draftKey, inp.value);
+          const nextPos = s + emoji.length;
+          chatMediaTab = '';
+          renderPane({ preserveChatFocus: true });
+          const nextInp = document.getElementById('sc-chat-input');
+          if (nextInp) { try { nextInp.setSelectionRange(nextPos, nextPos); } catch {} }
+        }
+      });
+    });
+    pane.querySelectorAll('[data-sc-shortcode-pick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const emoji = btn.dataset.scShortcodePick || '';
+        const inp = pane.querySelector('#sc-chat-input');
+        if (!emoji || !inp) return;
+        rememberEmoji(emoji);
+        inp.value = inp.value.replace(/:[a-z0-9_]{1,20}$/i, `${emoji} `);
+        if (draftKey) chatDraftByKey.set(draftKey, inp.value);
+        chatShortcodeOpen = false;
+        chatShortcodeQuery = '';
+        renderPane({ preserveChatFocus: true });
+      });
+    });
+
     const form = pane.querySelector('#sc-chat-form');
     const input = pane.querySelector('#sc-chat-input');
     const sendBtn = pane.querySelector('#sc-send-btn');
     if (input) {
       const autoResize = () => {
         input.style.height = 'auto';
-        input.style.height = `${Math.min(110, Math.max(36, input.scrollHeight))}px`;
+        input.style.height = `${Math.min(110, Math.max(34, input.scrollHeight))}px`;
       };
       autoResize();
       input.addEventListener('input', () => {
         if (draftKey) chatDraftByKey.set(draftKey, input.value);
         autoResize();
         if (sendBtn) sendBtn.disabled = chatSending || (!input.value.trim() && !chatPendingFile);
+        const beforeCursor = input.value.slice(0, input.selectionStart || input.value.length);
+        let needRender = false;
         if (chatView === 'community') {
-          const mMatch = input.value.slice(0, input.selectionStart || input.value.length).match(/(?:^|\s)@([^\s@]{0,24})$/);
+          const mMatch = beforeCursor.match(/(?:^|\s)@([^\s@]{0,24})$/);
           const nextOpen = Boolean(mMatch);
           const nextQ = mMatch ? mMatch[1] : '';
           if (nextOpen !== chatMentionOpen || (nextOpen && nextQ !== chatMentionQuery)) {
             chatMentionOpen = nextOpen;
             chatMentionQuery = nextQ;
             chatMentionActiveIdx = 0;
-            renderPane({ preserveChatFocus: true });
+            needRender = true;
           }
         }
+        const sMatch = !chatMentionOpen ? beforeCursor.match(/(?:^|\s):([a-z0-9_]{2,20})$/i) : null;
+        const nextScOpen = Boolean(sMatch);
+        const nextScQ = sMatch ? sMatch[1] : '';
+        if (nextScOpen !== chatShortcodeOpen || (nextScOpen && nextScQ !== chatShortcodeQuery)) {
+          chatShortcodeOpen = nextScOpen;
+          chatShortcodeQuery = nextScQ;
+          chatShortcodeActiveIdx = 0;
+          needRender = true;
+        }
+        if (needRender) renderPane({ preserveChatFocus: true });
       });
       input.addEventListener('paste', (ev) => {
         if (chatView !== 'community' && chatView !== 'anon_dm') return;
@@ -2605,6 +3501,42 @@ window.StudyAiTutor = (() => {
         }
       });
       input.addEventListener('keydown', (ev) => {
+        if (chatShortcodeOpen && !chatMentionOpen) {
+          const hits = getShortcodeMatches(chatShortcodeQuery);
+          if (hits.length) {
+            if (ev.key === 'ArrowDown') {
+              ev.preventDefault();
+              chatShortcodeActiveIdx = (chatShortcodeActiveIdx + 1) % hits.length;
+              renderPane({ preserveChatFocus: true });
+              return;
+            }
+            if (ev.key === 'ArrowUp') {
+              ev.preventDefault();
+              chatShortcodeActiveIdx = (chatShortcodeActiveIdx - 1 + hits.length) % hits.length;
+              renderPane({ preserveChatFocus: true });
+              return;
+            }
+            if (ev.key === 'Tab' || (ev.key === 'Enter' && !ev.shiftKey)) {
+              ev.preventDefault();
+              const chosen = hits[chatShortcodeActiveIdx] || hits[0];
+              if (chosen) {
+                rememberEmoji(chosen.e);
+                input.value = input.value.replace(/:[a-z0-9_]{2,20}$/i, `${chosen.e} `);
+                if (draftKey) chatDraftByKey.set(draftKey, input.value);
+                chatShortcodeOpen = false;
+                chatShortcodeQuery = '';
+                renderPane({ preserveChatFocus: true });
+              }
+              return;
+            }
+            if (ev.key === 'Escape') {
+              ev.preventDefault();
+              chatShortcodeOpen = false;
+              renderPane({ preserveChatFocus: true });
+              return;
+            }
+          }
+        }
         if (chatMentionOpen && chatView === 'community') {
           const cands = getMentionCandidates(chatMentionQuery);
           if (cands.length) {
@@ -2654,10 +3586,19 @@ window.StudyAiTutor = (() => {
     }
     form?.addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      const text = String(input?.value || '').trim();
+      // Convert exact :shortcode: tokens into emojis on submit too!
+      let text = String(input?.value || '').trim();
+      if (text) {
+        text = text.replace(/:([a-z0-9_]{2,20}):/gi, (full, code) => {
+          const hit = DISCORD_EMOJIS.find((it) => it.s === String(code).toLowerCase());
+          return hit ? hit.e : full;
+        });
+      }
       if ((!text && !chatPendingFile) || chatSending) return;
       chatSending = true;
       chatMentionOpen = false;
+      chatShortcodeOpen = false;
+      chatMediaTab = '';
       if (sendBtn) sendBtn.disabled = true;
       try {
         const meId = inboxData?.me?.id || '';
@@ -2717,7 +3658,10 @@ window.StudyAiTutor = (() => {
           });
           await loadAnonDmThread(anonDmThreadId, { silent: true });
         } else if (chatView === 'dm' && chatPeerId) {
-          await window.StudyCommunity.sendDirectMessage(chatPeerId, text);
+          const dmPayload = chatReplyTarget
+            ? `> ${chatReplyTarget.author}: ${chatReplyTarget.snippet.slice(0, 80)}\n${text}`
+            : text;
+          await window.StudyCommunity.sendDirectMessage(chatPeerId, dmPayload);
         }
         if (draftKey) chatDraftByKey.set(draftKey, '');
         if (input) input.value = '';

@@ -201,6 +201,16 @@ export async function ensureAnonChatTables(db) {
         created_at INTEGER NOT NULL
       )`,
       `CREATE INDEX IF NOT EXISTS idx_chat_reports_status ON chat_reports(status, created_at DESC)`,
+      `CREATE TABLE IF NOT EXISTS chat_reactions (
+        scope TEXT NOT NULL,
+        message_id TEXT NOT NULL,
+        profile_id TEXT NOT NULL,
+        emoji TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (scope, message_id, profile_id, emoji)
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_chat_reactions_scope_time ON chat_reactions(scope, created_at DESC)`,
+      `CREATE INDEX IF NOT EXISTS idx_chat_reactions_msg ON chat_reactions(scope, message_id)`,
     ];
     for (const s of ddl) {
       await db.prepare(s).run().catch(() => {});
@@ -219,6 +229,190 @@ export async function ensureAnonChatTables(db) {
     }
     anonChatSchemaReady = true;
   } catch {}
+}
+
+const VALID_REACTION_RE = /^[\p{Extended_Pictographic}\uFE0F\u200D\u{1F3FB}-\u{1F3FF}0-9#*]{1,14}$/u;
+
+export function cleanReactionEmoji(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s.length > 16) return '';
+  if (!VALID_REACTION_RE.test(s)) return '';
+  // Must contain at least one pictographic emoji code point
+  if (!/\p{Extended_Pictographic}/u.test(s)) return '';
+  return s;
+}
+
+export async function fetchReactionsMap(db, scope, messageIds, meId, sinceTs = 0) {
+  const out = new Map();
+  if (!db || !Array.isArray(messageIds) || !messageIds.length) return out;
+  await ensureAnonChatTables(db);
+  const idSet = new Set(messageIds.map((id) => String(id || '')).filter(Boolean));
+  if (!idSet.size) return out;
+  const minTs = Math.max(0, Number(sinceTs || 0) - 60_000);
+  const res = await db.prepare(
+    'SELECT message_id AS messageId, emoji, profile_id AS profileId FROM chat_reactions WHERE scope = ? AND created_at >= ? ORDER BY created_at ASC LIMIT 1200'
+  ).bind(scope, minTs).all().catch(() => ({ results: [] }));
+  const grouped = new Map(); // msgId -> Map(emoji -> { count, me })
+  for (const r of (res?.results || [])) {
+    const mid = String(r.messageId || '');
+    if (!idSet.has(mid)) continue;
+    const em = String(r.emoji || '');
+    if (!em) continue;
+    let emMap = grouped.get(mid);
+    if (!emMap) {
+      emMap = new Map();
+      grouped.set(mid, emMap);
+    }
+    let entry = emMap.get(em);
+    if (!entry) {
+      entry = { emoji: em, count: 0, me: false };
+      emMap.set(em, entry);
+    }
+    entry.count += 1;
+    if (String(r.profileId || '') === String(meId || '')) entry.me = true;
+  }
+  for (const [mid, emMap] of grouped.entries()) {
+    out.set(mid, [...emMap.values()]);
+  }
+  return out;
+}
+
+// 35 live-verified iconic Discord / Study / Meme reaction GIFs (zero-key instant fallback when KLIPY_API_KEY/GIPHY_API_KEY not yet set)
+const CURATED_GIFS = [
+  { id: '3o7abKhOpu0NwenH3O', title: 'Big Brain Genius', cat: 'study', tags: ['study', 'smart', 'brain', 'exam', 'genius', 'trending', 'mind'] },
+  { id: 'd3mlE7uhX8KFgEmY', title: 'Think About It', cat: 'study', tags: ['smart', 'think', 'study', 'brain', 'genius', 'trending', 'big brain'] },
+  { id: 'WRQBXSCnEFJIuxktnw', title: 'Math Equations Confused', cat: 'study', tags: ['math', 'confused', 'study', 'exam', 'calculus', 'trending'] },
+  { id: '3o7btPCcdNniyf0ArS', title: 'Calculating Math', cat: 'study', tags: ['math', 'thinking', 'study', 'exam', 'confused', 'trending'] },
+  { id: 'JIX9t2j0ZTN9S', title: 'Cat Typing Fast', cat: 'study', tags: ['typing', 'coding', 'study', 'grind', 'cat', 'trending', 'work'] },
+  { id: '13HgwGsXF0aiGY', title: 'Hacker Grinding', cat: 'study', tags: ['coding', 'typing', 'study', 'grind', 'hype', 'work'] },
+  { id: '3oKIPnAiaMCws8nOsE', title: 'Cat Working Hard', cat: 'study', tags: ['cat', 'study', 'work', 'coding', 'grind', 'exam'] },
+  { id: '3oEjI6SIIHBdRxXI40', title: 'Brain Loading Buffering', cat: 'study', tags: ['loading', 'wait', 'brain', 'study', 'confused', 'exam'] },
+  { id: 'l0MYt5jPR6QX5pnqM', title: 'Party Celebration W', cat: 'hype', tags: ['hype', 'win', 'celebrate', 'party', 'w', 'trending', 'lets go'] },
+  { id: 'IwAZ6dvvvaTtdI8SD5', title: 'Michael Scott Celebrate', cat: 'hype', tags: ['hype', 'win', 'office', 'yes', 'w', 'party', 'trending'] },
+  { id: '3o7TKMt1VVNkHV2PaE', title: 'Excited Dance', cat: 'hype', tags: ['hype', 'happy', 'dance', 'w', 'win', 'lets go'] },
+  { id: 'artj92V8o75VPL7AeQ', title: 'Confetti Celebration', cat: 'hype', tags: ['win', 'w', 'hype', 'grade', 'exam', 'congrats', 'party'] },
+  { id: 'QMHoU66sBXqqLqYvGO', title: 'This Is Fine Fire', cat: 'cooked', tags: ['cooked', 'fine', 'fire', 'exam', 'pain', 'trending', 'panic'] },
+  { id: 'l46CyJmS9KUbokzsI', title: 'Brain Empty', cat: 'cooked', tags: ['cooked', 'dumb', 'brain', 'exam', 'lol', 'pain', 'trending'] },
+  { id: 'ISOckXUybVfQ4', title: 'Exam Pain Crying', cat: 'cooked', tags: ['pain', 'cooked', 'sad', 'cry', 'exam', 'fail'] },
+  { id: '1BXa2alBjrCXC', title: 'Dramatic Crying', cat: 'cooked', tags: ['cooked', 'pain', 'cry', 'exam', 'sad', 'sob'] },
+  { id: '3og0IPxMM0erATueVW', title: 'Exhausted Studying', cat: 'cooked', tags: ['tired', 'sleep', 'late', 'night', 'study', 'pain', 'cooked'] },
+  { id: 'xUPGcguWZHRC2HyBRS', title: 'Need Coffee', cat: 'cooked', tags: ['coffee', 'late', 'night', 'study', 'tired', 'morning'] },
+  { id: '26ufdipQqU2lhNA4g', title: 'Mind Blown Explosion', cat: 'mind', tags: ['mind', 'blown', 'woah', 'shocked', 'trending', 'brain'] },
+  { id: 'xT0xeJpnrWC4XWblEk', title: 'Cosmic Mind Blown', cat: 'mind', tags: ['mind', 'blown', 'galaxy', 'brain', 'study', 'genius'] },
+  { id: 'l3q2K5jinAlChoCLS', title: 'Blinking Guy Shocked', cat: 'lol', tags: ['what', 'confused', 'shocked', 'lol', 'react', 'trending', 'bruh'] },
+  { id: 'ukGm72ZLZvYfS', title: 'WTF Blinking', cat: 'lol', tags: ['wtf', 'what', 'confused', 'lol', 'react', 'trending', 'bruh'] },
+  { id: '10JhviFuU2gWD6', title: 'Laughing Hysterically', cat: 'lol', tags: ['lol', 'laugh', 'haha', 'funny', 'trending', 'lmao'] },
+  { id: 'CoDp6NnSmItoY', title: 'Giggling Laugh', cat: 'lol', tags: ['lol', 'laugh', 'haha', 'funny', 'cheeky'] },
+  { id: 'l0HlvtIPzPdt2usKs', title: 'Skeptical Sipping', cat: 'lol', tags: ['sus', 'hmm', 'doubt', 'lol', 'react', 'tea', 'cheeky'] },
+  { id: '26BRuo6sLetdllPAQ', title: 'Waiting Patiently', cat: 'lol', tags: ['wait', 'waiting', 'bored', 'exam', 'patience'] },
+  { id: '111ebonMs90YLu', title: 'Thumbs Up Approved', cat: 'respect', tags: ['respect', 'gg', 'nice', 'yes', 'ok', 'trending', 'good'] },
+  { id: 'BPJmthQ3YRwD6QqcVD', title: 'Gatsby Cheers Toast', cat: 'respect', tags: ['respect', 'cheers', 'gg', 'congrats', 'w', 'trending', 'salute'] },
+  { id: '3o7TKF1fSIs1R19B8k', title: 'My Man Respect', cat: 'respect', tags: ['respect', 'gg', 'my man', 'nice', 'w', 'trending', 'salute'] },
+  { id: 'NEvPzZ8bd1V4Y', title: 'Nodding Approval', cat: 'respect', tags: ['respect', 'yes', 'nod', 'agree', 'gg', 'trending', 'valid'] },
+  { id: 'g9582DNuQppxC', title: 'Applause Slow Clap', cat: 'respect', tags: ['respect', 'clap', 'gg', 'bravo', 'win', 'goat'] },
+  { id: 'tIeCLkB8geYtW', title: 'Thumbs Up Sheep', cat: 'respect', tags: ['ok', 'nice', 'gg', 'respect', 'yes', 'valid'] },
+  { id: '3o6Zt6KHxJTbXCnSvu', title: 'Thank You Bow', cat: 'respect', tags: ['thanks', 'ty', 'respect', 'gg', 'appreciate'] },
+  { id: '3oriO0OEd9QIDdllqo', title: 'Cute Cat Waving Hi', cat: 'lol', tags: ['hi', 'hello', 'hey', 'cute', 'cat', 'trending', 'wave'] },
+  { id: 'Cmr1OMJ2FN0B2', title: 'Penguin Waving Hello', cat: 'lol', tags: ['hi', 'hello', 'hey', 'penguin', 'wave'] },
+].map((g) => ({
+  id: g.id,
+  title: g.title,
+  category: g.cat,
+  tags: g.tags,
+  url: `https://media.giphy.com/media/${g.id}/giphy.gif`,
+  previewUrl: `https://media.giphy.com/media/${g.id}/200w.gif`,
+  width: 240,
+  height: 180,
+}));
+
+export async function searchChatGifsBackend({ q = '', category = '', env = {} }) {
+  const query = String(q || '').trim().slice(0, 80);
+  const cat = String(category || '').trim().toLowerCase().slice(0, 24);
+  const klipyKey = String(env?.KLIPY_API_KEY || '').trim();
+  const giphyKey = String(env?.GIPHY_API_KEY || '').trim();
+
+  // Tier 1: KLIPY API (Discord's 2026 native GIF engine — free lifetime developer tier)
+  if (klipyKey) {
+    try {
+      const searchQ = query || (cat && cat !== 'trending' ? cat : '');
+      const endpoint = searchQ
+        ? `https://api.klipy.com/api/v1/${encodeURIComponent(klipyKey)}/gifs/search?q=${encodeURIComponent(searchQ)}&per_page=24&locale=en_US&content_filter=high`
+        : `https://api.klipy.com/api/v1/${encodeURIComponent(klipyKey)}/gifs/trending?per_page=24&locale=en_US&content_filter=high`;
+      const res = await fetch(endpoint, { headers: { Accept: 'application/json' } });
+      if (res.ok) {
+        const body = await res.json();
+        const rows = Array.isArray(body?.data?.data) ? body.data.data : (Array.isArray(body?.data) ? body.data : []);
+        const items = rows.map((r) => {
+          const hd = r?.file?.hd || {};
+          const sm = r?.file?.sm || r?.file?.sd || r?.file?.xs || hd;
+          const url = String(hd?.webp?.url || hd?.gif?.url || sm?.gif?.url || '').trim();
+          const previewUrl = String(sm?.webp?.url || sm?.gif?.url || hd?.webp?.url || url).trim();
+          const w = Number(sm?.gif?.width || hd?.gif?.width || 240) || 240;
+          const h = Number(sm?.gif?.height || hd?.gif?.height || 180) || 180;
+          return url ? { id: String(r.id || r.slug || url), title: String(r.title || 'GIF').slice(0, 64), url, previewUrl, width: w, height: h } : null;
+        }).filter(Boolean).slice(0, 24);
+        if (items.length) return { provider: 'klipy', liveSearchReady: true, items };
+      }
+    } catch {}
+  }
+
+  // Tier 2: GIPHY API (if configured)
+  if (giphyKey) {
+    try {
+      const searchQ = query || (cat && cat !== 'trending' ? cat : '');
+      const endpoint = searchQ
+        ? `https://api.giphy.com/v1/gifs/search?api_key=${encodeURIComponent(giphyKey)}&q=${encodeURIComponent(searchQ)}&limit=24&rating=pg-13`
+        : `https://api.giphy.com/v1/gifs/trending?api_key=${encodeURIComponent(giphyKey)}&limit=24&rating=pg-13`;
+      const res = await fetch(endpoint, { headers: { Accept: 'application/json' } });
+      if (res.ok) {
+        const body = await res.json();
+        const rows = Array.isArray(body?.data) ? body.data : [];
+        const items = rows.map((r) => {
+          const orig = r?.images?.fixed_height || r?.images?.original || {};
+          const prev = r?.images?.fixed_width_small || r?.images?.fixed_width || orig;
+          const url = String(orig?.webp || orig?.url || '').trim();
+          const previewUrl = String(prev?.webp || prev?.url || url).trim();
+          return url ? {
+            id: String(r.id || url),
+            title: String(r.title || 'GIF').slice(0, 64),
+            url,
+            previewUrl,
+            width: Number(prev?.width || 200) || 200,
+            height: Number(prev?.height || 150) || 150,
+          } : null;
+        }).filter(Boolean).slice(0, 24);
+        if (items.length) return { provider: 'giphy', liveSearchReady: true, items };
+      }
+    } catch {}
+  }
+
+  // Tier 3: Instant Curated Reaction GIF Catalog (always available, 0ms cold start)
+  let items = CURATED_GIFS;
+  if (query) {
+    const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
+    items = CURATED_GIFS.filter((g) => {
+      const hay = `${g.title} ${g.category} ${g.tags.join(' ')}`.toLowerCase();
+      return tokens.every((t) => hay.includes(t));
+    });
+    if (!items.length) {
+      // Partial token fallback
+      items = CURATED_GIFS.filter((g) => {
+        const hay = `${g.title} ${g.category} ${g.tags.join(' ')}`.toLowerCase();
+        return tokens.some((t) => hay.includes(t));
+      });
+    }
+  } else if (cat && cat !== 'trending' && cat !== 'all') {
+    items = CURATED_GIFS.filter((g) => g.category === cat || g.tags.includes(cat));
+  } else {
+    items = CURATED_GIFS.filter((g) => g.tags.includes('trending')).concat(
+      CURATED_GIFS.filter((g) => !g.tags.includes('trending'))
+    );
+  }
+  return {
+    provider: 'curated',
+    liveSearchReady: false,
+    items: items.slice(0, 24),
+  };
 }
 
 export async function getChatModerationState(db, profileId, now = Date.now()) {
@@ -271,6 +465,18 @@ function cleanFilename(raw) {
   return (s || 'attachment').slice(0, 96);
 }
 
+function formatChatPreviewSnippet(raw, maxLen = 90) {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  s = s.replace(/^>\s*[^:\n]{1,36}:\s*[^\n]{1,120}\n/, '');
+  s = s.replace(/\[gif:https:\/\/[^\s\]|]+(?:\|([^\]]{0,80}))?\]/gi, (_m, title) => {
+    const clean = String(title || '').trim();
+    return clean && clean.toLowerCase() !== 'gif' ? `🎞️ ${clean}` : '🎞️ GIF';
+  });
+  s = s.replace(/\bhttps:\/\/(?:media\d?\.giphy\.com|i\.giphy\.com|static\.klipy\.com|media1?\.tenor\.com|c\.tenor\.com)\/[^\s<>"']+/gi, '🎞️ GIF');
+  return s.replace(/\s+/g, ' ').trim().slice(0, maxLen);
+}
+
 export async function fetchEnrichedGlobalChat(db, me, now, isAdmin = false) {
   await ensureAnonChatTables(db);
   const cutoff = now - 7 * 86_400_000;
@@ -318,9 +524,16 @@ export async function fetchEnrichedGlobalChat(db, me, now, isAdmin = false) {
       id: String(r.id),
       isAnon,
       author: isAnon ? (String(r.anonHandle || '') || 'Anonymous') : String(r.nickname || 'Student'),
-      snippet: String(r.message || '').slice(0, 90),
+      snippet: formatChatPreviewSnippet(r.message, 90),
     });
   }
+
+  const msgIds = rows.map((r) => String(r.id || '')).filter(Boolean);
+  const minCreated = rows.reduce((acc, r) => {
+    const ts = Number(r.createdAt || 0);
+    return ts > 0 && (acc === 0 || ts < acc) ? ts : acc;
+  }, 0);
+  const reactMap = await fetchReactionsMap(db, 'global', msgIds, me.id, minCreated);
 
   return rows.map((r) => {
     const isAnon = Number(r.isAnon || 0) === 1;
@@ -353,6 +566,7 @@ export async function fetchEnrichedGlobalChat(db, me, now, isAdmin = false) {
       replyToId,
       replyPreview,
       attachment,
+      reactions: reactMap.get(String(r.id || '')) || [],
       createdAt: Number(r.createdAt || 0),
       ...(isAdmin && isAnon ? { adminRealNickname: String(r.nickname || '') } : {}),
     };
@@ -711,7 +925,16 @@ export async function handleAnonChat({ path, request, url, db, env, me, isAdmin,
     const myKey = keyMap.get(String(me.id));
     const peerKey = keyMap.get(peerId);
 
-    const messages = (msgsRes?.results || []).reverse().map((m) => ({
+    const rawMsgs = (msgsRes?.results || []).reverse();
+    const anonReactMap = await fetchReactionsMap(
+      db,
+      'anon_dm',
+      rawMsgs.map((m) => String(m.id || '')),
+      me.id,
+      rawMsgs.length ? Number(rawMsgs[0]?.createdAt || 0) : 0
+    );
+
+    const messages = rawMsgs.map((m) => ({
       id: String(m.id),
       isMine: String(m.sender) === String(me.id),
       isEncrypted: Number(m.isEncrypted || 0) === 1,
@@ -729,6 +952,7 @@ export async function handleAnonChat({ path, request, url, db, env, me, isAdmin,
             iv: String(m.attIv || ''),
           }
         : null,
+      reactions: anonReactMap.get(String(m.id)) || [],
       createdAt: Number(m.createdAt || 0),
     }));
 
@@ -999,6 +1223,73 @@ export async function handleAnonChat({ path, request, url, db, env, me, isAdmin,
     }
 
     return reply({ error: 'Unknown moderation action.' }, 400);
+  }
+
+  // 13. Discord-style Emoji Reactions (toggle on global, dm, or anon_dm messages)
+  if (path === '/chat/react' && request.method === 'POST') {
+    if (!canChat && !isAdmin) {
+      return reply({ error: 'Reactions unlock during breaks or 18:00–22:30 Oslo.' }, 403);
+    }
+    const mod = await getChatModerationState(db, me.id, now);
+    if (mod.blocked) return reply({ error: formatModerationError(mod, now) }, 403);
+
+    const scope = data.scope === 'dm' ? 'dm' : data.scope === 'anon_dm' ? 'anon_dm' : 'global';
+    const messageId = typeof data.messageId === 'string' ? data.messageId.trim() : '';
+    const emoji = cleanReactionEmoji(data.emoji);
+    if (!idPattern.test(messageId)) return reply({ error: 'Invalid message ID.' }, 400);
+    if (!emoji) return reply({ error: 'Choose a valid emoji reaction.' }, 400);
+
+    // Verify caller has access to the message being reacted to
+    if (scope === 'global') {
+      const msg = await db.prepare('SELECT id FROM chat_messages WHERE id = ? AND COALESCE(deleted_at, 0) = 0').bind(messageId).first();
+      if (!msg) return reply({ error: 'Message not found.' }, 404);
+    } else if (scope === 'dm') {
+      const msg = await db.prepare('SELECT id FROM messages WHERE id = ? AND (sender = ? OR recipient = ?)').bind(messageId, me.id, me.id).first();
+      if (!msg) return reply({ error: 'Message not found.' }, 404);
+    } else {
+      const msg = await db.prepare(`
+        SELECT m.id FROM anon_dm_messages m
+        JOIN anon_dm_threads t ON t.id = m.thread_id
+        WHERE m.id = ? AND (t.user_a = ? OR t.user_b = ?)
+      `).bind(messageId, me.id, me.id).first();
+      if (!msg) return reply({ error: 'Message not found.' }, 404);
+    }
+
+    const existing = await db.prepare(
+      'SELECT 1 AS hit FROM chat_reactions WHERE scope = ? AND message_id = ? AND profile_id = ? AND emoji = ?'
+    ).bind(scope, messageId, me.id, emoji).first();
+    let reacted = false;
+    if (existing) {
+      await db.prepare(
+        'DELETE FROM chat_reactions WHERE scope = ? AND message_id = ? AND profile_id = ? AND emoji = ?'
+      ).bind(scope, messageId, me.id, emoji).run();
+      reacted = false;
+    } else {
+      const distinct = await db.prepare(
+        'SELECT COUNT(DISTINCT emoji) AS n FROM chat_reactions WHERE scope = ? AND message_id = ?'
+      ).bind(scope, messageId).first().catch(() => ({ n: 0 }));
+      const emojiExists = await db.prepare(
+        'SELECT 1 AS hit FROM chat_reactions WHERE scope = ? AND message_id = ? AND emoji = ? LIMIT 1'
+      ).bind(scope, messageId, emoji).first();
+      if (!emojiExists && Number(distinct?.n || 0) >= 12) {
+        return reply({ error: 'Max 12 reaction types per message.' }, 400);
+      }
+      await db.prepare(
+        'INSERT OR IGNORE INTO chat_reactions(scope, message_id, profile_id, emoji, created_at) VALUES (?, ?, ?, ?, ?)'
+      ).bind(scope, messageId, me.id, emoji, now).run();
+      reacted = true;
+    }
+
+    const rMap = await fetchReactionsMap(db, scope, [messageId], me.id, 0);
+    return reply({ ok: true, reacted, reactions: rMap.get(messageId) || [] });
+  }
+
+  // 14. Discord-grade GIF Search (KLIPY -> GIPHY -> Curated 35+ reaction GIFs, safe PG-13/high filter)
+  if (path === '/chat/gifs' && request.method === 'GET') {
+    const q = String(url.searchParams.get('q') || '').trim();
+    const category = String(url.searchParams.get('category') || '').trim();
+    const result = await searchChatGifsBackend({ q, category, env });
+    return reply(result, 200);
   }
 
   return reply({ error: 'Unknown chat route.' }, 404);

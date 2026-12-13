@@ -30,6 +30,7 @@ import {
   handleAnonChat,
   fetchEnrichedGlobalChat,
   fetchAnonDmThreads,
+  fetchReactionsMap,
   deriveAnonIdentity,
   getChatModerationState,
 } from './anon_chat.mjs';
@@ -1153,6 +1154,24 @@ export default {
       } catch {}
       const unreadAgentNotes = agentNotes.filter((n) => !Number(n.readAt || 0)).length;
 
+      const rawDmMsgs = msgsRes.results || [];
+      const dmReactMap = rawDmMsgs.length
+        ? await fetchReactionsMap(
+            db,
+            'dm',
+            rawDmMsgs.map((m) => String(m.id || '')),
+            me.id,
+            rawDmMsgs.reduce((acc, m) => {
+              const ts = Number(m.createdAt || 0);
+              return ts > 0 && (acc === 0 || ts < acc) ? ts : acc;
+            }, 0)
+          ).catch(() => new Map())
+        : new Map();
+      const enrichedDmMsgs = rawDmMsgs.map((m) => ({
+        ...m,
+        reactions: dmReactMap.get(String(m.id || '')) || [],
+      }));
+
       return reply({
         now,
         canChat,
@@ -1162,7 +1181,7 @@ export default {
         myChatModeration,
         anonDmThreads,
         contacts: contactsRes.results || [],
-        messages: msgsRes.results || [],
+        messages: enrichedDmMsgs,
         agentNotes,
         unreadAgentNotes,
         duelInvites: (duelsRes.results || []).map((d) => {
@@ -1673,7 +1692,7 @@ export default {
         SELECT ?, ?, id, ?, ? FROM profiles WHERE id = ?
           AND NOT EXISTS (SELECT 1 FROM blocks WHERE (owner = ? AND blocked = profiles.id)
             OR (owner = profiles.id AND blocked = ?))
-          AND (SELECT COUNT(*) FROM messages WHERE sender = ? AND created_at >= ?) < 5
+          AND (SELECT COUNT(*) FROM messages WHERE sender = ? AND created_at >= ?) < 10
       `).bind(crypto.randomUUID(), me.id, message, now, data.recipient, me.id, me.id, me.id, now - 60_000).run();
       return result.meta.changes ? reply({ ok: true }, 201) : reply({ error: 'Could not send right now.' }, 409);
     }

@@ -7099,6 +7099,14 @@ window.StudyCommunity = (() => {
     blockAnonPeer: (payload) => request('/chat/block-anon', payload),
     adminChatModeration: () => request('/admin/chat/moderation'),
     adminModerateChat: (payload) => request('/admin/chat/moderate', payload),
+    toggleChatReaction: ({ scope = 'global', messageId = '', emoji = '' }) => request('/chat/react', {
+      scope: String(scope || 'global'),
+      messageId: String(messageId || ''),
+      emoji: String(emoji || ''),
+    }),
+    searchChatGifs: ({ q = '', category = '' } = {}) => request(
+      `/chat/gifs?q=${encodeURIComponent(String(q || ''))}&category=${encodeURIComponent(String(category || ''))}`
+    ),
     fetchInbox: () => (api && token ? request('/inbox') : Promise.resolve(null)),
     markAgentNotesRead: () => (api && token ? request('/inbox/agent-notes/read', {}) : Promise.resolve(null)),
     sendAdminNudge: (payload) => request('/admin/nudge', payload),

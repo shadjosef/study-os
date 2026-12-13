@@ -2429,17 +2429,40 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       const qNorm = normalizeHeadingForMatch(headingStr);
       if (!qNorm) return -1;
       const qClean = normalizeHeadingForMatch(cleanOutlineTitle(qNorm));
-      // 1. Check chapter H2 titles first
+      // 1. Exact or cleaned match on chapter H2 titles first
       let idx = chunks.findIndex((c) => {
         const t = normalizeHeadingForMatch(c.title);
         const tc = normalizeHeadingForMatch(cleanOutlineTitle(t));
-        return t === qNorm || tc === qClean || t.includes(qNorm) || (qClean.length >= 6 && tc.includes(qClean));
+        return t === qNorm || (qClean && tc === qClean);
       });
       if (idx >= 0) return idx;
-      // 2. Check subheadings inside each chunk's raw markdown
+      // 2. Match ONLY actual Markdown heading lines (#..####) inside each chunk so
+      //    cross-references or Course Index tables in Chapter 0 NEVER hijack deep jumps!
+      const headingRe = /^#{1,4}\s+(.+)$/gm;
       idx = chunks.findIndex((c) => {
-        const low = c.markdown.toLowerCase().replace(/`/g, '');
-        return low.includes(qNorm) || (qClean.length >= 6 && low.includes(qClean));
+        headingRe.lastIndex = 0;
+        let m;
+        while ((m = headingRe.exec(c.markdown)) !== null) {
+          const ht = normalizeHeadingForMatch(m[1]);
+          const htc = normalizeHeadingForMatch(cleanOutlineTitle(ht));
+          if (ht === qNorm || (qClean && htc === qClean)) return true;
+        }
+        return false;
+      });
+      if (idx >= 0) return idx;
+      // 3. Fuzzy substring match on heading lines only
+      idx = chunks.findIndex((c) => {
+        const t = normalizeHeadingForMatch(c.title);
+        const tc = normalizeHeadingForMatch(cleanOutlineTitle(t));
+        if (t.includes(qNorm) || (qClean.length >= 6 && tc.includes(qClean))) return true;
+        headingRe.lastIndex = 0;
+        let m;
+        while ((m = headingRe.exec(c.markdown)) !== null) {
+          const ht = normalizeHeadingForMatch(m[1]);
+          const htc = normalizeHeadingForMatch(cleanOutlineTitle(ht));
+          if (ht.includes(qNorm) || (qClean.length >= 6 && htc.includes(qClean))) return true;
+        }
+        return false;
       });
       return idx;
     };
@@ -2479,10 +2502,19 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         const hs = [...rootEl.querySelectorAll('h1, h2, h3, h4')];
         return hs.find((h) => {
           const t = normalizeHeadingForMatch(h.dataset.headingTitle || h.textContent || '');
-          return t === qNorm || t === qClean || t.includes(qNorm) || (qClean.length >= 6 && t.includes(qClean));
+          const tc = normalizeHeadingForMatch(cleanOutlineTitle(t));
+          return t === qNorm || (qClean && tc === qClean) || t.includes(qNorm) || (qClean.length >= 6 && tc.includes(qClean));
         }) || null;
       };
-      const target = findInScope(scope) || (scope !== containerEl ? findInScope(containerEl) : null) || scope;
+      let target = findInScope(scope);
+      if (!target && scope !== containerEl) {
+        // Hydrate remaining chunks if heading wasn't in the predicted chunk
+        for (let i = 0; i < chunks.length; i++) {
+          if (hydrateIdx(i)) hydratedCount += 1;
+        }
+        target = findInScope(containerEl);
+      }
+      if (!target) target = scope;
       if (!target) return false;
 
       const topOffset = computeStickyOffset();
@@ -2512,19 +2544,20 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       const initialDelta = scrollRoot
         ? ((target.getBoundingClientRect().top - scrollRoot.getBoundingClientRect().top) - topOffset)
         : (target.getBoundingClientRect().top - topOffset);
-      // Use instant scroll whenever chapters were just hydrated or the leap spans > 2 viewports
-      // (prevents browser smooth-scroll from terminating mid-document while images/fonts settle).
-      const useSmooth = Boolean(smooth) && hydratedCount === 0 && Math.abs(initialDelta) <= viewH * 2;
-      spySuppressUntil = performance.now() + (useSmooth ? 700 : 350);
+      // Use instant scroll whenever chapters were just hydrated or leap > 1.5 viewports
+      // (prevents smooth-scroll from terminating mid-document while diagrams/fonts settle).
+      const useSmooth = Boolean(smooth) && hydratedCount === 0 && Math.abs(initialDelta) <= viewH * 1.5;
+      spySuppressUntil = performance.now() + (useSmooth ? 750 : 400);
       alignToTarget(useSmooth ? 'smooth' : 'instant');
 
-      // Self-cancelling post-jump stability pin: keeps target locked if diagrams,
-      // images, or KaTeX fonts above the target finish loading within 1.4s.
+      // Self-cancelling post-jump stability pin: keeps target locked for up to 3.5s if
+      // diagrams, images, or KaTeX fonts above the target finish decoding after the jump.
       // Cancels immediately on the very first user scroll/touch/pointer/key input.
-      if (!useSmooth) {
+      {
         let pinActive = true;
         let pinRaf1 = 0;
         let pinRaf2 = 0;
+        let pinStartTimer = 0;
         let pinTimer = 0;
         let ro = null;
 
@@ -2533,6 +2566,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
           pinActive = false;
           cancelAnimationFrame(pinRaf1);
           cancelAnimationFrame(pinRaf2);
+          clearTimeout(pinStartTimer);
           clearTimeout(pinTimer);
           if (ro) { ro.disconnect(); ro = null; }
           containerEl.removeEventListener('load', onMediaLoad, true);
@@ -2564,21 +2598,30 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         };
 
         jumpPinCleanup = stopPin;
-        containerEl.addEventListener('load', onMediaLoad, true);
         window.addEventListener('wheel', stopPin, { passive: true, capture: true });
         window.addEventListener('touchstart', stopPin, { passive: true, capture: true });
         window.addEventListener('pointerdown', stopPin, { passive: true, capture: true });
         window.addEventListener('keydown', onKeyCancel, { passive: true, capture: true });
 
-        if (typeof ResizeObserver === 'function') {
-          ro = new ResizeObserver(() => recheckPin());
-          ro.observe(containerEl);
+        const engagePin = () => {
+          if (!pinActive || aborted) return;
+          containerEl.addEventListener('load', onMediaLoad, true);
+          if (typeof ResizeObserver === 'function') {
+            ro = new ResizeObserver(() => recheckPin());
+            ro.observe(containerEl);
+          }
+          pinRaf1 = requestAnimationFrame(() => {
+            recheckPin();
+            pinRaf2 = requestAnimationFrame(() => recheckPin());
+          });
+        };
+
+        if (useSmooth) {
+          pinStartTimer = setTimeout(engagePin, 480);
+        } else {
+          engagePin();
         }
-        pinRaf1 = requestAnimationFrame(() => {
-          recheckPin();
-          pinRaf2 = requestAnimationFrame(() => recheckPin());
-        });
-        pinTimer = setTimeout(stopPin, 1400);
+        pinTimer = setTimeout(stopPin, 3500);
       }
 
       return true;
