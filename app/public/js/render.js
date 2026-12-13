@@ -1167,25 +1167,61 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     };
   }
 
+  // Fold diacritics (Norwegian æ/ø/å + accented Latin) for fast full-text reference search.
+  function foldSearchText(raw) {
+    return String(raw || '')
+      .toLowerCase()
+      .replace(/æ/g, 'ae')
+      .replace(/ø/g, 'o')
+      .replace(/å/g, 'a')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function tokenizeSearchQuery(raw) {
+    return foldSearchText(raw).trim().split(/\s+/).filter(Boolean);
+  }
+
   // Index each paragraph once under its nearest heading. Keep private notes in memory.
   function referenceIndex(markdown, toc) {
     const lines = String(markdown || '').split('\n');
-    const items = toc.filter(h => h.level >= 2 && h.level <= 4);
+    const items = (toc || []).filter((h) => h.level >= 2 && h.level <= 4);
     const index = new Map();
     items.forEach((h, i) => {
-      const raw = lines.slice(h.line + 1, items[i + 1]?.line ?? lines.length).join('\n');
+      const startLine = Number.isFinite(h.line) ? h.line + 1 : 0;
+      const endLine = Number.isFinite(items[i + 1]?.line) ? items[i + 1].line : lines.length;
+      const raw = lines.slice(startLine, endLine).join('\n');
       const text = raw.replace(/```[\s\S]*?```/g, ' ').replace(/!\[[^\]]*\]\([^)]+\)/g, ' ')
         .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
-      index.set(h.line, { text, lower: text.toLowerCase() });
+      const lower = text.toLowerCase();
+      const folded = foldSearchText(text);
+      index.set(h.line, { text, lower, folded });
     });
     return index;
   }
 
+  function countTokenHits(haystack, tokens) {
+    if (!haystack || !tokens.length) return 0;
+    let total = 0;
+    for (const tok of tokens) {
+      let from = 0;
+      while (from < haystack.length) {
+        const at = haystack.indexOf(tok, from);
+        if (at < 0) break;
+        total++;
+        from = at + tok.length;
+        if (total >= 99) return total;
+      }
+    }
+    return total;
+  }
+
   function highlightReference(root, filter, heading = '') {
     if (!root) return;
-    root.querySelectorAll('mark[data-ref-hit]').forEach(mark => mark.replaceWith(mark.textContent));
-    const term = String(filter || '').trim().toLowerCase();
-    if (!term) return;
+    root.querySelectorAll('mark[data-ref-hit]').forEach((mark) => mark.replaceWith(mark.textContent || ''));
+    const rawTerm = String(filter || '').trim();
+    const tokens = tokenizeSearchQuery(rawTerm);
+    if (!tokens.length) return;
     root.normalize();
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const nodes = [];
@@ -1194,6 +1230,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     let startHeading = null;
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const el = node.parentElement;
+      if (!el) continue;
       const h = el.closest('h1,h2,h3,h4');
       if (heading && h) {
         if (!started && normalizeHeadingForMatch(h.dataset.headingTitle || h.textContent) === normalizeHeadingForMatch(heading)) {
@@ -1202,20 +1239,46 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
           level = Number(h.tagName[1]);
         } else if (started && h !== startHeading && Number(h.tagName[1]) <= level) break;
       }
-      if (started && !el.closest('script,style,svg,button,textarea,.katex,[hidden]') && node.data.toLowerCase().includes(term)) nodes.push(node);
+      if (!started || el.closest('script,style,svg,button,textarea,.katex,[hidden]')) continue;
+      const folded = foldSearchText(node.data);
+      if (tokens.some((tok) => folded.includes(tok))) nodes.push(node);
     }
+    // Build a single safe regex across raw + folded variants for accurate highlighting
+    const rawTokens = rawTerm.toLowerCase().split(/\s+/).filter(Boolean);
+    const highlightTerms = [...new Set([...rawTokens, ...tokens])].sort((a, b) => b.length - a.length);
     for (const node of nodes) {
-      const lower = node.data.toLowerCase();
+      const orig = node.data;
+      const lower = orig.toLowerCase();
+      const ranges = [];
+      for (const term of highlightTerms) {
+        if (!term) continue;
+        let from = 0;
+        while (from < lower.length) {
+          const at = lower.indexOf(term, from);
+          if (at < 0) break;
+          ranges.push([at, at + term.length]);
+          from = at + term.length;
+        }
+      }
+      if (!ranges.length) continue;
+      ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+      const merged = [];
+      for (const r of ranges) {
+        const prev = merged[merged.length - 1];
+        if (!prev || r[0] > prev[1]) merged.push([r[0], r[1]]);
+        else if (r[1] > prev[1]) prev[1] = r[1];
+      }
       const frag = document.createDocumentFragment();
-      let from = 0;
-      for (let at = lower.indexOf(term); at >= 0; at = lower.indexOf(term, from)) {
+      let cursor = 0;
+      for (const [s, e] of merged) {
+        if (s > cursor) frag.append(orig.slice(cursor, s));
         const mark = document.createElement('mark');
         mark.dataset.refHit = '1';
-        mark.textContent = node.data.slice(at, at + term.length);
-        frag.append(node.data.slice(from, at), mark);
-        from = at + term.length;
+        mark.textContent = orig.slice(s, e);
+        frag.append(mark);
+        cursor = e;
       }
-      frag.append(node.data.slice(from));
+      if (cursor < orig.length) frag.append(orig.slice(cursor));
       node.replaceWith(frag);
     }
     const first = root.querySelector('mark[data-ref-hit]');
@@ -1223,7 +1286,17 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       for (let el = first.parentElement; el && el !== root; el = el.parentElement) {
         if (el.tagName === 'DETAILS') el.open = true;
       }
-      first.scrollIntoView({ block: 'center', behavior: 'instant' });
+      // Scroll ONLY the reference pane container (avoid jerking the outer runner window!).
+      const scroller = root.closest?.('.runner-pane-ref-scroll, .ref-drawer-body, .ref-pane-body')
+        || (root.scrollHeight > root.clientHeight + 8 ? root : null);
+      if (scroller && typeof scroller.getBoundingClientRect === 'function') {
+        const sRect = scroller.getBoundingClientRect();
+        const mRect = first.getBoundingClientRect();
+        const targetTop = scroller.scrollTop + (mRect.top - sRect.top) - Math.max(48, scroller.clientHeight * 0.34);
+        scroller.scrollTop = Math.max(0, targetTop);
+      } else if (typeof first.scrollIntoView === 'function') {
+        first.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
     }
   }
 
@@ -1242,6 +1315,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     if (!items.length) return '<p class="muted" style="font-size:12px;padding:6px">No headings in this note.</p>';
 
     const q = String(filter || '').trim().toLowerCase();
+    const qTokens = tokenizeSearchQuery(q);
     const activeNorm = normalizeHeadingForMatch(activeHeading);
     const primaryNorm = normalizeHeadingForMatch(primaryHeading);
 
@@ -1272,10 +1346,15 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       }
     }
 
+    const matchesOwn = (node) => {
+      if (!qTokens.length) return true;
+      const entry = bodyIndex?.get(node.line);
+      const combined = `${foldSearchText(node.label)} ${foldSearchText(node.title)} ${entry?.folded || entry?.lower || ''}`;
+      return qTokens.every((tok) => combined.includes(tok));
+    };
     const matchesFilter = (node) => {
-      if (!q) return true;
-      if (bodyIndex?.get(node.line)?.lower.includes(q)) return true;
-      if (node.label.toLowerCase().includes(q) || node.title.toLowerCase().includes(q)) return true;
+      if (!qTokens.length) return true;
+      if (matchesOwn(node)) return true;
       return (node.children || []).some(matchesFilter);
     };
 
@@ -1316,10 +1395,30 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         isBackground ? 'is-bg' : '',
       ].filter(Boolean).join(' ');
 
-      const entry = q && bodyIndex?.get(node.line);
-      const pos = entry ? entry.lower.indexOf(q) : -1;
-      const preview = pos < 0 ? '' : `<small class="ref-match">${pos > 30 ? '…' : ''}${esc(entry.text.slice(Math.max(0, pos - 30), pos))}<mark>${esc(entry.text.slice(pos, pos + q.length))}</mark>${esc(entry.text.slice(pos + q.length, pos + q.length + 45))}…</small>`;
-      const linkBtn = `<button type="button" class="${btnCls}" data-outline-heading="${esc(node.title)}" data-outline-line="${node.line}" title="${esc(node.label)}"><span class="obs-outline-text">${esc(node.label)}${preview}</span>${badge}</button>`;
+      const entry = qTokens.length ? bodyIndex?.get(node.line) : null;
+      const entryHay = entry ? (entry.folded || entry.lower || '') : '';
+      let pos = -1;
+      let matchLen = q.length;
+      if (entry) {
+        const directPos = entry.lower.indexOf(q);
+        if (directPos >= 0) {
+          pos = directPos;
+          matchLen = q.length;
+        } else {
+          for (const tok of qTokens) {
+            const tp = entry.lower.indexOf(tok);
+            if (tp >= 0) { pos = tp; matchLen = tok.length; break; }
+            const fp = entryHay.indexOf(tok);
+            if (fp >= 0) { pos = Math.min(fp, Math.max(0, entry.text.length - tok.length)); matchLen = tok.length; break; }
+          }
+        }
+      }
+      const bodyHits = entry && pos >= 0 ? countTokenHits(entryHay, qTokens) : 0;
+      const hitBadge = bodyHits > 0
+        ? `<span class="obs-outline-hit-count" title="${bodyHits} text match${bodyHits === 1 ? '' : 'es'} in this section">${bodyHits}×</span>`
+        : '';
+      const preview = pos < 0 ? '' : `<small class="ref-match">${pos > 28 ? '…' : ''}${esc(entry.text.slice(Math.max(0, pos - 28), pos))}<mark>${esc(entry.text.slice(pos, pos + matchLen))}</mark>${esc(entry.text.slice(pos + matchLen, pos + matchLen + 46))}…</small>`;
+      const linkBtn = `<button type="button" class="${btnCls}" data-outline-heading="${esc(node.title)}" data-outline-line="${node.line}" title="${esc(node.label)}"><span class="obs-outline-text">${esc(node.label)}${preview}</span>${hitBadge}${badge}</button>`;
 
       if (!hasChildren) {
         return `<div class="obs-outline-leaf depth-${depth}">${linkBtn}</div>`;
@@ -1698,33 +1797,52 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       idleTimer = setTimeout(pumpIdle, 180);
     }
 
-    // Throttled Scroll-Spy to highlight the active heading in the Outline tree
+    // Throttled Scroll-Spy to highlight the active heading in the Outline tree without
+    // forcing layout de-skipping across offscreen content-visibility:auto chapters!
     if (typeof onActiveHeading === 'function') {
-      let spyTick = 0;
+      let spyTimer = 0;
+      let lastSpyAt = 0;
+      let lastBestHeading = '';
       const targetWin = scrollRoot || window;
       const runSpy = () => {
-        spyTick = 0;
+        spyTimer = 0;
+        lastSpyAt = performance.now();
         if (aborted) return;
         const rootTop = scrollRoot ? scrollRoot.getBoundingClientRect().top : 78;
-        const headings = containerEl.querySelectorAll('h2[data-heading-title], h3[data-heading-title], h4[data-heading-title]');
+        const viewLimit = (scrollRoot ? scrollRoot.clientHeight : window.innerHeight || 900) + rootTop + 120;
         let best = '';
-        for (const h of headings) {
-          const rect = h.getBoundingClientRect();
-          if (rect.top <= rootTop + 96) {
-            best = h.dataset.headingTitle || '';
-          } else {
-            break;
+        for (const sec of sections) {
+          if (sec.dataset.rendered !== '1') continue;
+          const sRect = sec.getBoundingClientRect();
+          if (sRect.top > viewLimit) break;
+          if (sRect.bottom < rootTop - 60) {
+            const lastH = sec._lastSpyHeading || (sec._lastSpyHeading = sec.querySelector('h2[data-heading-title]')?.dataset.headingTitle || '');
+            if (lastH) best = lastH;
+            continue;
+          }
+          const hs = sec._spyHeadings || (sec._spyHeadings = [...sec.querySelectorAll('h2[data-heading-title], h3[data-heading-title], h4[data-heading-title]')]);
+          for (const h of hs) {
+            if (h.getBoundingClientRect().top <= rootTop + 96) {
+              best = h.dataset.headingTitle || '';
+            } else {
+              break;
+            }
           }
         }
-        if (best) onActiveHeading(best);
+        if (best && best !== lastBestHeading) {
+          lastBestHeading = best;
+          onActiveHeading(best);
+        }
       };
       const onScroll = () => {
-        if (!spyTick) spyTick = requestAnimationFrame(runSpy);
+        if (spyTimer) return;
+        const wait = Math.max(16, 120 - (performance.now() - lastSpyAt));
+        spyTimer = setTimeout(runSpy, wait);
       };
       targetWin.addEventListener('scroll', onScroll, { passive: true });
       scrollCleanup = () => {
         targetWin.removeEventListener('scroll', onScroll);
-        if (spyTick) cancelAnimationFrame(spyTick);
+        if (spyTimer) clearTimeout(spyTimer);
       };
     }
 
@@ -3011,15 +3129,63 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     if (panel && workState.mode === 'break') {
       const rows = waveHistory();
       const current = rows[0];
-      panel.hidden = !current || current.end !== workState.breakStartedAtMs;
+      const matchesBreak = current && (
+        current.end === workState.breakStartedAtMs
+        || Math.abs(current.end - (workState.breakStartedAtMs || 0)) < 120_000
+      );
+      panel.hidden = !matchesBreak;
       if (!panel.hidden && panel.dataset.end !== String(current.end)) {
         panel.dataset.end = String(current.end);
-        const metrics = (r) => [clockSec(r.seconds), r.count, r.count ? Math.round(100 * r.score / r.count) + '%' : '—', r.hints, r.refs];
-        const row = (r, label) => `<tr><th scope="row">${esc(label)}</th>${metrics(r).map(v => `<td>${esc(String(v))}</td>`).join('')}</tr>`;
-        const table = (html) => `<table><thead><tr><th>Session</th><th>Focus</th><th>Graded</th><th>Score</th><th>Hints</th><th>Refs</th></tr></thead><tbody>${html}</tbody></table>`;
-        panel.innerHTML = table(row(current, 'This one')) + (rows.length > 1
-          ? `<details><summary>Compare previous sessions</summary>${table(rows.slice(1).map(r => row(r, new Date(r.end).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))).join(''))}</details>`
-          : '<small>Previous sessions will appear after your next break.</small>');
+        const prev = rows[1] || null;
+        const accPct = (r) => (r && r.count > 0 ? Math.round((100 * r.score) / r.count) : null);
+        const curAcc = accPct(current);
+        const prevAcc = accPct(prev);
+        let accDeltaHtml = '';
+        if (curAcc != null && prevAcc != null) {
+          const d = curAcc - prevAcc;
+          const cls = d > 0 ? 'is-up' : d < 0 ? 'is-down' : 'is-flat';
+          accDeltaHtml = `<span class="break-delta ${cls}">${d > 0 ? `+${d}% ↑` : d < 0 ? `${d}% ↓` : '0%'}</span>`;
+        }
+        const curBeat = Number(current.beatAi || 0);
+        const beatLbl = current.count > 0 ? `${curBeat}/${current.count}` : '—';
+        const cleanCnt = Number.isFinite(current.clean)
+          ? current.clean
+          : Math.max(0, current.count - Math.max(current.hints || 0, current.refs || 0));
+        const cleanLbl = current.count > 0 ? `${Math.round((100 * cleanCnt) / current.count)}%` : '—';
+        const todayFocusMin = Math.round((workState.dayBankedSec || 0) / 60);
+        const todayBreakMin = Math.round(((workState.dayBreakSec || 0) + (workState.breakBankedSec || 0)) / 60);
+        const ratioLbl = todayBreakMin > 0 ? `${(todayFocusMin / todayBreakMin).toFixed(1)}:1` : `${todayFocusMin}m / 0m`;
+        const todayWaves = Math.max(1, Number(workState.dayWaves || 0));
+
+        const kpiHtml = `
+          <div class="break-kpi-head">
+            <span>${tr('Session Debrief', 'Øktoppsummering')} · ${tr('Wave', 'Økt')} #${todayWaves}</span>
+            <span>${clockSec(current.seconds)} ${tr('focus', 'fokus')}</span>
+          </div>
+          <div class="break-kpi-grid">
+            <div class="break-kpi-tile"><small>${tr('Focus', 'Fokus')}</small><b>${esc(clockSec(current.seconds))}</b></div>
+            <div class="break-kpi-tile"><small>${tr('Graded', 'Rettet')}</small><b>${current.count}</b></div>
+            <div class="break-kpi-tile"><small>${tr('Accuracy', 'Nøyaktighet')}</small><b>${curAcc != null ? `${curAcc}%` : '—'}${accDeltaHtml}</b></div>
+            <div class="break-kpi-tile"><small>${tr('Beat AI', 'Slo KI')}</small><b>${esc(beatLbl)}</b></div>
+            <div class="break-kpi-tile"><small>${tr('Closed-Book', 'Uten hjelp')}</small><b>${esc(cleanLbl)}</b></div>
+          </div>
+        `;
+
+        const fmtRow = (r, label) => {
+          const a = accPct(r);
+          const b = r.count > 0 ? `${Number(r.beatAi || 0)}/${r.count}` : '—';
+          return `<tr><th scope="row">${esc(label)}</th><td>${esc(clockSec(r.seconds))}</td><td>${r.count}</td><td>${a != null ? `${a}%` : '—'}</td><td>${esc(b)}</td><td>${r.hints || 0}</td><td>${r.refs || 0}</td></tr>`;
+        };
+        const tableHtml = (tbody) => `<div class="break-table-wrap"><table><thead><tr><th>${tr('Session', 'Økt')}</th><th>${tr('Focus', 'Fokus')}</th><th>${tr('Graded', 'Rettet')}</th><th>${tr('Acc', 'Nøy.')}</th><th>${tr('Beat AI', 'Slo KI')}</th><th>${tr('Hints', 'Hint')}</th><th>${tr('Refs', 'Ref.')}</th></tr></thead><tbody>${tbody}</tbody></table></div>`;
+        const todayStrip = `<div class="break-today-strip"><span>${tr('Today', 'I dag')}: <strong>${todayFocusMin}m</strong> (${todayWaves} ${todayWaves === 1 ? tr('wave', 'økt') : tr('waves', 'økter')})</span><span>${tr('Work:Break', 'Arbeid:Pause')}: <strong>${esc(ratioLbl)}</strong></span><span>${tr('Hints / Refs this block', 'Hint / Ref denne økten')}: <strong>${current.hints || 0} / ${current.refs || 0}</strong></span></div>`;
+        const compareBody = rows.length > 1
+          ? todayStrip + tableHtml(
+              fmtRow(current, tr('This one', 'Denne'))
+              + rows.slice(1).map((r) => fmtRow(r, new Date(r.end).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))).join('')
+            )
+          : `${todayStrip}<small class="muted">${tr('Previous sessions will appear here after your next break.', 'Tidligere økter vises her etter neste pause.')}</small>`;
+
+        panel.innerHTML = `${kpiHtml}<details><summary>${tr('Compare previous sessions & today’s pace', 'Sammenlign tidligere økter og dagens tempo')}${rows.length > 1 ? ` (${rows.length})` : ''}</summary>${compareBody}</details>`;
       }
     }
     if (!dialog.open) dialog.showModal();
@@ -3030,7 +3196,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
   function waveHistory() {
     try {
       const rows = JSON.parse(localStorage.getItem(historyKey) || '[]');
-      if (Array.isArray(rows)) return rows.filter(r => r && Number.isFinite(r.end) && Number.isFinite(r.seconds)).slice(0, 8);
+      if (Array.isArray(rows)) return rows.filter(r => r && Number.isFinite(r.end) && Number.isFinite(r.seconds)).slice(0, 10);
     } catch {}
     return recentWaves;
   }
@@ -3038,13 +3204,17 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     recordAttempt(attempt) {
       if (workState.mode !== 'working' || !Number.isFinite(attempt.qualityAccuracy)) return;
       if (workState.metrics?.start !== workState.waveStartedAtMs) {
-        workState.metrics = { start: workState.waveStartedAtMs, count: 0, score: 0, hints: 0, refs: 0 };
+        workState.metrics = { start: workState.waveStartedAtMs, count: 0, score: 0, beatAi: 0, clean: 0, hints: 0, refs: 0 };
       }
       const m = workState.metrics;
+      const usedHint = Number(attempt.hintsUsed) || 0;
+      const usedRef = Boolean(attempt.refUsed);
       m.count++;
       m.score += attempt.qualityAccuracy;
-      m.hints += Number(attempt.hintsUsed) || 0;
-      m.refs += Number(Boolean(attempt.refUsed));
+      m.beatAi = (m.beatAi || 0) + (attempt.beatAi ? 1 : 0);
+      m.clean = (m.clean || 0) + (!usedHint && !usedRef && !attempt.aiAssisted ? 1 : 0);
+      m.hints += usedHint;
+      m.refs += Number(usedRef);
       saveWorkState();
     },
     MAX_SEC: WORK_CAP_SEC,
@@ -3120,7 +3290,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         workState.dayWaves = (workState.dayWaves || 0) + 1;
         workState.lastWaveSec = elapsed;
         const metrics = workState.metrics?.start === workState.waveStartedAtMs ? workState.metrics : {};
-        recentWaves = [{ count: 0, score: 0, hints: 0, refs: 0, ...metrics, end: now, seconds: elapsed }, ...waveHistory()].slice(0, 8);
+        recentWaves = [{ count: 0, score: 0, beatAi: 0, clean: 0, hints: 0, refs: 0, ...metrics, end: now, seconds: elapsed }, ...waveHistory()].slice(0, 10);
         try { localStorage.setItem(historyKey, JSON.stringify(recentWaves)); } catch {}
         delete workState.metrics;
       }
@@ -3511,23 +3681,31 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     const rBtn = document.getElementById('run-break-btn');
     const cdEl = document.getElementById('break-countdown-lbl');
 
+    const syncEl = (el, { cls, txt, tip, hidden } = {}) => {
+      if (!el) return;
+      if (hidden !== undefined && el.hidden !== hidden) el.hidden = hidden;
+      if (cls !== undefined && el.className !== cls) el.className = cls;
+      if (txt !== undefined && el.textContent !== txt) el.textContent = txt;
+      if (tip !== undefined && el.title !== tip) el.title = tip;
+    };
+
     const scr = computeScreenStats(now);
     const homeScrEl = document.getElementById('home-screen-today-val');
-    if (homeScrEl) homeScrEl.textContent = scr.screenLabel;
+    if (homeScrEl && homeScrEl.textContent !== scr.screenLabel) homeScrEl.textContent = scr.screenLabel;
     const homeOffEl = document.getElementById('home-offscreen-today-val');
-    if (homeOffEl) homeOffEl.textContent = scr.offScreenLabel;
+    if (homeOffEl && homeOffEl.textContent !== scr.offScreenLabel) homeOffEl.textContent = scr.offScreenLabel;
     const setScrEl = document.getElementById('settings-screen-val');
-    if (setScrEl) setScrEl.textContent = scr.screenLabel;
+    if (setScrEl && setScrEl.textContent !== scr.screenLabel) setScrEl.textContent = scr.screenLabel;
     const analyticsView = document.getElementById('view-analytics');
     if (analyticsView && !analyticsView.hidden && window.StudyMetrics?.updateLiveTiles) {
       window.StudyMetrics.updateLiveTiles(scr, getVerifiedTodayActiveSec());
     }
 
+    const clockless = workClock.isFlowClockless();
     if (workState.mode === 'working') {
       const elSec = currentWaveElapsedSec(now);
       const bMin = recommendedWaveBreakMin(elSec);
       const isPaused = Boolean(workState.wavePausedSinceMs);
-      const clockless = workClock.isFlowClockless();
       const flowZoneLabel = elSec >= 55 * 60
         ? tr('Sweet Spot ★', 'Gullsonen ★')
         : elSec >= 20 * 60
@@ -3541,36 +3719,33 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       const txt = isPaused
         ? (clockless ? tr('Flow · Paused', 'Flyt · Pauset') : tr(`Paused ${clockSec(elSec)}`, `Pauset ${clockSec(elSec)}`))
         : (clockless ? flowZoneLabel : `${clockSec(elSec)} / 75m`);
-      const tip = clockless ? tr('Timeless Flow · click to show clock', 'Tidløs flyt · klikk for å vise klokken') : isPaused
+      const tip = clockless
+        ? tr('Timeless Flow · click to show clock', 'Tidløs flyt · klikk for å vise klokken')
+        : isPaused
         ? tr(
-            `Session paused (${workState.wavePauseReason || 'focus away'} · ${clockSec(elSec)} elapsed) — resumes on focus · Click to ${clockless ? 'show' : 'hide'} clock · Screen today: ${scr.screenLabel}`,
-            `Økt pauset (${workState.wavePauseReason || 'uten fokus'} · ${clockSec(elSec)}) — gjenopptas ved fokus · Klikk for å ${clockless ? 'vise' : 'skjule'} klokke · Skjermtid i dag: ${scr.screenLabel}`
+            `Session paused (${workState.wavePauseReason || 'focus away'} · ${clockSec(elSec)} elapsed) — resumes on focus · Click to hide clock · Screen today: ${scr.screenLabel}`,
+            `Økt pauset (${workState.wavePauseReason || 'uten fokus'} · ${clockSec(elSec)}) — gjenopptas ved fokus · Klikk for å skjule klokke · Skjermtid i dag: ${scr.screenLabel}`
           )
         : tr(
-            `${clockless ? `Timeless Flow (${clockSec(elSec)} / 75m hidden — click to show digits)` : '75m working interval (click to hide clock in Timeless Flow Mode)'} · 15m break at 75:00 · Screen today: ${scr.screenLabel} · Off-screen: ${scr.offScreenLabel}`,
-            `${clockless ? `Tidløs flyt (${clockSec(elSec)} / 75m skjult — klikk for å vise tall)` : '75m arbeidsøkt (klikk for å skjule klokken i Tidløs flyt)'} · 15m pause ved 75:00 · Skjermtid i dag: ${scr.screenLabel}`
+            `75m working interval (click to hide clock in Timeless Flow Mode) · 15m break at 75:00 · Screen today: ${scr.screenLabel} · Off-screen: ${scr.offScreenLabel}`,
+            `75m arbeidsøkt (klikk for å skjule klokken i Tidløs flyt) · 15m pause ved 75:00 · Skjermtid i dag: ${scr.screenLabel}`
           );
+      const brkTxt = clockless ? tr('Break', 'Pause') : tr(`Break (${bMin}m)`, `Pause (${bMin}m)`);
+      const brkTip = clockless ? tr('Take a break', 'Ta en pause') : tr(`Take scaled 1:5 off-screen break (${bMin}m)`, `Ta skalert 1:5-pause borte fra skjermen (${bMin}m)`);
       if (gPill) {
         bindWorkPillFlowToggle(gPill);
-        gPill.hidden = false;
-        gPill.className = cls;
-        gPill.textContent = txt;
-        gPill.title = tip;
+        syncEl(gPill, { hidden: false, cls, txt, tip });
       }
       if (rPill) {
         bindWorkPillFlowToggle(rPill);
-        rPill.className = cls;
-        rPill.textContent = txt;
-        rPill.title = tip;
+        syncEl(rPill, { cls, txt, tip });
       }
       if (gBtn) {
-        gBtn.classList.remove('flow-pill-warn');
-        gBtn.textContent = clockless ? tr('Break', 'Pause') : tr(`Break (${bMin}m)`, `Pause (${bMin}m)`);
-        gBtn.title = clockless ? tr('Take a break', 'Ta en pause') : tr(`Take scaled 1:5 off-screen break (${bMin}m)`, `Ta skalert 1:5-pause borte fra skjermen (${bMin}m)`);
+        if (gBtn.classList.contains('flow-pill-warn')) gBtn.classList.remove('flow-pill-warn');
+        syncEl(gBtn, { txt: brkTxt, tip: brkTip });
       }
       if (rBtn) {
-        rBtn.textContent = clockless ? tr('Break', 'Pause') : tr(`Break (${bMin}m)`, `Pause (${bMin}m)`);
-        rBtn.title = clockless ? tr('Take a break', 'Ta en pause') : tr(`Take scaled 1:5 off-screen break (${bMin}m)`, `Ta skalert 1:5-pause borte fra skjermen (${bMin}m)`);
+        syncEl(rBtn, { txt: brkTxt, tip: brkTip });
       }
     } else if (workState.mode === 'break') {
       const remSec = Math.max(0, Math.ceil(((workState.breakEndsAtMs || now) - now) / 1000));
@@ -3579,54 +3754,39 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         `Off-screen recovery break · Screen today: ${scr.screenLabel} · Off-screen: ${scr.offScreenLabel}`,
         `Hvilepause borte fra skjermen · Skjermtid i dag: ${scr.screenLabel} · Av skjerm: ${scr.offScreenLabel}`
       );
-      if (gPill) {
-        gPill.className = 'live-clock-pill non-interactive flow-pill-warn';
-        gPill.textContent = txt;
-        gPill.title = tip;
-        gPill.hidden = true; // Avoid duplicate [Break 4:23] + [In Break] pills in global topbar
-      }
-      if (rPill) {
-        rPill.className = 'live-clock-pill non-interactive flow-pill-warn';
-        rPill.textContent = txt;
-        rPill.title = tip;
-      }
+      syncEl(gPill, { cls: 'live-clock-pill non-interactive flow-pill-warn', txt, tip, hidden: true });
+      syncEl(rPill, { cls: 'live-clock-pill non-interactive flow-pill-warn', txt, tip });
       if (gBtn) {
-        gBtn.textContent = txt;
-        gBtn.classList.add('flow-pill-warn');
-        gBtn.title = `${tip} · ${tr('Click for break controls', 'Klikk for pausekontroller')}`;
+        if (!gBtn.classList.contains('flow-pill-warn')) gBtn.classList.add('flow-pill-warn');
+        syncEl(gBtn, { txt, tip: `${tip} · ${tr('Click for break controls', 'Klikk for pausekontroller')}` });
       }
-      if (rBtn) {
-        rBtn.textContent = remSec > 0 ? tr('In Break', 'I pause') : tr('Break ended', 'Pause ferdig');
-        rBtn.title = tr('Open break controls', 'Åpne pausekontroller');
-      }
-      if (cdEl) cdEl.textContent = remSec ? clockSec(remSec) : '00:00';
+      syncEl(rBtn, {
+        txt: remSec > 0 ? tr('In Break', 'I pause') : tr('Break ended', 'Pause ferdig'),
+        tip: tr('Open break controls', 'Åpne pausekontroller'),
+      });
+      const cdVal = remSec ? clockSec(remSec) : '00:00';
+      if (cdEl && cdEl.textContent !== cdVal) cdEl.textContent = cdVal;
     } else {
-      const cls = 'live-clock-pill non-interactive idle-work-pill';
-      const txt = '0:00 / 75m';
-      const tip = tr(
-        `Accumulated screen time today: ${scr.screenLabel} · Off-screen (breaks/away): ${scr.offScreenLabel}. Auto-starts 75m interval when you begin any run.`,
-        `Skjermtid i dag: ${scr.screenLabel} · Av skjerm (pauser/borte): ${scr.offScreenLabel}. Starter 75m-økt automatisk når du begynner å øve.`
-      );
-      if (gPill) {
-        gPill.hidden = false;
-        gPill.className = cls;
-        gPill.textContent = txt;
-        gPill.title = tip;
-      }
-      if (rPill) {
-        rPill.className = cls;
-        rPill.textContent = txt;
-        rPill.title = tip;
-      }
+      const cls = clockless
+        ? 'live-clock-pill idle-work-pill is-flow-clockless'
+        : 'live-clock-pill non-interactive idle-work-pill';
+      const txt = clockless ? tr('Timeless Flow', 'Tidløs flyt') : '0:00 / 75m';
+      const tip = clockless
+        ? tr('Timeless Flow active · click to show session clock', 'Tidløs flyt aktiv · klikk for å vise øktklokken')
+        : tr(
+            `Accumulated screen time today: ${scr.screenLabel} · Off-screen (breaks/away): ${scr.offScreenLabel}. Auto-starts 75m interval when you begin any run.`,
+            `Skjermtid i dag: ${scr.screenLabel} · Av skjerm (pauser/borte): ${scr.offScreenLabel}. Starter 75m-økt automatisk når du begynner å øve.`
+          );
+      if (gPill && clockless) bindWorkPillFlowToggle(gPill);
+      if (rPill && clockless) bindWorkPillFlowToggle(rPill);
+      syncEl(gPill, { hidden: false, cls, txt, tip });
+      syncEl(rPill, { cls, txt, tip });
+      const startTxt = clockless ? tr('Start Flow', 'Start flyt') : tr('Start 75m', 'Start 75m');
       if (gBtn) {
-        gBtn.classList.remove('flow-pill-warn');
-        gBtn.textContent = tr('Start 75m', 'Start 75m');
-        gBtn.title = tip;
+        if (gBtn.classList.contains('flow-pill-warn')) gBtn.classList.remove('flow-pill-warn');
+        syncEl(gBtn, { txt: startTxt, tip });
       }
-      if (rBtn) {
-        rBtn.textContent = tr('Start 75m', 'Start 75m');
-        rBtn.title = tip;
-      }
+      syncEl(rBtn, { txt: startTxt, tip });
     }
     const evening = eveningBreakAccess(now);
     const breakDialog = document.getElementById('break-modal');
@@ -5771,8 +5931,12 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       const res = window.StudyRunner.startRun(payload);
       if (res === null) return;
       if (retryFailedOnly) {
-        const count = window.StudyRunner.getRun()?.questionIds?.length || targetIds.length;
-        toast(`Retrying ${count} failed / AI-assisted task${count === 1 ? '' : 's'}.`);
+        const curRun = window.StudyRunner.getRun?.();
+        const count = curRun?.questionIds?.length || targetIds.length;
+        const skipped = Number(curRun?.retrySkippedCooling || 0);
+        const verb = curRun?.retryContinuing ? 'Resuming' : (skipped > 0 ? 'Continuing' : 'Retrying');
+        const noun = curRun?.retryContinuing ? 'untouched retry' : 'failed / AI-assisted';
+        toast(`${verb} ${count} ${noun} task${count === 1 ? '' : 's'}${skipped > 0 ? ` · ${skipped} recently attempted left to cool` : ''}.`);
       } else if (freshExamSit) {
         toast('Fresh exam retake started — previous attempt saved in history.');
       }
@@ -5881,13 +6045,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         }
       }
 
-      bodyEl?.querySelector('.exam-retry-age')?.remove();
-      if (bodyEl && retryAge) {
-        const age = document.createElement('div');
-        age.className = 'muted exam-retry-age';
-        age.textContent = `Last retry ${retryAge}${mixed ? ' · ' + (failCount - retry.ready.length) + ' cooling' : ''}`;
-        bodyEl.appendChild(age);
-      }
+      card.querySelectorAll('.exam-retry-age').forEach((el) => el.remove());
 
       // 2. Motivating mastery / missed pill (avoid gloomy red spam on passing papers!)
       card.querySelectorAll('[data-exam-fail-badge]').forEach((el) => el.remove());
@@ -5932,17 +6090,27 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         actionsBar.className = 'exam-card-quick-actions';
         const btnHtml = [];
         if (failCount > 0) {
-          const spState = spacingStatus?.state || 'none';
+          const coolingCount = Math.max(0, failCount - (retry?.ready?.length ?? failCount));
+          const effectiveReady = Boolean(retry?.continuing || mixed);
+          const spState = effectiveReady ? 'ready' : (spacingStatus?.state || 'none');
           const spCls = spState !== 'none' ? ` is-${spState}` : '';
           const fixCls = `${isPassingPaper ? 'exam-fix-btn' : 'exam-retry-failed-btn'}${spCls}`;
-          const fixLbl = retry?.continuing ? `Resume · ${retry.ready.length} left` : mixed ? `Continue · ${retry.ready.length} ready` : spState === 'cooling'
+          const fixLbl = retry?.continuing
+            ? `Resume · ${retry.ready.length} untouched`
+            : mixed
+            ? `Continue · ${retry.ready.length} ready`
+            : spState === 'cooling'
             ? `Fix ${failCount} · ${spacingStatus.pillSuffix}`
             : spState === 'ready'
             ? `Fix ${failCount} · Ready ★`
             : spState === 'due'
             ? `Fix ${failCount} · ${spacingStatus.pillSuffix}`
             : (isPassingPaper ? `Fix ${failCount} → 100% ★` : `Fix Missed (${failCount})`);
-          const fixTip = retry?.continuing ? 'Finish the questions you have not retried yet.' : mixed ? 'Continue with the ready questions. Recent retries will wait.' : spacingStatus?.tooltip
+          const fixTip = retry?.continuing
+            ? `Resume your ${retry.ready.length} untouched retry question${retry.ready.length === 1 ? '' : 's'}${coolingCount > 0 ? ` (${coolingCount} recently attempted skipped to cool)` : ''}.`
+            : mixed
+            ? `Continue with ${retry.ready.length} ready question${retry.ready.length === 1 ? '' : 's'} — ${coolingCount} recently retried item${coolingCount === 1 ? '' : 's'} left to cool.`
+            : spacingStatus?.tooltip
             || `Retry ${failCount} missed question${failCount === 1 ? '' : 's'} blind`;
           btnHtml.push(`<button type="button" class="${fixCls}" data-exam-retry-failed="1" title="${esc(fixTip)}">${icon(spState === 'cooling' ? 'clock' : 'refresh', { size: 12 })} ${esc(fixLbl)}</button>`);
         }
@@ -5998,6 +6166,21 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         }
 
         const ctaBox = card.querySelector('.exam-card-prog-cta');
+        if (retryAge || retry?.continuing || mixed) {
+          const coolingCount = Math.max(0, failCount - (retry?.ready?.length ?? failCount));
+          const age = document.createElement('div');
+          age.className = 'muted exam-retry-age';
+          const parts = [];
+          if (retryAge) parts.push(`${icon('clock', { size: 11 })}<span>Retried ${esc(retryAge)}</span>`);
+          if (retry?.continuing) parts.push(`<span class="retry-split-chip">${retry.ready.length} untouched</span>`);
+          else if (mixed) parts.push(`<span class="retry-split-chip">${retry.ready.length} ready</span>`);
+          if (coolingCount > 0 && (retry?.continuing || mixed)) {
+            parts.push(`<span class="retry-cool-chip">${coolingCount} cooling</span>`);
+          }
+          age.innerHTML = parts.join('');
+          if (ctaBox) ctaBox.before(age);
+          else card.appendChild(age);
+        }
         if (ctaBox) ctaBox.before(actionsBar);
         else card.appendChild(actionsBar);
       }

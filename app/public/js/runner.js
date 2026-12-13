@@ -3389,6 +3389,15 @@ window.StudyRunner = (() => {
         pendingRetry = retry.pending.filter(id => failedIds.includes(id) && attemptedAt.get(id) <= lastRetryMs);
       }
     } catch {}
+    // Also infer latest retry timestamp from per-question attempt history after the last full sitting
+    // so "Retried Xm ago" works across devices, older retries, and cleared localStorage.
+    if (lastCompletedMs > 0) {
+      for (const ts of attemptedAt.values()) {
+        if (Number.isFinite(ts) && ts > lastCompletedMs + 60_000 && ts > lastRetryMs) {
+          lastRetryMs = ts;
+        }
+      }
+    }
     const lastActivityMs = Math.max(lastCompletedMs, latestFailMs);
     const hoursSinceLastFail = latestFailMs > 0 ? Math.max(0, (nowMsVal - latestFailMs) / 3_600_000) : null;
 
@@ -3577,15 +3586,22 @@ window.StudyRunner = (() => {
     }
 
     const retryFailedOnly = Boolean(config.retryFailedOnly);
+    let retrySkippedCooling = 0;
+    let retryContinuing = false;
+    if (config.freshExamSit && !retryFailedOnly && examCollId) {
+      try { localStorage.removeItem(`study-os-last-retry:${config.courseMeta?.courseId || ''}:${examCollId}`); } catch {}
+    }
     if (!config.bypassSpacingNudge && isSpacingGuardEnabled()) {
       const spacingCourseId = config.courseMeta?.courseId || '';
       const spacingExamDateIso = config.courseMeta?.examInfo?.date || config.examDateIso || '';
       let continuing = false;
       if (retryFailedOnly && config.mode === 'exam') {
+        const beforeCount = validIds.length;
         const summary = getExamFailureSummary(spacingCourseId, examCollId, { questionIds: fullExamQuestionIds });
         const retry = retryWindow(summary, validIds, spacingCourseId, spacingExamDateIso, config.lastCompletedAt);
         const { ready, next } = retry;
         continuing = Boolean(retry.continuing);
+        retryContinuing = continuing;
         if (!ready.length && next) {
           openSpacingNudgeDialog(config, {
             reason: 'recent_fail', failCount: validIds.length, elapsedHours: next.elapsedHours,
@@ -3594,6 +3610,7 @@ window.StudyRunner = (() => {
           return null;
         }
         validIds = ready;
+        retrySkippedCooling = Math.max(0, beforeCount - validIds.length);
       }
       const activeProtocol = window.StudyCore?.getSubjectSpacingProtocol?.(spacingCourseId, spacingExamDateIso) || null;
       const aiWindowHours = activeProtocol && Number.isFinite(activeProtocol.minHours)
@@ -3646,6 +3663,8 @@ window.StudyRunner = (() => {
       questionIds: validIds,
       fullExamQuestionIds: isExam ? fullExamQuestionIds : null,
       retryFailedOnly,
+      retrySkippedCooling,
+      retryContinuing,
       index: Math.max(0, Math.min(validIds.length - 1, Number(config.startIndex) || 0)),
       mode: isExam ? 'exam' : 'practice',
       returnTo: config.returnTo || (isExam ? { view: 'exams', focusCourseId: config.courseMeta?.courseId || '' } : null),
@@ -7740,6 +7759,9 @@ window.StudyRunner = (() => {
     window.StudyRefSources?.attach?.(card.querySelector('.runner-pane-ref-scroll .obs-prose'), document.getElementById('btn-inline-ref-sources'));
     document.getElementById('inp-inline-ref-filter')?.addEventListener('input', (ev) => {
       st.inlineRefFilter = ev.target.value || '';
+      if (!st.inlineRefFilter.trim()) {
+        window.StudyUI.highlightReference?.(card.querySelector('.runner-pane-ref-scroll'), '');
+      }
       const treeEl = document.getElementById('inline-ref-outline-tree');
       const tocList = st.inlineRefData?.toc || [];
       const rel = st.inlineRefRel || { primaryHeading: '', primaryChapterLine: null, relatedHeadings: new Set(), relatedChapterLines: new Set(), backgroundSet: new Set() };

@@ -848,5 +848,99 @@ test('resume an interrupted retry without repeating the first miss or resetting 
   const bank = { questions:ids.map(id => ({ id, courseId, collectionId:examCollectionId, kind:'mcq', title:id, options:['A','B'], answerIndex:0 })) };
   runner.startRun({ courseMeta:{courseId}, bank, questionIds:ids, onlyQuestionIds:ids, mode:'exam', examCollectionId, retryFailedOnly:true });
   assert.deepEqual([...runner.getRun().questionIds], ['ob:b']);
+  assert.equal(runner.getRun().retryContinuing, true);
+  assert.equal(runner.getRun().retrySkippedCooling, 1);
   assert.equal(runner.getExamFailureSummary(courseId,examCollectionId,{questionIds:ids}).lastRetryMs, now);
+
+  // Starting a fresh full sit clears stale retry pending state
+  runner.startRun({ courseMeta:{courseId}, bank, questionIds:ids, mode:'exam', examCollectionId, freshExamSit:true });
+  assert.equal(storage.has('study-os-last-retry:ob-2537:test'), false);
+});
+
+test('lastRetryMs falls back to post-completion attempt timestamps across devices when localStorage is empty', () => {
+  const courseId = 'ob-2537', examCollectionId = 'mock2';
+  const completedMs = Date.parse('2026-12-11T10:00:00Z');
+  const retryMs = Date.parse('2026-12-12T12:00:00Z');
+  const ids = ['ob:q1', 'ob:q2'];
+  const { runner } = createRunnerHarness({
+    records: {
+      'ob:q1': { status: 'done', lastAttemptAt: new Date(retryMs).toISOString() },
+      'ob:q2': { status: 'revisit', lastAttemptAt: new Date(completedMs).toISOString() },
+    },
+    examResults: {
+      'ob-2537:mock2': { completedAt: new Date(completedMs).toISOString(), completedAttempts: 1 },
+    },
+  });
+  const summary = runner.getExamFailureSummary(courseId, examCollectionId, { questionIds: ids });
+  assert.equal(summary.lastRetryMs, retryMs);
+});
+
+test('render.js full-text referenceIndex supports multi-token & diacritic-folded search with hit counts, and styles.css keeps runner-pace free of backdrop-filter', () => {
+  const renderSrc = fs.readFileSync(new URL('../../app/public/js/render.js', import.meta.url), 'utf8');
+  const cssSrc = fs.readFileSync(new URL('../../app/public/styles.css', import.meta.url), 'utf8');
+  const stub = {
+    window: null,
+    addEventListener() {},
+    removeEventListener() {},
+    document: {
+      documentElement: { setAttribute() {}, dataset: {} },
+      body: { classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } } },
+      getElementById() { return null; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      addEventListener() {},
+    },
+    localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+    sessionStorage: { getItem() { return null; }, setItem() {} },
+    location: { origin: 'http://127.0.0.1:8765', pathname: '/', search: '', hash: '' },
+    navigator: { userAgent: 'node' },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    console, Date, Math, JSON, Map, Set, Number, String, Boolean, Array, Object, RegExp, URL, Promise,
+    setTimeout, clearTimeout, setInterval, clearInterval,
+    requestAnimationFrame: (fn) => setTimeout(fn, 0),
+    cancelAnimationFrame: (id) => clearTimeout(id),
+    Intl, performance: { now: () => Date.now() },
+  };
+  stub.window = stub;
+  stub.globalThis = stub;
+  vm.runInNewContext(renderSrc, stub, { filename: 'render.js' });
+
+  const md = [
+    '# OB Sheet',
+    '## 14. Lesson 14: Conflict & Negotiation',
+    '### 14.4 Third-Party Negotiations (Aspø)',
+    'A mediator is a neutral third party who facilitates negotiation using reasoning and persuasion.',
+    'An arbitrator has authority to dictate an agreement.',
+    '### 14.5 Power Bases',
+    'Coercive and reward power rely on formal authority.',
+  ].join('\n');
+  const toc = [
+    { level: 2, title: '14. Lesson 14: Conflict & Negotiation', line: 1 },
+    { level: 3, title: '14.4 Third-Party Negotiations (Aspø)', line: 2 },
+    { level: 3, title: '14.5 Power Bases', line: 5 },
+  ];
+  const idx = stub.window.StudyUI.referenceIndex(md, toc);
+  // Multi-token + Norwegian diacritic folding (aspo -> Aspø, mediator + arbitrator)
+  const html = stub.window.StudyUI.buildOutlineTreeHtml(toc, {
+    bodyIndex: idx,
+    filter: 'aspo mediator arbitrator',
+  });
+  assert.match(html, /14\.4 Third-Party Negotiations/);
+  assert.match(html, /obs-outline-hit-count/);
+  assert.doesNotMatch(html, /14\.5 Power Bases/);
+
+  // Prefix search (arbi -> arbitrator)
+  const arbiHtml = stub.window.StudyUI.buildOutlineTreeHtml(toc, {
+    bodyIndex: idx,
+    filter: 'arbi',
+  });
+  assert.match(arbiHtml, /14\.4 Third-Party Negotiations/);
+  assert.match(arbiHtml, /<mark>arbi<\/mark>/i);
+
+  // Compositor scroll jank regression guard: runner-pace must NOT carry backdrop-filter over 60fps fill
+  const runnerPaceBlock = cssSrc.match(/\.runner-pace\s*\{[^}]+\}/g) || [];
+  assert.ok(runnerPaceBlock.length > 0);
+  for (const block of runnerPaceBlock) {
+    assert.doesNotMatch(block, /backdrop-filter\s*:/, '.runner-pace must not use backdrop-filter over animated progress bar');
+  }
 });

@@ -460,33 +460,62 @@ window.StudyPdf = (() => {
     return lines.join('\n');
   }
 
-  // Only open a suggested page after confirming the subject in the user's own PDF.
-  // A missing cover or a prefatory page can shift the page number slightly.
+  // Open a suggested page in the user's own local textbook PDF by verifying the concept term
+  // across a small expanding spiral (tolerates different editions / front-matter offsets up to ±45 pages,
+  // and falls back cleanly for scanned PDFs with matching page count instead of stranding on cover p. 1).
   const locatedPages = new WeakMap();
-  async function locateBookPage(doc, source, requested) {
+  async function locateBookPageDetailed(doc, source, requested) {
     const hint = source.bookLocator;
-    if (!source.localSourceKey || !hint || Number(requested) !== 1 ||
-        !Number.isInteger(hint.page) || Math.abs(doc.numPages - hint.pages) > 6) return requested;
-    const normalize = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const base = { page: requested, matched: false, mode: 'default', term: '' };
+    if (!source.localSourceKey || !hint || Number(requested) !== 1 || !Number.isInteger(hint.page)) return base;
+    const delta = doc.numPages - (Number(hint.pages) || doc.numPages);
+    if (Math.abs(delta) > 45) return base;
+    const normalize = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9æøå]+/gi, ' ').trim();
     const term = normalize(hint.term);
-    if (term.length < 4) return requested;
+    if (term.length < 3) return base;
     let cache = locatedPages.get(doc);
     if (!cache) locatedPages.set(doc, cache = new Map());
-    const key = hint.page + ':' + term;
+    const key = `${hint.page}:${term}`;
     if (cache.has(key)) return cache.get(key);
-    const candidates = new Set([hint.page, hint.page + doc.numPages - hint.pages, hint.page - 1, hint.page + 1]);
+
+    const anchor = Math.max(1, Math.min(doc.numPages, hint.page + delta));
+    const rawCandidates = [
+      anchor,
+      hint.page,
+      anchor - 1, anchor + 1,
+      hint.page - 1, hint.page + 1,
+      anchor - 2, anchor + 2,
+      anchor - 4, anchor + 4,
+      anchor - 6, anchor + 6,
+      anchor - 10, anchor + 10,
+    ];
+    const candidates = [...new Set(rawCandidates)].filter((n) => n >= 1 && n <= doc.numPages).slice(0, 14);
+    let sawAnyText = false;
     for (const n of candidates) {
-      if (n < 1 || n > doc.numPages) continue;
       try {
         const pg = await doc.getPage(n);
         const content = await pg.getTextContent();
-        if (normalize(content.items.map(it => it.str).join(' ')).includes(term)) {
-          cache.set(key, n);
-          return n;
+        const joined = normalize((content.items || []).map((it) => it.str).join(' '));
+        if (joined.length > 20) sawAnyText = true;
+        if (joined.includes(term)) {
+          const hit = { page: n, matched: true, mode: 'text_match', term: String(hint.term || '').trim() };
+          cache.set(key, hit);
+          return hit;
         }
       } catch { /* Searchable text may be unavailable for a scan. */ }
     }
-    return requested;
+    // Scanned textbook with matching edition page count: jump to offset page instead of leaving on cover p. 1
+    if (!sawAnyText && Math.abs(delta) <= 8) {
+      const scanHit = { page: anchor, matched: true, mode: 'scan_offset', term: String(hint.term || '').trim() };
+      cache.set(key, scanHit);
+      return scanHit;
+    }
+    return base;
+  }
+
+  async function locateBookPage(doc, source, requested) {
+    const res = await locateBookPageDetailed(doc, source, requested);
+    return res.page;
   }
 
   function textForPage(source) {
@@ -1701,10 +1730,31 @@ window.StudyPdf = (() => {
       root.querySelector('[data-pdf-prev]').onclick = () => showPage(state.page - 1);
       root.querySelector('[data-pdf-next]').onclick = () => showPage(state.page + 1);
       let firstPage = initialTarget;
+      let locatedMeta = null;
       if (source.bookLocator && !state.bookChecked) {
-        firstPage = await locateBookPage(doc, source, initialTarget);
+        locatedMeta = await locateBookPageDetailed(doc, source, initialTarget);
         if (active !== session || !root.isConnected || sequence !== 0) return;
+        firstPage = locatedMeta.page;
         state.bookChecked = true;
+        if (locatedMeta.matched && locatedMeta.term) {
+          if (locatedMeta.mode === 'text_match') {
+            currentSearchTerm = locatedMeta.term;
+            if (searchInput) searchInput.value = locatedMeta.term;
+          }
+          const bar = root.querySelector('.pdf-reader-bar');
+          if (bar) {
+            bar.querySelector('.pdf-locator-badge')?.remove();
+            const badge = document.createElement('span');
+            badge.className = 'pdf-locator-badge';
+            badge.title = locatedMeta.mode === 'text_match'
+              ? `Auto-matched “${locatedMeta.term}” inside your local textbook on p. ${firstPage}`
+              : `Jumped to p. ${firstPage} based on textbook page layout (scanned PDF)`;
+            badge.textContent = locatedMeta.mode === 'text_match'
+              ? `Matched “${locatedMeta.term}” · p.${firstPage}`
+              : `Auto-jumped · p.${firstPage}`;
+            bar.appendChild(badge);
+          }
+        }
       }
       await showPage(firstPage);
     } catch {

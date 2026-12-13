@@ -14394,7 +14394,12 @@ window.StudyApp = (() => {
         d.open = !allCollapsed;
       });
     });
-    outlineSearchEl?.addEventListener('input', paintOutline);
+    outlineSearchEl?.addEventListener('input', () => {
+      paintOutline();
+      if (!outlineSearchEl.value.trim()) {
+        window.StudyUI.highlightReference?.(document.getElementById('ref-pane-body'), '');
+      }
+    });
 
     const loadReader = async (entry, fileOverride = '', heading = '') => {
       if (!entry) return;
