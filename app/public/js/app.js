@@ -10379,6 +10379,7 @@ window.StudyApp = (() => {
               : ''}
             <button type="button" class="ghost-btn" id="btn-exams-import-pdf" style="padding:6px 11px;font-size:12.5px" title="Turn any downloaded university past-exam PDF into a timed Study-OS paper privately in your browser">+ Import Past Exam PDF</button>
             <a class="ghost-btn" href="https://portal.bi.no/en/exams/former-examination-papers" target="_blank" rel="noopener" style="padding:6px 11px;font-size:12.5px">BI past papers ↗</a>
+            <button type="button" class="ghost-btn" id="btn-exams-guide" style="padding:6px 10px;font-size:12.5px" title="Watch the 15s Exam Simulator walkthrough">? Guide</button>
             ${isStaticWeb && members.enabled && !members.isUnlocked()
               ? `<button type="button" class="ghost-btn" id="btn-exams-unlock-member" style="padding:6px 11px;font-size:12.5px">Owner PDF key</button>`
               : isStaticWeb && members.enabled && members.isUnlocked()
@@ -10409,6 +10410,9 @@ window.StudyApp = (() => {
     });
     root.querySelector('#btn-exams-unlock-member')?.addEventListener('click', () => {
       document.getElementById('btn-member-library')?.click();
+    });
+    root.querySelector('#btn-exams-guide')?.addEventListener('click', () => {
+      window.StudySpotlightTour?.openFeatureGuide?.('exams', { autoVoice: true });
     });
 
     root.querySelectorAll('[data-exam-style]').forEach((btn) => {
@@ -14284,6 +14288,11 @@ window.StudyApp = (() => {
               </div>
               ${activeEntry?.courseId && !activeMaintLocked ? `<button type="button" class="ghost-btn ref-bar-btn" data-ref-practice="${esc(activeEntry.courseId)}">Practice →</button>` : ''}
               ${!isStaticWeb && activeEntry?.obsidianUri ? `<a class="ghost-btn ref-bar-btn" href="${esc(activeEntry.obsidianUri)}">Obsidian ↗</a>` : ''}
+              <button type="button" class="runner-icon-btn" id="ref-notes-guide-btn" title="Watch the Living Notes &amp; Outline Search walkthrough" aria-label="Notes walkthrough guide">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9.5"></circle><path d="M9.6 9.3a2.6 2.6 0 0 1 5 .9c0 1.7-2.6 2.1-2.6 3.5"></path><line x1="12" y1="17.2" x2="12.01" y2="17.2"></line>
+                </svg>
+              </button>
               <button type="button" class="runner-icon-btn ref-bar-toggle" id="ref-toggle-outline-btn" title="Toggle chapter outline" aria-label="Toggle chapter outline" aria-expanded="${outlineOpen}">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line>
@@ -14354,6 +14363,9 @@ window.StudyApp = (() => {
       detailsBtn?.setAttribute('aria-expanded', String(nextOpen));
     };
     detailsBtn?.addEventListener('click', toggleSheetDetails);
+    document.getElementById('ref-notes-guide-btn')?.addEventListener('click', () => {
+      window.StudySpotlightTour?.openFeatureGuide?.('notes', { autoVoice: true });
+    });
     window.StudyRefSources?.attach?.(document.getElementById('ref-pane-body'), document.getElementById('ref-sources-btn'));
     document.addEventListener('click', (ev) => {
       if (!detailsPopover || detailsPopover.hidden || !detailsPopover.isConnected) return;

@@ -384,3 +384,127 @@ test('Cinema Walkthrough scopes seen state per account, launches on new Google s
   assert.equal(storage.get('study-os-spotlight-tour-v3:new-google-user'), 'done');
   assert.equal(closedHookCalls, 1);
 });
+
+test('Contextual feature guides (Live Pad, Split Reference Peek, Exams, Notes, Adamlite) ship verified assets, GPU-projected inline cursor, lazy-loader proxy, and Runner key isolation', () => {
+  const LAZY_JS = fs.readFileSync(path.join(ROOT, 'app/public/js/lazy-loader.js'), 'utf8');
+  const RUNNER_JS = fs.readFileSync(path.join(ROOT, 'app/public/js/runner.js'), 'utf8');
+
+  // 1. Zero per-frame layout thrash inside tickCinemaFrame (GPU translate3d & scaleX only)
+  const tickStart = TOUR_JS.indexOf('function tickCinemaFrame');
+  const tickEnd = TOUR_JS.indexOf('function seekToFraction');
+  assert.ok(tickStart > 0 && tickEnd > tickStart);
+  const tickBody = TOUR_JS.slice(tickStart, tickEnd);
+  assert.doesNotMatch(tickBody, /\.style\.(left|top|width)\s*=/, 'tickCinemaFrame must never trigger per-frame layout via style.left/top/width');
+  assert.doesNotMatch(tickBody, /\.querySelector(?:All)?\(/, 'tickCinemaFrame must use cached stageRefs instead of per-frame querySelector');
+  assert.match(tickBody, /50 \+ scale \* \(px \+ tx - 50\)/, 'cursor must project screenshot coordinates through live camera scale & pan');
+  assert.match(tickBody, /translate3d\(/, 'cursor must position via GPU translate3d');
+  assert.match(tickBody, /scaleX\(/, 'progress bars must animate via GPU scaleX');
+
+  // 2. Lazy loader exposes openFeatureGuide, maybeShowFeatureGuide, and hasSeenFeature
+  assert.match(LAZY_JS, /openFeatureGuide/);
+  assert.match(LAZY_JS, /maybeShowFeatureGuide/);
+  assert.match(LAZY_JS, /hasSeenFeature/);
+
+  // 3. Runner guards shortcuts when tour overlay is open & triggers Live Pad + Ref Peek guides
+  assert.match(RUNNER_JS, /getElementById\('study-tour-overlay'\)/);
+  assert.match(RUNNER_JS, /maybeShowFeatureGuide\?\.\('pad'/);
+  assert.match(RUNNER_JS, /openFeatureGuide\?\.\('ref-peek'/);
+
+  // 4. Contextual feature guide runtime checks + on-disk assets & Gemini 4 TTS MP3s
+  const storage = new Map();
+  let navCalls = 0;
+  let confirmCalls = 0;
+  let closeCalls = 0;
+  const listeners = new Map();
+  const makeEl = () => ({
+    isConnected: true,
+    className: '',
+    innerHTML: '',
+    classList: { add: () => {}, remove: () => {}, toggle: () => {} },
+    setAttribute: () => {},
+    appendChild: () => {},
+    addEventListener: () => {},
+    getBoundingClientRect: () => ({ width: 640, height: 400 }),
+    querySelector: (sel) => {
+      if (sel === '#study-tour-next') {
+        return {
+          addEventListener: (ev, fn) => listeners.set(`${sel}:${ev}`, fn),
+        };
+      }
+      return null;
+    },
+    querySelectorAll: () => [],
+    remove: () => {},
+  });
+  const windowObj = {
+    location: { search: '' },
+    StudyUI: { esc: (s) => String(s ?? ''), toast: () => {}, closeSettings: () => {} },
+    StudyI18n: { getLang: () => 'en' },
+    StudyApp: { navigate: async () => { navCalls++; } },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+  };
+  const sandbox = {
+    window: windowObj,
+    document: {
+      documentElement: { dataset: {} },
+      getElementById: () => null,
+      querySelector: () => null,
+      createElement: () => makeEl(),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      body: { appendChild: () => {} },
+    },
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k),
+    },
+    URLSearchParams,
+    performance: { now: () => 0 },
+    setTimeout: (fn) => { fn(); return 1; },
+    clearTimeout: () => {},
+    requestAnimationFrame: windowObj.requestAnimationFrame,
+    cancelAnimationFrame: windowObj.cancelAnimationFrame,
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(TOUR_JS, sandbox, { filename: 'spotlight-tour.js' });
+  const tour = sandbox.window.StudySpotlightTour;
+
+  const guides = tour.getFeatureGuides();
+  for (const key of ['pad', 'ref-peek', 'exams', 'notes', 'adamlite']) {
+    const g = guides[key];
+    assert.ok(g, `Feature guide "${key}" must exist`);
+    assert.ok(Array.isArray(g.scenes) && g.scenes.length >= 2, `Feature guide "${key}" needs >=2 scenes`);
+    for (const sc of g.scenes) {
+      const rel = sc.img.replace(/^\.\//, '');
+      const fullImg = path.join(ROOT, 'app', 'public', rel);
+      assert.ok(fs.existsSync(fullImg) && fs.statSync(fullImg).size > 5000, `Missing scene image for ${key}: ${rel}`);
+    }
+    for (const lang of ['en', 'nb']) {
+      const mp3 = path.join(ROOT, 'app', 'public', 'audio', 'tour', lang, `step-${g.id}.mp3`);
+      assert.ok(fs.existsSync(mp3) && fs.statSync(mp3).size > 15000, `Missing TTS audio for ${key}: ${lang}/step-${g.id}.mp3`);
+    }
+  }
+
+  // First time Live Pad is selected -> launches guide without navigating away
+  assert.equal(tour.hasSeenFeature('pad'), false);
+  const opened = tour.maybeShowFeatureGuide('pad', {
+    autoVoice: false,
+    onConfirm: () => { confirmCalls++; },
+    onClose: () => { closeCalls++; },
+  });
+  assert.equal(opened, true);
+  assert.equal(tour.isActive(), true);
+  assert.equal(navCalls, 0);
+
+  // Clicking primary CTA runs onConfirm synchronously, marks feature seen, and fires onClose
+  listeners.get('#study-tour-next:click')?.();
+  assert.equal(confirmCalls, 1);
+  assert.equal(closeCalls, 1);
+  assert.equal(tour.isActive(), false);
+  assert.equal(tour.hasSeenFeature('pad'), true);
+
+  // Second call to maybeShowFeatureGuide('pad') is a clean no-op
+  assert.equal(tour.maybeShowFeatureGuide('pad', { autoVoice: false }), false);
+});

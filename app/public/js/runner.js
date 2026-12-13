@@ -4582,6 +4582,7 @@ window.StudyRunner = (() => {
         <div class="reader-tools" style="gap:4px">
           ${isReviewRefLayout ? `<button type="button" class="mini-tool-btn" data-restore-task-pane="task" title="Show Task column alongside Reference">Task</button>` : ''}
           <button type="button" class="mini-tool-btn ref-sources-mini-btn${window.StudyRefSources?.isShowingSources?.() ? ' is-active' : ''}" id="btn-inline-ref-sources" data-ref-sources-toggle="1" aria-pressed="${window.StudyRefSources?.isShowingSources?.() ? 'true' : 'false'}" title="Toggle inline source citations"><span data-ref-sources-label>Sources</span></button>
+          <button type="button" class="mini-tool-btn" id="btn-inline-ref-guide" aria-label="Split Reference &amp; Side Peek guide" title="Watch the Split Reference &amp; Horizontal Connection Peek guide">?</button>
           ${refData?.obsidianUri ? `<a class="mini-tool-btn" href="${esc(refData.obsidianUri)}" style="text-decoration:none" title="Open in Obsidian">↗</a>` : ''}
           <button type="button" class="mini-tool-btn" data-toggle-ref-pane aria-label="Close Reference" title="Close Reference${esc(shortcutParen(scInlineRef.reference))}">×</button>
         </div>
@@ -6618,6 +6619,7 @@ window.StudyRunner = (() => {
             <div class="live-pad-mirror-actions">
               <button type="button" class="mini-tool-btn live-pad-act-btn" id="btn-live-pad-attach" title="Export live vector strokes and attach to this exercise"${padStrokes.length ? '' : ' disabled'}>${icon('image', { size: 13 })}<span>Attach Ink</span></button>
               <button type="button" class="mini-tool-btn live-pad-act-btn is-primary" id="btn-live-pad-ocr" title="Transcribe live handwritten notes directly into your answer box"${padStrokes.length && !livePadOcrInFlight ? '' : ' disabled'}>${icon('zap', { size: 13 })}<span>OCR → Answer</span></button>
+              <button type="button" class="mini-tool-btn live-pad-act-btn" id="btn-live-pad-guide" aria-label="Live Pad visual guide" title="Watch the Live Pad Studio visual guide">?</button>
               <button type="button" class="mini-tool-btn live-pad-act-btn" id="btn-live-pad-hide" aria-expanded="${livePadExpanded ? 'true' : 'false'}" aria-controls="pc-live-pad-body" title="${livePadExpanded ? 'Hide Live Pad mirror' : 'Show Live Pad mirror'}">${icon('chevron-down', { size: 13, cls: 'live-pad-chev' })}<span class="live-pad-hide-lbl">${livePadExpanded ? 'Hide' : 'Show'}</span></button>
             </div>
           </div>
@@ -6683,6 +6685,7 @@ window.StudyRunner = (() => {
                   ${window.StudyPadSnap?.canUseLocalWired?.() ? '<button type="button" class="mini-tool-btn" id="btn-ipad-usb-connect">Connect USB-C (0ms)</button>' : ''}
                   <button type="button" class="mini-tool-btn" id="btn-ipad-phone-ai">Phone AI Companion</button>
                   <button type="button" class="mini-tool-btn" id="btn-ipad-copy-url">Copy link</button>
+                  <button type="button" class="mini-tool-btn" id="btn-ipad-guide" title="Watch the 18s Live Pad Studio visual guide">? Guide</button>
                   <button type="button" class="mini-tool-btn" id="btn-ipad-disconnect">Disconnect</button>
                   <button type="button" class="mini-tool-btn" id="btn-ipad-hide">Hide QR</button>
                 </div>
@@ -6712,6 +6715,7 @@ window.StudyRunner = (() => {
                  <input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden>
                </label>
                ${autoCheckToggleHtml}
+               <button type="button" class="mini-tool-btn" data-open-pad-guide="1" title="Watch the 18s Live Pad Studio visual guide">? Pad Guide</button>
              </div>
            </details>`
         : '';
@@ -6951,6 +6955,7 @@ window.StudyRunner = (() => {
                   <input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden>
                 </label>
                 ${autoCheckToggleHtml}
+                <button type="button" class="mini-tool-btn" data-open-pad-guide="1" title="Watch the 18s Live Pad Studio visual guide">? Pad Guide</button>
               </div>
               ${ipadPairPanelHtml}
             </div>
@@ -8068,6 +8073,9 @@ window.StudyRunner = (() => {
       renderRunner();
     };
     document.getElementById('btn-inline-ref-map')?.addEventListener('click', () => setInlineMapOpen(!st.inlineRefMapOpen));
+    document.getElementById('btn-inline-ref-guide')?.addEventListener('click', () => {
+      window.StudySpotlightTour?.openFeatureGuide?.('ref-peek', { autoVoice: true });
+    });
     document.getElementById('btn-inline-ref-browse')?.addEventListener('click', () => setInlineTocOpen(!st.inlineRefTocOpen));
     document.getElementById('btn-inline-ref-toc-done')?.addEventListener('click', () => setInlineTocOpen(false));
     const handleInlineConceptJump = async (jumpHeading) => {
@@ -9137,6 +9145,29 @@ window.StudyRunner = (() => {
       const currentlyExpanded = Boolean(livePadMirrorOpen && !livePadMirrorCollapsed);
       setLivePadMirrorVisibility(!currentlyExpanded, { userInitiated: true, collapseOnly: true });
     });
+    const openPadFeatureGuide = () => {
+      const menu = document.getElementById('draft-media-menu');
+      if (menu && 'open' in menu) menu.open = false;
+      window.StudySpotlightTour?.openFeatureGuide?.('pad', { autoVoice: true });
+    };
+    document.getElementById('btn-live-pad-guide')?.addEventListener('click', openPadFeatureGuide);
+    document.getElementById('btn-ipad-guide')?.addEventListener('click', openPadFeatureGuide);
+    card.querySelectorAll('[data-open-pad-guide]').forEach((btn) => {
+      btn.addEventListener('click', openPadFeatureGuide);
+    });
+    document.getElementById('btn-runner-solo-pad')?.addEventListener('click', (ev) => {
+      if (window.StudySpotlightTour?.hasSeenFeature?.('pad')) return;
+      const href = ev.currentTarget?.getAttribute?.('href');
+      if (!href) return;
+      ev.preventDefault();
+      const menu = document.getElementById('draft-media-menu');
+      if (menu && 'open' in menu) menu.open = false;
+      window.StudySpotlightTour?.maybeShowFeatureGuide?.('pad', {
+        autoVoice: true,
+        ctaLabel: 'Open Solo Pad →',
+        onConfirm: () => window.open(href, '_blank', 'noopener'),
+      });
+    });
     document.getElementById('btn-live-pad-attach')?.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;
       if (!btn || btn.disabled || !window.StudyPadSnap?.exportLiveInkPng) return;
@@ -9205,6 +9236,9 @@ window.StudyRunner = (() => {
           renderRunner();
           return;
         }
+        const menu = document.getElementById('draft-media-menu');
+        if (menu && 'open' in menu) menu.open = false;
+        window.StudySpotlightTour?.maybeShowFeatureGuide?.('pad', { autoVoice: true });
         ipadPairOpen = true;
         if (window.StudyPadSnap.getActiveSession()) {
           renderRunner();
@@ -11553,6 +11587,7 @@ window.StudyRunner = (() => {
     // win cleanly over page-level extensions when active outside editable inputs.
     window.addEventListener('keydown', (e) => {
       if (document.querySelector('dialog[open]')) return;
+      if (document.getElementById('study-tour-overlay') || window.StudySpotlightTour?.isActive?.()) return;
       const runnerView = document.getElementById('view-runner');
       const checkinModal = document.getElementById('checkin-modal');
       const imgLightbox = document.getElementById('img-lightbox');

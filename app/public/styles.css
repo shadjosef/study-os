@@ -20251,19 +20251,20 @@ html[data-theme="dark"] .study-tour-popover {
   aspect-ratio: 16 / 10;
   overflow: hidden;
   background: #0f1815;
+  contain: layout style paint;
+  transform: translateZ(0);
 }
 .tour-scene-layer {
   position: absolute;
   inset: 0;
   opacity: 0;
-  transform: scale(1.03);
-  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
-  will-change: opacity, transform;
+  will-change: opacity;
+  backface-visibility: hidden;
 }
 .tour-scene-layer.is-active {
   opacity: 1;
-  transform: scale(1);
 }
 .tour-scene-layer img {
   width: 100%;
@@ -20272,19 +20273,26 @@ html[data-theme="dark"] .study-tour-popover {
   display: block;
   transform-origin: center center;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
-/* Animated macOS Pointer & Emerald Click Ripple */
+/* 60fps GPU-Projected macOS Pointer & Emerald Click Ripple (positioned via translate3d only) */
 .tour-cursor {
   position: absolute;
+  top: 0;
+  left: 0;
   z-index: 6;
   pointer-events: none;
-  transform: translate(-3px, -2px);
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.42));
-  transition: transform 0.14s ease;
+  will-change: transform;
+  backface-visibility: hidden;
 }
-.tour-cursor.is-clicking {
-  transform: translate(-3px, -2px) scale(0.86);
+.tour-cursor-svg {
+  display: block;
+  transform: translate(-4px, -3px);
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tour-cursor.is-clicking .tour-cursor-svg {
+  transform: translate(-4px, -3px) scale(0.84);
 }
 .tour-cursor-ripple {
   position: absolute;
@@ -20292,23 +20300,24 @@ html[data-theme="dark"] .study-tour-popover {
   left: 0;
   width: 28px;
   height: 28px;
-  margin: -12px 0 0 -12px;
+  margin: -14px 0 0 -14px;
   border-radius: 50%;
   border: 2.5px solid #34d399;
-  background: rgba(52, 211, 153, 0.22);
+  background: rgba(52, 211, 153, 0.24);
   opacity: 0;
   transform: scale(0.3);
   pointer-events: none;
+  will-change: transform, opacity;
 }
 .tour-cursor.is-clicking .tour-cursor-ripple {
-  animation: tourCursorRipple 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: tourCursorRipple 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 @keyframes tourCursorRipple {
   0% { opacity: 0.95; transform: scale(0.35); }
   100% { opacity: 0; transform: scale(1.85); }
 }
 
-/* Floating 3D Keycap HUD Pill inside Cinema Stage */
+/* Floating 3D Keycap HUD Pill inside Cinema Stage (opaque glass without per-frame backdrop-blur jank) */
 .tour-keyhud {
   position: absolute;
   top: 14px;
@@ -20319,16 +20328,15 @@ html[data-theme="dark"] .study-tour-popover {
   gap: 8px;
   padding: 6px 12px 6px 8px;
   border-radius: 12px;
-  background: rgba(9, 20, 16, 0.84);
+  background: rgba(9, 20, 16, 0.92);
   color: #ffffff;
   border: 1px solid rgba(52, 211, 153, 0.42);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32);
   font-size: 12px;
   font-weight: 650;
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease;
   pointer-events: none;
+  will-change: transform;
 }
 .tour-keyhud kbd {
   display: inline-flex;
@@ -20367,7 +20375,7 @@ html[data-theme="dark"] .study-tour-popover {
   padding: 9px 18px;
   border-radius: 999px;
   border: 1px solid rgba(52, 211, 153, 0.55);
-  background: rgba(10, 32, 25, 0.9);
+  background: rgba(10, 32, 25, 0.92);
   color: #ffffff;
   font-size: 13px;
   font-weight: 700;
@@ -20395,13 +20403,11 @@ html[data-theme="dark"] .study-tour-popover {
   align-items: center;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(9, 20, 16, 0.78);
+  background: rgba(9, 20, 16, 0.88);
   color: #f8fafc;
   font-size: 11.5px;
   font-weight: 650;
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 .tour-scene-pills {
   display: inline-flex;
@@ -20414,8 +20420,8 @@ html[data-theme="dark"] .study-tour-popover {
   height: 22px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(9, 20, 16, 0.72);
-  color: rgba(255, 255, 255, 0.8);
+  background: rgba(9, 20, 16, 0.84);
+  color: rgba(255, 255, 255, 0.82);
   font-size: 11px;
   font-weight: 750;
   cursor: pointer;
@@ -20440,9 +20446,11 @@ html[data-theme="dark"] .study-tour-popover {
 }
 .tour-stage-progress-fill {
   height: 100%;
-  width: 0%;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
   background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
-  transition: width 0.08s linear;
+  will-change: transform;
 }
 
 /* Studio Gemini Audio Deck */
@@ -20498,9 +20506,12 @@ html[data-theme="dark"] .study-tour-popover {
 .tour-scrub-fill {
   display: block;
   height: 100%;
-  width: 0%;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
   border-radius: 999px;
   background: var(--accent, #0f6e57);
+  will-change: transform;
 }
 .tour-time {
   font-size: 11px;

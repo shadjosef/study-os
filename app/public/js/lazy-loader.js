@@ -90,7 +90,29 @@ window.StudyLazy = (() => {
     onAuthChanged() {},
   });
 
-  makeProxy('StudySpotlightTour', 'spotlight-tour.js', ['start', 'maybeStartAfterSignup', 'reset']);
+  makeProxy('StudySpotlightTour', 'spotlight-tour.js', ['start', 'maybeStartAfterSignup', 'openFeatureGuide', 'reset'], {
+    hasSeenFeature(featureId) {
+      try {
+        return localStorage.getItem(`study-os-feat-tour-v1:${featureId}`) === 'done';
+      } catch {
+        return false;
+      }
+    },
+    maybeShowFeatureGuide(featureId, opts) {
+      try {
+        if (localStorage.getItem(`study-os-feat-tour-v1:${featureId}`) === 'done') return false;
+      } catch {}
+      load('spotlight-tour.js')
+        .then(() => {
+          const real = window.StudySpotlightTour;
+          if (real && !real.__isLazyProxy && typeof real.maybeShowFeatureGuide === 'function') {
+            real.maybeShowFeatureGuide(featureId, opts);
+          }
+        })
+        .catch(() => {});
+      return true;
+    },
+  });
 
   makeProxy('StudyVaultExport', 'vault-export.js', ['openVaultDialog', 'exportVaultZip']);
 

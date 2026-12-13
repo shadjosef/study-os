@@ -2,8 +2,8 @@
   "engine": "Gemini 4 Live TTS",
   "model": "gemini-4-live",
   "voice": "Kore",
-  "generatedAt": "2026-12-13T14:28:34Z",
-  "totalBytes": 2411280,
+  "generatedAt": "2026-12-13T16:15:32Z",
+  "totalBytes": 3244164,
   "clips": [
     {
       "id": "home",
@@ -78,6 +78,24 @@
       "bytes": 157677
     },
     {
+      "id": "feature-pad",
+      "lang": "en",
+      "file": "en/step-feature-pad.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 25.92,
+      "bytes": 207981
+    },
+    {
+      "id": "feature-ref-peek",
+      "lang": "en",
+      "file": "en/step-feature-ref-peek.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 23.84,
+      "bytes": 191277
+    },
+    {
       "id": "home",
       "lang": "nb",
       "file": "nb/step-home.mp3",
@@ -148,6 +166,24 @@
       "voice": "Kore",
       "durationSec": 21.11,
       "bytes": 169389
+    },
+    {
+      "id": "feature-pad",
+      "lang": "nb",
+      "file": "nb/step-feature-pad.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 29.25,
+      "bytes": 234477
+    },
+    {
+      "id": "feature-ref-peek",
+      "lang": "nb",
+      "file": "nb/step-feature-ref-peek.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 24.83,
+      "bytes": 199149
     }
   ]
 }

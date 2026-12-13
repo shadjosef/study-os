@@ -2438,6 +2438,11 @@ window.StudyAiTutor = (() => {
               <path d="M2.4 8a5.6 5.6 0 1 0 1.4-3.7L2.3 5.8"/><path d="M2.2 2.8v3.1h3.1"/><path d="M8 5v3.2l2.1 1.3"/>
             </svg>
           </button>
+          <button type="button" class="ai-codex-icon-btn" id="ai-tutor-guide" title="Watch Adamlite AI walkthrough" aria-label="Watch Adamlite AI walkthrough">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="8" cy="8" r="6.2"/><path d="M6.4 6.2a1.7 1.7 0 0 1 3.3.6c0 1.1-1.7 1.4-1.7 2.3"/><circle cx="8" cy="11.4" r="0.45" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
           <button type="button" class="ai-codex-icon-btn ${popoverMode === 'settings' ? 'is-active' : ''}" id="ai-tutor-settings" title="Adamlite settings" aria-label="Adamlite settings">
             <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="8" cy="8" r="2.2"/><path d="M13 9.9a1.1 1.1 0 0 0 .2 1.2l.04.04a1.33 1.33 0 1 1-1.88 1.88l-.04-.04a1.1 1.1 0 0 0-1.2-.2 1.1 1.1 0 0 0-.67 1v.12a1.33 1.33 0 1 1-2.66 0v-.06a1.1 1.1 0 0 0-.72-1 1.1 1.1 0 0 0-1.2.2l-.04.04a1.33 1.33 0 1 1-1.88-1.88l.04-.04a1.1 1.1 0 0 0 .2-1.2 1.1 1.1 0 0 0-1-.67h-.06a1.33 1.33 0 1 1 0-2.66h.06a1.1 1.1 0 0 0 1-.72 1.1 1.1 0 0 0-.2-1.2l-.04-.04a1.33 1.33 0 1 1 1.88-1.88l.04.04a1.1 1.1 0 0 0 1.2.2h.05a1.1 1.1 0 0 0 .67-1v-.06a1.33 1.33 0 1 1 2.66 0v.06a1.1 1.1 0 0 0 .67 1 1.1 1.1 0 0 0 1.2-.2l.04-.04a1.33 1.33 0 1 1 1.88 1.88l-.04.04a1.1 1.1 0 0 0-.2 1.2v.05a1.1 1.1 0 0 0 1 .67h.06a1.33 1.33 0 1 1 0 2.66h-.06a1.1 1.1 0 0 0-1 .67Z"/>
@@ -2547,6 +2552,9 @@ window.StudyAiTutor = (() => {
     pane.querySelector('#ai-toggle-all-chats')?.addEventListener('click', () => {
       showAllChats = !showAllChats;
       renderPane();
+    });
+    pane.querySelector('#ai-tutor-guide')?.addEventListener('click', () => {
+      window.StudySpotlightTour?.openFeatureGuide?.('adamlite', { autoVoice: true });
     });
     pane.querySelector('#ai-tutor-settings')?.addEventListener('click', () => {
       popoverMode = popoverMode === 'settings' ? '' : 'settings';

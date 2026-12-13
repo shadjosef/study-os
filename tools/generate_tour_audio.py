@@ -133,6 +133,36 @@ TOUR_SCRIPTS: list[dict[str, str]] = [
             "Alt er klart — lykke til med neste eksamen!"
         ),
     },
+    {
+        "id": "feature-pad",
+        "en": (
+            "Welcome to Study O S Live Pad Studio. "
+            "Scan the high-contrast Q R code once — or bookmark study o s dot no slash snap dot html on your iPad or Android tablet for zero-Q R auto-pair. "
+            "Write math, accounting, or graphs at one hundred twenty hertz with your stylus; your ink mirrors live onto your computer, "
+            "and one tap on Ask Adamlite checks every step and transcribes your working straight into your answer box."
+        ),
+        "nb": (
+            "Velkommen til Study O S Live Pad Studio. "
+            "Skann Q R-koden én gang — eller bokmerk study o s punktum no skråstrek snap punktum html på iPad eller Android-nettbrett for automatisk tilkobling uten Q R. "
+            "Skriv matte, regnskap eller grafer i hundre og tjue hertz med pennen; håndskriften speiles direkte til PC-en, "
+            "og med ett klikk på Spør Adamlite får du sjekket hvert steg og overført utregningen rett inn i svarfeltet."
+        ),
+    },
+    {
+        "id": "feature-ref-peek",
+        "en": (
+            "Here is the fastest way to connect theories while reviewing. "
+            "Press O inside any question to open your Reference sheet side by side. "
+            "Once you answer, the question prompt tucks neatly beneath the Worked Solution so your Reference gets the full screen. "
+            "Click any dotted concept link or Connection chip to slide open the linked chapter right beside your current section — with a clickable breadcrumb trail so you never lose your place."
+        ),
+        "nb": (
+            "Her er den raskeste måten å se sammenhenger i pensum mens du øver. "
+            "Trykk O i hvilken som helst oppgave for å åpne Referansearket side om side. "
+            "Når du har svart, foldes oppgaveteksten pent ned under løsningsforslaget slik at referansen får hele bredden. "
+            "Klikk på et stiplet begrep eller en tilkobling for å åpne det koblede kapittelet rett ved siden av — med klikkbar brødsmulesti så du aldri mister tråden."
+        ),
+    },
 ]
 
 
