@@ -34,6 +34,7 @@ test('Mobile Leaderboard uses spacious 3-column Olympic podium, horizontal 2-lin
   const commJs = fs.readFileSync(path.resolve(process.cwd(), 'app/public/js/community.js'), 'utf8');
   assert.match(commJs, /function compactPresenceInfo\(row, now\)/);
   assert.match(commJs, /data-lb-active-tab="\$\{esc\(tab\)\}"/);
+  assert.doesNotMatch(commJs, /class="panel lb-arena-panel"[^>]*data-lb-tab=/, 'outer panel must not reuse data-lb-tab click selector');
   assert.match(commJs, /class="lb-mobile-sub"/);
   assert.match(commJs, /class="lb-mob-unit"/);
   assert.match(commJs, /const inner = e\.target\.closest\('\[data-open-member-nick\]'\);\s*if \(inner && inner !== el\) return;/);
