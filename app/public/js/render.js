@@ -3929,6 +3929,41 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         renderWorkClockDom();
       }
     },
+    toggleManualPause() {
+      if (devModeActive || workState.devPausedAtMs) {
+        toast(tr('Dev Mode ON — focus timer is frozen.', 'Dev-modus PÅ — fokustimeren er fryst.'));
+        return false;
+      }
+      if (workState.mode === 'break') {
+        toast(tr('Already on break.', 'Du er allerede i pause.'));
+        return false;
+      }
+      if (workState.mode !== 'working' || !workState.waveStartedAtMs) {
+        toast(tr('No active focus timer — click Start 75m first.', 'Ingen aktiv fokusøkt — klikk Start 75m først.'));
+        return false;
+      }
+      const keyLbl = (window.StudyRunner?.getShortcutKey?.('pause') || 'p').toUpperCase();
+      if (workState.wavePausedSinceMs) {
+        const durSec = Math.max(0, Math.round((Date.now() - workState.wavePausedSinceMs) / 1000));
+        this.setPaused(false);
+        window.StudyCommunity?.syncPresence?.();
+        toast(
+          durSec >= 1
+            ? tr(`Timer resumed (${clockSec(durSec)} paused)`, `Klokken gjenopptatt (${clockSec(durSec)} pauset)`)
+            : tr('Timer resumed', 'Klokken gjenopptatt')
+        );
+        return true;
+      }
+      this.setPaused(true, 'manual');
+      window.StudyCommunity?.syncPresence?.();
+      toast(
+        tr(
+          `Timer paused · Press ${keyLbl} to resume`,
+          `Klokken satt på pause · Trykk ${keyLbl} for å fortsette`
+        )
+      );
+      return true;
+    },
     triggerBreak(isAutoCap = false) {
       if (devModeActive) {
         toast('Dev Mode ON — break timer & break score are frozen.');
@@ -4376,10 +4411,15 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       const tip = clockless
         ? tr('Timeless Flow · click to show clock', 'Tidløs flyt · klikk for å vise klokken')
         : isPaused
-        ? tr(
-            `Session paused (${workState.wavePauseReason || 'focus away'} · ${clockSec(elSec)} elapsed) — resumes on focus · Click to hide clock · Screen today: ${scr.screenLabel}`,
-            `Økt pauset (${workState.wavePauseReason || 'uten fokus'} · ${clockSec(elSec)}) — gjenopptas ved fokus · Klikk for å skjule klokke · Skjermtid i dag: ${scr.screenLabel}`
-          )
+        ? workState.wavePauseReason === 'manual'
+          ? tr(
+              `Session paused manually (${clockSec(elSec)} elapsed) — press P to resume · Click to hide clock · Screen today: ${scr.screenLabel}`,
+              `Økt pauset manuelt (${clockSec(elSec)}) — trykk P for å fortsette · Klikk for å skjule klokke · Skjermtid i dag: ${scr.screenLabel}`
+            )
+          : tr(
+              `Session paused (${workState.wavePauseReason || 'focus away'} · ${clockSec(elSec)} elapsed) — resumes on focus · Click to hide clock · Screen today: ${scr.screenLabel}`,
+              `Økt pauset (${workState.wavePauseReason || 'uten fokus'} · ${clockSec(elSec)}) — gjenopptas ved fokus · Klikk for å skjule klokke · Skjermtid i dag: ${scr.screenLabel}`
+            )
         : tr(
             `75m working interval (click to hide clock in Timeless Flow Mode) · 15m break at 75:00 · Screen today: ${scr.screenLabel} · Off-screen: ${scr.offScreenLabel}`,
             `75m arbeidsøkt (klikk for å skjule klokken i Tidløs flyt) · 15m pause ved 75:00 · Skjermtid i dag: ${scr.screenLabel}`
@@ -6213,13 +6253,28 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = e.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
-      if (e.key.toLowerCase() === 'm') {
+      const keyLower = e.key.toLowerCase();
+      if (keyLower === 'm') {
         const on = soundMasker.toggle();
         toast(on ? `${tr('Sound', 'Lyd')}: ${soundMasker.getSummaryLabel()}` : tr('Sound off', 'Lyd av'));
         e.preventDefault();
       } else if (e.key === ',' && !document.querySelector('dialog[open]')) {
         openSettings();
         e.preventDefault();
+      } else if (
+        !e.repeat
+        && !document.querySelector('dialog[open]')
+        && !window.StudySpotlightTour?.isActive?.()
+        && !document.body.classList.contains('in-runner')
+        && document.getElementById('view-runner')?.hidden !== false
+      ) {
+        const pauseKey = typeof window.StudyRunner?.getShortcutKey === 'function'
+          ? window.StudyRunner.getShortcutKey('pause')
+          : 'p';
+        if (pauseKey && keyLower === pauseKey) {
+          workClock.toggleManualPause();
+          e.preventDefault();
+        }
       }
     });
 

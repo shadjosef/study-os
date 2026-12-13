@@ -1688,7 +1688,7 @@ window.StudyRunner = (() => {
     { id: 'flag', label: 'Flag question', group: 'Navigation', desc: 'Toggle revisit / exam review flag' },
     { id: 'split', label: 'Focus / Split view', group: 'Navigation', desc: 'Switch between focused and split workspace' },
     { id: 'explorer', label: 'Course explorer', group: 'Navigation', desc: 'Toggle the course & exam explorer sidebar' },
-    { id: 'pause', label: 'Pause / Resume timer', group: 'Session', desc: 'Pause or resume the active exercise timer' },
+    { id: 'pause', label: 'Pause / Resume timer', group: 'Session', desc: 'Pause or resume the active focus timer (Home, Notes & Runner)' },
     { id: 'break', label: 'Start study break', group: 'Session', desc: 'Off by default to prevent accidental triggers' },
   ]);
 
@@ -2854,12 +2854,16 @@ window.StudyRunner = (() => {
     clearTimeout(blurTimer);
     if (devMode.isActive()) return;
     if (!activeRun || document.getElementById('view-runner')?.hidden) {
-      workClock?.setPaused?.(false);
+      if (workClock?.getState?.().wavePauseReason !== 'manual') {
+        workClock?.setPaused?.(false);
+      }
       return;
     }
     const q = currentQuestion();
     if (!q) {
-      workClock?.setPaused?.(false);
+      if (workClock?.getState?.().wavePauseReason !== 'manual') {
+        workClock?.setPaused?.(false);
+      }
       return;
     }
     const st = itemState(q.id);
