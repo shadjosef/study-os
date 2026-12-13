@@ -4815,6 +4815,26 @@ window.StudyCommunity = (() => {
     return { rows: out, added };
   }
 
+  function compactPresenceInfo(row, now) {
+    if (row.mode === 'break') {
+      const endsAt = Number(row.break_ends_at || 0);
+      const left = clockSec(Math.max(0, Math.ceil((endsAt - now) / 1000)));
+      return { text: `Break · ${left}`, cls: 'is-break' };
+    }
+    if (row.mode === 'working') {
+      const baseElapsed = Number(row.elapsed_seconds) || 0;
+      const updatedAt = Number(row.updated_at || now);
+      const elapsed = clockSec(Math.min(4500, baseElapsed + Math.max(0, Math.floor((now - updatedAt) / 1000))));
+      return { text: `Live · ${elapsed}`, cls: 'is-live' };
+    }
+    if (row.mode === 'paused') {
+      return { text: 'Paused', cls: 'is-paused' };
+    }
+    const rel = formatLastActive(row.last_active_at || row.last_break_at, now);
+    if (rel) return { text: rel === 'just now' ? 'Active now' : `Active ${rel}`, cls: 'is-seen' };
+    return { text: 'Offline', cls: 'is-idle' };
+  }
+
   function chessLeaderboardHtml({ rows, meId = '', offset = 0, now = Date.now(), isDemo = false, isPublicGuest = false, tab = 'overall', hasMoreRanks = false, totalMembers = 0 }) {
     const sorted = sortBoardRows(rows, tab);
     const crownSvg = '<svg class="lb-crown" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 18h18v2H3v-2zm0-2L1 7l5.5 3.5L12 4l5.5 6.5L23 7l-2 9H3z"/></svg>';
@@ -4853,9 +4873,9 @@ window.StudyCommunity = (() => {
               <div class="lb-podium-primary">${primaryMetric}</div>
               <div class="lb-podium-sub">
                 <span>${hrs}h</span>
-                <span>·</span>
-                <span>${Number(row.completed) || 0} Qs</span>
-                <span>·</span>
+                <span class="lb-podium-sep">·</span>
+                <span class="lb-podium-sub-qs">${Number(row.completed) || 0} Qs</span>
+                <span class="lb-podium-sep lb-podium-sub-qs">·</span>
                 <span>${acc}</span>
               </div>
               <div class="lb-podium-elo ${elo.rated ? 'is-rated' : ''}" title="${elo.rated ? `Duel ELO ${elo.rating} (${elo.matches} matches)` : 'Unrated — challenge classmates to 1v1 duels'}">
@@ -4924,7 +4944,31 @@ window.StudyCommunity = (() => {
       const profileTriggerAttrs = !isDemo
         ? `data-open-member-nick="${esc(row.nickname)}"${row.id ? ` data-open-member-id="${esc(row.id)}"` : ''} role="button" tabindex="0" title="View ${esc(row.nickname)}'s profile"`
         : '';
-      return `<tr class="lb-row ${rank <= 3 ? `lb-row-top-${rank}` : ''} ${row.id === meId ? 'community-row-me' : ''}">
+      const compactStatus = compactPresenceInfo(row, now);
+      const mobileMetaParts = [];
+      if (tab === 'hours') {
+        mobileMetaParts.push(`<span>${compCount} Qs</span>`);
+        if (hasAcc) mobileMetaParts.push(`<span>${accNum}%</span>`);
+        mobileMetaParts.push(`<span class="lb-m-status ${compactStatus.cls}">${esc(compactStatus.text)}</span>`);
+      } else if (tab === 'accuracy') {
+        mobileMetaParts.push(`<span>${compCount} Qs</span>`);
+        mobileMetaParts.push(`<span>${hrs}h</span>`);
+        mobileMetaParts.push(`<span class="lb-m-status ${compactStatus.cls}">${esc(compactStatus.text)}</span>`);
+      } else if (tab === 'status') {
+        mobileMetaParts.push(`<span>${compCount} Qs</span>`);
+        mobileMetaParts.push(`<span>${hrs}h</span>`);
+        if (hasAcc) mobileMetaParts.push(`<span>${accNum}%</span>`);
+      } else if (tab === 'elo') {
+        mobileMetaParts.push(`<span>${compCount} Qs</span>`);
+        mobileMetaParts.push(`<span>${hrs}h</span>`);
+        if (hasAcc) mobileMetaParts.push(`<span>${accNum}%</span>`);
+      } else {
+        mobileMetaParts.push(`<span>${hrs}h</span>`);
+        if (hasAcc) mobileMetaParts.push(`<span>${accNum}%</span>`);
+        mobileMetaParts.push(`<span class="lb-m-status ${compactStatus.cls}">${esc(compactStatus.text)}</span>`);
+      }
+      const mobileSubHtml = `<div class="lb-mobile-sub">${mobileMetaParts.join('<span class="lb-m-dot" aria-hidden="true">·</span>')}</div>`;
+      return `<tr class="lb-row ${rank <= 3 ? `lb-row-top-${rank}` : ''} ${row.id === meId ? 'community-row-me' : ''} ${!isDemo ? 'is-row-clickable' : ''}" ${!isDemo ? `data-open-member-nick="${esc(row.nickname)}"${row.id ? ` data-open-member-id="${esc(row.id)}"` : ''}` : ''}>
         <td class="lb-col-rank">${rankBadge}</td>
         <td class="lb-col-player">
           <div class="community-member-cell">
@@ -4942,6 +4986,7 @@ window.StudyCommunity = (() => {
                 ${isPublicBadgeVal(row.major) ? `<span class="leaderboard-major-pill" data-no-i18n>${esc(formatMajorDisplay(row.major))}</span>` : ''}
                 ${row.id === meId && meId ? '<span class="badge good">You</span>' : (!isDemo && !isPublicGuest && row.id ? `<button type="button" class="lb-duel-btn" data-challenge-member-id="${esc(row.id)}" data-challenge-member-name="${esc(row.nickname)}" title="Send break-aware 1v1 duel request to ${esc(row.nickname)}">${uiIco('swords', { size: 12 })} Duel</button>` : '')}
               </div>
+              ${mobileSubHtml}
               ${row.bio ? `<small class="community-bio-sub">${esc(row.bio)}</small>` : ''}
             </div>
           </div>
@@ -4952,7 +4997,7 @@ window.StudyCommunity = (() => {
             <small>${elo.rated ? `${elo.matches}m` : 'New'}</small>
           </span>
         </td>
-        <td class="lb-col-num lb-col-completed" data-label="Completed"><strong>${Number(row.completed) || 0}</strong>${!isDemo ? `<small class="muted lb-sub-num">${Number(row.attempts) || 0} att</small>` : ''}</td>
+        <td class="lb-col-num lb-col-completed" data-label="Completed"><strong>${Number(row.completed) || 0}</strong>${!isDemo ? `<small class="muted lb-sub-num"><span class="lb-desk-sub">${Number(row.attempts) || 0} att</span><span class="lb-mob-unit">Qs</span></small>` : '<small class="muted lb-sub-num"><span class="lb-mob-unit">Qs</span></small>'}</td>
         <td class="lb-col-num lb-col-hours" data-label="Hours"><strong>${hrs}h</strong>${depthSub ? `<small class="muted lb-sub-num" title="Average study depth: ${minPerQ.toFixed(1)} min per completed question (higher = deeper multi-step / written problems vs quick MCQs)">${depthSub}</small>` : ''}</td>
         <td class="lb-col-acc" data-label="Accuracy">
           ${hasAcc ? `<div class="lb-acc-wrap">
@@ -4966,7 +5011,7 @@ window.StudyCommunity = (() => {
     }).join('');
 
     return `
-      <section class="panel lb-arena-panel" data-lb-root="${isDemo ? 'demo' : (isPublicGuest ? 'public' : 'live')}">
+      <section class="panel lb-arena-panel" data-lb-root="${isDemo ? 'demo' : (isPublicGuest ? 'public' : 'live')}" data-lb-active-tab="${esc(tab)}">
         <div class="lb-arena-header">
           <div>
             <div class="lb-arena-title-row">
@@ -5346,6 +5391,8 @@ window.StudyCommunity = (() => {
     mount.querySelectorAll('[data-open-member-nick]').forEach((el) => {
       el.addEventListener('click', (e) => {
         if (e.target.closest('[data-challenge-member-id]')) return;
+        const inner = e.target.closest('[data-open-member-nick]');
+        if (inner && inner !== el) return;
         triggerOpen(el);
       });
       if (el.tagName !== 'BUTTON') {

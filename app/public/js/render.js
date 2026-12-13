@@ -1596,6 +1596,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
 
     const first = root.querySelector('mark[data-ref-hit]');
     if (first) {
+      root._cancelJumpPin?.();
       for (let el = first.parentElement; el && el !== root; el = el.parentElement) {
         if (el.tagName === 'DETAILS') el.open = true;
       }
@@ -2333,14 +2334,25 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     let idleTimer = null;
     let io = null;
     let scrollCleanup = null;
+    let jumpPinCleanup = null;
+    let spySuppressUntil = 0;
+
+    const cancelJumpPin = () => {
+      if (jumpPinCleanup) {
+        jumpPinCleanup();
+        jumpPinCleanup = null;
+      }
+    };
 
     const abort = () => {
       aborted = true;
       clearTimeout(idleTimer);
+      cancelJumpPin();
       if (io) { io.disconnect(); io = null; }
       if (scrollCleanup) { scrollCleanup(); scrollCleanup = null; }
     };
     containerEl._progressiveAbort = abort;
+    containerEl._cancelJumpPin = cancelJumpPin;
 
     const chunks = splitMarkdownIntoChapters(markdown);
     if (!chunks.length) {
@@ -2369,10 +2381,11 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     containerEl.appendChild(frag);
 
     const hydrateIdx = (idx) => {
-      if (aborted || idx < 0 || idx >= chunks.length) return;
+      if (aborted || idx < 0 || idx >= chunks.length) return false;
       const sec = sections[idx];
-      if (!sec || sec.dataset.rendered === '1') return;
+      if (!sec || sec.dataset.rendered === '1') return false;
       sec.dataset.rendered = '1';
+      io?.unobserve?.(sec);
       sec.innerHTML = renderMarkdownWithMath(chunks[idx].markdown);
       if (conceptFile || (Array.isArray(conceptToc) && conceptToc.length)) {
         window.StudyRefConcepts?.decorateProseSection?.(sec, chunks[idx].title || '', {
@@ -2384,6 +2397,32 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
           },
         });
       }
+      return true;
+    };
+
+    const computeStickyOffset = () => {
+      if (scrollRoot) return 14;
+      let offset = 16;
+      const readerBar = containerEl.closest?.('.ref-reader-pane')?.querySelector?.('.ref-reader-bar');
+      if (readerBar) {
+        const rbSt = getComputedStyle(readerBar);
+        if (rbSt.position === 'sticky' || rbSt.position === 'fixed') {
+          const topCss = Number.parseFloat(rbSt.top) || 0;
+          const rbH = readerBar.getBoundingClientRect().height || readerBar.offsetHeight || 0;
+          if (rbH > 0) offset = Math.max(offset, Math.round(topCss + rbH + 12));
+        }
+      }
+      const hdr = document.getElementById('global-header');
+      if (hdr && !hdr.hidden) {
+        const hSt = getComputedStyle(hdr);
+        if (hSt.position === 'sticky' || hSt.position === 'fixed') {
+          const hRect = hdr.getBoundingClientRect();
+          if (hRect.height > 0 && hRect.top <= 4 && hRect.bottom > 0) {
+            offset = Math.max(offset, Math.round(hRect.bottom + 12));
+          }
+        }
+      }
+      return Math.max(16, Math.min(220, offset));
     };
 
     const findChunkIndexForHeading = (headingStr) => {
@@ -2407,38 +2446,142 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
 
     const jumpToHeading = (headingStr, smooth = true) => {
       if (aborted) return false;
+      cancelJumpPin();
       const qStr = String(headingStr || '').trim();
       if (!qStr) {
         if (scrollRoot) scrollRoot.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'instant' });
-        else containerEl.scrollIntoView({ behavior: smooth ? 'smooth' : 'instant', block: 'start' });
+        else window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'instant' });
         return true;
       }
       const cIdx = findChunkIndexForHeading(qStr);
+      let hydratedCount = 0;
       if (cIdx >= 0) {
-        hydrateIdx(cIdx);
-        if (cIdx > 0) hydrateIdx(cIdx - 1);
-        if (cIdx + 1 < chunks.length) hydrateIdx(cIdx + 1);
+        // Synchronously hydrate EVERY chapter from 0 through cIdx + 1 so zero
+        // unrendered placeholders remain ABOVE the target to push it off-screen.
+        const maxHydrate = Math.min(chunks.length - 1, cIdx + 1);
+        for (let i = 0; i <= maxHydrate; i++) {
+          if (hydrateIdx(i)) hydratedCount += 1;
+        }
       } else {
         // Hydrate all if heading wasn't matched directly
-        for (let i = 0; i < chunks.length; i++) hydrateIdx(i);
+        for (let i = 0; i < chunks.length; i++) {
+          if (hydrateIdx(i)) hydratedCount += 1;
+        }
       }
       const qSlug = headingSlug(qStr);
       const qNorm = normalizeHeadingForMatch(qStr);
       const qClean = normalizeHeadingForMatch(cleanOutlineTitle(qNorm));
       const scope = cIdx >= 0 ? sections[cIdx] : containerEl;
-      let target = scope.querySelector(`#ref-h-${CSS.escape(qSlug)}`);
-      if (!target) {
-        const hs = [...scope.querySelectorAll('h1, h2, h3, h4')];
-        target = hs.find((h) => {
+      const findInScope = (rootEl) => {
+        if (!rootEl) return null;
+        let hit = rootEl.querySelector(`#ref-h-${CSS.escape(qSlug)}`);
+        if (hit) return hit;
+        const hs = [...rootEl.querySelectorAll('h1, h2, h3, h4')];
+        return hs.find((h) => {
           const t = normalizeHeadingForMatch(h.dataset.headingTitle || h.textContent || '');
           return t === qNorm || t === qClean || t.includes(qNorm) || (qClean.length >= 6 && t.includes(qClean));
-        }) || scope;
+        }) || null;
+      };
+      const target = findInScope(scope) || (scope !== containerEl ? findInScope(containerEl) : null) || scope;
+      if (!target) return false;
+
+      const topOffset = computeStickyOffset();
+      containerEl.style.setProperty('--ref-sticky-offset', `${topOffset}px`);
+
+      const alignToTarget = (behavior = 'instant') => {
+        if (aborted || !target.isConnected) return 0;
+        const liveOffset = computeStickyOffset();
+        if (scrollRoot) {
+          const rootRect = scrollRoot.getBoundingClientRect();
+          const tRect = target.getBoundingClientRect();
+          const delta = (tRect.top - rootRect.top) - liveOffset;
+          const nextTop = Math.max(0, scrollRoot.scrollTop + delta);
+          if (behavior === 'smooth') scrollRoot.scrollTo({ top: nextTop, behavior: 'smooth' });
+          else scrollRoot.scrollTop = nextTop;
+          return delta;
+        }
+        const tRect = target.getBoundingClientRect();
+        const delta = tRect.top - liveOffset;
+        const nextY = Math.max(0, (window.scrollY || window.pageYOffset || 0) + delta);
+        if (behavior === 'smooth') window.scrollTo({ top: nextY, behavior: 'smooth' });
+        else window.scrollTo({ top: nextY, left: window.scrollX || 0, behavior: 'instant' });
+        return delta;
+      };
+
+      const viewH = scrollRoot ? (scrollRoot.clientHeight || 800) : (window.innerHeight || 800);
+      const initialDelta = scrollRoot
+        ? ((target.getBoundingClientRect().top - scrollRoot.getBoundingClientRect().top) - topOffset)
+        : (target.getBoundingClientRect().top - topOffset);
+      // Use instant scroll whenever chapters were just hydrated or the leap spans > 2 viewports
+      // (prevents browser smooth-scroll from terminating mid-document while images/fonts settle).
+      const useSmooth = Boolean(smooth) && hydratedCount === 0 && Math.abs(initialDelta) <= viewH * 2;
+      spySuppressUntil = performance.now() + (useSmooth ? 700 : 350);
+      alignToTarget(useSmooth ? 'smooth' : 'instant');
+
+      // Self-cancelling post-jump stability pin: keeps target locked if diagrams,
+      // images, or KaTeX fonts above the target finish loading within 1.4s.
+      // Cancels immediately on the very first user scroll/touch/pointer/key input.
+      if (!useSmooth) {
+        let pinActive = true;
+        let pinRaf1 = 0;
+        let pinRaf2 = 0;
+        let pinTimer = 0;
+        let ro = null;
+
+        const stopPin = () => {
+          if (!pinActive) return;
+          pinActive = false;
+          cancelAnimationFrame(pinRaf1);
+          cancelAnimationFrame(pinRaf2);
+          clearTimeout(pinTimer);
+          if (ro) { ro.disconnect(); ro = null; }
+          containerEl.removeEventListener('load', onMediaLoad, true);
+          window.removeEventListener('wheel', stopPin, { capture: true });
+          window.removeEventListener('touchstart', stopPin, { capture: true });
+          window.removeEventListener('pointerdown', stopPin, { capture: true });
+          window.removeEventListener('keydown', onKeyCancel, { capture: true });
+          if (jumpPinCleanup === stopPin) jumpPinCleanup = null;
+        };
+
+        const recheckPin = () => {
+          if (!pinActive || aborted || !target.isConnected) {
+            stopPin();
+            return;
+          }
+          const liveOffset = computeStickyOffset();
+          const currentTop = scrollRoot
+            ? (target.getBoundingClientRect().top - scrollRoot.getBoundingClientRect().top)
+            : target.getBoundingClientRect().top;
+          const drift = currentTop - liveOffset;
+          if (Math.abs(drift) > 4) {
+            alignToTarget('instant');
+          }
+        };
+
+        const onMediaLoad = () => { recheckPin(); };
+        const onKeyCancel = (ev) => {
+          if (/^(Arrow|Page|Home|End| )/.test(ev.key || '')) stopPin();
+        };
+
+        jumpPinCleanup = stopPin;
+        containerEl.addEventListener('load', onMediaLoad, true);
+        window.addEventListener('wheel', stopPin, { passive: true, capture: true });
+        window.addEventListener('touchstart', stopPin, { passive: true, capture: true });
+        window.addEventListener('pointerdown', stopPin, { passive: true, capture: true });
+        window.addEventListener('keydown', onKeyCancel, { passive: true, capture: true });
+
+        if (typeof ResizeObserver === 'function') {
+          ro = new ResizeObserver(() => recheckPin());
+          ro.observe(containerEl);
+        }
+        pinRaf1 = requestAnimationFrame(() => {
+          recheckPin();
+          pinRaf2 = requestAnimationFrame(() => recheckPin());
+        });
+        pinTimer = setTimeout(stopPin, 1400);
       }
-      if (target) {
-        target.scrollIntoView({ behavior: smooth ? 'smooth' : 'instant', block: 'start' });
-        return true;
-      }
-      return false;
+
+      return true;
     };
 
     // Intercept internal Obsidian links inside the note body cleanly (no new tab reload!)
@@ -2520,8 +2663,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       const runSpy = () => {
         spyTimer = 0;
         lastSpyAt = performance.now();
-        if (aborted) return;
-        const rootTop = scrollRoot ? scrollRoot.getBoundingClientRect().top : 78;
+        if (aborted || lastSpyAt < spySuppressUntil) return;
+        const rootTop = scrollRoot ? scrollRoot.getBoundingClientRect().top : computeStickyOffset();
         const viewLimit = (scrollRoot ? scrollRoot.clientHeight : window.innerHeight || 900) + rootTop + 120;
         let best = '';
         for (const sec of sections) {

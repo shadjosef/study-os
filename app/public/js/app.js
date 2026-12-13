@@ -3457,6 +3457,7 @@ window.StudyApp = (() => {
     const isRunner = name === 'runner';
     document.body.classList.toggle('in-runner', isRunner);
     document.body.classList.toggle('in-references', name === 'references');
+    if (name !== 'references') document.body.classList.remove('notes-drawer-open');
     refreshSiteExplorerIfOpenFn();
     if (!isRunner) {
       if (wasRunner) window.StudyRunner?.pauseIfRunning?.();
@@ -14470,19 +14471,20 @@ window.StudyApp = (() => {
                 <div id="ref-details-popover" class="ref-details-popover" role="dialog" aria-label="Reference sheet details" hidden></div>
               </div>
               ${activeEntry?.courseId && !activeMaintLocked ? `<button type="button" class="ghost-btn ref-bar-btn" data-ref-practice="${esc(activeEntry.courseId)}">Practice →</button>` : ''}
-              ${!isStaticWeb && activeEntry?.obsidianUri ? `<a class="ghost-btn ref-bar-btn" href="${esc(activeEntry.obsidianUri)}">Obsidian ↗</a>` : ''}
+              ${!isStaticWeb && activeEntry?.obsidianUri ? `<a class="ghost-btn ref-bar-btn ref-bar-obsidian-btn" href="${esc(activeEntry.obsidianUri)}">Obsidian ↗</a>` : ''}
               <button type="button" class="runner-icon-btn" id="ref-notes-guide-btn" title="Watch the Living Notes &amp; Outline Search walkthrough" aria-label="Notes walkthrough guide">
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <circle cx="12" cy="12" r="9.5"></circle><path d="M9.6 9.3a2.6 2.6 0 0 1 5 .9c0 1.7-2.6 2.1-2.6 3.5"></path><line x1="12" y1="17.2" x2="12.01" y2="17.2"></line>
                 </svg>
               </button>
-              <button type="button" class="runner-icon-btn ref-bar-toggle" id="ref-toggle-outline-btn" title="Toggle chapter outline" aria-label="Toggle chapter outline" aria-expanded="${outlineOpen}">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line>
-                  <line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line>
-                </svg>
-              </button>
             </div>
+            <button type="button" class="runner-icon-btn ref-bar-toggle" id="ref-toggle-outline-btn" title="Toggle chapter outline" aria-label="Toggle chapter outline" aria-expanded="${outlineOpen}">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line>
+                <line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line>
+              </svg>
+              <span class="ref-outline-btn-label">Outline</span>
+            </button>
           </header>
           <div id="ref-pane-body" class="markdown-body obs-prose"><p class="muted">Loading reference sheet…</p></div>
         </article>
@@ -14504,7 +14506,7 @@ window.StudyApp = (() => {
             </div>
           </div>
           <div class="ref-pane-search-wrap">
-            <input type="search" id="ref-outline-search" class="ref-outline-filter" placeholder="Search headings and text… (↑↓ + Enter)" aria-label="Search headings and text">
+            <input type="search" id="ref-outline-search" class="ref-outline-filter" placeholder="Search headings &amp; text…" aria-label="Search headings and text">
             <div id="ref-outline-search-tools" class="ref-search-tools-row" hidden></div>
           </div>
           <div class="ref-outline-scroll">
@@ -14583,10 +14585,11 @@ window.StudyApp = (() => {
     };
 
     const syncNotesScrim = () => {
-      if (!outlineScrim) return;
       const anyOpen = Boolean(outlinePane?.classList.contains('is-mobile-open') || filePane?.classList.contains('is-mobile-open'));
-      outlineScrim.hidden = !anyOpen;
+      if (outlineScrim) outlineScrim.hidden = !anyOpen;
+      document.body.classList.toggle('notes-drawer-open', anyOpen);
     };
+    document.body.classList.remove('notes-drawer-open');
 
     const setFilesDrawerMobile = (open) => {
       if (!filePane) return;
@@ -14690,9 +14693,10 @@ window.StudyApp = (() => {
           activeOutlineHeading = targetH;
           highlightActiveOutline(targetH);
           const query = outlineSearchEl?.value.trim();
+          // Close mobile drawer BEFORE jumping so layout/viewport stabilizes cleanly
+          if (isCompactOutlineBp()) setOutlineDrawerMobile(false);
           activeReaderCtrl?.jumpToHeading?.(targetH, !query);
           window.StudyUI.highlightReference(document.getElementById('ref-pane-body'), query, targetH);
-          if (isCompactOutlineBp()) setOutlineDrawerMobile(false);
         });
       });
     };
