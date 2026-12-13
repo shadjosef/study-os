@@ -1,0 +1,174 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { validateReferenceMarkdown } from '../../tools/course_factory.mjs';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+
+function loadRenderWithMarked() {
+  const markedSrc = fs.readFileSync(path.join(REPO, 'app/public/vendor/marked.min.js'), 'utf8');
+  const renderSrc = fs.readFileSync(path.join(REPO, 'app/public/js/render.js'), 'utf8');
+  const makeEl = () => ({
+    innerHTML: '',
+    textContent: '',
+    style: {},
+    dataset: {},
+    classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false },
+    setAttribute: () => {},
+    getAttribute: () => '',
+    appendChild: () => {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    content: { querySelectorAll: () => [] },
+  });
+  const sb = {
+    console, Math, Date, JSON, Set, Map, Array, Object, Number, String, Boolean, RegExp, Error, Promise,
+    setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1, clearInterval: () => {},
+    requestAnimationFrame: () => 1, cancelAnimationFrame: () => {},
+    navigator: { userAgent: 'node-test' },
+    location: { hostname: 'studyos.no', search: '', pathname: '/', origin: 'https://studyos.no', href: 'https://studyos.no/' },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    document: {
+      documentElement: { dataset: {} },
+      body: { classList: { toggle: () => {}, contains: () => false } },
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      createElement: () => makeEl(),
+    },
+    addEventListener: () => {},
+  };
+  sb.window = sb;
+  sb.self = sb;
+  sb.globalThis = sb;
+  vm.runInNewContext(markedSrc, sb);
+  vm.runInNewContext(renderSrc, sb);
+  return sb.window.StudyUI;
+}
+
+test('Report 4c0182b2: body-aware Needed matcher promotes Glass Cliff (5.3) and works on generic Norwegian chapters', () => {
+  const ui = loadRenderWithMarked();
+  const ref = JSON.parse(
+    fs.readFileSync(path.join(REPO, 'site-pack/static-data/references/exc3460-obsidian-exc3460-organizational-behavior-and-leadership.json'), 'utf8')
+  );
+  const idx = ui.referenceIndex(ref.markdown, ref.toc);
+
+  // Even with a stale 5.1 obsidianLink, body-aware matching promotes 5.3 because 'glass cliff' lives exclusively in 5.3
+  const rel = ui.findRelevantReferenceHeadings({
+    id: 'ob-2537:M167',
+    topicId: '5',
+    title: 'WISEflow Mock #4 · Question 17',
+    promptMarkdown: "What workplace leadership phenomenon is described by the term 'glass cliff'?",
+    obsidianLink: { heading: '5.1 Leadership vs. Management & Emergent vs. Assigned Leadership' },
+    tags: ['lesson-5'],
+  }, { courseId: 'ob-2537' }, ref.toc, null, idx);
+
+  assert.match(rel.primaryHeading, /^5\.3 Contingency Models/);
+  assert.ok(rel.coreHeadings.some((h) => /^5\.3 Contingency Models/.test(h)));
+
+  // Transferable Norwegian test with generic headings (zero manual links!)
+  const noMd = [
+    '# SE-112 Grunnleggende samfunnsøkonomi',
+    '',
+    '## Kapittel 1: Markedslikevekt',
+    '### Del 1.1',
+    'Tilbud og etterspørsel bestemmer likevektspris og omsatt mengde i et frikonkurransemarked.',
+    '',
+    '## Kapittel 2: Elastisitet og skatt',
+    '### Del 2.1',
+    'Krysspriselastisitet måler prosentvis endring i etterspørselen etter gode A når prisen på gode B øker med 1 prosent. Substitutter har positiv krysspriselastisitet.',
+  ].join('\n');
+  const noToc = [
+    { level: 2, title: 'Kapittel 1: Markedslikevekt', line: 2 },
+    { level: 3, title: 'Del 1.1', line: 3 },
+    { level: 2, title: 'Kapittel 2: Elastisitet og skatt', line: 6 },
+    { level: 3, title: 'Del 2.1', line: 7 },
+  ];
+  const noIdx = ui.referenceIndex(noMd, noToc);
+  const noRel = ui.findRelevantReferenceHeadings({
+    id: 'se112:q1',
+    topicId: '1',
+    title: 'Oppgave 1',
+    promptMarkdown: "Hva innebærer positiv 'krysspriselastisitet' mellom to goder?",
+  }, { courseId: 'se112' }, noToc, null, noIdx);
+
+  assert.equal(noRel.primaryHeading, 'Del 2.1');
+  assert.deepEqual([...noRel.coreHeadings], ['Del 2.1']);
+
+  // Verify bank.json & site-pack OB link fixes for M167, M168, M224
+  for (const relPath of ['data/courses/ob-2537/bank.json', 'site-pack/static-data/courses/ob-2537.json']) {
+    const bank = JSON.parse(fs.readFileSync(path.join(REPO, relPath), 'utf8'));
+    const byId = new Map(bank.questions.map((q) => [q.id, q]));
+    assert.match(byId.get('ob-2537:M167').obsidianLink.heading, /^5\.3 Contingency Models/);
+    assert.equal(byId.get('ob-2537:M168').topicId, '12');
+    assert.match(byId.get('ob-2537:M168').obsidianLink.heading, /^12\.5 Job Characteristics Model/);
+    assert.match(byId.get('ob-2537:M224').obsidianLink.heading, /^5\.6 Positive Ethics-Anchored/);
+  }
+});
+
+test('Markdown renderer fixes CommonMark nested bold+italic (**... (*italic!*)**:) without breaking code blocks', () => {
+  const ui = loadRenderWithMarked();
+  const sample = '- **The Romance of Leadership (Meindl, Ehrlich & Dukerich, 1985, ASQ — *Lesson 5 Core Study!*)**: People over-attribute.\n\n```python\nx = a ** 2 + b ** 2\n```';
+  const html = ui.renderMarkdownWithMath(sample, { skipCache: true });
+  assert.match(html, /<strong>The Romance of Leadership .*<em>Lesson 5 Core Study!<\/em>\)<\/strong>: People/);
+  assert.doesNotMatch(html, /\*\*The Romance/);
+  assert.match(html, /a \*\* 2 \+ b \*\* 2/);
+});
+
+test('Report e865d163: Cmd+F / Ctrl+F routes to Study-OS Reference Search, Notes Search, or Quick Jump', () => {
+  const appSrc = fs.readFileSync(path.join(REPO, 'app/public/js/app.js'), 'utf8');
+  const runnerSrc = fs.readFileSync(path.join(REPO, 'app/public/js/runner.js'), 'utf8');
+  const renderSrc = fs.readFileSync(path.join(REPO, 'app/public/js/render.js'), 'utf8');
+
+  assert.match(renderSrc, /function focusReferenceDrawerSearch\(\)/);
+  assert.match(runnerSrc, /openReferenceSearch:\s*\(\)\s*=>/);
+  assert.match(appSrc, /ev\.key\.toLowerCase\(\) === 'f'/);
+  assert.match(appSrc, /window\.StudyUI\.focusReferenceDrawerSearch\?\.\(\)/);
+  assert.match(appSrc, /window\.StudyRunner\?\.openReferenceSearch\?\.\(\)/);
+  assert.match(appSrc, /document\.getElementById\('ref-outline-search'\)/);
+});
+
+test('Report a1d9fac2: Transferable Norwegian Community Reference tech, Course Sync/ISBN Intake & Course Factory CLI', () => {
+  const appSrc = fs.readFileSync(path.join(REPO, 'app/public/js/app.js'), 'utf8');
+  const setsSrc = fs.readFileSync(path.join(REPO, 'app/public/js/study-sets.js'), 'utf8');
+  const conceptsSrc = fs.readFileSync(path.join(REPO, 'app/public/js/ref-concepts.js'), 'utf8');
+  const commSrc = fs.readFileSync(path.join(REPO, 'app/public/js/community.js'), 'utf8');
+  const lineageSrc = fs.readFileSync(path.join(REPO, 'community/lineage.mjs'), 'utf8');
+  const adminSrc = fs.readFileSync(path.join(REPO, 'community/admin.mjs'), 'utf8');
+  const workerSrc = fs.readFileSync(path.join(REPO, 'community/worker.mjs'), 'utf8');
+
+  // Community sheets resolve via comm:<courseKey> in both single & multi-section fetchers + wire Concept Bridges
+  assert.match(appSrc, /String\(relFile \|\| ''\)\.startsWith\('comm:'\)/);
+  assert.match(appSrc, /conceptFile:\s*`comm:\$\{sheetMeta\.courseKey\}`/);
+  assert.match(appSrc, /resolveReferenceForCourseCode:/);
+  assert.match(appSrc, /openMaterialsUploadForCourse:/);
+  assert.match(setsSrc, /resolveReferenceForCourseCode\?\.\(/);
+
+  // Unicode Norwegian word boundaries & chapter prefixes in ref-concepts.js
+  assert.match(conceptsSrc, /kapittel\|kap/);
+  assert.match(conceptsSrc, /\\\\p\{L\}\\\\p\{N\}/);
+
+  // Admin Course Sync Intake & ISBN Queue backend + UI
+  assert.match(lineageSrc, /export async function buildCourseIntakeSummary/);
+  assert.match(lineageSrc, /path === '\/admin\/course-intake'/);
+  assert.match(adminSrc, /buildCourseIntakeSummary/);
+  assert.match(workerSrc, /path === '\/admin\/course-intake'/);
+  assert.match(commSrc, /id="admin-course-intake-section"/);
+  assert.match(commSrc, /data-intake-check-isbn/);
+  assert.match(commSrc, /data-intake-drop-pdf/);
+  assert.match(commSrc, /data-intake-copy-pack/);
+
+  // Course Factory markdown validator
+  const good = validateReferenceMarkdown('# BE111\n\n## 1. Regnskapsloven\n### 1.1 Grunnleggende prinsipper\n' + 'Detaljert forklaring av regnskapsprinsipper og periodisering. '.repeat(12) + '\n\n## 2. Balanse og resultat\n### 2.1 Egenkapital\nMer innhold her.');
+  assert.equal(good.ok, true);
+  assert.equal(good.h2Count, 2);
+  assert.equal(good.h3Count, 2);
+
+  const bad = validateReferenceMarkdown('Too short');
+  assert.equal(bad.ok, false);
+});

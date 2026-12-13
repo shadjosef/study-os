@@ -458,17 +458,20 @@ window.StudyRefConcepts = (() => {
     const items = (toc || []).filter((h) => h && h.level >= 2 && h.level <= 3 && String(h.title || '').trim().length >= 5);
     const nodes = [];
     let curCh = '';
+    const chPrefixRe = /^(?:kapittel|kap\.?|forelesning|modul|tema|del|lesson|chapter|topic|ch\.?)?\s*(\d+)(?:\.(\d+))?\b/i;
+    const stripPrefixRe = /^(?:kapittel|kap\.?|forelesning|modul|tema|del|lesson|chapter|topic|ch\.?)?\s*\d+(?:\.\d+)?[\s.:–—-]*/i;
+    const metaStartRe = /^(lesson|chapter|overview|summary|intro|part|exam|strategy|roadmap|kapittel|forelesning|modul|oversikt|sammendrag|oppsummering|introduksjon|eksamen|pensum)\b/i;
     for (const h of items) {
       const raw = String(h.title || '').replace(/^#+\s*/, '').trim();
-      const chMatch = raw.match(/^(\d+)(?:\.(\d+))?\b/);
+      const chMatch = raw.match(chPrefixRe);
       if (h.level === 2) curCh = chMatch ? chMatch[1] : raw.slice(0, 12);
-      const clean = raw.replace(/^\d+(?:\.\d+)?\.?\s*/, '').replace(/\s*\([^)]*\)\s*$/g, '').trim();
-      if (clean.length < 6 || clean.length > 56) continue;
-      // Extract meaningful distinct phrases separated by :, &, —, /
+      const clean = raw.replace(stripPrefixRe, '').replace(/\s*\([^)]*\)\s*$/g, '').trim();
+      if (clean.length < 5 || clean.length > 74) continue;
+      // Extract meaningful distinct phrases separated by :, &, —, /, Norwegian og/eller, or vs.
       const parts = clean
-        .split(/\s*(?:[:—–|,&/]|vs\.?)\s*/i)
+        .split(/\s*(?:[:—–|,&/]|(?:\s+(?:vs\.?|og|eller)\s+))\s*/i)
         .map((p) => p.trim())
-        .filter((p) => p.length >= 6 && p.length <= 36 && !/^(lesson|chapter|overview|summary|intro|part|exam|strategy|roadmap)\b/i.test(p));
+        .filter((p) => p.length >= 5 && p.length <= 42 && !metaStartRe.test(p));
       if (!parts.length) continue;
       const id = `toc-${h.line}-${nodes.length}`;
       nodes.push({
@@ -494,7 +497,7 @@ window.StudyRefConcepts = (() => {
   }
 
   function resolveHeadingChapterNum(heading = '') {
-    const m = String(heading || '').trim().match(/^(\d+)(?:\.\d+)?\b/);
+    const m = String(heading || '').trim().match(/^(?:kapittel|kap\.?|forelesning|modul|tema|del|lesson|chapter|topic|ch\.?)?\s*(\d+)(?:\.\d+)?\b/i);
     return m ? m[1] : '';
   }
 
@@ -575,9 +578,15 @@ window.StudyRefConcepts = (() => {
     }
     if (!patterns.length) return null;
     patterns.sort((a, b) => b.length - a.length);
+    let regex;
+    try {
+      regex = new RegExp(`(?<![\\p{L}\\p{N}])(${patterns.join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+    } catch {
+      regex = new RegExp(`\\b(${patterns.join('|')})\\b`, 'gi');
+    }
     return {
       termToNode,
-      regex: new RegExp(`\\b(${patterns.join('|')})\\b`, 'gi'),
+      regex,
     };
   }
 

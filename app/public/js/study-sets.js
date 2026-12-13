@@ -287,13 +287,15 @@ window.StudySets = (() => {
       };
     });
 
+    const matchedMainRef = (opts.refFile || set.refFile || '')
+      || (window.StudyApp?.resolveReferenceForCourseCode?.(set.courseCode || '', { school: set.school || '' }) || '');
     const courseMeta = {
       courseId: `custom-set:${set.id}`,
       code: set.courseCode || (isPastExam ? 'PAST EXAM' : 'STUDY SET'),
       title: set.title,
       shortTitle: set.courseCode ? `${set.courseCode}` : set.title.slice(0, 24),
       color: '#0f766e',
-      obsidian: {},
+      obsidian: matchedMainRef ? { mainReference: matchedMainRef } : {},
       sources: {},
     };
 

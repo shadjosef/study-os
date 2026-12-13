@@ -585,9 +585,223 @@ function parseJsonSafe(raw, fallback) {
  *  - GET /admin/lineage/:courseKey
  *  - POST /admin/lineage/mark-covered
  */
+const SCHOOL_TO_INST_CODE = Object.freeze({
+  'bi': '8241',
+  'bi oslo': '8241',
+  'bi norwegian business school': '8241',
+  'handelshøyskolen bi': '8241',
+  'ntnu': '1150',
+  'uio': '1110',
+  'universitetet i oslo': '1110',
+  'uib': '1120',
+  'universitetet i bergen': '1120',
+  'uia': '1171',
+  'universitetet i agder': '1171',
+  'nhh': '1240',
+  'oslomet': '1175',
+  'uit': '1130',
+  'usn': '1176',
+  'hvl': '0263',
+  'nmbu': '1173',
+  'uis': '1160',
+  'nord': '1174',
+  'kristiania': '8232',
+});
+
+function resolveInstCodeForSchool(school) {
+  const key = String(school || '').trim().toLowerCase();
+  if (!key) return '';
+  if (Object.hasOwn(SCHOOL_TO_INST_CODE, key)) return SCHOOL_TO_INST_CODE[key];
+  for (const [k, v] of Object.entries(SCHOOL_TO_INST_CODE)) {
+    if (key.includes(k)) return v;
+  }
+  return '';
+}
+
+function normCompactCourseCode(raw) {
+  return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').trim();
+}
+
+export async function buildCourseIntakeSummary(db, now = Date.now(), { days = 30, limit = 80 } = {}) {
+  await ensureLineageSchema(db);
+  const sinceMs = now - Math.max(1, Math.min(365, Number(days) || 30)) * 86_400_000;
+  const [coursesRes, artStatsRes, recentEvsRes, materialsRes] = await Promise.all([
+    db.prepare(`
+      SELECT c.course_key, c.code, c.title, c.school, c.status, c.sync_count, c.contributor_count,
+             c.first_seen_at, c.last_seen_at, c.last_changed_at, c.content_hash, c.topics_json,
+             c.exam_links_json, c.syllabus_url,
+             s.status AS sheet_status, s.model_label AS sheet_model, s.version AS sheet_version,
+             s.updated_at AS sheet_updated_at, s.source_synced_at AS sheet_source_synced_at,
+             s.source_content_hash AS sheet_source_hash, s.covered_topics_json AS sheet_covered_topics,
+             s.topics_json AS sheet_topics_json, length(s.markdown) AS sheet_bytes
+      FROM community_courses c
+      LEFT JOIN community_reference_sheets s ON s.course_key = c.course_key
+      WHERE c.status <> 'rejected' AND trim(c.code) <> ''
+      ORDER BY MAX(c.last_changed_at, c.last_seen_at) DESC
+      LIMIT ?
+    `).bind(Math.max(1, Math.min(150, Number(limit) || 80))).all(),
+    db.prepare(`
+      SELECT course_key,
+             COUNT(*) AS total_artifacts,
+             SUM(CASE WHEN is_locked = 0 AND covered_in_sheet_at = 0 THEN 1 ELSE 0 END) AS uncovered_sheet,
+             SUM(CASE WHEN is_locked = 0 AND is_exam_relevant = 1 AND covered_in_sheet_at = 0 THEN 1 ELSE 0 END) AS uncovered_exam_sheet,
+             SUM(CASE WHEN is_locked = 0 AND covered_in_bank_at = 0 THEN 1 ELSE 0 END) AS uncovered_bank,
+             SUM(CASE WHEN unlocked_at >= ? THEN 1 ELSE 0 END) AS recent_unlocked,
+             MAX(first_seen_at) AS latest_artifact_at
+      FROM course_artifacts
+      GROUP BY course_key
+    `).bind(sinceMs).all().catch(() => ({ results: [] })),
+    db.prepare(`
+      SELECT id, course_key, source, event_kind, added_topics_count, added_files_count,
+             added_links_count, unlocked_count, delta_pct, summary, created_at
+      FROM course_sync_events
+      WHERE created_at >= ?
+      ORDER BY created_at DESC
+      LIMIT 60
+    `).bind(sinceMs).all().catch(() => ({ results: [] })),
+    db.prepare(`
+      SELECT course_code, title, mime_type, size_bytes, created_at
+      FROM user_materials
+      WHERE complete = 1 AND trim(course_code) <> ''
+      ORDER BY created_at DESC
+      LIMIT 300
+    `).all().catch(() => ({ results: [] })),
+  ]);
+
+  const statsByCourse = new Map((artStatsRes?.results || []).map((r) => [r.course_key, r]));
+  const matsByCode = new Map();
+  for (const m of materialsRes?.results || []) {
+    const k = normCompactCourseCode(m.course_code);
+    if (!k) continue;
+    const bucket = matsByCode.get(k) || { count: 0, titles: [], latestAt: 0 };
+    bucket.count += 1;
+    if (bucket.titles.length < 6 && m.title) bucket.titles.push(String(m.title));
+    bucket.latestAt = Math.max(bucket.latestAt, Number(m.created_at || 0));
+    matsByCode.set(k, bucket);
+  }
+
+  const eventsByCourse = new Map();
+  for (const e of recentEvsRes?.results || []) {
+    const list = eventsByCourse.get(e.course_key) || [];
+    if (list.length < 3) list.push(e);
+    eventsByCourse.set(e.course_key, list);
+  }
+
+  const items = (coursesRes?.results || []).map((r) => {
+    const st = statsByCourse.get(r.course_key) || {};
+    const cTopics = parseJsonSafe(r.topics_json, []);
+    const sTopics = parseJsonSafe(r.sheet_covered_topics || r.sheet_topics_json, []);
+    const examLinks = parseJsonSafe(r.exam_links_json, []);
+    const sSet = new Set(sTopics.map((t) => normKeyText(t, 80)));
+    const newTopicsSinceSheet = r.sheet_status ? cTopics.filter((t) => !sSet.has(normKeyText(t, 80))) : [];
+    const sheetBaselineMs = Number(r.sheet_source_synced_at || r.sheet_updated_at || 0);
+    const hashMismatch = Boolean(r.sheet_status && r.content_hash && r.sheet_source_hash && r.content_hash !== r.sheet_source_hash);
+    const changedAfterSheet = Boolean(r.sheet_status && sheetBaselineMs > 0 && Number(r.last_changed_at || 0) > sheetBaselineMs);
+    const sheetStale = Boolean(
+      r.sheet_status && (
+        hashMismatch
+        || changedAfterSheet
+        || newTopicsSinceSheet.length > 0
+        || Number(st.uncovered_exam_sheet || 0) > 0
+      )
+    );
+    const hasSheet = Boolean(r.sheet_status && Number(r.sheet_bytes || 0) > 0);
+    const isFlagship = /gemini\s*(3\.1|4)|neon/i.test(String(r.sheet_model || ''));
+    const compactCode = normCompactCourseCode(r.code);
+    const matInfo = matsByCode.get(compactCode) || { count: 0, titles: [], latestAt: 0 };
+    const instCode = resolveInstCodeForSchool(r.school);
+    const uncoveredSheet = Number(st.uncovered_sheet || 0);
+    const uncoveredExam = Number(st.uncovered_exam_sheet || 0);
+
+    let stage = 'fresh';
+    if (!hasSheet) {
+      stage = matInfo.count > 0 ? 'book_attached_ready' : 'needs_isbn_check';
+    } else if (sheetStale || uncoveredExam > 0) {
+      stage = 'needs_refresh';
+    } else if (!isFlagship) {
+      stage = matInfo.count > 0 ? 'book_attached_ready' : 'needs_isbn_check';
+    }
+
+    const stageWeight = stage === 'book_attached_ready' ? 120
+      : stage === 'needs_isbn_check' ? (!hasSheet ? 110 : 70)
+      : stage === 'needs_refresh' ? 95
+      : 10;
+    const priority = stageWeight
+      + Math.min(50, Number(r.contributor_count || 0) * 8)
+      + Math.min(30, uncoveredExam * 10 + uncoveredSheet * 2);
+
+    return {
+      courseKey: r.course_key,
+      code: r.code,
+      title: r.title,
+      school: r.school || 'Unknown',
+      instCode,
+      contributors: Number(r.contributor_count || 0),
+      syncCount: Number(r.sync_count || 0),
+      firstSeenAt: Number(r.first_seen_at || 0),
+      lastSeenAt: Number(r.last_seen_at || 0),
+      lastChangedAt: Number(r.last_changed_at || 0),
+      topicCount: cTopics.length,
+      topics: cTopics.slice(0, 20),
+      examLinksCount: Array.isArray(examLinks) ? examLinks.length : 0,
+      syllabusUrl: r.syllabus_url || '',
+      sheetStatus: r.sheet_status || 'missing',
+      sheetModel: r.sheet_model || '',
+      sheetBytes: Number(r.sheet_bytes || 0),
+      sheetUpdatedAt: Number(r.sheet_updated_at || 0),
+      sheetStale,
+      isFlagship,
+      uncoveredSheetCount: uncoveredSheet,
+      uncoveredExamFileCount: uncoveredExam,
+      newTopicsSinceSheetCount: newTopicsSinceSheet.length,
+      materialsCount: matInfo.count,
+      materialTitles: matInfo.titles,
+      stage,
+      priority,
+      recentEvents: (eventsByCourse.get(r.course_key) || []).map((e) => ({
+        summary: e.summary,
+        source: e.source,
+        eventKind: e.event_kind,
+        createdAt: Number(e.created_at || 0),
+      })),
+    };
+  });
+
+  items.sort((a, b) => b.priority - a.priority || b.lastSeenAt - a.lastSeenAt);
+
+  const needsIsbnCount = items.filter((c) => c.stage === 'needs_isbn_check').length;
+  const bookReadyCount = items.filter((c) => c.stage === 'book_attached_ready').length;
+  const staleCount = items.filter((c) => c.stage === 'needs_refresh').length;
+  const missingSheetCount = items.filter((c) => c.sheetStatus === 'missing').length;
+  const latestSyncAt = items.reduce((m, c) => Math.max(m, c.lastChangedAt || 0, c.lastSeenAt || 0), 0);
+
+  return {
+    generatedAt: now,
+    windowDays: days,
+    summary: {
+      totalCourses: items.length,
+      missingSheetCount,
+      needsIsbnCount,
+      bookReadyCount,
+      staleCount,
+      alertCount: missingSheetCount + staleCount + bookReadyCount,
+      latestSyncAt,
+    },
+    courses: items,
+  };
+}
+
 export async function handleAdminLineage({ path, request, url, db, isAdmin, data, now, reply }) {
   if (!isAdmin) return reply({ error: 'Admin access required.' }, 403);
   await ensureLineageSchema(db);
+
+  // GET /admin/course-intake — synced course notification & ISBN/book readiness queue for Gemini 4 Neon Factory
+  if (path === '/admin/course-intake' && request.method === 'GET') {
+    const days = Math.max(1, Math.min(365, Number(url.searchParams.get('days') || 30)));
+    const limit = Math.max(1, Math.min(150, Number(url.searchParams.get('limit') || 80)));
+    const intake = await buildCourseIntakeSummary(db, now, { days, limit });
+    return reply({ ok: true, ...intake });
+  }
 
   // POST /admin/lineage/mark-covered
   if (path === '/admin/lineage/mark-covered') {

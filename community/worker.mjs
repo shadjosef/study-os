@@ -857,7 +857,7 @@ export default {
     if (path === '/journal' || path === '/journal/transcribe') {
       return handleJournal({ request, path, db, env, me, isAdmin, now, data, reply });
     }
-    if (path === '/admin/lineage' || path.startsWith('/admin/lineage/')) {
+    if (path === '/admin/lineage' || path.startsWith('/admin/lineage/') || path === '/admin/course-intake') {
       return handleAdminLineage({ path, request, url, db, isAdmin, data, now, reply });
     }
     if (path.startsWith('/admin/')) {

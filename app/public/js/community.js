@@ -3390,7 +3390,7 @@ window.StudyCommunity = (() => {
       </div>`;
     }
 
-    function renderAdminBody(body, { settings, invites, members, newsletterCount, telemetry, now }) {
+    function renderAdminBody(body, { settings, invites, members, newsletterCount, telemetry, courseIntake, now }) {
       const inviteRows = (invites || []).map((inv) => {
         const expired = inv.expiresAt > 0 && inv.expiresAt <= now;
         const full = inv.maxUses > 0 && inv.uses >= inv.maxUses;
@@ -3506,8 +3506,68 @@ window.StudyCommunity = (() => {
         </tr>`;
       }).join('');
 
+      const intakeList = Array.isArray(courseIntake?.courses) ? courseIntake.courses : [];
+      const intakeSum = courseIntake?.summary || {};
+      const intakeVisible = intakeList.filter((c) => c.stage !== 'fresh').slice(0, 18);
+      const stageBadgeHtml = (c) => {
+        if (c.stage === 'book_attached_ready') return '<span class="badge good">Book attached · Ready</span>';
+        if (c.stage === 'needs_refresh') return '<span class="badge warn">Sync Δ · Refresh</span>';
+        if (c.stage === 'needs_isbn_check') return c.sheetStatus === 'missing'
+          ? '<span class="badge bad">New sync · Check ISBN</span>'
+          : '<span class="badge warn">Upgrade · Check ISBN</span>';
+        return '<span class="badge good">Fresh</span>';
+      };
+      const intakeRowsHtml = intakeVisible.length ? intakeVisible.map((c, idx) => `
+        <tr data-intake-idx="${idx}">
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <strong>${esc(c.code)}</strong>
+              <span class="badge">${esc(c.school || 'Unknown')}</span>
+              ${stageBadgeHtml(c)}
+            </div>
+            <div class="muted" style="font-size:12px;margin-top:2px">${esc(c.title || '')}</div>
+            <div class="muted" style="font-size:11px;margin-top:2px">
+              ${c.contributors || 1} student${c.contributors === 1 ? '' : 's'} · ${c.topicCount || 0} topics${c.uncoveredSheetCount ? ` · <b>+${c.uncoveredSheetCount} new</b>` : ''}${c.materialsCount ? ` · <b>${c.materialsCount} PDF${c.materialsCount === 1 ? '' : 's'}</b>` : ''} · ${esc(fmtAgo(Math.max(c.lastChangedAt || 0, c.lastSeenAt || 0)))}
+            </div>
+            <div class="admin-intake-isbn-slot" data-intake-isbn-slot="${idx}" style="margin-top:4px;font-size:11.5px"></div>
+          </td>
+          <td style="white-space:nowrap">
+            <div class="row-actions" style="gap:5px;flex-wrap:wrap;justify-content:flex-end">
+              ${c.instCode ? `<button type="button" class="ghost-btn" data-intake-check-isbn="${idx}" style="padding:4px 9px;font-size:12px">Check ISBN</button>` : ''}
+              <button type="button" class="ghost-btn" data-intake-drop-pdf="${idx}" style="padding:4px 9px;font-size:12px">Drop Book / PDF</button>
+              <button type="button" class="primary-btn" data-intake-copy-pack="${idx}" style="padding:4px 9px;font-size:12px">Copy Gemini 4 Pack</button>
+            </div>
+          </td>
+        </tr>
+      `).join('') : `<tr><td colspan="2" class="muted" style="font-size:12.5px;padding:10px 6px">All synced courses have fresh flagship sheets. New student Canvas/Portal syncs will alert here automatically.</td></tr>`;
+
+      const courseIntakeSectionHtml = `
+        <div class="admin-section" id="admin-course-intake-section">
+          <div class="row-between" style="gap:8px;flex-wrap:wrap">
+            <div>
+              <h3 style="margin:0">Course Sync Intake &amp; ISBN Queue</h3>
+              <small class="muted">Notifies you whenever students sync a new Norwegian/BI course or syllabus delta — check ISBNs, drop the textbook PDF, then copy the lean Gemini 4 Neon XHigh pack.</small>
+            </div>
+            <div class="row-actions" style="gap:6px;flex-wrap:wrap">
+              ${Number(intakeSum.missingSheetCount || 0) > 0 ? `<span class="badge bad">${intakeSum.missingSheetCount} missing sheet</span>` : ''}
+              ${Number(intakeSum.needsIsbnCount || 0) > 0 ? `<span class="badge warn">${intakeSum.needsIsbnCount} check ISBN</span>` : ''}
+              ${Number(intakeSum.bookReadyCount || 0) > 0 ? `<span class="badge good">${intakeSum.bookReadyCount} book ready</span>` : ''}
+              ${Number(intakeSum.staleCount || 0) > 0 ? `<span class="badge warn">${intakeSum.staleCount} sync updates</span>` : ''}
+            </div>
+          </div>
+          <div style="overflow-x:auto;margin-top:8px">
+            <table class="admin-table">
+              <thead><tr><th>Synced Course &amp; Textbook ISBNs</th><th style="text-align:right">Factory Actions</th></tr></thead>
+              <tbody>${intakeRowsHtml}</tbody>
+            </table>
+          </div>
+          <p class="muted" style="margin:6px 0 0;font-size:11.5px">CLI equivalent: <code>node tools/course_factory.mjs inbox</code> · <code>node tools/course_factory.mjs pack &lt;CODE&gt;</code> · <code>node tools/course_factory.mjs publish-sheet &lt;CODE&gt; file.md</code></p>
+        </div>
+      `;
+
       body.innerHTML = `
         ${renderAdminTelemetryHtml(telemetry)}
+        ${courseIntakeSectionHtml}
         <div class="admin-section">
           <div class="row-between">
             <h3>Joining access</h3>
@@ -3597,6 +3657,97 @@ window.StudyCommunity = (() => {
 
       const status = body.querySelector('#admin-action-status');
       body.querySelector('#admin-refresh-btn').onclick = () => loadAdmin();
+
+      // Wire Course Sync Intake & ISBN Queue actions (Check ISBNs, Drop Book/PDF, Copy Gemini 4 Neon Pack)
+      const intakeIsbnCache = new Map();
+      body.querySelectorAll('[data-intake-check-isbn]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const idx = Number(btn.dataset.intakeCheckIsbn);
+          const item = intakeVisible[idx];
+          const slot = body.querySelector(`[data-intake-isbn-slot="${idx}"]`);
+          if (!item || !slot) return;
+          btn.disabled = true;
+          btn.textContent = 'Checking…';
+          slot.innerHTML = '<span class="muted">Querying Sikt Leganto / BI Talis reading list…</span>';
+          try {
+            const url = `${api}/books/pensum?inst=${encodeURIComponent(item.instCode)}&code=${encodeURIComponent(item.code)}`;
+            const res = await fetch(url);
+            const data = await res.json().catch(() => null);
+            const books = data?.current?.books || data?.terms?.[0]?.books || [];
+            intakeIsbnCache.set(idx, books);
+            if (!books.length) {
+              slot.innerHTML = `<span class="muted">No textbook ISBNs listed on Leganto/Talis (${esc(data?.note || 'slides/compendium only')}).</span>`;
+            } else {
+              slot.innerHTML = books.slice(0, 6).map((b) => {
+                const isbn = String(b.isbn || '').trim();
+                return `<div style="margin:2px 0">
+                  <span class="badge ${b.required ? 'good' : ''}" style="font-size:10px;padding:1px 5px">${b.required ? 'REQ' : 'REC'}</span>
+                  <strong>${esc(b.title || 'Book')}</strong>${b.author ? ` <span class="muted">(${esc(b.author)})</span>` : ''}
+                  ${isbn ? ` <button type="button" class="ghost-btn" data-copy-isbn="${esc(isbn)}" style="padding:1px 6px;font-size:10.5px;margin-left:3px" title="Copy ISBN-13">ISBN ${esc(isbn)}</button>` : ' <span class="muted">(no ISBN)</span>'}
+                </div>`;
+              }).join('');
+              slot.querySelectorAll('[data-copy-isbn]').forEach((cb) => {
+                cb.onclick = async () => {
+                  try { await navigator.clipboard.writeText(cb.dataset.copyIsbn || ''); toast(`Copied ISBN ${cb.dataset.copyIsbn}`); } catch {}
+                };
+              });
+            }
+          } catch {
+            slot.innerHTML = '<span class="muted">Could not fetch pensum right now.</span>';
+          } finally {
+            btn.disabled = false;
+            btn.textContent = 'Check ISBN';
+          }
+        });
+      });
+
+      body.querySelectorAll('[data-intake-drop-pdf]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = intakeVisible[Number(btn.dataset.intakeDropPdf)];
+          if (!item) return;
+          adminDialog?.close?.();
+          window.StudyApp?.openMaterialsUploadForCourse?.(item.code || '', item.title || '');
+        });
+      });
+
+      body.querySelectorAll('[data-intake-copy-pack]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const idx = Number(btn.dataset.intakeCopyPack);
+          const item = intakeVisible[idx];
+          if (!item) return;
+          const books = intakeIsbnCache.get(idx) || [];
+          const pack = [
+            `# Study-OS Course Factory Pack · ${item.code} (${item.school})`,
+            `Target Model: Gemini 4 Neon Extra High`,
+            `Course: ${item.code} — ${item.title}`,
+            `Institution: ${item.school}${item.instCode ? ` (DBH ${item.instCode})` : ''} | Contributors: ${item.contributors} | Stage: ${item.stage}`,
+            `Current Sheet: ${item.sheetStatus}${item.sheetModel ? ` (${item.sheetModel})` : ''} | Stale: ${item.sheetStale ? 'YES' : 'no'}`,
+            '',
+            `## Synced Canvas / Portal Topics (${item.topicCount})`,
+            ...(item.topics?.length ? item.topics.map((t, i) => `${i + 1}. ${t}`) : ['(none synced yet)']),
+            '',
+            `## Official Textbooks / ISBNs`,
+            ...(books.length
+              ? books.map((b) => `- [${b.required ? 'REQUIRED' : 'recommended'}] ${b.title}${b.author ? ` — ${b.author}` : ''}${b.isbn ? ` | ISBN-13: ${b.isbn}` : ''}`)
+              : [`(Click "Check ISBN" or run: node tools/course_factory.mjs pack ${item.code})`]),
+            '',
+            `## Attached Course PDFs / Materials (${item.materialsCount})`,
+            ...(item.materialTitles?.length ? item.materialTitles.map((t) => `- ${t}`) : ['(none uploaded yet — drop book/slides first if ISBN textbook exists)']),
+            '',
+            `## Build Requirements`,
+            `- Match course language (Norwegian or English) with bilingual exam terms where relevant.`,
+            `- Use clean numbered H2 chapters (## 1. ...) and H3 subchapters (### 1.1 ...) so Study-OS Needed matching, Map, Concept Bridges, and Cmd+F Search work automatically.`,
+            `- Include Look-Alike Traps, concise exam formulas/frameworks, and clean Sources citations.`,
+            `- Publish via: node tools/course_factory.mjs publish-sheet ${item.code} <sheet.md> --model "Gemini 4 Neon XHigh"`,
+          ].join('\n');
+          try {
+            await navigator.clipboard.writeText(pack);
+            toast(`Copied Gemini 4 Neon Context Pack for ${item.code}!`);
+          } catch {
+            toast('Clipboard blocked — run: node tools/course_factory.mjs pack ' + item.code);
+          }
+        });
+      });
 
       const copyArchiveKey = body.querySelector('#admin-copy-archive-key');
       if (copyArchiveKey) {

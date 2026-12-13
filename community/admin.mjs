@@ -10,6 +10,7 @@
 
 import { turnstileSiteKey } from './human.mjs';
 import { getAdminTelemetrySummary } from './telemetry.mjs';
+import { buildCourseIntakeSummary } from './lineage.mjs';
 
 const idPattern = /^[0-9a-f-]{36}$/;
 const proofPattern = /^[0-9a-f]{64}$/;
@@ -232,8 +233,11 @@ export async function handleAdmin({ request, url, db, env, me, isAdmin, now, dat
       };
     });
     const newsletterCount = members.filter((m) => Number(m.newsletterOptIn) === 1).length;
-    const telemetry = await getAdminTelemetrySummary(db, now);
-    return reply({ settings, invites, members, newsletterCount, telemetry, now });
+    const [telemetry, courseIntake] = await Promise.all([
+      getAdminTelemetrySummary(db, now),
+      buildCourseIntakeSummary(db, now, { days: 30, limit: 40 }).catch(() => null),
+    ]);
+    return reply({ settings, invites, members, newsletterCount, telemetry, courseIntake, now });
   }
 
   if (path === '/admin/settings' && request.method === 'POST') {

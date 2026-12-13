@@ -2420,7 +2420,67 @@ window.StudyApp = (() => {
     return `${insertBlock}\n\n${sliceMd}`.trim();
   }
 
+  const communityRefCache = {};
+
+  function buildTocFromMarkdown(markdown) {
+    const toc = [];
+    for (const [index, line] of String(markdown || '').split('\n').entries()) {
+      const m = line.match(/^(#{2,4})\s+(.+)$/);
+      if (m) toc.push({ level: m[1].length, title: m[2].trim(), line: index });
+    }
+    return toc;
+  }
+
+  function sliceReferenceHeading(markdown, toc, heading) {
+    if (!heading) {
+      return { available: true, markdown, toc, selectedHeading: '', obsidianUri: '' };
+    }
+    const lines = String(markdown || '').split('\n');
+    const qNorm = normalizeRefHeading(heading);
+    const match = toc.find((h) => normalizeRefHeading(h.title) === qNorm) || toc.find((h) => {
+      const hNorm = normalizeRefHeading(h.title);
+      return hNorm.includes(qNorm) || (hNorm.length >= 10 && qNorm.includes(hNorm));
+    });
+    if (!match) {
+      return { available: true, markdown, toc, selectedHeading: '', obsidianUri: '' };
+    }
+    let endIdx = lines.length;
+    for (const h of toc) {
+      if (h.line > match.line && h.level <= match.level) {
+        endIdx = h.line;
+        break;
+      }
+    }
+    return {
+      available: true,
+      markdown: attachReferencedFigures(markdown, lines.slice(match.line, endIdx).join('\n')),
+      toc,
+      selectedHeading: match.title,
+      obsidianUri: '',
+    };
+  }
+
   async function fetchReferenceSection(relFile, heading = '') {
+    // Transferable Community Reference Sheet support (`comm:<courseKey>`) for ANY university course on Web & Desktop!
+    if (String(relFile || '').startsWith('comm:')) {
+      const courseKey = String(relFile).slice(5).trim().toUpperCase();
+      if (!courseKey) return { available: false, error: 'Invalid community reference sheet key.' };
+      if (!communityRefCache[courseKey]) {
+        const fetched = await window.StudyCommunity?.getReferenceSheet?.(courseKey).catch(() => null);
+        if (fetched?.markdown) {
+          communityRefCache[courseKey] = {
+            markdown: fetched.markdown,
+            toc: buildTocFromMarkdown(fetched.markdown),
+            meta: fetched,
+          };
+        }
+      }
+      const doc = communityRefCache[courseKey];
+      if (!doc || !doc.markdown) {
+        return { available: false, error: 'Community reference sheet not available yet.' };
+      }
+      return sliceReferenceHeading(doc.markdown, doc.toc, heading);
+    }
     if (!isStaticWeb) {
       return apiGet(`/api/obsidian/section?file=${encodeURIComponent(relFile)}&heading=${encodeURIComponent(heading || '')}`);
     }
@@ -2435,33 +2495,7 @@ window.StudyApp = (() => {
     if (!doc || !doc.markdown) {
       return { available: false, error: 'Reference sheet not bundled in this web build.' };
     }
-    if (!heading) {
-      return { available: true, markdown: doc.markdown, toc: doc.toc || [], selectedHeading: '', obsidianUri: '' };
-    }
-    const lines = doc.markdown.split('\n');
-    const qNorm = normalizeRefHeading(heading);
-    const toc = doc.toc || [];
-    const match = toc.find((h) => normalizeRefHeading(h.title) === qNorm) || toc.find((h) => {
-      const hNorm = normalizeRefHeading(h.title);
-      return hNorm.includes(qNorm) || (hNorm.length >= 10 && qNorm.includes(hNorm));
-    });
-    if (!match) {
-      return { available: true, markdown: doc.markdown, toc: doc.toc || [], selectedHeading: '', obsidianUri: '' };
-    }
-    let endIdx = lines.length;
-    for (const h of toc) {
-      if (h.line > match.line && h.level <= match.level) {
-        endIdx = h.line;
-        break;
-      }
-    }
-    return {
-      available: true,
-      markdown: attachReferencedFigures(doc.markdown, lines.slice(match.line, endIdx).join('\n')),
-      toc,
-      selectedHeading: match.title,
-      obsidianUri: '',
-    };
+    return sliceReferenceHeading(doc.markdown, doc.toc || [], heading);
   }
 
   async function fetchReferenceSections(relFile, headings = []) {
@@ -2475,7 +2509,7 @@ window.StudyApp = (() => {
           : [],
       };
     }
-    if (!isStaticWeb) {
+    if (!isStaticWeb || String(relFile || '').startsWith('comm:')) {
       const results = await Promise.all(cleanList.map((h) => fetchReferenceSection(relFile, h).catch(() => null)));
       const firstOk = results.find((r) => r?.available);
       if (!firstOk) return { available: false, error: 'Could not load reference sections.', toc: [], sections: [] };
@@ -7859,6 +7893,7 @@ window.StudyApp = (() => {
               ${examInfo.url
                 ? `<a class="ghost-btn" href="${esc(examInfo.url)}" target="_blank" rel="noopener" title="${esc(examInfo.tooltip)}">${uiIco('external', { size: 12 })} Past Exams${examInfo.count > 1 ? ` (${examInfo.count})` : ''}</a>`
                 : ''}
+              <button type="button" class="ghost-btn" data-synced-upload-pdf="${idx}" title="Drop custom syllabus PDFs, lecture slides, or textbooks for this course">+ Course PDF</button>
               <button type="button" class="ghost-btn" data-synced-exam-pdf="${idx}" title="Parse a downloaded past-exam PDF privately in your browser">+ Exam PDF</button>
               <a class="ghost-btn" href="${esc(courseUrl)}" target="_blank" rel="noopener">Canvas ↗</a>
             </div>
@@ -7871,6 +7906,13 @@ window.StudyApp = (() => {
     bindPensumModalClicks(section);
 
     section.querySelector('#btn-synced-manage')?.addEventListener('click', () => openBiSyncHub());
+    section.querySelectorAll('[data-synced-upload-pdf]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const course = syncedExtra[Number(btn.dataset.syncedUploadPdf)];
+        if (!course) return;
+        openBiSyncHub({ focusMaterials: true, courseCode: course.code || '', courseTitle: course.name || '' });
+      });
+    });
     section.querySelectorAll('[data-synced-sheet]').forEach((btn) => {
       btn.addEventListener('click', () => {
         navigate('references', { refDoc: `comm:${btn.dataset.syncedSheet}` });
@@ -14765,6 +14807,15 @@ window.StudyApp = (() => {
             syncSheetDetailsUi({ ...sheetMeta, ...full }, { kind: 'community', markdown: full.markdown, toc });
             activeReaderCtrl = window.StudyUI.renderNoteProgressive(bodyEl, full.markdown, {
               scrollRoot: null,
+              conceptFile: `comm:${sheetMeta.courseKey}`,
+              conceptToc: toc,
+              onLinkJump: (_jumpFile, jumpHeading) => {
+                if (jumpHeading) {
+                  activeOutlineHeading = jumpHeading;
+                  highlightActiveOutline(jumpHeading);
+                  activeReaderCtrl?.jumpToHeading?.(jumpHeading, true);
+                }
+              },
               onActiveHeading: (hTitle) => {
                 if (hTitle && hTitle !== activeOutlineHeading) {
                   activeOutlineHeading = hTitle;
@@ -18786,6 +18837,52 @@ window.StudyApp = (() => {
         else openPalette();
         return;
       }
+      // Cmd+F / Ctrl+F -> route cleanly to Study-OS built-in Search (Reference Search, Notes Search, or Quick Jump)
+      if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'f') {
+        const pdfDlgOpen = Boolean(document.getElementById('pdf-reader-dialog')?.open || (document.getElementById('pdf-reader-modal') && !document.getElementById('pdf-reader-modal').hidden));
+        const inlinePdfVisible = Boolean(document.querySelector('#view-runner:not([hidden]) .pdf-reader-shell:not([hidden])'));
+        if (pdfDlgOpen || inlinePdfVisible) return; // pdf-reader.js owns Cmd+F inside PDFs
+        if (dialog.open) {
+          ev.preventDefault();
+          input.focus();
+          input.select?.();
+          return;
+        }
+        if (window.StudyUI.isReferenceDrawerOpen?.()) {
+          ev.preventDefault();
+          window.StudyUI.focusReferenceDrawerSearch?.();
+          return;
+        }
+        if (document.body.classList.contains('in-runner') && !document.querySelector('dialog[open]')) {
+          if (window.StudyRunner?.openReferenceSearch?.()) {
+            ev.preventDefault();
+          }
+          return;
+        }
+        const notesView = document.getElementById('view-references');
+        if (notesView && !notesView.hidden && !document.querySelector('dialog[open]')) {
+          ev.preventDefault();
+          const wb = document.getElementById('ref-workbench');
+          const outlinePaneEl = document.getElementById('ref-outline-pane');
+          if (wb?.classList.contains('is-outline-collapsed') || (outlinePaneEl && !outlinePaneEl.offsetParent)) {
+            document.getElementById('ref-outline-toggle')?.click();
+          }
+          const searchInput = document.getElementById('ref-outline-search') || document.getElementById('ref-hub-search');
+          if (searchInput) {
+            setTimeout(() => {
+              searchInput.focus();
+              searchInput.select?.();
+            }, 25);
+          }
+          return;
+        }
+        if (!document.querySelector('dialog[open]')) {
+          ev.preventDefault();
+          closeExplorer();
+          openPalette();
+          return;
+        }
+      }
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
       if (document.body.classList.contains('in-runner')) return;
       if (document.querySelector('dialog[open]')) return;
@@ -19743,7 +19840,7 @@ window.StudyApp = (() => {
   }
 
   function openBiSyncHub(opts = {}) {
-    if (!isStaticWeb) {
+    if (!isStaticWeb && !opts.focusMaterials) {
       openCanvasSync?.('canvas');
       return;
     }
@@ -19762,7 +19859,9 @@ window.StudyApp = (() => {
     if (dlg.open) return;
 
     let materialsState = { loaded: false, items: [], usedBytes: 0, maxBytes: 200 * 1024 * 1024 };
-    let selectedMatCourse = '';
+    const preCourseCode = String(opts.courseCode || '').trim().toUpperCase();
+    const preCourseTitle = String(opts.courseTitle || '').trim();
+    let selectedMatCourse = preCourseCode;
     let uploadStatusText = '';
     let lastMatchBanner = '';
     let syncCloudToo = true;
@@ -19833,6 +19932,9 @@ window.StudyApp = (() => {
         ? String(linkCode.code).replace(/^([A-Z0-9]{3})([A-Z0-9]{3})$/, '$1-$2')
         : '';
       const courseChoices = getCourseChoices();
+      if (preCourseCode && !courseChoices.some((c) => String(c.code || '').replace(/\s+/g, '').toUpperCase() === preCourseCode.replace(/\s+/g, ''))) {
+        courseChoices.unshift({ code: preCourseCode, title: preCourseTitle || preCourseCode, courseId: '' });
+      }
       const usedLabel = `${(materialsState.usedBytes / (1024 * 1024)).toFixed(1)} / ${Math.round(materialsState.maxBytes / (1024 * 1024))} MB`;
 
       const schoolInfo = getSyncedSchoolInfo();
@@ -20351,6 +20453,8 @@ window.StudyApp = (() => {
         const pdfFiles = files.filter((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''));
         let matchedCount = 0;
         let unlockedExercises = 0;
+        let localMatchedCourseCode = '';
+        let localMatchedCourseTitle = '';
         if (pdfFiles.length && window.StudyLocalSources?.saveBatchAcrossCourses) {
           uploadStatusText = `Matching ${pdfFiles.length} PDF${pdfFiles.length === 1 ? '' : 's'} against Study-OS courses…`;
           renderBiDialog(linkCode);
@@ -20363,6 +20467,13 @@ window.StudyApp = (() => {
             if (rec.matched) {
               matchedCount += 1;
               unlockedExercises += Number(rec.matchedExercises || 0);
+              if (!localMatchedCourseCode && rec.courseId) {
+                const mc = (boot.catalog || []).find((c) => c.courseId === rec.courseId);
+                if (mc?.code) {
+                  localMatchedCourseCode = mc.code;
+                  localMatchedCourseTitle = mc.title || '';
+                }
+              }
             }
           }
           if (localRes.saved.length) {
@@ -20387,8 +20498,8 @@ window.StudyApp = (() => {
             renderBiDialog(linkCode);
             try {
               await window.StudyCommunity.uploadMaterial(file, {
-                courseCode,
-                courseTitle,
+                courseCode: courseCode || localMatchedCourseCode,
+                courseTitle: courseTitle || localMatchedCourseTitle,
                 onProgress: (done, total) => {
                   const st = dlg.querySelector('#bi-mat-upload-status');
                   if (st) st.textContent = `Cloud-syncing ${file.name} (${done}/${total})…`;
@@ -20842,6 +20953,17 @@ window.StudyApp = (() => {
     refreshBootstrap,
     refreshArchiveViews,
     syncSettingsRows,
+    openMaterialsUploadForCourse: (courseCode = '', courseTitle = '') => openBiSyncHub({ focusMaterials: true, courseCode, courseTitle }),
+    resolveReferenceForCourseCode: (code = '', { school = '' } = {}) => {
+      const nc = normCourseCodeSafe(code);
+      if (!nc) return '';
+      const builtIn = (boot.catalog || []).find((c) => normCourseCodeSafe(c.code) === nc || (Array.isArray(c.aliases) && c.aliases.some((a) => normCourseCodeSafe(a) === nc)));
+      if (builtIn?.obsidian?.mainReference) return builtIn.obsidian.mainReference;
+      const idx = buildCommunityAssetIndex(cachedCommunitySheets, cachedApprovedSets, cachedCommunityCourses);
+      const sheet = idx.findMatchedSheet(code, { school });
+      if (sheet?.courseKey) return `comm:${sheet.courseKey}`;
+      return '';
+    },
     cancelShortcutCapture,
     syncCloudProgress,
     queueCloudSync,

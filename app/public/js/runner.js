@@ -4246,7 +4246,7 @@ window.StudyRunner = (() => {
         }
       }
       const rel = window.StudyUI.findRelevantReferenceHeadings
-        ? window.StudyUI.findRelevantReferenceHeadings(q, activeRun.courseMeta, toc, activeRun.bank)
+        ? window.StudyUI.findRelevantReferenceHeadings(q, activeRun.courseMeta, toc, activeRun.bank, noteIndexes.get(targetFile) || null)
         : { primaryHeading: '', primaryChapterLine: null, primaryChapterTitle: '', coreHeadings: [], backgroundHeadings: [], relatedHeadings: new Set(), relatedChapterLines: new Set(), backgroundSet: new Set() };
       st.inlineRefRel = rel;
 
@@ -4303,7 +4303,7 @@ window.StudyRunner = (() => {
     const shortChip = window.StudyUI.shortSectionChipLabel || cleanTitle;
     const tocList = refData?.toc || [];
     const rel = st.inlineRefRel || (window.StudyUI.findRelevantReferenceHeadings
-      ? window.StudyUI.findRelevantReferenceHeadings(q, activeRun.courseMeta, tocList, activeRun.bank)
+      ? window.StudyUI.findRelevantReferenceHeadings(q, activeRun.courseMeta, tocList, activeRun.bank, noteIndexes.get(st.inlineRefFile) || null)
       : { primaryHeading: '', primaryChapterLine: null, primaryChapterTitle: '', coreHeadings: [], backgroundHeadings: [], relatedHeadings: new Set(), relatedChapterLines: new Set(), backgroundSet: new Set() });
 
     const hasNeeded = rel.coreHeadings.length > 0;
@@ -4420,12 +4420,12 @@ window.StudyRunner = (() => {
               ? `<div class="ref-mode-tabs" role="group" aria-label="Reference scope">
                    <button type="button" class="ref-mode-pill${inNeededMode && !overlayOpen ? ' active' : ''}" id="btn-inline-ref-needed" title="Continuous stream of sections needed for this exercise">Needed (${activeNeededCount})</button>
                    <button type="button" class="ref-mode-pill${mapOpen ? ' active' : ''}" id="btn-inline-ref-map" aria-expanded="${mapOpen ? 'true' : 'false'}" title="Visual chapter & subtopic hierarchy map">Map</button>
-                   <button type="button" class="ref-mode-pill${tocOpen ? ' active' : ''}" id="btn-inline-ref-browse" aria-expanded="${tocOpen ? 'true' : 'false'}" title="Search and browse all chapters">Search</button>
+                   <button type="button" class="ref-mode-pill${tocOpen ? ' active' : ''}" id="btn-inline-ref-browse" aria-expanded="${tocOpen ? 'true' : 'false'}" title="Search and browse all chapters (⌘F / Ctrl+F)">Search</button>
                  </div>`
               : `<strong style="font-size:12.5px">${esc(activeRun.courseMeta?.shortTitle || 'Notes')}</strong>
                  <div class="ref-mode-tabs" role="group" aria-label="Reference scope">
                    <button type="button" class="ref-mode-pill${mapOpen ? ' active' : ''}" id="btn-inline-ref-map" aria-expanded="${mapOpen ? 'true' : 'false'}" title="Visual chapter & subtopic hierarchy map">Map</button>
-                   <button type="button" class="ref-mode-pill${tocOpen ? ' active' : ''}" id="btn-inline-ref-browse" aria-expanded="${tocOpen ? 'true' : 'false'}" title="Search and browse all chapters">Chapters</button>
+                   <button type="button" class="ref-mode-pill${tocOpen ? ' active' : ''}" id="btn-inline-ref-browse" aria-expanded="${tocOpen ? 'true' : 'false'}" title="Search and browse all chapters (⌘F / Ctrl+F)">Chapters</button>
                  </div>`
           }
         </div>
@@ -12034,6 +12034,52 @@ window.StudyRunner = (() => {
     resetShortcuts,
     formatShortcutKey,
     closeDockedReference,
+    openReferenceSearch: () => {
+      if (!activeRun) return false;
+      const q = currentQuestion();
+      if (!q) return false;
+      const isBlindUnfinished = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
+      if (isBlindUnfinished) return false;
+      const st = itemState(q.id);
+      if (window.StudyUI?.isReferenceDrawerOpen?.()) {
+        return Boolean(window.StudyUI.focusReferenceDrawerSearch?.());
+      }
+      const inlineBtn = document.getElementById('btn-inline-ref-browse');
+      if (inlineBtn) {
+        st.inlineRefTocOpen = true;
+        st.inlineRefMapOpen = false;
+        renderRunner();
+        setTimeout(() => {
+          const inp = document.getElementById('inp-inline-ref-filter');
+          inp?.focus?.();
+          inp?.select?.();
+        }, 25);
+        return true;
+      }
+      const refBtn = document.getElementById('run-ref-btn');
+      if (refBtn && !refBtn.hidden && !refBtn.disabled) {
+        refBtn.click();
+        setTimeout(() => {
+          if (window.StudyUI?.isReferenceDrawerOpen?.()) {
+            window.StudyUI.focusReferenceDrawerSearch?.();
+            return;
+          }
+          const stNow = currentQuestion() ? itemState(currentQuestion().id) : null;
+          if (stNow) {
+            stNow.inlineRefTocOpen = true;
+            stNow.inlineRefMapOpen = false;
+            renderRunner();
+            setTimeout(() => {
+              const inp = document.getElementById('inp-inline-ref-filter');
+              inp?.focus?.();
+              inp?.select?.();
+            }, 30);
+          }
+        }, 70);
+        return true;
+      }
+      return false;
+    },
     toggleFullscreen,
     refreshCurrent: () => { if (activeRun) renderRunner(); },
     refreshAfterAudit: (entries = []) => {

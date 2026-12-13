@@ -649,7 +649,11 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       const titleHtml = window.marked && typeof window.marked.parseInline === 'function'
         ? window.marked.parseInline(label)
         : esc(label);
-      const bodyRaw = restoreInlineCode(bodyLines.join('\n').trim().replace(/==([^=\n]+?)==/g, '<mark class="md-highlight">$1</mark>'));
+      const bodyRaw = restoreInlineCode(
+        bodyLines.join('\n').trim()
+          .replace(/==([^=\n]+?)==/g, '<mark class="md-highlight">$1</mark>')
+          .replace(/\*\*([^\n*]+?\*[^*\n]+?\*[^\n*]*?)\*\*/g, (_, inner) => `<strong>${inner.replace(/\*([^*\n]+?)\*/g, '<em>$1</em>')}</strong>`)
+      );
       const bodyHtml = bodyRaw
         ? (window.marked ? window.marked.parse(bodyRaw, { breaks: false, gfm: true }) : `<p>${esc(bodyRaw)}</p>`)
         : '';
@@ -666,8 +670,10 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     }
     safe = outLines.join('\n');
 
-    // 4. Support Obsidian ==highlight== outside inline code spans, then restore code spans & fenced blocks
+    // 4. Support Obsidian ==highlight== and fix CommonMark nested bold+italic (`**... (*italic!*)**:`)
+    //    outside inline code spans & fenced code blocks, then restore code tokens
     safe = safe.replace(/==([^=\n]+?)==/g, '<mark class="md-highlight">$1</mark>');
+    safe = safe.replace(/\*\*([^\n*]+?\*[^*\n]+?\*[^\n*]*?)\*\*/g, (_, inner) => `<strong>${inner.replace(/\*([^*\n]+?)\*/g, '<em>$1</em>')}</strong>`);
     safe = restoreInlineCode(safe);
     safe = safe.replace(/@@CODE_BLOCK_(\d+)@@/g, (_, idx) => codeTokens[Number(idx)] || '');
 
@@ -932,7 +938,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       .replace(/\s+/g, ' ');
   }
 
-  function findRelevantReferenceHeadings(question, courseMeta, toc = [], bank = null) {
+  function findRelevantReferenceHeadings(question, courseMeta, toc = [], bank = null, noteIndex = null) {
     const empty = {
       primaryHeading: '',
       primaryChapterLine: null,
@@ -1009,8 +1015,58 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
 
     // Catch explicit cross-references like "Ch. 8", "Topic 5"
     const explicitNums = new Set();
-    for (const m of `${promptCoreText} ${hintAndTopicText}`.matchAll(/\b(?:topic|ch\.?|chapter|lesson|unit|module)\s*0?(\d{1,2})\b/gi)) {
+    for (const m of `${promptCoreText} ${hintAndTopicText}`.matchAll(/\b(?:topic|ch\.?|chapter|lesson|unit|module|kapittel|kap\.?|forelesning|modul)\s*0?(\d{1,2})\b/gi)) {
       explicitNums.add(m[1]);
+    }
+
+    // 2b. Full-text body-aware concept cue extraction (course- & language-agnostic, strictly spoiler-free: prompt/title/tags only)
+    const bodyIndex = noteIndex instanceof Map && noteIndex.size ? noteIndex : null;
+    const quotedPhrases = [];
+    const promptBigrams = [];
+    const rarePromptWords = [];
+    const phraseDf = new Map();
+    const bigramDf = new Map();
+    const wordDf = new Map();
+    if (bodyIndex) {
+      const promptRaw = String(question.promptMarkdown || '').slice(0, 1200);
+      const qSeen = new Set();
+      for (const m of promptRaw.matchAll(/(?:^|[\s(])['"‘“«]([^'"’”»\n]{4,48})['"’”»]/g)) {
+        const folded = foldSearchText(m[1]).replace(/[^a-z0-9\s-]+/g, ' ').replace(/\s+/g, ' ').trim();
+        if (folded.length >= 4 && !/^(?:s|t|re|ve|ll|d|m)\s/.test(folded) && !qSeen.has(folded)) {
+          qSeen.add(folded);
+          quotedPhrases.push(folded);
+        }
+      }
+      const promptWords = foldSearchText(`${question.title || ''} ${promptRaw}`)
+        .replace(/[^a-z0-9\s]+/g, ' ')
+        .split(/\s+/)
+        .filter(Boolean);
+      const bgSeen = new Set();
+      const rwSeen = new Set();
+      for (let i = 0; i < promptWords.length; i++) {
+        const w = promptWords[i];
+        if (w.length >= 6 && !OUTLINE_STOP_WORDS.has(w) && !/^\d+$/.test(w) && !rwSeen.has(w)) {
+          rwSeen.add(w);
+          rarePromptWords.push(w);
+        }
+        const next = promptWords[i + 1];
+        if (next && w.length >= 4 && next.length >= 4 && !OUTLINE_STOP_WORDS.has(w) && !OUTLINE_STOP_WORDS.has(next) && !/^\d+$/.test(w) && !/^\d+$/.test(next)) {
+          const bg = `${w} ${next}`;
+          if (!bgSeen.has(bg) && !qSeen.has(bg)) {
+            bgSeen.add(bg);
+            promptBigrams.push(bg);
+          }
+        }
+      }
+      // Compute document frequency across non-meta sections (IDF rarity scoring)
+      for (const h of toc) {
+        if (h.level < 2 || h.level > 3 || META_HEADING_RE.test(h.title)) continue;
+        const body = bodyIndex.get(h.line)?.folded || '';
+        if (!body) continue;
+        for (const p of quotedPhrases) if (body.includes(p)) phraseDf.set(p, (phraseDf.get(p) || 0) + 1);
+        for (const bg of promptBigrams) if (body.includes(bg)) bigramDf.set(bg, (bigramDf.get(bg) || 0) + 1);
+        for (const w of rarePromptWords) if (body.includes(w)) wordDf.set(w, (wordDf.get(w) || 0) + 1);
+      }
     }
 
     // Score candidate subchapters (prefer H3s; include H2s only if they have no H3 children)
@@ -1026,11 +1082,12 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         .split(/\s+/)
         .filter((w) => w.length >= 3 && !OUTLINE_STOP_WORDS.has(w) && !/^\d+$/.test(w));
       const uniqueStems = [...new Set(rawTerms.map(stemConceptToken).filter((s) => s.length >= 3 && !OUTLINE_STOP_WORDS.has(s)))];
-      if (!uniqueStems.length) continue;
+      if (!uniqueStems.length && !bodyIndex) continue;
 
       let score = 0;
       let coreHits = 0;
       let auxHits = 0;
+      let exactBodyPhraseHits = 0;
       for (const st of uniqueStems) {
         if (coreTokens.has(st)) {
           score += st.length >= 6 ? 4.2 : 2.6;
@@ -1047,7 +1104,41 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         }
       }
 
-      const hNumMatch = hClean.match(/^(?:topic|ch\.?|chapter|lesson)?\s*0?(\d{1,2})(?:\.|\b)/i);
+      // Full-text section body matching (catches terms like 'glass cliff', 'job crafting', Norwegian legal/econ terms
+      // that appear inside a subchapter body even when absent from the heading title!)
+      if (bodyIndex && !hasH3Children) {
+        const body = bodyIndex.get(h.line)?.folded || '';
+        if (body) {
+          for (const p of quotedPhrases) {
+            const df = phraseDf.get(p) || 0;
+            if (df >= 1 && df <= 4 && body.includes(p)) {
+              score += df <= 2 ? 14.0 : 7.5;
+              coreHits += 2;
+              exactBodyPhraseHits++;
+            }
+          }
+          for (const bg of promptBigrams) {
+            const df = bigramDf.get(bg) || 0;
+            if (df >= 1 && df <= 4 && body.includes(bg)) {
+              score += df <= 2 ? 8.5 : 4.2;
+              coreHits++;
+              if (df <= 2) exactBodyPhraseHits++;
+            }
+          }
+          let rareWordBonus = 0;
+          for (const w of rarePromptWords) {
+            const df = wordDf.get(w) || 0;
+            if (df >= 1 && df <= 3 && body.includes(w)) {
+              rareWordBonus += df === 1 ? 4.6 : df === 2 ? 3.2 : 1.8;
+              coreHits++;
+              if (rareWordBonus >= 9.5) break;
+            }
+          }
+          score += rareWordBonus;
+        }
+      }
+
+      const hNumMatch = hClean.match(/^(?:topic|ch\.?|chapter|lesson|kapittel|kap\.?|forelesning|modul)?\s*0?(\d{1,2})(?:\.|\b)/i);
       const hChapterNum = hNumMatch ? hNumMatch[1] : '';
       const explicitCross = Boolean(hChapterNum && explicitNums.has(hChapterNum) && hChapterNum !== topicNum);
       if (explicitCross) {
@@ -1067,7 +1158,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         ? window.StudyApp?.getTopicReadiness?.(courseMeta.courseId, hChapterNum)
         : null;
       const isMasteredCrossChapter = Boolean(topicReady && (topicReady.status === 'ready' || Number(topicReady.coveragePct || 0) >= 70));
-      const isAssumedBackground = !inPrimaryChapter && !explicitCross && (isFoundationalTitle || isMasteredCrossChapter);
+      const isAssumedBackground = !inPrimaryChapter && !explicitCross && exactBodyPhraseHits === 0 && (isFoundationalTitle || isMasteredCrossChapter);
 
       const minScore = inPrimaryChapter ? 2.4 : 4.2;
       if ((coreHits >= 1 && score >= minScore) || (coreHits + auxHits >= 2 && score >= minScore + 1.0)) {
@@ -1078,6 +1169,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
           hasH3Children,
           inPrimaryChapter,
           isAssumedBackground,
+          exactBodyPhraseHits,
           score: hasH3Children ? score * 0.72 : score,
           coreHits,
         });
@@ -1087,9 +1179,23 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     // If primary was a broad H2 chapter with H3 children, narrow primary to its best matching H3 child!
     const primaryH3Matches = candidates
       .filter((c) => c.inPrimaryChapter && c.h.level === 3)
-      .sort((a, b) => b.score - a.score || a.h.line - b.h.line);
+      .sort((a, b) => b.exactBodyPhraseHits - a.exactBodyPhraseHits || b.score - a.score || a.h.line - b.h.line);
     if (primary && primary.level === 2 && (chapterChildrenCount.get(primary.line) || 0) > 0 && primaryH3Matches.length > 0) {
       primary = primaryH3Matches[0].h;
+    }
+    // If an exact quoted/rare prompt phrase (e.g. 'glass cliff') lives exclusively in another H3 while current primary lacks it,
+    // promote that exact-match H3 to primary so the true concept section is always flagged Needed #1!
+    if (bodyIndex && quotedPhrases.length > 0) {
+      const primaryBody = primary ? (bodyIndex.get(primary.line)?.folded || '') : '';
+      const primaryHasQuoted = primary && quotedPhrases.some((p) => (phraseDf.get(p) || 0) <= 4 && primaryBody.includes(p));
+      if (!primaryHasQuoted) {
+        const bestExact = candidates
+          .filter((c) => !c.hasH3Children && c.exactBodyPhraseHits > 0 && c.score >= 12)
+          .sort((a, b) => Number(b.inPrimaryChapter) - Number(a.inPrimaryChapter) || b.exactBodyPhraseHits - a.exactBodyPhraseHits || b.score - a.score)[0];
+        if (bestExact) {
+          primary = bestExact.h;
+        }
+      }
     }
 
     const primaryHeading = primary?.title || '';
@@ -2194,6 +2300,20 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     }
   }
 
+  function focusReferenceDrawerSearch() {
+    const drawer = document.getElementById('ref-drawer');
+    if (!drawer || drawer.hidden) return false;
+    setDrawerTocOpen(true);
+    const filterEl = document.getElementById('ref-drawer-outline-filter');
+    if (filterEl) {
+      setTimeout(() => {
+        filterEl.focus();
+        filterEl.select?.();
+      }, 25);
+    }
+    return true;
+  }
+
   function renderDrawerOutline() {
     const treeEl = document.getElementById('ref-drawer-outline-tree');
     const filterEl = document.getElementById('ref-drawer-outline-filter');
@@ -2203,8 +2323,9 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     const jumpStrip = document.getElementById('ref-drawer-jump-strip');
     if (!treeEl) return;
 
+    const drawerBodyIndex = drawerIndex?.file === currentNoteFile ? drawerIndex.index : null;
     const rel = drawerToc.length
-      ? findRelevantReferenceHeadings(drawerContext.question, drawerCourseMeta, drawerToc, drawerContext.bank)
+      ? findRelevantReferenceHeadings(drawerContext.question, drawerCourseMeta, drawerToc, drawerContext.bank, drawerBodyIndex)
       : { primaryHeading: '', primaryChapterLine: null, primaryChapterTitle: '', coreHeadings: [], backgroundHeadings: [], relatedHeadings: new Set(), relatedChapterLines: new Set(), backgroundSet: new Set() };
     drawerRel = rel;
     const hasNeeded = Boolean(drawerContext.question && rel.coreHeadings.length > 0);
@@ -2605,7 +2726,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         if (full?.available) drawerIndex = { file: relFile, index: referenceIndex(full.markdown, drawerToc) };
       }
       const rel = drawerContext.question && drawerToc.length
-        ? findRelevantReferenceHeadings(drawerContext.question, drawerCourseMeta, drawerToc, drawerContext.bank)
+        ? findRelevantReferenceHeadings(drawerContext.question, drawerCourseMeta, drawerToc, drawerContext.bank, drawerIndex?.file === relFile ? drawerIndex.index : null)
         : null;
       const useNeededStream = Boolean(
         !opts.forceSection
@@ -7238,6 +7359,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     openReferenceDrawer,
     closeReferenceDrawer,
     isReferenceDrawerOpen,
+    focusReferenceDrawerSearch,
     syncReferenceDrawerForQuestion,
     openLightbox,
     closeLightbox,
