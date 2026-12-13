@@ -1298,7 +1298,7 @@ window.StudyLocalSources = (() => {
     }
     const courseItems = list(courseId);
     if (!courseItems.length) return null;
-    if (sourceRef.kind === 'book') {
+    if (sourceRef.kind === 'book' && !sourceRef.sourceId && !sourceRef.filename) {
       const bookItem = courseItems.find((item) => item.kind === 'book' || /atrill|mclaney|textbook/i.test(item.filename));
       if (bookItem) return bookItem;
     }

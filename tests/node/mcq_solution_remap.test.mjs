@@ -820,3 +820,33 @@ test('recomputeExamRunGrade aligns with bottom pills on Guided Continue sits and
   assert.equal(freshGrade.priorGradedCount, 0);
   assert.equal(freshGrade.earnedPts, 0);
 });
+
+test('a recent retry cools its own item only and keeps earlier misses available', () => {
+  const { runner, sandbox } = createRunnerHarness();
+  sandbox.window.StudyCore.computeExamSpacingStatus = ({lastActivityAt, lastCompletedAt}) => {
+    const age = 100 - Math.max(lastActivityAt, lastCompletedAt);
+    return { state: age < 10 ? 'cooling' : 'ready', elapsedHours: age };
+  };
+  const summary = { attemptedAt: new Map([['first', 99], ['second', 60]]), lastCompletedAt: 70 };
+  const mixed = runner.retryWindow(summary, ['first', 'second'], 'c', '', 70);
+  assert.deepEqual([...mixed.ready], ['second']);
+  assert.equal(mixed.next.state, 'ready');
+  assert.equal(runner.retryWindow(summary, ['first', 'second'], 'c', '', 95).next.elapsedHours, 5);
+  assert.equal(runner.retryWindow(summary, ['first'], 'c', '', 70).ready.length, 0);
+});
+
+test('resume an interrupted retry without repeating the first miss or resetting the whole paper', () => {
+  const courseId = 'ob-2537', examCollectionId = 'test';
+  const now = Date.now();
+  const ids = ['ob:a', 'ob:b'];
+  const { runner, storage, sandbox } = createRunnerHarness({
+    records: Object.fromEntries(ids.map(id => [id, {status:'revisit', lastAttemptAt:new Date(now - 3000).toISOString()}])),
+    examResults: { 'ob-2537:test': {completedAt:new Date(now - 2000).toISOString(), completedAttempts:1} },
+  });
+  storage.set('study-os-last-retry:ob-2537:test', JSON.stringify({ time:now, pending:['ob:b'] }));
+  sandbox.window.StudyCore.computeExamSpacingStatus = () => ({state:'cooling',elapsedHours:0});
+  const bank = { questions:ids.map(id => ({ id, courseId, collectionId:examCollectionId, kind:'mcq', title:id, options:['A','B'], answerIndex:0 })) };
+  runner.startRun({ courseMeta:{courseId}, bank, questionIds:ids, onlyQuestionIds:ids, mode:'exam', examCollectionId, retryFailedOnly:true });
+  assert.deepEqual([...runner.getRun().questionIds], ['ob:b']);
+  assert.equal(runner.getExamFailureSummary(courseId,examCollectionId,{questionIds:ids}).lastRetryMs, now);
+});

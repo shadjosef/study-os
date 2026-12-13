@@ -14615,7 +14615,7 @@
         "Picture Fiedler's classic performance curve across Octants I–VIII (Very Favorable → Moderate → Very Unfavorable).",
         "Remember: Low-LPC (task-oriented) wins at the TWO EXTREMES; High-LPC (relationship-oriented) wins in the MIDDLE!"
       ],
-      "solutionMarkdown": "**Correct Answer: C** — *In both very favorable situations and very unfavorable crisis situations.*\n- **Why C works:** Fiedler's empirical curve shows task-oriented (low-LPC) leaders outperform in **both very favorable** (Octants I–III) **and very unfavorable** (Octant VIII) situations, whereas relationship-oriented (high-LPC) leaders excel in **moderately favorable** situations (Octants IV–VII).\n- **Why distractors fail:**\n  - `A`: Moderately favorable conditions are the exact sweet spot for high-LPC relationship-oriented leaders.\n  - `B`: Fiedler famously assumes a leader's LPC style is FIXED—you change the leader or the situation, not the leader's style.\n  - `D`: Task-oriented leaders perform strongly in BOTH extremes (very favorable AND very unfavorable), not only weak-power crises.\n  - `E`: Moderate favorability favors high-LPC (relationship-oriented) leaders, not low-LPC.",
+      "solutionMarkdown": "**Correct Answer: C** — *In both very favorable situations and very unfavorable crisis situations.*\n- **Why C works:** Fiedler's empirical curve shows task-oriented (low-LPC) leaders outperform in **both very favorable** (categories I–III) **and very unfavorable** (category VIII) situations, whereas relationship-oriented (high-LPC) leaders excel in **moderately favorable** situations (categories IV–VII).\n- **Why distractors fail:**\n  - `A`: Moderately favorable conditions are the exact sweet spot for high-LPC relationship-oriented leaders.\n  - `B`: Fiedler famously assumes a leader's LPC style is FIXED—you change the leader or the situation, not the leader's style.\n  - `D`: Task-oriented leaders perform strongly in BOTH extremes (very favorable AND very unfavorable), not only weak-power crises.\n  - `E`: Moderate favorability favors high-LPC (relationship-oriented) leaders, not low-LPC.\n\n**Terminology.** Robbins & Judge (19th Global Edition, p. 405, Exhibit 12-1) calls the eight situations categories. “Octant” is shorthand for one of these combinations of relations, task structure and position power.",
       "solutionAssets": [],
       "pitfall": "Fiedler U-rule: Task-oriented (Low-LPC) wins at the EXTREMES (very favorable & very unfavorable); Relationship-oriented (High-LPC) wins in the MIDDLE.",
       "obsidianLink": {
@@ -14658,7 +14658,26 @@
         "llmModelId": "gemini-4-neon-xhigh",
         "createdAt": "2026-12-09"
       },
-      "points": 2
+      "points": 2,
+      "sourceRefs": [
+        {
+          "sourceId": "TEXTBOOK_ROBBINS19",
+          "kind": "book",
+          "title": "Robbins & Judge — Organizational Behavior (19th Global Edition, Compulsory)",
+          "filename": "Organizational Behavior - Robbins and Judge - 19th Global Edition.pdf",
+          "role": "reference",
+          "caption": "Robbins & Judge — Organizational Behavior (19th Global Edition, Compulsory)",
+          "canvasCourseId": "",
+          "canvasFileId": "",
+          "canvasUrl": "",
+          "isSolution": false,
+          "bookLocator": {
+            "page": 406,
+            "term": "fiedler",
+            "pages": 799
+          }
+        }
+      ]
     },
     {
       "id": "ob-2537:M68",
@@ -24344,7 +24363,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 62,
+            "term": "group level",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -26016,7 +26040,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 99,
+            "term": "tight cultures",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -26104,7 +26133,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 123,
+            "term": "single global rating",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -26192,7 +26226,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 290,
+            "term": "stock ownership",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -26280,7 +26319,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 447,
+            "term": "the wheel",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -26368,7 +26412,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 184,
+            "term": "hexaco",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -26456,7 +26505,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 459,
+            "term": "grapevine",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -26544,7 +26598,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 533,
+            "term": "circular structure",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -26632,7 +26691,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 314,
+            "term": "leaving early",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -26720,7 +26784,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 47,
+            "term": "mbwa",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -26808,7 +26877,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 221,
+            "term": "time constraints",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -26896,7 +26970,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 373,
+            "term": "multicommunication",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -26984,7 +27063,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 245,
+            "term": "promotion focus",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -27072,7 +27156,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 594,
+            "term": "realistic job previews",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -27160,7 +27249,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 158,
+            "term": "cognitive reappraisal",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -27248,7 +27342,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 501,
+            "term": "integrative agreements",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -27336,7 +27435,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 550,
+            "term": "job satisfaction",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -27424,7 +27528,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 410,
+            "term": "glass cliff",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -27512,7 +27621,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 173,
+            "term": "job fit",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -27600,7 +27714,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 186,
+            "term": "performance ratings",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -27688,7 +27807,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 90,
+            "term": "system justification",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -27776,7 +27900,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 346,
+            "term": "collective mindfulness",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -27864,7 +27993,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 423,
+            "term": "servant leadership",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -27952,7 +28086,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 94,
+            "term": "perceived divisions",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -28040,7 +28179,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 500,
+            "term": "concessions",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -28128,7 +28272,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 561,
+            "term": "newcomer",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -28216,7 +28365,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 631,
+            "term": "challenge stressors",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -28304,7 +28458,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 212,
+            "term": "positive stereotype",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -28392,7 +28551,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 337,
+            "term": "common goal",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -28480,7 +28644,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 85,
+            "term": "disparate impact",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -28568,7 +28737,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 223,
+            "term": "greatest good",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -28656,7 +28830,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 206,
+            "term": "relational attribution",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -28744,7 +28923,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 579,
+            "term": "politics",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -28832,7 +29016,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 247,
+            "term": "social learning",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -28920,7 +29109,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 145,
+            "term": "positive",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -29008,7 +29202,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 350,
+            "term": "trust repair",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -29096,7 +29295,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 612,
+            "term": "rating scales",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -29184,7 +29388,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 224,
+            "term": "behavioral ethics",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -29272,7 +29481,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 52,
+            "term": "anthropology",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -29360,7 +29574,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 646,
+            "term": "spillover",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -29448,7 +29667,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 423,
+            "term": "abusive supervision",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -29536,7 +29760,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 100,
+            "term": "cultural intelligence",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -29624,7 +29853,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 335,
+            "term": "self managed",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -29712,7 +29946,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 227,
+            "term": "creative behavior",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -29800,7 +30039,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 468,
+            "term": "ingratiation",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -29888,7 +30132,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 552,
+            "term": "competing values",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -29976,7 +30225,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 128,
+            "term": "job satisfaction",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -30064,7 +30318,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 362,
+            "term": "reflective listening",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -30152,7 +30411,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 583,
+            "term": "appreciative inquiry",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -30240,7 +30504,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 262,
+            "term": "organizational justice",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -30328,7 +30597,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 408,
+            "term": "shared leadership",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -30504,7 +30778,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 73,
+            "term": "incomplete leader",
+            "pages": 255
+          }
         }
       ],
       "provenance": {
@@ -30680,7 +30959,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 96,
+            "term": "performance orientation",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -30944,7 +31228,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 227,
+            "term": "hogan development",
+            "pages": 255
+          }
         }
       ],
       "provenance": {
@@ -31032,7 +31321,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 422,
+            "term": "mobilization",
+            "pages": 555
+          }
         }
       ],
       "provenance": {
@@ -31472,7 +31766,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 568,
+            "term": "liability",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -31736,7 +32035,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 117,
+            "term": "cognitive dissonance",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -31912,7 +32216,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 257,
+            "term": "equity theory",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -32616,7 +32925,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 188,
+            "term": "situation strength",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -33144,7 +33458,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 592,
+            "term": "referral",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -33232,7 +33551,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 131,
+            "term": "conditions improve",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -33320,7 +33644,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 160,
+            "term": "dirty hands",
+            "pages": 555
+          }
         }
       ],
       "provenance": {
@@ -33408,7 +33737,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 577,
+            "term": "power relationships",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -33584,7 +33918,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 74,
+            "term": "interpersonal",
+            "pages": 255
+          }
         }
       ],
       "provenance": {
@@ -33848,7 +34187,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 522,
+            "term": "wider spans",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -34024,7 +34368,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 452,
+            "term": "automatic processing",
+            "pages": 799
+          }
         }
       ],
       "provenance": {
@@ -34337,7 +34686,7 @@
       "pitfall": "First Place = Home; Second Place = Workplace; Third Place = informal social anchor (café/lounge/community hub) boosting serendipity and well-being.",
       "obsidianLink": {
         "file": "EXC3460-Obsidian/EXC3460 - Organizational Behavior and Leadership.md",
-        "heading": "2.3 The Culture Iceberg, Workspaces, Ceremonies & Tall vs. Flat Hierarchies"
+        "heading": "Third places and group creativity"
       },
       "pacing": {
         "learning": {
@@ -34552,7 +34901,12 @@
           "canvasCourseId": "",
           "canvasFileId": "",
           "canvasUrl": "",
-          "isSolution": false
+          "isSolution": false,
+          "bookLocator": {
+            "page": 110,
+            "term": "algorithm",
+            "pages": 799
+          }
         }
       ],
       "provenance": {

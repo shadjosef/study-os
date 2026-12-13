@@ -1167,6 +1167,66 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     };
   }
 
+  // Index each paragraph once under its nearest heading. Keep private notes in memory.
+  function referenceIndex(markdown, toc) {
+    const lines = String(markdown || '').split('\n');
+    const items = toc.filter(h => h.level >= 2 && h.level <= 4);
+    const index = new Map();
+    items.forEach((h, i) => {
+      const raw = lines.slice(h.line + 1, items[i + 1]?.line ?? lines.length).join('\n');
+      const text = raw.replace(/```[\s\S]*?```/g, ' ').replace(/!\[[^\]]*\]\([^)]+\)/g, ' ')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
+      index.set(h.line, { text, lower: text.toLowerCase() });
+    });
+    return index;
+  }
+
+  function highlightReference(root, filter, heading = '') {
+    if (!root) return;
+    root.querySelectorAll('mark[data-ref-hit]').forEach(mark => mark.replaceWith(mark.textContent));
+    const term = String(filter || '').trim().toLowerCase();
+    if (!term) return;
+    root.normalize();
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let started = !heading;
+    let level = 0;
+    let startHeading = null;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const el = node.parentElement;
+      const h = el.closest('h1,h2,h3,h4');
+      if (heading && h) {
+        if (!started && normalizeHeadingForMatch(h.dataset.headingTitle || h.textContent) === normalizeHeadingForMatch(heading)) {
+          started = true;
+          startHeading = h;
+          level = Number(h.tagName[1]);
+        } else if (started && h !== startHeading && Number(h.tagName[1]) <= level) break;
+      }
+      if (started && !el.closest('script,style,svg,button,textarea,.katex,[hidden]') && node.data.toLowerCase().includes(term)) nodes.push(node);
+    }
+    for (const node of nodes) {
+      const lower = node.data.toLowerCase();
+      const frag = document.createDocumentFragment();
+      let from = 0;
+      for (let at = lower.indexOf(term); at >= 0; at = lower.indexOf(term, from)) {
+        const mark = document.createElement('mark');
+        mark.dataset.refHit = '1';
+        mark.textContent = node.data.slice(at, at + term.length);
+        frag.append(node.data.slice(from, at), mark);
+        from = at + term.length;
+      }
+      frag.append(node.data.slice(from));
+      node.replaceWith(frag);
+    }
+    const first = root.querySelector('mark[data-ref-hit]');
+    if (first) {
+      for (let el = first.parentElement; el && el !== root; el = el.parentElement) {
+        if (el.tagName === 'DETAILS') el.open = true;
+      }
+      first.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+  }
+
   function buildOutlineTreeHtml(toc = [], {
     activeHeading = '',
     primaryHeading = '',
@@ -1175,6 +1235,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     backgroundHeadings = new Set(),
     primaryChapterLine = null,
     filter = '',
+    bodyIndex = null,
     collapsedByDefault = false,
   } = {}) {
     const items = (toc || []).filter((h) => h.level >= 2 && h.level <= 4);
@@ -1213,6 +1274,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
 
     const matchesFilter = (node) => {
       if (!q) return true;
+      if (bodyIndex?.get(node.line)?.lower.includes(q)) return true;
       if (node.label.toLowerCase().includes(q) || node.title.toLowerCase().includes(q)) return true;
       return (node.children || []).some(matchesFilter);
     };
@@ -1254,7 +1316,10 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         isBackground ? 'is-bg' : '',
       ].filter(Boolean).join(' ');
 
-      const linkBtn = `<button type="button" class="${btnCls}" data-outline-heading="${esc(node.title)}" data-outline-line="${node.line}" title="${esc(node.label)}"><span class="obs-outline-text">${esc(node.label)}</span>${badge}</button>`;
+      const entry = q && bodyIndex?.get(node.line);
+      const pos = entry ? entry.lower.indexOf(q) : -1;
+      const preview = pos < 0 ? '' : `<small class="ref-match">${pos > 30 ? '…' : ''}${esc(entry.text.slice(Math.max(0, pos - 30), pos))}<mark>${esc(entry.text.slice(pos, pos + q.length))}</mark>${esc(entry.text.slice(pos + q.length, pos + q.length + 45))}…</small>`;
+      const linkBtn = `<button type="button" class="${btnCls}" data-outline-heading="${esc(node.title)}" data-outline-line="${node.line}" title="${esc(node.label)}"><span class="obs-outline-text">${esc(node.label)}${preview}</span>${badge}</button>`;
 
       if (!hasChildren) {
         return `<div class="obs-outline-leaf depth-${depth}">${linkBtn}</div>`;
@@ -1273,7 +1338,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     };
 
     const rendered = chapters.map((ch) => renderNode(ch, 0)).filter(Boolean).join('');
-    return rendered || '<p class="muted" style="font-size:12px;padding:6px">No matching headings.</p>';
+    return rendered || '<p class="muted" style="font-size:12px;padding:6px">No matching sections.</p>';
   }
 
   let toastTimer = null;
@@ -1672,6 +1737,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
   let drawerCourseMeta = null;
   let drawerContext = { question: null, bank: null };
   let drawerToc = [];
+  let drawerIndex = null;
   let drawerSelectedHeading = '';
   let drawerCloseTimer = null;
   const REF_DRAWER_WIDTH_KEY = 'study-os-ref-sidebar-w';
@@ -1793,6 +1859,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       relatedHeadings: rel.relatedHeadings,
       relatedChapterLines: rel.relatedChapterLines,
       backgroundHeadings: rel.backgroundSet,
+      bodyIndex: drawerIndex?.file === currentNoteFile ? drawerIndex.index : null,
       filter: filterVal,
       collapsedByDefault: true,
     });
@@ -1805,7 +1872,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         drawerMode = 'section';
         lastDrawerScrollState = null;
         setDrawerTocOpen(false);
-        loadDrawerSection(currentNoteFile, heading, { forceSection: true });
+        loadDrawerSection(currentNoteFile, heading, { forceSection: true, query: filterVal });
       });
     });
   }
@@ -2029,6 +2096,10 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       }
 
       drawerToc = data.toc || [];
+      if (!heading || drawerIndex?.file !== relFile) {
+        const full = heading ? await window.StudyApp.fetchReferenceSection(relFile, '').catch(() => null) : data;
+        if (full?.available) drawerIndex = { file: relFile, index: referenceIndex(full.markdown, drawerToc) };
+      }
       const rel = drawerContext.question && drawerToc.length
         ? findRelevantReferenceHeadings(drawerContext.question, drawerCourseMeta, drawerToc, drawerContext.bank)
         : null;
@@ -2099,6 +2170,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         },
       });
       bodyEl.scrollTop = targetScroll;
+      if (opts.query) requestAnimationFrame(() => highlightReference(bodyEl, opts.query));
       if (targetScroll > 0) {
         requestAnimationFrame(() => { if (bodyEl.isConnected) bodyEl.scrollTop = targetScroll; });
       }
@@ -2935,10 +3007,46 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
 
   function showBreakModalUi() {
     const dialog = document.getElementById('break-modal');
+    const panel = document.getElementById('break-performance');
+    if (panel && workState.mode === 'break') {
+      const rows = waveHistory();
+      const current = rows[0];
+      panel.hidden = !current || current.end !== workState.breakStartedAtMs;
+      if (!panel.hidden && panel.dataset.end !== String(current.end)) {
+        panel.dataset.end = String(current.end);
+        const metrics = (r) => [clockSec(r.seconds), r.count, r.count ? Math.round(100 * r.score / r.count) + '%' : '—', r.hints, r.refs];
+        const row = (r, label) => `<tr><th scope="row">${esc(label)}</th>${metrics(r).map(v => `<td>${esc(String(v))}</td>`).join('')}</tr>`;
+        const table = (html) => `<table><thead><tr><th>Session</th><th>Focus</th><th>Graded</th><th>Score</th><th>Hints</th><th>Refs</th></tr></thead><tbody>${html}</tbody></table>`;
+        panel.innerHTML = table(row(current, 'This one')) + (rows.length > 1
+          ? `<details><summary>Compare previous sessions</summary>${table(rows.slice(1).map(r => row(r, new Date(r.end).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))).join(''))}</details>`
+          : '<small>Previous sessions will appear after your next break.</small>');
+      }
+    }
     if (!dialog.open) dialog.showModal();
   }
 
+  const historyKey = 'study-os-break-history-v1';
+  let recentWaves = [];
+  function waveHistory() {
+    try {
+      const rows = JSON.parse(localStorage.getItem(historyKey) || '[]');
+      if (Array.isArray(rows)) return rows.filter(r => r && Number.isFinite(r.end) && Number.isFinite(r.seconds)).slice(0, 8);
+    } catch {}
+    return recentWaves;
+  }
   const workClock = {
+    recordAttempt(attempt) {
+      if (workState.mode !== 'working' || !Number.isFinite(attempt.qualityAccuracy)) return;
+      if (workState.metrics?.start !== workState.waveStartedAtMs) {
+        workState.metrics = { start: workState.waveStartedAtMs, count: 0, score: 0, hints: 0, refs: 0 };
+      }
+      const m = workState.metrics;
+      m.count++;
+      m.score += attempt.qualityAccuracy;
+      m.hints += Number(attempt.hintsUsed) || 0;
+      m.refs += Number(Boolean(attempt.refUsed));
+      saveWorkState();
+    },
     MAX_SEC: WORK_CAP_SEC,
     canUseBreakTools(now = Date.now()) {
       if (devModeActive) return true;
@@ -3011,6 +3119,10 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         workState.dayBankedSec = (workState.dayBankedSec || 0) + elapsed;
         workState.dayWaves = (workState.dayWaves || 0) + 1;
         workState.lastWaveSec = elapsed;
+        const metrics = workState.metrics?.start === workState.waveStartedAtMs ? workState.metrics : {};
+        recentWaves = [{ count: 0, score: 0, hints: 0, refs: 0, ...metrics, end: now, seconds: elapsed }, ...waveHistory()].slice(0, 8);
+        try { localStorage.setItem(historyKey, JSON.stringify(recentWaves)); } catch {}
+        delete workState.metrics;
       }
       workState.mode = 'break';
       workState.waveStartedAtMs = null;
@@ -3274,7 +3386,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       this.setFlowClockless(next);
       toast(
         next
-          ? 'Timeless Flow Mode on — session clock hidden until you hover or finish in the 55–75m sweet spot.'
+          ? 'Timeless Flow Mode on — clock hidden until you take a break.'
           : 'Session clock restored (MM:SS / 75m).'
       );
       return next;
@@ -3287,8 +3399,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       if (elSec < 55 * 60 || elSec >= WORK_CAP_SEC) return false;
       if (workState._sweetSpotNudgedWave === workState.waveStartedAtMs) return false;
       workState._sweetSpotNudgedWave = workState.waveStartedAtMs;
-      const bMin = recommendedWaveBreakMin(elSec);
-      toast(`Sweet spot reached (${Math.round(elSec / 60)}m) — clean finish! Press Break (${bMin}m) now or keep rolling to 75m.`);
+      toast('Sweet spot reached. Take a break when you’re ready.');
       return true;
     },
   };
@@ -3430,7 +3541,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       const txt = isPaused
         ? (clockless ? tr('Flow · Paused', 'Flyt · Pauset') : tr(`Paused ${clockSec(elSec)}`, `Pauset ${clockSec(elSec)}`))
         : (clockless ? flowZoneLabel : `${clockSec(elSec)} / 75m`);
-      const tip = isPaused
+      const tip = clockless ? tr('Timeless Flow · click to show clock', 'Tidløs flyt · klikk for å vise klokken') : isPaused
         ? tr(
             `Session paused (${workState.wavePauseReason || 'focus away'} · ${clockSec(elSec)} elapsed) — resumes on focus · Click to ${clockless ? 'show' : 'hide'} clock · Screen today: ${scr.screenLabel}`,
             `Økt pauset (${workState.wavePauseReason || 'uten fokus'} · ${clockSec(elSec)}) — gjenopptas ved fokus · Klikk for å ${clockless ? 'vise' : 'skjule'} klokke · Skjermtid i dag: ${scr.screenLabel}`
@@ -3454,12 +3565,12 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       }
       if (gBtn) {
         gBtn.classList.remove('flow-pill-warn');
-        gBtn.textContent = tr(`Break (${bMin}m)`, `Pause (${bMin}m)`);
-        gBtn.title = tr(`Take scaled 1:5 off-screen break (${bMin}m)`, `Ta skalert 1:5-pause borte fra skjermen (${bMin}m)`);
+        gBtn.textContent = clockless ? tr('Break', 'Pause') : tr(`Break (${bMin}m)`, `Pause (${bMin}m)`);
+        gBtn.title = clockless ? tr('Take a break', 'Ta en pause') : tr(`Take scaled 1:5 off-screen break (${bMin}m)`, `Ta skalert 1:5-pause borte fra skjermen (${bMin}m)`);
       }
       if (rBtn) {
-        rBtn.textContent = tr(`Break (${bMin}m)`, `Pause (${bMin}m)`);
-        rBtn.title = tr(`Take scaled 1:5 off-screen break (${bMin}m)`, `Ta skalert 1:5-pause borte fra skjermen (${bMin}m)`);
+        rBtn.textContent = clockless ? tr('Break', 'Pause') : tr(`Break (${bMin}m)`, `Pause (${bMin}m)`);
+        rBtn.title = clockless ? tr('Take a break', 'Ta en pause') : tr(`Take scaled 1:5 off-screen break (${bMin}m)`, `Ta skalert 1:5-pause borte fra skjermen (${bMin}m)`);
       }
     } else if (workState.mode === 'break') {
       const remSec = Math.max(0, Math.ceil(((workState.breakEndsAtMs || now) - now) / 1000));
@@ -5533,6 +5644,10 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
             flawless: Boolean(raw.flawless),
             hasCompletedAttempt: Boolean(raw.hasCompletedAttempt),
             bestGrade: raw.bestGrade ?? null,
+            lastCompletedAt: raw.lastCompletedAt,
+            attemptedAt: raw.attemptedAt,
+            lastRetryMs: raw.lastRetryMs,
+            pendingRetry: raw.pendingRetry,
             isMidRetry: Boolean(raw.isMidRetry),
             fromRunner: true,
           };
@@ -5656,7 +5771,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       const res = window.StudyRunner.startRun(payload);
       if (res === null) return;
       if (retryFailedOnly) {
-        toast(`Retrying ${targetIds.length} failed / AI-assisted task${targetIds.length === 1 ? '' : 's'}.`);
+        const count = window.StudyRunner.getRun()?.questionIds?.length || targetIds.length;
+        toast(`Retrying ${count} failed / AI-assisted task${count === 1 ? '' : 's'}.`);
       } else if (freshExamSit) {
         toast('Fresh exam retake started — previous attempt saved in history.');
       }
@@ -5691,16 +5807,12 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
             try { return JSON.parse(localStorage.getItem('study-os-runner-ui-v1') || '{}')?.spacingGuard !== false; }
             catch { return true; }
           })();
-      const spacingStatus = spacingGuardOn
-        ? (window.StudyCore?.computeExamSpacingStatus?.({
-            lastCompletedAt: lastDoneIso,
-            lastActivityAt: summary.lastActivityAt || lastDoneIso,
-            failCount,
-            completedAttempts: compCount,
-            courseId,
-            examDateIso,
-          }) || null)
+      const retry = spacingGuardOn
+        ? window.StudyRunner?.retryWindow?.({ ...summary, completedAttempts: compCount }, summary.failedIds, courseId, examDateIso, lastDoneIso)
         : null;
+      const retryAge = summary.lastRetryMs ? window.StudyCore?.formatTimeSinceCompact?.(summary.lastRetryMs) : '';
+      const spacingStatus = retry?.next;
+      const mixed = retry?.ready.length > 0 && retry.ready.length < failCount;
       const elapsedBucket = spacingStatus?.elapsedHours != null ? Math.floor(spacingStatus.elapsedHours * 60) : -1;
       const sig = [
         failCount,
@@ -5714,7 +5826,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         summary.fromRunner ? 1 : 0,
         spacingGuardOn ? 1 : 0,
         spacingStatus?.state || 'none',
-        elapsedBucket,
+        elapsedBucket, retryAge, retry?.ready.length, retry?.continuing, summary.failedIds.join(','),
       ].join('|');
 
       if (card.dataset.studyosExamSig === sig) return;
@@ -5769,6 +5881,14 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         }
       }
 
+      bodyEl?.querySelector('.exam-retry-age')?.remove();
+      if (bodyEl && retryAge) {
+        const age = document.createElement('div');
+        age.className = 'muted exam-retry-age';
+        age.textContent = `Last retry ${retryAge}${mixed ? ' · ' + (failCount - retry.ready.length) + ' cooling' : ''}`;
+        bodyEl.appendChild(age);
+      }
+
       // 2. Motivating mastery / missed pill (avoid gloomy red spam on passing papers!)
       card.querySelectorAll('[data-exam-fail-badge]').forEach((el) => el.remove());
       const isPassingPaper = Boolean(summary.hasCompletedAttempt && bestG && bestG.letter !== 'F');
@@ -5815,14 +5935,14 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
           const spState = spacingStatus?.state || 'none';
           const spCls = spState !== 'none' ? ` is-${spState}` : '';
           const fixCls = `${isPassingPaper ? 'exam-fix-btn' : 'exam-retry-failed-btn'}${spCls}`;
-          const fixLbl = spState === 'cooling'
+          const fixLbl = retry?.continuing ? `Resume · ${retry.ready.length} left` : mixed ? `Continue · ${retry.ready.length} ready` : spState === 'cooling'
             ? `Fix ${failCount} · ${spacingStatus.pillSuffix}`
             : spState === 'ready'
             ? `Fix ${failCount} · Ready ★`
             : spState === 'due'
             ? `Fix ${failCount} · ${spacingStatus.pillSuffix}`
             : (isPassingPaper ? `Fix ${failCount} → 100% ★` : `Fix Missed (${failCount})`);
-          const fixTip = spacingStatus?.tooltip
+          const fixTip = retry?.continuing ? 'Finish the questions you have not retried yet.' : mixed ? 'Continue with the ready questions. Recent retries will wait.' : spacingStatus?.tooltip
             || `Retry ${failCount} missed question${failCount === 1 ? '' : 's'} blind`;
           btnHtml.push(`<button type="button" class="${fixCls}" data-exam-retry-failed="1" title="${esc(fixTip)}">${icon(spState === 'cooling' ? 'clock' : 'refresh', { size: 12 })} ${esc(fixLbl)}</button>`);
         }
@@ -6150,6 +6270,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     renderNoteProgressive,
     findRelevantReferenceHeadings,
     buildOutlineTreeHtml,
+    referenceIndex,
+    highlightReference,
     renderContinuousNeededSectionsHtml,
     shortSectionChipLabel,
     toast,

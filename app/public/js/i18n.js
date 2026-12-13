@@ -923,6 +923,7 @@ window.StudyI18n = (() => {
     'Filter courses, notes, tools…': 'Filtrer emner, notater, verktøy…',
     'Jump to a course, note, exam, or setting…': 'Hopp til emne, notat, eksamen eller innstilling…',
     'Search concepts, formulas, question IDs…': 'Søk etter begreper, formler eller oppgave-ID…',
+    'Search headings and text…': 'Søk i overskrifter og tekst…',
     'Search chapters & subchapters…': 'Søk i kapitler og delkapitler…',
     'Search text in this PDF…': 'Søk i teksten i denne PDF-en…',
     'Search in PDF': 'Søk i PDF',
