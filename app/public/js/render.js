@@ -5511,7 +5511,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     });
     document.getElementById('settings-tour-btn')?.addEventListener('click', () => {
       closeSettings();
-      window.StudySpotlightTour?.start?.({ force: true });
+      window.StudySpotlightTour?.start?.({ force: true, autoVoice: true });
     });
     document.getElementById('settings-playbook-btn')?.addEventListener('click', () => {
       closeSettings();

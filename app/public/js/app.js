@@ -3018,6 +3018,8 @@ window.StudyApp = (() => {
     }
     const hdrSignIn = document.getElementById('hdr-signin-btn');
     if (hdrSignIn) hdrSignIn.hidden = !communityOn || signedIn;
+    const brandDesktopPill = document.getElementById('brand-desktop-pill');
+    if (brandDesktopPill) brandDesktopPill.hidden = isStaticWeb;
     const syncTip = document.getElementById('mobile-sync-tip');
     let tipDismissed = false;
     try { tipDismissed = sessionStorage.getItem('study-os-dismiss-mobile-sync') === '1'; } catch {}

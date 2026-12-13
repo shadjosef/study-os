@@ -10,6 +10,7 @@ import { checkHuman } from './human.mjs';
 import { readTimeEdit, pushTimeEditFeed, getTimeEditFeed } from './timeedit.mjs';
 import { handleCourses } from './courses.mjs';
 import { handleAi } from './ai.mjs';
+import { handleTts } from './tts.mjs';
 import { SYNC_REQUEST_BYTES } from './backup.mjs';
 import { handleFeedback } from './feedback.mjs';
 import { handleMaterials } from './materials.mjs';
@@ -825,6 +826,12 @@ export default {
     }
     if (path === '/sync') {
       return handleSync({ request, db, me, now, data, reply });
+    }
+    if (path === '/ai/tts' || path === '/ai/tts-models') {
+      const corsHeaders = headers['Access-Control-Allow-Origin']
+        ? { ...BASE_SECURITY_HEADERS, 'Access-Control-Allow-Origin': headers['Access-Control-Allow-Origin'], Vary: 'Origin' }
+        : { ...BASE_SECURITY_HEADERS, Vary: 'Origin' };
+      return handleTts({ request, path, env, ctx, me, isAdmin, now, data, reply, corsHeaders });
     }
     if (path.startsWith('/ai/')) {
       const corsHeaders = headers['Access-Control-Allow-Origin']

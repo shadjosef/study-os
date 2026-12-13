@@ -1,34 +1,45 @@
 'use strict';
 
 /**
- * Study-OS Flagship Interactive Spotlight & Narrated Voiceover Guided Tour
- * Zero-dependency onboarding walkthrough that smoothly glides a spotlight cutout
- * across real views, teaches the `O` split-screen Reference shortcut and key
- * Study-OS workflows, and includes a slow, clear Voiceover + Auto-Play Video Mode.
+ * Study-OS Flagship Screen-Studio Cinema Walkthrough & Gemini Neural Voiceover (v3)
+ *
+ * Features:
+ * - Multi-frame retina Study-OS screenshots with 60fps GPU pan & zoom ("zoomy" Ken Burns camera),
+ *   cross-zoom scene transitions, animated cursor + click ripple, and floating 3D keycap HUD pills.
+ * - Studio-grade Gemini 4 Live TTS pre-rendered MP3 narration (EN & NB, -16 LUFS broadcast
+ *   normalized) with live Cloudflare Worker `/ai/tts` fallback, interactive scrubber, speed control,
+ *   and Auto-Play product-video mode.
  */
 window.StudySpotlightTour = (() => {
   const STORAGE_KEY = 'study-os-spotlight-tour-v2';
   const VOICE_PREF_KEY = 'study-os-tour-voice-pref-v1';
+  const DEFAULT_AUDIO_BASE = './audio/tour';
+  const DEFAULT_IMG_BASE = './img/tour';
   const { esc } = window.StudyUI || { esc: (s) => String(s ?? '') };
 
   let active = false;
   let stepIndex = 0;
   let stepToken = 0;
   let overlayEl = null;
-  let ringEl = null;
   let cardEl = null;
-  let activeTargetEl = null;
   let restoreView = 'home';
-  let rafRepos = 0;
+  let rafTimeline = 0;
   let autoAdvanceTimer = 0;
 
-  // Voiceover playback state
+  // Audio & visual timeline state
   let voiceEnabled = false;
   let autoPlayMode = false;
   let voiceSpeaking = false;
-  let voiceRate = 0.94;
+  let voiceBlockedHint = false;
+  let voiceSourceLabel = 'Gemini 4 TTS';
+  let voiceRate = 1.0;
   let activeAudioEl = null;
+  let activeAudioBlobUrl = '';
   let activeUtterance = null;
+  let previewStartMs = 0;
+  let previewOffsetFrac = 0;
+  let lastRenderedSceneIdx = -1;
+  let preloadedUrls = new Set();
 
   const isNb = () => (typeof window !== 'undefined' && window.StudyI18n?.getLang?.() === 'nb');
   const t = (en, nb) => (isNb() ? nb : en);
@@ -37,8 +48,9 @@ window.StudySpotlightTour = (() => {
     try {
       const saved = JSON.parse(localStorage.getItem(VOICE_PREF_KEY) || '{}');
       if (saved && typeof saved === 'object') {
-        if (typeof saved.rate === 'number' && saved.rate >= 0.75 && saved.rate <= 1.35) {
-          voiceRate = saved.rate;
+        if (typeof saved.rate === 'number' && saved.rate >= 0.85 && saved.rate <= 1.35) {
+          // Migrate old robotic 0.94 Web Speech rate cleanly to natural 1.0x studio rate
+          voiceRate = Math.abs(saved.rate - 0.94) < 0.01 ? 1.0 : saved.rate;
         }
       }
     } catch {}
@@ -50,159 +62,318 @@ window.StudySpotlightTour = (() => {
     } catch {}
   }
 
+  function fmtSec(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${String(r).padStart(2, '0')}`;
+  }
+
   function getSteps() {
+    const imgBase = (typeof window !== 'undefined' && typeof window.STUDY_OS_TOUR_IMG_BASE === 'string')
+      ? window.STUDY_OS_TOUR_IMG_BASE.replace(/\/$/, '')
+      : DEFAULT_IMG_BASE;
+
     return [
       {
         id: 'home',
         nav: 'home',
         badge: t('Command Center', 'Kommandosenter'),
-        selector: '#up-next-hero',
-        fallbackSelector: '#view-home',
-        title: t('Welcome to Study-OS — Start in 1 Click', 'Velkommen til Study-OS — Start med 1 klikk'),
+        title: t('Start Your Highest-Impact Session in 1 Click', 'Start din viktigste økt med 1 klikk'),
         body: t(
-          'Your command center automatically picks your highest-priority exam block — or jump straight into any course below for active-recall drills and past papers.',
-          'Kommandosenteret velger automatisk din viktigste eksamensøkt — eller hopp rett inn i et emne under for aktiv gjenkalling og tidligere eksamener.'
+          'Your command center prioritizes your next study block automatically from exam dates and memory decay — or press ⌘K anywhere to jump straight to any topic.',
+          'Kommandosenteret prioriterer neste økt automatisk etter eksamensdato og glemmekurve — eller trykk ⌘K overalt for å hoppe rett til et tema.'
         ),
         voiceScript: t(
-          'Welcome to Study O S. This is your Command Center. At the top, Study O S recommends your highest priority block based on your upcoming exams and memory decay. You can start studying in one click, or pick any course below.',
-          'Velkommen til Study O S. Dette er kommandosenteret ditt. Øverst foreslår Study O S den viktigste økten din basert på eksamensdatoer og repetisjon, slik at du kommer i gang med ett klikk.'
+          'Welcome to Study-OS — your exam command center. At the top, your highest-impact study block is queued automatically from your exam dates and memory decay, ready in one click. Need to jump straight to any topic or past paper? Press Command K anywhere for sub-millisecond search.',
+          'Velkommen til Study-OS — kommandosenteret ditt før eksamen. Øverst ligger den viktigste studieøkten din klar med ett klikk, prioritert etter eksamensdato og repetisjon. Vil du hoppe rett til et tema eller en tidligere eksamen? Trykk Kommando K når som helst for lynraskt søk.'
         ),
+        previewCycleSec: 11,
         shortcuts: [
-          { key: '⌘K', label: t('Quick jump anywhere', 'Hurtighopp overalt') },
+          { key: '⌘K', label: t('Quick jump anywhere', 'Hurtighopp overalt'), highlight: true },
         ],
-        placement: 'bottom',
+        scenes: [
+          {
+            img: `${imgBase}/home-1.webp`,
+            at: 0.0,
+            caption: t('Priority Exam Queue', 'Prioritert eksamenskø'),
+            camStart: { scale: 1.02, x: 0, y: 2 },
+            camEnd: { scale: 1.24, x: 4, y: 12 },
+            cursor: { from: [26, 52], to: [72, 26], clickAt: 0.56 },
+          },
+          {
+            img: `${imgBase}/home-2.webp`,
+            at: 0.54,
+            caption: t('Sub-1ms ⌘K Search', 'Lynraskt ⌘K-søk'),
+            camStart: { scale: 1.08, x: 0, y: 4 },
+            camEnd: { scale: 1.32, x: 0, y: 10 },
+            cursor: { from: [60, 26], to: [48, 36], clickAt: 0.52 },
+            keycap: { key: '⌘K', label: t('Quick Jump', 'Hurtighopp'), pulseAt: 0.14 },
+          },
+        ],
       },
       {
         id: 'reference-o',
         nav: 'home',
+        visualDemo: 'runner-ref-o',
         badge: t('Pro Workflow · Press O', 'Proff-arbeidsflyt · Trykk O'),
-        selector: '#up-next-hero, #global-header',
-        fallbackSelector: '#view-home',
-        title: t('Press O inside any question to expand Reference', 'Trykk O i enhver oppgave for å åpne Referanse'),
+        title: t('Press O Inside Any Question for Split Reference', 'Trykk O i enhver oppgave for delt Referanse'),
         body: t(
-          'Inside the Exercise Runner, press O anytime to open your structured course Reference side-by-side — showing Needed sections, a visual Chapter Map, and ↑↓ Search. Use 1–5 for instant MCQ answers and N for Next.',
-          'Inne i oppgaveløseren kan du trykke O når som helst for å åpne strukturert Referanse side om side — med Nødvendige seksjoner, visuelt Kapittelkart og piltast-søk. Bruk 1–5 for flervalg og N for Neste.'
+          'Press O while solving to glide your structured Reference sheet open side-by-side — filtered to Needed sections with a visual Chapter Map, then tap 1–5 for instant MCQ answers and N for Next.',
+          'Trykk O mens du løser oppgaver for å åpne strukturert Referanse side om side — filtrert til Nødvendige seksjoner og Kapittelkart, og bruk 1–5 for svar og N for Neste.'
         ),
         voiceScript: t(
-          'Here is the single biggest power move in Study O S. Whenever you are solving a question or mock exam, press the letter O on your keyboard. That instantly expands your course reference sheet side by side, showing only the exact sections needed for that question, plus a visual chapter map and arrow-key search. You can also press numbers one through five to answer multiple choice questions, H for a hint, and N to move to the next question.',
-          'Her er det viktigste hurtigtrikset i Study O S. Når du løser en oppgave eller prøveeksamen, trykker du bare bokstaven O på tastaturet. Da åpnes referansearket side om side med akkurat de seksjonene du trenger, et visuelt kapittelkart og hurtigsøk med piltastene.'
+          'Here is the single biggest speed upgrade in Study-OS. Inside any question or mock exam, press the letter O on your keyboard. Your course reference sheet expands smoothly side by side — auto-filtered to the exact Needed sections, complete with a visual Chapter Map and arrow-key search. Then tap keys one through five to answer multiple choice instantly, and press N for Next.',
+          'Her er det største hurtigtrikset i hele Study-OS. Inne i hvilken som helst oppgave eller prøveeksamen trykker du bare bokstaven O på tastaturet. Da åpnes referansearket side om side — filtrert til akkurat de Nødvendige seksjonene, med visuelt Kapittelkart og piltast-søk. Bruk tastene én til fem for å svare lynraskt på flervalg, og trykk N for neste oppgave.'
         ),
+        previewCycleSec: 13.5,
         shortcuts: [
-          { key: 'O', label: t('Toggle split Reference', 'Åpne/lukk Referanse'), highlight: true },
+          { key: 'O', label: t('Split Reference', 'Delt Referanse'), highlight: true },
           { key: '1–5', label: t('Answer MCQ', 'Velg svar') },
           { key: 'N', label: t('Next question', 'Neste oppgave') },
-          { key: 'H', label: t('1-step hint', 'Ett stegs hint') },
-          { key: 'P', label: t('Pause clock', 'Pause klokke') },
+          { key: 'H', label: t('Hint', 'Hint') },
+          { key: 'P', label: t('Pause', 'Pause') },
         ],
-        visualDemo: 'runner-ref-o',
-        placement: 'bottom',
+        scenes: [
+          {
+            img: `${imgBase}/ref-o-1.webp`,
+            at: 0.0,
+            caption: t('1. Inside Exercise Runner', '1. Inne i oppgaveløseren'),
+            camStart: { scale: 1.0, x: 0, y: 0 },
+            camEnd: { scale: 1.18, x: 0, y: 6 },
+            cursor: { from: [65, 58], to: [46, 22], clickAt: 0.72 },
+            keycap: { key: 'O', label: t('Press O to expand Reference', 'Trykk O for å åpne Referanse'), pulseAt: 0.42 },
+          },
+          {
+            img: `${imgBase}/ref-o-2.webp`,
+            at: 0.28,
+            caption: t('2. Split Reference Opens Live', '2. Delt Referanse åpnes direkte'),
+            camStart: { scale: 1.08, x: 3.5, y: 2 },
+            camEnd: { scale: 1.32, x: 11.5, y: 6 },
+            cursor: { from: [46, 22], to: [22, 18], clickAt: 0.45 },
+            keycap: { key: 'O', label: t('Needed · Map · Search ↑↓', 'Nødvendig · Kart · Søk ↑↓'), pulseAt: 0.12 },
+          },
+          {
+            img: `${imgBase}/ref-o-3.webp`,
+            at: 0.68,
+            caption: t('3. Chapter Map & Instant 1–5 / N Flow', '3. Kapittelkart & 1–5 / N-flyt'),
+            camStart: { scale: 1.08, x: 3.5, y: 0 },
+            camEnd: { scale: 1.28, x: 9.5, y: -3 },
+            cursor: { from: [22, 18], to: [15, 18], clickAt: 0.42 },
+            keycap: { key: '1–5 · N', label: t('Instant MCQ & Next', 'Lynraskt svar og Neste'), pulseAt: 0.22 },
+          },
+        ],
       },
       {
         id: 'timer',
         nav: 'home',
         badge: t('Focus Engine & Debrief', 'Fokusmotor & Oppsummering'),
-        selector: '#global-work-action-btn',
-        fallbackSelector: '#global-work-pill',
-        title: t('Deep focus waves & visual Break Debrief', 'Dype fokusøkter og visuell pause-oppsummering'),
+        title: t('50m / 75m Focus Waves & Visual Break Debrief', '50m / 75m fokusøkter og visuell pause-oppsummering'),
         body: t(
-          'Run clean 50m or 75m focus waves. Every earned break shows an instant visual Session Debrief comparing your accuracy ring, Beat-AI pace, and wave trend directly against your 7-day benchmark.',
-          'Kjør rene 50- eller 75-minutters fokusøkter. Hver opptjente pause gir en visuell oppsummering som sammenligner nøyaktighet, tempo mot KI og utvikling rett mot 7-dagers snittet ditt.'
+          'Run clean 50m or 75m focus waves with noise masking. Every earned break shows an instant visual Session Debrief comparing your accuracy ring and wave trend against your 7-day benchmark.',
+          'Kjør rene 50- eller 75-minutters fokusøkter med lydmaskering. Hver opptjente pause gir en visuell oppsummering mot 7-dagers snittet ditt.'
         ),
         voiceScript: t(
-          'At the top bar is your Focus Engine. Run clean fifty or seventy-five minute waves, and when you take an earned break, Study O S displays a visual Session Debrief with your accuracy ring, pace against A I par, and a wave trend chart compared directly to your seven-day benchmark.',
-          'Øverst finner du fokusmotoren. Kjør økter på femti eller syttifem minutter, og få en visuell pause-oppsummering med nøyaktighetsring, tempo mot KI og trendlinje mot sjudagers-snittet ditt.'
+          'Lock into clean fifty or seventy-five minute focus waves from the top bar, paired with warm noise masking. Every time you finish a wave and take an earned break, Study-OS opens a visual Session Debrief — showing your accuracy ring, Beat A I pace, and wave trend compared directly against your seven-day benchmark.',
+          'Start rene fokusøkter på femti eller syttifem minutter rett fra topplinjen, gjerne med rolig bakgrunnslyd. Hver gang du tar en opptjent pause, viser Study-OS en visuell oppsummering — med nøyaktighetsring, tempo mot KI-målet og trendkurve rett mot sjudagers-snittet ditt.'
         ),
-        placement: 'bottom',
+        previewCycleSec: 11,
+        shortcuts: [
+          { key: 'M', label: t('Background sound', 'Bakgrunnslyd') },
+        ],
+        scenes: [
+          {
+            img: `${imgBase}/timer-1.webp`,
+            at: 0.0,
+            caption: t('Live Focus Wave Timer', 'Aktiv fokusøkt i topplinjen'),
+            camStart: { scale: 1.04, x: 0, y: 12 },
+            camEnd: { scale: 1.42, x: -10, y: 26 },
+            cursor: { from: [45, 22], to: [64, 6], clickAt: 0.54 },
+          },
+          {
+            img: `${imgBase}/timer-2.webp`,
+            at: 0.44,
+            caption: t('Visual Break Debrief vs 7d Avg', 'Pause-oppsummering mot 7d snitt'),
+            camStart: { scale: 1.06, x: 0, y: 0 },
+            camEnd: { scale: 1.28, x: 0, y: -4 },
+            cursor: { from: [64, 18], to: [46, 46], clickAt: 0.55 },
+          },
+        ],
       },
       {
         id: 'exams',
         nav: 'exams',
         badge: t('WISEflow Simulator', 'WISEflow-simulator'),
-        selector: '#exams-root .exams-hero, #exams-root .exam-course-card, #exams-root',
-        fallbackSelector: '[data-nav="exams"]',
-        title: t('Timed WISEflow exams, Aids & Retry Failed', 'Tidsstyrte WISEflow-eksamener, hjelpemidler & Repetisjon'),
+        title: t('Timed WISEflow Papers, Exam Aids & Retry Failed', 'Tidsstyrte WISEflow-prøver, hjelpemidler & Repetisjon'),
         body: t(
-          'Sit authentic timed papers in Blind Exam or Guided Practice mode, check permitted exam aids & dictionary rules per course, and use Retry Failed with science-backed spacing to clear red items cleanly.',
-          'Ta realistiske eksamener i Blind- eller Øvingsmodus, se tillatte hjelpemidler og ordbokregler per emne, og bruk Prøv feil på nytt med smart repetisjon.'
+          'Sit authentic timed exams in Blind Exam or Guided Practice mode, check permitted exam aids & dictionary rules per course, and click Retry Failed to clear only missed questions.',
+          'Ta realistiske eksamener i Blind- eller Øvingsmodus, se tillatte hjelpemidler per fag, og klikk Prøv feil på nytt for å rydde opp i kun feilbesvarte oppgaver.'
         ),
         voiceScript: t(
-          'In the Exams tab, you can sit full timed WISEflow exams in either strict Blind Mode or Guided Practice. Each course shows permitted exam aids and dictionary rules, and after any exam you can retry only the questions you missed while preserving your personal best grade.',
-          'I Eksamen-fanen kan du ta tidsstyrte WISEflow-eksamener i blind modus eller øvingsmodus, se tillatte hjelpemidler per fag, og ta kun feilbesvarte oppgaver på nytt.'
+          'In the Exams hub, sit realistic timed WISEflow mock papers in either strict Blind Mode or Guided Practice. Every course shows permitted exam aids and dictionary rules upfront, tracks your personal best grade on the B I scale, and lets you click Retry Failed to clear only the red questions you missed.',
+          'I Eksamen-fanen tar du realistiske tidsstyrte WISEflow-prøver i streng Blind-modus eller Øvingsmodus. Hvert emne viser tillatte hjelpemidler og ordbokregler, lagrer bestenoteringen din på karakterskalaen, og lar deg klikke Prøv feil på nytt for å rydde opp i kun de røde oppgavene.'
         ),
-        placement: 'bottom',
+        previewCycleSec: 11,
+        scenes: [
+          {
+            img: `${imgBase}/exams-1.webp`,
+            at: 0.0,
+            caption: t('BI Grade Scale & Permitted Aids', 'Karakterskala & tillatte hjelpemidler'),
+            camStart: { scale: 1.02, x: 0, y: 6 },
+            camEnd: { scale: 1.24, x: 6, y: 12 },
+            cursor: { from: [32, 30], to: [68, 22], clickAt: 0.52 },
+          },
+          {
+            img: `${imgBase}/exams-2.webp`,
+            at: 0.5,
+            caption: t('Blind Mode & Retry Failed', 'Blind-modus & Prøv feil på nytt'),
+            camStart: { scale: 1.04, x: 0, y: 2 },
+            camEnd: { scale: 1.26, x: -6, y: -4 },
+            cursor: { from: [60, 26], to: [74, 48], clickAt: 0.58 },
+          },
+        ],
       },
       {
         id: 'notes',
         nav: 'references',
-        badge: t('Living Notes & PDFs', 'Notater & PDF-er'),
-        selector: '#references-root .obs-doc-sheet, #references-root .ref-workbench, #references-root',
-        fallbackSelector: '[data-nav="references"]',
-        title: t('Structured KaTeX sheets, ↑↓ Search & Sources', 'Strukturerte KaTeX-ark, ↑↓-søk og Kilder'),
+        badge: t('Living Notes & Concept Web', 'Notater & Begrepsnett'),
+        title: t('KaTeX Notes, ↑↓ Outline Search & Concept Bridges', 'KaTeX-notater, ↑↓-søk og Begrepsbroer'),
         body: t(
-          'Browse full semester reference sheets with instant ↑↓ + Enter outline search, toggle inline source citations on or off for distraction-free reading, and attach your own Canvas or textbook PDFs privately.',
-          'Les komplette referanseark med hurtigsøk via piltaster og Enter, skru kildehenvisninger av eller på for rolig lesing, og legg til egne Canvas- eller lærebok-PDF-er lokalt.'
+          'Jump through full semester sheets with ↑↓ + Enter search, toggle inline sources off for distraction-free reading, and click dotted concept links to see cross-chapter connections.',
+          'Hopp lynraskt i pensumark med ↑↓ og Enter, skru av kilder for rolig lesing, og klikk stiplede begreper for å se sammenhenger på tvers av kapitler.'
         ),
         voiceScript: t(
-          'The Notes tab holds your complete reference library. Use the outline search with up and down arrow keys and Enter to jump anywhere instantly, toggle inline source citations off whenever you want clean reading, or attach local course P D Fs privately inside your browser.',
-          'Notatfanen samler hele pensumbiblioteket ditt. Bruk piltastene og Enter i søkefeltet for å hoppe rett til et tema, eller skru av kildehenvisninger for roligere lesing.'
+          'The Notes tab holds your complete living reference sheets with crisp math rendering. Search the outline using up and down arrows plus Enter to jump instantly, toggle inline source citations off for calm reading, and click any dotted concept link to open a Concept Bridge showing how theories connect across chapters.',
+          'Notatfanen samler komplette, levende referanseark med skarp matematikkvisning. Bruk piltastene og Enter i søkefeltet for å hoppe direkte til rett seksjon, skru av kildehenvisninger for rolig lesing, og klikk på stiplede begreper for å se hvordan teoriene henger sammen på tvers av kapitler.'
         ),
+        previewCycleSec: 11.5,
         shortcuts: [
-          { key: '↑ ↓', label: t('Navigate search hits', 'Bla i søketreff') },
+          { key: '↑ ↓', label: t('Navigate hits', 'Bla i treff'), highlight: true },
           { key: '↵', label: t('Jump to section', 'Hopp til seksjon') },
         ],
-        placement: 'bottom',
+        scenes: [
+          {
+            img: `${imgBase}/notes-1.webp`,
+            at: 0.0,
+            caption: t('3-Pane Notes & ↑↓ Outline Search', '3-spalters notater & ↑↓-søk'),
+            camStart: { scale: 1.02, x: 0, y: 2 },
+            camEnd: { scale: 1.28, x: -14, y: 10 },
+            cursor: { from: [54, 40], to: [88, 22], clickAt: 0.5 },
+            keycap: { key: '↑ ↓ ↵', label: t('Instant Outline Jump', 'Hurtighopp i oversikt'), pulseAt: 0.35 },
+          },
+          {
+            img: `${imgBase}/notes-2.webp`,
+            at: 0.5,
+            caption: t('Cross-Chapter Concept Bridge', 'Begrepsbro på tvers av kapitler'),
+            camStart: { scale: 1.08, x: 0, y: 0 },
+            camEnd: { scale: 1.32, x: 2, y: -4 },
+            cursor: { from: [70, 26], to: [50, 48], clickAt: 0.45 },
+          },
+        ],
       },
       {
         id: 'metrics',
         nav: 'analytics',
-        badge: t('Readiness & Memory', 'Beredskap & Minne'),
-        selector: '#mc-exam-forecast-card, #analytics-root .mc-hero, #analytics-root',
-        fallbackSelector: '[data-nav="analytics"]',
-        title: t('Track UPI, FSRS memory & exam grade forecast', 'Følg UPI, FSRS-minne og karakterprognose'),
+        badge: t('Readiness & FSRS Memory', 'Beredskap & FSRS-minne'),
+        title: t('UPI Score, Forgetting Curve & Weak-Spot Matrix', 'UPI-score, glemmekurve og svakeste temaer'),
         body: t(
-          'Monitor your real Universal Productivity Index, forgetting curve, topic weak spots, and closed-book independence so you know which chapters move your exam grade fastest.',
-          'Se din virkelige produktivitetsindeks, glemmekurve, svakeste temaer og prestasjon uten hjelpemidler, slik at du ser hvilke kapitler som løfter karakteren raskest.'
+          'Track purely objective performance: Universal Productivity Index, FSRS memory retention, 12-week consistency heatmap, and topic weak spots that move your exam grade fastest.',
+          'Følg kun objektive prestasjonstall: produktivitetsindeks, FSRS-minne, 12-ukers aktivitetskart og svakeste temaer før eksamen.'
         ),
         voiceScript: t(
-          'Your Metrics dashboard tracks pure objective performance: your Universal Productivity Index, spaced-repetition memory curve, weakest lessons, and closed-book readiness before exam day.',
-          'Metrikk-oversikten sporer kun objektive tall: produktivitetsindeks, repetisjonskurve, svakeste temaer og eksamensberedskap uten hjelpemidler.'
+          'Your Metrics dashboard keeps every number purely objective — no fluffy check-ins. Track your Universal Productivity Index, spaced-repetition forgetting curve, twelve-week consistency heatmap, and topic mastery matrix so you always see which chapters move your exam grade fastest.',
+          'Metrikk-oversikten viser kun objektive tall — ingen unødvendig synsing. Følg produktivitetsindeksen din, glemmekurven i repetisjonssystemet, tolv-ukers aktivitetskart og mestringsmatrisen, slik at du alltid ser hvilke kapitler som løfter karakteren raskest.'
         ),
-        placement: 'bottom',
+        previewCycleSec: 11,
+        scenes: [
+          {
+            img: `${imgBase}/metrics-1.webp`,
+            at: 0.0,
+            caption: t('UPI & Exam Readiness Forecast', 'UPI & karakterprognose'),
+            camStart: { scale: 1.02, x: 0, y: 6 },
+            camEnd: { scale: 1.24, x: 4, y: 8 },
+            cursor: { from: [24, 34], to: [60, 32], clickAt: 0.55 },
+          },
+          {
+            img: `${imgBase}/metrics-2.webp`,
+            at: 0.5,
+            caption: t('12-Week Heatmap & Weakest Chapters', '12-ukers kart & svakeste kapitler'),
+            camStart: { scale: 1.04, x: 0, y: 2 },
+            camEnd: { scale: 1.26, x: -4, y: -4 },
+            cursor: { from: [58, 30], to: [42, 56], clickAt: 0.55 },
+          },
+        ],
       },
       {
         id: 'community',
         nav: 'community',
-        badge: t('Live Community', 'Fellesskap'),
-        selector: '#community-leaderboard-mount, #community-social, #community-root',
-        fallbackSelector: '[data-nav="community"]',
-        title: t('Leaderboard, Study Pods & Course Sharing', 'Toppliste, lesegrupper og deling'),
+        badge: t('Live Community & Pods', 'Fellesskap & Lesegrupper'),
+        title: t('Live Leaderboard, Study Pods & 1-Click Sharing', 'Toppliste, lesegrupper og deling med 1 klikk'),
         body: t(
-          'Sort the live leaderboard by Active, Hours, or Accuracy, join Study Together pods with classmates, and share custom question playlists in 1 click.',
-          'Sorter topplisten etter Aktiv nå, Timer eller Nøyaktighet, bli med i lesegrupper og del oppgavesett med medstudenter med ett klikk.'
+          'Click Active, Hours, or Accuracy directly in the leaderboard header to sort live, join Study Together pods with classmates, and share custom question playlists in 1 click.',
+          'Klikk Aktiv, Timer eller Nøyaktighet rett i topplisten for å sortere direkte, bli med i lesegrupper og del oppgavesett med ett klikk.'
         ),
         voiceScript: t(
-          'In Community, you can sort the live leaderboard by who is studying right now, total hours, or accuracy, join Study Together pods, and share question playlists with classmates.',
-          'I Fellesskap kan du sortere topplisten etter aktive studenter, timer eller nøyaktighet, og dele oppgavesett med medstudenter.'
+          'During earned breaks, jump into Community to see who is studying live. Click Active, Hours, or Accuracy right in the leaderboard header to re-sort instantly, join Study Together pods with classmates, or share any custom question playlist in one click.',
+          'I opptjente pauser kan du åpne Fellesskap og se hvem som leser akkurat nå. Klikk på Aktiv, Timer eller Nøyaktighet i topplisten for å sortere direkte, bli med i lesegrupper med medstudenter, eller del oppgavesett med ett klikk.'
         ),
-        placement: 'bottom',
-        waitMs: 320,
+        previewCycleSec: 11,
+        scenes: [
+          {
+            img: `${imgBase}/community-1.webp`,
+            at: 0.0,
+            caption: t('Live Sortable Leaderboard', 'Live sorterbar toppliste'),
+            camStart: { scale: 1.02, x: 0, y: 6 },
+            camEnd: { scale: 1.26, x: -6, y: 10 },
+            cursor: { from: [36, 36], to: [64, 24], clickAt: 0.48 },
+          },
+          {
+            img: `${imgBase}/community-2.webp`,
+            at: 0.52,
+            caption: t('Study Together Pods & Playlist Sharing', 'Lesegrupper & oppgavedeling'),
+            camStart: { scale: 1.04, x: 0, y: 2 },
+            camEnd: { scale: 1.24, x: 4, y: -4 },
+            cursor: { from: [64, 24], to: [48, 52], clickAt: 0.54 },
+          },
+        ],
       },
       {
         id: 'tools',
         nav: 'home',
-        badge: t('AI, Pad & Sync', 'KI, Nettbrett & Synk'),
-        selector: '#hdr-settings-btn',
-        fallbackSelector: '#hdr-al-btn',
-        title: t('Adamlite AI, Canvas Sync, Live Pad & Replay', 'Adamlite KI, Canvas-synk, Live Pad & Start på nytt'),
+        badge: t('Adamlite AI, Pad & Sync', 'Adamlite KI, Nettbrett & Synk'),
+        title: t('Adamlite Socratic Tutor, Live Pad & Canvas Sync', 'Adamlite KI, live håndskrift og Canvas-synk'),
         body: t(
-          'Open Adamlite for Socratic hints and written answer audits, pair your tablet for live handwriting checks, connect BI Canvas & TimeEdit in Settings, or replay this voiced tour anytime.',
-          'Åpne Adamlite for hint og vurdering av skriftlige svar, koble til nettbrett for live håndskrift, synk Canvas og TimeEdit i Innstillinger, eller spill av denne omvisningen igjen når som helst.'
+          'Press T anytime for Adamlite AI hints and strict written audits, pair your tablet for live handwriting checks, connect BI Canvas & WISEflow in Settings, or replay this studio tour anytime.',
+          'Trykk T når som helst for Adamlite KI-hint og skriftlige vurderinger, koble til nettbrett, synk Canvas og WISEflow i Innstillinger, eller spill omvisningen igjen.'
         ),
         voiceScript: t(
-          'Finally, in the top right you have Adamlite A I for step-by-step hints and written audits, plus Settings to connect your Canvas, timetable, and WISEflow browser extension. You can replay this guided voice tour anytime from Settings. Good luck — let us start studying.',
-          'Til slutt finner du Adamlite KI øverst til høyre for hint og vurderinger, og Innstillinger for å koble til Canvas, timeplan og WISEflow. Du kan alltid spille av denne omvisningen på nytt fra Innstillinger. Lykke til med lesingen!'
+          'Finally, press T anytime for Adamlite A I — giving Socratic hints, handwriting checks from your tablet, and strict written answer audits. And open Settings to pair the Canvas, TimeEdit, and WISEflow browser extension, or replay this studio walkthrough anytime. You are all set — let us go crush your next exam.',
+          'Til slutt kan du trykke T når som helst for Adamlite KI — med sokratiske hint, håndskriftsjekk fra nettbrettet og streng vurdering av skriftlige svar. I Innstillinger kobler du til Canvas-, TimeEdit- og WISEflow-utvidelsen, og kan spille av denne omvisningen igjen når som helst. Alt er klart — lykke til med neste eksamen!'
         ),
-        placement: 'bottom',
+        previewCycleSec: 12,
+        shortcuts: [
+          { key: 'T', label: t('Open Adamlite AI', 'Åpne Adamlite KI'), highlight: true },
+          { key: ',', label: t('Settings & Sync', 'Innstillinger & Synk') },
+        ],
+        scenes: [
+          {
+            img: `${imgBase}/tools-1.webp`,
+            at: 0.0,
+            caption: t('Adamlite AI Socratic Tutor & Audits', 'Adamlite KI-veileder & vurdering'),
+            camStart: { scale: 1.02, x: -4, y: 2 },
+            camEnd: { scale: 1.26, x: -12, y: 6 },
+            cursor: { from: [54, 42], to: [82, 34], clickAt: 0.48 },
+            keycap: { key: 'T', label: t('Adamlite AI Tutor', 'Adamlite KI'), pulseAt: 0.16 },
+          },
+          {
+            img: `${imgBase}/tools-2.webp`,
+            at: 0.52,
+            caption: t('Canvas, TimeEdit & WISEflow Sync', 'Canvas-, TimeEdit- & WISEflow-synk'),
+            camStart: { scale: 1.06, x: 0, y: 2 },
+            camEnd: { scale: 1.26, x: 0, y: -4 },
+            cursor: { from: [74, 26], to: [50, 50], clickAt: 0.54 },
+          },
+        ],
       },
     ];
   }
@@ -222,47 +393,62 @@ window.StudySpotlightTour = (() => {
     } catch {}
   }
 
-  function pickBestSpeechVoice(langCode) {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-    const voices = window.speechSynthesis.getVoices?.() || [];
-    if (!voices.length) return null;
-    const wantNb = langCode === 'nb';
-    const matching = voices.filter((v) => {
-      const l = String(v.lang || '').toLowerCase();
-      return wantNb ? (l.startsWith('nb') || l.startsWith('no')) : l.startsWith('en');
-    });
-    const pool = matching.length ? matching : voices;
-    const scoreVoice = (v) => {
-      const name = String(v.name || '').toLowerCase();
-      const lang = String(v.lang || '').toLowerCase();
-      let score = 0;
-      if (/natural|neural|wavenet|studio|premium|enhanced|siri/i.test(name)) score += 60;
-      if (/google/i.test(name)) score += 38;
-      if (wantNb && /nora|henrik|ingrid/i.test(name)) score += 30;
-      if (!wantNb && /samantha|ava|zoe|allison|serena|daniel|jamie|aria|jenny/i.test(name)) score += 28;
-      if (!wantNb && (lang === 'en-us' || lang === 'en-gb')) score += 12;
-      if (v.localService) score += 6;
-      if (/compact|espeak|fred|albert|bad news|bells|boing|bubbles|cellos|whisper|zarvox/i.test(name)) score -= 80;
-      return score;
-    };
-    return [...pool].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0] || null;
+  function preloadStepAssets(step) {
+    if (!step || typeof window === 'undefined') return;
+    const langCode = isNb() ? 'nb' : 'en';
+    const audioBase = typeof window.STUDY_OS_TOUR_AUDIO_BASE === 'string'
+      ? window.STUDY_OS_TOUR_AUDIO_BASE.replace(/\/$/, '')
+      : DEFAULT_AUDIO_BASE;
+
+    for (const sc of step.scenes || []) {
+      if (sc?.img && !preloadedUrls.has(sc.img)) {
+        preloadedUrls.add(sc.img);
+        try {
+          const im = new Image();
+          im.decoding = 'async';
+          im.src = sc.img;
+        } catch {}
+      }
+    }
+    const mp3Url = `${audioBase}/${langCode}/step-${encodeURIComponent(step.id)}.mp3`;
+    if (!preloadedUrls.has(mp3Url) && typeof Audio !== 'undefined') {
+      preloadedUrls.add(mp3Url);
+      try {
+        const a = new Audio();
+        a.preload = 'metadata';
+        a.src = mp3Url;
+      } catch {}
+    }
+  }
+
+  function cleanupAudioBlob() {
+    if (activeAudioBlobUrl) {
+      try { URL.revokeObjectURL(activeAudioBlobUrl); } catch {}
+      activeAudioBlobUrl = '';
+    }
   }
 
   function stopVoice({ keepEnabled = true } = {}) {
     clearTimeout(autoAdvanceTimer);
     autoAdvanceTimer = 0;
     voiceSpeaking = false;
+    voiceBlockedHint = false;
     if (!keepEnabled) {
       voiceEnabled = false;
       autoPlayMode = false;
     }
     if (activeAudioEl) {
       try {
+        activeAudioEl.onplay = null;
+        activeAudioEl.onpause = null;
+        activeAudioEl.onended = null;
+        activeAudioEl.onerror = null;
         activeAudioEl.pause();
         activeAudioEl.src = '';
       } catch {}
       activeAudioEl = null;
     }
+    cleanupAudioBlob();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try { window.speechSynthesis.cancel(); } catch {}
     }
@@ -276,16 +462,19 @@ window.StudySpotlightTour = (() => {
     const autoBtn = cardEl.querySelector('#study-tour-autoplay-btn');
     const speedBtn = cardEl.querySelector('#study-tour-speed-btn');
     const waveEl = cardEl.querySelector('.tour-voice-wave');
+    const engineBadge = cardEl.querySelector('#study-tour-engine-badge');
+    const playOverlay = cardEl.querySelector('#study-tour-play-overlay');
+
     if (voiceBtn) {
-      voiceBtn.classList.toggle('is-active', voiceEnabled || voiceSpeaking);
-      voiceBtn.setAttribute('aria-pressed', String(voiceEnabled || voiceSpeaking));
+      voiceBtn.classList.toggle('is-active', voiceSpeaking);
+      voiceBtn.setAttribute('aria-pressed', String(voiceSpeaking));
       const lbl = voiceBtn.querySelector('[data-voice-lbl]');
       if (lbl) {
         lbl.textContent = voiceSpeaking
-          ? t('Pause voice', 'Pause stemme')
-          : voiceEnabled
-          ? t('Replay voice', 'Spill igjen')
-          : t('Voice guide', 'Stemmeguide');
+          ? t('Pause', 'Pause')
+          : activeAudioEl && activeAudioEl.currentTime > 0 && !activeAudioEl.ended
+          ? t('Resume', 'Fortsett')
+          : t('Play voice', 'Spill stemme');
       }
     }
     if (autoBtn) {
@@ -293,10 +482,16 @@ window.StudySpotlightTour = (() => {
       autoBtn.setAttribute('aria-pressed', String(autoPlayMode));
     }
     if (speedBtn) {
-      speedBtn.textContent = `${voiceRate.toFixed(2).replace(/0$/, '')}×`;
+      speedBtn.textContent = `${voiceRate.toFixed(2).replace(/\.?0+$/, '')}×`;
     }
     if (waveEl) {
       waveEl.classList.toggle('is-speaking', voiceSpeaking);
+    }
+    if (engineBadge) {
+      engineBadge.textContent = voiceSourceLabel;
+    }
+    if (playOverlay) {
+      playOverlay.hidden = !voiceBlockedHint;
     }
   }
 
@@ -310,9 +505,128 @@ window.StudySpotlightTour = (() => {
         if (active && autoPlayMode && myToken === stepToken) {
           goToStep(stepIndex + 1);
         }
-      }, 900);
+      }, 950);
     } else if (autoPlayMode && stepIndex >= stepsCount - 1) {
       autoPlayMode = false;
+      syncVoiceUiState();
+    }
+  }
+
+  async function tryWorkerGeminiTts(step, langCode) {
+    const api = document.documentElement?.dataset?.communityApi || '';
+    const token = (() => {
+      try { return localStorage.getItem('study-os-community-profile') || ''; } catch { return ''; }
+    })();
+    if (!api || !token || !step?.voiceScript) return null;
+    const res = await fetch(`${api}/ai/tts`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        text: step.voiceScript,
+        lang: langCode,
+        voice: 'Kore',
+      }),
+      credentials: 'omit',
+    });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (!blob || blob.size < 1000) return null;
+    return {
+      url: URL.createObjectURL(blob),
+      model: res.headers.get('X-StudyOS-TTS-Model') || 'gemini-4-live',
+    };
+  }
+
+  function attachAndPlayAudio(audio, myToken, stepsCount, { onLoadFail } = {}) {
+    audio.playbackRate = voiceRate;
+    activeAudioEl = audio;
+    let started = false;
+    audio.onplay = () => {
+      if (!active || myToken !== stepToken) return;
+      started = true;
+      voiceBlockedHint = false;
+      voiceSpeaking = true;
+      syncVoiceUiState();
+    };
+    audio.onpause = () => {
+      if (!active || myToken !== stepToken) return;
+      if (!audio.ended) {
+        voiceSpeaking = false;
+        syncVoiceUiState();
+      }
+    };
+    audio.onended = () => onNarrationEnded(myToken, stepsCount);
+    audio.onerror = () => {
+      if (activeAudioEl === audio) activeAudioEl = null;
+      if (!started && typeof onLoadFail === 'function') onLoadFail();
+    };
+    const p = audio.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch((err) => {
+        if (!active || myToken !== stepToken) return;
+        const name = String(err?.name || '');
+        if (name === 'NotAllowedError') {
+          // Browser blocked unmuted autoplay — keep studio clip loaded and show 1-click Play button
+          voiceSpeaking = false;
+          voiceBlockedHint = true;
+          syncVoiceUiState();
+          return;
+        }
+        if (activeAudioEl === audio) activeAudioEl = null;
+        if (typeof onLoadFail === 'function') onLoadFail();
+      });
+    }
+  }
+
+  function pickBestSpeechVoice(langCode) {
+    try {
+      const voices = window.speechSynthesis?.getVoices?.() || [];
+      if (!voices.length) return null;
+      const prefix = langCode === 'nb' ? /^(nb|no|nn)/i : /^en/i;
+      const matching = voices.filter((v) => prefix.test(String(v.lang || '')));
+      const pool = matching.length ? matching : voices;
+      return pool.find((v) => /premium|enhanced|natural|neural|samantha|ava|nora|henrik|google/i.test(String(v.name || ''))) || pool[0] || null;
+    } catch {
+      return null;
+    }
+  }
+
+  function speakWithWebSpeechFallback(step, langCode, myToken, stepsCount) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      voiceEnabled = false;
+      autoPlayMode = false;
+      syncVoiceUiState();
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utt = new SpeechSynthesisUtterance(step.voiceScript);
+      utt.lang = langCode === 'nb' ? 'nb-NO' : 'en-US';
+      const chosen = pickBestSpeechVoice(langCode);
+      if (chosen) utt.voice = chosen;
+      utt.rate = voiceRate;
+      utt.pitch = 1.0;
+      utt.onstart = () => {
+        if (!active || myToken !== stepToken) return;
+        voiceSourceLabel = t('Browser Voice', 'Nettleserstemme');
+        voiceSpeaking = true;
+        syncVoiceUiState();
+      };
+      utt.onend = () => onNarrationEnded(myToken, stepsCount);
+      utt.onerror = () => {
+        if (!active || myToken !== stepToken) return;
+        voiceSpeaking = false;
+        syncVoiceUiState();
+      };
+      activeUtterance = utt;
+      voiceSpeaking = true;
+      syncVoiceUiState();
+      window.speechSynthesis.speak(utt);
+    } catch {
+      voiceSpeaking = false;
       syncVoiceUiState();
     }
   }
@@ -324,116 +638,205 @@ window.StudySpotlightTour = (() => {
     const langCode = isNb() ? 'nb' : 'en';
     const audioBase = typeof window !== 'undefined' && typeof window.STUDY_OS_TOUR_AUDIO_BASE === 'string'
       ? window.STUDY_OS_TOUR_AUDIO_BASE.replace(/\/$/, '')
-      : '';
+      : DEFAULT_AUDIO_BASE;
+    const mp3Url = `${audioBase}/${langCode}/step-${encodeURIComponent(step.id)}.mp3`;
 
-    const speakWithWebSpeech = () => {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
-        voiceEnabled = false;
-        autoPlayMode = false;
-        window.StudyUI?.toast?.(t('Voiceover is not supported in this browser.', 'Stemmeguide støttes ikke i denne nettleseren.'));
-        syncVoiceUiState();
-        return;
-      }
-      try {
-        window.speechSynthesis.cancel();
-        const utt = new SpeechSynthesisUtterance(step.voiceScript);
-        utt.lang = langCode === 'nb' ? 'nb-NO' : 'en-US';
-        utt.rate = voiceRate;
-        utt.pitch = 1.0;
-        const bestVoice = pickBestSpeechVoice(langCode);
-        if (bestVoice) utt.voice = bestVoice;
-        utt.onstart = () => {
-          if (!active || myToken !== stepToken) return;
-          voiceSpeaking = true;
-          syncVoiceUiState();
-        };
-        utt.onend = () => onNarrationEnded(myToken, stepsCount);
-        utt.onerror = () => {
-          if (!active || myToken !== stepToken) return;
-          voiceSpeaking = false;
-          syncVoiceUiState();
-        };
-        activeUtterance = utt;
-        voiceSpeaking = true;
-        syncVoiceUiState();
-        window.speechSynthesis.speak(utt);
-      } catch {
-        voiceSpeaking = false;
-        syncVoiceUiState();
-      }
+    voiceSourceLabel = 'Gemini 4 TTS';
+    syncVoiceUiState();
+
+    const fallbackToLiveWorkerOrSpeech = () => {
+      if (!active || myToken !== stepToken || !voiceEnabled) return;
+      tryWorkerGeminiTts(step, langCode)
+        .then((live) => {
+          if (!active || myToken !== stepToken || !voiceEnabled) {
+            if (live?.url) try { URL.revokeObjectURL(live.url); } catch {}
+            return;
+          }
+          if (live?.url) {
+            cleanupAudioBlob();
+            activeAudioBlobUrl = live.url;
+            voiceSourceLabel = /^gemini-4/i.test(String(live.model || '')) ? 'Gemini 4 TTS' : 'Gemini TTS';
+            const liveAudio = new Audio(live.url);
+            attachAndPlayAudio(liveAudio, myToken, stepsCount, {
+              onLoadFail: () => speakWithWebSpeechFallback(step, langCode, myToken, stepsCount),
+            });
+          } else {
+            speakWithWebSpeechFallback(step, langCode, myToken, stepsCount);
+          }
+        })
+        .catch(() => {
+          if (active && myToken === stepToken && voiceEnabled) {
+            speakWithWebSpeechFallback(step, langCode, myToken, stepsCount);
+          }
+        });
     };
 
-    if (audioBase) {
-      const audio = new Audio(`${audioBase}/${langCode}/step-${encodeURIComponent(step.id)}.mp3`);
-      audio.playbackRate = voiceRate;
-      activeAudioEl = audio;
-      audio.onplay = () => {
-        if (!active || myToken !== stepToken) return;
-        voiceSpeaking = true;
-        syncVoiceUiState();
+    if (typeof Audio !== 'undefined') {
+      const audio = new Audio(mp3Url);
+      audio.preload = 'auto';
+      attachAndPlayAudio(audio, myToken, stepsCount, { onLoadFail: fallbackToLiveWorkerOrSpeech });
+    } else {
+      fallbackToLiveWorkerOrSpeech();
+    }
+  }
+
+  function getTimelineProgress(step, nowMs) {
+    if (activeAudioEl && Number.isFinite(activeAudioEl.duration) && activeAudioEl.duration > 0.2) {
+      const cur = Math.max(0, Math.min(activeAudioEl.duration, activeAudioEl.currentTime || 0));
+      return {
+        frac: cur / activeAudioEl.duration,
+        curSec: cur,
+        durSec: activeAudioEl.duration,
+        fromAudio: true,
       };
-      audio.onended = () => onNarrationEnded(myToken, stepsCount);
-      audio.onerror = () => {
-        if (activeAudioEl === audio) activeAudioEl = null;
-        speakWithWebSpeech();
-      };
-      audio.play().catch(() => {
-        if (activeAudioEl === audio) activeAudioEl = null;
-        speakWithWebSpeech();
-      });
-      return;
+    }
+    const cycleSec = Number(step?.previewCycleSec || 11);
+    const elapsedSec = ((nowMs - previewStartMs) / 1000) * voiceRate;
+    const rawFrac = (previewOffsetFrac + elapsedSec / cycleSec) % 1;
+    const frac = rawFrac < 0 ? rawFrac + 1 : rawFrac;
+    return {
+      frac,
+      curSec: frac * cycleSec,
+      durSec: cycleSec,
+      fromAudio: false,
+    };
+  }
+
+  function easeInOutCubic(x) {
+    const t0 = Math.max(0, Math.min(1, x));
+    return t0 < 0.5 ? 4 * t0 * t0 * t0 : 1 - Math.pow(-2 * t0 + 2, 3) / 2;
+  }
+
+  function tickCinemaFrame(nowMs) {
+    if (!active || !cardEl) return;
+    const steps = getSteps();
+    const step = steps[stepIndex];
+    if (!step) return;
+
+    const scenes = Array.isArray(step.scenes) ? step.scenes : [];
+    const tl = getTimelineProgress(step, nowMs);
+
+    // Update scrubber & timestamp UI
+    const scrubFill = cardEl.querySelector('#study-tour-scrub-fill');
+    const stageBar = cardEl.querySelector('#study-tour-stage-progress');
+    const timeEl = cardEl.querySelector('#study-tour-time');
+    const pct = `${(tl.frac * 100).toFixed(2)}%`;
+    if (scrubFill) scrubFill.style.width = pct;
+    if (stageBar) stageBar.style.width = pct;
+    if (timeEl) {
+      timeEl.textContent = tl.fromAudio
+        ? `${fmtSec(tl.curSec)} / ${fmtSec(tl.durSec)}`
+        : `${t('Preview', 'Forhåndsvisning')} · ${fmtSec(tl.curSec)}`;
     }
 
-    speakWithWebSpeech();
-  }
+    // Resolve active scene & local normalized progress [0..1] inside this scene
+    if (scenes.length) {
+      let activeIdx = 0;
+      for (let i = 0; i < scenes.length; i++) {
+        if (tl.frac >= Number(scenes[i].at || 0)) activeIdx = i;
+      }
+      const sc = scenes[activeIdx];
+      const startAt = Number(sc.at || 0);
+      const endAt = activeIdx < scenes.length - 1 ? Number(scenes[activeIdx + 1].at || 1) : 1.0;
+      const span = Math.max(0.05, endAt - startAt);
+      const localT = Math.max(0, Math.min(1, (tl.frac - startAt) / span));
+      const eased = easeInOutCubic(localT);
 
-  function isVisibleRect(el) {
-    if (!el || !el.isConnected) return false;
-    const style = window.getComputedStyle(el);
-    if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
-    const r = el.getBoundingClientRect();
-    return r.width > 4 && r.height > 4;
-  }
+      // Update scene layer visibility + smooth Screen-Studio Ken Burns pan & zoom!
+      const layers = cardEl.querySelectorAll('.tour-scene-layer');
+      layers.forEach((layer, idx) => {
+        const isOn = idx === activeIdx;
+        layer.classList.toggle('is-active', isOn);
+        const img = layer.querySelector('img');
+        if (img && isOn) {
+          const s0 = sc.camStart || { scale: 1.0, x: 0, y: 0 };
+          const s1 = sc.camEnd || { scale: 1.18, x: 0, y: 0 };
+          const scale = Math.max(1.0, s0.scale + (s1.scale - s0.scale) * eased);
+          const rawX = s0.x + (s1.x - s0.x) * eased;
+          const rawY = s0.y + (s1.y - s0.y) * eased;
+          // Mathematically clamp pan inside zoomed bounds so black edges can NEVER appear
+          const maxShift = Math.max(0, ((scale - 1) / (2 * scale)) * 100);
+          const tx = Math.max(-maxShift, Math.min(maxShift, rawX));
+          const ty = Math.max(-maxShift, Math.min(maxShift, rawY));
+          img.style.transform = `scale(${scale.toFixed(4)}) translate3d(${tx.toFixed(2)}%, ${ty.toFixed(2)}%, 0)`;
+        }
+      });
 
-  function findTarget(step) {
-    const selectors = [step.selector, step.fallbackSelector].filter(Boolean);
-    for (const sel of selectors) {
-      const list = document.querySelectorAll(sel);
-      for (const el of list) {
-        if (isVisibleRect(el)) return el;
+      // Update animated cursor + click ripple
+      const cursorEl = cardEl.querySelector('#study-tour-cursor');
+      if (cursorEl) {
+        if (sc.cursor) {
+          const cx = sc.cursor.from[0] + (sc.cursor.to[0] - sc.cursor.from[0]) * easeInOutCubic(Math.min(1, localT * 1.25));
+          const cy = sc.cursor.from[1] + (sc.cursor.to[1] - sc.cursor.from[1]) * easeInOutCubic(Math.min(1, localT * 1.25));
+          const clickAt = Number(sc.cursor.clickAt ?? 0.52);
+          const clicking = localT >= clickAt && localT <= clickAt + 0.16;
+          cursorEl.hidden = false;
+          cursorEl.style.left = `${cx.toFixed(2)}%`;
+          cursorEl.style.top = `${cy.toFixed(2)}%`;
+          cursorEl.classList.toggle('is-clicking', clicking);
+        } else {
+          cursorEl.hidden = true;
+        }
+      }
+
+      // Update floating 3D keycap HUD pill
+      const keyHud = cardEl.querySelector('#study-tour-keyhud');
+      if (keyHud) {
+        if (sc.keycap) {
+          const pulseAt = Number(sc.keycap.pulseAt ?? 0.25);
+          const pressed = localT >= pulseAt && localT <= pulseAt + 0.24;
+          keyHud.hidden = false;
+          if (lastRenderedSceneIdx !== activeIdx) {
+            keyHud.innerHTML = `<kbd>${esc(sc.keycap.key)}</kbd><span>${esc(sc.keycap.label)}</span>`;
+          }
+          keyHud.classList.toggle('is-pressed', pressed);
+        } else {
+          keyHud.hidden = true;
+        }
+      }
+
+      // Update scene caption & pills on scene transition
+      if (lastRenderedSceneIdx !== activeIdx) {
+        lastRenderedSceneIdx = activeIdx;
+        const capEl = cardEl.querySelector('#study-tour-scene-caption');
+        if (capEl) capEl.textContent = sc.caption || '';
+        cardEl.querySelectorAll('[data-scene-jump]').forEach((btn) => {
+          const bIdx = Number(btn.dataset.sceneJump || 0);
+          btn.classList.toggle('is-active', bIdx === activeIdx);
+          btn.setAttribute('aria-pressed', String(bIdx === activeIdx));
+        });
       }
     }
-    return null;
+
+    rafTimeline = requestAnimationFrame(tickCinemaFrame);
   }
 
-  function clearTargetHighlight() {
-    if (activeTargetEl && activeTargetEl.isConnected) {
-      activeTargetEl.classList.remove('tour-spotlight-target');
+  function seekToFraction(frac) {
+    const clamped = Math.max(0, Math.min(0.99, Number(frac) || 0));
+    lastRenderedSceneIdx = -1;
+    if (activeAudioEl && Number.isFinite(activeAudioEl.duration) && activeAudioEl.duration > 0.2) {
+      activeAudioEl.currentTime = clamped * activeAudioEl.duration;
+    } else {
+      previewStartMs = performance.now();
+      previewOffsetFrac = clamped;
     }
-    activeTargetEl = null;
   }
 
   function ensureOverlay() {
     if (overlayEl && overlayEl.isConnected) return;
     overlayEl = document.createElement('div');
     overlayEl.id = 'study-tour-overlay';
-    overlayEl.className = 'study-tour-overlay';
+    overlayEl.className = 'study-tour-overlay is-cinema';
     overlayEl.setAttribute('aria-hidden', 'false');
-
-    ringEl = document.createElement('div');
-    ringEl.id = 'study-tour-ring';
-    ringEl.className = 'study-tour-ring';
-    ringEl.setAttribute('aria-hidden', 'true');
 
     cardEl = document.createElement('section');
     cardEl.id = 'study-tour-popover';
-    cardEl.className = 'study-tour-popover';
+    cardEl.className = 'study-tour-popover is-cinema';
     cardEl.setAttribute('role', 'dialog');
     cardEl.setAttribute('aria-modal', 'true');
     cardEl.setAttribute('aria-labelledby', 'study-tour-title');
     cardEl.tabIndex = -1;
 
-    overlayEl.appendChild(ringEl);
     overlayEl.appendChild(cardEl);
     document.body.appendChild(overlayEl);
 
@@ -442,107 +845,12 @@ window.StudySpotlightTour = (() => {
     });
   }
 
-  function positionSpotlightAndCard(target, step) {
-    if (!overlayEl || !ringEl || !cardEl) return;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const pad = vw < 640 ? 6 : 10;
-
-    let rect = null;
-    if (target && isVisibleRect(target)) {
-      const raw = target.getBoundingClientRect();
-      const maxH = Math.min(Math.max(120, vh * 0.42), 360);
-      const clampedTop = Math.max(8, Math.min(raw.top, vh - 80));
-      const clampedLeft = Math.max(8, Math.min(raw.left, vw - 40));
-      const clampedW = Math.max(36, Math.min(raw.width, vw - clampedLeft - 8));
-      const clampedH = Math.max(32, Math.min(raw.height, maxH, vh - clampedTop - 8));
-      rect = {
-        top: Math.max(4, clampedTop - pad),
-        left: Math.max(4, clampedLeft - pad),
-        width: Math.min(vw - 8, clampedW + pad * 2),
-        height: Math.min(vh - 8, clampedH + pad * 2),
-      };
-      rect.bottom = rect.top + rect.height;
-      rect.right = rect.left + rect.width;
-    }
-
-    if (rect) {
-      ringEl.classList.remove('is-centered');
-      ringEl.style.top = `${Math.round(rect.top)}px`;
-      ringEl.style.left = `${Math.round(rect.left)}px`;
-      ringEl.style.width = `${Math.round(rect.width)}px`;
-      ringEl.style.height = `${Math.round(rect.height)}px`;
-    } else {
-      ringEl.classList.add('is-centered');
-      ringEl.style.top = `${Math.round(vh * 0.5)}px`;
-      ringEl.style.left = `${Math.round(vw * 0.5)}px`;
-      ringEl.style.width = '0px';
-      ringEl.style.height = '0px';
-    }
-
-    cardEl.style.maxWidth = `${Math.min(420, vw - 24)}px`;
-    const cardRect = cardEl.getBoundingClientRect();
-    const cw = cardRect.width || Math.min(410, vw - 24);
-    const ch = cardRect.height || 260;
-    const gap = 14;
-
-    let top = Math.round((vh - ch) / 2);
-    let left = Math.round((vw - cw) / 2);
-
-    if (rect) {
-      const spaceBelow = vh - rect.bottom - gap;
-      const spaceAbove = rect.top - gap;
-      if (step.placement !== 'top' && spaceBelow >= ch + 12) {
-        top = Math.round(rect.bottom + gap);
-      } else if (spaceAbove >= ch + 12) {
-        top = Math.round(rect.top - ch - gap);
-      } else {
-        top = Math.max(12, Math.min(vh - ch - 14, Math.round(rect.bottom + gap)));
-      }
-      const centerX = rect.left + rect.width / 2 - cw / 2;
-      left = Math.max(12, Math.min(vw - cw - 12, Math.round(centerX)));
-    }
-
-    cardEl.style.top = `${Math.max(10, Math.min(vh - ch - 10, top))}px`;
-    cardEl.style.left = `${Math.max(10, Math.min(vw - cw - 10, left))}px`;
-  }
-
-  function renderVisualDemoHtml(demoId) {
-    if (demoId !== 'runner-ref-o') return '';
-    return `
-      <div class="tour-ref-demo" aria-hidden="true">
-        <div class="tour-ref-demo-pane is-ref">
-          <div class="tour-ref-demo-bar">
-            <span class="tour-ref-pill is-on">Needed</span>
-            <span class="tour-ref-pill">Map</span>
-            <span class="tour-ref-pill">Search ↑↓</span>
-          </div>
-          <div class="tour-ref-demo-lines">
-            <span class="is-accent"></span>
-            <span></span>
-            <span class="is-short"></span>
-          </div>
-        </div>
-        <div class="tour-ref-demo-key">
-          <kbd>O</kbd>
-          <small>${esc(t('expands', 'åpner'))}</small>
-        </div>
-        <div class="tour-ref-demo-pane is-q">
-          <div class="tour-ref-demo-bar">
-            <span class="tour-ref-pill">Question · 1–5</span>
-          </div>
-          <div class="tour-ref-demo-lines">
-            <span></span>
-            <span class="is-short"></span>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
   function renderCard(step, idx, steps) {
     const total = steps.length;
     const isLast = idx === total - 1;
+    const scenes = Array.isArray(step.scenes) ? step.scenes : [];
+    lastRenderedSceneIdx = -1;
+
     const dotsHtml = steps.map((s, i) =>
       `<button type="button" class="tour-dot${i === idx ? ' is-active' : i < idx ? ' is-done' : ''}" data-tour-jump="${i}" aria-label="${esc(`${t('Step', 'Steg')} ${i + 1}: ${s.title}`)}" title="${esc(s.title)}"></button>`
     ).join('');
@@ -553,28 +861,77 @@ window.StudySpotlightTour = (() => {
         ).join('')}</div>`
       : '';
 
-    const demoHtml = renderVisualDemoHtml(step.visualDemo);
+    const sceneLayersHtml = scenes.map((sc, i) => `
+      <div class="tour-scene-layer${i === 0 ? ' is-active' : ''}" data-scene-idx="${i}">
+        <img src="${esc(sc.img)}" alt="${esc(sc.caption || step.title)}" decoding="async" loading="eager">
+      </div>
+    `).join('');
+
+    const scenePillsHtml = scenes.length > 1
+      ? `<div class="tour-scene-pills" role="group" aria-label="${esc(t('Demo scenes', 'Demo-scener'))}">
+          ${scenes.map((sc, i) =>
+            `<button type="button" class="tour-scene-pill${i === 0 ? ' is-active' : ''}" data-scene-jump="${i}" aria-pressed="${i === 0 ? 'true' : 'false'}" title="${esc(sc.caption || '')}">${i + 1}</button>`
+          ).join('')}
+        </div>`
+      : '';
 
     cardEl.innerHTML = `
-      <div class="tour-card-top">
+      <div class="tour-cinema-head">
         <div class="tour-card-meta">
           <span class="badge live">${esc(step.badge)}</span>
           <span class="tour-step-count">${idx + 1} / ${total}</span>
         </div>
-        <div class="tour-voice-bar">
-          <button type="button" class="tour-voice-btn${voiceEnabled || voiceSpeaking ? ' is-active' : ''}" id="study-tour-voice-btn" aria-pressed="${voiceEnabled || voiceSpeaking ? 'true' : 'false'}" title="${esc(t('Listen to a slow voiceover explanation of this feature', 'Lytt til en rolig stemmeguide for denne funksjonen'))}">
-            <span class="tour-voice-wave${voiceSpeaking ? ' is-speaking' : ''}" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span data-voice-lbl>${esc(voiceSpeaking ? t('Pause voice', 'Pause stemme') : voiceEnabled ? t('Replay voice', 'Spill igjen') : t('Voice guide', 'Stemmeguide'))}</span>
+        <button type="button" class="mini-tool-btn tour-close-x" id="study-tour-close" aria-label="${esc(t('Close walkthrough', 'Lukk omvisning'))}">×</button>
+      </div>
+
+      <div class="tour-cinema-stage" id="study-tour-stage">
+        <div class="tour-cinema-chrome" aria-hidden="true">
+          <span class="tour-chrome-dot"></span><span class="tour-chrome-dot"></span><span class="tour-chrome-dot"></span>
+          <span class="tour-chrome-url">studyos.no · ${esc(step.badge)}</span>
+        </div>
+        <div class="tour-cinema-viewport">
+          ${sceneLayersHtml}
+          <div class="tour-cursor" id="study-tour-cursor" hidden aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <path d="M5 3.5L18.5 12.2L12.1 13.7L9.3 19.6L5 3.5Z" fill="#0f172a" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+            </svg>
+            <span class="tour-cursor-ripple"></span>
+          </div>
+          <div class="tour-keyhud" id="study-tour-keyhud" hidden aria-hidden="true"></div>
+          <button type="button" class="tour-play-overlay" id="study-tour-play-overlay" hidden>
+            <span class="tour-play-tri" aria-hidden="true">▶</span>
+            <span>${esc(t('Play Gemini 4 Voice', 'Spill Gemini 4-stemme'))}</span>
           </button>
-          <button type="button" class="tour-voice-mini${autoPlayMode ? ' is-active' : ''}" id="study-tour-autoplay-btn" aria-pressed="${autoPlayMode ? 'true' : 'false'}" title="${esc(t('Auto-advance through every feature like a narrated walkthrough video', 'Gå automatisk gjennom alle funksjoner som en guidet video'))}">${esc(t('Auto-play', 'Auto-spill'))}</button>
-          <button type="button" class="tour-voice-mini" id="study-tour-speed-btn" title="${esc(t('Narration speed', 'Fortellerhastighet'))}">${voiceRate.toFixed(2).replace(/0$/, '')}×</button>
-          <button type="button" class="mini-tool-btn tour-close-x" id="study-tour-close" aria-label="${esc(t('Skip tour', 'Hopp over omvisning'))}">×</button>
+          <div class="tour-stage-hud-bottom">
+            <span class="tour-scene-caption" id="study-tour-scene-caption">${esc(scenes[0]?.caption || '')}</span>
+            ${scenePillsHtml}
+          </div>
+          <div class="tour-stage-progress-track" aria-hidden="true">
+            <div class="tour-stage-progress-fill" id="study-tour-stage-progress"></div>
+          </div>
         </div>
       </div>
-      <h2 id="study-tour-title" class="tour-card-title">${esc(step.title)}</h2>
-      <p class="tour-card-body">${esc(step.body)}</p>
-      ${demoHtml}
-      ${shortcutsHtml}
+
+      <div class="tour-audio-deck">
+        <button type="button" class="tour-voice-btn${voiceSpeaking ? ' is-active' : ''}" id="study-tour-voice-btn" aria-pressed="${voiceSpeaking ? 'true' : 'false'}" title="${esc(t('Play or pause Gemini Studio voiceover (Space)', 'Spill eller pause Gemini-stemmeguide (Mellomrom)'))}">
+          <span class="tour-voice-wave${voiceSpeaking ? ' is-speaking' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span data-voice-lbl>${esc(voiceSpeaking ? t('Pause', 'Pause') : t('Play voice', 'Spill stemme'))}</span>
+        </button>
+        <button type="button" class="tour-scrub" id="study-tour-scrub" aria-label="${esc(t('Seek walkthrough timeline', 'Spol i omvisningen'))}">
+          <span class="tour-scrub-track"><span class="tour-scrub-fill" id="study-tour-scrub-fill"></span></span>
+        </button>
+        <span class="tour-time" id="study-tour-time">0:00</span>
+        <span class="tour-engine-badge" id="study-tour-engine-badge">${esc(voiceSourceLabel)}</span>
+        <button type="button" class="tour-voice-mini${autoPlayMode ? ' is-active' : ''}" id="study-tour-autoplay-btn" aria-pressed="${autoPlayMode ? 'true' : 'false'}" title="${esc(t('Auto-advance through every feature like a narrated video', 'Gå automatisk gjennom alle stegene som en guidet video'))}">${esc(t('Auto-play', 'Auto-spill'))}</button>
+        <button type="button" class="tour-voice-mini" id="study-tour-speed-btn" title="${esc(t('Playback speed', 'Avspillingshastighet'))}">${voiceRate.toFixed(2).replace(/\.?0+$/, '')}×</button>
+      </div>
+
+      <div class="tour-copy-block">
+        <h2 id="study-tour-title" class="tour-card-title">${esc(step.title)}</h2>
+        <p class="tour-card-body">${esc(step.body)}</p>
+        ${shortcutsHtml}
+      </div>
+
       <div class="tour-card-foot">
         <div class="tour-dots" role="tablist" aria-label="${esc(t('Tour steps', 'Omvisningssteg'))}">${dotsHtml}</div>
         <div class="tour-card-actions">
@@ -589,58 +946,73 @@ window.StudySpotlightTour = (() => {
     cardEl.querySelector('#study-tour-close')?.addEventListener('click', () => finish(true));
     cardEl.querySelector('#study-tour-skip')?.addEventListener('click', () => finish(true));
     cardEl.querySelector('#study-tour-prev')?.addEventListener('click', () => {
-      autoPlayMode = false;
       goToStep(stepIndex - 1);
     });
     cardEl.querySelector('#study-tour-next')?.addEventListener('click', () => {
-      autoPlayMode = false;
       if (isLast) finish(false);
       else goToStep(stepIndex + 1);
     });
     cardEl.querySelectorAll('[data-tour-jump]').forEach((dot) => {
       dot.addEventListener('click', () => {
-        autoPlayMode = false;
         goToStep(Number(dot.dataset.tourJump || 0));
       });
     });
-    cardEl.querySelector('#study-tour-voice-btn')?.addEventListener('click', () => {
+    cardEl.querySelectorAll('[data-scene-jump]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sIdx = Number(btn.dataset.sceneJump || 0);
+        const targetScene = scenes[sIdx];
+        if (targetScene) seekToFraction(Number(targetScene.at || 0) + 0.005);
+      });
+    });
+    cardEl.querySelector('#study-tour-scrub')?.addEventListener('click', (ev) => {
+      const rect = ev.currentTarget.getBoundingClientRect();
+      if (rect.width > 0) {
+        seekToFraction((ev.clientX - rect.left) / rect.width);
+      }
+    });
+
+    const togglePlayVoice = () => {
+      if (voiceSpeaking && activeAudioEl) {
+        activeAudioEl.pause();
+        voiceSpeaking = false;
+        syncVoiceUiState();
+        return;
+      }
+      if (!voiceSpeaking && activeAudioEl && !activeAudioEl.ended && activeAudioEl.src) {
+        voiceEnabled = true;
+        voiceBlockedHint = false;
+        activeAudioEl.playbackRate = voiceRate;
+        activeAudioEl.play().catch(() => speakStep(step, stepToken, total));
+        return;
+      }
       if (voiceSpeaking) {
         stopVoice({ keepEnabled: false });
       } else {
         voiceEnabled = true;
         speakStep(step, stepToken, total);
       }
-    });
+    };
+
+    cardEl.querySelector('#study-tour-voice-btn')?.addEventListener('click', togglePlayVoice);
+    cardEl.querySelector('#study-tour-play-overlay')?.addEventListener('click', togglePlayVoice);
+
     cardEl.querySelector('#study-tour-autoplay-btn')?.addEventListener('click', () => {
       autoPlayMode = !autoPlayMode;
-      if (autoPlayMode) {
+      if (autoPlayMode && !voiceSpeaking) {
         voiceEnabled = true;
         speakStep(step, stepToken, total);
-      } else {
-        stopVoice({ keepEnabled: false });
       }
       syncVoiceUiState();
     });
     cardEl.querySelector('#study-tour-speed-btn')?.addEventListener('click', () => {
-      const speeds = [0.85, 0.94, 1.05, 1.15];
-      const nextIdx = (speeds.findIndex((s) => Math.abs(s - voiceRate) < 0.03) + 1) % speeds.length;
+      const speeds = [0.9, 1.0, 1.15, 1.3];
+      const nextIdx = (speeds.findIndex((s) => Math.abs(s - voiceRate) < 0.04) + 1) % speeds.length;
       voiceRate = speeds[nextIdx];
       saveVoicePrefs();
+      if (activeAudioEl) {
+        try { activeAudioEl.playbackRate = voiceRate; } catch {}
+      }
       syncVoiceUiState();
-      if (voiceSpeaking) speakStep(step, stepToken, total);
-    });
-  }
-
-  function scheduleReposition() {
-    if (!active) return;
-    cancelAnimationFrame(rafRepos);
-    rafRepos = requestAnimationFrame(() => {
-      if (!active) return;
-      const steps = getSteps();
-      const step = steps[stepIndex];
-      if (!step) return;
-      const target = activeTargetEl && isVisibleRect(activeTargetEl) ? activeTargetEl : findTarget(step);
-      positionSpotlightAndCard(target, step);
     });
   }
 
@@ -650,14 +1022,15 @@ window.StudySpotlightTour = (() => {
     if (ev.key === 'Escape') {
       ev.preventDefault();
       finish(true);
-    } else if (ev.key === 'ArrowRight' || (ev.key === 'Enter' && document.activeElement?.closest('#study-tour-popover') && document.activeElement.id === 'study-tour-next')) {
+    } else if (ev.key === ' ' && !ev.target?.closest?.('input, textarea, select')) {
       ev.preventDefault();
-      autoPlayMode = false;
+      cardEl?.querySelector('#study-tour-voice-btn')?.click();
+    } else if (ev.key === 'ArrowRight') {
+      ev.preventDefault();
       if (stepIndex >= steps.length - 1) finish(false);
       else goToStep(stepIndex + 1);
     } else if (ev.key === 'ArrowLeft' && stepIndex > 0) {
       ev.preventDefault();
-      autoPlayMode = false;
       goToStep(stepIndex - 1);
     }
   }
@@ -671,78 +1044,48 @@ window.StudySpotlightTour = (() => {
     const step = steps[clamped];
 
     stopVoice({ keepEnabled: true });
-    clearTargetHighlight();
+    previewStartMs = performance.now();
+    previewOffsetFrac = 0;
 
+    // Quietly transition real workspace view behind the frosted cinema backdrop
     if (step.nav && typeof window.StudyApp?.navigate === 'function') {
-      try {
-        await window.StudyApp.navigate(step.nav);
-      } catch {}
+      window.StudyApp.navigate(step.nav).catch(() => {});
     }
     if (!active || myToken !== stepToken) return;
-
-    const waitMs = Number(step.waitMs || 120);
-    if (waitMs > 0) {
-      await new Promise((resolve) => setTimeout(resolve, waitMs));
-    }
-    if (!active || myToken !== stepToken) return;
-
-    let target = findTarget(step);
-    if (!target && step.nav === 'community') {
-      await new Promise((resolve) => setTimeout(resolve, 350));
-      if (!active || myToken !== stepToken) return;
-      target = findTarget(step);
-    }
-
-    if (target) {
-      const rect = target.getBoundingClientRect();
-      const needsScroll = rect.top < 72 || rect.top > window.innerHeight * 0.55;
-      if (needsScroll && !target.closest('#global-header')) {
-        try {
-          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          await new Promise((resolve) => setTimeout(resolve, 260));
-        } catch {}
-      }
-      if (!active || myToken !== stepToken) return;
-      activeTargetEl = target;
-      target.classList.add('tour-spotlight-target');
-    }
 
     renderCard(step, clamped, steps);
     cardEl.classList.remove('is-pop');
     void cardEl.offsetWidth;
     cardEl.classList.add('is-pop');
-    positionSpotlightAndCard(target, step);
 
-    setTimeout(() => {
-      if (active && myToken === stepToken) scheduleReposition();
-    }, 220);
+    // Preload next step's retina scenes and Gemini TTS clip for zero-latency transitions
+    if (clamped + 1 < steps.length) {
+      preloadStepAssets(steps[clamped + 1]);
+    }
 
     if (voiceEnabled) {
       speakStep(step, myToken, steps.length);
     }
 
-    window.requestAnimationFrame(() => {
-      cardEl?.querySelector('#study-tour-next')?.focus?.({ preventScroll: true });
-    });
+    cancelAnimationFrame(rafTimeline);
+    rafTimeline = requestAnimationFrame(tickCinemaFrame);
   }
 
   function finish(skipped = false) {
     if (!active) return;
     active = false;
     stepToken++;
+    cancelAnimationFrame(rafTimeline);
+    rafTimeline = 0;
     stopVoice({ keepEnabled: false });
     markSeen();
-    clearTargetHighlight();
-    window.removeEventListener('resize', scheduleReposition);
-    window.removeEventListener('scroll', scheduleReposition, true);
     document.removeEventListener('keydown', onKeyDown, true);
     if (overlayEl) {
       overlayEl.classList.remove('is-visible');
       const elToRemove = overlayEl;
       overlayEl = null;
-      ringEl = null;
       cardEl = null;
-      setTimeout(() => elToRemove.remove(), 200);
+      setTimeout(() => elToRemove.remove(), 220);
     }
     if (restoreView && restoreView !== 'runner' && typeof window.StudyApp?.navigate === 'function') {
       const cur = window.StudyApp.getCurrentView?.() || '';
@@ -755,7 +1098,7 @@ window.StudySpotlightTour = (() => {
     }
   }
 
-  function start({ force = false, autoVoice = false } = {}) {
+  function start({ force = false, autoVoice = true } = {}) {
     if (active) return false;
     if (!force && hasSeen()) return false;
     const runnerEl = document.getElementById('view-runner');
@@ -771,8 +1114,6 @@ window.StudySpotlightTour = (() => {
     autoPlayMode = Boolean(autoVoice);
 
     ensureOverlay();
-    window.addEventListener('resize', scheduleReposition);
-    window.addEventListener('scroll', scheduleReposition, true);
     document.addEventListener('keydown', onKeyDown, true);
 
     window.requestAnimationFrame(() => {
@@ -784,11 +1125,17 @@ window.StudySpotlightTour = (() => {
 
   function maybeStartAfterSignup() {
     if (hasSeen() || active) return;
+    try {
+      if (new URLSearchParams(window.location.search).get('desktop_auth') === '1') return;
+    } catch {}
     setTimeout(() => {
+      try {
+        if (new URLSearchParams(window.location.search).get('desktop_auth') === '1') return;
+      } catch {}
       const runnerEl = document.getElementById('view-runner');
       if (runnerEl && !runnerEl.hidden) return;
       if (document.querySelector('dialog[open]')) return;
-      start({ force: false });
+      start({ force: false, autoVoice: true });
     }, 650);
   }
 

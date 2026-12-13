@@ -134,8 +134,9 @@ test('Report 10 (e3a5139a): Flagship first-login Spotlight Tour includes O Refer
   assert.match(tourCode, /study-tour-speed-btn/);
   assert.match(tourCode, /pickBestSpeechVoice/);
 
-  // All login & signup paths trigger maybeStartAfterSignup (guarded by hasSeen)
-  const triggerCount = (communitySrc.match(/StudySpotlightTour\?\.maybeStartAfterSignup\?\.\(\)/g) || []).length;
+  // All login & signup paths trigger maybeStartAfterSignup (guarded by hasSeen & desktop_auth)
+  assert.match(communitySrc, /StudySpotlightTour\?\.maybeStartAfterSignup\?\.\(\)/);
+  const triggerCount = (communitySrc.match(/(?:StudySpotlightTour\?\.maybeStartAfterSignup\?\.\(\)|maybeStartTour\(\))/g) || []).length;
   assert.ok(triggerCount >= 5, `Expected >=5 login/signup tour hooks in community.js, got ${triggerCount}`);
 
   // Live first-time Runner O coachmark

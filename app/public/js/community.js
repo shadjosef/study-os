@@ -2049,6 +2049,9 @@ window.StudyCommunity = (() => {
       return unlocked;
     }
 
+    const maybeStartTour = () => {
+      if (!parseDesktopAuthRequest()) window.StudySpotlightTour?.maybeStartAfterSignup?.();
+    };
     if (isDesktopLoopback) {
       root.querySelector('#community-desktop-web-cta')?.addEventListener('click', (ev) => {
         const btn = ev.currentTarget;
@@ -2075,7 +2078,7 @@ window.StudyCommunity = (() => {
           const unlocked = await finalizeCodeAndArchive();
           toast(unlocked ? `Welcome back, ${res.nickname}! Course PDFs unlocked.` : `Welcome back, ${res.nickname}!`);
           await onSignedIn();
-          window.StudySpotlightTour?.maybeStartAfterSignup?.();
+          maybeStartTour();
         } catch (err) {
           status.textContent = err.message || 'Google sign-in failed.';
         }
@@ -2169,7 +2172,7 @@ window.StudyCommunity = (() => {
       const provName = providerDisplayName(res.provider || element.dataset.oauthProvider);
       toast(unlocked ? `Welcome, ${res.nickname}! Course PDFs unlocked.` : `Welcome, ${res.nickname}! ${provName} Sign-In is now linked.`);
       await onSignedIn();
-      window.StudySpotlightTour?.maybeStartAfterSignup?.();
+      maybeStartTour();
     }, status);
 
     const joinNewsletterCb = root.querySelector('#community-join input[name="newsletterOptIn"]');
@@ -2211,7 +2214,7 @@ window.StudyCommunity = (() => {
           const unlocked = await finalizeCodeAndArchive();
           toast(unlocked ? `Welcome back, ${res.nickname}! Course PDFs unlocked.` : `Welcome back, ${res.nickname}!`);
           await onSignedIn();
-          window.StudySpotlightTour?.maybeStartAfterSignup?.();
+          maybeStartTour();
         } catch (err) {
           status.textContent = err?.name === 'NotAllowedError'
             ? 'Passkey sign-in was cancelled.'
@@ -2252,7 +2255,7 @@ window.StudyCommunity = (() => {
         await openSecuritySheet();
         window.requestAnimationFrame(() => document.getElementById('sec-add-passkey')?.focus());
       } else {
-        window.StudySpotlightTour?.maybeStartAfterSignup?.();
+        maybeStartTour();
       }
     }, status);
 
@@ -2266,7 +2269,7 @@ window.StudyCommunity = (() => {
       const unlocked = await finalizeCodeAndArchive();
       toast(unlocked ? `Linked as ${res.nickname}! Course PDFs unlocked.` : `Linked as ${res.nickname}!`);
       await onSignedIn();
-      window.StudySpotlightTour?.maybeStartAfterSignup?.();
+      maybeStartTour();
     }, status);
 
     action(root.querySelector('#community-sign-in'), async (form, element) => {
@@ -2283,7 +2286,7 @@ window.StudyCommunity = (() => {
       await finalizeCodeAndArchive();
       element.reset();
       await onSignedIn();
-      window.StudySpotlightTour?.maybeStartAfterSignup?.();
+      maybeStartTour();
     }, status);
 
     if (pendingOAuthJoin?.ticket) {

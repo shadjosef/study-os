@@ -1,0 +1,153 @@
+{
+  "engine": "Gemini 4 Live TTS",
+  "model": "gemini-4-live",
+  "voice": "Kore",
+  "generatedAt": "2026-12-13T14:28:34Z",
+  "totalBytes": 2411280,
+  "clips": [
+    {
+      "id": "home",
+      "lang": "en",
+      "file": "en/step-home.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 18.02,
+      "bytes": 144621
+    },
+    {
+      "id": "reference-o",
+      "lang": "en",
+      "file": "en/step-reference-o.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 23.39,
+      "bytes": 187629
+    },
+    {
+      "id": "timer",
+      "lang": "en",
+      "file": "en/step-timer.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 18.11,
+      "bytes": 145389
+    },
+    {
+      "id": "exams",
+      "lang": "en",
+      "file": "en/step-exams.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 17.04,
+      "bytes": 136749
+    },
+    {
+      "id": "notes",
+      "lang": "en",
+      "file": "en/step-notes.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 17.79,
+      "bytes": 142893
+    },
+    {
+      "id": "metrics",
+      "lang": "en",
+      "file": "en/step-metrics.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 18.23,
+      "bytes": 146349
+    },
+    {
+      "id": "community",
+      "lang": "en",
+      "file": "en/step-community.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 14.61,
+      "bytes": 117357
+    },
+    {
+      "id": "tools",
+      "lang": "en",
+      "file": "en/step-tools.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 19.64,
+      "bytes": 157677
+    },
+    {
+      "id": "home",
+      "lang": "nb",
+      "file": "nb/step-home.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 19.95,
+      "bytes": 160173
+    },
+    {
+      "id": "reference-o",
+      "lang": "nb",
+      "file": "nb/step-reference-o.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 25.79,
+      "bytes": 206829
+    },
+    {
+      "id": "timer",
+      "lang": "nb",
+      "file": "nb/step-timer.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 18.42,
+      "bytes": 147885
+    },
+    {
+      "id": "exams",
+      "lang": "nb",
+      "file": "nb/step-exams.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 19.25,
+      "bytes": 154413
+    },
+    {
+      "id": "notes",
+      "lang": "nb",
+      "file": "nb/step-notes.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 17.42,
+      "bytes": 139821
+    },
+    {
+      "id": "metrics",
+      "lang": "nb",
+      "file": "nb/step-metrics.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 16.17,
+      "bytes": 130029
+    },
+    {
+      "id": "community",
+      "lang": "nb",
+      "file": "nb/step-community.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 15.44,
+      "bytes": 124077
+    },
+    {
+      "id": "tools",
+      "lang": "nb",
+      "file": "nb/step-tools.mp3",
+      "model": "gemini-4-live",
+      "voice": "Kore",
+      "durationSec": 21.11,
+      "bytes": 169389
+    }
+  ]
+}
