@@ -1311,20 +1311,208 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     return index;
   }
 
-  function countTokenHits(haystack, tokens) {
+  const REF_SEARCH_SORT_KEY = 'study-os-ref-search-sort';
+  function getRefSearchSort() {
+    try {
+      return localStorage.getItem(REF_SEARCH_SORT_KEY) === 'hits' ? 'hits' : 'chapter';
+    } catch {
+      return 'chapter';
+    }
+  }
+  function setRefSearchSort(mode) {
+    const clean = mode === 'hits' ? 'hits' : 'chapter';
+    try { localStorage.setItem(REF_SEARCH_SORT_KEY, clean); } catch {}
+    return clean;
+  }
+
+  function isWordStartAt(haystack, idx) {
+    if (idx <= 0) return true;
+    const prev = haystack.charCodeAt(idx - 1);
+    const isAsciiAlphaNum = (prev >= 48 && prev <= 57) || (prev >= 65 && prev <= 90) || (prev >= 97 && prev <= 122);
+    if (isAsciiAlphaNum) return false;
+    // Also treat folded/non-ASCII letters (Norwegian æøå etc. in raw lowercase strings) as word characters
+    if (prev >= 192) {
+      const ch = haystack[idx - 1];
+      if (/\p{L}|\p{N}/u.test(ch)) return false;
+    }
+    return true;
+  }
+
+  function escapeRegexLiteral(s) {
+    return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function buildPhraseRegex(tokens, { allowInfix = false } = {}) {
+    if (!Array.isArray(tokens) || tokens.length < 2) return null;
+    const joined = tokens.map(escapeRegexLiteral).join('[\\s\\-–—/:,]+');
+    const prefix = allowInfix ? '' : '(?:^|[^a-z0-9\\u00C0-\\u024F])';
+    try {
+      return new RegExp(`${prefix}(${joined})`, 'gi');
+    } catch {
+      return null;
+    }
+  }
+
+  function findTokenPositions(haystack, needle, { allowInfix = false, max = 99 } = {}) {
+    const out = [];
+    if (!haystack || !needle) return out;
+    let from = 0;
+    while (from < haystack.length && out.length < max) {
+      const at = haystack.indexOf(needle, from);
+      if (at < 0) break;
+      if (allowInfix || isWordStartAt(haystack, at)) {
+        out.push(at);
+        from = at + needle.length;
+      } else {
+        from = at + 1;
+      }
+    }
+    return out;
+  }
+
+  function findPhraseMatchPositions(haystack, tokens, { allowInfix = false, max = 50 } = {}) {
+    const re = buildPhraseRegex(tokens, { allowInfix });
+    if (!re || !haystack) return [];
+    const out = [];
+    let m;
+    while ((m = re.exec(haystack)) && out.length < max) {
+      const full = m[0] || '';
+      const group = m[1] || full;
+      const offset = full.length - group.length;
+      out.push({ pos: m.index + offset, len: group.length });
+      if (re.lastIndex <= m.index) re.lastIndex = m.index + 1;
+    }
+    return out;
+  }
+
+  function countTokenHits(haystack, tokens, { allowInfix = false } = {}) {
     if (!haystack || !tokens.length) return 0;
     let total = 0;
     for (const tok of tokens) {
-      let from = 0;
-      while (from < haystack.length) {
-        const at = haystack.indexOf(tok, from);
-        if (at < 0) break;
-        total++;
-        from = at + tok.length;
-        if (total >= 99) return total;
-      }
+      const positions = findTokenPositions(haystack, tok, { allowInfix, max: 99 - total });
+      total += positions.length;
+      if (total >= 99) return total;
     }
     return total;
+  }
+
+  function evaluateOutlineSearchMatch(foldedTitle, entry, qRaw, qTokens, { allowInfix = false } = {}) {
+    if (!qTokens.length) {
+      return { matched: true, exactPhrase: false, phraseHits: 0, bodyHits: 0, titleHits: 0, score: 0, pos: -1, matchLen: 0 };
+    }
+    const titleHay = foldedTitle || '';
+    const bodyHay = entry?.folded || entry?.lower || '';
+    const rawLower = entry?.lower || '';
+
+    // Every query token must appear in title or body (at word-start boundary unless infix fallback is active)
+    for (const tok of qTokens) {
+      const inTitle = findTokenPositions(titleHay, tok, { allowInfix, max: 1 }).length > 0;
+      const inBody = !inTitle && findTokenPositions(bodyHay, tok, { allowInfix, max: 1 }).length > 0;
+      if (!inTitle && !inBody) {
+        return { matched: false, exactPhrase: false, phraseHits: 0, bodyHits: 0, titleHits: 0, score: 0, pos: -1, matchLen: 0 };
+      }
+    }
+
+    const titlePhraseMatches = qTokens.length >= 2 ? findPhraseMatchPositions(titleHay, qTokens, { allowInfix }) : [];
+    const bodyPhraseMatches = qTokens.length >= 2 ? findPhraseMatchPositions(bodyHay, qTokens, { allowInfix }) : [];
+    const rawPhraseMatches = qTokens.length >= 2 && rawLower
+      ? findPhraseMatchPositions(rawLower, String(qRaw || '').trim().toLowerCase().split(/\s+/).filter(Boolean), { allowInfix })
+      : [];
+    const phraseHits = titlePhraseMatches.length + bodyPhraseMatches.length;
+    const exactPhrase = phraseHits > 0;
+
+    const titleHits = countTokenHits(titleHay, qTokens, { allowInfix });
+    const bodyHits = countTokenHits(bodyHay, qTokens, { allowInfix });
+
+    // Pick best preview snippet location in original text: exact phrase first, then word-start token
+    let pos = -1;
+    let matchLen = qRaw.length;
+    if (entry && entry.text) {
+      if (rawPhraseMatches.length) {
+        pos = rawPhraseMatches[0].pos;
+        matchLen = rawPhraseMatches[0].len;
+      } else if (bodyPhraseMatches.length) {
+        pos = Math.min(bodyPhraseMatches[0].pos, Math.max(0, entry.text.length - bodyPhraseMatches[0].len));
+        matchLen = bodyPhraseMatches[0].len;
+      } else {
+        const rawToks = String(qRaw || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+        for (const rt of rawToks) {
+          const rpos = findTokenPositions(rawLower, rt, { allowInfix, max: 1 });
+          if (rpos.length) { pos = rpos[0]; matchLen = rt.length; break; }
+        }
+        if (pos < 0) {
+          for (const tok of qTokens) {
+            const fpos = findTokenPositions(bodyHay, tok, { allowInfix, max: 1 });
+            if (fpos.length) {
+              pos = Math.min(fpos[0], Math.max(0, entry.text.length - tok.length));
+              matchLen = tok.length;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    const score = (titlePhraseMatches.length * 60)
+      + (bodyPhraseMatches.length * 24)
+      + (titleHits * 10)
+      + (bodyHits * 2);
+
+    return { matched: true, exactPhrase, phraseHits, bodyHits, titleHits, score, pos, matchLen };
+  }
+
+  function collectOutlineSearchMatches(toc = [], {
+    filter = '',
+    bodyIndex = null,
+    primaryHeading = '',
+    relatedHeadings = new Set(),
+    sortMode = getRefSearchSort(),
+  } = {}) {
+    const q = String(filter || '').trim().toLowerCase();
+    const qTokens = tokenizeSearchQuery(q);
+    if (!qTokens.length) return [];
+    const items = (toc || []).filter((h) => h && h.level >= 2 && h.level <= 4);
+    const primaryNorm = normalizeHeadingForMatch(primaryHeading);
+
+    const runPass = (allowInfix) => {
+      const rows = [];
+      let curChapter = '';
+      for (const h of items) {
+        const label = cleanOutlineTitle(h.title);
+        if (h.level === 2) curChapter = label;
+        const foldedTitle = `${foldSearchText(label)} ${foldSearchText(h.title)}`;
+        const entry = bodyIndex?.get(h.line) || null;
+        const ev = evaluateOutlineSearchMatch(foldedTitle, entry, q, qTokens, { allowInfix });
+        if (ev.matched) {
+          const isPrimary = Boolean(primaryNorm && normalizeHeadingForMatch(h.title) === primaryNorm);
+          const isRelated = !isPrimary && relatedHeadings.has(h.title);
+          rows.push({
+            ...h,
+            label,
+            chapterLabel: h.level > 2 ? curChapter : '',
+            ...ev,
+            isPrimary,
+            isRelated,
+            hitCount: ev.bodyHits + ev.titleHits,
+          });
+        }
+      }
+      return rows;
+    };
+
+    let rows = runPass(false);
+    if (!rows.length) rows = runPass(true);
+    if (sortMode === 'hits') {
+      rows.sort((a, b) => (
+        (Number(b.exactPhrase) - Number(a.exactPhrase))
+        || (b.score - a.score)
+        || (b.hitCount - a.hitCount)
+        || (Number(b.isPrimary) - Number(a.isPrimary))
+        || (Number(b.isRelated) - Number(a.isRelated))
+        || (a.line - b.line)
+      ));
+    }
+    return rows;
   }
 
   function highlightReference(root, filter, heading = '') {
@@ -1335,7 +1523,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     if (!tokens.length) return;
     root.normalize();
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    const nodes = [];
+    const allNodes = [];
     let started = !heading;
     let level = 0;
     let startHeading = null;
@@ -1350,48 +1538,62 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
           level = Number(h.tagName[1]);
         } else if (started && h !== startHeading && Number(h.tagName[1]) <= level) break;
       }
-      if (!started || el.closest('script,style,svg,button,textarea,.katex,[hidden]')) continue;
-      const folded = foldSearchText(node.data);
-      if (tokens.some((tok) => folded.includes(tok))) nodes.push(node);
+      if (!started || el.closest('script,style,svg,button,textarea,.katex,.ref-bridge-bar,.ref-stream-head,[hidden]')) continue;
+      allNodes.push(node);
     }
-    // Build a single safe regex across raw + folded variants for accurate highlighting
+
     const rawTokens = rawTerm.toLowerCase().split(/\s+/).filter(Boolean);
     const highlightTerms = [...new Set([...rawTokens, ...tokens])].sort((a, b) => b.length - a.length);
-    for (const node of nodes) {
-      const orig = node.data;
-      const lower = orig.toLowerCase();
+
+    const collectRanges = (lower, allowInfix) => {
       const ranges = [];
-      for (const term of highlightTerms) {
-        if (!term) continue;
-        let from = 0;
-        while (from < lower.length) {
-          const at = lower.indexOf(term, from);
-          if (at < 0) break;
-          ranges.push([at, at + term.length]);
-          from = at + term.length;
+      if (rawTokens.length >= 2) {
+        for (const pm of findPhraseMatchPositions(lower, rawTokens, { allowInfix })) {
+          ranges.push([pm.pos, pm.pos + pm.len]);
         }
       }
-      if (!ranges.length) continue;
-      ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
-      const merged = [];
-      for (const r of ranges) {
-        const prev = merged[merged.length - 1];
-        if (!prev || r[0] > prev[1]) merged.push([r[0], r[1]]);
-        else if (r[1] > prev[1]) prev[1] = r[1];
+      for (const term of highlightTerms) {
+        if (!term) continue;
+        for (const at of findTokenPositions(lower, term, { allowInfix, max: 120 })) {
+          ranges.push([at, at + term.length]);
+        }
       }
-      const frag = document.createDocumentFragment();
-      let cursor = 0;
-      for (const [s, e] of merged) {
-        if (s > cursor) frag.append(orig.slice(cursor, s));
-        const mark = document.createElement('mark');
-        mark.dataset.refHit = '1';
-        mark.textContent = orig.slice(s, e);
-        frag.append(mark);
-        cursor = e;
+      return ranges;
+    };
+
+    const applyPass = (allowInfix) => {
+      let highlightedAny = false;
+      for (const node of allNodes) {
+        const orig = node.data;
+        const lower = orig.toLowerCase();
+        const ranges = collectRanges(lower, allowInfix);
+        if (!ranges.length) continue;
+        highlightedAny = true;
+        ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+        const merged = [];
+        for (const r of ranges) {
+          const prev = merged[merged.length - 1];
+          if (!prev || r[0] > prev[1]) merged.push([r[0], r[1]]);
+          else if (r[1] > prev[1]) prev[1] = r[1];
+        }
+        const frag = document.createDocumentFragment();
+        let cursor = 0;
+        for (const [s, e] of merged) {
+          if (s > cursor) frag.append(orig.slice(cursor, s));
+          const mark = document.createElement('mark');
+          mark.dataset.refHit = '1';
+          mark.textContent = orig.slice(s, e);
+          frag.append(mark);
+          cursor = e;
+        }
+        if (cursor < orig.length) frag.append(orig.slice(cursor));
+        node.replaceWith(frag);
       }
-      if (cursor < orig.length) frag.append(orig.slice(cursor));
-      node.replaceWith(frag);
-    }
+      return highlightedAny;
+    };
+
+    if (!applyPass(false)) applyPass(true);
+
     const first = root.querySelector('mark[data-ref-hit]');
     if (first) {
       for (let el = first.parentElement; el && el !== root; el = el.parentElement) {
@@ -1421,6 +1623,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     filter = '',
     bodyIndex = null,
     collapsedByDefault = false,
+    sortMode = getRefSearchSort(),
   } = {}) {
     const items = (toc || []).filter((h) => h.level >= 2 && h.level <= 4);
     if (!items.length) return '<p class="muted" style="font-size:12px;padding:6px">No headings in this note.</p>';
@@ -1432,6 +1635,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
 
     // Build H2 -> H3 -> H4 nested tree with pre-folded search strings
     const chapters = [];
+    const allNodes = [];
     let curH2 = null;
     let curH3 = null;
     for (const h of items) {
@@ -1439,37 +1643,59 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       const node = {
         ...h,
         label,
+        chapterLabel: h.level > 2 && curH2 ? curH2.label : '',
         foldedTitle: qTokens.length ? `${foldSearchText(label)} ${foldSearchText(h.title)}` : '',
         children: [],
       };
+      allNodes.push(node);
       if (h.level === 2) {
         curH2 = node;
         curH3 = null;
         chapters.push(node);
       } else if (h.level === 3) {
         if (!curH2) {
-          curH2 = { level: 2, title: 'Overview', label: 'Overview', foldedTitle: 'overview', line: 0, children: [] };
+          curH2 = { level: 2, title: 'Overview', label: 'Overview', chapterLabel: '', foldedTitle: 'overview', line: 0, children: [] };
           chapters.push(curH2);
+          allNodes.push(curH2);
         }
+        node.chapterLabel = curH2.label;
         curH3 = node;
         curH2.children.push(node);
       } else {
-        if (curH3) curH3.children.push(node);
-        else if (curH2) curH2.children.push(node);
-        else {
-          curH2 = { level: 2, title: 'Overview', label: 'Overview', foldedTitle: 'overview', line: 0, children: [node] };
+        if (curH3) {
+          node.chapterLabel = curH2?.label || '';
+          curH3.children.push(node);
+        } else if (curH2) {
+          node.chapterLabel = curH2.label;
+          curH2.children.push(node);
+        } else {
+          curH2 = { level: 2, title: 'Overview', label: 'Overview', chapterLabel: '', foldedTitle: 'overview', line: 0, children: [node] };
           chapters.push(curH2);
+          allNodes.push(curH2);
+        }
+      }
+    }
+
+    // Two-pass match evaluation: strict word-start boundaries first; infix fallback ONLY if 0 word-start hits
+    const matchEval = new Map();
+    if (qTokens.length) {
+      let directHits = 0;
+      for (const node of allNodes) {
+        const entry = bodyIndex?.get(node.line) || null;
+        const ev = evaluateOutlineSearchMatch(node.foldedTitle, entry, q, qTokens, { allowInfix: false });
+        matchEval.set(node, ev);
+        if (ev.matched) directHits++;
+      }
+      if (directHits === 0) {
+        for (const node of allNodes) {
+          const entry = bodyIndex?.get(node.line) || null;
+          matchEval.set(node, evaluateOutlineSearchMatch(node.foldedTitle, entry, q, qTokens, { allowInfix: true }));
         }
       }
     }
 
     const filterMemo = new Map();
-    const matchesOwn = (node) => {
-      if (!qTokens.length) return true;
-      const entry = bodyIndex?.get(node.line);
-      const bodyStr = entry?.folded || entry?.lower || '';
-      return qTokens.every((tok) => node.foldedTitle.includes(tok) || bodyStr.includes(tok));
-    };
+    const matchesOwn = (node) => (!qTokens.length ? true : Boolean(matchEval.get(node)?.matched));
     const matchesFilter = (node) => {
       if (!qTokens.length) return true;
       if (filterMemo.has(node)) return filterMemo.get(node);
@@ -1485,16 +1711,13 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       return (node.children || []).some(nodeHasHighlight);
     };
 
-    const renderNode = (node, depth) => {
-      if (!matchesFilter(node)) return '';
+    const buildLinkButtonHtml = (node, depth, { showChapterKicker = false } = {}) => {
       const tLow = normalizeHeadingForMatch(node.title);
       const isActive = Boolean(activeNorm && tLow === activeNorm);
       const isPrimary = Boolean(primaryNorm && tLow === primaryNorm);
       const isRelated = !isPrimary && relatedHeadings.has(node.title);
       const isBackground = !isPrimary && !isRelated && backgroundHeadings.has(node.title);
       const isChapterRel = depth === 0 && !isPrimary && !isRelated && relatedChapterLines.has(node.line);
-      const visibleChildren = (node.children || []).filter(matchesFilter);
-      const hasChildren = visibleChildren.length > 0;
 
       const badge = isPrimary
         ? '<span class="obs-outline-tag is-primary">Needed</span>'
@@ -1506,6 +1729,25 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         ? '<span class="obs-outline-dot" title="Contains a needed subchapter"></span>'
         : '';
 
+      const ev = qTokens.length ? matchEval.get(node) : null;
+      const isDirectMatch = Boolean(!qTokens.length || ev?.matched);
+      const entry = qTokens.length ? bodyIndex?.get(node.line) : null;
+      const hitTotal = ev && ev.matched ? (ev.bodyHits + ev.titleHits) : 0;
+      const exactBadge = ev?.exactPhrase && qTokens.length >= 2
+        ? '<span class="obs-outline-exact-tag" title="Exact phrase match">Exact</span>'
+        : '';
+      const hitBadge = hitTotal > 0
+        ? `<span class="obs-outline-hit-count" title="${hitTotal} match${hitTotal === 1 ? '' : 'es'} in this section">${hitTotal}×</span>`
+        : '';
+      const pos = ev && ev.matched ? ev.pos : -1;
+      const matchLen = ev && ev.matched ? ev.matchLen : q.length;
+      const preview = entry && pos >= 0
+        ? `<small class="ref-match">${pos > 28 ? '…' : ''}${esc(entry.text.slice(Math.max(0, pos - 28), pos))}<mark>${esc(entry.text.slice(pos, pos + matchLen))}</mark>${esc(entry.text.slice(pos + matchLen, pos + matchLen + 46))}…</small>`
+        : '';
+      const kicker = showChapterKicker && node.chapterLabel
+        ? `<span class="obs-outline-ch-kicker">${esc(node.chapterLabel)}</span>`
+        : '';
+
       const btnCls = [
         'obs-outline-link',
         `depth-${depth}`,
@@ -1513,32 +1755,49 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         isPrimary ? 'is-primary' : '',
         isRelated ? 'is-related' : '',
         isBackground ? 'is-bg' : '',
+        ev?.exactPhrase ? 'is-exact-phrase' : '',
       ].filter(Boolean).join(' ');
 
-      const entry = qTokens.length ? bodyIndex?.get(node.line) : null;
-      const entryHay = entry ? (entry.folded || entry.lower || '') : '';
-      let pos = -1;
-      let matchLen = q.length;
-      if (entry) {
-        const directPos = entry.lower.indexOf(q);
-        if (directPos >= 0) {
-          pos = directPos;
-          matchLen = q.length;
-        } else {
-          for (const tok of qTokens) {
-            const tp = entry.lower.indexOf(tok);
-            if (tp >= 0) { pos = tp; matchLen = tok.length; break; }
-            const fp = entryHay.indexOf(tok);
-            if (fp >= 0) { pos = Math.min(fp, Math.max(0, entry.text.length - tok.length)); matchLen = tok.length; break; }
-          }
-        }
-      }
-      const bodyHits = entry && pos >= 0 ? countTokenHits(entryHay, qTokens) : 0;
-      const hitBadge = bodyHits > 0
-        ? `<span class="obs-outline-hit-count" title="${bodyHits} text match${bodyHits === 1 ? '' : 'es'} in this section">${bodyHits}×</span>`
+      const searchAttrs = qTokens.length
+        ? ` data-search-match="${isDirectMatch ? '1' : '0'}" data-hit-count="${hitTotal}" data-exact-phrase="${ev?.exactPhrase ? '1' : '0'}" data-search-score="${ev?.score || 0}"`
         : '';
-      const preview = pos < 0 ? '' : `<small class="ref-match">${pos > 28 ? '…' : ''}${esc(entry.text.slice(Math.max(0, pos - 28), pos))}<mark>${esc(entry.text.slice(pos, pos + matchLen))}</mark>${esc(entry.text.slice(pos + matchLen, pos + matchLen + 46))}…</small>`;
-      const linkBtn = `<button type="button" class="${btnCls}" data-outline-heading="${esc(node.title)}" data-outline-line="${node.line}" title="${esc(node.label)}"><span class="obs-outline-text">${esc(node.label)}${preview}</span>${hitBadge}${badge}</button>`;
+
+      return `<button type="button" class="${btnCls}" data-outline-heading="${esc(node.title)}" data-outline-line="${node.line}"${searchAttrs} title="${esc(node.label)}"><span class="obs-outline-text">${kicker}${esc(node.label)}${preview}</span>${exactBadge}${hitBadge}${badge}</button>`;
+    };
+
+    // Flat "Most hits" relevance-sorted view when searching in 'hits' mode
+    if (qTokens.length && sortMode === 'hits') {
+      const matchedNodes = allNodes
+        .filter((n) => matchEval.get(n)?.matched)
+        .sort((a, b) => {
+          const ea = matchEval.get(a);
+          const eb = matchEval.get(b);
+          const aPri = Boolean(primaryNorm && normalizeHeadingForMatch(a.title) === primaryNorm);
+          const bPri = Boolean(primaryNorm && normalizeHeadingForMatch(b.title) === primaryNorm);
+          const aRel = !aPri && relatedHeadings.has(a.title);
+          const bRel = !bPri && relatedHeadings.has(b.title);
+          return (
+            (Number(Boolean(eb?.exactPhrase)) - Number(Boolean(ea?.exactPhrase)))
+            || ((eb?.score || 0) - (ea?.score || 0))
+            || (((eb?.bodyHits || 0) + (eb?.titleHits || 0)) - ((ea?.bodyHits || 0) + (ea?.titleHits || 0)))
+            || (Number(bPri) - Number(aPri))
+            || (Number(bRel) - Number(aRel))
+            || (a.line - b.line)
+          );
+        });
+      if (!matchedNodes.length) {
+        return '<p class="muted" style="font-size:12px;padding:6px">No matching sections.</p>';
+      }
+      return matchedNodes
+        .map((node) => `<div class="obs-outline-leaf depth-1 is-flat-hit">${buildLinkButtonHtml(node, 1, { showChapterKicker: true })}</div>`)
+        .join('');
+    }
+
+    const renderNode = (node, depth) => {
+      if (!matchesFilter(node)) return '';
+      const visibleChildren = (node.children || []).filter(matchesFilter);
+      const hasChildren = visibleChildren.length > 0;
+      const linkBtn = buildLinkButtonHtml(node, depth);
 
       if (!hasChildren) {
         return `<div class="obs-outline-leaf depth-${depth}">${linkBtn}</div>`;
@@ -1560,15 +1819,50 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     return rendered || '<p class="muted" style="font-size:12px;padding:6px">No matching sections.</p>';
   }
 
-  function bindOutlineSearchKeyboard(inputEl, treeEl, { onEscape = null } = {}) {
+  function pickDefaultSearchAnchorIndex(links = [], { preferActive = false } = {}) {
+    if (!links.length) return -1;
+    // 1. Re-opening Search (Cmd+F) while inside a matching section: stay right on top of the section you were just inside!
+    if (preferActive) {
+      const activeIdx = links.findIndex((b) => b.classList.contains('is-active'));
+      if (activeIdx >= 0) return activeIdx;
+    }
+    // 2. Otherwise start on the default best-highlighted match: exact phrase > Needed/Primary > highest score/hit count!
+    let bestIdx = 0;
+    let bestTuple = null;
+    for (let i = 0; i < links.length; i++) {
+      const b = links[i];
+      const exact = b.dataset?.exactPhrase === '1' ? 1 : 0;
+      const score = Number(b.dataset?.searchScore || 0);
+      const hits = Number(b.dataset?.hitCount || 0);
+      const needed = (b.classList.contains('is-primary') || b.classList.contains('is-related')) ? 1 : 0;
+      const active = b.classList.contains('is-active') ? 1 : 0;
+      const tuple = [exact, score + (needed ? 6 : 0), hits, needed, active];
+      if (!bestTuple) {
+        bestTuple = tuple;
+        bestIdx = i;
+        continue;
+      }
+      for (let k = 0; k < tuple.length; k++) {
+        if (tuple[k] !== bestTuple[k]) {
+          if (tuple[k] > bestTuple[k]) {
+            bestTuple = tuple;
+            bestIdx = i;
+          }
+          break;
+        }
+      }
+    }
+    return bestIdx;
+  }
+
+  function bindOutlineSearchKeyboard(inputEl, treeEl, { onEscape = null, onAllHits = null } = {}) {
     if (!inputEl || !treeEl) return { sync: () => {}, destroy: () => {} };
     if (typeof inputEl._outlineKbdCleanup === 'function') {
       inputEl._outlineKbdCleanup();
     }
 
     const getVisibleLinks = () => {
-      const links = [...treeEl.querySelectorAll('button.obs-outline-link')];
-      return links.filter((btn) => {
+      const links = [...treeEl.querySelectorAll('button.obs-outline-link')].filter((btn) => {
         if (btn.hidden || btn.disabled) return false;
         let det = btn.closest('details.obs-outline-branch');
         while (det && treeEl.contains(det)) {
@@ -1580,11 +1874,17 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         }
         return true;
       });
+      // When searching, step cleanly through directly matching sections instead of non-matching parent chapter wrappers
+      if (String(inputEl.value || '').trim()) {
+        const directMatches = links.filter((b) => b.dataset?.searchMatch === '1');
+        if (directMatches.length) return directMatches;
+      }
+      return links;
     };
 
     const setActiveIdx = (idx, { scroll = true } = {}) => {
       const links = getVisibleLinks();
-      links.forEach((b) => {
+      treeEl.querySelectorAll('button.obs-outline-link.is-kbd-active').forEach((b) => {
         b.classList.remove('is-kbd-active');
         b.removeAttribute('aria-selected');
       });
@@ -1603,10 +1903,15 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       return target;
     };
 
-    const sync = () => {
+    const sync = ({ preferActive = false } = {}) => {
       const q = String(inputEl.value || '').trim();
-      if (q) {
-        setActiveIdx(0, { scroll: false });
+      const links = getVisibleLinks();
+      if (q && links.length) {
+        const anchorIdx = pickDefaultSearchAnchorIndex(links, { preferActive });
+        setActiveIdx(anchorIdx, { scroll: preferActive });
+      } else if (!q && preferActive && links.length) {
+        const activeIdx = links.findIndex((b) => b.classList.contains('is-active'));
+        setActiveIdx(activeIdx >= 0 ? activeIdx : null, { scroll: activeIdx >= 0 });
       } else {
         setActiveIdx(null, { scroll: false });
       }
@@ -1622,7 +1927,10 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         if (!links.length) return;
         ev.preventDefault();
         ev.stopPropagation();
-        const curIdx = links.findIndex((b) => b.classList.contains('is-kbd-active'));
+        let curIdx = links.findIndex((b) => b.classList.contains('is-kbd-active'));
+        if (curIdx < 0) {
+          curIdx = pickDefaultSearchAnchorIndex(links, { preferActive: true });
+        }
         const nextIdx = isDown
           ? (curIdx < 0 ? 0 : curIdx + 1)
           : (curIdx < 0 ? links.length - 1 : curIdx - 1);
@@ -1631,9 +1939,19 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       }
 
       if (key === 'Enter') {
+        if (ev.shiftKey && typeof onAllHits === 'function' && String(inputEl.value || '').trim()) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          onAllHits();
+          return;
+        }
         const links = getVisibleLinks();
         if (!links.length) return;
-        const active = links.find((b) => b.classList.contains('is-kbd-active')) || (String(inputEl.value || '').trim() ? links[0] : null);
+        let active = links.find((b) => b.classList.contains('is-kbd-active'));
+        if (!active && String(inputEl.value || '').trim()) {
+          const anchorIdx = pickDefaultSearchAnchorIndex(links, { preferActive: true });
+          active = anchorIdx >= 0 ? links[anchorIdx] : links[0];
+        }
         if (!active) return;
         ev.preventDefault();
         ev.stopPropagation();
@@ -1654,7 +1972,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       if (inputEl._outlineKbdCleanup === destroy) delete inputEl._outlineKbdCleanup;
     };
     inputEl._outlineKbdCleanup = destroy;
-    sync();
+    sync({ preferActive: true });
     return { sync, destroy };
   }
 
@@ -2286,7 +2604,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     return clean.length > 26 ? `${clean.slice(0, 25).trim()}…` : clean;
   }
 
-  function setDrawerTocOpen(open) {
+  function setDrawerTocOpen(open, { preferActive = false } = {}) {
     drawerTocOpen = Boolean(open);
     const panel = document.getElementById('ref-drawer-toc-panel');
     const bodyEl = document.getElementById('ref-drawer-body');
@@ -2300,7 +2618,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     soloBtn?.classList.toggle('active', drawerTocOpen);
     soloBtn?.setAttribute('aria-expanded', String(drawerTocOpen));
     if (drawerTocOpen) {
-      renderDrawerOutline();
+      renderDrawerOutline({ preferActive });
       setTimeout(() => filterEl?.focus(), 20);
     }
   }
@@ -2308,7 +2626,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
   function focusReferenceDrawerSearch() {
     const drawer = document.getElementById('ref-drawer');
     if (!drawer || drawer.hidden) return false;
-    setDrawerTocOpen(true);
+    setDrawerTocOpen(true, { preferActive: true });
     const filterEl = document.getElementById('ref-drawer-outline-filter');
     if (filterEl) {
       setTimeout(() => {
@@ -2319,9 +2637,10 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     return true;
   }
 
-  function renderDrawerOutline() {
+  function renderDrawerOutline({ preferActive = false } = {}) {
     const treeEl = document.getElementById('ref-drawer-outline-tree');
     const filterEl = document.getElementById('ref-drawer-outline-filter');
+    const toolsRow = document.getElementById('ref-drawer-search-tools');
     const modeTabs = document.getElementById('ref-drawer-mode-tabs');
     const neededBtn = document.getElementById('ref-drawer-needed-btn');
     const soloBtn = document.getElementById('ref-drawer-browse-solo');
@@ -2377,6 +2696,53 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     }
 
     const filterVal = filterEl?.value || '';
+    const sortMode = getRefSearchSort();
+    const matchedRows = filterVal.trim()
+      ? collectOutlineSearchMatches(drawerToc, {
+          filter: filterVal,
+          bodyIndex: drawerBodyIndex,
+          primaryHeading: rel.primaryHeading,
+          relatedHeadings: rel.relatedHeadings,
+          sortMode,
+        })
+      : [];
+
+    const openAllHitsStream = () => {
+      if (!matchedRows.length) return;
+      const headings = matchedRows.slice(0, 12).map((r) => r.title);
+      drawerMode = 'search_stream';
+      lastDrawerScrollState = null;
+      setDrawerTocOpen(false);
+      loadDrawerSection(currentNoteFile, '', { searchStreamHeadings: headings, query: filterVal });
+    };
+
+    if (toolsRow) {
+      if (filterVal.trim()) {
+        const allBtn = matchedRows.length >= 2
+          ? `<button type="button" class="ref-search-stream-btn" id="ref-drawer-all-hits-btn" title="Show all ${Math.min(matchedRows.length, 12)} matching sections continuously (Shift+Enter)">All hits (${Math.min(matchedRows.length, 12)})</button>`
+          : '';
+        toolsRow.innerHTML = `
+          <div class="ref-search-sort-group" role="group" aria-label="Sort search matches">
+            <button type="button" class="ref-search-sort-btn${sortMode === 'chapter' ? ' active' : ''}" data-drawer-search-sort="chapter">By chapter</button>
+            <button type="button" class="ref-search-sort-btn${sortMode === 'hits' ? ' active' : ''}" data-drawer-search-sort="hits">Most hits</button>
+          </div>
+          ${allBtn}
+        `;
+        toolsRow.hidden = false;
+        toolsRow.querySelectorAll('[data-drawer-search-sort]').forEach((b) => {
+          b.onclick = () => {
+            setRefSearchSort(b.dataset.drawerSearchSort);
+            renderDrawerOutline({ preferActive: false });
+            filterEl?.focus();
+          };
+        });
+        toolsRow.querySelector('#ref-drawer-all-hits-btn')?.addEventListener('click', openAllHitsStream);
+      } else {
+        toolsRow.innerHTML = '';
+        toolsRow.hidden = true;
+      }
+    }
+
     const fullNoteRow = !filterVal
       ? `<div class="obs-outline-leaf depth-0"><button type="button" class="obs-outline-link depth-0${drawerMode === 'section' && !drawerSelectedHeading ? ' is-active' : ''}" data-outline-heading="" title="Full Note Overview"><span class="obs-outline-text">Full Note / All Chapters</span></button></div>`
       : '';
@@ -2387,9 +2753,10 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       relatedHeadings: rel.relatedHeadings,
       relatedChapterLines: rel.relatedChapterLines,
       backgroundHeadings: rel.backgroundSet,
-      bodyIndex: drawerIndex?.file === currentNoteFile ? drawerIndex.index : null,
+      bodyIndex: drawerBodyIndex,
       filter: filterVal,
       collapsedByDefault: true,
+      sortMode,
     });
 
     treeEl.querySelectorAll('[data-outline-heading]').forEach((btn) => {
@@ -2404,8 +2771,11 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       });
     });
     if (filterEl && treeEl) {
-      const kbd = bindOutlineSearchKeyboard(filterEl, treeEl, { onEscape: () => setDrawerTocOpen(false) });
-      kbd.sync();
+      const kbd = bindOutlineSearchKeyboard(filterEl, treeEl, {
+        onEscape: () => setDrawerTocOpen(false),
+        onAllHits: matchedRows.length >= 2 ? openAllHitsStream : null,
+      });
+      kbd.sync({ preferActive });
     }
   }
 
@@ -2579,7 +2949,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     return true;
   }
 
-  function renderContinuousNeededSectionsHtml(sections = [], { backgroundHeadings = [], showBg = false, isDrawer = false, primaryHeading = '', toc = [] } = {}) {
+  function renderContinuousNeededSectionsHtml(sections = [], { backgroundHeadings = [], showBg = false, isDrawer = false, primaryHeading = '', toc = [], searchStreamQuery = '' } = {}) {
     const attrExpand = isDrawer ? 'data-drawer-expand-heading' : 'data-inline-expand-heading';
     const attrShowBg = isDrawer ? 'data-drawer-show-bg' : 'data-inline-show-bg';
     const attrBrowse = isDrawer ? 'data-drawer-open-toc' : 'data-inline-open-toc';
@@ -2614,7 +2984,18 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     });
 
     let bridgeBarHtml = '';
-    if (seenChapters.length >= 2) {
+    if (searchStreamQuery) {
+      const jumpChips = sections
+        .map((sec, idx) => `<button type="button" class="ref-bridge-chip" ${attrStreamJump}="${idx}" title="${esc(cleanOutlineTitle(sec.title || sec.heading || ''))}">${esc(shortSectionChipLabel(sec.title || sec.heading || ''))}</button>`)
+        .join('');
+      bridgeBarHtml = `<div class="ref-bridge-bar is-search-stream" role="region" aria-label="Search matches stream">
+        <div class="ref-bridge-row">
+          <span class="ref-bridge-kicker">All hits (${sections.length}) · “${esc(searchStreamQuery)}”</span>
+          <button type="button" class="ref-bridge-map-btn" ${attrBrowse} title="Back to search results">← Search</button>
+        </div>
+        <div class="ref-bridge-chips" style="margin-top:6px">${jumpChips}</div>
+      </div>`;
+    } else if (seenChapters.length >= 2) {
       const chips = seenChapters
         .map((ch) => `<button type="button" class="ref-bridge-chip" ${attrExpand}="${esc(ch.title)}" title="Open full chapter: ${esc(ch.label)}">${esc(ch.shortLabel)}</button>`)
         .join('<span class="ref-bridge-arrow" aria-hidden="true">↔</span>');
@@ -2683,7 +3064,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         <div class="ref-stream-head">
           ${parentTrailHtml}
           <div class="ref-stream-divider">
-            <span class="ref-stream-badge${isBg ? ' is-bg' : ''}${isPrimary ? ' is-primary' : ''}">${isBg ? 'Assumed' : isPrimary ? 'Primary' : 'Needed'}</span>
+            <span class="ref-stream-badge${isBg ? ' is-bg' : ''}${isPrimary ? ' is-primary' : ''}">${searchStreamQuery ? `Hit ${idx + 1}` : isBg ? 'Assumed' : isPrimary ? 'Primary' : 'Needed'}</span>
             <span class="ref-stream-label">${esc(cleanOutlineTitle(sec.title || sec.heading))}</span>
             ${chBtn}
           </div>
@@ -2733,6 +3114,53 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       const rel = drawerContext.question && drawerToc.length
         ? findRelevantReferenceHeadings(drawerContext.question, drawerCourseMeta, drawerToc, drawerContext.bank, drawerIndex?.file === relFile ? drawerIndex.index : null)
         : null;
+      const searchStreamList = Array.isArray(opts.searchStreamHeadings) && opts.searchStreamHeadings.length
+        ? opts.searchStreamHeadings
+        : null;
+      if (searchStreamList && window.StudyApp?.fetchReferenceSections) {
+        drawerMode = 'search_stream';
+        drawerSelectedHeading = '';
+        const bundle = await window.StudyApp.fetchReferenceSections(relFile, searchStreamList);
+        if (bundle?.available && bundle.sections?.length) {
+          renderDrawerOutline();
+          bodyEl.innerHTML = renderContinuousNeededSectionsHtml(bundle.sections, {
+            backgroundHeadings: [],
+            showBg: false,
+            isDrawer: true,
+            primaryHeading: rel?.primaryHeading || '',
+            toc: drawerToc,
+            searchStreamQuery: opts.query || '',
+          });
+          bodyEl.querySelectorAll('[data-drawer-stream-jump]').forEach((btn) => {
+            btn.onclick = () => {
+              const rawIdx = String(btn.dataset.drawerStreamJump || '').trim();
+              const target = bodyEl.querySelector(`[data-ref-stream-idx="${CSS.escape(rawIdx)}"]`);
+              target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            };
+          });
+          bodyEl.querySelectorAll('[data-drawer-expand-heading]').forEach((btn) => {
+            btn.onclick = () => {
+              drawerMode = 'section';
+              lastDrawerScrollState = null;
+              loadDrawerSection(currentNoteFile, btn.dataset.drawerExpandHeading, { forceSection: true, query: opts.query || '' });
+            };
+          });
+          bodyEl.querySelector('[data-drawer-open-toc]')?.addEventListener('click', () => setDrawerTocOpen(true, { preferActive: true }));
+          window.StudyRefConcepts?.attach?.(bodyEl, {
+            file: currentNoteFile,
+            toc: drawerToc,
+            onJump: (jumpHeading) => {
+              drawerMode = 'section';
+              lastDrawerScrollState = null;
+              loadDrawerSection(currentNoteFile, jumpHeading, { forceSection: true });
+            },
+          });
+          bodyEl.scrollTop = 0;
+          if (opts.query) requestAnimationFrame(() => highlightReference(bodyEl, opts.query));
+          return;
+        }
+      }
+
       const useNeededStream = Boolean(
         !opts.forceSection
         && (opts.forceNeeded || (!heading && drawerMode === 'needed'))
@@ -7432,6 +7860,10 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     findRelevantReferenceHeadings,
     buildOutlineTreeHtml,
     bindOutlineSearchKeyboard,
+    collectOutlineSearchMatches,
+    evaluateOutlineSearchMatch,
+    getRefSearchSort,
+    setRefSearchSort,
     buildTocChapterTree,
     lookupSectionHierarchy,
     renderConceptMapHtml,

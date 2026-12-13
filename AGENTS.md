@@ -20,7 +20,13 @@ Resolve all paths relative to this directory (`Study-OS`). Handing this folder t
    - **Never wrap LaTeX inside backticks**: Math symbols and coefficients (`\beta = .58`, `\frac{...}{...}`) MUST use `$...$` / `$$...$$`, never backticks.
    - **Currency safety**: When two or more `$` currency values share a line or paragraph (`$1,200/seat ... $950/seat`), escape every literal currency sign as `\$` (or write `USD`/`NOK`) so neither KaTeX nor Obsidian parses prose between two dollar signs as inline math.
    - **Approximations**: Use `≈` (e.g. `≈35–37%`, `≈75%`) instead of paired bare `~` signs so GFM single-tilde strikethrough never corrupts prose.
-   - **Figures in subsections**: Every `*Figure X.Y...*` reference in a subsection must match an actual `![...](...)` + `*Figure X.Y...*` image block in the note so Focused Reference mode auto-attaches the model diagram cleanly.
+   - **Figures & Visual Models Standard (Curriculum First + Nano Banana 3)**:
+     - Always inspect curriculum textbooks, lecture slides, and official syllabus PDFs FIRST to identify every canonical framework, 2×2 matrix, triangle, curve, or exhibit (cite exact Exhibit/Figure numbers, axes, quadrants, and decision rules).
+     - Never settle for walls of text when a curriculum model is inherently visual. Upgrade and tailor high-yield models into clean, exam-grade visual diagrams:
+       - Use **Nano Banana 3** (`gemini-3.1-flash-image-preview` / `image-generator` → compressed 1600px `.webp` in `<Course>-Obsidian/diagrams/`) for conceptual frameworks, 2×2 grids, triangles, icebergs, stage pipelines, and multi-panel exam maps in Study-OS's clean white/mint-slate/emerald palette.
+       - Use crisp hand-crafted **SVG** (`<Course>-Obsidian/<Course>-support/assets/*.svg`) for mathematically exact plots, curves, tangent lines, and economic axes where coordinate geometry matters (`EXC 3420`, `EBA 1181/1182`, `EXC 3430`).
+       - Visually inspect every generated diagram before embedding to guarantee zero typos, exact axis polarity, and crisp legibility in Split Reference mode.
+     - Every `*Figure X.Y...*` reference in a subsection must match an actual `![...](...)` + `*Figure X.Y...*` image block in the note so Focused Reference mode auto-attaches the model diagram cleanly.
 
 ## Feedback and release workflow
 

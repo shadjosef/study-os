@@ -4225,6 +4225,9 @@ window.StudyRunner = (() => {
       return;
     }
     const cacheSig = `${targetFile}::${requestedMode}::${targetHeading}::${st.inlineRefShowBg ? 'bg' : 'core'}`;
+    if (requestedMode === 'search_stream' && !opts.searchStreamHeadings && st.inlineRefData?.available && st.inlineRefData?.mode === 'search_stream' && st.inlineRefFile === targetFile) {
+      return;
+    }
     if (st.inlineRefData?.available && st.inlineRefCacheSig === cacheSig) {
       return;
     }
@@ -4257,6 +4260,23 @@ window.StudyRunner = (() => {
         ? window.StudyUI.findRelevantReferenceHeadings(q, activeRun.courseMeta, toc, activeRun.bank, noteIndexes.get(targetFile) || null)
         : { primaryHeading: '', primaryChapterLine: null, primaryChapterTitle: '', coreHeadings: [], backgroundHeadings: [], relatedHeadings: new Set(), relatedChapterLines: new Set(), backgroundSet: new Set() };
       st.inlineRefRel = rel;
+
+      if (requestedMode === 'search_stream' && Array.isArray(opts.searchStreamHeadings) && opts.searchStreamHeadings.length && window.StudyApp?.fetchReferenceSections) {
+        const bundle = await window.StudyApp.fetchReferenceSections(targetFile, opts.searchStreamHeadings);
+        if (bundle?.available && bundle.sections?.length) {
+          st.inlineRefData = {
+            available: true,
+            toc: bundle.toc || toc,
+            mode: 'search_stream',
+            searchStreamQuery: String(opts.query || st.inlineRefFilter || '').trim(),
+            sections: bundle.sections.map((s) => ({ ...s, isBackground: false })),
+            selectedHeading: '',
+            obsidianUri: bundle.obsidianUri || baseData.obsidianUri || '',
+          };
+          st.inlineRefCacheSig = `${targetFile}::search_stream::${st.inlineRefData.searchStreamQuery}::${opts.searchStreamHeadings.length}`;
+          return;
+        }
+      }
 
       if (requestedMode === 'needed' && rel.coreHeadings.length > 0 && window.StudyApp?.fetchReferenceSections) {
         const list = st.inlineRefShowBg ? [...rel.coreHeadings, ...rel.backgroundHeadings] : rel.coreHeadings;
@@ -4462,6 +4482,25 @@ window.StudyRunner = (() => {
          </div>`
       : '';
     const filterVal = st.inlineRefFilter || '';
+    const refSortMode = window.StudyUI.getRefSearchSort ? window.StudyUI.getRefSearchSort() : 'chapter';
+    const inlineMatches = (tocOpen && filterVal.trim() && window.StudyUI.collectOutlineSearchMatches)
+      ? window.StudyUI.collectOutlineSearchMatches(tocList, {
+          filter: filterVal,
+          bodyIndex: noteIndexes.get(st.inlineRefFile),
+          primaryHeading: rel.primaryHeading,
+          relatedHeadings: rel.relatedHeadings,
+          sortMode: refSortMode,
+        })
+      : [];
+    const inlineSearchToolsHtml = filterVal.trim()
+      ? `<div class="ref-search-tools-row" id="inline-ref-search-tools">
+           <div class="ref-search-sort-group" role="group" aria-label="Sort search matches">
+             <button type="button" class="ref-search-sort-btn${refSortMode === 'chapter' ? ' active' : ''}" data-inline-search-sort="chapter">By chapter</button>
+             <button type="button" class="ref-search-sort-btn${refSortMode === 'hits' ? ' active' : ''}" data-inline-search-sort="hits">Most hits</button>
+           </div>
+           ${inlineMatches.length >= 2 ? `<button type="button" class="ref-search-stream-btn" id="btn-inline-ref-all-hits" title="Read all ${Math.min(inlineMatches.length, 12)} matching sections continuously (Shift+Enter)">All hits (${Math.min(inlineMatches.length, 12)})</button>` : ''}
+         </div>`
+      : '<div class="ref-search-tools-row" id="inline-ref-search-tools" hidden></div>';
     const fullNoteRow = !filterVal
       ? `<div class="obs-outline-leaf depth-0"><button type="button" class="obs-outline-link depth-0${refData?.mode === 'section' && !refData?.selectedHeading ? ' is-active' : ''}" data-outline-heading="" title="Read entire note"><span class="obs-outline-text">Full Note / All Chapters</span></button></div>`
       : '';
@@ -4476,6 +4515,7 @@ window.StudyRunner = (() => {
           backgroundHeadings: rel.backgroundSet,
           filter: filterVal,
           collapsedByDefault: true,
+          sortMode: refSortMode,
         })
       : '<p class="muted" style="font-size:12px;padding:8px">No chapters available.</p>';
 
@@ -4483,9 +4523,10 @@ window.StudyRunner = (() => {
       <div class="ref-toc-overlay" id="inline-ref-toc-panel"${tocOpen ? '' : ' hidden'}>
         ${noteSwitcherHtml}
         <div class="ref-toc-search-row">
-          <input type="search" id="inp-inline-ref-filter" class="ref-outline-filter" value="${esc(filterVal)}" placeholder="Search headings and text… (↑↓ + Enter)" aria-label="Search headings and text" autocomplete="off">
+          <input type="search" id="inp-inline-ref-filter" class="ref-outline-filter" value="${esc(filterVal)}" placeholder="Search headings and text… (↑↓ + Enter · ⇧↵ all)" aria-label="Search headings and text" autocomplete="off">
           <button type="button" class="mini-tool-btn" id="btn-inline-ref-toc-done">Done</button>
         </div>
+        ${inlineSearchToolsHtml}
         <div class="obs-outline-tree ref-toc-scroll" id="inline-ref-outline-tree">${outlineTreeHtml}</div>
       </div>
     `;
@@ -4511,13 +4552,14 @@ window.StudyRunner = (() => {
       bodyInner = '<p class="muted">Loading course reference…</p>';
     } else if (!refData.available) {
       bodyInner = `<p class="muted">${esc(refData.error || 'Reference unavailable.')}</p>`;
-    } else if (refData.mode === 'needed' && Array.isArray(refData.sections) && window.StudyUI.renderContinuousNeededSectionsHtml) {
+    } else if ((refData.mode === 'needed' || refData.mode === 'search_stream') && Array.isArray(refData.sections) && window.StudyUI.renderContinuousNeededSectionsHtml) {
       bodyInner = window.StudyUI.renderContinuousNeededSectionsHtml(refData.sections, {
-        backgroundHeadings: rel.backgroundHeadings,
-        showBg: Boolean(st.inlineRefShowBg),
+        backgroundHeadings: refData.mode === 'needed' ? rel.backgroundHeadings : [],
+        showBg: refData.mode === 'needed' ? Boolean(st.inlineRefShowBg) : false,
         isDrawer: false,
         primaryHeading: rel.primaryHeading || '',
         toc: tocList,
+        searchStreamQuery: refData.mode === 'search_stream' ? (refData.searchStreamQuery || '') : '',
       });
     } else {
       bodyInner = renderMarkdownWithMath(refData.markdown || '');
@@ -8067,12 +8109,19 @@ window.StudyRunner = (() => {
       await ensureInlineRefLoaded(q, st, st.inlineRefFile, null, { mode: 'needed' });
       renderRunner();
     });
-    const setInlineTocOpen = (open) => {
+    const setInlineTocOpen = (open, { preferActive = true } = {}) => {
       st.inlineRefTocOpen = Boolean(open);
-      if (st.inlineRefTocOpen) st.inlineRefMapOpen = false;
+      if (st.inlineRefTocOpen) {
+        st.inlineRefMapOpen = false;
+        st.inlineRefSearchPreferActive = Boolean(preferActive);
+      }
       renderRunner();
       if (st.inlineRefTocOpen) {
-        setTimeout(() => document.getElementById('inp-inline-ref-filter')?.focus(), 20);
+        setTimeout(() => {
+          const inp = document.getElementById('inp-inline-ref-filter');
+          inp?.focus?.();
+          if (preferActive && inp?.value) inp.select?.();
+        }, 20);
       }
     };
     const setInlineMapOpen = (open) => {
@@ -8157,16 +8206,86 @@ window.StudyRunner = (() => {
     });
     const inlineFilterInp = document.getElementById('inp-inline-ref-filter');
     const inlineTreeEl = document.getElementById('inline-ref-outline-tree');
+    const openInlineAllHitsStream = async () => {
+      const qStr = String(st.inlineRefFilter || '').trim();
+      const tocList = st.inlineRefData?.toc || [];
+      const rel = st.inlineRefRel || { primaryHeading: '', relatedHeadings: new Set() };
+      if (!qStr || !tocList.length || !window.StudyUI.collectOutlineSearchMatches) return;
+      const sortMode = window.StudyUI.getRefSearchSort ? window.StudyUI.getRefSearchSort() : 'chapter';
+      const matches = window.StudyUI.collectOutlineSearchMatches(tocList, {
+        filter: qStr,
+        bodyIndex: noteIndexes.get(st.inlineRefFile),
+        primaryHeading: rel.primaryHeading,
+        relatedHeadings: rel.relatedHeadings,
+        sortMode,
+      });
+      if (!matches.length) return;
+      const headings = matches.slice(0, 12).map((m) => m.title);
+      st.inlineRefTocOpen = false;
+      st.inlineRefMapOpen = false;
+      st.inlineRefData = null;
+      st.inlineRefCacheSig = '';
+      resetInlineRefScroll(q.id);
+      await ensureInlineRefLoaded(q, st, st.inlineRefFile, null, { mode: 'search_stream', searchStreamHeadings: headings, query: qStr });
+      if (!activeRun || currentQuestion() !== q) return;
+      renderRunner();
+      window.StudyUI.highlightReference?.(card.querySelector('.runner-pane-ref-scroll'), qStr);
+    };
     const inlineKbd = (inlineFilterInp && inlineTreeEl && window.StudyUI.bindOutlineSearchKeyboard)
-      ? window.StudyUI.bindOutlineSearchKeyboard(inlineFilterInp, inlineTreeEl, { onEscape: () => setInlineTocOpen(false) })
+      ? window.StudyUI.bindOutlineSearchKeyboard(inlineFilterInp, inlineTreeEl, {
+          onEscape: () => setInlineTocOpen(false),
+          onAllHits: () => { openInlineAllHitsStream(); },
+        })
       : null;
-    const renderInlineOutlineFilter = () => {
-      if (!st.inlineRefFilter.trim()) {
+    if (inlineKbd) {
+      inlineKbd.sync({ preferActive: Boolean(st.inlineRefSearchPreferActive) });
+    }
+    const bindInlineSearchTools = () => {
+      const toolsRow = document.getElementById('inline-ref-search-tools');
+      if (!toolsRow) return;
+      toolsRow.querySelectorAll('[data-inline-search-sort]').forEach((b) => {
+        b.onclick = () => {
+          window.StudyUI.setRefSearchSort?.(b.dataset.inlineSearchSort);
+          st.inlineRefSearchPreferActive = false;
+          renderInlineOutlineFilter({ preferActive: false });
+          document.getElementById('inp-inline-ref-filter')?.focus();
+        };
+      });
+      toolsRow.querySelector('#btn-inline-ref-all-hits')?.addEventListener('click', () => { openInlineAllHitsStream(); });
+    };
+    const renderInlineOutlineFilter = ({ preferActive = false } = {}) => {
+      const qStr = String(st.inlineRefFilter || '').trim();
+      if (!qStr) {
         window.StudyUI.highlightReference?.(card.querySelector('.runner-pane-ref-scroll'), '');
       }
       const treeEl = document.getElementById('inline-ref-outline-tree');
+      const toolsRow = document.getElementById('inline-ref-search-tools');
       const tocList = st.inlineRefData?.toc || [];
       const rel = st.inlineRefRel || { primaryHeading: '', primaryChapterLine: null, relatedHeadings: new Set(), relatedChapterLines: new Set(), backgroundSet: new Set() };
+      const sortMode = window.StudyUI.getRefSearchSort ? window.StudyUI.getRefSearchSort() : 'chapter';
+      if (toolsRow) {
+        if (qStr && window.StudyUI.collectOutlineSearchMatches) {
+          const matches = window.StudyUI.collectOutlineSearchMatches(tocList, {
+            filter: qStr,
+            bodyIndex: noteIndexes.get(st.inlineRefFile),
+            primaryHeading: rel.primaryHeading,
+            relatedHeadings: rel.relatedHeadings,
+            sortMode,
+          });
+          toolsRow.innerHTML = `
+            <div class="ref-search-sort-group" role="group" aria-label="Sort search matches">
+              <button type="button" class="ref-search-sort-btn${sortMode === 'chapter' ? ' active' : ''}" data-inline-search-sort="chapter">By chapter</button>
+              <button type="button" class="ref-search-sort-btn${sortMode === 'hits' ? ' active' : ''}" data-inline-search-sort="hits">Most hits</button>
+            </div>
+            ${matches.length >= 2 ? `<button type="button" class="ref-search-stream-btn" id="btn-inline-ref-all-hits" title="Read all ${Math.min(matches.length, 12)} matching sections continuously (Shift+Enter)">All hits (${Math.min(matches.length, 12)})</button>` : ''}
+          `;
+          toolsRow.hidden = false;
+          bindInlineSearchTools();
+        } else {
+          toolsRow.innerHTML = '';
+          toolsRow.hidden = true;
+        }
+      }
       if (treeEl && window.StudyUI.buildOutlineTreeHtml) {
         const fullRow = !st.inlineRefFilter
           ? `<div class="obs-outline-leaf depth-0"><button type="button" class="obs-outline-link depth-0" data-outline-heading="" title="Read entire note"><span class="obs-outline-text">Full Note / All Chapters</span></button></div>`
@@ -8181,13 +8300,16 @@ window.StudyRunner = (() => {
           backgroundHeadings: rel.backgroundSet,
           filter: st.inlineRefFilter,
           collapsedByDefault: true,
+          sortMode,
         });
-        inlineKbd?.sync?.();
+        inlineKbd?.sync?.({ preferActive });
       }
     };
+    bindInlineSearchTools();
     let inlineFilterTimer = 0;
     inlineFilterInp?.addEventListener('input', (ev) => {
       st.inlineRefFilter = ev.target.value || '';
+      st.inlineRefSearchPreferActive = false;
       clearTimeout(inlineFilterTimer);
       if (!st.inlineRefFilter.trim()) {
         renderInlineOutlineFilter();
@@ -12450,6 +12572,7 @@ window.StudyRunner = (() => {
       if (inlineBtn) {
         st.inlineRefTocOpen = true;
         st.inlineRefMapOpen = false;
+        st.inlineRefSearchPreferActive = true;
         renderRunner();
         setTimeout(() => {
           const inp = document.getElementById('inp-inline-ref-filter');
@@ -12470,6 +12593,7 @@ window.StudyRunner = (() => {
           if (stNow) {
             stNow.inlineRefTocOpen = true;
             stNow.inlineRefMapOpen = false;
+            stNow.inlineRefSearchPreferActive = true;
             renderRunner();
             setTimeout(() => {
               const inp = document.getElementById('inp-inline-ref-filter');

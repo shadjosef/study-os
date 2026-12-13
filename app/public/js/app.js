@@ -14322,6 +14322,7 @@ window.StudyApp = (() => {
           </div>
           <div class="ref-pane-search-wrap">
             <input type="search" id="ref-outline-search" class="ref-outline-filter" placeholder="Search headings and text… (↑↓ + Enter)" aria-label="Search headings and text">
+            <div id="ref-outline-search-tools" class="ref-search-tools-row" hidden></div>
           </div>
           <div class="ref-outline-scroll">
             <div id="ref-outline-tree" class="obs-outline-tree"></div>
@@ -14466,11 +14467,37 @@ window.StudyApp = (() => {
 
     const paintOutline = () => {
       if (!outlineTreeEl) return;
+      const qVal = outlineSearchEl?.value || '';
+      const sortMode = window.StudyUI.getRefSearchSort ? window.StudyUI.getRefSearchSort() : 'chapter';
+      const toolsEl = document.getElementById('ref-outline-search-tools');
+      if (toolsEl) {
+        if (qVal.trim()) {
+          toolsEl.innerHTML = `
+            <div class="ref-search-sort-group" role="group" aria-label="Sort search matches">
+              <button type="button" class="ref-search-sort-btn${sortMode === 'chapter' ? ' active' : ''}" data-hub-search-sort="chapter">By chapter</button>
+              <button type="button" class="ref-search-sort-btn${sortMode === 'hits' ? ' active' : ''}" data-hub-search-sort="hits">Most hits</button>
+            </div>
+          `;
+          toolsEl.hidden = false;
+          toolsEl.querySelectorAll('[data-hub-search-sort]').forEach((b) => {
+            b.onclick = () => {
+              window.StudyUI.setRefSearchSort?.(b.dataset.hubSearchSort);
+              paintOutline();
+              outlineKbd?.sync?.({ preferActive: false });
+              outlineSearchEl?.focus();
+            };
+          });
+        } else {
+          toolsEl.innerHTML = '';
+          toolsEl.hidden = true;
+        }
+      }
       outlineTreeEl.innerHTML = window.StudyUI.buildOutlineTreeHtml(currentToc, {
         activeHeading: activeOutlineHeading,
         bodyIndex: currentBodyIndex,
-        filter: outlineSearchEl?.value || '',
+        filter: qVal,
         collapsedByDefault: allCollapsed,
+        sortMode,
       });
       outlineTreeEl.querySelectorAll('[data-outline-heading]').forEach((btn) => {
         btn.addEventListener('click', (ev) => {
@@ -14524,13 +14551,18 @@ window.StudyApp = (() => {
         })
       : null;
     let outlineFilterTimer = 0;
-    const applyOutlineFilter = () => {
+    const applyOutlineFilter = (preferActive = false) => {
       paintOutline();
-      outlineKbd?.sync?.();
+      outlineKbd?.sync?.({ preferActive });
       if (!outlineSearchEl.value.trim()) {
         window.StudyUI.highlightReference?.(document.getElementById('ref-pane-body'), '');
       }
     };
+    outlineSearchEl?.addEventListener('focus', () => {
+      if (outlineSearchEl.value.trim()) {
+        outlineKbd?.sync?.({ preferActive: true });
+      }
+    });
     outlineSearchEl?.addEventListener('input', () => {
       clearTimeout(outlineFilterTimer);
       if (!outlineSearchEl.value.trim()) {
