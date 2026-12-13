@@ -44,6 +44,7 @@ class PageInspector(HTMLParser):
         self.markdown_alt = ""
         self.hreflangs: dict[str, str] = {}
         self.stylesheets: list[str] = []
+        self.scripts: list[str] = []
         self.links: list[tuple[str, str]] = []  # (href, rel)
         self.empty_img_srcs = 0
 
@@ -61,6 +62,8 @@ class PageInspector(HTMLParser):
         elif t == "script" and a.get("type", "").lower() == "application/ld+json":
             self.in_ld = True
             self.ld_buf = []
+        elif t == "script" and a.get("src"):
+            self.scripts.append(a["src"].strip())
         elif t == "meta":
             name = a.get("name", "").lower()
             prop = a.get("property", "").lower()
@@ -220,6 +223,9 @@ def audit(dist_dir: Path, base_url: str = "https://studyos.no") -> list[str]:
                 errors.append(f"{label}: missing Markdown mirror {md_rel}")
             elif len(md_file.read_text(encoding="utf-8").strip()) < 400:
                 errors.append(f"{label}: Markdown mirror {md_rel} is suspiciously short")
+
+        if not any("error-reporter.js" in s for s in p.scripts):
+            errors.append(f"{label}: missing Sentry error-reporter.js script")
 
         if not p.json_lds:
             errors.append(f"{label}: missing JSON-LD structured data")

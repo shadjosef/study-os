@@ -837,6 +837,17 @@ SEO_THEME_SCRIPT = """  <script>
         });
       }
       document.addEventListener('click', function (ev) {
+        var pauseBtn = ev.target && ev.target.closest ? ev.target.closest('[data-demo-pause]') : null;
+        if (pauseBtn) {
+          var sel = pauseBtn.getAttribute('data-demo-pause') || '.bi-demo-viewport';
+          var card = pauseBtn.closest ? pauseBtn.closest('.bi-demo-card') : null;
+          var vp = card ? card.querySelector(sel) : null;
+          if (vp && vp.classList) {
+            var paused = vp.classList.toggle('is-paused');
+            pauseBtn.textContent = paused ? 'Play' : 'Pause';
+          }
+          return;
+        }
         var btn = ev.target && ev.target.closest ? ev.target.closest('.seo-lang-pill [data-set-lang]') : null;
         if (!btn) return;
         var next = btn.getAttribute('data-set-lang');
@@ -1488,10 +1499,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     (courses_dir / "index.html").write_text(courses_index_html, encoding="utf-8")
 
     # 2. Dedicated Oslo / Norway bilingual landing page (`/bi-oslo.html`)
-    oslo_title = "BI Oslo Exam Prep, WISEflow & Canvas Sync | Study-OS"
+    oslo_title = "BI Oslo Exam Prep, Course Notes & Past Exams | Study-OS"
     oslo_desc = (
         f"Free BI Oslo study hub: {total_qs:,} practice questions (EXC/SØK 3420, EXC/BØK 3430, EXC/ORG 3460, EBA 3400, EBA 1181), "
-        f"WISEflow mocks, notes & Canvas sync."
+        f"past exams, formula sheets & GPA tools."
     )
     oslo_desc_nb = (
         "Gratis eksamensforberedelse for BI-studenter i Oslo (Nydalen): øvingsoppgaver for EXC/SØK 3420, "
@@ -1694,7 +1705,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
           <span class="eyebrow" style="margin:0;padding:3px 9px;border-radius:999px;background:var(--accent-soft)" data-i18n-en="12s Walkthrough" data-i18n-nb="12s gjennomgang">12s Walkthrough</span>
           <strong style="font-size:14px" data-i18n-en="See the Rust-Powered 3-Pane Runner, KaTeX Notes &amp; 120Hz Pad in action" data-i18n-nb="Se den Rust-drevne 3-panels løseren, KaTeX-notater og 120Hz Pad i praksis">See the Rust-Powered 3-Pane Runner, KaTeX Notes &amp; 120Hz Pad in action</strong>
-          <button type="button" class="bi-demo-pause" onclick="const v=this.closest('.bi-demo-card').querySelector('.ws-demo-viewport');const p=v.classList.toggle('is-paused');this.textContent=p?'Play':'Pause'">Pause</button>
+          <button type="button" class="bi-demo-pause" data-demo-pause=".ws-demo-viewport">Pause</button>
         </div>
         <div class="ws-demo-viewport" role="region" aria-label="Animated walkthrough of Study-OS 3-Pane Workspace, Rust Cmd-K search, context-matched notes, and solution review">
           <div class="ws-demo-camera">
@@ -1973,12 +1984,12 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         <p data-i18n-nb="Study-OS Sync v{escape(ext_version, quote=True)} kobler seg direkte til din innloggede Canvas- og timeplanfane uten Feide-passord:" data-i18n-en="Study-OS Sync v{escape(ext_version, quote=True)} connects straight to your signed-in Canvas and timetable tabs with zero Feide passwords:">Study-OS Sync v{escape(ext_version)} kobler seg direkte til din innloggede Canvas- og timeplanfane uten Feide-passord:</p>
         <div class="seo-cta-row" style="margin-top:8px">
           <a class="ghost-btn" href="./bi-oslo.html">BI Oslo</a>
-          <a class="ghost-btn" href="./uni/uia.html">UiA</a>
+          <a class="ghost-btn" href="./uni/uia.html">UiA Canvas, TP &amp; WISEflow</a>
           <a class="ghost-btn" href="./uni/ntnu.html">NTNU</a>
           <a class="ghost-btn" href="./uni/uio.html">UiO</a>
-          <a class="ghost-btn" href="./uni/nhh.html">NHH</a>
-          <a class="ghost-btn" href="./uni/uib.html">Mitt UiB</a>
-          <a class="ghost-btn" href="./uni/oslomet.html">OsloMet</a>
+          <a class="ghost-btn" href="./uni/nhh.html">NHH TimeEdit &amp; Canvas</a>
+          <a class="ghost-btn" href="./uni/uib.html">Mitt UiB &amp; TP</a>
+          <a class="ghost-btn" href="./uni/oslomet.html">OsloMet Canvas</a>
           <a class="ghost-btn" href="./universities.html" data-i18n-nb="Alle universiteter →" data-i18n-en="All Universities →">Alle universiteter →</a>
         </div>
       </section>
@@ -2026,10 +2037,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     sitemap_urls.append((f"{base}/norsk.html", "0.9", "weekly"))
 
     # 4. WISEflow FLOWmulti & BYOD Simulator landing page (`/wiseflow-practice.html`)
-    wf_title = "WISEflow BI — Free FLOWmulti Exam Simulator | Study-OS"
+    wf_title = "WISEflow BI — Free FLOWmulti & Exam Mocks | Study-OS"
     wf_desc = (
-        f"Practice for WISEflow BI & NHH digital exams free: {total_flowmulti} FLOWmulti tasks, "
-        f"3-hour timed mocks, dot-decimal (.) rules, and local exam PDFs."
+        f"Practice WISEflow BI & NHH exams free: {total_flowmulti} FLOWmulti tasks, {total_qs:,} BI problems, "
+        f"3-hour timed mocks, dot-decimal (.) rules & local exam PDFs."
     )
     wf_faqs = [
         (
@@ -2039,6 +2050,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         (
             "How many WISEflow FLOWmulti questions are available on Study-OS?",
             f"Study-OS includes {total_flowmulti} interactive multi-box WISEflow FLOWmulti exercises (centered on EXC 3430 / BØK 3430 Accounting & Finance) plus full 180-minute timed exam papers across {len(catalog)} courses ({total_qs:,} total questions).",
+        ),
+        (
+            "How do I prepare for a BI WISEflow exam day (europe.wiseflow.net)?",
+            "Sign in with Feide at europe.wiseflow.net ahead of exam day to verify your FLOWlock browser and exam schedule, then rehearse a full 180-minute blind timed mock paper in Study-OS using dot-decimal (.) notation and leading minus signs (-).",
         ),
         (
             "Does Study-OS work for WISEflow exams at NHH, UiA, OsloMet, and USN?",
@@ -2053,6 +2068,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
         (
             "Hvor mange WISEflow FLOWmulti-oppgaver finnes i Study-OS?",
             f"Study-OS inneholder {total_flowmulti} interaktive flerfelt-oppgaver i WISEflow FLOWmulti (spesielt for EXC 3430 / BØK 3430) pluss hele 180-minutters tidsstyrte prøveeksamener på tvers av {len(catalog)} emner ({total_qs_nb} oppgaver totalt).",
+        ),
+        (
+            "Hvordan forbereder jeg meg til BI WISEflow på eksamensdagen (europe.wiseflow.net)?",
+            "Logg inn med Feide på europe.wiseflow.net i god tid før eksamen for å sjekke FLOWlock-nettleser og eksamensdato, og øv på en hel 180-minutters blind prøveeksamen i Study-OS med desimalpunktum (.) og minustegn (-).",
         ),
         (
             "Fungerer Study-OS for WISEflow-eksamener på NHH, UiA, OsloMet og USN?",
@@ -2392,10 +2411,10 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
     sitemap_urls.append((f"{base}/wiseflow-practice.html", "0.85", "monthly"))
 
     # 5. Multi-School Canvas, TimeEdit/TP & Ed Discussion Sync landing page (`/bi-canvas-timeedit-sync.html`)
-    sync_title = "Canvas, TimeEdit & TP 1-Click Sync | Study-OS"
+    sync_title = "BI Canvas, TimeEdit & TP 1-Click Sync | Study-OS"
     sync_desc = (
-        f"Sync Canvas LMS courses & deadlines (BI, UiA, NTNU, UiO, NHH, UiB & *.instructure.com), "
-        f"TimeEdit / TP timetables & Ed Discussion in 1 click — free."
+        f"Sync BI Canvas (bi.instructure.com), TimeEdit, TP & UiA/NTNU/UiO/NHH/UiB Canvas courses, "
+        f"deadlines & timetables in 1 click — free, no password."
     )
     sync_faqs = [
         (
@@ -2558,7 +2577,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
             <span class="badge live" data-i18n-en="10s Walkthrough · v{escape(ext_version, quote=True)}" data-i18n-nb="10s gjennomgang · v{escape(ext_version, quote=True)}">10s Walkthrough · v{escape(ext_version)}</span>
             <strong style="font-size:13.5px" data-i18n-en="Watch how 1-Click Canvas, WISEflow &amp; TimeEdit Auto-Sync works" data-i18n-nb="Se hvordan 1-klikks Canvas-, WISEflow- og TimeEdit-synk fungerer">Watch how 1-Click Canvas, WISEflow &amp; TimeEdit Auto-Sync works</strong>
           </div>
-          <button type="button" class="bi-demo-pause" onclick="const v=this.closest('.bi-demo-card').querySelector('.bi-demo-viewport');const p=v.classList.toggle('is-paused');this.textContent=p?'Play':'Pause'">Pause</button>
+          <button type="button" class="bi-demo-pause" data-demo-pause=".bi-demo-viewport">Pause</button>
         </div>
         <div class="bi-demo-viewport" role="region" aria-label="Animated walkthrough of 1-click and auto Canvas, WISEflow, TimeEdit and Ed sync">
           <div class="bi-demo-camera">
@@ -3355,11 +3374,22 @@ def finalize_site(
     boot_bytes = (json.dumps(bootstrap, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
     (static_dir / "bootstrap.json").write_bytes(boot_bytes)
     boot_hash = hashlib.sha256(boot_bytes).hexdigest()[:8]
+    try:
+        git_sha = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=str(ROOT_DIR),
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=5,
+        ).strip()
+    except Exception:
+        git_sha = ""
+    build_version = re.sub(r"[^A-Za-z0-9._-]", "", git_sha)[:24] or boot_hash
     index = out_dir / "index.html"
     html = index.read_text(encoding="utf-8")
     member_marker = ' data-member-library="1"' if member_archive else ''
     pdfcraft_marker = ' data-pdfcraft="1"' if pdfcraft_archive else ''
-    boot_marker = f' data-boot-v="{boot_hash}"'
+    boot_marker = f' data-boot-v="{boot_hash}" data-build-version="{build_version}"'
     community_marker = ""
     config = ROOT_DIR / "site-pack" / "community.json"
     if config.is_file():
@@ -3451,10 +3481,14 @@ def finalize_site(
     # Generate static indexable Oslo & per-course SEO pages plus sitemap.xml
     seo_urls = generate_seo_pages(out_dir, bootstrap)
 
-    # Inject lightweight first-party cookie-free telemetry beacon on static SEO/legal pages too.
+    # Inject lightweight GDPR-scrubbed Sentry EU crash reporter & first-party cookie-free telemetry
+    # on all static SEO, tool, legal, and standalone app pages so zero pages are blind spots.
     telem_file = out_dir / "js" / "web-telemetry.js"
-    if community_marker and telem_file.is_file():
-        telem_hash = hashlib.sha256(telem_file.read_bytes()).hexdigest()[:8]
+    err_rep_file = out_dir / "js" / "error-reporter.js"
+    telem_hash = hashlib.sha256(telem_file.read_bytes()).hexdigest()[:8] if telem_file.is_file() else ""
+    err_rep_hash = hashlib.sha256(err_rep_file.read_bytes()).hexdigest()[:8] if err_rep_file.is_file() else ""
+    build_ver_marker = f' data-build-version="{build_version}"'
+    if (community_marker and telem_hash) or err_rep_hash:
         for html_file in sorted(out_dir.rglob("*.html")):
             if html_file == index:
                 continue
@@ -3464,10 +3498,20 @@ def finalize_site(
             prefix = "../" * (len(rel_parts) - 1) if len(rel_parts) > 1 else "./"
             page_txt = html_file.read_text(encoding="utf-8")
             changed = False
-            if "data-community-api=" not in page_txt and "<html " in page_txt:
+            if community_marker and "data-community-api=" not in page_txt and "<html " in page_txt:
                 page_txt = page_txt.replace("<html ", f"<html{community_marker} ", 1)
                 changed = True
-            if "web-telemetry.js" not in page_txt and "</body>" in page_txt:
+            if "data-build-version=" not in page_txt and "<html " in page_txt:
+                page_txt = page_txt.replace("<html ", f"<html{build_ver_marker} ", 1)
+                changed = True
+            if err_rep_hash and "error-reporter.js" not in page_txt and "</head>" in page_txt:
+                page_txt = page_txt.replace(
+                    "</head>",
+                    f'  <script defer src="{prefix}js/error-reporter.js?v={err_rep_hash}"></script>\n</head>',
+                    1,
+                )
+                changed = True
+            if community_marker and telem_hash and "web-telemetry.js" not in page_txt and "</body>" in page_txt:
                 page_txt = page_txt.replace(
                     "</body>",
                     f'  <script defer src="{prefix}js/web-telemetry.js?v={telem_hash}"></script>\n</body>',

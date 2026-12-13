@@ -7801,7 +7801,10 @@ window.StudyRunner = (() => {
     });
     card.querySelectorAll('[data-inline-stream-jump]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const target = card.querySelector(`.runner-pane-ref-scroll [data-ref-stream-idx="${btn.dataset.inlineStreamJump}"]`);
+        const rawIdx = String(btn.dataset.inlineStreamJump || '').trim();
+        if (!rawIdx) return;
+        const safeIdx = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(rawIdx) : rawIdx.replace(/["\\]/g, '\\$&');
+        const target = card.querySelector(`.runner-pane-ref-scroll [data-ref-stream-idx="${safeIdx}"]`);
         target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });

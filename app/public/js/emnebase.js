@@ -3604,7 +3604,7 @@
             ` : ''}
             <div class="eb-detail-cta-bar">
               ${primaryPracticeCta}
-              <a class="ghost-btn" href="./?import_exam=1&amp;course_code=${encodeURIComponent(course.code || '')}&amp;school=${encodeURIComponent(course.school || '')}&amp;course_title=${encodeURIComponent(String(course.name || '').slice(0, 90))}" title="${esc(t('Åpne egen nedlastet eksamens-PDF i privat tidsstyrt prøveeksamen (Åndsverkloven § 26)', 'Open your own downloaded exam PDF in a private timed mock exam (Copyright Act § 26)'))}">${esc(t('Øv på eksamens-PDF →', 'Practice exam PDF →'))}</a>
+              <a class="ghost-btn" href="./?import_exam=1&amp;course_code=${encodeURIComponent(course.code || '')}&amp;school=${encodeURIComponent(course.school || '')}&amp;course_title=${encodeURIComponent(String(course.name || '').slice(0, 90))}" rel="nofollow" title="${esc(t('Åpne egen nedlastet eksamens-PDF i privat tidsstyrt prøveeksamen (Åndsverkloven § 26)', 'Open your own downloaded exam PDF in a private timed mock exam (Copyright Act § 26)'))}">${esc(t('Øv på eksamens-PDF →', 'Practice exam PDF →'))}</a>
               <button type="button" class="ghost-btn" data-jump-tab="live">${esc(saved.grade ? t('Endre min karakter', 'Update my grade') : t('Logg din karakter anonymt →', 'Log your grade anonymously →'))}</button>
             </div>
           </section>

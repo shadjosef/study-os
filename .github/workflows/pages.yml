@@ -12,6 +12,7 @@ on:
       - tools/build_public_site.py
       - tools/emnebase_page.py
       - tools/geo_markdown.py
+      - tools/intl_seo_pages.py
       - tools/seo_pages.py
       - tools/showcase_page.py
       - tools/seo_audit.py

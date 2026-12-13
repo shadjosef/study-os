@@ -53,22 +53,22 @@ UNIVERSITIES: list[dict[str, Any]] = [
         "exam_platform": "Inspera Assessment & WISEflow",
         "program_focus": "Økonomi og administrasjon (ØkAd), finans, teknologi og ledelse",
         "program_focus_en": "Business & Economics (ØkAd), Finance, Technology & Leadership",
-        "title": "Canvas UiA, TP-timeplan & Eksamener (Gratis) | Study-OS",
+        "title": "Canvas UiA, TP-timeplan & WISEflow — Gratis | Study-OS",
         "desc": (
-            "Logg inn i Canvas UiA (uia.instructure.com) & synk TP-timeplan med 1 klikk — "
-            "gratis karakterstatistikk, tidligere eksamener og 1 900+ øvingsoppgaver."
+            "Direkte til Canvas UiA (uia.instructure.com), TP-timeplan & WISEflow: "
+            "1-klikks synk, karakterstatistikk, gamle eksamener & 1 900+ oppgaver."
         ),
         "desc_en": (
-            "Connect Canvas UiA (uia.instructure.com) & TP timetable in 1 click — "
-            "free grade stats (fail %), past exams, and 1,900+ practice questions."
+            "Direct Canvas UiA (uia.instructure.com), TP timetable & WISEflow hub: "
+            "1-click sync, official grade stats, past exams & 1,900+ drills."
         ),
         "lead_en": (
             "Connect your University of Agder Canvas courses and TP timetable in 30 seconds — with automatic "
-            "syllabus matching for UiA ØkAd subjects, deadline tracking, instant inline PDF reading, and AI tutoring."
+            "syllabus matching for UiA ØkAd subjects, WISEflow/Inspera mock prep, instant inline PDF reading, and AI tutoring."
         ),
         "lead_nb": (
-            "Koble til uia.instructure.com og TP-timeplanen din fra tp.educloud.no/uia med 1 klikk — uten UiA-passord. "
-            "Study-OS kobler automatisk UiA ØkAd-emner til over 1 180 ferdige øvingsoppgaver og formelnotater."
+            "Koble til uia.instructure.com, TP-timeplanen fra tp.educloud.no/uia og WISEflow/Inspera-øving med 1 klikk — uten UiA-passord. "
+            "Study-OS kobler automatisk UiA ØkAd-emner til over 1 900 ferdige øvingsoppgaver og formelnotater."
         ),
         "course_mappings": [
             ("BED-100", "Bedriftsøkonomi", "acct-2527", "Accounting & Finance", "Bidragskalkyle, balanse, kontantstrøm, investering og finansiering"),
@@ -113,6 +113,10 @@ UNIVERSITIES: list[dict[str, Any]] = [
                 "Kan jeg lese egne UiA-forelesningsnotater og eksamens-PDF-er i Study-OS?",
                 "Ja. Du kan dra og slippe ubegrenset med lokale PDF-er (opptil 260 MB per fil privat i nettleseren) og få øyeblikkelig side-ved-side PDF-visning med søk og mørk modus.",
             ),
+            (
+                "Hvordan øver jeg til WISEflow- og Inspera-eksamen på UiA?",
+                "Bruk eksamensmodus på studyos.no for 3-timers tidsstyrte prøveeksamener uten hint, eller slipp dine egne tidligere UiA-eksamens-PDF-er i timer-modusen for å trene i reelt WISEflow- og Inspera-tempo.",
+            ),
         ],
         "faqs_en": [
             (
@@ -130,6 +134,10 @@ UNIVERSITIES: list[dict[str, Any]] = [
             (
                 "Can I read my own UiA lecture slides and past exam PDFs inside Study-OS?",
                 "Yes. Drop unlimited local PDFs (up to 260 MB per file privately inside your browser) for instant split-screen PDF viewing with full-text search and dark mode.",
+            ),
+            (
+                "How do I practice for WISEflow and Inspera exams at UiA?",
+                "Use Exams mode on studyos.no for timed 3-hour blind mock papers with no hints, or drop your own downloaded UiA past-exam PDFs directly into the exam timer to drill under real WISEflow and Inspera conditions.",
             ),
         ],
     },
@@ -193,7 +201,7 @@ UNIVERSITIES: list[dict[str, Any]] = [
         "faqs": [
             (
                 "Fungerer Study-OS for NTNU-studenter når noen emner bruker Blackboard?",
-                "Ja! Selv om emnet ditt ligger i Blackboard, kan du synke hele NTNU-timeplanen fra tp.educloud.no/ntnu (.ics eller 1-klikk), slippe alle nedlastede PDF-er/øvinger privat i nettleseren, og bruke alle 1 180+ øvingsoppgavene og AI-veilederen gratis.",
+                "Ja! Selv om emnet ditt ligger i Blackboard, kan du synke hele NTNU-timeplanen fra tp.educloud.no/ntnu (.ics eller 1-klikk), slippe alle nedlastede PDF-er/øvinger privat i nettleseren, og bruke alle 1 900+ øvingsoppgavene og AI-veilederen gratis.",
             ),
             (
                 "Støtter Study-OS norske emnekoder med Æ, Ø og Å som SØK1001 og TIØ4120?",
@@ -207,7 +215,7 @@ UNIVERSITIES: list[dict[str, Any]] = [
         "faqs_en": [
             (
                 "Does Study-OS work for NTNU students when some courses use Blackboard?",
-                "Yes! Even when a course is hosted on Blackboard, you can sync your full NTNU timetable from tp.educloud.no/ntnu (.ics or 1-click), drop downloaded PDFs privately in your browser, and use all 1,180+ practice exercises and the AI tutor for free.",
+                "Yes! Even when a course is hosted on Blackboard, you can sync your full NTNU timetable from tp.educloud.no/ntnu (.ics or 1-click), drop downloaded PDFs privately in your browser, and use all 1,900+ practice exercises and the AI tutor for free.",
             ),
             (
                 "Does Study-OS support Norwegian course codes with Æ, Ø, and Å like SØK1001 and TIØ4120?",
@@ -250,7 +258,7 @@ UNIVERSITIES: list[dict[str, Any]] = [
         ),
         "lead_nb": (
             "Laget i Oslo: synk uio.instructure.com / canvas.uio.no og timeplanen fra tp.uio.no med 1 klikk. "
-            "Få oversikt over obligatoriske innleveringer, døgnrytmebasert leseplan og over 1 180 øvingsoppgaver."
+            "Få oversikt over obligatoriske innleveringer, døgnrytmebasert leseplan og over 1 900 øvingsoppgaver."
         ),
         "course_mappings": [
             ("ECON1210 / ECON1310", "Mikro- og makroøkonomi", "econ-2522", "Economics I", "Markedslikevekt, elastisitet, monopol, finans- og pengepolitikk"),
@@ -319,13 +327,13 @@ UNIVERSITIES: list[dict[str, Any]] = [
         "exam_platform": "WISEflow",
         "program_focus": "Økonomi og administrasjon (BED, SAM, MET, SOL, FIE)",
         "program_focus_en": "Economics & Business Administration (BED, SAM, MET, SOL, FIE)",
-        "title": "NHH Canvas, TimeEdit & WISEflow-øving (BED) | Study-OS",
+        "title": "TimeEdit NHH, Canvas & WISEflow-øving (BED) | Study-OS",
         "desc": (
-            "Gratis for NHH-studenter: 1-klikk Canvas & TimeEdit-synk, karakterstatistikk "
+            "Gratis for NHH-studenter: 1-klikk TimeEdit & Canvas-synk, karakterstatistikk "
             "(BED1/BED2, SAM1, MET1), WISEflow-simulator og egne gamle eksamens-PDF-er."
         ),
         "desc_en": (
-            "Free for NHH Bergen students: 1-click Canvas & TimeEdit sync, official grade stats "
+            "Free for NHH Bergen students: 1-click TimeEdit & Canvas sync, official grade stats "
             "(BED1/BED2, SAM1, MET1), WISEflow exam simulator, and your own past exam PDFs."
         ),
         "lead_en": (
@@ -334,7 +342,7 @@ UNIVERSITIES: list[dict[str, Any]] = [
         ),
         "lead_nb": (
             "Perfekt for NHH-studenter i Bergen: 1-klikks synk med NHH Canvas og TimeEdit, WISEflow-eksamensmodus "
-            "med ±2 % avrundingsregler, samt over 1 180 øvingsoppgaver i regnskap, finans, samfunnsøkonomi og matte."
+            "med ±2 % avrundingsregler, samt over 1 900 øvingsoppgaver i regnskap, finans, samfunnsøkonomi og matte."
         ),
         "course_mappings": [
             ("BED1 / BED2 / BED10", "Finansregnskap & Bedriftsøkonomi", "acct-2527", "Accounting & Finance", "Balanse, resultat, kontantstrøm, investeringsanalyse og finansiering"),
@@ -397,18 +405,18 @@ UNIVERSITIES: list[dict[str, Any]] = [
         "exam_platform": "Inspera Assessment",
         "program_focus": "Samfunnsøkonomi (ECON), Informatikk (INF100), Matematikk (MAT111), Org (AORG)",
         "program_focus_en": "Economics (ECON), Informatics (INF100), Mathematics (MAT111), Org Science (AORG)",
-        "title": "Mitt UiB, TP & Karakterstatistikk (ECON/INF) | Study-OS",
+        "title": "Mitt UiB, TP-timeplan & Karakterstatistikk | Study-OS",
         "desc": (
-            "Synk Mitt UiB & TP-timeplan i 1 klikk. Se karakterstatistikk (stryk %), "
-            "tidligere eksamener og gratis øvingsoppgaver for ECON110, INF100 og MAT111."
+            "Direkte til Mitt UiB & TP-timeplan + 1-klikks synk. Se karakterstatistikk "
+            "(stryk %), tidligere eksamener og gratis oppgaver for ECON110, INF100 & MAT111."
         ),
         "desc_en": (
-            "Sync Mitt UiB (mitt.uib.no) & TP timetable in 1 click. Check official grade stats (fail %), "
-            "past exams, and free practice drills for ECON110, INF100, and MAT111."
+            "Direct Mitt UiB (mitt.uib.no) & TP timetable + 1-click sync. Check official grade stats "
+            "(fail %), past exams, and free practice drills for ECON110, INF100 & MAT111."
         ),
         "lead_en": (
             "Full native support for Mitt UiB (mitt.uib.no) and UiB's TP timetable: pull courses, modules, and "
-            "deadlines in 1 click without sharing Feide passwords, plus 1,180+ overlapping practice drills."
+            "deadlines in 1 click without sharing Feide passwords, plus 1,900+ overlapping practice drills."
         ),
         "lead_nb": (
             "Full støtte for mitt.uib.no (UiB sitt egne Canvas-domene) og TP-timeplanen. "
@@ -473,18 +481,18 @@ UNIVERSITIES: list[dict[str, Any]] = [
         "exam_platform": "Inspera Assessment & WISEflow",
         "program_focus": "Økonomi og administrasjon (ADØK / ØA), Anvendt datateknologi (DATA1100)",
         "program_focus_en": "Business & Economics (ADØK / ØA), Applied Computer Technology (DATA1100)",
-        "title": "OsloMet Canvas, Timeplan & Karakterstatistikk | Study-OS",
+        "title": "Canvas OsloMet, Timeplan & Karakterstatistikk | Study-OS",
         "desc": (
-            "Synk OsloMet Canvas & timeplan i 1 klikk. Se karakterstatistikk, tidligere "
-            "eksamener og gratis øvingsoppgaver for ADØK1100, ØA1100 og DATA1100."
+            "Direkte til Canvas OsloMet (oslomet.instructure.com) & timeplan + 1-klikks synk. "
+            "Se karakterstatistikk, tidligere eksamener og gratis oppgaver for ADØK & DATA."
         ),
         "desc_en": (
-            "Sync OsloMet Canvas & timetable in 1 click. Check official grade stats, past exams, "
-            "and free practice exercises for ADØK1100, ØA1100, and DATA1100."
+            "Direct Canvas OsloMet (oslomet.instructure.com) & timetable + 1-click sync. "
+            "Check official grade stats, past exams, and free exercises for ADØK & DATA."
         ),
         "lead_en": (
             "1-click OsloMet Canvas & timetable sync for Pilestredet and Kjeller students — automatically matching "
-            "ØkAd (ADØK/ØA) and IT (DATA) courses to 1,180+ active-recall questions and formula sheets."
+            "ØkAd (ADØK/ØA) and IT (DATA) courses to 1,900+ active-recall questions and formula sheets."
         ),
         "lead_nb": (
             "Synk oslomet.instructure.com og timeplanen din inn i Study-OS i 1 klikk. "
@@ -1011,8 +1019,8 @@ def generate_growth_seo_pages(
         <a class="ghost-btn btn-lg" href="{CHROME_WEB_STORE_URL}" target="_blank" rel="noopener">Chrome Sync</a>
       </div>
       <div class="seo-stats">
-        <div class="seo-stat"><strong>{escape(uni['canvas_host'])}</strong><small data-i18n-nb="Automatisk Canvas LMS" data-i18n-en="Auto-detected Canvas LMS">{'Automatisk Canvas LMS' if is_nb else 'Auto-detected Canvas LMS'}</small></div>
-        <div class="seo-stat"><strong>{escape(uni['timetable_name'].split(' ')[0])}</strong><small data-i18n-nb="Timeplan (.ics / 1-klikk)" data-i18n-en="Timetable (.ics / 1-click)">{'Timeplan (.ics / 1-klikk)' if is_nb else 'Timetable (.ics / 1-click)'}</small></div>
+        <div class="seo-stat"><strong><a href="{escape(uni['canvas_url'], quote=True)}" target="_blank" rel="noopener">{escape(uni['canvas_host'])} ↗</a></strong><small data-i18n-nb="Offisiell Canvas-innlogging" data-i18n-en="Official Canvas login">{'Offisiell Canvas-innlogging' if is_nb else 'Official Canvas login'}</small></div>
+        <div class="seo-stat"><strong><a href="{escape(tt_url, quote=True)}" target="_blank" rel="{tt_rel}">{escape(uni['timetable_name'].split(' ')[0])} ↗</a></strong><small data-i18n-nb="Offisiell timeplan (.ics / 1-klikk)" data-i18n-en="Official timetable (.ics / 1-click)">{'Offisiell timeplan (.ics / 1-klikk)' if is_nb else 'Official timetable (.ics / 1-click)'}</small></div>
         <div class="seo-stat"><strong>{total_qs_nb if is_nb else f'{total_qs:,}'}</strong><small data-i18n-nb="Øvingsoppgaver" data-i18n-en="Practice questions">{'Øvingsoppgaver' if is_nb else 'Practice questions'}</small></div>
         <div class="seo-stat"><strong>0 kr</strong><small data-i18n-nb="Gratis · GDPR EU · Ingen reklame" data-i18n-en="Free · GDPR EU · No ads">{'Gratis · GDPR EU · Ingen reklame' if is_nb else 'Free · GDPR EU · No ads'}</small></div>
       </div>

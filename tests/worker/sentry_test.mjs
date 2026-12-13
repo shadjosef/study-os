@@ -8,6 +8,7 @@ import {
   reportWorkerError,
 } from '../../community/sentry.mjs';
 import worker from '../../community/worker.mjs';
+import { PadRoomDO } from '../../community/pad_room_do.mjs';
 
 const EU_DSN = 'https://321d7f53635f3b49a57c1fd4cd43d402@o4512527858335744.ingest.de.sentry.io/4512528376856656';
 const EXPECTED_EU_ENDPOINT =
@@ -570,6 +571,35 @@ test('worker.fetch never reports expected 4xx client errors to Sentry', async ()
       await Promise.all(ctx.pending);
       assert.equal(sentryCalls, 0, '4xx client responses must never trigger Sentry reports');
       assert.equal(ctx.waitUntilCalls, 0);
+    }
+  );
+});
+
+test('PadRoomDO.fetch reports unexpected errors to Sentry EU with component tag and returns 500 JSON', async () => {
+  const posts = [];
+  await withMockFetch(
+    async (url, init) => {
+      posts.push({ url, init });
+      return new Response('{}', { status: 200 });
+    },
+    async () => {
+      const ctx = makeCtx();
+      const doInst = new PadRoomDO(ctx, { SENTRY_DSN: EU_DSN, CF_VERSION_METADATA: { id: 'ver-123' } });
+      doInst._handleFetch = async () => {
+        throw new Error('PadRoomDO storage fault for alice@bi.no');
+      };
+      const res = await doInst.fetch(new Request('https://pad-room.internal/state', { method: 'GET' }));
+      assert.equal(res.status, 500);
+      assert.deepEqual(await res.json(), { error: 'Internal server error.' });
+      assert.equal(ctx.waitUntilCalls, 1);
+      await Promise.all(ctx.pending);
+      assert.equal(posts.length, 1);
+      assert.equal(posts[0].url, EXPECTED_EU_ENDPOINT);
+      const ev = JSON.parse(posts[0].init.body.split('\n')[2]);
+      assert.equal(ev.release, 'ver-123');
+      assert.equal(ev.tags.component, 'pad-room-do');
+      assert.equal(ev.tags.route, '/state');
+      assert.equal(posts[0].init.body.includes('alice@bi.no'), false);
     }
   );
 });

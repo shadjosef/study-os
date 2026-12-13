@@ -181,6 +181,31 @@ window.StudyWebTelemetry = (() => {
   }
 
   // Sanitized client runtime error beacon (zero PII/tokens — filename:line:errtype only, max 3/session)
+  const NOISE_ERR_RE = /ResizeObserver loop|\bAbortError\b|\bChunkLoadError\b|Failed to fetch|Load failed|NetworkError|Loading chunk \d+ failed|The operation was aborted|cancelled|canceled/i;
+  const EXT_SRC_RE = /(?:chrome|moz|safari|safari-web)-extension:\/\//i;
+  const SCRIPT_ERR_RE = /^(?:Uncaught\s+)?Script error\.?$/i;
+
+  function isNoiseClientError(msg, src, stack) {
+    const m = String(msg || '').trim();
+    const f = String(src || '');
+    const s = String(stack || '');
+    if (NOISE_ERR_RE.test(m) || SCRIPT_ERR_RE.test(m)) return true;
+    if (EXT_SRC_RE.test(f) || EXT_SRC_RE.test(s)) return true;
+    return false;
+  }
+
+  function extractStackOrigin(stack) {
+    if (typeof stack !== 'string' || !stack) return { src: 'promise', line: 0 };
+    const lines = stack.split(/\r?\n/);
+    for (const raw of lines) {
+      const m = raw.match(/(https?:\/\/[^\s)?:]+?\.m?js)(?:[?#][^\s):]*)?:(\d+)(?::\d+)?/i);
+      if (m && !/\/vendor\//i.test(m[1])) {
+        return { src: m[1], line: Number(m[2]) || 0 };
+      }
+    }
+    return { src: 'promise', line: 0 };
+  }
+
   function shortErrorSig(src, line, msg) {
     const file = String(src || 'app').split('/').pop().split('?')[0].replace(/[^a-z0-9._-]/gi, '').slice(0, 24) || 'app';
     const ln = Number(line) > 0 ? Number(line) : 0;
@@ -188,18 +213,27 @@ window.StudyWebTelemetry = (() => {
     return `${file}:${ln}:${kind}`.toLowerCase();
   }
   window.addEventListener('error', (ev) => {
-    const rawMsg = String(ev.error?.name || ev.message || '');
-    if (/ResizeObserver loop/i.test(rawMsg)) return;
-    if (!ev.filename && Number(ev.lineno || 0) === 0 && /^script error\.?$/i.test(rawMsg.trim())) return;
+    const rawMsg = String(ev.error?.message || ev.message || ev.error?.name || '');
+    const errKind = String(ev.error?.name || ev.message || '');
+    const stack = String(ev.error?.stack || '');
+    if (isNoiseClientError(rawMsg, ev.filename, stack) || isNoiseClientError(errKind, ev.filename, stack)) return;
     if (errorBudget <= 0) return;
     errorBudget -= 1;
-    track('client_error', shortErrorSig(ev.filename, ev.lineno, rawMsg));
+    track('client_error', shortErrorSig(ev.filename, ev.lineno, errKind || rawMsg));
   });
   window.addEventListener('unhandledrejection', (ev) => {
+    const reason = ev.reason;
+    if (reason === undefined || reason === null) return;
+    const rawMsg = typeof reason === 'object'
+      ? `${reason?.name || ''} ${reason?.message || ''}`.trim()
+      : String(reason || '');
+    const stack = typeof reason === 'object' ? String(reason?.stack || '') : '';
+    if (isNoiseClientError(rawMsg, '', stack)) return;
     if (errorBudget <= 0) return;
     errorBudget -= 1;
-    const reason = ev.reason;
-    track('client_error', shortErrorSig('promise', 0, reason?.name || String(reason || 'reject')));
+    const loc = extractStackOrigin(stack);
+    const kind = (typeof reason === 'object' && reason?.name) ? reason.name : String(reason || 'reject');
+    track('client_error', shortErrorSig(loc.src, loc.line, loc.src === 'promise' ? kind : `rej_${kind}`));
   });
 
   // Record initial page view + landing link attribution cleanly after first paint.

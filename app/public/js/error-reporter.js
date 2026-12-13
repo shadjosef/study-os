@@ -15,7 +15,7 @@
   const MAX_FRAMES = 50;
 
   const EXTENSION_URL_RE = /(?:chrome|moz|safari|safari-web)-extension:\/\//i;
-  const NOISE_TEXT_RE = /ResizeObserver loop|\bAbortError\b|Failed to fetch|Load failed|NetworkError/i;
+  const NOISE_TEXT_RE = /ResizeObserver loop|\bAbortError\b|\bChunkLoadError\b|Failed to fetch|Load failed|NetworkError|Loading chunk \d+ failed/i;
   const SCRIPT_ERROR_RE = /^(?:Uncaught\s+)?Script error\.?$/i;
   const SENSITIVE_TAG_KEY_RE = /^(?:email|user|username|name|ip|ip_address|cookie|cookies|token|secret|password|passwd|auth|authorization|session|input|answer|prompt|query)$/i;
 
@@ -283,6 +283,7 @@
       platform: 'javascript',
       level: 'error',
       environment: options.host === 'studyos.no' ? 'production' : 'github-pages',
+      ...(options.release ? { release: scrubString(options.release, 96) } : {}),
       sdk: SDK_INFO,
       exception: { values: [exceptionValue] },
       request: { url: options.url || '' },
@@ -367,6 +368,11 @@
         sentCount += 1;
 
         const pageUrl = scrubUrl(String(loc.href || (origin + String(loc.pathname || '/'))));
+        const rawPath = String(loc.pathname || '/').split(/[?#]/, 1)[0] || '/';
+        const cleanPage = rawPath === '/index.html' ? '/' : rawPath;
+        const buildVersion = String(targetEnv.document?.documentElement?.dataset?.buildVersion || '').trim().replace(/[^A-Za-z0-9._-]/g, '').slice(0, 48);
+        const release = buildVersion ? 'study-os@' + buildVersion : '';
+        const mergedTags = Object.assign({ page: cleanPage }, options.tags || {});
         const envelope = buildEnvelope({
           type: cleanType,
           message: cleanMessage,
@@ -375,7 +381,8 @@
           frames,
           url: pageUrl,
           host,
-          tags: sanitizeTags(options.tags, host),
+          release,
+          tags: sanitizeTags(mergedTags, host),
         });
 
         const fetchFn = targetEnv.fetch;
@@ -412,6 +419,7 @@
 
       win.addEventListener('unhandledrejection', (ev) => {
         const reason = ev && 'reason' in ev ? ev.reason : undefined;
+        if (reason === undefined || reason === null) return;
         report(reason, {
           fallbackType: 'UnhandledRejection',
           fallbackMessage: 'Unhandled promise rejection',

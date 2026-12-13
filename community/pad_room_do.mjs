@@ -3,6 +3,7 @@
 // Uses SQLite storage (pad_room_kv) + WebSocket Hibernation API with zero Node.js-incompatible imports.
 
 import { PAD_ACTION_TYPES, PAD_IMAGE_RE, cleanActiveState, cleanText, stripBlindExamSpoilers } from './pad_relay.mjs';
+import { reportWorkerError } from './sentry.mjs';
 
 const VALID_ROLES = new Set(['host', 'pad', 'companion']);
 
@@ -562,6 +563,19 @@ export class PadRoomDO {
     } catch {
       return Response.json({ error: 'Invalid URL.' }, { status: 400 });
     }
+    try {
+      return await this._handleFetch(request, url);
+    } catch (err) {
+      reportWorkerError(err, this.env, this.ctx, {
+        request,
+        route: url?.pathname || '/pad-do',
+        tags: { component: 'pad-room-do' },
+      });
+      return Response.json({ error: 'Internal server error.' }, { status: 500 });
+    }
+  }
+
+  async _handleFetch(request, url) {
 
     // Internal Worker-to-DO control endpoints (only reachable on synthetic internal host)
     if (url.hostname === 'pad-room.internal') {
