@@ -274,3 +274,66 @@ test('Report 7 (dbb96c64): Exams view displays permitted aids + BI WISEflow dict
   const lines = obRef.markdown.split(/\r?\n/);
   assert.equal(lines[tocEntry.line], '### 15.5 High-Yield Academic English ↔ Norwegian OB Exam Vocabulary');
 });
+
+test('Report 8 (dc336a8c): Visual Break Debrief renders SVG accuracy ring + 7d benchmark deltas + bullet bars + wave sparkline and fixes Work:Break double-counting', () => {
+  const ui = loadStudyUI();
+  const renderSrc = fs.readFileSync(path.join(REPO, 'app/public/js/render.js'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(REPO, 'app/public/js/app.js'), 'utf8');
+
+  // Ensure double-counted (dayBreakSec + breakBankedSec) bug is gone and computeBreakStats() is used
+  assert.doesNotMatch(renderSrc, /\(workState\.dayBreakSec \|\| 0\) \+ \(workState\.breakBankedSec \|\| 0\)/);
+  assert.match(renderSrc, /computeBreakStats\(\)/);
+  assert.match(appSrc, /getBreakBenchmark,/);
+
+  const now = Date.now();
+  const html = ui.renderBreakPerformanceHtml({
+    current: {
+      end: now,
+      seconds: 1618,
+      count: 7,
+      score: 6,
+      beatAi: 1,
+      clean: 7,
+      hints: 0,
+      refs: 0,
+      activeSec: 840,
+      parSec: 700,
+      courseCode: 'EXC 3460',
+    },
+    rows: [
+      { end: now, seconds: 1618, count: 7, score: 6, beatAi: 1, clean: 7, hints: 0, refs: 0 },
+      { end: now - 3600_000, seconds: 1848, count: 14, score: 9, beatAi: 7, clean: 13, hints: 0, refs: 1 },
+      { end: now - 7200_000, seconds: 1200, count: 10, score: 7, beatAi: 4, clean: 10, hints: 0, refs: 0 },
+    ],
+    todayFocusMin: 61,
+    todayBreakMin: 6,
+    todayWaves: 4,
+    benchmark: {
+      last7: { count: 502, accPct: 72, beatAiPct: 42, upi: 80, avgDailyMinutes: 158 },
+      today: { count: 22, accPct: 68, activeMin: 33, targetMin: 270 },
+      overall: { count: 971, accPct: 75, beatAiPct: 45, upi: 81, streakDays: 5 },
+    },
+  });
+
+  // Hero visual ring + 7d benchmark notch + dual deltas (vs prev and vs 7d)
+  assert.match(html, /break-ring-svg is-good/);
+  assert.match(html, /break-ring-bench-tick/);
+  assert.match(html, /\+22% ↑ vs prev/);
+  assert.match(html, /\+14% ↑ vs 7d \(72%\)/);
+  assert.match(html, /Above 7d pace/);
+  assert.match(html, /EXC 3460/);
+
+  // Beat-AI bullet bar + 7d benchmark tick + Closed-Book bar
+  assert.match(html, /1\/7 \(14%\)/);
+  assert.match(html, /-28% ↓ vs 7d 42%/);
+  assert.match(html, /break-bullet-bench/);
+  assert.match(html, /100%/);
+
+  // Exact Work:Break + 3-col strip + wave trajectory SVG sparkline + 7-day benchmark table row
+  assert.match(html, /10\.2:1/);
+  assert.match(html, /61m .*270m/);
+  assert.match(html, /break-spark-svg/);
+  assert.match(html, /break-spark-bench/);
+  assert.match(html, /break-bench-row/);
+  assert.match(html, /7d benchmark/);
+});

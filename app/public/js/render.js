@@ -3488,6 +3488,286 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     return mins >= 18 * 60 && mins < 22 * 60 + 30;
   }
 
+  function renderBreakPerformanceHtml({
+    current,
+    rows = [],
+    todayFocusMin = 0,
+    todayBreakMin = 0,
+    todayWaves = 1,
+    benchmark = null,
+  } = {}) {
+    if (!current) return '';
+    const prev = rows[1] || null;
+    const accPct = (r) => (r && r.count > 0 ? Math.round((100 * r.score) / r.count) : null);
+    const beatPctOf = (r) => (r && r.count > 0 ? Math.round((100 * Number(r.beatAi || 0)) / r.count) : null);
+    const cleanPctOf = (r) => {
+      if (!r || r.count <= 0) return null;
+      const c = Number.isFinite(r.clean) ? r.clean : Math.max(0, r.count - Math.max(r.hints || 0, r.refs || 0));
+      return Math.round((100 * c) / r.count);
+    };
+
+    const curAcc = accPct(current);
+    const prevAcc = accPct(prev);
+    const curBeat = Number(current.beatAi || 0);
+    const curBeatPct = beatPctOf(current);
+    const curCleanPct = cleanPctOf(current);
+    const curHints = Number(current.hints || 0);
+    const curRefs = Number(current.refs || 0);
+
+    const b7 = benchmark?.last7 || {};
+    const bToday = benchmark?.today || {};
+    const bOverall = benchmark?.overall || {};
+    const benchAcc = Number.isFinite(b7.accPct) ? b7.accPct : null;
+    const benchBeat = Number.isFinite(b7.beatAiPct) ? b7.beatAiPct : null;
+    const benchUpi = Number.isFinite(b7.upi) ? b7.upi : (Number.isFinite(bOverall.upi) ? bOverall.upi : null);
+    const benchTag = b7.isFallbackOverall ? tr('all-time', 'totalt') : tr('7d', '7d');
+    const dailyTargetMin = Math.max(60, Number(bToday.targetMin || 270));
+    const effTodayFocusMin = Math.max(todayFocusMin, Number(bToday.activeMin || 0));
+    const targetPct = Math.min(100, Math.round((effTodayFocusMin / dailyTargetMin) * 100));
+
+    const fmtDeltaPill = (diff, suffix) => {
+      if (diff == null || !Number.isFinite(diff)) return '';
+      const cls = diff > 0 ? 'is-up' : diff < 0 ? 'is-down' : 'is-flat';
+      const arrow = diff > 0 ? '↑' : diff < 0 ? '↓' : '•';
+      const sign = diff > 0 ? '+' : '';
+      return `<span class="break-delta ${cls}">${sign}${diff}% ${arrow} ${esc(suffix)}</span>`;
+    };
+
+    const prevDeltaPill = curAcc != null && prevAcc != null
+      ? fmtDeltaPill(curAcc - prevAcc, tr('vs prev', 'vs forrige'))
+      : '';
+    const benchAccDeltaPill = curAcc != null && benchAcc != null
+      ? fmtDeltaPill(curAcc - benchAcc, `${tr('vs', 'vs')} ${benchTag} (${benchAcc}%)`)
+      : '';
+    const benchBeatDeltaPill = curBeatPct != null && benchBeat != null
+      ? fmtDeltaPill(curBeatPct - benchBeat, `${tr('vs', 'vs')} ${benchTag} ${benchBeat}%`)
+      : '';
+
+    // Verdict status badge
+    let verdictText = tr('Focus block', 'Fokusøkt');
+    let verdictCls = 'is-neutral';
+    if (curAcc != null && benchAcc != null) {
+      const diff = curAcc - benchAcc;
+      if (diff >= 5) {
+        verdictText = tr('Above 7d pace', 'Over 7d-snitt');
+        verdictCls = 'is-up';
+      } else if (diff <= -5) {
+        verdictText = tr('Below 7d baseline', 'Under 7d-snitt');
+        verdictCls = 'is-down';
+      } else {
+        verdictText = tr('On 7d baseline', 'På 7d-snitt');
+        verdictCls = 'is-steady';
+      }
+    } else if (curAcc != null) {
+      verdictText = curAcc >= 80 ? tr('Strong wave', 'Sterk økt') : curAcc >= 60 ? tr('Solid wave', 'Solid økt') : tr('Needs review', 'Trenger rep.');
+      verdictCls = curAcc >= 80 ? 'is-up' : curAcc >= 60 ? 'is-steady' : 'is-down';
+    }
+
+    // SVG Accuracy Ring Gauge (r=28, circumference ≈ 175.93) with 7-day benchmark notch on the ring!
+    const ringR = 28;
+    const ringCirc = 2 * Math.PI * ringR;
+    const ringVal = curAcc != null ? Math.max(0, Math.min(100, curAcc)) : 0;
+    const ringOffset = ringCirc * (1 - ringVal / 100);
+    const ringTone = curAcc == null ? 'is-empty' : curAcc >= 80 ? 'is-good' : curAcc >= 60 ? 'is-warn' : 'is-bad';
+    let benchNotchSvg = '';
+    if (benchAcc != null) {
+      const angleRad = (benchAcc / 100) * 2 * Math.PI;
+      const x1 = (36 + (ringR - 4.5) * Math.cos(angleRad)).toFixed(1);
+      const y1 = (36 + (ringR - 4.5) * Math.sin(angleRad)).toFixed(1);
+      const x2 = (36 + (ringR + 4.5) * Math.cos(angleRad)).toFixed(1);
+      const y2 = (36 + (ringR + 4.5) * Math.sin(angleRad)).toFixed(1);
+      benchNotchSvg = `<line class="break-ring-bench-tick" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><title>${esc(`${benchTag} avg: ${benchAcc}%`)}</title></line>`;
+    }
+
+    const correctEst = current.count > 0 ? Math.round((Number(current.score || 0)) * 10) / 10 : 0;
+    const gradedSub = current.count > 0
+      ? `${Number.isInteger(correctEst) ? correctEst : correctEst.toFixed(1)}/${current.count} ${tr('graded', 'rettet')}`
+      : tr('No graded items', 'Ingen rettede oppgaver');
+
+    const beatBarPct = curBeatPct ?? 0;
+    const cleanBarPct = curCleanPct ?? 0;
+    const beatBenchTick = benchBeat != null
+      ? `<span class="break-bullet-bench" style="left:${Math.max(2, Math.min(98, benchBeat))}%" title="${esc(`${benchTag} avg: ${benchBeat}%`)}"></span>`
+      : '';
+    const cleanMeta = current.count > 0
+      ? `${curHints} ${tr('hints', 'hint')} · ${curRefs} ${tr('refs', 'ref')}`
+      : tr('No aids logged', 'Ingen hjelpemidler');
+
+    // Pace / per-question speed insight
+    let paceSub = `${current.count} ${tr('items', 'oppg.')}`;
+    if (current.count > 0) {
+      const avgSecPerQ = Number(current.activeSec || 0) > 0
+        ? Math.round(Number(current.activeSec) / current.count)
+        : Math.round(Number(current.seconds || 0) / current.count);
+      if (Number(current.parSec || 0) > 0 && Number(current.activeSec || 0) > 0) {
+        const deltaQ = Math.round((Number(current.activeSec) - Number(current.parSec)) / current.count);
+        paceSub = `${clockSec(avgSecPerQ)}/Q (${deltaQ <= 0 ? `${deltaQ}s` : `+${deltaQ}s`} par)`;
+      } else if (avgSecPerQ > 0) {
+        paceSub = `${clockSec(avgSecPerQ)}/Q ${tr('avg', 'snitt')}`;
+      }
+    }
+
+    const ratioLbl = todayBreakMin > 0
+      ? `${(effTodayFocusMin / todayBreakMin).toFixed(1)}:1`
+      : `${effTodayFocusMin}m / 0m`;
+    const ratioSub = benchUpi != null
+      ? `${benchTag} UPI ${benchUpi}${bOverall.streakDays > 0 ? ` · ${bOverall.streakDays}d` : ''}`
+      : (bOverall.streakDays > 0 ? `${bOverall.streakDays}d ${tr('streak', 'rekke')}` : `${todayWaves} ${todayWaves === 1 ? tr('wave', 'økt') : tr('waves', 'økter')}`);
+
+    // Multi-wave SVG accuracy trajectory sparkline (oldest -> newest) + 7d horizontal benchmark line
+    const gradedSeries = rows.slice(0, 8).reverse().filter((r) => r.count > 0);
+    let trendSvgHtml = '';
+    if (gradedSeries.length >= 2) {
+      const W = 320;
+      const H = 64;
+      const padX = 14;
+      const padY = 10;
+      const plotW = W - padX * 2;
+      const plotH = H - padY * 2;
+      const pts = gradedSeries.map((r, i) => {
+        const pct = accPct(r) ?? 0;
+        const x = padX + (gradedSeries.length === 1 ? plotW / 2 : (i / (gradedSeries.length - 1)) * plotW);
+        const y = padY + ((100 - pct) / 100) * plotH;
+        return { x, y, pct, r, isLatest: i === gradedSeries.length - 1 };
+      });
+      const polyPts = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const areaPts = `${pts[0].x.toFixed(1)},${(H - padY).toFixed(1)} ${polyPts} ${pts[pts.length - 1].x.toFixed(1)},${(H - padY).toFixed(1)}`;
+      let benchLineSvg = '';
+      if (benchAcc != null) {
+        const by = (padY + ((100 - benchAcc) / 100) * plotH).toFixed(1);
+        benchLineSvg = `<line class="break-spark-bench" x1="${padX}" y1="${by}" x2="${W - padX}" y2="${by}" />`;
+      }
+      const dotsSvg = pts.map((p, idx) => {
+        const lbl = p.isLatest ? tr('This wave', 'Denne økten') : new Date(p.r.end).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        const tip = `${lbl}: ${p.pct}% (${p.r.count} Qs · ${clockSec(p.r.seconds)})`;
+        return `<circle class="break-spark-dot${p.isLatest ? ' is-latest' : ''}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.isLatest ? 4.2 : 2.8}"><title>${esc(tip)}</title></circle>`;
+      }).join('');
+      trendSvgHtml = `
+        <div class="break-trend-card">
+          <div class="break-trend-head">
+            <span>${tr('Wave accuracy trajectory', 'Utvikling per økt')} (${gradedSeries.length})</span>
+            ${benchAcc != null ? `<span class="break-trend-bench-lbl">${esc(`${benchTag} avg ${benchAcc}%`)}</span>` : ''}
+          </div>
+          <svg class="break-spark-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(tr('Accuracy trend across recent study waves', 'Nøyaktighetstrend over siste økter'))}">
+            <polygon class="break-spark-area" points="${areaPts}" />
+            ${benchLineSvg}
+            <polyline class="break-spark-line" points="${polyPts}" />
+            ${dotsSvg}
+          </svg>
+        </div>
+      `;
+    }
+
+    const fmtRow = (r, label, rowCls = '') => {
+      const a = accPct(r);
+      const b = r.count > 0 ? `${Number(r.beatAi || 0)}/${r.count}` : '—';
+      const cl = cleanPctOf(r);
+      return `<tr${rowCls ? ` class="${rowCls}"` : ''}><th scope="row">${esc(label)}</th><td>${esc(clockSec(r.seconds))}</td><td>${r.count}</td><td>${a != null ? `${a}%` : '—'}</td><td>${esc(b)}</td><td>${cl != null ? `${cl}%` : '—'}</td><td>${r.hints || 0}/${r.refs || 0}</td></tr>`;
+    };
+    const benchRowHtml = benchAcc != null
+      ? `<tr class="break-bench-row"><th scope="row">${esc(`${benchTag} ${tr('benchmark', 'snitt')}`)}</th><td>${b7.avgDailyMinutes ? `${b7.avgDailyMinutes}m/d` : '—'}</td><td>${b7.count || '—'}</td><td>${benchAcc}%</td><td>${benchBeat != null ? `${benchBeat}%` : '—'}</td><td>${benchUpi != null ? `UPI ${benchUpi}` : '—'}</td><td>—</td></tr>`
+      : '';
+    const tableHtml = (tbody) => `<div class="break-table-wrap"><table><thead><tr><th>${tr('Session', 'Økt')}</th><th>${tr('Focus', 'Fokus')}</th><th>${tr('Qs', 'Oppg.')}</th><th>${tr('Acc', 'Nøy.')}</th><th>${tr('Beat AI', 'Slo KI')}</th><th>${tr('Clean', 'Uten hj.')}</th><th>${tr('H/R', 'H/R')}</th></tr></thead><tbody>${tbody}</tbody></table></div>`;
+    const compareBody = rows.length > 1 || benchAcc != null
+      ? tableHtml(
+          fmtRow(current, tr('This wave', 'Denne økten'), 'is-current-wave')
+          + benchRowHtml
+          + rows.slice(1).map((r) => fmtRow(r, new Date(r.end).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))).join('')
+        )
+      : `<small class="muted">${tr('Previous waves will appear here after your next break.', 'Tidligere økter vises her etter neste pause.')}</small>`;
+
+    const courseChip = current.courseCode
+      ? `<span class="break-course-chip">${esc(current.courseCode)}</span>`
+      : '';
+
+    return `
+      <div class="break-debrief-head">
+        <div class="break-debrief-title-wrap">
+          <span>${tr('Session Debrief', 'Øktoppsummering')} · ${tr('Wave', 'Økt')} #${todayWaves}</span>
+          ${courseChip}
+        </div>
+        <span class="break-verdict-pill ${verdictCls}">${esc(verdictText)}</span>
+      </div>
+
+      <div class="break-hero-grid">
+        <div class="break-ring-card">
+          <div class="break-ring-wrap">
+            <svg class="break-ring-svg ${ringTone}" viewBox="0 0 72 72" width="72" height="72" aria-hidden="true">
+              <circle class="break-ring-track" cx="36" cy="36" r="${ringR}" />
+              <circle class="break-ring-fill" cx="36" cy="36" r="${ringR}" stroke-dasharray="${ringCirc.toFixed(2)}" stroke-dashoffset="${ringOffset.toFixed(2)}" />
+              ${benchNotchSvg}
+            </svg>
+            <div class="break-ring-center">
+              <strong>${curAcc != null ? `${curAcc}%` : '—'}</strong>
+            </div>
+          </div>
+          <div class="break-ring-meta">
+            <span class="break-metric-eyebrow">${tr('Accuracy', 'Nøyaktighet')}</span>
+            <small class="break-metric-sub">${esc(gradedSub)}</small>
+            <div class="break-delta-stack">
+              ${prevDeltaPill}
+              ${benchAccDeltaPill}
+            </div>
+          </div>
+        </div>
+
+        <div class="break-bullet-card">
+          <div class="break-bullet-row">
+            <div class="break-bullet-top">
+              <span class="break-metric-eyebrow">${tr('Beat AI Pace', 'Slo KI-tempo')}</span>
+              <strong>${current.count > 0 ? `${curBeat}/${current.count} (${curBeatPct}%)` : '—'}</strong>
+            </div>
+            <div class="break-bullet-track">
+              <div class="break-bullet-fill is-beat" style="width:${beatBarPct}%"></div>
+              ${beatBenchTick}
+            </div>
+            <div class="break-bullet-foot">
+              ${benchBeatDeltaPill || `<small class="muted">${benchBeat != null ? `${esc(benchTag)} ${benchBeat}%` : tr('Speed vs AI par', 'Tempo mot KI-par')}</small>`}
+            </div>
+          </div>
+
+          <div class="break-bullet-row">
+            <div class="break-bullet-top">
+              <span class="break-metric-eyebrow">${tr('Closed-Book', 'Uten hjelp')}</span>
+              <strong>${curCleanPct != null ? `${curCleanPct}%` : '—'}</strong>
+            </div>
+            <div class="break-bullet-track">
+              <div class="break-bullet-fill ${curCleanPct != null && curCleanPct < 100 ? 'is-aided' : 'is-clean'}" style="width:${cleanBarPct}%"></div>
+            </div>
+            <div class="break-bullet-foot">
+              <small class="muted">${esc(cleanMeta)}</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="break-mini-strip">
+        <div class="break-mini-card">
+          <small>${tr('Focus Block', 'Fokusøkt')}</small>
+          <b>${esc(clockSec(current.seconds))}</b>
+          <span class="break-mini-sub">${esc(paceSub)}</span>
+        </div>
+        <div class="break-mini-card">
+          <small>${tr('Today Focus', 'Fokus i dag')}</small>
+          <b>${effTodayFocusMin}m <span class="break-mini-dim">/ ${dailyTargetMin}m</span></b>
+          <div class="break-today-bar"><div class="break-today-bar-fill" style="width:${targetPct}%"></div></div>
+        </div>
+        <div class="break-mini-card">
+          <small>${tr('Work:Break', 'Arbeid:Pause')}</small>
+          <b>${esc(ratioLbl)}</b>
+          <span class="break-mini-sub">${esc(ratioSub)}</span>
+        </div>
+      </div>
+
+      ${trendSvgHtml}
+
+      <details class="break-compare-details">
+        <summary>${tr('Wave history & 7-day benchmark', 'Økthistorikk og 7-dagers snitt')}${rows.length > 1 ? ` (${rows.length})` : ''}</summary>
+        ${compareBody}
+      </details>
+    `;
+  }
+
   function showBreakModalUi() {
     const dialog = document.getElementById('break-modal');
     const panel = document.getElementById('break-performance');
@@ -3501,59 +3781,25 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       panel.hidden = !matchesBreak;
       if (!panel.hidden && panel.dataset.end !== String(current.end)) {
         panel.dataset.end = String(current.end);
-        const prev = rows[1] || null;
-        const accPct = (r) => (r && r.count > 0 ? Math.round((100 * r.score) / r.count) : null);
-        const curAcc = accPct(current);
-        const prevAcc = accPct(prev);
-        let accDeltaHtml = '';
-        if (curAcc != null && prevAcc != null) {
-          const d = curAcc - prevAcc;
-          const cls = d > 0 ? 'is-up' : d < 0 ? 'is-down' : 'is-flat';
-          accDeltaHtml = `<span class="break-delta ${cls}">${d > 0 ? `+${d}% ↑` : d < 0 ? `${d}% ↓` : '0%'}</span>`;
-        }
-        const curBeat = Number(current.beatAi || 0);
-        const beatLbl = current.count > 0 ? `${curBeat}/${current.count}` : '—';
-        const cleanCnt = Number.isFinite(current.clean)
-          ? current.clean
-          : Math.max(0, current.count - Math.max(current.hints || 0, current.refs || 0));
-        const cleanLbl = current.count > 0 ? `${Math.round((100 * cleanCnt) / current.count)}%` : '—';
         const todayFocusMin = Math.round((workState.dayBankedSec || 0) / 60);
-        const todayBreakMin = Math.round(((workState.dayBreakSec || 0) + (workState.breakBankedSec || 0)) / 60);
-        const ratioLbl = todayBreakMin > 0 ? `${(todayFocusMin / todayBreakMin).toFixed(1)}:1` : `${todayFocusMin}m / 0m`;
+        const brkStats = computeBreakStats();
+        const todayBreakMin = Math.max(0, Number(brkStats.dayBreakMinutes || 0));
         const todayWaves = Math.max(1, Number(workState.dayWaves || 0));
-
-        const kpiHtml = `
-          <div class="break-kpi-head">
-            <span>${tr('Session Debrief', 'Øktoppsummering')} · ${tr('Wave', 'Økt')} #${todayWaves}</span>
-            <span>${clockSec(current.seconds)} ${tr('focus', 'fokus')}</span>
-          </div>
-          <div class="break-kpi-grid">
-            <div class="break-kpi-tile"><small>${tr('Focus', 'Fokus')}</small><b>${esc(clockSec(current.seconds))}</b></div>
-            <div class="break-kpi-tile"><small>${tr('Graded', 'Rettet')}</small><b>${current.count}</b></div>
-            <div class="break-kpi-tile"><small>${tr('Accuracy', 'Nøyaktighet')}</small><b>${curAcc != null ? `${curAcc}%` : '—'}${accDeltaHtml}</b></div>
-            <div class="break-kpi-tile"><small>${tr('Beat AI', 'Slo KI')}</small><b>${esc(beatLbl)}</b></div>
-            <div class="break-kpi-tile"><small>${tr('Closed-Book', 'Uten hjelp')}</small><b>${esc(cleanLbl)}</b></div>
-          </div>
-        `;
-
-        const fmtRow = (r, label) => {
-          const a = accPct(r);
-          const b = r.count > 0 ? `${Number(r.beatAi || 0)}/${r.count}` : '—';
-          return `<tr><th scope="row">${esc(label)}</th><td>${esc(clockSec(r.seconds))}</td><td>${r.count}</td><td>${a != null ? `${a}%` : '—'}</td><td>${esc(b)}</td><td>${r.hints || 0}</td><td>${r.refs || 0}</td></tr>`;
-        };
-        const tableHtml = (tbody) => `<div class="break-table-wrap"><table><thead><tr><th>${tr('Session', 'Økt')}</th><th>${tr('Focus', 'Fokus')}</th><th>${tr('Graded', 'Rettet')}</th><th>${tr('Acc', 'Nøy.')}</th><th>${tr('Beat AI', 'Slo KI')}</th><th>${tr('Hints', 'Hint')}</th><th>${tr('Refs', 'Ref.')}</th></tr></thead><tbody>${tbody}</tbody></table></div>`;
-        const todayStrip = `<div class="break-today-strip"><span>${tr('Today', 'I dag')}: <strong>${todayFocusMin}m</strong> (${todayWaves} ${todayWaves === 1 ? tr('wave', 'økt') : tr('waves', 'økter')})</span><span>${tr('Work:Break', 'Arbeid:Pause')}: <strong>${esc(ratioLbl)}</strong></span><span>${tr('Hints / Refs this block', 'Hint / Ref denne økten')}: <strong>${current.hints || 0} / ${current.refs || 0}</strong></span></div>`;
-        const compareBody = rows.length > 1
-          ? todayStrip + tableHtml(
-              fmtRow(current, tr('This one', 'Denne'))
-              + rows.slice(1).map((r) => fmtRow(r, new Date(r.end).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))).join('')
-            )
-          : `${todayStrip}<small class="muted">${tr('Previous sessions will appear here after your next break.', 'Tidligere økter vises her etter neste pause.')}</small>`;
-
-        panel.innerHTML = `${kpiHtml}<details><summary>${tr('Compare previous sessions & today’s pace', 'Sammenlign tidligere økter og dagens tempo')}${rows.length > 1 ? ` (${rows.length})` : ''}</summary>${compareBody}</details>`;
+        const benchmark = window.StudyApp?.getBreakBenchmark?.() || null;
+        panel.innerHTML = renderBreakPerformanceHtml({
+          current,
+          rows,
+          todayFocusMin,
+          todayBreakMin,
+          todayWaves,
+          benchmark,
+        });
       }
     }
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      dialog.showModal();
+      document.getElementById('break-resume-btn')?.focus?.({ preventScroll: true });
+    }
   }
 
   const historyKey = 'study-os-break-history-v1';
@@ -3569,7 +3815,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     recordAttempt(attempt) {
       if (workState.mode !== 'working' || !Number.isFinite(attempt.qualityAccuracy)) return;
       if (workState.metrics?.start !== workState.waveStartedAtMs) {
-        workState.metrics = { start: workState.waveStartedAtMs, count: 0, score: 0, beatAi: 0, clean: 0, hints: 0, refs: 0 };
+        workState.metrics = { start: workState.waveStartedAtMs, count: 0, score: 0, beatAi: 0, clean: 0, hints: 0, refs: 0, activeSec: 0, parSec: 0, courseCode: '' };
       }
       const m = workState.metrics;
       const usedHint = Number(attempt.hintsUsed) || 0;
@@ -3580,6 +3826,9 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       m.clean = (m.clean || 0) + (!usedHint && !usedRef && !attempt.aiAssisted ? 1 : 0);
       m.hints += usedHint;
       m.refs += Number(usedRef);
+      m.activeSec = (m.activeSec || 0) + Math.max(0, Number(attempt.activeSec || 0));
+      m.parSec = (m.parSec || 0) + Math.max(0, Number(attempt.aiParSec || attempt.parSec || 0));
+      if (attempt.courseCode) m.courseCode = String(attempt.courseCode);
       saveWorkState();
     },
     MAX_SEC: WORK_CAP_SEC,
@@ -6822,6 +7071,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     buildTocChapterTree,
     lookupSectionHierarchy,
     renderConceptMapHtml,
+    renderBreakPerformanceHtml,
     referenceIndex,
     highlightReference,
     renderContinuousNeededSectionsHtml,

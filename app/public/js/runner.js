@@ -10018,7 +10018,11 @@ window.StudyRunner = (() => {
           }));
         } catch {}
       }
-      window.StudyUI?.workClock?.recordAttempt?.({ ...res.attempt, refUsed: Boolean(st.refUsed) });
+      window.StudyUI?.workClock?.recordAttempt?.({
+        ...res.attempt,
+        refUsed: Boolean(st.refUsed),
+        courseCode: run.courseMeta?.code || '',
+      });
       run.completedAttempts[q.id] = res.attempt;
     }
     // Queue ALL written & subjective self-verified submissions (written, calculation, coding, case) for Adamlite deferred rubric audit

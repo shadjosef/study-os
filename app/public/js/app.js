@@ -1556,6 +1556,16 @@ window.StudyApp = (() => {
       telemetrySummary: telSummary,
       overall: { count: n, avgAccuracy: avgAcc, beatAiRate: beatRate, avgPaceRatio, upi },
       last7Days: {
+        count: last7Attempts.length,
+        avgAccuracy: last7Attempts.length
+          ? last7Attempts.reduce((s, a) => s + Number(a.qualityAccuracy || 0), 0) / last7Attempts.length
+          : 0,
+        beatAiRate: last7Attempts.length
+          ? last7Attempts.filter((a) => a.beatAi).length / last7Attempts.length
+          : 0,
+        avgDeltaSec: last7Attempts.length
+          ? Math.round((last7Attempts.reduce((s, a) => s + (Number(a.activeSec || 0) - Number(a.aiParSec || 0)), 0) / last7Attempts.length) * 10) / 10
+          : 0,
         upi: last7Attempts.length ? computeWeightedUpi(last7Attempts, 0.9) : null,
         prev7Upi: prev7Attempts.length ? computeWeightedUpi(prev7Attempts, 0.9) : null,
         totalActiveMinutes: last7ActiveMin,
@@ -20672,9 +20682,61 @@ window.StudyApp = (() => {
     };
   }
 
+  function getBreakBenchmark() {
+    const an = boot?.analytics || {};
+    const l7 = an.last7Days || {};
+    const td = an.today || {};
+    const ov = an.overall || {};
+    const l7Count = Number(l7.count ?? l7.attempts ?? 0);
+    const l7Acc = Number.isFinite(Number(l7.avgAccuracy)) && l7Count > 0
+      ? Math.round(Math.max(0, Math.min(1, Number(l7.avgAccuracy))) * 100)
+      : (Number(ov.count || 0) > 0 && Number.isFinite(Number(ov.avgAccuracy))
+          ? Math.round(Math.max(0, Math.min(1, Number(ov.avgAccuracy))) * 100)
+          : null);
+    const l7Beat = Number.isFinite(Number(l7.beatAiRate)) && l7Count > 0
+      ? Math.round(Math.max(0, Math.min(1, Number(l7.beatAiRate))) * 100)
+      : (Number(ov.count || 0) > 0 && Number.isFinite(Number(ov.beatAiRate))
+          ? Math.round(Math.max(0, Math.min(1, Number(ov.beatAiRate))) * 100)
+          : null);
+    const l7ActiveMin = Math.max(0, Number(l7.totalActiveMinutes || 0));
+    const l7Upi = l7.upi != null && Number.isFinite(Number(l7.upi)) ? Math.round(Number(l7.upi)) : (ov.upi != null ? Math.round(Number(ov.upi)) : null);
+    const l7DeltaSec = Number.isFinite(Number(l7.avgDeltaSec)) && l7Count > 0 ? Math.round(Number(l7.avgDeltaSec)) : null;
+    const tdCount = Number(td.count || 0);
+    const tdAcc = Number.isFinite(Number(td.avgAccuracy)) && tdCount > 0 ? Math.round(Math.max(0, Math.min(1, Number(td.avgAccuracy))) * 100) : null;
+    const tdActiveMin = Math.max(0, Math.round(Number(td.totalActiveMinutes || 0)));
+    const dailyTargetMin = Math.max(60, Number(an.dlpfcBudget?.dailyHighCapMinutes || 270));
+    return {
+      last7: {
+        count: l7Count,
+        accPct: l7Acc,
+        beatAiPct: l7Beat,
+        avgDeltaSec: l7DeltaSec,
+        upi: l7Upi,
+        totalActiveMinutes: Math.round(l7ActiveMin),
+        avgDailyMinutes: Math.round(l7ActiveMin / 7),
+        isFallbackOverall: l7Count === 0 && Number(ov.count || 0) > 0,
+      },
+      today: {
+        count: tdCount,
+        accPct: tdAcc,
+        activeMin: tdActiveMin,
+        upi: td.upi != null && Number.isFinite(Number(td.upi)) ? Math.round(Number(td.upi)) : null,
+        targetMin: dailyTargetMin,
+      },
+      overall: {
+        count: Number(ov.count || 0),
+        accPct: Number(ov.count || 0) > 0 ? Math.round(Number(ov.avgAccuracy || 0) * 100) : null,
+        beatAiPct: Number(ov.count || 0) > 0 ? Math.round(Number(ov.beatAiRate || 0) * 100) : null,
+        upi: ov.upi != null && Number.isFinite(Number(ov.upi)) ? Math.round(Number(ov.upi)) : null,
+        streakDays: Math.max(0, Number(an.streakDays || 0)),
+      },
+    };
+  }
+
   return {
     isStaticMode,
     getTodayJournalSnapshot,
+    getBreakBenchmark,
     getCatalog: () => boot.catalog || [],
     ensureCourseBank,
     buildPlaylistShareUrl,
