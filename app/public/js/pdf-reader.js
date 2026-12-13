@@ -460,6 +460,35 @@ window.StudyPdf = (() => {
     return lines.join('\n');
   }
 
+  // Only open a suggested page after confirming the subject in the user's own PDF.
+  // A missing cover or a prefatory page can shift the page number slightly.
+  const locatedPages = new WeakMap();
+  async function locateBookPage(doc, source, requested) {
+    const hint = source.bookLocator;
+    if (!source.localSourceKey || !hint || Number(requested) !== 1 ||
+        !Number.isInteger(hint.page) || Math.abs(doc.numPages - hint.pages) > 6) return requested;
+    const normalize = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const term = normalize(hint.term);
+    if (term.length < 4) return requested;
+    let cache = locatedPages.get(doc);
+    if (!cache) locatedPages.set(doc, cache = new Map());
+    const key = hint.page + ':' + term;
+    if (cache.has(key)) return cache.get(key);
+    const candidates = new Set([hint.page, hint.page + doc.numPages - hint.pages, hint.page - 1, hint.page + 1]);
+    for (const n of candidates) {
+      if (n < 1 || n > doc.numPages) continue;
+      try {
+        const pg = await doc.getPage(n);
+        const content = await pg.getTextContent();
+        if (normalize(content.items.map(it => it.str).join(' ')).includes(term)) {
+          cache.set(key, n);
+          return n;
+        }
+      } catch { /* Searchable text may be unavailable for a scan. */ }
+    }
+    return requested;
+  }
+
   function textForPage(source) {
     const key = source.questionId ? `${source.key}:${source.questionId}` : source.key;
     if (!pageText.has(key)) {
@@ -1159,6 +1188,11 @@ window.StudyPdf = (() => {
           try {
             const doc = await getCachedDoc(item.source);
             if (!isValid()) return;
+            if (!state.bookChecked && item.source.bookLocator) {
+              targetPage = await locateBookPage(doc, item.source, targetPage);
+              if (!isValid()) return;
+              state.bookChecked = true;
+            }
             const clamped = Math.max(1, Math.min(doc.numPages, Number(targetPage) || 1));
             state.page = clamped;
 
@@ -1666,7 +1700,13 @@ window.StudyPdf = (() => {
       pageForm.addEventListener('submit', (event) => { event.preventDefault(); showPage(pageField.value); });
       root.querySelector('[data-pdf-prev]').onclick = () => showPage(state.page - 1);
       root.querySelector('[data-pdf-next]').onclick = () => showPage(state.page + 1);
-      await showPage(initialTarget);
+      let firstPage = initialTarget;
+      if (source.bookLocator && !state.bookChecked) {
+        firstPage = await locateBookPage(doc, source, initialTarget);
+        if (active !== session || !root.isConnected || sequence !== 0) return;
+        state.bookChecked = true;
+      }
+      await showPage(firstPage);
     } catch {
       if (active === session && root.isConnected && notice) {
         notice.textContent = 'Could not render this document. Use the original PDF link or download.';

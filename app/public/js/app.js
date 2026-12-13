@@ -761,6 +761,16 @@ window.StudyApp = (() => {
         bestAt: isNewBest ? nowIso : (prev?.bestAt || nowIso),
         attemptHistory,
       };
+      // A focused retry can improve mastery without creating a new full-paper sitting.
+      if (summary.retryFailedOnly && prev) {
+        entry.completedAt = prev.completedAt;
+        entry.attemptHistory = prevHist;
+        entry.completedAttempts = prevCompleted;
+        entry.attemptsCount = prevAttempts;
+        entry.bestCleanPct = prev.bestCleanPct;
+        entry.bestCleanGrade = prev.bestCleanGrade;
+        entry.bestCleanAt = prev.bestCleanAt;
+      }
       map[key] = entry;
       return entry;
     };
@@ -14198,7 +14208,7 @@ window.StudyApp = (() => {
             </div>
           </div>
           <div class="ref-pane-search-wrap">
-            <input type="search" id="ref-outline-search" class="ref-outline-filter" placeholder="Search chapters…" aria-label="Search chapters and subchapters">
+            <input type="search" id="ref-outline-search" class="ref-outline-filter" placeholder="Search headings and text…" aria-label="Search headings and text">
           </div>
           <div class="ref-outline-scroll">
             <div id="ref-outline-tree" class="obs-outline-tree"></div>
@@ -14218,6 +14228,7 @@ window.StudyApp = (() => {
     const isCompactFilesBp = () => window.matchMedia('(max-width: 860px)').matches;
 
     let currentToc = [];
+    let currentBodyIndex = null;
     let activeOutlineHeading = '';
     let allCollapsed = false;
     let activeReaderCtrl = null;
@@ -14341,6 +14352,7 @@ window.StudyApp = (() => {
       if (!outlineTreeEl) return;
       outlineTreeEl.innerHTML = window.StudyUI.buildOutlineTreeHtml(currentToc, {
         activeHeading: activeOutlineHeading,
+        bodyIndex: currentBodyIndex,
         filter: outlineSearchEl?.value || '',
         collapsedByDefault: allCollapsed,
       });
@@ -14351,7 +14363,9 @@ window.StudyApp = (() => {
           const targetH = btn.dataset.outlineHeading || '';
           activeOutlineHeading = targetH;
           highlightActiveOutline(targetH);
-          activeReaderCtrl?.jumpToHeading?.(targetH, true);
+          const query = outlineSearchEl?.value.trim();
+          activeReaderCtrl?.jumpToHeading?.(targetH, !query);
+          window.StudyUI.highlightReference(document.getElementById('ref-pane-body'), query, targetH);
           if (isCompactOutlineBp()) setOutlineDrawerMobile(false);
         });
       });
@@ -14405,6 +14419,7 @@ window.StudyApp = (() => {
           return;
         }
         currentToc = res.toc || [];
+        currentBodyIndex = window.StudyUI.referenceIndex(res.markdown, currentToc);
         activeOutlineHeading = heading || (currentToc.find((h) => h.level === 2)?.title || '');
         paintOutline();
 
@@ -14562,11 +14577,12 @@ window.StudyApp = (() => {
               el.classList.toggle('is-active', el.dataset.privSheetId === item.id);
             });
             const toc = [];
-            for (const line of String(item.markdown || '').split('\n')) {
-              const m = line.match(/^(#{2,3})\s+(.+)$/);
-              if (m) toc.push({ level: m[1].length, title: m[2].trim() });
+            for (const [index, line] of String(item.markdown || '').split('\n').entries()) {
+              const m = line.match(/^(#{2,4})\s+(.+)$/);
+              if (m) toc.push({ level: m[1].length, title: m[2].trim(), line: index });
             }
             currentToc = toc;
+            currentBodyIndex = window.StudyUI.referenceIndex(item.markdown, toc);
             activeOutlineHeading = toc[0]?.title || '';
             paintOutline();
             syncSheetDetailsUi(item, { kind: 'private', markdown: item.markdown || '', toc });
@@ -14646,11 +14662,12 @@ window.StudyApp = (() => {
               return;
             }
             const toc = [];
-            for (const line of full.markdown.split('\n')) {
-              const m = line.match(/^(#{2,3})\s+(.+)$/);
-              if (m) toc.push({ level: m[1].length, title: m[2].trim() });
+            for (const [index, line] of full.markdown.split('\n').entries()) {
+              const m = line.match(/^(#{2,4})\s+(.+)$/);
+              if (m) toc.push({ level: m[1].length, title: m[2].trim(), line: index });
             }
             currentToc = toc;
+            currentBodyIndex = window.StudyUI.referenceIndex(full.markdown, toc);
             activeOutlineHeading = toc[0]?.title || '';
             paintOutline();
             syncSheetDetailsUi({ ...sheetMeta, ...full }, { kind: 'community', markdown: full.markdown, toc });

@@ -2936,6 +2936,27 @@ window.StudyRunner = (() => {
     return readPersistedWebState().attempts;
   }
 
+  // Use the oldest eligible item for the next retry, never the latest miss on another item.
+  function retryWindow(summary, ids, courseId, examDateIso, lastCompletedAt) {
+    const pending = ids.filter(id => summary.pendingRetry?.includes(id));
+    if (pending.length) return { ready: pending, next: null, continuing: true };
+    const compute = window.StudyCore?.computeExamSpacingStatus;
+    if (!compute || !ids.length) return { ready: ids, next: null };
+    const nowMs = Date.now();
+    const ready = [];
+    let next = null;
+    for (const id of ids) {
+      const status = compute({
+        courseId, examDateIso, nowMs, completedAttempts: summary.completedAttempts,
+        lastCompletedAt: lastCompletedAt || summary.lastCompletedAt,
+        lastActivityAt: summary.attemptedAt?.get(id) || 0, failCount: 1,
+      });
+      if (status.state !== 'cooling') ready.push(id);
+      if (!next || (status.elapsedHours ?? Infinity) > (next.elapsedHours ?? Infinity)) next = status;
+    }
+    return { ready, next };
+  }
+
   function formatSpacingHours(hours) {
     if (!Number.isFinite(hours) || hours < 0) return '0';
     if (hours < 1) return '<1';
@@ -3310,6 +3331,7 @@ window.StudyRunner = (() => {
     const latestByQid = latestAttemptsMap(attempts, matchingRun);
 
     const failedIds = [];
+    const attemptedAt = new Map();
     let passedCount = 0;
     let latestFailMs = 0;
 
@@ -3318,6 +3340,8 @@ window.StudyRunner = (() => {
       const st = matchingRun?.items?.[qid] || null;
       const rec = getRecord(qid) || null;
       const latestAtt = latestByQid.get(qid) || null;
+      attemptedAt.set(qid, Math.max(latestAtt?._ts || 0, Date.parse(rec?.lastAttemptAt || '') || 0,
+        Date.parse(st?.loggedAttempt?.timestamp || '') || 0));
       const out = classifyQuestionOutcome(qid, q, st, rec, latestAtt, {
         isFreshSit: false,
         courseMeta: matchingRun?.courseMeta || null,
@@ -3355,6 +3379,16 @@ window.StudyRunner = (() => {
     }
     const resCompMs = Date.parse(String(examRes?.completedAt || examRes?.bestAt || ''));
     if (Number.isFinite(resCompMs) && resCompMs > lastCompletedMs) lastCompletedMs = resCompMs;
+    // Keep the paper date separate from the latest graded retry, including successful retries.
+    let lastRetryMs = 0;
+    let pendingRetry = [];
+    try {
+      const retry = JSON.parse(localStorage.getItem(`study-os-last-retry:${cid}:${eid}`) || 'null');
+      if (Number.isFinite(retry?.time)) lastRetryMs = retry.time;
+      if (lastRetryMs > lastCompletedMs && Array.isArray(retry?.pending)) {
+        pendingRetry = retry.pending.filter(id => failedIds.includes(id) && attemptedAt.get(id) <= lastRetryMs);
+      }
+    } catch {}
     const lastActivityMs = Math.max(lastCompletedMs, latestFailMs);
     const hoursSinceLastFail = latestFailMs > 0 ? Math.max(0, (nowMsVal - latestFailMs) / 3_600_000) : null;
 
@@ -3371,6 +3405,9 @@ window.StudyRunner = (() => {
 
     return {
       failedIds,
+      attemptedAt,
+      lastRetryMs,
+      pendingRetry,
       aiAssistedIds: spacing.aiAssistedIds,
       recentAiIds: spacing.recentAiIds,
       hoursSinceLatestAi: spacing.hoursSinceLatestAi,
@@ -3543,6 +3580,21 @@ window.StudyRunner = (() => {
     if (!config.bypassSpacingNudge && isSpacingGuardEnabled()) {
       const spacingCourseId = config.courseMeta?.courseId || '';
       const spacingExamDateIso = config.courseMeta?.examInfo?.date || config.examDateIso || '';
+      let continuing = false;
+      if (retryFailedOnly && config.mode === 'exam') {
+        const summary = getExamFailureSummary(spacingCourseId, examCollId, { questionIds: fullExamQuestionIds });
+        const retry = retryWindow(summary, validIds, spacingCourseId, spacingExamDateIso, config.lastCompletedAt);
+        const { ready, next } = retry;
+        continuing = Boolean(retry.continuing);
+        if (!ready.length && next) {
+          openSpacingNudgeDialog(config, {
+            reason: 'recent_fail', failCount: validIds.length, elapsedHours: next.elapsedHours,
+            elapsedLabel: next.elapsedLabel, waitHoursLeft: next.waitHoursLeft, protocol: next.protocol,
+          });
+          return null;
+        }
+        validIds = ready;
+      }
       const activeProtocol = window.StudyCore?.getSubjectSpacingProtocol?.(spacingCourseId, spacingExamDateIso) || null;
       const aiWindowHours = activeProtocol && Number.isFinite(activeProtocol.minHours)
         ? Math.min(AI_SPACING_WINDOW_HOURS, activeProtocol.minHours)
@@ -3556,35 +3608,9 @@ window.StudyRunner = (() => {
         || config.freshExamSit
         || (validIds.length > 0 && spacingInfo.aiAssistedIds.length === validIds.length)
       );
-      if (wantsSpacingCheck && spacingInfo.recentAiIds.length > 0) {
+      if (!continuing && wantsSpacingCheck && spacingInfo.recentAiIds.length > 0) {
         openSpacingNudgeDialog(config, { ...spacingInfo, windowHours: aiWindowHours, protocol: activeProtocol });
         return null;
-      }
-      if (retryFailedOnly && config.mode === 'exam' && window.StudyCore?.computeExamSpacingStatus) {
-        const failMeta = getExamFailureSummary(
-          spacingCourseId,
-          config.examCollectionId || '',
-          { questionIds: Array.isArray(config.fullExamQuestionIds) ? config.fullExamQuestionIds : validIds }
-        );
-        const failSpacing = window.StudyCore.computeExamSpacingStatus({
-          lastCompletedAt: config.lastCompletedAt || failMeta.lastCompletedAt || failMeta.lastActivityAt,
-          lastActivityAt: failMeta.lastActivityAt,
-          failCount: validIds.length,
-          completedAttempts: failMeta.completedAttempts,
-          courseId: spacingCourseId,
-          examDateIso: spacingExamDateIso,
-        });
-        if (failSpacing.state === 'cooling') {
-          openSpacingNudgeDialog(config, {
-            reason: 'recent_fail',
-            failCount: validIds.length,
-            elapsedHours: failSpacing.elapsedHours,
-            elapsedLabel: failSpacing.elapsedLabel,
-            waitHoursLeft: failSpacing.waitHoursLeft,
-            protocol: failSpacing.protocol,
-          });
-          return null;
-        }
       }
     }
 
@@ -3809,6 +3835,7 @@ window.StudyRunner = (() => {
         const entry = local ? {
           key: `local:${local.key}#p${page}`, localSourceKey: local.key, localFile: local,
           title, page, isPdf: true, pathStr: local.filename,
+          bookLocator: ref.kind === 'book' && !ref.page ? ref.bookLocator : null,
           label: ref.caption || `${title || local.filename} · p. ${page}`,
         } : !isBlindUnfinished
           ? resolveSourceEntry(window.StudyMembers?.sourceDocument?.(q.courseId, ref), page, ref.caption)
@@ -4158,6 +4185,13 @@ window.StudyRunner = (() => {
       }
 
       const toc = baseData.toc || [];
+      if (!targetHeading || !noteIndexes.has(targetFile)) {
+        const full = targetHeading ? await fetchSec(targetFile, '').catch(() => null) : baseData;
+        if (full?.available && window.StudyUI.referenceIndex) {
+          noteIndexes.set(targetFile, window.StudyUI.referenceIndex(full.markdown, toc));
+          if (noteIndexes.size > 4) noteIndexes.delete(noteIndexes.keys().next().value);
+        }
+      }
       const rel = window.StudyUI.findRelevantReferenceHeadings
         ? window.StudyUI.findRelevantReferenceHeadings(q, activeRun.courseMeta, toc, activeRun.bank)
         : { primaryHeading: '', primaryChapterLine: null, primaryChapterTitle: '', coreHeadings: [], backgroundHeadings: [], relatedHeadings: new Set(), relatedChapterLines: new Set(), backgroundSet: new Set() };
@@ -4198,7 +4232,10 @@ window.StudyRunner = (() => {
     }
   }
 
-  function buildInlineRefHtml(st) {
+  // Only retain the current rendered pane. Reuse it across answer and timer UI updates.
+  let renderedReference = null;
+  const noteIndexes = new Map();
+  function buildInlineRefHtml(st, reuseBody) {
     const q = currentQuestion();
     const refData = st.inlineRefData;
     const obs = activeRun.courseMeta?.obsidian || {};
@@ -4250,8 +4287,9 @@ window.StudyRunner = (() => {
     const fullNoteRow = !filterVal
       ? `<div class="obs-outline-leaf depth-0"><button type="button" class="obs-outline-link depth-0${refData?.mode === 'section' && !refData?.selectedHeading ? ' is-active' : ''}" data-outline-heading="" title="Read entire note"><span class="obs-outline-text">Full Note / All Chapters</span></button></div>`
       : '';
-    const outlineTreeHtml = tocList.length && window.StudyUI.buildOutlineTreeHtml
+    const outlineTreeHtml = tocOpen && tocList.length && window.StudyUI.buildOutlineTreeHtml
       ? fullNoteRow + window.StudyUI.buildOutlineTreeHtml(tocList, {
+          bodyIndex: noteIndexes.get(st.inlineRefFile),
           activeHeading: refData?.mode === 'section' ? (refData?.selectedHeading || '') : '',
           primaryHeading: rel.primaryHeading,
           primaryChapterLine: rel.primaryChapterLine,
@@ -4267,7 +4305,7 @@ window.StudyRunner = (() => {
       <div class="ref-toc-overlay" id="inline-ref-toc-panel"${tocOpen ? '' : ' hidden'}>
         ${noteSwitcherHtml}
         <div class="ref-toc-search-row">
-          <input type="search" id="inp-inline-ref-filter" class="ref-outline-filter" value="${esc(filterVal)}" placeholder="Search chapters &amp; subchapters…" aria-label="Search chapters and subchapters" autocomplete="off">
+          <input type="search" id="inp-inline-ref-filter" class="ref-outline-filter" value="${esc(filterVal)}" placeholder="Search headings and text…" aria-label="Search headings and text" autocomplete="off">
           <button type="button" class="mini-tool-btn" id="btn-inline-ref-toc-done">Done</button>
         </div>
         <div class="obs-outline-tree ref-toc-scroll" id="inline-ref-outline-tree">${outlineTreeHtml}</div>
@@ -4275,7 +4313,9 @@ window.StudyRunner = (() => {
     `;
 
     let bodyInner = '';
-    if (!refData) {
+    if (reuseBody) {
+      // The existing prose node is moved into this slot below.
+    } else if (!refData) {
       bodyInner = '<p class="muted">Loading course reference…</p>';
     } else if (!refData.available) {
       bodyInner = `<p class="muted">${esc(refData.error || 'Reference unavailable.')}</p>`;
@@ -5659,6 +5699,7 @@ window.StudyRunner = (() => {
         sessionId: activeRun.sessionId,
         examStyle: activeRun.examStyle,
         complete: true,
+        retryFailedOnly: true,
         incrementAttempt: false,
       });
       activeRun.examResultRecorded = true;
@@ -5934,6 +5975,9 @@ window.StudyRunner = (() => {
     const prevRightEl = document.querySelector('.runner-pane-right');
     const prevRightScroll = sameQuestion && prevRightEl ? prevRightEl.scrollTop : 0;
     const prevRefEl = document.querySelector('.runner-pane-ref-scroll');
+    const retainedProse = isTriPane && st.inlineRefData?.available && renderedReference === st.inlineRefData
+      ? prevRefEl?.querySelector('.obs-prose') : null;
+    renderedReference = isTriPane ? st.inlineRefData : null;
     if (prevRefEl && !prevRefEl.hidden && activeRun.lastRenderedQid) {
       const prevSt = activeRun.items?.[activeRun.lastRenderedQid];
       const renderedSig = prevRefEl.dataset.refRenderedSig || '';
@@ -7132,7 +7176,6 @@ window.StudyRunner = (() => {
     const kbdSpan = (key, label) => (key ? `<span><kbd>${esc(key.toUpperCase())}</kbd> ${label}</span>` : '');
     const canAiHintFallback = !canHint && hintsArr.length === 0 && !st.revealed && !isBlindUnfinished && Boolean(window.StudyAiTutor);
     const mcqOptCount = q.kind === 'mcq' && Array.isArray(q.options) ? q.options.length : 0;
-    const mcqMaxLetter = mcqOptCount >= 6 && sc.flag === 'f' ? 'E' : ('ABCDEF'[Math.min(5, Math.max(0, mcqOptCount - 1))] || 'D');
     const mcqPadTriggerHtml = (q.kind === 'mcq' && !isPhoneTouch && window.StudyPadSnap && !isBlindUnfinished)
       ? `${livePadTogglePillHtml}<button type="button" class="mini-tool-btn ipad-pair-btn${ipadSess ? ' is-live' : ''}" id="btn-ipad-pair" title="Pair any iPad (Goodnotes / Notability), Android tablet (StarNote / Notein), or phone via QR for Live Pad &amp; MCQ sync">${ipadBtnLabel}</button>`
       : '';
@@ -7181,7 +7224,7 @@ window.StudyRunner = (() => {
     `
         : `
       <div class="kbd-hint-bar" data-study-help>
-        ${q.kind === 'mcq' ? (instantMcq ? `<span><kbd>1–${Math.max(2, mcqOptCount)}</kbd>/<kbd>A–${mcqMaxLetter}</kbd> Answer</span>` : `<span><kbd>1–${Math.max(2, mcqOptCount)}</kbd>/<kbd>A–${mcqMaxLetter}</kbd> Select</span>`) : '<span><kbd>⇧/⌘+↵</kbd> Reveal</span>'}
+        ${q.kind === 'mcq' ? (instantMcq ? `<span><kbd>1–${Math.max(2, mcqOptCount)}</kbd> Answer</span>` : `<span><kbd>1–${Math.max(2, mcqOptCount)}</kbd> Select</span>`) : '<span><kbd>⇧/⌘+↵</kbd> Reveal</span>'}
         ${kbdSpan(sc.solution, 'Solution')}
         <span><kbd>→</kbd>${sc.next ? `/<kbd>${esc(sc.next.toUpperCase())}</kbd>` : ''}/<kbd>Enter</kbd> Check/Next</span>
         ${(hintsArr.length || canAiHintFallback) ? kbdSpan(sc.hint, 'Hint') : ''}
@@ -7216,7 +7259,7 @@ window.StudyRunner = (() => {
       const wTask = Math.max(22, Math.min(54, savedTri[0] || 38));
       const wRef = Math.max(20, Math.min(48, savedTri[1] || 30));
       const wAns = Math.max(22, 100 - wTask - wRef);
-      const dockedRefHtml = buildInlineRefHtml(st);
+      const dockedRefHtml = buildInlineRefHtml(st, Boolean(retainedProse));
       card.innerHTML = `
         <div class="runner-split-grid is-tri-pane" style="--task-share:${wTask}fr;--ref-share:${wRef}fr;--answer-share:${wAns}fr">
           <aside class="runner-pane-ref" aria-label="Course reference">
@@ -7302,6 +7345,7 @@ window.StudyRunner = (() => {
     }
     const newRefEl = document.querySelector('.runner-pane-ref-scroll');
     if (newRefEl) {
+      if (retainedProse) newRefEl.querySelector('.obs-prose').replaceWith(retainedProse);
       if (st.inlineRefData?.available) {
         if (hasMatchingSavedRefScroll) {
           newRefEl.scrollTop = prevRefScroll;
@@ -7385,7 +7429,7 @@ window.StudyRunner = (() => {
         })
         .join('');
 
-    bindQuestionCardEvents(q, st, sourcePdfs);
+    bindQuestionCardEvents(q, st, sourcePdfs, Boolean(retainedProse));
     const promptSourceKeys = new Set([...(q.contextAssets || []), ...(q.promptAssets || [])]
       .map((figure) => resolveSourceEntry(sourcesMap[figure?.sourceId], figure?.page)?.key));
     if (q.extraReference) {
@@ -7439,7 +7483,7 @@ window.StudyRunner = (() => {
     tickLiveClocks();
   }
 
-  function bindQuestionCardEvents(q, st, sourcePdfs = []) {
+  function bindQuestionCardEvents(q, st, sourcePdfs = [], retainedProse = false) {
     const isBlindUnfinished = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
     const card = document.getElementById('runner-question-card');
     window.StudyMembers?.fillPreviews(card);
@@ -7652,7 +7696,7 @@ window.StudyRunner = (() => {
     document.getElementById('btn-toggle-instant-mcq')?.addEventListener('click', () => {
       const nextInstant = !isInstantMcqEnabled();
       saveRunnerUiPrefs({ instantMcq: nextInstant });
-      toast(nextInstant ? '1-Tap MCQ Check ON (click or press A–D to check immediately)' : '1-Tap MCQ Check OFF');
+      toast(nextInstant ? '1-Tap MCQ Check ON (click or press a number to check immediately)' : '1-Tap MCQ Check OFF');
       renderRunner();
     });
 
@@ -7667,7 +7711,9 @@ window.StudyRunner = (() => {
           st.inlineRefCacheSig = '';
           resetInlineRefScroll(q.id);
           await ensureInlineRefLoaded(q, st, st.inlineRefFile, btn.dataset.outlineHeading || '', { mode: 'section' });
+          if (!activeRun || currentQuestion() !== q) return;
           renderRunner();
+          window.StudyUI.highlightReference(card.querySelector('.runner-pane-ref-scroll'), st.inlineRefFilter);
         });
       });
     };
@@ -7702,6 +7748,7 @@ window.StudyRunner = (() => {
           ? `<div class="obs-outline-leaf depth-0"><button type="button" class="obs-outline-link depth-0" data-outline-heading="" title="Read entire note"><span class="obs-outline-text">Full Note / All Chapters</span></button></div>`
           : '';
         treeEl.innerHTML = fullRow + window.StudyUI.buildOutlineTreeHtml(tocList, {
+          bodyIndex: noteIndexes.get(st.inlineRefFile),
           activeHeading: st.inlineRefData?.mode === 'section' ? (st.inlineRefData?.selectedHeading || '') : '',
           primaryHeading: rel.primaryHeading,
           primaryChapterLine: rel.primaryChapterLine,
@@ -7744,7 +7791,7 @@ window.StudyRunner = (() => {
       await ensureInlineRefLoaded(q, st, st.inlineRefFile, null, { mode: 'needed' });
       renderRunner();
     });
-    card.querySelectorAll('[data-inline-expand-heading]').forEach((btn) => {
+    if (!retainedProse) card.querySelectorAll('[data-inline-expand-heading]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         st.inlineRefTocOpen = false;
         st.inlineRefData = null;
@@ -7754,7 +7801,7 @@ window.StudyRunner = (() => {
         renderRunner();
       });
     });
-    card.querySelector('[data-inline-show-bg]')?.addEventListener('click', async () => {
+    if (!retainedProse) card.querySelector('[data-inline-show-bg]')?.addEventListener('click', async () => {
       st.inlineRefShowBg = true;
       st.inlineRefData = null;
       st.inlineRefCacheSig = '';
@@ -7762,7 +7809,7 @@ window.StudyRunner = (() => {
       await ensureInlineRefLoaded(q, st, st.inlineRefFile, null, { mode: 'needed' });
       renderRunner();
     });
-    card.querySelector('[data-inline-open-toc]')?.addEventListener('click', () => setInlineTocOpen(true));
+    if (!retainedProse) card.querySelector('[data-inline-open-toc]')?.addEventListener('click', () => setInlineTocOpen(true));
     card.querySelector('.runner-pane-ref-scroll')?.addEventListener('click', async (ev) => {
       const a = ev.target?.closest?.('a[data-ref-jump-file], a[data-ref-jump-heading]');
       if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
@@ -9872,6 +9919,15 @@ window.StudyRunner = (() => {
     run.consecutiveMisses = qualityAccuracy < 0.6 ? (run.consecutiveMisses || 0) + 1 : 0;
     if (res?.attempt) {
       st.loggedAttempt = res.attempt;
+      if (run.retryFailedOnly && run.examCollectionId) {
+        try {
+          const pending = run.questionIds.filter(id => !run.items[id]?.loggedAttempt && !run.items[id]?.revealed);
+          localStorage.setItem(`study-os-last-retry:${q.courseId}:${run.examCollectionId}`, JSON.stringify({
+            time: Date.parse(res.attempt.timestamp) || Date.now(), pending,
+          }));
+        } catch {}
+      }
+      window.StudyUI?.workClock?.recordAttempt?.({ ...res.attempt, refUsed: Boolean(st.refUsed) });
       run.completedAttempts[q.id] = res.attempt;
     }
     // Queue ALL written & subjective self-verified submissions (written, calculation, coding, case) for Adamlite deferred rubric audit
@@ -11060,14 +11116,12 @@ window.StudyRunner = (() => {
       const isBlindUnfinished = activeRun.examStyle === 'blind' && !activeRun.paperSubmitted;
       const isSliderOrDivider = Boolean(e.target?.closest?.('[role="slider"], [role="separator"], .runner-divider'));
       const currentOptionCount = curQ?.kind === 'mcq' && Array.isArray(curQ.options) ? curQ.options.length : 0;
-      const letterIdx = 'abcdef'.indexOf(key);
-      const numIdx = /^[1-9]$/.test(key) ? Number(key) - 1 : -1;
+      const digit = /^Numpad[1-9]$/.test(e.code) ? e.code.slice(-1) : key;
+      const numIdx = /^[1-9]$/.test(digit) ? Number(digit) - 1 : -1;
       let mcqDisplayIdx = -1;
       if (currentOptionCount > 0 && !curSt?.revealed) {
         if (numIdx >= 0 && numIdx < currentOptionCount) {
           mcqDisplayIdx = numIdx;
-        } else if (letterIdx >= 0 && letterIdx < currentOptionCount && !(key === 'f' && sc.flag === 'f')) {
-          mcqDisplayIdx = letterIdx;
         }
       }
       const mcqOpt = mcqDisplayIdx >= 0
@@ -11766,6 +11820,7 @@ window.StudyRunner = (() => {
     getShareSpec: currentRunShareSpec,
     getRemainingExamSec,
     getExamFailureSummary,
+    retryWindow,
     getWorkClockState: () => workClock?.getState?.() || null,
     _isSmartSkipExamRun: isSmartSkipExamRun,
     _resolveSmartNextExamIdx: resolveSmartNextExamIdx,
