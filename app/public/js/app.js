@@ -19269,6 +19269,7 @@ window.StudyApp = (() => {
       || qCourse
       || connectExtension
       || importExamDeepLink
+      || (isStaticWeb && Boolean(window.StudyCommunity?.parseDesktopAuthRequest?.()))
     );
     const restoredRun = await window.StudyRunner?.restorePersistedRun?.({ autoOpen: !hasExplicitDeepLink });
     if (restoredRun?.opened) {

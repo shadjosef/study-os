@@ -1096,13 +1096,21 @@ window.StudyCommunity = (() => {
       throw new Error('Desktop sign-in relay is only available from local Study-OS Desktop.');
     }
     const state = toBase64Url(crypto.getRandomValues(new Uint8Array(24)));
+    const payload = JSON.stringify({
+      state,
+      origin,
+      createdAt: Date.now(),
+    });
+    let stored = false;
     try {
-      sessionStorage.setItem(DESKTOP_AUTH_FLOW_KEY, JSON.stringify({
-        state,
-        origin,
-        createdAt: Date.now(),
-      }));
-    } catch {
+      sessionStorage.setItem(DESKTOP_AUTH_FLOW_KEY, payload);
+      stored = true;
+    } catch {}
+    try {
+      localStorage.setItem(DESKTOP_AUTH_FLOW_KEY, payload);
+      stored = true;
+    } catch {}
+    if (!stored) {
       throw new Error('Enable browser storage to complete 1-click Desktop sign-in.');
     }
     const target = new URL('/', HOSTED_WEB_ORIGIN);
@@ -1118,26 +1126,31 @@ window.StudyCommunity = (() => {
   }
 
   async function handleDesktopAuthCallback() {
-    if (!api) return null;
+    if (!api || !isDesktopLoopbackHost()) return null;
     const params = new URLSearchParams(window.location.search);
+    if (params.get('desktop_auth') === '1') return null;
     const desktopCode = String(params.get('desktop_code') || '').trim();
     const desktopState = String(params.get('desktop_state') || '').trim();
-    if (!desktopCode && !desktopState) return null;
+    if (!desktopCode) return null;
 
     clearDesktopAuthParamsFromUrl();
 
     let flow = null;
     try {
-      const raw = sessionStorage.getItem(DESKTOP_AUTH_FLOW_KEY);
+      const rawSession = sessionStorage.getItem(DESKTOP_AUTH_FLOW_KEY);
       sessionStorage.removeItem(DESKTOP_AUTH_FLOW_KEY);
-      flow = raw ? JSON.parse(raw) : null;
+      if (rawSession) flow = JSON.parse(rawSession);
+    } catch {}
+    try {
+      const rawLocal = localStorage.getItem(DESKTOP_AUTH_FLOW_KEY);
+      localStorage.removeItem(DESKTOP_AUTH_FLOW_KEY);
+      if (!flow && rawLocal) flow = JSON.parse(rawLocal);
     } catch {}
 
     const origin = String(window.location?.origin || '').replace(/\/+$/, '');
-    const fresh = flow && (Date.now() - Number(flow.createdAt || 0) < 10 * 60 * 1000);
+    const fresh = flow && (Date.now() - Number(flow.createdAt || 0) < 20 * 60 * 1000);
     if (
-      !isDesktopLoopbackHost()
-      || !DESKTOP_CODE_RE.test(desktopCode)
+      !DESKTOP_CODE_RE.test(desktopCode)
       || !DESKTOP_STATE_RE.test(desktopState)
       || !fresh
       || flow.state !== desktopState

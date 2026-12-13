@@ -210,6 +210,42 @@ test('handleDesktopAuthCallback validates CSRF state, scrubs URL, redeems link c
   assert.match(redeemCall.body.label, /Desktop$/);
   assert.ok(env.toasts.some((t) => /Connected Study-OS Desktop as Shadlite/i.test(t)));
 
+  // Regression: on https://studyos.no/?desktop_auth=1&desktop_origin=...&desktop_state=...,
+  // handleOAuthCallback MUST NOT mistake desktop_state for a callback return or strip relay params!
+  const relaySearch = `desktop_auth=1&desktop_origin=${encodeURIComponent('http://127.0.0.1:8765')}&desktop_state=${state}`;
+  const webEnv = loadCommunitySandbox({
+    origin: 'https://studyos.no',
+    search: relaySearch,
+    studyMode: 'web',
+    fetchImpl,
+  });
+  const webCallbackRes = await webEnv.StudyCommunity.handleOAuthCallback();
+  assert.equal(webCallbackRes, null);
+  assert.equal(webEnv.toasts.length, 0);
+  assert.equal(webEnv.replacedUrls.length, 0);
+  assert.deepEqual({ ...webEnv.StudyCommunity.parseDesktopAuthRequest() }, {
+    origin: 'http://127.0.0.1:8765',
+    state,
+    host: '127.0.0.1:8765',
+  });
+
+  // Cross-origin resilience: localStorage fallback succeeds even when sessionStorage was cleared across hops
+  const lsEnv = loadCommunitySandbox({
+    origin: 'http://127.0.0.1:8765',
+    search: `desktop_code=K7M-9P2&desktop_state=${state}`,
+    studyMode: 'local',
+    fetchImpl,
+  });
+  lsEnv.localStorage.setItem('study-os-desktop-auth-v1', JSON.stringify({
+    state,
+    origin: 'http://127.0.0.1:8765',
+    createdAt: Date.now(),
+  }));
+  const lsRes = await lsEnv.StudyCommunity.handleOAuthCallback();
+  assert.equal(lsRes?.signedIn, true);
+  assert.equal(lsRes?.desktopLinked, true);
+  assert.equal(lsEnv.localStorage.getItem('study-os-desktop-auth-v1'), null);
+
   // Forged state is rejected and never calls /auth/link-redeem
   const badCalls = [];
   const badEnv = loadCommunitySandbox({
