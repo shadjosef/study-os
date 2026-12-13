@@ -9,7 +9,13 @@
  */
 
 import { turnstileSiteKey } from './human.mjs';
-import { getAdminTelemetrySummary } from './telemetry.mjs';
+import {
+  getAdminTelemetrySummary,
+  getAdminSpikeReport,
+  getAdminWarehouseExport,
+  rollupDailyArchive,
+  rollupHourlyVisitors,
+} from './telemetry.mjs';
 import { buildCourseIntakeSummary } from './lineage.mjs';
 
 const idPattern = /^[0-9a-f-]{36}$/;
@@ -238,6 +244,27 @@ export async function handleAdmin({ request, url, db, env, me, isAdmin, now, dat
       buildCourseIntakeSummary(db, now, { days: 30, limit: 40 }).catch(() => null),
     ]);
     return reply({ settings, invites, members, newsletterCount, telemetry, courseIntake, now });
+  }
+
+  if (path === '/admin/analytics/spikes' && request.method === 'GET') {
+    const hours = Number(url.searchParams.get('hours') || 72);
+    const report = await getAdminSpikeReport(db, now, { hours });
+    return reply({ ok: true, ...report });
+  }
+
+  if (path === '/admin/analytics/export' && request.method === 'GET') {
+    const days = Number(url.searchParams.get('days') || 365);
+    const hours = Number(url.searchParams.get('hours') || 168);
+    const warehouse = await getAdminWarehouseExport(db, now, { days, hours });
+    return reply({ ok: true, warehouse });
+  }
+
+  if (path === '/admin/analytics/backfill' && request.method === 'POST') {
+    const [hourlyRolled, dailyBackfilled] = await Promise.all([
+      rollupHourlyVisitors(db, now, {}),
+      rollupDailyArchive(db, now, {}),
+    ]);
+    return reply({ ok: true, hourlyRolled, dailyBackfilled, now });
   }
 
   if (path === '/admin/settings' && request.method === 'POST') {

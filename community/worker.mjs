@@ -14,7 +14,7 @@ import { handleTts } from './tts.mjs';
 import { SYNC_REQUEST_BYTES } from './backup.mjs';
 import { handleFeedback } from './feedback.mjs';
 import { handleMaterials } from './materials.mjs';
-import { handleTelemetry, osloDayOffset } from './telemetry.mjs';
+import { handleTelemetry, osloDayOffset, recordPresenceSpike, recordServerSignup } from './telemetry.mjs';
 import { handleJournal } from './journal.mjs';
 import { handlePadRelay } from './pad_relay.mjs';
 export { PadRoomDO } from './pad_room_do.mjs';
@@ -796,6 +796,12 @@ export default {
       if (check.inviteId) {
         await grantArchivePass(db, id, check.inviteId, nowJoin);
       }
+      const signupTrack = recordServerSignup({
+        db, profileId: id, method: check.inviteId ? 'invite_code' : 'open_join',
+        client: data.client || 'web', now: nowJoin,
+      });
+      if (ctx?.waitUntil) ctx.waitUntil(signupTrack);
+      else signupTrack.catch(() => {});
       return reply({ token }, 201);
     }
 
@@ -858,7 +864,7 @@ export default {
       return handleAuthedAuth({ request, path, db, env, me, tokenHash, now, data, reply, digest });
     }
     if (path === '/sync') {
-      return handleSync({ request, db, me, now, data, reply });
+      return handleSync({ request, db, ctx, me, now, data, reply });
     }
     if (path === '/ai/tts' || path === '/ai/tts-models') {
       const corsHeaders = headers['Access-Control-Allow-Origin']
@@ -1438,6 +1444,11 @@ export default {
           activity = excluded.activity
       `).bind(me.id, data.mode, data.elapsed, now, data.mode === 'idle' ? now : now + 115_000,
         data.mode === 'break' ? now + data.remaining * 1000 : 0, activity).run();
+      const presTrack = recordPresenceSpike({
+        db, profileId: me.id, mode: data.mode, activity, client: data.client || 'web', now,
+      });
+      if (ctx?.waitUntil) ctx.waitUntil(presTrack);
+      else presTrack.catch(() => {});
       return reply({ ok: true });
     }
 

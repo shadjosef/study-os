@@ -3647,8 +3647,16 @@ window.StudyRunner = (() => {
     const examStyle = config.examStyle || (isExam ? (retryFailedOnly ? 'guided' : 'blind') : 'guided');
     window.StudyWebTelemetry?.track?.(
       'run_start',
-      `${isExam ? (retryFailedOnly ? 'exam_retry_failed' : 'exam') : 'practice'}:${String(config.courseMeta?.courseId || 'unknown')}`
+      `${isExam ? (retryFailedOnly ? 'exam_retry_failed' : 'exam') : 'practice'}:${String(config.courseMeta?.courseId || 'unknown')}`,
+      { course: String(config.courseMeta?.courseId || '') }
     );
+    if (isExam && config.collectionId) {
+      window.StudyWebTelemetry?.track?.(
+        'exam_paper',
+        `${String(config.courseMeta?.courseId || 'course')}:${String(config.collectionId).slice(0, 24)}:${examStyle}`,
+        { course: String(config.courseMeta?.courseId || '') }
+      );
+    }
     const sumParMin = validIds.reduce(
       (s, id) => s + Number(questionsById[id]?.pacing?.exam?.target || questionsById[id]?.pacing?.learning?.target || 3),
       0
@@ -9156,6 +9164,7 @@ window.StudyRunner = (() => {
       btn.addEventListener('click', openPadFeatureGuide);
     });
     document.getElementById('btn-runner-solo-pad')?.addEventListener('click', (ev) => {
+      window.StudyWebTelemetry?.track?.('pad_event', 'solo_open', { course: String(activeRun?.courseMeta?.courseId || '') });
       if (window.StudySpotlightTour?.hasSeenFeature?.('pad')) return;
       const href = ev.currentTarget?.getAttribute?.('href');
       if (!href) return;
@@ -9171,6 +9180,7 @@ window.StudyRunner = (() => {
     document.getElementById('btn-live-pad-attach')?.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;
       if (!btn || btn.disabled || !window.StudyPadSnap?.exportLiveInkPng) return;
+      window.StudyWebTelemetry?.track?.('pad_event', 'live_attach', { course: String(activeRun?.courseMeta?.courseId || '') });
       btn.disabled = true;
       try {
         const exported = await window.StudyPadSnap.exportLiveInkPng(resolveCurrentPadQKey(q));
@@ -9193,6 +9203,7 @@ window.StudyRunner = (() => {
     document.getElementById('btn-live-pad-ocr')?.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;
       if (!btn || btn.disabled || !window.StudyPadSnap?.exportLiveInkPng) return;
+      window.StudyWebTelemetry?.track?.('pad_event', 'live_ocr', { course: String(activeRun?.courseMeta?.courseId || '') });
       btn.disabled = true;
       try {
         const exported = await window.StudyPadSnap.exportLiveInkPng(resolveCurrentPadQKey(q));
@@ -9238,6 +9249,7 @@ window.StudyRunner = (() => {
         }
         const menu = document.getElementById('draft-media-menu');
         if (menu && 'open' in menu) menu.open = false;
+        window.StudyWebTelemetry?.track?.('pad_event', 'pair_open', { course: String(activeRun?.courseMeta?.courseId || '') });
         window.StudySpotlightTour?.maybeShowFeatureGuide?.('pad', { autoVoice: true });
         ipadPairOpen = true;
         if (window.StudyPadSnap.getActiveSession()) {
@@ -9653,7 +9665,10 @@ window.StudyRunner = (() => {
     document.getElementById('btn-hint')?.addEventListener('click', () => {
       st.hintsUsed = Math.min((q.hints || []).length, st.hintsUsed + 1);
       const qFmt = Array.isArray(q.wiseflowFields) && q.wiseflowFields.length ? 'worksheet' : String(q.kind || 'written');
-      window.StudyWebTelemetry?.track?.('hint_open', `${q.courseId || 'course'}:${qFmt}`);
+      window.StudyWebTelemetry?.track?.('hint_open', `${q.courseId || 'course'}:${qFmt}`, {
+        course: String(q.courseId || activeRun?.courseMeta?.courseId || ''),
+        qid: String(q.id || ''),
+      });
       if (activeRun.mode === 'exam') {
         if (activeRun.paperSubmitted || activeRun.examStyle === 'guided') {
           activeRun.paperScoreSummary = recomputeExamRunGrade({ includeUnverifiedAsZero: Boolean(activeRun.paperSubmitted) });
@@ -9763,7 +9778,10 @@ window.StudyRunner = (() => {
       st.revealed = true;
       const revFmt = Array.isArray(q.wiseflowFields) && q.wiseflowFields.length ? 'worksheet' : String(q.kind || 'written');
       const revMode = hasAnyAnswerEntered(q, st) ? 'tried' : 'cold';
-      window.StudyWebTelemetry?.track?.('solution_reveal', `${q.courseId || 'course'}:${revFmt}:${revMode}`);
+      window.StudyWebTelemetry?.track?.('solution_reveal', `${q.courseId || 'course'}:${revFmt}:${revMode}`, {
+        course: String(q.courseId || activeRun?.courseMeta?.courseId || ''),
+        qid: String(q.id || ''),
+      });
       if (q.kind === 'mcq') {
         st.solutionPeeked = true;
         const acc = st.choice !== null && st.choice === q.answerIndex ? 1.0 : 0.0;
@@ -10394,7 +10412,11 @@ window.StudyRunner = (() => {
     pendingSaves += 1;
     const attFmt = Array.isArray(q.wiseflowFields) && q.wiseflowFields.length ? 'worksheet' : String(q.kind || 'written');
     const attOutcome = Number(qualityAccuracy) >= 0.65 ? 'pass' : 'miss';
-    window.StudyWebTelemetry?.track?.('question_attempt', `${attFmt}:${attOutcome}`);
+    window.StudyWebTelemetry?.track?.('question_attempt', `${attFmt}:${attOutcome}`, {
+      course: String(q.courseId || run?.courseMeta?.courseId || ''),
+      qid: String(q.id || ''),
+      sec: Math.max(1, Math.round(itemActiveSec(st))),
+    });
     const res = await window.StudyApp.logAttempt({
       sessionId: run.sessionId,
       courseId: q.courseId,

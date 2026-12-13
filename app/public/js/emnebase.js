@@ -5136,6 +5136,8 @@
     }
 
     let searchTimer = null;
+    let searchIntentTimer = null;
+    let lastTrackedSearch = '';
     searchEl?.addEventListener('input', () => {
       query = searchEl.value;
       shownLimit = PAGE_SIZE;
@@ -5146,6 +5148,14 @@
         renderList();
         syncUrlState();
       }, 90);
+      clearTimeout(searchIntentTimer);
+      searchIntentTimer = setTimeout(() => {
+        const tok = String(query || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 28);
+        if (tok.length >= 3 && tok !== lastTrackedSearch) {
+          lastTrackedSearch = tok;
+          window.StudyWebTelemetry?.track?.('search_intent', `emnebase:${tok}`);
+        }
+      }, 1100);
     });
 
     searchEl?.addEventListener('focus', () => {

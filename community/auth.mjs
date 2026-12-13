@@ -3,6 +3,7 @@
 
 import { turnstileSiteKey } from './human.mjs';
 import { cleanCanvasOrigin } from './courses.mjs';
+import { recordServerSignup } from './telemetry.mjs';
 
 export function cleanSchoolName(raw) {
   if (typeof raw !== 'string') return '';
@@ -752,6 +753,9 @@ export async function handlePublicAuth({
       digest,
       hex
     );
+    recordServerSignup({
+      db, profileId: id, method: `oauth_${prov}`, client: data.client || 'web', now,
+    }).catch(() => {});
     return reply({ token: sessionToken, profileId: id, nickname, provider: prov }, 201);
   }
 

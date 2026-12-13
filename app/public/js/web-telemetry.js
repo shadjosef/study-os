@@ -78,7 +78,7 @@ window.StudyWebTelemetry = (() => {
     flushTimer = setTimeout(flush, delayMs);
   }
 
-  function track(event, dim = '', val = 1) {
+  function track(event, dim = '', valOrMeta = 1) {
     if (typeof event !== 'string' || !event) return;
     const ev = event.trim().toLowerCase();
     const d = typeof dim === 'string' ? dim.trim().slice(0, 64) : '';
@@ -89,9 +89,23 @@ window.StudyWebTelemetry = (() => {
       if (!d || d === lastCourse) return;
       lastCourse = d;
     }
+    const meta = (valOrMeta && typeof valOrMeta === 'object') ? valOrMeta : null;
+    const rawVal = meta ? meta.val : valOrMeta;
     const item = { event: ev, dim: d };
+    if (meta) {
+      if (typeof meta.course === 'string' && meta.course.trim()) {
+        item.course = meta.course.trim().toLowerCase().slice(0, 32);
+      }
+      if (typeof meta.qid === 'string' && meta.qid.trim()) {
+        item.qid = meta.qid.trim().slice(0, 64);
+      }
+      const secNum = Math.round(Number(meta.sec || 0));
+      if (Number.isFinite(secNum) && secNum > 0) {
+        item.sec = Math.min(3600, secNum);
+      }
+    }
     if (ev === 'active_sec') {
-      const n = Math.round(Number(val) || 0);
+      const n = Math.round(Number(rawVal) || 0);
       if (n < 1) return;
       item.val = Math.min(600, n);
       // Coalesce active_sec for the same surface already sitting in queue
@@ -175,7 +189,12 @@ window.StudyWebTelemetry = (() => {
       } else if (sp.get('view')) {
         track('link_land', `view:${sp.get('view')}`);
       } else if (sp.get('utm_source')) {
-        track('link_land', `utm:${sp.get('utm_source')}`);
+        const med = sp.get('utm_medium') ? `:${sp.get('utm_medium')}` : '';
+        const camp = sp.get('utm_campaign') ? `:${sp.get('utm_campaign')}` : '';
+        track('link_land', `utm:${sp.get('utm_source')}${med}${camp}`);
+      } else if (sp.get('q')) {
+        const qTok = String(sp.get('q') || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 28);
+        if (qTok.length >= 3) track('search_intent', `url_q:${qTok}`);
       }
     } catch {}
   }

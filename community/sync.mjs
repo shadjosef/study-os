@@ -2,6 +2,7 @@
 import { courseMetadata, cleanCanvasOrigin, schoolForOrigin, cleanEdSnapshot, cleanPortalSnapshot, detectMajorFromCourseList } from './courses.mjs';
 
 import { parseBackup, tooLarge, backupError } from './backup.mjs';
+import { recordSyncActivity } from './telemetry.mjs';
 const MAX_RECORDS = 5000;
 const MAX_ATTEMPTS = 5000;
 const MAX_SESSIONS = 500;
@@ -632,7 +633,7 @@ function mergeHistory(previous, incoming, key, time, cap) {
   return [...rows.values()].sort((a, b) => millis(a[time]) - millis(b[time])).slice(-cap);
 }
 
-export async function handleSync({ request, db, me, now, data, reply }) {
+export async function handleSync({ request, db, ctx = null, me, now, data, reply }) {
   if (request.method === 'GET') {
     const row = await db.prepare(
       'SELECT payload, updated_at, record_count, attempt_count, session_count FROM study_backups WHERE profile_id = ?'
@@ -740,6 +741,19 @@ export async function handleSync({ request, db, me, now, data, reply }) {
       WHERE study_backups.updated_at = ?
     `).bind(me.id, serialized, updatedAt, recordCount, attempts.length, sessions.length, prevRow?.updated_at ?? null).run();
     if (saved.meta?.changes === 0) return backupError('conflict', reply);
+
+    const syncTrack = recordSyncActivity({
+      db,
+      profileId: me.id,
+      studyMinutes: me.study_minutes,
+      completed: me.completed,
+      attempts: me.attempts,
+      accuracy: me.accuracy,
+      client: data?.client || 'web',
+      now,
+    });
+    if (ctx?.waitUntil) ctx.waitUntil(syncTrack);
+    else syncTrack.catch(() => {});
 
     return reply({
       ok: true,

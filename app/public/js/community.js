@@ -1453,9 +1453,18 @@ window.StudyCommunity = (() => {
     return request('/sync');
   }
 
+  function detectClientSurface() {
+    if (document.documentElement?.dataset?.studyMode === 'local') return 'desktop';
+    const w = Number(window.innerWidth || 0);
+    if (w > 0 && w < 640) return 'mobile';
+    if (w > 0 && w < 1024) return 'tablet';
+    return 'web';
+  }
+
   async function pushCloudBackup(payload) {
     if (!api || !token) return { ok: false };
-    return request('/sync', payload);
+    const tagged = payload && typeof payload === 'object' ? { ...payload, client: detectClientSurface() } : payload;
+    return request('/sync', tagged);
   }
 
   async function fetchTimeEdit(url) {
@@ -1536,7 +1545,7 @@ window.StudyCommunity = (() => {
       if (token !== key) return;
       const { mode, remaining, elapsed } = timerStatus();
       const act = mode === 'idle' ? '' : String(window.StudyApp?.currentStudyActivity?.() || '').slice(0, 60);
-      return request('/presence', { mode, remaining, elapsed, activity: act }, key);
+      return request('/presence', { mode, remaining, elapsed, activity: act, client: detectClientSurface() }, key);
     }).catch((error) => {
       if (token === key && lastPresence === marker) lastPresence = '';
       throw error;
@@ -3319,12 +3328,34 @@ window.StudyCommunity = (() => {
       const devLine = `Desktop ${Math.round((Number(dev.desktop || 0) / devTotal) * 100)}% · Mobile ${Math.round((Number(dev.mobile || 0) / devTotal) * 100)}%${Number(dev.tablet || 0) ? ` · Tablet ${Math.round((Number(dev.tablet || 0) / devTotal) * 100)}%` : ''}`;
       const errCount = Number(ev30.clientErrors?.total || 0);
 
+      // 48-hour Oslo Pre-Exam Spike Curve
+      const hourly48 = Array.isArray(t.hourly48) ? t.hourly48 : [];
+      const maxHrVal = Math.max(1, ...hourly48.map((h) => Math.max(Number(h.uniqueVisitors || 0), Math.ceil(Number(h.activeSec || 0) / 60))));
+      const hourlyBarsHtml = hourly48.map((h, i) => {
+        const uv = Number(h.uniqueVisitors || 0);
+        const mins = Math.round(Number(h.activeSec || 0) / 60);
+        const score = Math.max(uv, mins);
+        const barH = Math.max(score > 0 ? 4 : 2, Math.round((score / maxHrVal) * 56));
+        const showLbl = (i % 6 === 0) || i === hourly48.length - 1;
+        const tip = `${h.label} Oslo: ${uv} unique (${h.anonVisitors || 0} anon, ${h.authedVisitors || 0} authed) · ${mins}m active · ${h.questionsAttempted || 0} Qs · ${h.aiPrompts || 0} AI · Peak online ${h.peakConcurrent || 0} (${h.peakWorking || 0} studying)`;
+        return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0" title="${esc(tip)}">
+          <div style="width:100%;height:58px;display:flex;align-items:flex-end">
+            <div style="width:100%;height:${barH}px;border-radius:2px 2px 0 0;background:${h.peakConcurrent > 0 || mins >= 30 ? 'var(--accent,#0f6e57)' : score > 0 ? 'var(--accent-soft,rgba(15,110,87,.45))' : 'var(--line)'}"></div>
+          </div>
+          <span style="font-size:9px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums">${showLbl ? `${String(h.hour).padStart(2, '0')}h` : ''}</span>
+        </div>`;
+      }).join('');
+
+      const hardestQs = Array.isArray(t.hardestQuestions) ? t.hardestQuestions : [];
+      const archiveDays = Number(t.archiveDaysCount || 0);
+
       return `<div class="admin-section">
         <div class="row-between" style="gap:8px;flex-wrap:wrap">
-          <h3 style="margin:0">Internal Product Analytics (30d)</h3>
+          <h3 style="margin:0">Internal Product Analytics &amp; Pre-Exam Spike Warehouse</h3>
           <div class="row-actions" style="gap:6px;flex-wrap:wrap">
             <span class="badge ${errCount > 0 ? 'bad' : 'good'}">${errCount === 0 ? '0 JS errors' : `${errCount} JS errors`}</span>
-            <span class="badge">Cookie-free · Daily hash · EU D1</span>
+            <span class="badge good">Permanent archive${archiveDays > 0 ? ` (${archiveDays}d)` : ''} · Never pruned</span>
+            <button type="button" class="ghost-btn" id="admin-export-warehouse-btn" style="padding:4px 10px;font-size:12px" title="Backfill all historical days and download full JSON warehouse (daily archive, 7d hourly curves, hardest Qs, cohort retention)">Export Warehouse JSON</button>
           </div>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0">
@@ -3332,6 +3363,11 @@ window.StudyCommunity = (() => {
             <div class="muted" style="font-size:11.5px">Today (${esc(t.todayDay || '')})</div>
             <div style="font-size:20px;font-weight:800;font-variant-numeric:tabular-nums">${Number(td.total || 0)}</div>
             <small class="muted">${Number(td.anon || 0)} anon · ${Number(td.authed || 0)} signed in · ${esc(fmtActive(td.activeSec))}</small>
+          </div>
+          <div style="border:1px solid var(--line);border-radius:10px;padding:9px 11px">
+            <div class="muted" style="font-size:11.5px">48h Peak Online</div>
+            <div style="font-size:20px;font-weight:800;font-variant-numeric:tabular-nums">${Number(t.peakConcurrent48h || 0)}</div>
+            <small class="muted">${Number(t.peakWorking48h || 0)} studying live${t.peakHourActive48h ? ` · peak ${esc(t.peakHourActive48h.label)}` : ''}</small>
           </div>
           <div style="border:1px solid var(--line);border-radius:10px;padding:9px 11px">
             <div class="muted" style="font-size:11.5px">Last 7 days</div>
@@ -3346,9 +3382,16 @@ window.StudyCommunity = (() => {
           <div style="border:1px solid var(--line);border-radius:10px;padding:9px 11px">
             <div class="muted" style="font-size:11.5px">Qs &amp; Box Checks (30d)</div>
             <div style="font-size:20px;font-weight:800;font-variant-numeric:tabular-nums">${Number(ev30.questionsAttempted?.total || 0)}</div>
-            <small class="muted">${Number(ev30.boxChecks?.total || 0)} box checks · ${Number(ev30.desktopDownloads?.total || 0)} Desktop DLs</small>
+            <small class="muted">${Number(ev30.boxChecks?.total || 0)} box checks · ${Number(ev30.padEvents?.total || 0)} Pad</small>
           </div>
         </div>
+        ${hourly48.length ? `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px">
+          <div class="row-between" style="font-size:12px;margin-bottom:6px;gap:8px;flex-wrap:wrap">
+            <strong>48-hour Pre-Exam Spike Curve (Europe/Oslo hourly)</strong>
+            <span class="muted">Hover any hour for uniques, mins, Qs, AI &amp; peak concurrency</span>
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:2px">${hourlyBarsHtml}</div>
+        </div>` : ''}
         <div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px">
           <div class="row-between" style="font-size:12px;margin-bottom:6px">
             <strong>14-day daily visitors (Europe/Oslo)</strong>
@@ -3378,11 +3421,14 @@ window.StudyCommunity = (() => {
         </div>` : ''}
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px">
           ${renderMiniList('Time by course / surface (30d)', (t.topActiveTargets || []).slice(0, 8), (r) => [r.dim, fmtActive(r.total)])}
+          ${renderMiniList('Hardest Questions (Miss % · Hints)', hardestQs.slice(0, 8), (r) => [`${r.courseId}:${r.questionId}`, `${r.missRatePct}% (${r.attempts}a · ${r.hints}h)`])}
+          ${renderMiniList('Exam Paper Starts (30d)', (t.examPapers || []).slice(0, 8), (r) => [r.dim, String(r.total)])}
+          ${renderMiniList('Search Intent (Course Demand)', (t.searchIntents || []).slice(0, 8), (r) => [r.dim, String(r.total)])}
+          ${renderMiniList('Live Pad & Tour Events (30d)', [...(t.padEvents || []).slice(0, 4).map((r) => ({ dim: `pad:${r.dim}`, total: r.total })), ...(t.tourEvents || []).slice(0, 4).map((r) => ({ dim: `tour:${r.dim}`, total: r.total }))], (r) => [r.dim, String(r.total)])}
           ${renderMiniList('Run drop-off & exits (30d)', (t.runExits || []).slice(0, 8), (r) => [r.dim, String(r.total)])}
           ${renderMiniList('Attempts by format (30d)', (t.attemptOutcomes || []).slice(0, 8), (r) => [r.dim, `${r.total} (${r.anon} anon)`])}
           ${renderMiniList('Solution reveals (cold vs tried)', (t.solutionReveals || []).slice(0, 8), (r) => [r.dim, String(r.total)])}
           ${renderMiniList('Feature adoption (30d)', (t.features || []).slice(0, 10), (r) => [r.dim, String(r.total)])}
-          ${renderMiniList('Box check & auto-check (30d)', (t.boxCheckBreakdown || []).slice(0, 8), (r) => [r.dim, String(r.total)])}
           ${renderMiniList('Shared links / WhatsApp (30d)', (t.linkLands || []).slice(0, 8), (r) => [r.dim, String(r.total)])}
           ${renderMiniList('Referrers & Countries (30d)', [...(t.topReferrers || []).slice(0, 4).map((r) => ({ k: r.host, v: r.visitors })), ...(t.countries || []).slice(0, 4).map((r) => ({ k: `Country: ${r.country}`, v: r.visitors }))], (r) => [r.k, String(r.v)])}
           ${errCount > 0 ? renderMiniList('Client JS errors (30d)', (t.clientErrors || []).slice(0, 8), (r) => [r.dim, String(r.total)]) : ''}
@@ -3687,6 +3733,32 @@ window.StudyCommunity = (() => {
 
       const status = body.querySelector('#admin-action-status');
       body.querySelector('#admin-refresh-btn').onclick = () => loadAdmin();
+      const exportWarehouseBtn = body.querySelector('#admin-export-warehouse-btn');
+      if (exportWarehouseBtn) {
+        exportWarehouseBtn.onclick = async () => {
+          exportWarehouseBtn.disabled = true;
+          exportWarehouseBtn.textContent = 'Exporting…';
+          try {
+            const res = await request('/admin/analytics/export?days=365&hours=168');
+            const dataObj = res?.warehouse || res;
+            const blob = new Blob([JSON.stringify(dataObj, null, 2)], { type: 'application/json' });
+            const urlObj = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = urlObj;
+            a.download = `studyos-analytics-warehouse-${String(dataObj?.todayDay || new Date().toISOString().slice(0, 10))}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(urlObj), 4000);
+            toast(`Exported ${dataObj?.dailyArchive?.length || 0} archived days + ${dataObj?.spikeReport?.hourly?.length || 0}h spike curve!`);
+          } catch (err) {
+            toast(err?.message || 'Could not export analytics warehouse.');
+          } finally {
+            exportWarehouseBtn.disabled = false;
+            exportWarehouseBtn.textContent = 'Export Warehouse JSON';
+          }
+        };
+      }
 
       // Wire Course Sync Intake & ISBN Queue actions (Check ISBNs, Drop Book/PDF, Copy Gemini 4 Neon Pack)
       const intakeIsbnCache = new Map();

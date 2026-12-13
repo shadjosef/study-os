@@ -3,6 +3,7 @@
 // Zero-config built-in fallback: Cloudflare Workers AI (env.AI binding).
 
 import { extractCitationsFromText, fetchLovdataSection } from './lovdata.mjs';
+import { recordAiActivity } from './telemetry.mjs';
 
 const validActions = new Set(['hint', 'check', 'concept', 'solution', 'chat', 'ocr']);
 const validThinking = new Set(['minimal', 'low', 'medium', 'high']);
@@ -1109,6 +1110,11 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
     }
     const usedAfter = reservation.used;
     const usedBefore = Math.max(0, usedAfter - 1);
+    const aiTrack1 = recordAiActivity({
+      db, profileId: me.id, courseId: data?.context?.courseId || data?.courseId || '', now,
+    });
+    if (ctx?.waitUntil) ctx.waitUntil(aiTrack1);
+    else aiTrack1.catch(() => {});
 
     const hasStudentWorkImage = attachments.some((a) => a.kind === 'image' && a.isStudentWork);
     const hasAutoImage = attachments.some((a) => a.kind === 'image' && !a.isStudentWork);
@@ -1315,6 +1321,11 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
       }, 429);
     }
     const usedAfter = reservation.used;
+    const aiTrackSet = recordAiActivity({
+      db, profileId: me.id, courseId: data?.courseId || '', now,
+    });
+    if (ctx?.waitUntil) ctx.waitUntil(aiTrackSet);
+    else aiTrackSet.catch(() => {});
 
     const langRule = language === 'nb'
       ? 'Write ALL questions, options, hints, and solutions in clear Norwegian Bokmål.'
@@ -1471,6 +1482,11 @@ export async function handleAi({ request, path, db, env, ctx = null, me, isAdmin
       }, 429);
     }
     const usedAfter = reservation.used;
+    const aiTrack2 = recordAiActivity({
+      db, profileId: me.id, courseId: data?.courseId || '', now,
+    });
+    if (ctx?.waitUntil) ctx.waitUntil(aiTrack2);
+    else aiTrack2.catch(() => {});
 
     const wakeTime = /^([01]\d|2[0-3]):([0-5]\d)$/.test(String(data.wakeTime || '').trim())
       ? String(data.wakeTime).trim()

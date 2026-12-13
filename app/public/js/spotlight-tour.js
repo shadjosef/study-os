@@ -1318,8 +1318,10 @@ window.StudySpotlightTour = (() => {
     stopVoice({ keepEnabled: false });
     if (wasContextual && featId) {
       try { localStorage.setItem(`${FEAT_STORAGE_PREFIX}${featId}`, 'done'); } catch {}
+      try { window.StudyWebTelemetry?.track?.('tour_event', `guide_${skipped ? 'skip' : 'complete'}:${featId}`); } catch {}
     } else {
       markSeen();
+      try { window.StudyWebTelemetry?.track?.('tour_event', skipped ? 'skip' : 'complete'); } catch {}
     }
     document.removeEventListener('keydown', onKeyDown, true);
     if (overlayEl) {
@@ -1375,6 +1377,7 @@ window.StudySpotlightTour = (() => {
       overlayEl?.classList.add('is-visible');
     });
     goToStep(0);
+    try { window.StudyWebTelemetry?.track?.('tour_event', 'start'); } catch {}
     return true;
   }
 
@@ -1408,6 +1411,7 @@ window.StudySpotlightTour = (() => {
       overlayEl?.classList.add('is-visible');
     });
     goToStep(0);
+    try { window.StudyWebTelemetry?.track?.('tour_event', `guide_open:${activeFeatureId}`); } catch {}
     return true;
   }
 
