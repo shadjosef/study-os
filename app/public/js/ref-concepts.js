@@ -223,9 +223,9 @@ window.StudyRefConcepts = (() => {
     {
       id: 'charisma-dark-side',
       title: 'Charisma, Followership & Dark-Side Leadership',
-      chapter: 'Ch. 6.1–6.3',
+      chapter: 'Ch. 6.1–6.5',
       chapterNum: '6',
-      heading: '6.1 Charismatic Leadership (Weber & Robbins and Judge)',
+      heading: '6.1 Charismatic Leadership (Weber & Robbins & Judge)',
       essence: 'Vision + personal risk + sensitivity to followers — yet triggers awe-induced deference (Menges), suppression, and unchecked ego (Theranos/FTX).',
       terms: ['charismatic leadership', 'charisma', 'destructive leadership', 'toxic triangle', 'followership', 'awe', 'personalized charismatic'],
       links: [
@@ -239,13 +239,13 @@ window.StudyRefConcepts = (() => {
       title: 'Attitudes, Emotions, Job Satisfaction & Stress',
       chapter: 'Ch. 7',
       chapterNum: '7',
-      heading: '7. Lesson 7: Attitudes, Emotions & Workplace Stress',
+      heading: '7. Lesson 7: Work Environment, Attitudes, Emotions, and Stress',
       essence: 'Cognitive Dissonance, Affective Events Theory, Emotional Labor (surface vs. deep acting), Challenge vs. Hindrance stressors.',
       terms: ['cognitive dissonance', 'affective events theory', 'emotional labor', 'surface acting', 'deep acting', 'hindrance stressor', 'challenge stressor', 'job satisfaction', 'organizational commitment'],
       links: [
         { to: 'ai-offloading', why: 'Techno-overload and 24/7 smartphone invasion act as Hindrance Stressors causing burnout (Ch. 11.4).' },
-        { to: 'job-design-jcm', why: 'High Autonomy and Feedback buffer stress and lift Job Satisfaction + Affective Commitment (Ch. 12.4).' },
-        { to: 'equity-justice', why: 'Unfair procedures and abusive supervision are primary negative Affective Events driving CWB/turnover (Ch. 12.5).' },
+        { to: 'job-design-jcm', why: 'High Autonomy and Feedback buffer stress and lift Job Satisfaction + Affective Commitment (Ch. 12.5).' },
+        { to: 'equity-justice', why: 'Unfair procedures and abusive supervision are primary negative Affective Events driving CWB/turnover (Ch. 12.3).' },
       ],
     },
     {
@@ -253,13 +253,13 @@ window.StudyRefConcepts = (() => {
       title: 'Communication, Channels & Filtering',
       chapter: 'Ch. 8',
       chapterNum: '8',
-      heading: '8. Lesson 8: Communication in Organizations',
+      heading: '8. Lesson 8: Communication and Organizational Change',
       essence: 'Channel Richness (face-to-face for ambiguous/emotional issues vs. written for routine), upward filtering, selective listening.',
       terms: ['channel richness', 'filtering', 'information overload', 'communication apprehension', 'active listening'],
       links: [
         { to: 'psych-safety', why: 'High Psychological Safety stops upward Filtering so employees report problems honestly (Ch. 4.6).' },
-        { to: 'structure', why: 'Tall mechanistic hierarchies multiply vertical levels, amplifying distortion and Filtering (Ch. 10.2).' },
-        { to: 'negotiation', why: 'Perspective-taking and connective listening unlock Integrative (win-win) negotiation outcomes (Ch. 14.4).' },
+        { to: 'structure', why: 'Tall mechanistic hierarchies multiply vertical levels, amplifying distortion and Filtering (Ch. 10.3).' },
+        { to: 'negotiation', why: 'Perspective-taking and connective listening unlock Integrative (win-win) negotiation outcomes (Ch. 14.5).' },
       ],
     },
     {
@@ -267,96 +267,96 @@ window.StudyRefConcepts = (() => {
       title: 'Workforce Diversity, Inclusion & Creativity',
       chapter: 'Ch. 9',
       chapterNum: '9',
-      heading: '9. Lesson 9: Diversity, Inclusion & Creativity',
+      heading: '9. Lesson 9: Diversity and Creativity',
       essence: 'Surface-level vs. Deep-level diversity; Faultlines; cognitive diversity lifts innovation ONLY under inclusive leadership & safety.',
       terms: ['surface-level diversity', 'deep-level diversity', 'faultlines', 'inclusion', 'creative'],
       links: [
         { to: 'psych-safety', why: 'Psychological Safety is the bridge turning Deep-Level Diversity into innovation instead of friction (Ch. 4.6).' },
         { to: 'groupthink', why: 'Diverse viewpoints directly break homogenous Groupthink during complex decisions (Ch. 4.4).' },
-        { to: 'change-kotter', why: 'Inclusive teams fuel Exploration inside an Ambidextrous Organization\'s Adaptive Space (Ch. 10.5).' },
+        { to: 'change-kotter', why: 'Inclusive teams fuel Exploration and planned change adoption (Ch. 8.6 & 10.5).' },
       ],
     },
     {
       id: 'structure',
       title: 'Organizational Structure (Mechanistic vs. Organic)',
-      chapter: 'Ch. 10.2',
+      chapter: 'Ch. 10.1–10.3',
       chapterNum: '10',
-      heading: '10.2 Mechanistic vs. Organic Structures & Design Elements',
-      essence: '6 elements (specialization, departmentalization, chain of command, span of control, centralization, formalization); Mechanistic = efficiency, Organic = innovation.',
+      heading: '10.3 Strategy, Size, Perrow Technology, Environment & Mechanistic–Organic Fit',
+      essence: '7 elements (specialization, departmentalization, chain of command, span of control, centralization, formalization, boundary spanning); Mechanistic = efficiency, Organic = innovation.',
       terms: ['mechanistic', 'organic structure', 'formalization', 'centralization', 'span of control', 'matrix structure', 'bureaucracy'],
       links: [
         { to: 'org-culture', why: 'Structure sets formal rules; Culture supplies informal social control — strong culture can substitute for high formalization (Ch. 2.1).' },
         { to: 'communication', why: 'Tall centralized chains slow decisions and worsen upward Filtering (Ch. 8).' },
-        { to: 'change-kotter', why: 'Mechanistic inertia resists radical change; Ambidextrous firms link organic exploration to operational execution (Ch. 10.5).' },
+        { to: 'change-kotter', why: 'Mechanistic inertia resists radical change; planned change models align culture, communication, and structure (Ch. 8.6).' },
       ],
     },
     {
       id: 'change-kotter',
-      title: 'Change Management, Lewin, Kotter & Adaptive Space',
-      chapter: 'Ch. 10.4–10.5',
-      chapterNum: '10',
-      heading: '10.4 Organizational Change: Lewin, Kotter & Resistance',
-      essence: 'Lewin (Unfreeze → Move → Refreeze), Kotter 8 Steps (start with Urgency!), overcoming resistance, Adaptive Space bridging exploration & operations.',
+      title: 'Change Management: Lewin, Kotter & Resistance',
+      chapter: 'Ch. 8.5–8.6',
+      chapterNum: '8',
+      heading: '8.6 Four Approaches to Managing Planned Change (Lewin, Kotter, Action Research, Appreciative Inquiry)',
+      essence: 'Lewin (Unfreeze → Move → Refreeze), Kotter 8 Steps (start with Urgency!), Action Research, Appreciative Inquiry & overcoming resistance.',
       terms: ['kotter', 'lewin', 'unfreeze', 'resistance to change', 'adaptive space', 'ambidextrous'],
       links: [
         { to: 'org-culture', why: 'Refreezing change permanently requires updating Culture norms, rewards, and symbols (Ch. 2.7).' },
         { to: 'full-range-leadership', why: 'Transformational leaders create urgency, inspire vision, and guide followers through transition (Ch. 5.5).' },
-        { to: 'structure', why: 'Adaptive Space connects flexible Organic innovation pockets with Mechanistic core operations (Ch. 10.2).' },
+        { to: 'structure', why: 'Adaptive Space connects flexible Organic innovation pockets with Mechanistic core operations (Ch. 10.3–10.5).' },
       ],
     },
     {
       id: 'ai-offloading',
       title: 'Technology, Algorithmic Management & AI Offloading',
-      chapter: 'Ch. 11.3–11.4',
+      chapter: 'Ch. 11.4',
       chapterNum: '11',
-      heading: '11.4 AI Augmentation vs. Automation & Techno-Stress',
+      heading: '11.4 AI Augmentation vs. Automation & Techno-Stress (Official Tech Q4)',
       essence: 'Kellogg 6 R\'s, Brynjolfsson augmentation vs. automation, Cognitive Offloading skill atrophy, Amara\'s Law, Techno-Stress.',
       terms: ['algorithmic management', 'cognitive offloading', 'technostress', 'techno-stress', 'kellogg', 'amara\'s law', 'collingridge'],
       links: [
-        { to: 'sdt-motivation', why: 'Wu et al. (2025): post-GenAI solo work triggers ~3× faster drop in intrinsic motivation and >2× boredom (Ch. 12.1).' },
-        { to: 'job-design-jcm', why: 'Algorithmic Restricting/Recording undermines JCM Autonomy and Skill Variety unless designed for augmentation (Ch. 12.4).' },
+        { to: 'sdt-motivation', why: 'Wu et al. (2025): post-GenAI solo work triggers ~3× faster drop in intrinsic motivation and >2× boredom (Ch. 12.2 & 12.6).' },
+        { to: 'job-design-jcm', why: 'Algorithmic Restricting/Recording undermines JCM Autonomy and Skill Variety unless designed for augmentation (Ch. 12.5).' },
         { to: 'stress-burnout', why: 'Techno-Overload, Techno-Invasion, and Techno-Insecurity act as classic Hindrance Stressors (Ch. 7).' },
-        { to: 'bounded-rationality', why: 'Over-trusting AI outputs causes automation bias and erodes independent judgment (Ch. 13.2).' },
+        { to: 'bounded-rationality', why: 'Over-trusting AI outputs causes automation bias and erodes independent judgment (Ch. 13.1).' },
       ],
     },
     {
       id: 'sdt-motivation',
-      title: 'Self-Determination Theory (Intrinsic vs. Extrinsic)',
-      chapter: 'Ch. 12.1',
+      title: 'SDT, Goal-Setting & Self-Efficacy',
+      chapter: 'Ch. 12.2',
       chapterNum: '12',
-      heading: '12.1 Self-Determination Theory & Cognitive Evaluation',
-      essence: '3 basic needs (Autonomy, Competence, Relatedness); controlling extrinsic rewards can crowd out intrinsic motivation.',
-      terms: ['self-determination theory', 'intrinsic motivation', 'extrinsic motivation', 'cognitive evaluation'],
+      heading: '12.2 Contemporary Process & Cognitive Theories (SDT, Goal-Setting, Self-Efficacy)',
+      essence: 'SDT 3 basic needs (Autonomy, Competence, Relatedness), Locke Goal-Setting (specific + difficult + feedback), and Bandura Self-Efficacy (4 sources).',
+      terms: ['self-determination theory', 'intrinsic motivation', 'extrinsic motivation', 'cognitive evaluation', 'goal-setting', 'self-efficacy', 'vicarious modeling'],
       links: [
         { to: 'full-range-leadership', why: 'Transformational leaders nurture Autonomy & Competence; pure Transactional pay relies on extrinsic control (Ch. 5.5).' },
-        { to: 'job-design-jcm', why: 'JCM Autonomy directly fulfills SDT\'s core Autonomy need for lasting intrinsic engagement (Ch. 12.4).' },
+        { to: 'job-design-jcm', why: 'JCM Autonomy directly fulfills SDT\'s core Autonomy need for lasting intrinsic engagement (Ch. 12.5).' },
         { to: 'ai-offloading', why: 'Over-relying on GenAI erodes perceived competence & autonomy, crashing intrinsic motivation afterward (Wu et al. 2025, Ch. 11.4).' },
       ],
     },
     {
       id: 'expectancy-theory',
-      title: 'Vroom Expectancy Theory & Goal-Setting',
-      chapter: 'Ch. 12.3',
+      title: 'Vroom Expectancy Theory (M = E × I × V)',
+      chapter: 'Ch. 12.4',
       chapterNum: '12',
-      heading: '12.3 Expectancy Theory (Vroom) & Goal-Setting (Locke)',
+      heading: '12.4 Vroom\'s Expectancy Theory (M = E × I × V)',
       essence: 'Motivation = Expectancy (E→P) × Instrumentality (P→R) × Valence (value of R) — multiplicative (any 0 kills effort!).',
-      terms: ['expectancy theory', 'instrumentality', 'valence', 'goal-setting', 'self-efficacy', 'vicarious modeling'],
+      terms: ['expectancy theory', 'instrumentality', 'valence'],
       links: [
         { to: 'contingency-leadership', why: 'Path-Goal leadership works directly by raising Expectancy (coaching/removing obstacles) and Instrumentality (clear rewards, Ch. 5.3).' },
         { to: 'full-range-leadership', why: 'Transactional Contingent Reward operates cleanly on Instrumentality (deliver X → get Y, Ch. 5.5).' },
-        { to: 'equity-justice', why: 'Even if Expectancy is high, unfair reward ratios destroy perceived Valence & effort (Ch. 12.5).' },
+        { to: 'equity-justice', why: 'Even if Expectancy is high, unfair reward ratios destroy perceived Valence & effort (Ch. 12.3).' },
       ],
     },
     {
       id: 'job-design-jcm',
       title: 'Job Characteristics Model (Hackman & Oldham)',
-      chapter: 'Ch. 12.4',
+      chapter: 'Ch. 12.5',
       chapterNum: '12',
-      heading: '12.4 Job Design: Job Characteristics Model (JCM) & Job Crafting',
+      heading: '12.5 Job Characteristics Model (JCM) & Applied Job Design (R&J Ch. 8)',
       essence: 'MPS = ((Skill Variety + Task Identity + Task Significance)/3) × Autonomy × Feedback — Autonomy & Feedback are multipliers!',
       terms: ['job characteristics model', 'job crafting', 'job enrichment', 'skill variety', 'task identity', 'task significance', 'motivating potential'],
       links: [
-        { to: 'sdt-motivation', why: 'JCM\'s Autonomy multiplier aligns 1-to-1 with Self-Determination Theory\'s Autonomy need (Ch. 12.1).' },
+        { to: 'sdt-motivation', why: 'JCM\'s Autonomy multiplier aligns 1-to-1 with Self-Determination Theory\'s Autonomy need (Ch. 12.2).' },
         { to: 'ai-offloading', why: 'Algorithmic management shrinks Autonomy & Task Identity; AI augmentation expands Skill Variety (Ch. 11.4).' },
         { to: 'stress-burnout', why: 'Job Enrichment & Job Crafting turn routine jobs into motivating challenges and cut withdrawal/turnover (Ch. 7).' },
       ],
@@ -364,43 +364,43 @@ window.StudyRefConcepts = (() => {
     {
       id: 'equity-justice',
       title: 'Equity Theory & Organizational Justice',
-      chapter: 'Ch. 12.5',
+      chapter: 'Ch. 12.3',
       chapterNum: '12',
-      heading: '12.5 Equity Theory & Three-Part Organizational Justice',
-      essence: 'Distributive (outcome fairness), Procedural (process fairness), Interactional (dignity & explanation) — Procedural + Interactional buffer tough outcomes.',
+      heading: '12.3 Reinforcement, Equity Theory & Four-Way Organizational Justice (Slide 51)',
+      essence: 'Distributive (outcome), Procedural (process), Interpersonal (dignity), Informational (explanations) — Procedural + Interactional buffer tough outcomes.',
       terms: ['equity theory', 'organizational justice', 'distributive justice', 'procedural justice', 'interactional justice'],
       links: [
         { to: 'lmx', why: 'Favoritism toward LMX In-Group members triggers distributive & procedural justice backlash from Out-Group peers (Ch. 5.4).' },
         { to: 'authentic-servant', why: 'Ethical and Transparent leadership sustains Procedural & Interactional Justice and builds trust (Ch. 5.6).' },
-        { to: 'expectancy-theory', why: 'Broken procedural justice collapses Instrumentality ("even if I perform, politics decides rewards", Ch. 12.3).' },
+        { to: 'expectancy-theory', why: 'Broken procedural justice collapses Instrumentality ("even if I perform, politics decides rewards", Ch. 12.4).' },
       ],
     },
     {
       id: 'bounded-rationality',
       title: 'Bounded Rationality, Heuristics & Decision Biases',
-      chapter: 'Ch. 13.1–13.2',
+      chapter: 'Ch. 13.1–13.3',
       chapterNum: '13',
-      heading: '13.1 Rational vs. Bounded Rationality & Satisficing',
+      heading: '13.1 Rational, Bounded Rationality (Satisficing), and Intuitive Models',
       essence: 'People satisfice instead of optimizing; prone to Anchoring, Availability, Confirmation Bias, Framing, and Escalation of Commitment.',
       terms: ['bounded rationality', 'satisficing', 'escalation of commitment', 'confirmation bias', 'anchoring', 'availability bias', 'overconfidence bias', 'hindsight bias'],
       links: [
         { to: 'ebm', why: 'Evidence-Based Management is the structured antidote to heuristic shortcuts and intuition traps (Ch. 1.2).' },
         { to: 'groupthink', why: 'Individual Confirmation Bias & Escalation of Commitment compound dramatically inside cohesive Groupthink teams (Ch. 4.4).' },
-        { to: 'negotiation', why: 'First offers exploit Anchoring; gain vs. loss Framing shifts risk appetite at the bargaining table (Ch. 14.4).' },
+        { to: 'negotiation', why: 'First offers exploit Anchoring; gain vs. loss Framing shifts risk appetite at the bargaining table (Ch. 14.5).' },
       ],
     },
     {
       id: 'task-rel-conflict',
       title: 'Task vs. Relationship Conflict & Handling Modes',
-      chapter: 'Ch. 14.1',
+      chapter: 'Ch. 14.1–14.2',
       chapterNum: '14',
-      heading: '14.1 Conflict Types (Task, Relationship, Process) & Thomas–Kilmann Modes',
+      heading: '14.1 Defining Conflict, Functional vs. Dysfunctional, and 3 Conflict Types',
       essence: 'Low-to-moderate Task Conflict sparks creativity; Relationship Conflict is almost ALWAYS dysfunctional.',
       terms: ['task conflict', 'relationship conflict', 'process conflict', 'thomas-kilmann', 'thomas–kilmann', 'collaborating', 'competing'],
       links: [
         { to: 'psych-safety', why: 'Psychological Safety keeps debate focused on ideas (Task) without escalating into personal defensiveness (Relationship, Ch. 4.6).' },
         { to: 'attribution', why: 'Hostile attributions turn innocent work disagreements into toxic Relationship Conflict (Ch. 3.2).' },
-        { to: 'negotiation', why: 'Collaborating (high assertiveness + high cooperativeness) maps straight to Integrative Bargaining (Ch. 14.4).' },
+        { to: 'negotiation', why: 'Collaborating (high assertiveness + high cooperativeness) maps straight to Integrative Bargaining (Ch. 14.5).' },
       ],
     },
     {
@@ -408,7 +408,7 @@ window.StudyRefConcepts = (() => {
       title: 'Power Bases (French & Raven) & Politics',
       chapter: 'Ch. 14.3',
       chapterNum: '14',
-      heading: '14.3 Five Bases of Power, Dependence & Organizational Politics',
+      heading: '14.3 Power Bases (French & Raven), Dependence Postulate (Maya), and 9 Influence Tactics',
       essence: 'Formal (Coercive, Reward, Legitimate) vs. Personal (Expert, Referent — strongest links to satisfaction & commitment!).',
       terms: ['coercive power', 'reward power', 'legitimate power', 'expert power', 'referent power', 'bases of power', 'political skill', 'influence tactics'],
       links: [
@@ -420,13 +420,13 @@ window.StudyRefConcepts = (() => {
     {
       id: 'negotiation',
       title: 'Negotiation: Distributive vs. Integrative & BATNA',
-      chapter: 'Ch. 14.4',
+      chapter: 'Ch. 14.5',
       chapterNum: '14',
-      heading: '14.4 Distributive vs. Integrative Bargaining, BATNA & Perspective Taking',
+      heading: '14.5 Distributive vs. Integrative Bargaining, BATNA & 5 Negotiation Steps',
       essence: 'Distributive = fixed pie (win-lose); Integrative = expand the pie (win-win); BATNA = your walk-away power; Perspective-taking beats intuition.',
       terms: ['distributive bargaining', 'integrative bargaining', 'batna', 'perspective taking', 'zopa'],
       links: [
-        { to: 'bounded-rationality', why: 'First offers harness Anchoring; framing proposals as gains vs. losses shapes concessions (Ch. 13.2).' },
+        { to: 'bounded-rationality', why: 'First offers harness Anchoring; framing proposals as gains vs. losses shapes concessions (Ch. 13.1).' },
         { to: 'task-rel-conflict', why: 'Integrative Bargaining is the practical execution of the Collaborating conflict-handling mode (Ch. 14.1).' },
         { to: 'communication', why: 'Active listening and information sharing expose shared interests needed for Integrative deals (Ch. 8).' },
       ],
@@ -444,6 +444,7 @@ window.StudyRefConcepts = (() => {
   let hideTimer = 0;
   let hoverTimer = 0;
   let activeJumpCb = null;
+  let activePeekCb = null;
   let activeGraphNodes = null;
   let activeSourceNodeId = '';
   let globalEventsBound = false;
@@ -590,9 +591,13 @@ window.StudyRefConcepts = (() => {
     };
   }
 
-  function decorateProseSection(sectionBodyEl, heading = '', { file = '', toc = [], onJump = null } = {}) {
+  function decorateProseSection(sectionBodyEl, heading = '', { file = '', toc = [], onJump = null, onPeek = null } = {}) {
     if (!sectionBodyEl || typeof document === 'undefined' || !document.createTreeWalker) return 0;
-    if (sectionBodyEl.dataset.conceptsDecorated === '1') return 0;
+    if (sectionBodyEl.dataset.conceptsDecorated === '1') {
+      sectionBodyEl._conceptJumpCb = onJump;
+      sectionBodyEl._conceptPeekCb = onPeek;
+      return 0;
+    }
     sectionBodyEl.dataset.conceptsDecorated = '1';
 
     const graph = resolveGraph(file, toc);
@@ -683,11 +688,12 @@ window.StudyRefConcepts = (() => {
 
     sectionBodyEl._conceptGraph = graph;
     sectionBodyEl._conceptJumpCb = onJump;
+    sectionBodyEl._conceptPeekCb = onPeek;
     ensureGlobalPopoverListeners();
     return linkedCount;
   }
 
-  function attach(containerEl, { file = '', toc = [], heading = '', onJump = null } = {}) {
+  function attach(containerEl, { file = '', toc = [], heading = '', onJump = null, onPeek = null } = {}) {
     if (!containerEl) return 0;
     let total = 0;
     const streamSecs = containerEl.querySelectorAll('.ref-stream-section');
@@ -695,7 +701,7 @@ window.StudyRefConcepts = (() => {
       streamSecs.forEach((sec) => {
         const body = sec.querySelector('.ref-stream-body');
         const lbl = sec.querySelector('.ref-stream-label')?.textContent || heading || '';
-        if (body) total += decorateProseSection(body, lbl, { file, toc, onJump });
+        if (body) total += decorateProseSection(body, lbl, { file, toc, onJump, onPeek });
       });
     } else {
       const chapterBlocks = containerEl.querySelectorAll('.ref-chapter-block');
@@ -703,12 +709,12 @@ window.StudyRefConcepts = (() => {
         chapterBlocks.forEach((blk) => {
           if (blk.dataset.rendered === '1' || blk.children.length > 0) {
             const h = blk.querySelector('h2, h3')?.textContent || heading || '';
-            total += decorateProseSection(blk, h, { file, toc, onJump });
+            total += decorateProseSection(blk, h, { file, toc, onJump, onPeek });
           }
         });
       } else {
         const h = heading || containerEl.querySelector('h2, h3')?.textContent || '';
-        total += decorateProseSection(containerEl, h, { file, toc, onJump });
+        total += decorateProseSection(containerEl, h, { file, toc, onJump, onPeek });
       }
     }
     return total;
@@ -727,6 +733,18 @@ window.StudyRefConcepts = (() => {
     popoverEl.addEventListener('mouseenter', () => clearTimeout(hideTimer));
     popoverEl.addEventListener('mouseleave', () => scheduleHide(220));
     popoverEl.addEventListener('click', (ev) => {
+      const peekBtn = ev.target?.closest?.('[data-concept-peek]');
+      if (peekBtn) {
+        const h = peekBtn.dataset.conceptPeek || '';
+        const nid = peekBtn.dataset.conceptPeekId || '';
+        const node = activeGraphNodes?.byId?.get(nid) || null;
+        const srcNode = activeSourceNodeId ? (activeGraphNodes?.byId?.get(activeSourceNodeId) || null) : null;
+        const why = activeGraphNodes && node ? findConnectionReason(activeGraphNodes, srcNode, node) : '';
+        hidePopover();
+        if (typeof activePeekCb === 'function') activePeekCb({ heading: h, node, srcNode, why });
+        else if (typeof activeJumpCb === 'function') activeJumpCb(h);
+        return;
+      }
       const jumpBtn = ev.target?.closest?.('[data-concept-jump]');
       if (jumpBtn) {
         const h = jumpBtn.dataset.conceptJump || '';
@@ -767,6 +785,11 @@ window.StudyRefConcepts = (() => {
       .slice(0, 5)
       .join('');
 
+    const footHtml = typeof activePeekCb === 'function'
+      ? `<button type="button" class="mini-tool-btn ref-concept-jump-quiet" data-concept-jump="${esc(node.heading)}" title="Replace main pane with ${esc(node.chapter)}">Open →</button>
+         <button type="button" class="primary-btn ref-concept-jump-btn" data-concept-peek="${esc(node.heading)}" data-concept-peek-id="${esc(node.id)}" title="Open ${esc(node.chapter)} side-by-side without leaving your section">Side peek ◫</button>`
+      : `<button type="button" class="primary-btn ref-concept-jump-btn" data-concept-jump="${esc(node.heading)}">Open ${esc(node.chapter)} →</button>`;
+
     pop.innerHTML = `
       <div class="ref-concept-card-top">
         <span class="ref-concept-ch-badge">${esc(node.chapter)}</span>
@@ -777,7 +800,7 @@ window.StudyRefConcepts = (() => {
       ${why ? `<div class="ref-concept-why"><span>How it connects</span><p>${esc(why)}</p></div>` : ''}
       ${neighborChips ? `<div class="ref-concept-neighbors"><span class="ref-concept-nb-lbl">Also links to</span><div class="ref-concept-nb-row">${neighborChips}</div></div>` : ''}
       <div class="ref-concept-card-foot">
-        <button type="button" class="primary-btn ref-concept-jump-btn" data-concept-jump="${esc(node.heading)}">Open ${esc(node.chapter)} →</button>
+        ${footHtml}
       </div>
     `;
   }
@@ -791,6 +814,7 @@ window.StudyRefConcepts = (() => {
     activeGraphNodes = graph;
     activeSourceNodeId = triggerEl.dataset.conceptSrc || '';
     activeJumpCb = host._conceptJumpCb || null;
+    activePeekCb = host._conceptPeekCb || null;
 
     const pop = ensurePopover();
     renderPopoverContent(node, graph, activeSourceNodeId);
@@ -851,6 +875,16 @@ window.StudyRefConcepts = (() => {
         ev.stopPropagation();
         clearTimeout(hoverTimer);
         clearTimeout(hideTimer);
+        const host = trig.closest('[data-concepts-decorated="1"]');
+        const graph = host?._conceptGraph;
+        const node = graph?.byId?.get(trig.dataset.conceptId || '') || null;
+        if (node && typeof host?._conceptPeekCb === 'function' && window.innerWidth >= 900) {
+          const srcNode = trig.dataset.conceptSrc ? (graph.byId.get(trig.dataset.conceptSrc) || null) : null;
+          const why = findConnectionReason(graph, srcNode, node);
+          hidePopover();
+          host._conceptPeekCb({ heading: node.heading, node, srcNode, why });
+          return;
+        }
         showPopoverFor(trig);
         return;
       }
@@ -870,10 +904,47 @@ window.StudyRefConcepts = (() => {
     }, { capture: true, passive: true });
   }
 
+  function resolveHeadingInToc(toc = [], desiredHeading = '', node = null) {
+    const raw = String(desiredHeading || node?.heading || '').trim();
+    if (!raw || !Array.isArray(toc) || !toc.length) return raw;
+    const wantNorm = normText(raw);
+    const exact = toc.find((h) => normText(h.title) === wantNorm);
+    if (exact) return exact.title;
+    const partial = toc.find((h) => {
+      const nt = normText(h.title);
+      return nt.includes(wantNorm) || wantNorm.includes(nt);
+    });
+    if (partial) return partial.title;
+    const numMatch = raw.match(/^(\d+(?:\.\d+)?)\b/);
+    const wantNum = numMatch ? numMatch[1] : (node?.chapterNum || '');
+    const wantCh = wantNum ? wantNum.split('.')[0] : '';
+    const tokens = [
+      ...raw.toLowerCase().replace(/[^a-z0-9æøå ]+/g, ' ').split(/\s+/).filter((w) => w.length >= 4),
+      ...((node?.terms || []).flatMap((t) => String(t).toLowerCase().split(/\s+/).filter((w) => w.length >= 4))),
+    ];
+    let best = null;
+    let bestScore = 0;
+    for (const h of toc) {
+      const tl = normText(h.title);
+      let s = 0;
+      if (wantNum && new RegExp(`^${wantNum.replace('.', '\\.')}(?:\\b|\\s|\\.)`).test(tl)) s += 8;
+      else if (wantCh && new RegExp(`^${wantCh}\\.\\d+\\b`).test(tl)) s += 3;
+      for (const tok of new Set(tokens)) {
+        if (tl.includes(tok)) s += 3;
+      }
+      if (s > bestScore) {
+        bestScore = s;
+        best = h;
+      }
+    }
+    return bestScore >= 6 && best ? best.title : raw;
+  }
+
   return {
     attach,
     decorateProseSection,
     getConnectedNodesForSection,
+    resolveHeadingInToc,
     resolveGraph,
     hidePopover,
     OB_GRAPH,

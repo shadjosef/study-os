@@ -670,10 +670,15 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     }
     safe = outLines.join('\n');
 
-    // 4. Support Obsidian ==highlight== and fix CommonMark nested bold+italic (`**... (*italic!*)**:`)
-    //    outside inline code spans & fenced code blocks, then restore code tokens
+    // 4. Support Obsidian ==highlight== and fix CommonMark nested bold+italic (`**... (*italic!*)**:`
+    //    and parenthetical `*(... **bold** ...)*`) outside inline code spans & fenced code blocks
     safe = safe.replace(/==([^=\n]+?)==/g, '<mark class="md-highlight">$1</mark>');
     safe = safe.replace(/\*\*([^\n*]+?\*[^*\n]+?\*[^\n*]*?)\*\*/g, (_, inner) => `<strong>${inner.replace(/\*([^*\n]+?)\*/g, '<em>$1</em>')}</strong>`);
+    safe = safe.replace(/(?<![*\w])\*\(([^\n]+?)\)\*(?!\*)/g, (m, inner) => (
+      /\*\*[^*\n]+\*\*/.test(inner)
+        ? `<em>(${inner.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>')})</em>`
+        : m
+    ));
     safe = restoreInlineCode(safe);
     safe = safe.replace(/@@CODE_BLOCK_(\d+)@@/g, (_, idx) => codeTokens[Number(idx)] || '');
 

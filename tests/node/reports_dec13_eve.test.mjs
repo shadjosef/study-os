@@ -136,12 +136,14 @@ test('Report 1922a175: Session Debrief computes time- & closed-book-adjusted Wav
   assert.match(html, /0\.7:1/);
 });
 
-test('Markdown renderer fixes CommonMark nested bold+italic (**... (*italic!*)**:) without breaking code blocks', () => {
+test('Markdown renderer fixes CommonMark nested bold+italic (**... (*italic!*)**: and *(... **bold** ...)*) without breaking code blocks', () => {
   const ui = loadRenderWithMarked();
-  const sample = '- **The Romance of Leadership (Meindl, Ehrlich & Dukerich, 1985, ASQ — *Lesson 5 Core Study!*)**: People over-attribute.\n\n```python\nx = a ** 2 + b ** 2\n```';
+  const sample = '- **The Romance of Leadership (Meindl, Ehrlich & Dukerich, 1985, ASQ — *Lesson 5 Core Study!*)**: People over-attribute.\n- Stereotyping: Judging by **group**. *(R&J Ch. 6 p. 211 **Myth or Science?**: **Positive stereotypes** hurt performance via **choking under pressure**!)*\n\n```python\nx = a ** 2 + b ** 2\n```';
   const html = ui.renderMarkdownWithMath(sample, { skipCache: true });
   assert.match(html, /<strong>The Romance of Leadership .*<em>Lesson 5 Core Study!<\/em>\)<\/strong>: People/);
   assert.doesNotMatch(html, /\*\*The Romance/);
+  assert.match(html, /<em>\(R&amp;J Ch\. 6 p\. 211 <strong>Myth or Science\?<\/strong>: <strong>Positive stereotypes<\/strong>/);
+  assert.doesNotMatch(html, /\*\(R&amp;J/);
   assert.match(html, /a \*\* 2 \+ b \*\* 2/);
 });
 
@@ -196,4 +198,46 @@ test('Report a1d9fac2: Transferable Norwegian Community Reference tech, Course S
 
   const bad = validateReferenceMarkdown('Too short');
   assert.equal(bad.ok, false);
+});
+
+test('Report 3dfcda37: Post-answer Task collapse & Horizontal Side-by-Side Reference Connection Peek with breadcrumb trail', () => {
+  const runnerSrc = fs.readFileSync(path.join(REPO, 'app/public/js/runner.js'), 'utf8');
+  const conceptsSrc = fs.readFileSync(path.join(REPO, 'app/public/js/ref-concepts.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(REPO, 'app/public/styles.css'), 'utf8');
+
+  // Post-answer Task collapses below Worked Solution when Reference is open, with 1-click restore
+  assert.match(runnerSrc, /const isReviewRefLayout = Boolean\(/);
+  assert.match(runnerSrc, /runner-split-grid is-tri-pane is-review-ref/);
+  assert.match(runnerSrc, /class="runner-collapsed-task" id="runner-collapsed-task"/);
+  assert.match(runnerSrc, /data-restore-task-pane="task"/);
+  assert.match(runnerSrc, /id="btn-collapse-task-pane"/);
+
+  // Side-by-side connection peek + trail + promote/back/close + Esc
+  assert.match(runnerSrc, /async function openInlineRefPeek\(/);
+  assert.match(runnerSrc, /id="inline-ref-peek-pane"/);
+  assert.match(runnerSrc, /id="btn-inline-peek-promote"/);
+  assert.match(runnerSrc, /id="btn-inline-peek-close"/);
+  assert.match(runnerSrc, /onPeek:\s*handleInlineConceptPeek/);
+
+  // Concept links wire onPeek cleanly (and refresh callbacks on retained DOM nodes)
+  assert.match(conceptsSrc, /sectionBodyEl\._conceptPeekCb = onPeek/);
+  assert.match(conceptsSrc, /data-concept-peek=/);
+  assert.match(conceptsSrc, /Side peek ◫/);
+
+  // Every curated OB_GRAPH node heading resolves cleanly in the real EXC 3460 reference TOC
+  const refJson = JSON.parse(fs.readFileSync(path.join(REPO, 'site-pack/static-data/references/exc3460-obsidian-exc3460-organizational-behavior-and-leadership.json'), 'utf8'));
+  const tocTitles = new Set((refJson.toc || []).map((t) => String(t.title || '').toLowerCase()));
+  const box = { window: {} };
+  vm.runInNewContext(conceptsSrc, box);
+  const graph = box.window.StudyRefConcepts.OB_GRAPH;
+  assert.ok(graph.length >= 25);
+  for (const node of graph) {
+    assert.ok(tocTitles.has(node.heading.toLowerCase()), `OB_GRAPH node ${node.id} heading must exist in EXC 3460 TOC: ${node.heading}`);
+  }
+
+  // Container-responsive horizontal split CSS
+  assert.match(cssSrc, /container-name:\s*refpane/);
+  assert.match(cssSrc, /@container refpane \(min-width:\s*580px\)/);
+  assert.match(cssSrc, /\.runner-split-grid\.is-tri-pane\.is-review-ref/);
+  assert.match(cssSrc, /\.runner-collapsed-task/);
 });

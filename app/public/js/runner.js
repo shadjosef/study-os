@@ -4285,10 +4285,115 @@ window.StudyRunner = (() => {
     }
   }
 
+  async function openInlineRefPeek(q, st, { heading = '', file = '', node = null, srcNode = null, why = '', fromTrailIdx = -1 } = {}) {
+    const obs = activeRun?.courseMeta?.obsidian || {};
+    const targetFile = file || st.inlineRefFile || q.obsidianLink?.file || obs.mainReference || '';
+    const rawTargetHeading = String(heading || node?.heading || '').trim();
+    const targetHeading = window.StudyRefConcepts?.resolveHeadingInToc?.(st.inlineRefData?.toc || [], rawTargetHeading, node) || rawTargetHeading;
+    if (!targetFile || !targetHeading) return;
+    const cleanTitle = window.StudyUI.cleanOutlineTitle || ((s) => s);
+    const shortChip = window.StudyUI.shortSectionChipLabel || cleanTitle;
+    const compactCode = (h, fallback = 'Main') => {
+      const m = String(h || '').trim().match(/^(?:ch\.?\s*)?(\d+(?:\.\d+)?(?:[–-]\d+(?:\.\d+)?)?)/i);
+      if (m) return m[1];
+      const sc = shortChip(h || '');
+      return sc ? (sc.length > 14 ? `${sc.slice(0, 13)}…` : sc) : fallback;
+    };
+    const fetchSec = async (f, h) => (window.StudyApp?.fetchReferenceSection
+      ? window.StudyApp.fetchReferenceSection(f, h)
+      : (await fetch(`/api/obsidian/section?file=${encodeURIComponent(f)}&heading=${encodeURIComponent(h)}`)).json());
+
+    let sec;
+    try {
+      sec = await fetchSec(targetFile, targetHeading);
+    } catch {
+      sec = { available: false, error: 'Could not load connected section.' };
+    }
+    if (!activeRun || currentQuestion() !== q) return;
+
+    const resolvedHeading = sec?.selectedHeading || targetHeading;
+    const chipLabel = node?.chapter || `Ch. ${compactCode(resolvedHeading, shortChip(resolvedHeading))}`;
+    const prevTrail = Array.isArray(st.inlineRefPeekTrail) ? st.inlineRefPeekTrail : [];
+    if (!prevTrail.length || !st.inlineRefPeekAnchorLabel) {
+      const mainH = st.inlineRefData?.selectedHeading || st.inlineRefRel?.primaryHeading || '';
+      st.inlineRefPeekAnchorLabel = srcNode?.chapter || compactCode(mainH, 'Main');
+      st.inlineRefPeekAnchorTitle = cleanTitle(mainH || srcNode?.title || 'Current main reference');
+    }
+    const bridgeWhy = String(why || '').trim();
+    const bridgeEssence = !bridgeWhy && node?.essence ? String(node.essence).trim() : '';
+    let nextTrail;
+    if (fromTrailIdx >= 0 && fromTrailIdx < prevTrail.length) {
+      nextTrail = prevTrail.slice(0, fromTrailIdx + 1);
+    } else {
+      const normH = (s) => String(s || '').trim().toLowerCase();
+      const existingIdx = prevTrail.findIndex((t) => normH(t.heading) === normH(resolvedHeading) && t.file === targetFile);
+      if (existingIdx >= 0) {
+        nextTrail = prevTrail.slice(0, existingIdx + 1);
+      } else {
+        nextTrail = [
+          ...prevTrail,
+          {
+            heading: resolvedHeading,
+            file: targetFile,
+            label: chipLabel,
+            chapter: node?.chapter || '',
+            why: bridgeWhy,
+            essence: bridgeEssence,
+          },
+        ].slice(-6);
+      }
+    }
+    const activeCrumb = nextTrail[nextTrail.length - 1] || {};
+    st.inlineRefPeekTrail = nextTrail;
+    st.inlineRefPeek = {
+      heading: resolvedHeading,
+      file: targetFile,
+      title: cleanTitle(node?.title || resolvedHeading),
+      chapter: node?.chapter || activeCrumb.chapter || '',
+      why: String(bridgeWhy || activeCrumb.why || '').trim(),
+      essence: String(bridgeEssence || activeCrumb.essence || '').trim(),
+      markdown: sec?.markdown || '',
+      available: Boolean(sec?.available),
+      error: sec?.error || 'Could not load connected section.',
+      obsidianUri: sec?.obsidianUri || '',
+    };
+    st.inlineRefPeekScroll = 0;
+    st.inlineRefTocOpen = false;
+    st.inlineRefMapOpen = false;
+    renderRunner();
+  }
+
+  function closeInlineRefPeek(st) {
+    if (!st?.inlineRefPeek) return;
+    st.inlineRefPeek = null;
+    st.inlineRefPeekTrail = [];
+    st.inlineRefPeekAnchorLabel = '';
+    st.inlineRefPeekScroll = 0;
+    renderRunner();
+  }
+
+  async function promoteInlineRefPeek(q, st) {
+    const peek = st?.inlineRefPeek;
+    if (!peek || !activeRun) return;
+    const nextFile = peek.file || st.inlineRefFile;
+    const nextHeading = peek.heading || '';
+    st.inlineRefPeek = null;
+    st.inlineRefPeekTrail = [];
+    st.inlineRefPeekAnchorLabel = '';
+    st.inlineRefPeekScroll = 0;
+    st.inlineRefTocOpen = false;
+    st.inlineRefMapOpen = false;
+    st.inlineRefData = null;
+    st.inlineRefCacheSig = '';
+    resetInlineRefScroll(q.id);
+    await ensureInlineRefLoaded(q, st, nextFile, nextHeading, { mode: 'section' });
+    if (activeRun && currentQuestion() === q) renderRunner();
+  }
+
   // Only retain the current rendered pane. Reuse it across answer and timer UI updates.
   let renderedReference = null;
   const noteIndexes = new Map();
-  function buildInlineRefHtml(st, reuseBody) {
+  function buildInlineRefHtml(st, reuseBody, { isReviewRefLayout = false } = {}) {
     const q = currentQuestion();
     const refData = st.inlineRefData;
     const obs = activeRun.courseMeta?.obsidian || {};
@@ -4410,6 +4515,51 @@ window.StudyRunner = (() => {
       bodyInner = renderMarkdownWithMath(refData.markdown || '');
     }
 
+    const peek = st.inlineRefPeek || null;
+    const hasPeek = Boolean(peek && !overlayOpen);
+    let peekPaneHtml = '';
+    if (hasPeek) {
+      const trail = Array.isArray(st.inlineRefPeekTrail) && st.inlineRefPeekTrail.length
+        ? st.inlineRefPeekTrail
+        : [{ heading: peek.heading, label: peek.chapter || shortChip(peek.heading) }];
+      const anchorLbl = st.inlineRefPeekAnchorLabel || 'Main';
+      const trailHtml = trail.map((hop, idx) => {
+        const isLast = idx === trail.length - 1;
+        const lbl = hop.label || shortChip(hop.heading);
+        return `<span class="runner-ref-peek-sep" aria-hidden="true">›</span>`
+          + (isLast
+            ? `<strong class="runner-ref-peek-crumb is-active" title="${esc(cleanTitle(hop.heading))}">${esc(lbl)}</strong>`
+            : `<button type="button" class="runner-ref-peek-crumb" data-peek-trail-idx="${idx}" title="Return to ${esc(cleanTitle(hop.heading))}">${esc(lbl)}</button>`);
+      }).join('');
+      const peekBodyInner = peek.available
+        ? renderMarkdownWithMath(peek.markdown || '')
+        : `<p class="muted">${esc(peek.error || 'Could not load connected section.')}</p>`;
+      const peekBannerHtml = peek.why
+        ? `<div class="runner-ref-peek-why"><strong>Connection:</strong> ${esc(peek.why)}</div>`
+        : peek.essence
+        ? `<div class="runner-ref-peek-why"><strong>Key idea:</strong> ${esc(peek.essence)}</div>`
+        : '';
+      peekPaneHtml = `
+        <div class="runner-ref-peek-pane" id="inline-ref-peek-pane" aria-label="Connected section preview">
+          <div class="runner-ref-peek-head">
+            <div class="runner-ref-peek-trail" role="navigation" aria-label="Connection trail">
+              <span class="runner-ref-peek-anchor" title="${esc(st.inlineRefPeekAnchorTitle || 'Main reference pane on the left')}">${esc(anchorLbl)}</span>
+              ${trailHtml}
+            </div>
+            <div class="runner-ref-peek-actions">
+              ${trail.length > 1 ? `<button type="button" class="mini-tool-btn" id="btn-inline-peek-back" title="Back to previous connection">←</button>` : ''}
+              <button type="button" class="mini-tool-btn" id="btn-inline-peek-promote" title="Open this section in the main reference pane">⇄ Main</button>
+              <button type="button" class="mini-tool-btn" id="btn-inline-peek-close" aria-label="Close side connection" title="Close side connection (Esc)">×</button>
+            </div>
+          </div>
+          ${peekBannerHtml}
+          <div class="runner-ref-peek-scroll" data-peek-heading="${esc(peek.heading || '')}">
+            <div class="markdown-body obs-prose">${peekBodyInner}</div>
+          </div>
+        </div>
+      `;
+    }
+
     const scInlineRef = getShortcutConfig();
     return `
       <div class="reader-tabbar runner-ref-header">
@@ -4430,6 +4580,7 @@ window.StudyRunner = (() => {
           }
         </div>
         <div class="reader-tools" style="gap:4px">
+          ${isReviewRefLayout ? `<button type="button" class="mini-tool-btn" data-restore-task-pane="task" title="Show Task column alongside Reference">Task</button>` : ''}
           <button type="button" class="mini-tool-btn ref-sources-mini-btn${window.StudyRefSources?.isShowingSources?.() ? ' is-active' : ''}" id="btn-inline-ref-sources" data-ref-sources-toggle="1" aria-pressed="${window.StudyRefSources?.isShowingSources?.() ? 'true' : 'false'}" title="Toggle inline source citations"><span data-ref-sources-label>Sources</span></button>
           ${refData?.obsidianUri ? `<a class="mini-tool-btn" href="${esc(refData.obsidianUri)}" style="text-decoration:none" title="Open in Obsidian">↗</a>` : ''}
           <button type="button" class="mini-tool-btn" data-toggle-ref-pane aria-label="Close Reference" title="Close Reference${esc(shortcutParen(scInlineRef.reference))}">×</button>
@@ -4438,8 +4589,11 @@ window.StudyRunner = (() => {
       ${jumpStripHtml}
       ${tocOverlayHtml}
       ${mapOverlayHtml}
-      <div class="runner-pane-ref-scroll"${overlayOpen ? ' hidden' : ''}${refData?.available ? ` data-ref-rendered-sig="${esc(st.inlineRefCacheSig || '')}"` : ''}>
-        <div class="markdown-body obs-prose">${bodyInner}</div>
+      <div class="runner-ref-stage${hasPeek ? ' has-peek' : ''}"${overlayOpen ? ' hidden' : ''}>
+        <div class="runner-pane-ref-scroll"${refData?.available ? ` data-ref-rendered-sig="${esc(st.inlineRefCacheSig || '')}"` : ''}>
+          <div class="markdown-body obs-prose">${bodyInner}</div>
+        </div>
+        ${peekPaneHtml}
       </div>
     `;
   }
@@ -6030,6 +6184,9 @@ window.StudyRunner = (() => {
       activeRun.courseMeta.obsidian?.practiceNote);
     const sc = getShortcutConfig();
     const isTriPane = isSplit && canOpenReference && hasTriPaneRoom() && Boolean(uiPrefs.dockRefPane);
+    const isReviewRefLayout = Boolean(
+      isSplit && isTriPane && st.revealed && !isBlindUnfinished && st.readerTab === 'task' && !st.keepTaskPaneOpen
+    );
     const refButton = document.getElementById('run-ref-btn');
     refButton.hidden = !canOpenReference;
     refButton.setAttribute('aria-expanded', String(isTriPane || Boolean(window.StudyUI?.isReferenceDrawerOpen?.())));
@@ -6051,14 +6208,19 @@ window.StudyRunner = (() => {
     document.body.classList.toggle('runner-split-wide', isSplit);
     document.body.classList.toggle('runner-split-pdf', isSplit && st.readerTab === 'pdf');
     document.body.classList.toggle('runner-split-ref', isTriPane);
+    document.body.classList.toggle('runner-review-ref', isReviewRefLayout);
     document.body.classList.toggle('runner-foveal-compact', !isSplit);
 
-    // Preserve left-pane, right-pane, and reference-pane scroll positions (including across O minimize/reopen & Split/Focus!)
+    // Preserve left-pane, right-pane, reference-pane, and side-peek scroll positions
     const sameQuestion = activeRun.lastRenderedQid === q.id;
     const prevLeftEl = document.querySelector('.runner-pane-left-scroll');
     const prevLeftScroll = sameQuestion && prevLeftEl ? prevLeftEl.scrollTop : 0;
     const prevRightEl = document.querySelector('.runner-pane-right');
     const prevRightScroll = sameQuestion && prevRightEl ? prevRightEl.scrollTop : 0;
+    const prevPeekEl = document.querySelector('.runner-ref-peek-scroll');
+    if (sameQuestion && prevPeekEl && st.inlineRefPeek && prevPeekEl.dataset.peekHeading === (st.inlineRefPeek.heading || '')) {
+      st.inlineRefPeekScroll = prevPeekEl.scrollTop;
+    }
     const prevRefEl = document.querySelector('.runner-pane-ref-scroll');
     const retainedProse = isTriPane && st.inlineRefData?.available && renderedReference === st.inlineRefData
       ? prevRefEl?.querySelector('.obs-prose') : null;
@@ -6343,6 +6505,11 @@ window.StudyRunner = (() => {
           }
         </div>
         <div class="reader-tools">
+          ${
+            isSplit && isTriPane && st.revealed && !isBlindUnfinished && st.readerTab === 'task' && st.keepTaskPaneOpen
+              ? `<button type="button" class="mini-tool-btn" id="btn-collapse-task-pane" title="Collapse Task below Worked Solution to give Reference &amp; connections more room">Collapse</button>`
+              : ''
+          }
           ${
             isSplit && !isTriPane
               ? `
@@ -7353,14 +7520,56 @@ window.StudyRunner = (() => {
     card.classList.toggle('foveal-card', !isSplit);
 
     window.StudyPdf.dispose();
-    if (isSplit && isTriPane) {
+    if (isSplit && isTriPane && isReviewRefLayout) {
+      const wReviewRef = Math.max(40, Math.min(76, Number(uiPrefs.reviewRefWidth) || 64));
+      const wReviewAns = 100 - wReviewRef;
+      const dockedRefHtml = buildInlineRefHtml(st, Boolean(retainedProse), { isReviewRefLayout: true });
+      const collapsedSourceBtn = sourcePdfs.length
+        ? `<button type="button" class="mini-tool-btn" data-restore-task-pane="pdf" title="Open Source ${sourcePdfs[0].isPdf ? 'PDF' : 'file'} side-by-side">Source ${sourcePdfs[0].isPdf ? 'PDF' : 'file'}</button>`
+        : lockedSourceRefs.length
+        ? `<button type="button" class="mini-tool-btn" data-restore-task-pane="context" title="Open ${esc(firstLockedLbl)} side-by-side">${esc(firstLockedLbl)}</button>`
+        : '';
+      const collapsedTaskHtml = `
+        <details class="runner-collapsed-task" id="runner-collapsed-task"${st.collapsedTaskOpen ? ' open' : ''}>
+          <summary>
+            <span class="runner-collapsed-task-label">Question prompt</span>
+            <span class="runner-collapsed-task-actions">
+              ${collapsedSourceBtn}
+              <button type="button" class="mini-tool-btn" data-restore-task-pane="task" title="Restore Task column side-by-side">Expand pane</button>
+            </span>
+          </summary>
+          <div class="runner-collapsed-task-body">${readerBodyHtml}</div>
+        </details>
+      `;
+      card.innerHTML = `
+        <div class="runner-split-grid is-tri-pane is-review-ref" style="--ref-share:${wReviewRef}fr;--answer-share:${wReviewAns}fr">
+          <aside class="runner-pane-ref" aria-label="Course reference">
+            ${dockedRefHtml}
+          </aside>
+          <div class="runner-divider" data-divider-slot="review" role="separator" aria-label="Resize reference and answer panes" aria-orientation="vertical"
+              aria-valuemin="40" aria-valuemax="76" aria-valuenow="${wReviewRef}" tabindex="0"></div>
+          <div class="runner-pane-right">
+            ${statusBarHtml}
+            <div id="stall-nudge-banner" class="hint-box stall-banner" data-study-help hidden></div>
+            ${aiAssistedBannerHtml}
+            ${workspaceHtml}
+            ${fovealActionBarHtml}
+            ${answerTrayHtml}
+            ${hintsHtml}
+            ${solutionHtml}
+            ${collapsedTaskHtml}
+            ${kbdBarHtml}
+          </div>
+        </div>
+      `;
+    } else if (isSplit && isTriPane) {
       const savedTri = Array.isArray(uiPrefs.triWidths) && uiPrefs.triWidths.length === 3
         ? uiPrefs.triWidths.map(Number)
         : [38, 30, 32];
       const wTask = Math.max(22, Math.min(54, savedTri[0] || 38));
       const wRef = Math.max(20, Math.min(48, savedTri[1] || 30));
       const wAns = Math.max(22, 100 - wTask - wRef);
-      const dockedRefHtml = buildInlineRefHtml(st, Boolean(retainedProse));
+      const dockedRefHtml = buildInlineRefHtml(st, Boolean(retainedProse), { isReviewRefLayout: false });
       card.innerHTML = `
         <div class="runner-split-grid is-tri-pane" style="--task-share:${wTask}fr;--ref-share:${wRef}fr;--answer-share:${wAns}fr">
           <aside class="runner-pane-ref" aria-label="Course reference">
@@ -7443,6 +7652,14 @@ window.StudyRunner = (() => {
     const newRightEl = document.querySelector('.runner-pane-right');
     if (newRightEl && prevRightScroll > 0) {
       newRightEl.scrollTop = prevRightScroll;
+    }
+    const newPeekEl = document.querySelector('.runner-ref-peek-scroll');
+    if (newPeekEl && st.inlineRefPeekScroll > 0) {
+      newPeekEl.scrollTop = st.inlineRefPeekScroll;
+    }
+    const peekTrailEl = document.querySelector('.runner-ref-peek-trail');
+    if (peekTrailEl) {
+      peekTrailEl.scrollLeft = peekTrailEl.scrollWidth;
     }
     const newRefEl = document.querySelector('.runner-pane-ref-scroll');
     if (newRefEl) {
@@ -7853,21 +8070,74 @@ window.StudyRunner = (() => {
     document.getElementById('btn-inline-ref-map')?.addEventListener('click', () => setInlineMapOpen(!st.inlineRefMapOpen));
     document.getElementById('btn-inline-ref-browse')?.addEventListener('click', () => setInlineTocOpen(!st.inlineRefTocOpen));
     document.getElementById('btn-inline-ref-toc-done')?.addEventListener('click', () => setInlineTocOpen(false));
+    const handleInlineConceptJump = async (jumpHeading) => {
+      if (!jumpHeading || !activeRun) return;
+      st.inlineRefTocOpen = false;
+      st.inlineRefMapOpen = false;
+      st.inlineRefData = null;
+      st.inlineRefCacheSig = '';
+      resetInlineRefScroll(q.id);
+      await ensureInlineRefLoaded(q, st, st.inlineRefFile, jumpHeading, { mode: 'section' });
+      if (activeRun && currentQuestion() === q) renderRunner();
+    };
+    const handleInlineConceptPeek = (info) => {
+      if (!activeRun || currentQuestion() !== q) return;
+      openInlineRefPeek(q, st, info || {});
+    };
     window.StudyRefSources?.attach?.(card.querySelector('.runner-pane-ref-scroll .obs-prose'), document.getElementById('btn-inline-ref-sources'));
     window.StudyRefConcepts?.attach?.(card.querySelector('.runner-pane-ref-scroll .obs-prose'), {
       file: st.inlineRefFile || '',
       toc: st.inlineRefData?.toc || [],
       heading: st.inlineRefData?.selectedHeading || '',
-      onJump: async (jumpHeading) => {
-        if (!jumpHeading || !activeRun) return;
-        st.inlineRefTocOpen = false;
-        st.inlineRefMapOpen = false;
-        st.inlineRefData = null;
-        st.inlineRefCacheSig = '';
-        resetInlineRefScroll(q.id);
-        await ensureInlineRefLoaded(q, st, st.inlineRefFile, jumpHeading, { mode: 'section' });
-        if (activeRun && currentQuestion() === q) renderRunner();
-      },
+      onJump: handleInlineConceptJump,
+      onPeek: handleInlineConceptPeek,
+    });
+    const peekProseEl = card.querySelector('#inline-ref-peek-pane .obs-prose');
+    if (peekProseEl && st.inlineRefPeek) {
+      window.StudyRefSources?.attach?.(peekProseEl, document.getElementById('btn-inline-ref-sources'));
+      window.StudyRefConcepts?.attach?.(peekProseEl, {
+        file: st.inlineRefPeek.file || st.inlineRefFile || '',
+        toc: st.inlineRefData?.toc || [],
+        heading: st.inlineRefPeek.heading || '',
+        onJump: handleInlineConceptJump,
+        onPeek: handleInlineConceptPeek,
+      });
+    }
+    card.querySelectorAll('[data-peek-trail-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.peekTrailIdx);
+        const hop = Array.isArray(st.inlineRefPeekTrail) ? st.inlineRefPeekTrail[idx] : null;
+        if (!hop) return;
+        openInlineRefPeek(q, st, { heading: hop.heading, file: hop.file, why: hop.why, fromTrailIdx: idx });
+      });
+    });
+    document.getElementById('btn-inline-peek-back')?.addEventListener('click', () => {
+      const trail = Array.isArray(st.inlineRefPeekTrail) ? st.inlineRefPeekTrail : [];
+      if (trail.length < 2) return;
+      const prevIdx = trail.length - 2;
+      const hop = trail[prevIdx];
+      if (hop) openInlineRefPeek(q, st, { heading: hop.heading, file: hop.file, why: hop.why, fromTrailIdx: prevIdx });
+    });
+    document.getElementById('btn-inline-peek-promote')?.addEventListener('click', () => promoteInlineRefPeek(q, st));
+    document.getElementById('btn-inline-peek-close')?.addEventListener('click', () => closeInlineRefPeek(st));
+    card.querySelectorAll('[data-restore-task-pane]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        st.keepTaskPaneOpen = true;
+        const targetTab = btn.dataset.restoreTaskPane || 'task';
+        if (targetTab === 'pdf' && sourcePdfs.length) st.readerTab = 'pdf';
+        else if (targetTab === 'context' && lockedSourceRefs.length) st.readerTab = 'context';
+        else st.readerTab = 'task';
+        renderRunner();
+      });
+    });
+    document.getElementById('btn-collapse-task-pane')?.addEventListener('click', () => {
+      st.keepTaskPaneOpen = false;
+      renderRunner();
+    });
+    document.getElementById('runner-collapsed-task')?.addEventListener('toggle', (ev) => {
+      st.collapsedTaskOpen = Boolean(ev.currentTarget?.open);
     });
     const inlineFilterInp = document.getElementById('inp-inline-ref-filter');
     const inlineTreeEl = document.getElementById('inline-ref-outline-tree');
@@ -7975,19 +8245,25 @@ window.StudyRunner = (() => {
       renderRunner();
     });
     if (!retainedProse) card.querySelector('[data-inline-open-toc]')?.addEventListener('click', () => setInlineTocOpen(true));
-    card.querySelector('.runner-pane-ref-scroll')?.addEventListener('click', async (ev) => {
+    const handleRefInternalLinkClick = async (ev) => {
       const a = ev.target?.closest?.('a[data-ref-jump-file], a[data-ref-jump-heading]');
       if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
       ev.preventDefault();
       const jf = a.dataset.refJumpFile || '';
       const jh = a.dataset.refJumpHeading || '';
       const nextFile = jf ? (jf.endsWith('.md') ? jf : `${jf}.md`) : st.inlineRefFile;
+      if (jh && window.innerWidth >= 900) {
+        await openInlineRefPeek(q, st, { heading: jh, file: nextFile });
+        return;
+      }
       st.inlineRefData = null;
       st.inlineRefCacheSig = '';
       resetInlineRefScroll(q.id);
       await ensureInlineRefLoaded(q, st, nextFile, jh, { mode: 'section' });
       renderRunner();
-    });
+    };
+    card.querySelector('.runner-pane-ref-scroll')?.addEventListener('click', handleRefInternalLinkClick);
+    card.querySelector('.runner-ref-peek-scroll')?.addEventListener('click', handleRefInternalLinkClick);
 
     window.StudyPdf.bindExcerpts(card, st.excerptViews);
     card.querySelector('[data-toggle-ref-pane]')?.addEventListener('click', toggleRunnerReference);
@@ -8001,7 +8277,38 @@ window.StudyRunner = (() => {
     });
 
     const triGrid = card.querySelector('.runner-split-grid.is-tri-pane');
-    if (triGrid) {
+    if (triGrid && triGrid.classList.contains('is-review-ref')) {
+      const revDiv = triGrid.querySelector('[data-divider-slot="review"]');
+      if (revDiv) {
+        const applyRev = (pct) => {
+          const r = Math.round(Math.max(40, Math.min(76, pct)));
+          triGrid.style.setProperty('--ref-share', r + 'fr');
+          triGrid.style.setProperty('--answer-share', (100 - r) + 'fr');
+          revDiv.setAttribute('aria-valuenow', r);
+          return r;
+        };
+        revDiv.addEventListener('pointerdown', (ev) => {
+          ev.preventDefault();
+          revDiv.setPointerCapture(ev.pointerId);
+        });
+        revDiv.addEventListener('pointermove', (ev) => {
+          if (!revDiv.hasPointerCapture(ev.pointerId)) return;
+          const rect = triGrid.getBoundingClientRect();
+          applyRev((100 * (ev.clientX - rect.left)) / rect.width);
+        });
+        revDiv.addEventListener('lostpointercapture', () => {
+          saveRunnerUiPrefs({ reviewRefWidth: Number(revDiv.getAttribute('aria-valuenow')) || 64 });
+        });
+        revDiv.addEventListener('keydown', (ev) => {
+          if (!['ArrowLeft', 'ArrowRight'].includes(ev.key)) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          const cur = Number(revDiv.getAttribute('aria-valuenow')) || 64;
+          const next = applyRev(cur + (ev.key === 'ArrowLeft' ? -3 : 3));
+          saveRunnerUiPrefs({ reviewRefWidth: next });
+        });
+      }
+    } else if (triGrid) {
       const leftDiv = triGrid.querySelector('[data-divider-slot="left"]');
       const rightDiv = triGrid.querySelector('[data-divider-slot="right"]');
       const readShares = () => {
@@ -10825,7 +11132,7 @@ window.StudyRunner = (() => {
     activeRun = null;
     clearPersistedRun();
     syncGlobalResumeUi();
-    document.body.classList.remove('runner-split-wide', 'runner-split-pdf', 'runner-split-ref', 'runner-foveal-compact');
+    document.body.classList.remove('runner-split-wide', 'runner-split-pdf', 'runner-split-ref', 'runner-review-ref', 'runner-foveal-compact');
     document.getElementById('runner-header').hidden = true;
     document.getElementById('global-header').hidden = false;
     const obsLink = document.getElementById('run-obsidian-app-link');
@@ -10943,7 +11250,7 @@ window.StudyRunner = (() => {
     clearLivePadTimers();
     window.StudyPadSnap?.stopPolling?.();
     window.StudyPdf.dispose();
-    document.body.classList.remove('runner-split-wide', 'runner-split-pdf', 'runner-split-ref', 'runner-foveal-compact');
+    document.body.classList.remove('runner-split-wide', 'runner-split-pdf', 'runner-split-ref', 'runner-review-ref', 'runner-foveal-compact');
     document.getElementById('runner-header').hidden = true;
     document.getElementById('global-header').hidden = false;
     const obsLink = document.getElementById('run-obsidian-app-link');
@@ -11271,6 +11578,13 @@ window.StudyRunner = (() => {
         const mediaMenu = document.getElementById('draft-media-menu');
         if (mediaMenu?.open) {
           mediaMenu.open = false;
+          consumeShortcut();
+          return;
+        }
+        const curQ = currentQuestion();
+        const curSt = curQ ? itemState(curQ.id) : null;
+        if (curSt?.inlineRefPeek) {
+          closeInlineRefPeek(curSt);
           consumeShortcut();
           return;
         }
