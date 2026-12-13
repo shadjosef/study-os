@@ -100,15 +100,40 @@ test('Report 4c0182b2: body-aware Needed matcher promotes Glass Cliff (5.3) and 
   assert.equal(noRel.primaryHeading, 'Del 2.1');
   assert.deepEqual([...noRel.coreHeadings], ['Del 2.1']);
 
-  // Verify bank.json & site-pack OB link fixes for M167, M168, M224
-  for (const relPath of ['data/courses/ob-2537/bank.json', 'site-pack/static-data/courses/ob-2537.json']) {
-    const bank = JSON.parse(fs.readFileSync(path.join(REPO, relPath), 'utf8'));
+  // Verify site-pack (always in git/CI) and local data/ bank (when present) OB link fixes for M167, M168, M224
+  for (const relPath of ['site-pack/static-data/courses/ob-2537.json', 'data/courses/ob-2537/bank.json']) {
+    const absPath = path.join(REPO, relPath);
+    if (relPath.startsWith('data/') && !fs.existsSync(absPath)) continue;
+    const bank = JSON.parse(fs.readFileSync(absPath, 'utf8'));
     const byId = new Map(bank.questions.map((q) => [q.id, q]));
     assert.match(byId.get('ob-2537:M167').obsidianLink.heading, /^5\.3 Contingency Models/);
     assert.equal(byId.get('ob-2537:M168').topicId, '12');
     assert.match(byId.get('ob-2537:M168').obsidianLink.heading, /^12\.5 Job Characteristics Model/);
     assert.match(byId.get('ob-2537:M224').obsidianLink.heading, /^5\.6 Positive Ethics-Anchored/);
   }
+});
+
+test('Report 1922a175: Session Debrief computes time- & closed-book-adjusted Wave UPI and dual-series trajectory', () => {
+  const ui = loadRenderWithMarked();
+  const now = Date.now();
+  // Wave #4: 67% acc (2/3), fast (-12s vs par: 144s active vs 180s par), 100% closed-book -> UPI 94 (beats 7d 83!)
+  // Wave #3: 100% acc (1/1), slow (+140s vs par: 195s active vs 55s par), 0% closed-book -> UPI 55
+  const html = ui.renderBreakPerformanceHtml({
+    current: { end: now, seconds: 552, count: 3, score: 2, beatAi: 1, clean: 3, hints: 0, refs: 0, activeSec: 144, parSec: 180, courseCode: 'EXC 3460' },
+    rows: [
+      { end: now, seconds: 552, count: 3, score: 2, beatAi: 1, clean: 3, hints: 0, refs: 0, activeSec: 144, parSec: 180 },
+      { end: now - 3600_000, seconds: 451, count: 1, score: 1, beatAi: 0, clean: 0, hints: 0, refs: 1, activeSec: 195, parSec: 55 },
+    ],
+    todayFocusMin: 130,
+    todayBreakMin: 177,
+    todayWaves: 4,
+    benchmark: { last7: { count: 500, accPct: 73, beatAiPct: 43, upi: 83 }, today: { activeMin: 400, targetMin: 270 }, overall: { streakDays: 5 } },
+  });
+  assert.match(html, /Strong pace-adj\. UPI 94/);
+  assert.match(html, /UPI 94 \(\+11 vs 7d 83\)/);
+  assert.match(html, /break-spark-upi-line/);
+  assert.match(html, /130m .*270m/); // honest in-app focus, not inflated 400m ext overlap
+  assert.match(html, /0\.7:1/);
 });
 
 test('Markdown renderer fixes CommonMark nested bold+italic (**... (*italic!*)**:) without breaking code blocks', () => {

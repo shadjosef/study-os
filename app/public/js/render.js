@@ -3668,9 +3668,21 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       const c = Number.isFinite(r.clean) ? r.clean : Math.max(0, r.count - Math.max(r.hints || 0, r.refs || 0));
       return Math.round((100 * c) / r.count);
     };
+    const waveUpiOf = (r) => {
+      if (!r || r.count <= 0) return null;
+      const par = Number(r.parSec || 0);
+      const act = Number(r.activeSec || 0);
+      if (par <= 0 || act <= 0) return null;
+      const accFrac = Math.max(0, Math.min(1, Number(r.score || 0) / r.count));
+      const paceRatio = Math.max(0.25, Math.min(1.35, par / act));
+      const cleanFrac = Math.max(0, Math.min(1, (cleanPctOf(r) ?? 100) / 100));
+      return Math.round(Math.max(0, Math.min(135, 100 * (0.45 * accFrac + 0.35 * paceRatio + 0.20 * cleanFrac))));
+    };
 
     const curAcc = accPct(current);
     const prevAcc = accPct(prev);
+    const curUpi = waveUpiOf(current);
+    const prevUpi = waveUpiOf(prev);
     const curBeat = Number(current.beatAi || 0);
     const curBeatPct = beatPctOf(current);
     const curCleanPct = cleanPctOf(current);
@@ -3685,15 +3697,15 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     const benchUpi = Number.isFinite(b7.upi) ? b7.upi : (Number.isFinite(bOverall.upi) ? bOverall.upi : null);
     const benchTag = b7.isFallbackOverall ? tr('all-time', 'totalt') : tr('7d', '7d');
     const dailyTargetMin = Math.max(60, Number(bToday.targetMin || 270));
-    const effTodayFocusMin = Math.max(todayFocusMin, Number(bToday.activeMin || 0));
+    const effTodayFocusMin = todayFocusMin > 0 ? todayFocusMin : Math.max(0, Number(bToday.activeMin || 0));
     const targetPct = Math.min(100, Math.round((effTodayFocusMin / dailyTargetMin) * 100));
 
-    const fmtDeltaPill = (diff, suffix) => {
+    const fmtDeltaPill = (diff, suffix, unit = '%') => {
       if (diff == null || !Number.isFinite(diff)) return '';
       const cls = diff > 0 ? 'is-up' : diff < 0 ? 'is-down' : 'is-flat';
       const arrow = diff > 0 ? '↑' : diff < 0 ? '↓' : '•';
       const sign = diff > 0 ? '+' : '';
-      return `<span class="break-delta ${cls}">${sign}${diff}% ${arrow} ${esc(suffix)}</span>`;
+      return `<span class="break-delta ${cls}">${sign}${diff}${unit} ${arrow} ${esc(suffix)}</span>`;
     };
 
     const prevDeltaPill = curAcc != null && prevAcc != null
@@ -3705,11 +3717,38 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     const benchBeatDeltaPill = curBeatPct != null && benchBeat != null
       ? fmtDeltaPill(curBeatPct - benchBeat, `${tr('vs', 'vs')} ${benchTag} ${benchBeat}%`)
       : '';
+    const waveUpiPill = curUpi != null
+      ? (() => {
+          const d7 = benchUpi != null ? curUpi - benchUpi : null;
+          const cls = d7 != null ? (d7 >= 3 ? 'is-up' : d7 <= -5 ? 'is-down' : 'is-flat') : (curUpi >= 80 ? 'is-up' : curUpi >= 60 ? 'is-flat' : 'is-down');
+          const vsStr = d7 != null ? ` (${d7 >= 0 ? '+' : ''}${d7} vs ${benchTag} ${benchUpi})` : (prevUpi != null ? ` (${curUpi - prevUpi >= 0 ? '+' : ''}${curUpi - prevUpi} vs prev)` : '');
+          return `<span class="break-delta ${cls}" title="${esc(tr('Time- & closed-book-adjusted Wave UPI (45% acc + 35% speed vs par + 20% closed-book)', 'Tids- og hjelpemiddeljustert økt-UPI (45% nøyaktighet + 35% tempo mot par + 20% uten hjelp)'))}">UPI ${curUpi}${esc(vsStr)}</span>`;
+        })()
+      : '';
 
-    // Verdict status badge
+    // Verdict status badge (uses Time-Adjusted Wave UPI when speed + par data exist, so fast closed-book waves aren't penalized vs slow open-book waves!)
     let verdictText = tr('Focus block', 'Fokusøkt');
     let verdictCls = 'is-neutral';
-    if (curAcc != null && benchAcc != null) {
+    if (curUpi != null && benchUpi != null && curAcc != null && benchAcc != null) {
+      const upiDiff = curUpi - benchUpi;
+      const accDiff = curAcc - benchAcc;
+      if (accDiff >= 5 && upiDiff >= 0) {
+        verdictText = tr(`Above 7d avg · UPI ${curUpi}`, `Over 7d-snitt · UPI ${curUpi}`);
+        verdictCls = 'is-up';
+      } else if (upiDiff >= 5) {
+        verdictText = tr(`Strong pace-adj. UPI ${curUpi}`, `Sterk tidsjustert UPI ${curUpi}`);
+        verdictCls = 'is-up';
+      } else if (accDiff >= 5) {
+        verdictText = tr(`Above 7d avg · UPI ${curUpi}`, `Over 7d-snitt · UPI ${curUpi}`);
+        verdictCls = 'is-steady';
+      } else if (upiDiff <= -6 && accDiff <= -5) {
+        verdictText = tr(`Below 7d baseline · UPI ${curUpi}`, `Under 7d-snitt · UPI ${curUpi}`);
+        verdictCls = 'is-down';
+      } else {
+        verdictText = tr(`On 7d baseline · UPI ${curUpi}`, `På 7d-snitt · UPI ${curUpi}`);
+        verdictCls = 'is-steady';
+      }
+    } else if (curAcc != null && benchAcc != null) {
       const diff = curAcc - benchAcc;
       if (diff >= 5) {
         verdictText = tr('Above 7d avg', 'Over 7d-snitt');
@@ -3777,52 +3816,99 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       ? `${benchTag} UPI ${benchUpi}${bOverall.streakDays > 0 ? ` · ${bOverall.streakDays}d` : ''}`
       : (bOverall.streakDays > 0 ? `${bOverall.streakDays}d ${tr('streak', 'rekke')}` : `${todayWaves} ${todayWaves === 1 ? tr('wave', 'økt') : tr('waves', 'økter')}`);
 
-    // Multi-wave SVG accuracy trajectory sparkline (oldest -> newest) + 7d horizontal benchmark line
+    // Multi-wave SVG accuracy & time-adjusted UPI trajectory sparkline (oldest -> newest) + 7d horizontal benchmark line
     const gradedSeries = rows.slice(0, 8).reverse().filter((r) => r.count > 0);
     let trendSvgHtml = '';
     if (gradedSeries.length >= 2) {
       const W = 472;
-      const H = 68;
-      const padX = 24;
-      const padTop = 17;
-      const padBot = 14;
+      const H = 74;
+      const padX = 28;
+      const padTop = 18;
+      const padBot = 16;
       const plotW = W - padX * 2;
       const plotH = H - padTop - padBot;
+      const allVals = [];
+      gradedSeries.forEach((r) => {
+        const pct = accPct(r);
+        if (pct != null) allVals.push(pct);
+        const upi = waveUpiOf(r);
+        if (upi != null) allVals.push(Math.min(100, upi));
+      });
+      if (benchAcc != null) allVals.push(benchAcc);
+      const minPlot = allVals.length ? Math.min(...allVals) : 0;
+      const yMin = minPlot >= 50 ? Math.max(0, Math.min(40, Math.floor((minPlot - 10) / 10) * 10)) : 0;
+      const ySpan = Math.max(20, 100 - yMin);
+      const valToY = (v) => padTop + ((100 - Math.max(yMin, Math.min(100, v))) / ySpan) * plotH;
       const pts = gradedSeries.map((r, i) => {
         const pct = accPct(r) ?? 0;
+        const upi = waveUpiOf(r);
         const x = padX + (gradedSeries.length === 1 ? plotW / 2 : (i / (gradedSeries.length - 1)) * plotW);
-        const y = padTop + ((100 - pct) / 100) * plotH;
-        return { x, y, pct, r, isLatest: i === gradedSeries.length - 1 };
+        const y = valToY(pct);
+        const upiY = upi != null ? valToY(Math.min(100, upi)) : null;
+        return { x, y, pct, upi, upiY, r, isLatest: i === gradedSeries.length - 1 };
       });
       const polyPts = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
       const areaPts = `${pts[0].x.toFixed(1)},${(H - padBot).toFixed(1)} ${polyPts} ${pts[pts.length - 1].x.toFixed(1)},${(H - padBot).toFixed(1)}`;
+      const upiPtsArr = pts.filter((p) => p.upiY != null);
+      const upiLineSvg = upiPtsArr.length >= 2
+        ? `<polyline class="break-spark-upi-line" points="${upiPtsArr.map((p) => `${p.x.toFixed(1)},${p.upiY.toFixed(1)}`).join(' ')}" />`
+          + upiPtsArr.map((p) => `<circle class="break-spark-upi-dot" cx="${p.x.toFixed(1)}" cy="${p.upiY.toFixed(1)}" r="2.6"><title>${esc(`Time-adj. UPI ${p.upi}`)}</title></circle>`).join('')
+        : '';
       let benchLineSvg = '';
       if (benchAcc != null) {
-        const by = (padTop + ((100 - benchAcc) / 100) * plotH).toFixed(1);
+        const by = valToY(benchAcc).toFixed(1);
         benchLineSvg = `<line class="break-spark-bench" x1="${padX}" y1="${by}" x2="${W - padX}" y2="${by}" />`;
       }
       const dotsSvg = pts.map((p) => {
         const lbl = p.isLatest ? tr('This wave', 'Denne økten') : new Date(p.r.end).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-        const tip = `${lbl}: ${p.pct}% (${p.r.count} Qs · ${clockSec(p.r.seconds)})`;
-        return `<circle class="break-spark-dot${p.isLatest ? ' is-latest' : ''}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.isLatest ? 4.2 : 3}"><title>${esc(tip)}</title></circle>`;
+        const tip = `${lbl}: ${p.pct}%${p.upi != null ? ` · UPI ${p.upi}` : ''} (n=${p.r.count} · ${clockSec(p.r.seconds)})`;
+        const sampleR = Math.min(5.0, (p.isLatest ? 3.8 : 2.6) + Math.min(1.2, Math.log2(Math.max(1, p.r.count)) * 0.4));
+        return `<circle class="break-spark-dot${p.isLatest ? ' is-latest' : ''}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${sampleR.toFixed(1)}"><title>${esc(tip)}</title></circle>`;
       }).join('');
       const firstPt = pts[0];
       const lastPt = pts[pts.length - 1];
-      const firstLblY = firstPt.pct <= 35 ? firstPt.y + 13 : firstPt.y - 7;
-      const lastLblY = lastPt.pct <= 25 ? lastPt.y + 13 : lastPt.y - 8;
+      const firstBlockedAbove = firstPt.upiY != null && firstPt.upiY < firstPt.y && (firstPt.y - firstPt.upiY) < 22;
+      const firstLblY = (firstPt.pct <= yMin + 18 || firstBlockedAbove) ? Math.min(H - 2, firstPt.y + 13.5) : Math.max(10, firstPt.y - 8);
+      let lastLabelsSvg = '';
+      if (lastPt.upiY != null && upiPtsArr.length >= 2 && Math.abs(lastPt.y - lastPt.upiY) >= 5) {
+        if (lastPt.upiY < lastPt.y) {
+          // UPI sits above Accuracy -> put UPI label above indigo dot, Accuracy label below green dot
+          const upiLblY = Math.max(10, lastPt.upiY - 7);
+          const accLblY = Math.min(H - 2, lastPt.y + 13.5);
+          lastLabelsSvg = `
+            <text class="break-spark-val is-upi" x="${lastPt.x.toFixed(1)}" y="${upiLblY.toFixed(1)}" text-anchor="middle">${lastPt.upi}</text>
+            <text class="break-spark-val is-latest" x="${lastPt.x.toFixed(1)}" y="${accLblY.toFixed(1)}" text-anchor="middle">${lastPt.pct}%</text>
+          `;
+        } else {
+          // Accuracy sits above UPI -> put Accuracy label above green dot, UPI label below indigo dot
+          const accLblY = Math.max(10, lastPt.y - 8);
+          const upiLblY = Math.min(H - 2, lastPt.upiY + 13.5);
+          lastLabelsSvg = `
+            <text class="break-spark-val is-latest" x="${lastPt.x.toFixed(1)}" y="${accLblY.toFixed(1)}" text-anchor="middle">${lastPt.pct}%</text>
+            <text class="break-spark-val is-upi" x="${lastPt.x.toFixed(1)}" y="${upiLblY.toFixed(1)}" text-anchor="middle">${lastPt.upi}</text>
+          `;
+        }
+      } else {
+        const lastLblY = lastPt.pct <= yMin + 18 ? Math.min(H - 2, lastPt.y + 13.5) : Math.max(10, lastPt.y - 8);
+        lastLabelsSvg = `<text class="break-spark-val is-latest" x="${lastPt.x.toFixed(1)}" y="${lastLblY.toFixed(1)}" text-anchor="middle">${lastPt.pct}%</text>`;
+      }
       const labelsSvg = `
         <text class="break-spark-val" x="${firstPt.x.toFixed(1)}" y="${firstLblY.toFixed(1)}" text-anchor="middle">${firstPt.pct}%</text>
-        <text class="break-spark-val is-latest" x="${lastPt.x.toFixed(1)}" y="${lastLblY.toFixed(1)}" text-anchor="middle">${lastPt.pct}%</text>
+        ${lastLabelsSvg}
       `;
+      const legendHtml = upiPtsArr.length >= 2
+        ? ` <span class="break-spark-legend is-acc"><i class="is-acc"></i>${tr('Acc', 'Nøy.')}</span><span class="break-spark-legend"><i class="is-upi"></i>UPI</span>`
+        : '';
       trendSvgHtml = `
         <div class="break-trend-card">
           <div class="break-trend-head">
-            <span>${tr('Wave accuracy trajectory', 'Utvikling per økt')} (${gradedSeries.length})</span>
+            <span>${tr('Wave trajectory', 'Utvikling per økt')} (${gradedSeries.length})${legendHtml}</span>
             ${benchAcc != null ? `<span class="break-trend-bench-lbl">${esc(`${benchTag} avg ${benchAcc}%`)}</span>` : ''}
           </div>
-          <svg class="break-spark-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(tr('Accuracy trend across recent study waves', 'Nøyaktighetstrend over siste økter'))}">
+          <svg class="break-spark-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(tr('Accuracy and time-adjusted UPI trend across recent study waves', 'Nøyaktighets- og tidsjustert UPI-trend over siste økter'))}">
             <polygon class="break-spark-area" points="${areaPts}" />
             ${benchLineSvg}
+            ${upiLineSvg}
             <polyline class="break-spark-line" points="${polyPts}" />
             ${dotsSvg}
             ${labelsSvg}
@@ -3833,14 +3919,15 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
 
     const fmtRow = (r, label, rowCls = '') => {
       const a = accPct(r);
+      const u = waveUpiOf(r);
       const b = r.count > 0 ? `${Number(r.beatAi || 0)}/${r.count}` : '—';
       const cl = cleanPctOf(r);
-      return `<tr${rowCls ? ` class="${rowCls}"` : ''}><th scope="row">${esc(label)}</th><td>${esc(clockSec(r.seconds))}</td><td>${r.count}</td><td>${a != null ? `${a}%` : '—'}</td><td>${esc(b)}</td><td>${cl != null ? `${cl}%` : '—'}</td><td>${r.hints || 0}/${r.refs || 0}</td></tr>`;
+      return `<tr${rowCls ? ` class="${rowCls}"` : ''}><th scope="row">${esc(label)}</th><td>${esc(clockSec(r.seconds))}</td><td>${r.count}</td><td>${a != null ? `${a}%` : '—'}</td><td>${u != null ? u : '—'}</td><td>${esc(b)}</td><td>${cl != null ? `${cl}%` : '—'}</td><td>${r.hints || 0}/${r.refs || 0}</td></tr>`;
     };
     const benchRowHtml = benchAcc != null
-      ? `<tr class="break-bench-row"><th scope="row">${esc(`${benchTag} ${tr('benchmark', 'snitt')}`)}</th><td>${b7.avgDailyMinutes ? `${b7.avgDailyMinutes}m/d` : '—'}</td><td>${b7.count || '—'}</td><td>${benchAcc}%</td><td>${benchBeat != null ? `${benchBeat}%` : '—'}</td><td>${benchUpi != null ? `UPI ${benchUpi}` : '—'}</td><td>—</td></tr>`
+      ? `<tr class="break-bench-row"><th scope="row">${esc(`${benchTag} ${tr('benchmark', 'snitt')}`)}</th><td>${b7.avgDailyMinutes ? `${b7.avgDailyMinutes}m/d` : '—'}</td><td>${b7.count || '—'}</td><td>${benchAcc}%</td><td>${benchUpi != null ? benchUpi : '—'}</td><td>${benchBeat != null ? `${benchBeat}%` : '—'}</td><td>—</td><td>—</td></tr>`
       : '';
-    const tableHtml = (tbody) => `<div class="break-table-wrap"><table><thead><tr><th>${tr('Session', 'Økt')}</th><th>${tr('Focus', 'Fokus')}</th><th>${tr('Qs', 'Oppg.')}</th><th>${tr('Acc', 'Nøy.')}</th><th>${tr('Beat AI', 'Slo KI')}</th><th>${tr('Clean', 'Uten hj.')}</th><th>${tr('H/R', 'H/R')}</th></tr></thead><tbody>${tbody}</tbody></table></div>`;
+    const tableHtml = (tbody) => `<div class="break-table-wrap"><table><thead><tr><th>${tr('Session', 'Økt')}</th><th>${tr('Focus', 'Fokus')}</th><th>${tr('Qs', 'Oppg.')}</th><th>${tr('Acc', 'Nøy.')}</th><th title="${esc(tr('Time- & closed-book-adjusted score', 'Tids- og hjelpemiddeljustert skår'))}">UPI</th><th>${tr('Beat AI', 'Slo KI')}</th><th>${tr('Clean', 'Uten hj.')}</th><th>${tr('H/R', 'H/R')}</th></tr></thead><tbody>${tbody}</tbody></table></div>`;
     const compareBody = rows.length > 1 || benchAcc != null
       ? tableHtml(
           fmtRow(current, tr('This wave', 'Denne økten'), 'is-current-wave')
@@ -3880,6 +3967,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
             <div class="break-delta-stack">
               ${prevDeltaPill}
               ${benchAccDeltaPill}
+              ${waveUpiPill}
             </div>
           </div>
         </div>

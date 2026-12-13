@@ -28667,7 +28667,7 @@ html[data-theme="dark"] .access-lock-overlay {
 }
 .break-spark-svg {
   width: 100%;
-  height: 62px;
+  height: 70px;
   display: block;
   overflow: visible;
 }
@@ -28680,6 +28680,47 @@ html[data-theme="dark"] .access-lock-overlay {
 .break-spark-val.is-latest {
   fill: var(--accent);
   font-weight: 800;
+}
+.break-spark-val.is-upi {
+  fill: #6366f1;
+  font-weight: 800;
+}
+.break-spark-upi-line {
+  fill: none;
+  stroke: #6366f1;
+  stroke-width: 1.65;
+  stroke-dasharray: 4 3;
+  stroke-linecap: round;
+  opacity: 0.86;
+}
+.break-spark-upi-dot {
+  fill: #6366f1;
+  stroke: var(--panel);
+  stroke-width: 1.2;
+}
+.break-spark-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 650;
+  color: #6366f1;
+  margin-left: 7px;
+}
+.break-spark-legend.is-acc {
+  color: var(--accent);
+}
+.break-spark-legend i.is-acc {
+  display: inline-block;
+  width: 10px;
+  height: 0;
+  border-top: 2px solid var(--accent);
+}
+.break-spark-legend i.is-upi {
+  display: inline-block;
+  width: 10px;
+  height: 0;
+  border-top: 2px dashed #6366f1;
 }
 .break-spark-area {
   fill: color-mix(in srgb, var(--accent) 14%, transparent);

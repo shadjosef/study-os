@@ -618,8 +618,17 @@ function resolveInstCodeForSchool(school) {
   return '';
 }
 
+const BUILTIN_COMPACT_CODES = new Set([
+  'EXC3420', 'SOK3420', 'SØK3420',
+  'EXC3430', 'BOK3430', 'BØK3430',
+  'EXC3460', 'ORG3460',
+  'EBA3400',
+  'EBA1181', 'EBA1180',
+  'EBA1182', 'EBA2904', 'EBA3420', 'EXC3520',
+]);
+
 function normCompactCourseCode(raw) {
-  return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').trim();
+  return String(raw || '').toUpperCase().replace(/[^A-Z0-9ÆØÅ]/g, '').trim();
 }
 
 export async function buildCourseIntakeSummary(db, now = Date.now(), { days = 30, limit = 80 } = {}) {
@@ -708,13 +717,16 @@ export async function buildCourseIntakeSummary(db, now = Date.now(), { days = 30
     const hasSheet = Boolean(r.sheet_status && Number(r.sheet_bytes || 0) > 0);
     const isFlagship = /gemini\s*(3\.1|4)|neon/i.test(String(r.sheet_model || ''));
     const compactCode = normCompactCourseCode(r.code);
+    const isBuiltIn = BUILTIN_COMPACT_CODES.has(compactCode);
     const matInfo = matsByCode.get(compactCode) || { count: 0, titles: [], latestAt: 0 };
     const instCode = resolveInstCodeForSchool(r.school);
     const uncoveredSheet = Number(st.uncovered_sheet || 0);
     const uncoveredExam = Number(st.uncovered_exam_sheet || 0);
 
     let stage = 'fresh';
-    if (!hasSheet) {
+    if (isBuiltIn) {
+      stage = (uncoveredExam > 0 || uncoveredSheet >= 3) ? 'needs_refresh' : 'fresh';
+    } else if (!hasSheet) {
       stage = matInfo.count > 0 ? 'book_attached_ready' : 'needs_isbn_check';
     } else if (sheetStale || uncoveredExam > 0) {
       stage = 'needs_refresh';
@@ -724,7 +736,7 @@ export async function buildCourseIntakeSummary(db, now = Date.now(), { days = 30
 
     const stageWeight = stage === 'book_attached_ready' ? 120
       : stage === 'needs_isbn_check' ? (!hasSheet ? 110 : 70)
-      : stage === 'needs_refresh' ? 95
+      : stage === 'needs_refresh' ? (isBuiltIn ? 65 : 95)
       : 10;
     const priority = stageWeight
       + Math.min(50, Number(r.contributor_count || 0) * 8)
@@ -736,6 +748,7 @@ export async function buildCourseIntakeSummary(db, now = Date.now(), { days = 30
       title: r.title,
       school: r.school || 'Unknown',
       instCode,
+      isBuiltIn,
       contributors: Number(r.contributor_count || 0),
       syncCount: Number(r.sync_count || 0),
       firstSeenAt: Number(r.first_seen_at || 0),
@@ -769,10 +782,11 @@ export async function buildCourseIntakeSummary(db, now = Date.now(), { days = 30
 
   items.sort((a, b) => b.priority - a.priority || b.lastSeenAt - a.lastSeenAt);
 
-  const needsIsbnCount = items.filter((c) => c.stage === 'needs_isbn_check').length;
-  const bookReadyCount = items.filter((c) => c.stage === 'book_attached_ready').length;
+  const nonBuiltIn = items.filter((c) => !c.isBuiltIn);
+  const needsIsbnCount = nonBuiltIn.filter((c) => c.stage === 'needs_isbn_check').length;
+  const bookReadyCount = nonBuiltIn.filter((c) => c.stage === 'book_attached_ready').length;
   const staleCount = items.filter((c) => c.stage === 'needs_refresh').length;
-  const missingSheetCount = items.filter((c) => c.sheetStatus === 'missing').length;
+  const missingSheetCount = nonBuiltIn.filter((c) => c.sheetStatus === 'missing').length;
   const latestSyncAt = items.reduce((m, c) => Math.max(m, c.lastChangedAt || 0, c.lastSeenAt || 0), 0);
 
   return {
