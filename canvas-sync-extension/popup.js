@@ -1,6 +1,10 @@
 const statusEl = document.getElementById('status');
 const sitePill = document.getElementById('site-pill');
 const resultsList = document.getElementById('results-list');
+const vaultChangesBox = document.getElementById('vault-changes-box');
+const vaultChangesSummary = document.getElementById('vault-changes-summary');
+const vaultChangesList = document.getElementById('vault-changes-list');
+const extVersionEl = document.getElementById('ext-version');
 const pairPanel = document.getElementById('pair');
 const pairForm = document.getElementById('pair-code-form');
 const codeInput = document.getElementById('code');
@@ -177,9 +181,61 @@ function updateTabChips(openSites = {}, lastSiteSyncAt = {}, meta = {}) {
   setPillStatus(openCount);
 }
 
+function formatBytesShort(n) {
+  const b = Number(n || 0);
+  if (!Number.isFinite(b) || b <= 0) return '';
+  if (b < 1024) return `${b} B`;
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
+  return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function renderVaultChanges(items = [], { heading = '', open = false, emptyNote = '' } = {}) {
+  if (!vaultChangesBox || !vaultChangesList || !vaultChangesSummary) return;
+  const clean = Array.isArray(items) ? items.filter((it) => it && it.name) : [];
+  if (!clean.length && !emptyNote) {
+    vaultChangesBox.hidden = true;
+    vaultChangesBox.open = false;
+    return;
+  }
+  vaultChangesSummary.textContent = heading || (clean.length
+    ? `Added & updated in Vault (${clean.length})`
+    : emptyNote);
+  vaultChangesList.replaceChildren();
+  for (const it of clean.slice(0, 25)) {
+    const li = document.createElement('li');
+    const tag = document.createElement('span');
+    const isUpd = it.action === 'updated';
+    tag.className = `chg-tag ${isUpd ? 'is-upd' : 'is-new'}`;
+    tag.textContent = isUpd ? 'UPD' : 'NEW';
+    li.appendChild(tag);
+    if (it.courseCode) {
+      const cc = document.createElement('span');
+      cc.className = 'chg-course';
+      cc.textContent = String(it.courseCode).slice(0, 12);
+      li.appendChild(cc);
+    }
+    const nm = document.createElement('span');
+    nm.className = 'chg-name';
+    nm.textContent = String(it.name);
+    nm.title = it.relPath ? `${it.name} (${it.relPath})` : String(it.name);
+    li.appendChild(nm);
+    const sz = formatBytesShort(it.size);
+    if (sz) {
+      const szEl = document.createElement('span');
+      szEl.className = 'chg-size';
+      szEl.textContent = sz;
+      li.appendChild(szEl);
+    }
+    vaultChangesList.appendChild(li);
+  }
+  vaultChangesBox.hidden = false;
+  vaultChangesBox.open = Boolean(open && clean.length > 0);
+}
+
 function showPair(message = 'Connect Study-OS Sync to your account.') {
   statusEl.textContent = message;
   resultsList.hidden = true;
+  if (vaultChangesBox) vaultChangesBox.hidden = true;
   pairPanel.hidden = false;
   autoSyncWrap.hidden = true;
   shareWrap.hidden = true;
@@ -215,7 +271,11 @@ function formatResultLine(item) {
   const school = s.school ? `${s.school} Canvas` : 'Canvas';
   const examBits = s.examLinks ? `, ${s.examLinks} exam link${s.examLinks === 1 ? '' : 's'}` : '';
   const vaultBits = s.vaultMirrored
-    ? (s.vaultMirroredFiles > 0 ? ` · Vault +${s.vaultMirroredFiles} file${s.vaultMirroredFiles === 1 ? '' : 's'}` : ' · Vault synced')
+    ? (s.vaultMirroredFiles > 0
+      ? ` · Vault +${s.vaultMirroredFiles} file${s.vaultMirroredFiles === 1 ? '' : 's'}`
+      : s.vaultMirroredPages > 0
+      ? ` · Vault +${s.vaultMirroredPages} page${s.vaultMirroredPages === 1 ? '' : 's'}`
+      : ' · Vault up to date')
     : '';
   const note = s.sharedPublic ? ` · ${s.createdCount} new, ${s.updatedCount} merged` : ' · private';
   return {
@@ -226,6 +286,9 @@ function formatResultLine(item) {
 
 async function refreshState(autoSync = false) {
   const info = await chrome.runtime.sendMessage({ action: 'status' });
+  if (extVersionEl && info.extensionVersion) {
+    extVersionEl.textContent = `v${info.extensionVersion}`;
+  }
   updateTabChips(info.openSites || {}, info.lastSiteSyncAt || {}, {
     canvasSchool: info.canvasSchool || '',
     canvasOrigin: info.canvasOrigin || '',
@@ -258,6 +321,20 @@ async function refreshState(autoSync = false) {
           : 'Paused (open Study-OS Desktop on 127.0.0.1:8765 to mirror)';
       } else {
         vaultMirrorSub.textContent = 'Mirrors courses, Markdown pages, deadlines & PDFs straight to your Study-OS Desktop folder over localhost.';
+      }
+    }
+    if (info.vaultMirrorEnabled && !autoSync) {
+      const savedChanges = info.lastVaultSyncChanges?.items?.length
+        ? info.lastVaultSyncChanges
+        : (info.vaultMirrorStatus?.recentChanges?.length
+          ? { at: 0, items: info.vaultMirrorStatus.recentChanges }
+          : null);
+      if (savedChanges?.items?.length) {
+        const age = savedChanges.at ? ` · ${formatAge(savedChanges.at)}` : '';
+        renderVaultChanges(savedChanges.items, {
+          heading: `Recent Vault files (${savedChanges.items.length})${age}`,
+          open: false,
+        });
       }
     }
   }
@@ -316,6 +393,8 @@ async function runSync() {
       ? 'Sync complete! Refresh studyos.no to see your updated courses & schedule.'
       : `Synced ${okCount}/${items.length} tabs — check details below.`;
     resultsList.replaceChildren();
+    const allVaultChanges = [];
+    let anyVaultMirrored = false;
     for (const item of items) {
       const { cls, text } = formatResultLine(item);
       const li = document.createElement('li');
@@ -325,8 +404,23 @@ async function runSync() {
       span.textContent = text;
       li.appendChild(span);
       resultsList.appendChild(li);
+      if (item.ok && item.summary?.vaultMirrored) {
+        anyVaultMirrored = true;
+        if (Array.isArray(item.summary.vaultChangedItems)) {
+          allVaultChanges.push(...item.summary.vaultChangedItems);
+        }
+      }
     }
     resultsList.hidden = items.length === 0;
+    if (anyVaultMirrored) {
+      renderVaultChanges(allVaultChanges, {
+        heading: allVaultChanges.length
+          ? `Files added & updated in Vault (${allVaultChanges.length})`
+          : 'Vault up to date (0 new files)',
+        open: allVaultChanges.length > 0,
+        emptyNote: 'Vault up to date (0 new files)',
+      });
+    }
     syncBtn.textContent = 'Sync again';
   } catch (err) {
     statusEl.textContent = err.message || 'Sync failed.';

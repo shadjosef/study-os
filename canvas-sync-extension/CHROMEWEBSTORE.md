@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — Study-OS Sync
 
-> Last Updated: 2026-12-09 (v1.9.0 · Chrome Web Store ID: `fmicoggjnplakkankhdjfdebbclohmih`)
+> Last Updated: 2026-12-13 (v1.9.1 · Chrome Web Store ID: `fmicoggjnplakkankhdjfdebbclohmih`)
 
 ## Store Listing
 
@@ -155,7 +155,8 @@ Study-OS
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 1.9.0 | 2026-12-09 | Scoped `content_scripts` strictly to `https://studyos.no/*` so `http://127.0.0.1/*` stays genuinely optional; added opt-in localhost-only Local AI Vault Mirror (`127.0.0.1:8765/api/vault-mirror/*`) with delta PDF/Markdown sync; added 1-click "Pull WISEflow Exam Seats" auto-extraction (`*.wiseflow.net`); hardened Canvas `while(1);` JSON parsing, strict origin/S3 allowlists, bridge frame/port validation, and clean disconnect storage wipe. | Ready to Submit |
+| 1.9.1 | 2026-12-13 | Added itemized added/updated file changelog drawer inside the popup + chronological `SYNC_LOG.md` inside `Study-OS-Vault/` and subtle version badge in popup footer (zero new permissions). | Ready to Submit |
+| 1.9.0 | 2026-12-09 | Scoped `content_scripts` strictly to `https://studyos.no/*` so `http://127.0.0.1/*` stays genuinely optional; added opt-in localhost-only Local AI Vault Mirror (`127.0.0.1:8765/api/vault-mirror/*`) with delta PDF/Markdown sync; added 1-click "Pull WISEflow Exam Seats" auto-extraction (`*.wiseflow.net`); hardened Canvas `while(1);` JSON parsing, strict origin/S3 allowlists, bridge frame/port validation, and clean disconnect storage wipe. | Superseded |
 | 1.8.0 | 2026-12-03 | Added universal Norwegian Studentweb (`fsweb.no/studentweb`, `studentweb.uio.no`) and WISEflow / Inspera (`europe.wiseflow.net`, `*.inspera.no`) portal sync via `optional_host_permissions` (zero new mandatory install permissions); dynamic popup tile switches cleanly between `BI Portal` and `Studentweb` by school. | Published |
 | 1.7.7 | 2026-12-01 | Regenerated all 5 toolbar/store icons (`16`, `24`, `32`, `48`, `128`) as crisp 32-bit RGBA rounded squircles; expanded universal Canvas & telemetry coverage to all 21 Norwegian universities (including `stavanger.instructure.com` -> UiS, Nord, INN, HiØ, VID, MF, AHO, NIH, KHiO, and Frankfurt S3 PDF uploads); added legal official past-exam & syllabus link discovery in Canvas sync; polished popup with Liquid Glass styling and SVG/CSS indicators. | Superseded |
 | 1.7.1 | 2026-11-24 | Fixed CWS-blocking `manifest.json` description >132 chars (177 → 124 chars); fixed `focusTelemetryEnabled` missing from `status` storage fetch so the toggle persists in popup; added MV3 `chrome.storage.session` sync locks + alarm-backed stale badge clearing; converted all `onMessage` handlers to `async/await` with `try/catch`; guarded popup checkbox rejections; added `CHROMEWEBSTORE.md` & clean ZIP packaging script (`package-extension.sh`). | Superseded |

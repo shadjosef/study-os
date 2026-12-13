@@ -123,7 +123,7 @@ class VaultMirrorCoreTests(unittest.TestCase):
         book_path = course_dir / "books" / "Robbins_Judge_19e.pdf"
         book_path.write_bytes(b"%PDF-1.4\nBook content\n")
 
-        # Save the mirrored PDF
+        # Save the mirrored PDF (first save -> action=added, second save -> action=updated)
         saved = self.vm.save_course_file(
             course_id="2537",
             file_id="101",
@@ -132,7 +132,32 @@ class VaultMirrorCoreTests(unittest.TestCase):
             updated_at="2026-11-01T10:00:00Z",
         )
         self.assertTrue(saved["ok"])
+        self.assertEqual(saved["action"], "added")
+        self.assertEqual(saved["courseCode"], "EXC3460")
+        self.assertEqual(saved["filename"], "Lecture 1 Intro.pdf")
         self.assertTrue((course_dir / "files" / "101--Lecture 1 Intro.pdf").is_file())
+        self.assertTrue((self.vault_dir / "SYNC_LOG.md").is_file())
+        sync_log = (self.vault_dir / "SYNC_LOG.md").read_text(encoding="utf-8")
+        self.assertIn("Lecture 1 Intro.pdf", sync_log)
+        self.assertIn("**NEW**", sync_log)
+        self.assertTrue(any(c.get("name") == "Lecture 1 Intro.pdf" for c in self.vm.status()["recentChanges"]))
+
+        saved_upd = self.vm.save_course_file(
+            course_id="2537",
+            file_id="101",
+            filename="Lecture 1 Intro.pdf",
+            raw_bytes=b"%PDF-1.4\nLecture 1 v2\n",
+            updated_at="2026-11-02T10:00:00Z",
+        )
+        self.assertEqual(saved_upd["action"], "updated")
+        # Restore original timestamp for delta-sync test below
+        self.vm.save_course_file(
+            course_id="2537",
+            file_id="101",
+            filename="Lecture 1 Intro.pdf",
+            raw_bytes=b"%PDF-1.4\nLecture 1\n",
+            updated_at="2026-11-01T10:00:00Z",
+        )
 
         # Forbidden extension rejected
         with self.assertRaises(ValueError):

@@ -2797,7 +2797,16 @@ async function mirrorSingleCanvasFileToVault(canvasOrigin, fileSpec, token, maxB
     body: buf,
     signal: AbortSignal.timeout(35_000),
   });
-  return uploadRes.ok;
+  if (!uploadRes.ok) return null;
+  const saved = await uploadRes.json().catch(() => ({}));
+  return {
+    courseCode: String(saved.courseCode || fileSpec.courseCode || cid),
+    name: String(saved.filename || filename),
+    action: saved.action === 'updated' ? 'updated' : 'added',
+    kind: 'file',
+    size: Number(saved.size || buf.byteLength || 0),
+    relPath: String(saved.relPath || ''),
+  };
 }
 
 async function maybeMirrorCanvasToVault(snapshot, canvasOrigin, school) {
@@ -2828,7 +2837,7 @@ async function maybeMirrorCanvasToVault(snapshot, canvasOrigin, school) {
   });
 
   const needed = Array.isArray(syncRes?.neededFiles) ? syncRes.neededFiles : [];
-  let filesMirrored = 0;
+  const mirroredItems = [];
   if (needed.length && status.downloadFiles !== false) {
     const token = await ensureVaultMirrorToken(false);
     const maxBytes = Math.min(Number(status.maxFileMb || 50), 150) * 1024 * 1024;
@@ -2836,23 +2845,46 @@ async function maybeMirrorCanvasToVault(snapshot, canvasOrigin, school) {
     for (let i = 0; i < needed.length; i += 2) {
       const pair = needed.slice(i, i + 2);
       const outcomes = await Promise.all(
-        pair.map((f) => mirrorSingleCanvasFileToVault(canvasOrigin, f, token, maxBytes).catch(() => false)),
+        pair.map((f) => mirrorSingleCanvasFileToVault(canvasOrigin, f, token, maxBytes).catch(() => null)),
       );
-      filesMirrored += outcomes.filter(Boolean).length;
+      for (const item of outcomes) {
+        if (item) mirroredItems.push(item);
+      }
       if (i + 2 < needed.length) {
         await new Promise((r) => setTimeout(r, 140));
       }
     }
   }
+  const docChanges = Array.isArray(syncRes?.changedItems)
+    ? syncRes.changedItems.map((it) => ({
+        courseCode: String(it.courseCode || it.courseId || ''),
+        name: String(it.name || ''),
+        action: it.action === 'updated' ? 'updated' : 'added',
+        kind: String(it.kind || 'page'),
+        size: Number(it.size || 0),
+        relPath: String(it.relPath || ''),
+      }))
+    : [];
+  const changedItems = [...mirroredItems, ...docChanges].slice(0, 40);
+  const resolvedVaultPath = syncRes?.vaultPath || status.vaultPath || '';
+  const storageUpdates = {
+    lastVaultSyncChanges: {
+      at: Date.now(),
+      vaultPath: resolvedVaultPath,
+      items: changedItems,
+    },
+  };
   if (syncRes?.vaultPath) {
-    await chrome.storage.local.set({ vaultMirrorPath: syncRes.vaultPath }).catch(() => {});
+    storageUpdates.vaultMirrorPath = syncRes.vaultPath;
   }
+  await chrome.storage.local.set(storageUpdates).catch(() => {});
   return {
     mirrored: true,
-    vaultPath: syncRes?.vaultPath || status.vaultPath || '',
+    vaultPath: resolvedVaultPath,
     coursesWritten: syncRes?.coursesWritten || richCourses.length,
     pagesWritten: syncRes?.pagesWritten || 0,
-    filesMirrored,
+    filesMirrored: mirroredItems.length,
+    changedItems,
     totalNeededFiles: syncRes?.totalNeededFiles || 0,
   };
 }
@@ -2915,6 +2947,7 @@ async function syncSingleSite(tabId, site, sharePublic, cloudToken, desktopToken
       vaultMirrored: Boolean(vaultSummary?.mirrored),
       vaultMirroredFiles: Number(vaultSummary?.filesMirrored || 0),
       vaultMirroredPages: Number(vaultSummary?.pagesWritten || 0),
+      vaultChangedItems: Array.isArray(vaultSummary?.changedItems) ? vaultSummary.changedItems : [],
     };
   }
 
@@ -3511,6 +3544,7 @@ async function handle(message) {
       'focusTelemetryEnabled',
       'vaultMirrorEnabled',
       'vaultMirrorPath',
+      'lastVaultSyncChanges',
     ]);
     const openTabs = await findOpenStudyTabs();
     const vaultMirrorStatus = (stored.vaultMirrorEnabled && await hasLocalDesktopPermission())
@@ -3557,6 +3591,8 @@ async function handle(message) {
       vaultMirrorEnabled: Boolean(stored.vaultMirrorEnabled),
       vaultMirrorPath: vaultMirrorStatus?.vaultPath || stored.vaultMirrorPath || '',
       vaultMirrorStatus,
+      lastVaultSyncChanges: stored.lastVaultSyncChanges || null,
+      extensionVersion: chrome.runtime?.getManifest?.()?.version || '1.9.1',
       openSites: {
         canvas: Boolean(openTabs.canvas),
         portal: Boolean(openTabs.portal),
@@ -3625,6 +3661,7 @@ async function handle(message) {
       'vaultMirrorToken',
       'vaultMirrorEnabled',
       'vaultMirrorPath',
+      'lastVaultSyncChanges',
       'pendingWiseflowLogistics',
       'lastWiseflowLogistics',
     ]);
