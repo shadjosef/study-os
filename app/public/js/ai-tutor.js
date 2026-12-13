@@ -64,7 +64,7 @@ window.StudyAiTutor = (() => {
   let speechRec = null;
   let speechActive = false;
   let paneTab = 'ai'; // 'ai' | 'chat'
-  let chatView = 'inbox'; // 'inbox' | 'community' | 'dm'
+  let chatView = 'inbox'; // 'inbox' | 'community' | 'dm' | 'anon_dm' | 'agent_notes'
   let chatPeerId = '';
   let chatPeerName = '';
   let inboxData = null;
@@ -75,6 +75,18 @@ window.StudyAiTutor = (() => {
   let chatNewPickerOpen = false;
   let chatPickerQuery = '';
   let chatSending = false;
+  let chatAnonMode = false;
+  let chatReplyTarget = null; // { id, author, isAnon, snippet }
+  let chatPendingFile = null; // { file, name, mimeType, size, previewUrl }
+  let anonDmThreadId = '';
+  let anonDmThread = null;
+  let anonDmMessages = []; // decrypted messages for active anon_dm thread
+  let anonDmSafetyCode = '';
+  let anonDmLoading = false;
+  let chatMentionOpen = false;
+  let chatMentionQuery = '';
+  let chatMentionActiveIdx = 0;
+  const chatAttachmentBlobCache = new Map();
 
   const DUEL_SUBJ_LABELS = {
     mixed: 'Mixed BI',
@@ -1227,6 +1239,12 @@ window.StudyAiTutor = (() => {
         inboxData = res;
         inboxError = '';
         updateChatBadgeDot();
+        if (res?.me?.id) {
+          window.StudyChatE2EE?.ensureRegistered?.(res.me.id).catch(() => {});
+        }
+        if (chatView === 'anon_dm' && anonDmThreadId) {
+          loadAnonDmThread(anonDmThreadId, { silent: true }).catch(() => {});
+        }
       }
     } catch (err) {
       inboxError = err?.message || 'Could not load messages.';
@@ -1514,18 +1532,197 @@ window.StudyAiTutor = (() => {
       </header>`;
   }
 
+  const ANON_ICON_BY_ANIMAL = {
+    owl: '🦉', fox: '🦊', lynx: '🐱', wolf: '🐺', hawk: '🦅', bear: '🐻',
+    otter: '🦦', raven: '🐦', deer: '🦌', orca: '🐋', seal: '🦭', moose: '🫎',
+    puffin: '🐧', panda: '🐼', falcon: '🪶', husky: '🐺',
+  };
+
+  function anonAvatarBadgeHtml(handle, color = '#4338ca', size = 26) {
+    const word = String(handle || '').toLowerCase().match(/\banon\s+([a-z]+)/)?.[1] || '';
+    const emoji = ANON_ICON_BY_ANIMAL[word] || '🎭';
+    const bg = /^#[0-9a-f]{3,8}$/i.test(String(color || '')) ? color : '#4338ca';
+    return `<span class="sc-anon-avatar" style="background:${esc(bg)};width:${size}px;height:${size}px;font-size:${Math.round(size * 0.52)}px" aria-hidden="true">${emoji}</span>`;
+  }
+
+  function formatFileBytes(bytes) {
+    const n = Math.max(0, Number(bytes || 0));
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function renderChatTextWithMentions(raw) {
+    const safe = esc(String(raw || ''));
+    return safe.replace(/(^|\s)(@(?:Anon\s+[A-Za-z]+\s+#\d{3}|[A-Za-z0-9_ÆØÅæøå.-]{2,24}))/g, '$1<span class="sc-mention-chip">$2</span>');
+  }
+
+  function getMentionCandidates(queryStr = '') {
+    const q = String(queryStr || '').trim().toLowerCase();
+    const seen = new Set();
+    const out = [];
+    for (const m of (inboxData?.communityChat || [])) {
+      const label = m.isAnon ? (m.anonHandle || m.nickname || '') : (m.nickname || '');
+      const key = label.toLowerCase();
+      if (!label || seen.has(key)) continue;
+      if (!q || key.includes(q)) {
+        seen.add(key);
+        out.push({ label, isAnon: Boolean(m.isAnon), color: m.anonColor || '#4338ca' });
+      }
+    }
+    for (const c of (inboxData?.contacts || [])) {
+      const label = String(c.nickname || '');
+      const key = label.toLowerCase();
+      if (!label || seen.has(key)) continue;
+      if (!q || key.includes(q)) {
+        seen.add(key);
+        out.push({ label, isAnon: false, color: '' });
+      }
+    }
+    return out.slice(0, 7);
+  }
+
+  async function loadAnonDmThread(threadId, { silent = false } = {}) {
+    if (!threadId || !window.StudyCommunity?.fetchAnonDmMessages) return;
+    if (!silent) {
+      anonDmLoading = true;
+      if (isOpen && paneTab === 'chat' && chatView === 'anon_dm') renderPane();
+    }
+    try {
+      const meId = inboxData?.me?.id || '';
+      if (meId) await window.StudyChatE2EE?.ensureRegistered?.(meId).catch(() => {});
+      const res = await window.StudyCommunity.fetchAnonDmMessages(threadId);
+      if (!res?.thread) return;
+      anonDmThread = res.thread;
+      const peerPub = res.thread.peerPubJwk || '';
+      const myPub = res.thread.myPubJwk || '';
+      anonDmSafetyCode = (peerPub && myPub && window.StudyChatE2EE?.computeSafetyCode)
+        ? await window.StudyChatE2EE.computeSafetyCode(myPub, peerPub)
+        : '';
+      const rawMsgs = Array.isArray(res.messages) ? res.messages : [];
+      const decrypted = [];
+      for (const m of rawMsgs) {
+        let plain = '';
+        if (m.ciphertext) {
+          plain = window.StudyChatE2EE?.decryptText
+            ? await window.StudyChatE2EE.decryptText(meId, {
+                ciphertext: m.ciphertext,
+                iv: m.iv,
+                isEncrypted: m.isEncrypted,
+                peerPubJwkStr: peerPub,
+                senderPubJwkStr: m.senderPubJwk,
+                isMine: m.isMine,
+              })
+            : (m.isEncrypted ? '🔒 Encrypted message' : m.ciphertext);
+        }
+        decrypted.push({ ...m, text: plain });
+      }
+      anonDmMessages = decrypted;
+    } catch (err) {
+      if (!silent) toast(err?.message || 'Could not load anonymous thread.');
+    } finally {
+      anonDmLoading = false;
+      if (isOpen && paneTab === 'chat' && chatView === 'anon_dm') {
+        const active = document.activeElement;
+        renderPane({ preserveChatFocus: active?.id === 'sc-chat-input' });
+      }
+    }
+  }
+
+  async function openChatAttachment(att, { isAnonDm = false, peerPubJwk = '', senderPubJwk = '' } = {}) {
+    if (!att?.id || !window.StudyCommunity?.fetchChatAttachment) return;
+    try {
+      const cacheKey = `${att.id}:${isAnonDm ? 'e2ee' : 'pub'}`;
+      let blobUrl = chatAttachmentBlobCache.get(cacheKey);
+      let mime = att.mimeType || 'application/octet-stream';
+      let filename = att.filename || 'attachment';
+      if (!blobUrl) {
+        const res = await window.StudyCommunity.fetchChatAttachment(att.id);
+        if (!res?.dataB64) throw new Error('Attachment unavailable.');
+        mime = res.mimeType || mime;
+        filename = res.filename || filename;
+        let bytes;
+        if (res.isEncrypted && isAnonDm && window.StudyChatE2EE?.decryptBytes) {
+          const meId = inboxData?.me?.id || '';
+          bytes = await window.StudyChatE2EE.decryptBytes(meId, res.dataB64, res.iv, peerPubJwk, senderPubJwk);
+        } else if (window.StudyChatE2EE?.b64ToBytes) {
+          bytes = window.StudyChatE2EE.b64ToBytes(res.dataB64);
+        } else {
+          const bin = atob(res.dataB64);
+          bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], { type: mime });
+        blobUrl = URL.createObjectURL(blob);
+        chatAttachmentBlobCache.set(cacheKey, blobUrl);
+      }
+      if (/^image\//i.test(mime)) {
+        if (typeof window.StudyRender?.openImageLightbox === 'function') {
+          window.StudyRender.openImageLightbox(blobUrl, filename);
+        } else {
+          window.open(blobUrl, '_blank', 'noopener');
+        }
+      } else {
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+    } catch (err) {
+      toast(err?.message || 'Could not open attachment.');
+    }
+  }
+
+  function pickChatAttachmentFile(file) {
+    if (!file) return;
+    if (file.size > 1_500_000) {
+      toast('File too large — max 1.5 MB per attachment.');
+      return;
+    }
+    const safeMimes = new Set([
+      'image/png', 'image/jpeg', 'image/webp', 'image/gif',
+      'application/pdf', 'text/plain', 'text/markdown', 'text/csv', 'text/x-python', 'application/json',
+    ]);
+    let mimeType = String(file.type || '').toLowerCase();
+    if (!mimeType) {
+      if (/\.md$/i.test(file.name)) mimeType = 'text/markdown';
+      else if (/\.py$/i.test(file.name)) mimeType = 'text/x-python';
+      else if (/\.txt$/i.test(file.name)) mimeType = 'text/plain';
+      else if (/\.pdf$/i.test(file.name)) mimeType = 'application/pdf';
+      else if (/\.csv$/i.test(file.name)) mimeType = 'text/csv';
+      else if (/\.json$/i.test(file.name)) mimeType = 'application/json';
+    }
+    if (!safeMimes.has(mimeType)) {
+      toast('Share PNG, JPEG, WebP, GIF, PDF, TXT, MD, CSV, PY, or JSON files.');
+      return;
+    }
+    chatPendingFile = { file, name: file.name || 'attachment', mimeType, size: file.size };
+    renderPane({ preserveChatFocus: true });
+  }
+
   function renderSocialChatPane(pane, side, opts = {}) {
     const prevInput = pane.querySelector('#sc-chat-input');
     const prevFocus = Boolean(opts.preserveChatFocus || document.activeElement === prevInput);
     const prevSelStart = prevInput?.selectionStart ?? null;
     const prevSelEnd = prevInput?.selectionEnd ?? null;
-    const draftKey = chatView === 'community' ? 'community' : chatView === 'dm' ? `dm:${chatPeerId}` : '';
+    const draftKey = chatView === 'community'
+      ? 'community'
+      : chatView === 'dm'
+        ? `dm:${chatPeerId}`
+        : chatView === 'anon_dm'
+          ? `anon_dm:${anonDmThreadId}`
+          : '';
     if (prevInput && draftKey) chatDraftByKey.set(draftKey, prevInput.value);
 
     const signedIn = Boolean(window.StudyCommunity?.enabled && window.StudyCommunity?.isSignedIn?.());
     const avatarHtml = (n, a, s = 30) => window.StudyCommunity?.avatarHtml?.(n, a, s) || '';
     const nowTs = Number(inboxData?.now || Date.now());
     const canChat = Boolean(inboxData?.canChat);
+    const isAdminUser = Boolean(inboxData?.isAdmin);
+    const myAnonAlias = inboxData?.myAnonAlias || { handle: 'Anonymous', icon: '🎭', color: '#4338ca' };
+    const myMod = inboxData?.myChatModeration || { blocked: false };
 
     let subbarHtml = '';
     let bodyHtml = '';
@@ -1598,35 +1795,172 @@ window.StudyAiTutor = (() => {
           <div class="sc-timeline" id="sc-timeline">
             ${msgs.length ? msgs.map((m) => {
               const parsed = window.StudyCommunity?.parseMessageDisplay?.(m.message) || { cleanText: m.message, share: null, roomCode: '' };
-              const isMe = m.sender === inboxData?.me?.id;
-              return `<div class="sc-comm-msg ${isMe ? 'is-me' : ''}">
-                <button type="button" class="sc-avatar-btn" data-sc-profile-nick="${esc(m.nickname)}" data-sc-profile-id="${esc(m.sender || '')}" title="View ${esc(m.nickname)}'s profile">${avatarHtml(m.nickname, m.avatar, 26)}</button>
+              const isAnon = Boolean(m.isAnon);
+              const isMe = Boolean(m.isMine || (!isAnon && m.sender === inboxData?.me?.id));
+              const authorLabel = isAnon ? (m.anonHandle || m.nickname || 'Anonymous') : (m.nickname || 'Student');
+              const avHtml = isAnon
+                ? anonAvatarBadgeHtml(authorLabel, m.anonColor || '#4338ca', 26)
+                : `<button type="button" class="sc-avatar-btn" data-sc-profile-nick="${esc(authorLabel)}" data-sc-profile-id="${esc(m.sender || '')}" title="View ${esc(authorLabel)}'s profile">${avatarHtml(authorLabel, m.avatar, 26)}</button>`;
+              const nameHtml = isAnon
+                ? `<span class="sc-nick-btn" style="cursor:default">${esc(authorLabel)}</span><span class="sc-anon-tag">ANON</span>${isAdminUser && m.adminRealNickname ? `<small class="muted" title="Visible only to Admin">(${esc(m.adminRealNickname)})</small>` : ''}`
+                : `<button type="button" class="sc-nick-btn" data-sc-profile-nick="${esc(authorLabel)}" data-sc-profile-id="${esc(m.sender || '')}">${esc(authorLabel)}</button>`;
+              const replyQuoteHtml = m.replyPreview
+                ? `<div class="sc-reply-quote" data-sc-jump-msg="${esc(m.replyPreview.id)}"><span>↩</span><strong>${esc(m.replyPreview.author)}</strong><span>${esc(m.replyPreview.snippet)}</span></div>`
+                : '';
+              const attHtml = m.attachment
+                ? `<div><button type="button" class="sc-att-chip" data-sc-open-att="${esc(m.attachment.id)}" data-sc-att-name="${esc(m.attachment.filename)}" data-sc-att-mime="${esc(m.attachment.mimeType)}" title="Open ${esc(m.attachment.filename)}">📎 <span>${esc(m.attachment.filename)}</span> <small class="muted">${esc(formatFileBytes(m.attachment.sizeBytes))}</small></button></div>`
+                : '';
+              const dmBtnHtml = !isMe
+                ? (isAnon
+                    ? `<button type="button" class="sc-act-ico" data-sc-anon-dm="${esc(m.id)}" title="DM ${esc(authorLabel)} anonymously (E2EE)">✉</button>`
+                    : `<button type="button" class="sc-act-ico" data-sc-open-dm="${esc(m.sender || '')}" data-sc-open-name="${esc(authorLabel)}" title="Direct message ${esc(authorLabel)}">✉</button>`)
+                : '';
+              const reportBtnHtml = !isMe
+                ? `<button type="button" class="sc-act-ico" data-sc-report-msg="${esc(m.id)}" title="Report message">⚑</button>`
+                : '';
+              const adminBtnsHtml = isAdminUser
+                ? `<button type="button" class="sc-act-ico is-danger" data-sc-admin-mod="delete" data-sc-mod-msg="${esc(m.id)}" title="Admin: Delete message">×</button>${!isMe ? `<button type="button" class="sc-act-ico is-danger" data-sc-admin-mod="mute_24h" data-sc-mod-msg="${esc(m.id)}" title="Admin: Mute real account 24h &amp; delete">🔇</button>` : ''}`
+                : '';
+              return `<div class="sc-comm-msg ${isMe ? 'is-me' : ''}${isAnon ? ' is-anon' : ''}" data-sc-msg-id="${esc(m.id || '')}" style="${isAnon && m.anonColor ? `--sc-anon-color:${esc(m.anonColor)}` : ''}">
+                ${avHtml}
                 <div class="sc-comm-body">
+                  ${replyQuoteHtml}
                   <div class="sc-comm-meta">
-                    <button type="button" class="sc-nick-btn" data-sc-profile-nick="${esc(m.nickname)}" data-sc-profile-id="${esc(m.sender || '')}">${esc(m.nickname)}</button>
+                    ${nameHtml}
                     <small class="muted">${esc(formatRelativeShort(m.createdAt, nowTs))}</small>
                   </div>
-                  <div class="sc-comm-text">${esc(parsed.cleanText)}</div>
+                  ${parsed.cleanText ? `<div class="sc-comm-text">${renderChatTextWithMentions(parsed.cleanText)}</div>` : ''}
+                  ${attHtml}
                   ${parsed.share ? `<div class="sc-share-chip"><button type="button" class="primary-btn sc-open-share-btn" data-sc-share-url="${esc(parsed.share.url)}">${parsed.share.isPod ? 'Open & Join Pod →' : 'Open Playlist →'}</button></div>` : ''}
                   ${parsed.roomCode ? `<div class="sc-share-chip"><button type="button" class="primary-btn sc-join-room-btn" data-sc-room="${esc(parsed.roomCode)}">Join Room ${esc(parsed.roomCode)} →</button></div>` : ''}
                 </div>
+                <div class="sc-msg-actions" role="toolbar" aria-label="Message actions">
+                  <button type="button" class="sc-act-ico" data-sc-reply-id="${esc(m.id || '')}" data-sc-reply-author="${esc(authorLabel)}" data-sc-reply-anon="${isAnon ? '1' : '0'}" data-sc-reply-snip="${esc(String(parsed.cleanText || m.attachment?.filename || '').slice(0, 80))}" title="Reply">↩</button>
+                  <button type="button" class="sc-act-ico" data-sc-mention="${esc(authorLabel)}" title="Mention @${esc(authorLabel)}">@</button>
+                  ${dmBtnHtml}
+                  ${reportBtnHtml}
+                  ${adminBtnsHtml}
+                </div>
               </div>`;
-            }).join('') : '<div class="sc-empty-state"><p class="muted">No messages yet — say hi to classmates on break!</p></div>'}
+            }).join('') : '<div class="sc-empty-state"><p class="muted">No messages yet — say hi normally or toggle <strong>🎭 Anon</strong> below!</p></div>'}
           </div>`;
         const draft = chatDraftByKey.get('community') || '';
-        composerHtml = `
-          <div class="ai-composer-zone ai-codex-composer-zone">
-            <form class="ai-composer-card ai-codex-composer sc-composer" id="sc-chat-form">
-              <textarea id="sc-chat-input" rows="1" maxlength="1500" placeholder="Message #Community…" ${chatSending ? 'disabled' : ''}>${esc(draft)}</textarea>
+        const mentionCands = chatMentionOpen ? getMentionCandidates(chatMentionQuery) : [];
+        const mentionPopHtml = chatMentionOpen && mentionCands.length
+          ? `<div class="sc-mention-pop" id="sc-mention-pop">${mentionCands.map((c, idx) => `
+              <button type="button" class="sc-mention-item${idx === chatMentionActiveIdx ? ' is-active' : ''}" data-sc-mention-pick="${esc(c.label)}">
+                <span><strong>@${esc(c.label)}</strong></span>
+                ${c.isAnon ? '<span class="sc-anon-tag">ANON</span>' : '<small class="muted">Member</small>'}
+              </button>
+            `).join('')}</div>`
+          : '';
+        const replyBarHtml = chatReplyTarget
+          ? `<div class="sc-composer-context"><span>↩ Replying to <strong>${esc(chatReplyTarget.author)}</strong>: ${esc(chatReplyTarget.snippet.slice(0, 48))}</span><button type="button" class="sc-act-ico" id="sc-clear-reply" aria-label="Cancel reply">×</button></div>`
+          : '';
+        const fileBarHtml = chatPendingFile
+          ? `<div class="sc-composer-context"><span>📎 <strong>${esc(chatPendingFile.name)}</strong> (${esc(formatFileBytes(chatPendingFile.size))})</span><button type="button" class="sc-act-ico" id="sc-clear-file" aria-label="Remove file">×</button></div>`
+          : '';
+        const anonHintHtml = chatAnonMode
+          ? `<div class="sc-composer-context is-anon-hint"><span>🎭 Posting as <strong>${esc(myAnonAlias.handle)}</strong> · Real account stays accountable</span></div>`
+          : '';
+        composerHtml = myMod.blocked
+          ? `<div class="ai-composer-zone ai-codex-composer-zone"><div class="sc-mod-banner">${esc(myMod.banned ? 'Your account is banned from Study-OS chat.' : 'Your account is currently muted in Study-OS chat.')}</div></div>`
+          : `<div class="ai-composer-zone ai-codex-composer-zone">
+            ${mentionPopHtml}
+            <form class="ai-composer-card ai-codex-composer sc-composer${chatAnonMode ? ' is-anon-mode' : ''}" id="sc-chat-form">
+              ${anonHintHtml}
+              ${replyBarHtml}
+              ${fileBarHtml}
+              <input type="file" id="sc-file-input" accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.txt,.md,.csv,.py,.json" hidden>
+              <textarea id="sc-chat-input" rows="1" maxlength="1500" placeholder="${esc(chatAnonMode ? `Message #Community as ${myAnonAlias.handle}…` : 'Message #Community… (@ to mention)')}" ${chatSending ? 'disabled' : ''}>${esc(draft)}</textarea>
               <div class="sc-composer-bar">
-                <small class="muted">Enter to send · Live</small>
-                <button type="submit" class="ai-send-circle ai-codex-send" id="sc-send-btn" title="Send (Enter)" aria-label="Send message" ${chatSending || !draft.trim() ? 'disabled' : ''}>
+                <div class="sc-composer-tools">
+                  <div class="sc-layer-toggle" role="group" aria-label="Chat identity layer">
+                    <button type="button" class="sc-layer-btn${!chatAnonMode ? ' is-active' : ''}" data-sc-layer="normal" title="Post with your real Study-OS profile">Normal</button>
+                    <button type="button" class="sc-layer-btn${chatAnonMode ? ' is-active is-anon' : ''}" data-sc-layer="anon" title="Post anonymously as ${esc(myAnonAlias.handle)} — others can DM you anonymously (E2EE)">🎭 Anon</button>
+                  </div>
+                  <button type="button" class="sc-act-ico" id="sc-attach-btn" title="Attach image, PDF, or study file (max 1.5 MB)" aria-label="Attach file">📎</button>
+                </div>
+                <button type="submit" class="ai-send-circle ai-codex-send" id="sc-send-btn" title="Send (Enter)" aria-label="Send message" ${chatSending || (!draft.trim() && !chatPendingFile) ? 'disabled' : ''}>
                   <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
                 </button>
               </div>
             </form>
           </div>`;
       }
+    } else if (chatView === 'anon_dm' && anonDmThreadId) {
+      const th = anonDmThread || (inboxData?.anonDmThreads || []).find((t) => t.threadId === anonDmThreadId) || {};
+      const peerAlias = th.peerAlias || 'Anonymous';
+      const displayPeer = th.mutualReveal && th.peerRealNickname ? `${peerAlias} · ${th.peerRealNickname}` : peerAlias;
+      const e2eeBadge = th.e2eeReady
+        ? `<span class="sc-e2ee-pill" title="End-to-end encrypted (ECDH P-256 + AES-GCM-256)${anonDmSafetyCode ? ` · Safety code ${anonDmSafetyCode}` : ''}">🔒 E2EE${anonDmSafetyCode ? ` · ${esc(anonDmSafetyCode)}` : ''}</span>`
+        : `<span class="sc-pill is-lock" title="Upgrades to E2EE automatically once peer opens Chat">🔒 Ready</span>`;
+      subbarHtml = `
+        <div class="ai-codex-subbar sc-dm-subbar">
+          <button type="button" class="ai-codex-back-btn" id="sc-back-inbox" title="Back to Inbox">←</button>
+          <div class="sc-peer-header-btn" style="cursor:default">
+            ${anonAvatarBadgeHtml(peerAlias, th.peerColor || '#4338ca', 26)}
+            <span class="sc-peer-header-copy">
+              <strong>${esc(displayPeer)}</strong>
+              <small class="muted">${e2eeBadge}</small>
+            </span>
+          </div>
+          <div class="ai-codex-sub-actions">
+            <button type="button" class="mini-tool-btn${th.myReveal ? ' is-active' : ''}" id="sc-anon-reveal-btn" title="${th.mutualReveal ? 'Both revealed! Click to hide again' : th.myReveal ? 'Waiting for peer to also click Reveal' : 'Opt-in mutual reveal: only shows names if BOTH click Reveal'}">${th.mutualReveal ? 'Revealed' : th.myReveal ? 'Reveal ✓' : 'Reveal'}</button>
+            <button type="button" class="ai-codex-icon-btn" id="sc-anon-block-btn" title="Block this anonymous peer silently (blocks real account)" aria-label="Block peer">🚫</button>
+            <button type="button" class="ai-codex-icon-btn" id="sc-anon-report-btn" title="Report anonymous peer to Admin" aria-label="Report peer">⚑</button>
+            <button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Refresh thread" aria-label="Refresh">${uiIco('refresh', { size: 14 })}</button>
+          </div>
+        </div>`;
+      const byIdMap = new Map(anonDmMessages.map((m) => [m.id, m]));
+      const timelineHtml = anonDmLoading && !anonDmMessages.length
+        ? '<div class="sc-empty-state"><p class="muted">Decrypting anonymous thread…</p></div>'
+        : anonDmMessages.length
+          ? anonDmMessages.map((m) => {
+              const rep = m.replyToId ? byIdMap.get(m.replyToId) : null;
+              const repHtml = rep
+                ? `<div class="sc-reply-quote"><span>↩</span><strong>${esc(rep.isMine ? 'You' : peerAlias)}</strong><span>${esc(String(rep.text || rep.attachment?.filename || '').slice(0, 60))}</span></div>`
+                : '';
+              const attHtml = m.attachment
+                ? `<div><button type="button" class="sc-att-chip" data-sc-open-att="${esc(m.attachment.id)}" data-sc-att-name="${esc(m.attachment.filename)}" data-sc-att-mime="${esc(m.attachment.mimeType)}" data-sc-att-enc="${m.attachment.isEncrypted ? '1' : '0'}" data-sc-att-spub="${esc(m.senderPubJwk || '')}">${m.attachment.isEncrypted ? '🔒' : '📎'} <span>${esc(m.attachment.filename)}</span> <small class="muted">${esc(formatFileBytes(m.attachment.sizeBytes))}</small></button></div>`
+                : '';
+              return `<div class="sc-event-row ${m.isMine ? 'is-me' : 'is-them'}" style="position:relative">`
+                + `<div class="sc-dm-bubble is-rich">${repHtml}${m.text ? `<div class="sc-dm-text">${renderChatTextWithMentions(m.text)}</div>` : ''}${attHtml}<small class="sc-dm-time">${m.isEncrypted ? '🔒 ' : ''}${esc(formatRelativeShort(m.createdAt, nowTs))}</small></div>`
+                + `<div class="sc-msg-actions"><button type="button" class="sc-act-ico" data-sc-reply-id="${esc(m.id)}" data-sc-reply-author="${esc(m.isMine ? 'You' : peerAlias)}" data-sc-reply-anon="1" data-sc-reply-snip="${esc(String(m.text || m.attachment?.filename || '').slice(0, 70))}" title="Reply">↩</button></div>`
+                + `</div>`;
+            }).join('')
+          : `<div class="sc-empty-state"><p class="muted">🔒 Private anonymous thread with <strong>${esc(peerAlias)}</strong>. Messages &amp; shared files are end-to-end encrypted — neither of you sees the other's real account unless you both click <strong>Reveal</strong>.</p></div>`;
+      bodyHtml = `
+        ${!canChat ? '<div class="sc-focus-bar">Focus mode · Previous messages stay readable. Live sending unlocks on break or 18:00–22:30 Oslo.</div>' : ''}
+        <div class="sc-timeline" id="sc-timeline">${timelineHtml}</div>`;
+      const draft = chatDraftByKey.get(`anon_dm:${anonDmThreadId}`) || '';
+      const replyBarHtml = chatReplyTarget
+        ? `<div class="sc-composer-context"><span>↩ Replying to <strong>${esc(chatReplyTarget.author)}</strong>: ${esc(chatReplyTarget.snippet.slice(0, 48))}</span><button type="button" class="sc-act-ico" id="sc-clear-reply" aria-label="Cancel reply">×</button></div>`
+        : '';
+      const fileBarHtml = chatPendingFile
+        ? `<div class="sc-composer-context"><span>🔒📎 <strong>${esc(chatPendingFile.name)}</strong> (${esc(formatFileBytes(chatPendingFile.size))})</span><button type="button" class="sc-act-ico" id="sc-clear-file" aria-label="Remove file">×</button></div>`
+        : '';
+      composerHtml = myMod.blocked
+        ? `<div class="ai-composer-zone ai-codex-composer-zone"><div class="sc-mod-banner">${esc(myMod.banned ? 'Your account is banned from Study-OS chat.' : 'Your account is currently muted in Study-OS chat.')}</div></div>`
+        : canChat
+          ? `<div class="ai-composer-zone ai-codex-composer-zone">
+              <form class="ai-composer-card ai-codex-composer sc-composer is-anon-mode" id="sc-chat-form">
+                ${replyBarHtml}
+                ${fileBarHtml}
+                <input type="file" id="sc-file-input" accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.txt,.md,.csv,.py,.json" hidden>
+                <textarea id="sc-chat-input" rows="1" maxlength="1500" placeholder="🔒 Encrypted message to ${esc(peerAlias)}…" ${chatSending ? 'disabled' : ''}>${esc(draft)}</textarea>
+                <div class="sc-composer-bar">
+                  <div class="sc-composer-tools">
+                    <button type="button" class="sc-act-ico" id="sc-attach-btn" title="Share encrypted image, PDF, or file (max 1.5 MB)" aria-label="Attach encrypted file">📎</button>
+                    <small class="muted">You: <strong>${esc(th.myAlias || myAnonAlias.handle)}</strong></small>
+                  </div>
+                  <button type="submit" class="ai-send-circle ai-codex-send" id="sc-send-btn" title="Send encrypted (Enter)" aria-label="Send encrypted message" ${chatSending || (!draft.trim() && !chatPendingFile) ? 'disabled' : ''}>
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
+                  </button>
+                </div>
+              </form>
+            </div>`
+          : `<div class="sc-locked-composer"><span>${uiIco('lock', { size: 13 })} Live messaging opens on break or 18:00–22:30 Oslo</span></div>`;
     } else if (chatView === 'dm' && chatPeerId) {
       const contact = (inboxData?.contacts || []).find((c) => c.id === chatPeerId);
       const peerName = contact?.nickname || chatPeerName || 'Classmate';
@@ -1817,6 +2151,22 @@ window.StudyAiTutor = (() => {
             </span>
           </button>
           ${agentNotesRowHtml}
+          ${(inboxData?.anonDmThreads || []).length ? `
+            <div class="sc-section-label">🎭 Anonymous E2EE DMs</div>
+            ${(inboxData.anonDmThreads || []).map((at) => {
+              const title = at.mutualReveal && at.peerRealNickname ? `${at.peerAlias} · ${at.peerRealNickname}` : at.peerAlias;
+              return `<button type="button" class="sc-thread-row" data-sc-open-anon-dm="${esc(at.threadId)}">
+                ${anonAvatarBadgeHtml(at.peerAlias, at.peerColor || '#4338ca', 32)}
+                <span class="sc-thread-copy">
+                  <span class="sc-thread-top">
+                    <strong>${esc(title)}</strong>
+                    <small class="muted">${at.e2eeReady ? '🔒 ' : ''}${esc(formatRelativeShort(at.lastMsgAt || at.updatedAt, nowTs))}</small>
+                  </span>
+                  <small class="muted sc-thread-prev">${esc(at.lastPreview || '🔒 Encrypted anonymous thread')}</small>
+                </span>
+              </button>`;
+            }).join('')}
+          ` : ''}
           <div class="sc-section-label">Direct · Shared Tasks &amp; Duels</div>
           ${threads.length ? threads.map((t) => {
             const online = t.mode === 'working' || t.mode === 'break';
@@ -1896,11 +2246,213 @@ window.StudyAiTutor = (() => {
     pane.querySelector('#sc-back-inbox')?.addEventListener('click', () => {
       chatView = 'inbox';
       chatNewPickerOpen = false;
+      chatReplyTarget = null;
+      chatPendingFile = null;
+      chatMentionOpen = false;
       renderPane();
     });
     pane.querySelector('#sc-open-community')?.addEventListener('click', () => {
       chatView = 'community';
+      chatReplyTarget = null;
+      chatPendingFile = null;
       renderPane({ preserveChatFocus: true });
+    });
+    pane.querySelectorAll('[data-sc-open-anon-dm]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tid = btn.dataset.scOpenAnonDm || '';
+        if (!tid) return;
+        anonDmThreadId = tid;
+        chatReplyTarget = null;
+        chatPendingFile = null;
+        chatView = 'anon_dm';
+        renderPane({ preserveChatFocus: true });
+        loadAnonDmThread(tid);
+      });
+    });
+    pane.querySelectorAll('[data-sc-layer]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        chatAnonMode = btn.dataset.scLayer === 'anon';
+        renderPane({ preserveChatFocus: true });
+      });
+    });
+    pane.querySelectorAll('[data-sc-reply-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        chatReplyTarget = {
+          id: btn.dataset.scReplyId || '',
+          author: btn.dataset.scReplyAuthor || 'Student',
+          isAnon: btn.dataset.scReplyAnon === '1',
+          snippet: btn.dataset.scReplySnip || '',
+        };
+        renderPane({ preserveChatFocus: true });
+      });
+    });
+    pane.querySelector('#sc-clear-reply')?.addEventListener('click', () => {
+      chatReplyTarget = null;
+      renderPane({ preserveChatFocus: true });
+    });
+    pane.querySelector('#sc-clear-file')?.addEventListener('click', () => {
+      chatPendingFile = null;
+      renderPane({ preserveChatFocus: true });
+    });
+    pane.querySelector('#sc-attach-btn')?.addEventListener('click', () => {
+      pane.querySelector('#sc-file-input')?.click();
+    });
+    pane.querySelector('#sc-file-input')?.addEventListener('change', (ev) => {
+      const f = ev.target?.files?.[0];
+      if (f) pickChatAttachmentFile(f);
+      ev.target.value = '';
+    });
+    pane.querySelectorAll('[data-sc-jump-msg]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const target = pane.querySelector(`[data-sc-msg-id="${CSS.escape(el.dataset.scJumpMsg || '')}"]`);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          target.classList.add('is-highlight');
+          setTimeout(() => target.classList.remove('is-highlight'), 1400);
+        }
+      });
+    });
+    pane.querySelectorAll('[data-sc-mention]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const handle = btn.dataset.scMention || '';
+        const inp = pane.querySelector('#sc-chat-input');
+        if (!handle || !inp) return;
+        const prefix = inp.value && !/\s$/.test(inp.value) ? ' ' : '';
+        inp.value = `${inp.value}${prefix}@${handle} `;
+        if (draftKey) chatDraftByKey.set(draftKey, inp.value);
+        inp.focus();
+        if (pane.querySelector('#sc-send-btn')) pane.querySelector('#sc-send-btn').disabled = false;
+      });
+    });
+    pane.querySelectorAll('[data-sc-mention-pick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const handle = btn.dataset.scMentionPick || '';
+        const inp = pane.querySelector('#sc-chat-input');
+        if (!handle || !inp) return;
+        inp.value = inp.value.replace(/@[^\s@]*$/, `@${handle} `);
+        if (draftKey) chatDraftByKey.set(draftKey, inp.value);
+        chatMentionOpen = false;
+        chatMentionQuery = '';
+        renderPane({ preserveChatFocus: true });
+      });
+    });
+    pane.querySelectorAll('[data-sc-anon-dm]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const msgId = btn.dataset.scAnonDm || '';
+        if (!msgId) return;
+        btn.disabled = true;
+        try {
+          if (inboxData?.me?.id) await window.StudyChatE2EE?.ensureRegistered?.(inboxData.me.id).catch(() => {});
+          const res = await window.StudyCommunity.startAnonDm(msgId);
+          if (res?.thread?.threadId) {
+            anonDmThreadId = res.thread.threadId;
+            anonDmThread = res.thread;
+            chatReplyTarget = null;
+            chatPendingFile = null;
+            chatView = 'anon_dm';
+            renderPane({ preserveChatFocus: true });
+            await loadAnonDmThread(anonDmThreadId);
+            refreshInbox({ silent: true }).catch(() => {});
+          }
+        } catch (err) {
+          toast(err?.message || 'Could not start anonymous DM.');
+          btn.disabled = false;
+        }
+      });
+    });
+    pane.querySelectorAll('[data-sc-open-att]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openChatAttachment(
+          {
+            id: btn.dataset.scOpenAtt,
+            filename: btn.dataset.scAttName,
+            mimeType: btn.dataset.scAttMime,
+            isEncrypted: btn.dataset.scAttEnc === '1',
+          },
+          {
+            isAnonDm: chatView === 'anon_dm',
+            peerPubJwk: anonDmThread?.peerPubJwk || '',
+            senderPubJwk: btn.dataset.scAttSpub || '',
+          }
+        );
+      });
+    });
+    pane.querySelectorAll('[data-sc-report-msg]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const msgId = btn.dataset.scReportMsg || '';
+        if (!msgId) return;
+        const reason = window.prompt('Why are you reporting this message? (Sent privately to Admin — real account is reviewed)') || '';
+        if (!reason.trim()) return;
+        try {
+          await window.StudyCommunity.reportChatMessage({ scope: 'global', messageId: msgId, reason: reason.trim() });
+          toast('Report sent to Admin — thank you for keeping Study-OS safe.');
+        } catch (err) {
+          toast(err?.message || 'Could not send report.');
+        }
+      });
+    });
+    pane.querySelectorAll('[data-sc-admin-mod]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const action = btn.dataset.scAdminMod;
+        const msgId = btn.dataset.scModMsg;
+        if (!action || !msgId) return;
+        if (action === 'mute_24h' && !window.confirm('Mute the real account behind this message for 24h and delete this message?')) return;
+        btn.disabled = true;
+        try {
+          const res = await window.StudyCommunity.adminModerateChat({ action, messageId: msgId });
+          toast(action === 'delete' ? 'Message deleted.' : `Muted ${res?.targetNickname || 'account'} for 24h & removed message.`);
+          await refreshInbox({ silent: true });
+        } catch (err) {
+          toast(err?.message || 'Moderation failed.');
+          btn.disabled = false;
+        }
+      });
+    });
+    pane.querySelector('#sc-anon-reveal-btn')?.addEventListener('click', async (ev) => {
+      if (!anonDmThreadId) return;
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        const nextWant = !anonDmThread?.myReveal;
+        const res = await window.StudyCommunity.toggleAnonDmReveal(anonDmThreadId, nextWant);
+        toast(res?.mutualReveal
+          ? 'Both revealed! You can now see each other’s Study-OS nicknames.'
+          : nextWant
+            ? 'Reveal requested — your real name stays hidden until they also click Reveal.'
+            : 'Identity hidden again.');
+        await loadAnonDmThread(anonDmThreadId);
+        refreshInbox({ silent: true }).catch(() => {});
+      } catch (err) {
+        toast(err?.message || 'Could not update reveal preference.');
+        btn.disabled = false;
+      }
+    });
+    pane.querySelector('#sc-anon-block-btn')?.addEventListener('click', async () => {
+      if (!anonDmThreadId) return;
+      if (!window.confirm('Block this anonymous peer? Their underlying real account will be blocked across Study-OS without revealing who they are.')) return;
+      try {
+        await window.StudyCommunity.blockAnonPeer({ threadId: anonDmThreadId });
+        toast('Anonymous peer blocked.');
+        anonDmThreadId = '';
+        anonDmThread = null;
+        anonDmMessages = [];
+        chatView = 'inbox';
+        await refreshInbox({ silent: true });
+        renderPane();
+      } catch (err) {
+        toast(err?.message || 'Could not block peer.');
+      }
+    });
+    pane.querySelector('#sc-anon-report-btn')?.addEventListener('click', async () => {
+      if (!anonDmThreadId) return;
+      const reason = window.prompt('Why are you reporting this anonymous peer? (Admin can mute/ban their underlying real account)') || '';
+      if (!reason.trim()) return;
+      try {
+        await window.StudyCommunity.reportChatMessage({ scope: 'anon_dm', threadId: anonDmThreadId, reason: reason.trim() });
+        toast('Report submitted to Admin.');
+      } catch (err) {
+        toast(err?.message || 'Could not submit report.');
+      }
     });
     pane.querySelector('#sc-open-agent-notes')?.addEventListener('click', () => {
       chatView = 'agent_notes';
@@ -2027,9 +2579,67 @@ window.StudyAiTutor = (() => {
       input.addEventListener('input', () => {
         if (draftKey) chatDraftByKey.set(draftKey, input.value);
         autoResize();
-        if (sendBtn) sendBtn.disabled = chatSending || !input.value.trim();
+        if (sendBtn) sendBtn.disabled = chatSending || (!input.value.trim() && !chatPendingFile);
+        if (chatView === 'community') {
+          const mMatch = input.value.slice(0, input.selectionStart || input.value.length).match(/(?:^|\s)@([^\s@]{0,24})$/);
+          const nextOpen = Boolean(mMatch);
+          const nextQ = mMatch ? mMatch[1] : '';
+          if (nextOpen !== chatMentionOpen || (nextOpen && nextQ !== chatMentionQuery)) {
+            chatMentionOpen = nextOpen;
+            chatMentionQuery = nextQ;
+            chatMentionActiveIdx = 0;
+            renderPane({ preserveChatFocus: true });
+          }
+        }
+      });
+      input.addEventListener('paste', (ev) => {
+        if (chatView !== 'community' && chatView !== 'anon_dm') return;
+        const items = [...(ev.clipboardData?.items || [])];
+        const imgItem = items.find((it) => it.kind === 'file' && /^image\//i.test(it.type));
+        if (imgItem) {
+          const f = imgItem.getAsFile();
+          if (f) {
+            ev.preventDefault();
+            pickChatAttachmentFile(f);
+          }
+        }
       });
       input.addEventListener('keydown', (ev) => {
+        if (chatMentionOpen && chatView === 'community') {
+          const cands = getMentionCandidates(chatMentionQuery);
+          if (cands.length) {
+            if (ev.key === 'ArrowDown') {
+              ev.preventDefault();
+              chatMentionActiveIdx = (chatMentionActiveIdx + 1) % cands.length;
+              renderPane({ preserveChatFocus: true });
+              return;
+            }
+            if (ev.key === 'ArrowUp') {
+              ev.preventDefault();
+              chatMentionActiveIdx = (chatMentionActiveIdx - 1 + cands.length) % cands.length;
+              renderPane({ preserveChatFocus: true });
+              return;
+            }
+            if (ev.key === 'Tab' || (ev.key === 'Enter' && !ev.shiftKey)) {
+              ev.preventDefault();
+              const chosen = cands[chatMentionActiveIdx] || cands[0];
+              if (chosen) {
+                input.value = input.value.replace(/@[^\s@]*$/, `@${chosen.label} `);
+                if (draftKey) chatDraftByKey.set(draftKey, input.value);
+                chatMentionOpen = false;
+                chatMentionQuery = '';
+                renderPane({ preserveChatFocus: true });
+              }
+              return;
+            }
+            if (ev.key === 'Escape') {
+              ev.preventDefault();
+              chatMentionOpen = false;
+              renderPane({ preserveChatFocus: true });
+              return;
+            }
+          }
+        }
         if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
           ev.preventDefault();
           form?.requestSubmit();
@@ -2045,17 +2655,74 @@ window.StudyAiTutor = (() => {
     form?.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const text = String(input?.value || '').trim();
-      if (!text || chatSending) return;
+      if ((!text && !chatPendingFile) || chatSending) return;
       chatSending = true;
+      chatMentionOpen = false;
       if (sendBtn) sendBtn.disabled = true;
       try {
+        const meId = inboxData?.me?.id || '';
+        let attachmentId = '';
+        if (chatPendingFile && (chatView === 'community' || chatView === 'anon_dm')) {
+          const buf = await chatPendingFile.file.arrayBuffer();
+          if (chatView === 'anon_dm' && anonDmThread?.peerPubJwk && window.StudyChatE2EE?.encryptBytes) {
+            const enc = await window.StudyChatE2EE.encryptBytes(meId, buf, anonDmThread.peerPubJwk);
+            const up = await window.StudyCommunity.uploadChatAttachment({
+              scope: 'anon_dm',
+              threadId: anonDmThreadId,
+              filename: chatPendingFile.name,
+              mimeType: chatPendingFile.mimeType,
+              dataB64: enc.dataB64,
+              isEncrypted: enc.isEncrypted,
+              iv: enc.iv,
+            });
+            attachmentId = up?.attachment?.id || '';
+          } else {
+            const b64 = window.StudyChatE2EE?.bytesToB64
+              ? window.StudyChatE2EE.bytesToB64(new Uint8Array(buf))
+              : '';
+            const up = await window.StudyCommunity.uploadChatAttachment({
+              scope: chatView === 'anon_dm' ? 'anon_dm' : 'global',
+              threadId: chatView === 'anon_dm' ? anonDmThreadId : '',
+              filename: chatPendingFile.name,
+              mimeType: chatPendingFile.mimeType,
+              dataB64: b64,
+              isEncrypted: false,
+              iv: '',
+            });
+            attachmentId = up?.attachment?.id || '';
+          }
+        }
+
         if (chatView === 'community') {
-          await window.StudyCommunity.postChatMessage(text);
+          if (chatAnonMode && meId) {
+            window.StudyChatE2EE?.ensureRegistered?.(meId).catch(() => {});
+          }
+          await window.StudyCommunity.postChatMessage(text, {
+            isAnon: chatAnonMode,
+            replyToId: chatReplyTarget?.id || '',
+            attachmentId,
+          });
+        } else if (chatView === 'anon_dm' && anonDmThreadId) {
+          const encPayload = text && window.StudyChatE2EE?.encryptText
+            ? await window.StudyChatE2EE.encryptText(meId, text, anonDmThread?.peerPubJwk || '')
+            : { isEncrypted: false, ciphertext: text, iv: '', senderPubJwk: '' };
+          await window.StudyCommunity.sendAnonDmMessage({
+            threadId: anonDmThreadId,
+            ciphertext: encPayload.ciphertext,
+            iv: encPayload.iv,
+            isEncrypted: encPayload.isEncrypted,
+            senderPubJwk: encPayload.senderPubJwk,
+            replyToId: chatReplyTarget?.id || '',
+            attachmentId,
+          });
+          await loadAnonDmThread(anonDmThreadId, { silent: true });
         } else if (chatView === 'dm' && chatPeerId) {
           await window.StudyCommunity.sendDirectMessage(chatPeerId, text);
         }
         if (draftKey) chatDraftByKey.set(draftKey, '');
         if (input) input.value = '';
+        chatReplyTarget = null;
+        chatPendingFile = null;
         await refreshInbox({ silent: true });
       } catch (err) {
         toast(err?.message || 'Could not send message.');

@@ -26,6 +26,13 @@ import { handlePublicBooks } from './books.mjs';
 import { handlePublicPensum } from './pensum.mjs';
 import { handlePublicLovdata } from './lovdata.mjs';
 import { handlePublicExamFormat } from './exam_format.mjs';
+import {
+  handleAnonChat,
+  fetchEnrichedGlobalChat,
+  fetchAnonDmThreads,
+  deriveAnonIdentity,
+  getChatModerationState,
+} from './anon_chat.mjs';
 import { reportWorkerError } from './sentry.mjs';
 
 const encoder = new TextEncoder();
@@ -546,7 +553,7 @@ export default {
           ? 4_800_000
           : path === '/journal'
             ? 96_000
-            : (path === '/schedule/timeedit-push' || path === '/ai/tutor')
+            : (path === '/schedule/timeedit-push' || path === '/ai/tutor' || path === '/chat/upload')
               ? maxIcsBytes
               : path === '/feedback'
                 ? maxFeedbackBytes
@@ -961,8 +968,18 @@ export default {
     if (path === '/admin/lineage' || path.startsWith('/admin/lineage/') || path === '/admin/course-intake') {
       return handleAdminLineage({ path, request, url, db, isAdmin, data, now, reply });
     }
+    if (path === '/admin/chat/moderation' || path === '/admin/chat/moderate') {
+      return handleAnonChat({ path, request, url, db, env, me, isAdmin, now, data, canChat: true, reply });
+    }
     if (path.startsWith('/admin/')) {
       return handleAdmin({ request, url, db, env, me, isAdmin, now, data, reply, digest, nicknamePattern });
+    }
+    if (path.startsWith('/chat/')) {
+      const breakAccess = isEveningOsloWindow(now)
+        || welcomeCommunityUntil(me, now) > now
+        || (me.break_ends_at > now && me.expires_at > now);
+      const canChatNow = breakAccess && !await runningStudyRoom(db, me.id, now);
+      return handleAnonChat({ path, request, url, db, env, me, isAdmin, now, data, canChat: canChatNow, reply });
     }
     if (path === '/duels' || path.startsWith('/duels/')) {
       return handleDuels({ request, url, db, me, now, data, reply });
@@ -1111,14 +1128,15 @@ export default {
           LIMIT 60
         `).bind(me.id, me.id, me.id, me.id).all(),
         canChat
-          ? db.prepare(`
-              SELECT c.id, c.sender, p.nickname, p.avatar, c.message, c.created_at AS createdAt
-              FROM chat_messages c JOIN profiles p ON p.id = c.sender
-              WHERE c.created_at >= ? AND NOT EXISTS (
-                SELECT 1 FROM blocks WHERE (owner = ? AND blocked = c.sender) OR (blocked = ? AND owner = c.sender)
-              ) ORDER BY c.created_at DESC LIMIT 40
-            `).bind(now - 7 * 86_400_000, me.id, me.id).all()
+          ? fetchEnrichedGlobalChat(db, me, now, isAdmin).then((results) => ({ results })).catch(() => ({ results: [] }))
           : Promise.resolve({ results: [] }),
+      ]);
+
+      const anonSalt = String(env?.JOIN_PROOF || env?.ADMIN_TOKEN_HASH || 'studyos-anon-salt').slice(0, 32);
+      const [anonDmThreads, myAnonAlias, myChatModeration] = await Promise.all([
+        fetchAnonDmThreads(db, me, now).catch(() => []),
+        deriveAnonIdentity(me.id, now, anonSalt).catch(() => ({ handle: 'Anonymous', icon: '🎭', color: '#0f766e' })),
+        getChatModerationState(db, me.id, now).catch(() => ({ blocked: false, banned: false, mutedUntil: 0, reason: '' })),
       ]);
 
       let agentNotes = [];
@@ -1138,7 +1156,11 @@ export default {
       return reply({
         now,
         canChat,
+        isAdmin,
         me: { id: me.id, nickname: me.nickname, avatar: me.avatar || '' },
+        myAnonAlias,
+        myChatModeration,
+        anonDmThreads,
         contacts: contactsRes.results || [],
         messages: msgsRes.results || [],
         agentNotes,
@@ -1517,27 +1539,7 @@ export default {
     }
 
     if (path === '/chat') {
-      if (request.method === 'GET') {
-        const { results } = await db.prepare(`
-          SELECT p.nickname, p.avatar, c.message, c.created_at AS createdAt
-          FROM chat_messages c JOIN profiles p ON p.id = c.sender
-          WHERE c.created_at >= ? AND NOT EXISTS (
-            SELECT 1 FROM blocks WHERE (owner = ? AND blocked = c.sender) OR (blocked = ? AND owner = c.sender)
-          ) ORDER BY c.created_at DESC LIMIT 40
-        `).bind(now - 7 * 86_400_000, me.id, me.id).all();
-        return reply({ messages: results });
-      }
-      if (request.method === 'POST') {
-        const message = typeof data.message === 'string' ? data.message.trim() : '';
-        if (!message || message.length > 1500) return reply({ error: 'Write a message of up to 1,500 characters.' }, 400);
-        const result = await db.prepare(`
-          INSERT INTO chat_messages(id, sender, message, created_at)
-          SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM chat_messages WHERE sender = ? AND created_at >= ?) < 5
-        `).bind(crypto.randomUUID(), me.id, message, now, me.id, now - 60_000).run();
-        if (!result.meta.changes) return reply({ error: 'Could not send right now.' }, 409);
-        await db.prepare('DELETE FROM chat_messages WHERE created_at < ?').bind(now - 7 * 86_400_000).run();
-        return reply({ ok: true }, 201);
-      }
+      return handleAnonChat({ path, request, url, db, env, me, isAdmin, now, data, canChat: true, reply });
     }
 
     if (path === '/sets') {
@@ -1658,6 +1660,10 @@ export default {
     }
 
     if (path === '/message' && request.method === 'POST') {
+      const mod = await getChatModerationState(db, me.id, now);
+      if (mod.blocked) {
+        return reply({ error: mod.banned ? 'Your account is banned from Study-OS chat.' : 'Your account is currently muted in chat.' }, 403);
+      }
       const message = typeof data.message === 'string' ? data.message.trim() : '';
       if (!idPattern.test(data.recipient || '') || data.recipient === me.id || !message || message.length > 1500) {
         return reply({ error: 'Choose a recipient and write a message of up to 1,500 characters.' }, 400);

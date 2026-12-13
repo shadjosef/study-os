@@ -3039,13 +3039,76 @@ window.StudyCommunity = (() => {
       if (!body) return;
       body.innerHTML = '<p class="muted">Loading admin controls…</p>';
       try {
-        const [overview, courseList, feedbackRes] = await Promise.all([
+        const [overview, courseList, feedbackRes, chatModRes] = await Promise.all([
           request('/admin/overview'),
           request('/admin/courses').catch(() => ({ courses: [] })),
           request('/feedback').catch(() => ({ items: [] })),
+          request('/admin/chat/moderation').catch(() => ({ reports: [], moderated: [] })),
         ]);
         if (!body.isConnected) return;
         renderAdminBody(body, overview);
+
+        const chatReports = Array.isArray(chatModRes?.reports) ? chatModRes.reports : [];
+        const chatModList = Array.isArray(chatModRes?.moderated) ? chatModRes.moderated : [];
+        const modSec = document.createElement('section');
+        modSec.className = 'panel course-review';
+        modSec.innerHTML = `
+          <div class="row-between" style="gap:8px;flex-wrap:wrap">
+            <div>
+              <h3 style="margin:0">Chat Moderation &amp; Anonymous Reports</h3>
+              <small class="muted">Real account identities behind anonymous messages are resolved here only for Admin moderation.</small>
+            </div>
+            <div class="row-actions" style="gap:6px">
+              <span class="badge ${chatReports.length ? 'bad' : 'good'}">${chatReports.length} open report${chatReports.length === 1 ? '' : 's'}</span>
+              <span class="badge">${chatModList.length} muted/banned</span>
+            </div>
+          </div>
+          ${chatReports.length ? `<div class="course-review-list" style="margin-top:10px">${chatReports.map((r) => `
+            <div class="course-review-item" style="align-items:flex-start">
+              <div>
+                <strong>Target: ${esc(r.targetNickname || 'Member')}</strong>
+                <span class="badge" style="margin-left:6px">${esc(r.scope === 'anon_dm' ? 'Anon DM' : '#Community')}</span>
+                <small class="muted" style="margin-left:6px">Reported by ${esc(r.reporterNickname || 'Student')}</small>
+                <div style="font-size:12.5px;margin-top:4px">${esc(r.reason || '')}</div>
+                ${r.excerpt ? `<div class="muted" style="font-size:12px;margin-top:2px;font-style:italic">“${esc(r.excerpt)}”</div>` : ''}
+              </div>
+              <div class="row-actions" style="gap:5px;flex-wrap:wrap">
+                <button type="button" class="ghost-btn" data-chat-mod="mute_24h" data-report-id="${esc(r.id)}" data-msg-id="${esc(r.messageId || '')}" data-profile-id="${esc(r.targetProfileId)}" style="padding:4px 8px;font-size:12px">Mute 24h</button>
+                <button type="button" class="ghost-btn" data-chat-mod="mute_7d" data-report-id="${esc(r.id)}" data-msg-id="${esc(r.messageId || '')}" data-profile-id="${esc(r.targetProfileId)}" style="padding:4px 8px;font-size:12px">Mute 7d</button>
+                <button type="button" class="ghost-btn" data-chat-mod="ban" data-report-id="${esc(r.id)}" data-msg-id="${esc(r.messageId || '')}" data-profile-id="${esc(r.targetProfileId)}" style="padding:4px 8px;font-size:12px;color:var(--bad,#b91c1c)">Ban Chat</button>
+                <button type="button" class="ghost-btn" data-chat-mod="dismiss_report" data-report-id="${esc(r.id)}" style="padding:4px 8px;font-size:12px">Dismiss</button>
+              </div>
+            </div>
+          `).join('')}</div>` : '<p class="muted" style="margin:8px 0 0;font-size:12.5px">No open chat reports.</p>'}
+          ${chatModList.length ? `<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">
+            <div style="font-size:12px;font-weight:700;margin-bottom:6px">Active Chat Mutes &amp; Bans</div>
+            ${chatModList.map((m) => `
+              <div class="row-between" style="font-size:12.5px;padding:4px 0;gap:8px">
+                <span><strong>${esc(m.nickname)}</strong> · <span class="badge ${m.banned ? 'bad' : 'warn'}">${m.banned ? 'Banned' : `Muted until ${esc(formatOsloDate(m.mutedUntil))}`}</span> <small class="muted">${esc(m.reason || '')}</small></span>
+                <button type="button" class="ghost-btn" data-chat-mod="unmute" data-profile-id="${esc(m.profileId)}" style="padding:3px 8px;font-size:11.5px">Unmute / Unban</button>
+              </div>
+            `).join('')}
+          </div>` : ''}
+        `;
+        body.appendChild(modSec);
+        modSec.querySelectorAll('[data-chat-mod]').forEach((btn) => {
+          btn.onclick = async () => {
+            btn.disabled = true;
+            try {
+              await request('/admin/chat/moderate', {
+                action: btn.dataset.chatMod,
+                reportId: btn.dataset.reportId || '',
+                messageId: btn.dataset.msgId || '',
+                profileId: btn.dataset.profileId || '',
+              });
+              toast('Moderation updated.');
+              await loadAdmin();
+            } catch (err) {
+              toast(err?.message || 'Moderation failed.');
+              btn.disabled = false;
+            }
+          };
+        });
 
         const fbItems = Array.isArray(feedbackRes?.items) ? feedbackRes.items : [];
         const fbSec = document.createElement('section');
@@ -6817,7 +6880,24 @@ window.StudyCommunity = (() => {
     uploadMaterial,
     deleteMaterial,
     openMaterial,
-    postChatMessage: (message) => request('/chat', { message: String(message || '').trim() }),
+    postChatMessage: (message, opts = {}) => request('/chat', {
+      message: String(message || '').trim(),
+      isAnon: Boolean(opts?.isAnon),
+      replyToId: opts?.replyToId || '',
+      attachmentId: opts?.attachmentId || '',
+    }),
+    registerChatE2eeKey: (pubJwk) => request('/chat/e2ee-key', { pubJwk }),
+    uploadChatAttachment: (payload) => request('/chat/upload', payload),
+    fetchChatAttachment: (id) => request(`/chat/attachment?id=${encodeURIComponent(String(id || ''))}`),
+    startAnonDm: (messageId) => request('/chat/anon-dm/start', { messageId: String(messageId || '') }),
+    fetchAnonDmThreads: () => request('/chat/anon-dm'),
+    fetchAnonDmMessages: (threadId) => request(`/chat/anon-dm/messages?threadId=${encodeURIComponent(String(threadId || ''))}`),
+    sendAnonDmMessage: (payload) => request('/chat/anon-dm/send', payload),
+    toggleAnonDmReveal: (threadId, reveal = true) => request('/chat/anon-dm/reveal', { threadId, reveal: Boolean(reveal) }),
+    reportChatMessage: (payload) => request('/chat/report', payload),
+    blockAnonPeer: (payload) => request('/chat/block-anon', payload),
+    adminChatModeration: () => request('/admin/chat/moderation'),
+    adminModerateChat: (payload) => request('/admin/chat/moderate', payload),
     fetchInbox: () => (api && token ? request('/inbox') : Promise.resolve(null)),
     markAgentNotesRead: () => (api && token ? request('/inbox/agent-notes/read', {}) : Promise.resolve(null)),
     sendAdminNudge: (payload) => request('/admin/nudge', payload),
