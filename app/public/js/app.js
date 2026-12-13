@@ -5112,6 +5112,16 @@ window.StudyApp = (() => {
 
   let deferredBiSyncPromptAfterTour = false;
 
+  function hasSeenSpotlightTourV3() {
+    const pid = String(window.StudyCommunity?.getCurrentProfile?.()?.id || '').trim();
+    const key = pid ? `study-os-spotlight-tour-v3:${pid}` : 'study-os-spotlight-tour-v3';
+    try {
+      return localStorage.getItem(key) === 'done';
+    } catch {
+      return false;
+    }
+  }
+
   function maybePromptFirstLoginBiSync({ afterTour = false } = {}) {
     if (!isStaticWeb || !window.StudyCommunity?.isSignedIn?.()) return;
     const st = getBiSyncStatus();
@@ -5123,9 +5133,9 @@ window.StudyApp = (() => {
     } catch {
       return;
     }
-    // Always let the Cinema Walkthrough introduce Study-OS first on new sign-up,
-    // then cleanly prompt Canvas extension setup right after the user finishes or closes the tour.
-    if (!afterTour && window.StudySpotlightTour?.isPendingOrUnseen?.()) {
+    // Always let the Cinema Walkthrough introduce Study-OS first on new sign-up (even while
+    // spotlight-tour.js is still lazy-loading), then prompt Canvas extension right after close.
+    if (!afterTour && (!hasSeenSpotlightTourV3() || window.StudySpotlightTour?.isPendingOrUnseen?.())) {
       deferredBiSyncPromptAfterTour = true;
       return;
     }
@@ -19178,7 +19188,7 @@ window.StudyApp = (() => {
       if (signedIn) {
         syncCloudProgress().catch(() => {});
         const allowOnboardingModals = !sharedExamSignIn && !isDesktopAuthFlow && params.get('connect_extension') !== '1' && !oauthReturn?.needsJoin && !oauthReturn?.linked;
-        if (allowOnboardingModals && !window.StudySpotlightTour?.hasSeen?.()) {
+        if (allowOnboardingModals && !hasSeenSpotlightTourV3()) {
           window.StudySpotlightTour?.maybeStartAfterSignup?.();
         }
         if (isStaticWeb && allowOnboardingModals && !members.isUnlocked()) {
