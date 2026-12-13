@@ -503,7 +503,12 @@
         for (const m of mutations) {
           if (m.type === 'childList' && m.addedNodes && m.addedNodes.length > 0) {
             for (const n of m.addedNodes) {
-              if (n.nodeType === 1 && !n.classList?.contains('ref-src-cite')) {
+              if (
+                n.nodeType === 1
+                && !n.classList?.contains('ref-src-cite')
+                && n.tagName !== 'MARK'
+                && n.dataset?.refHit !== '1'
+              ) {
                 hasAdded = true;
                 break;
               }

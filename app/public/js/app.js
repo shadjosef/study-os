@@ -14431,12 +14431,21 @@ window.StudyApp = (() => {
           },
         })
       : null;
-    outlineSearchEl?.addEventListener('input', () => {
+    let outlineFilterTimer = 0;
+    const applyOutlineFilter = () => {
       paintOutline();
       outlineKbd?.sync?.();
       if (!outlineSearchEl.value.trim()) {
         window.StudyUI.highlightReference?.(document.getElementById('ref-pane-body'), '');
       }
+    };
+    outlineSearchEl?.addEventListener('input', () => {
+      clearTimeout(outlineFilterTimer);
+      if (!outlineSearchEl.value.trim()) {
+        applyOutlineFilter();
+        return;
+      }
+      outlineFilterTimer = setTimeout(applyOutlineFilter, 65);
     });
 
     const loadReader = async (entry, fileOverride = '', heading = '') => {

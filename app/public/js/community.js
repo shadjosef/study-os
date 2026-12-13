@@ -1816,6 +1816,7 @@ window.StudyCommunity = (() => {
           const unlocked = await finalizeCodeAndArchive();
           toast(unlocked ? `Welcome back, ${res.nickname}! Course PDFs unlocked.` : `Welcome back, ${res.nickname}!`);
           await onSignedIn();
+          window.StudySpotlightTour?.maybeStartAfterSignup?.();
         } catch (err) {
           status.textContent = err.message || 'Google sign-in failed.';
         }
@@ -1951,6 +1952,7 @@ window.StudyCommunity = (() => {
           const unlocked = await finalizeCodeAndArchive();
           toast(unlocked ? `Welcome back, ${res.nickname}! Course PDFs unlocked.` : `Welcome back, ${res.nickname}!`);
           await onSignedIn();
+          window.StudySpotlightTour?.maybeStartAfterSignup?.();
         } catch (err) {
           status.textContent = err?.name === 'NotAllowedError'
             ? 'Passkey sign-in was cancelled.'
@@ -2005,6 +2007,7 @@ window.StudyCommunity = (() => {
       const unlocked = await finalizeCodeAndArchive();
       toast(unlocked ? `Linked as ${res.nickname}! Course PDFs unlocked.` : `Linked as ${res.nickname}!`);
       await onSignedIn();
+      window.StudySpotlightTour?.maybeStartAfterSignup?.();
     }, status);
 
     action(root.querySelector('#community-sign-in'), async (form, element) => {
@@ -2021,6 +2024,7 @@ window.StudyCommunity = (() => {
       await finalizeCodeAndArchive();
       element.reset();
       await onSignedIn();
+      window.StudySpotlightTour?.maybeStartAfterSignup?.();
     }, status);
 
     if (pendingOAuthJoin?.ticket) {

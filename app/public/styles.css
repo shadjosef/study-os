@@ -11985,8 +11985,6 @@ body.runner-split-wide.runner-split-ref .container {
 }
 .ref-stream-section {
   scroll-margin-top: 8px;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 420px;
 }
 .ref-stream-section + .ref-stream-section {
   margin-top: 18px;
@@ -12079,8 +12077,7 @@ body.runner-split-wide.runner-split-ref .container {
   padding: 12px 14px 22px;
   font-size: calc(13.5px * var(--ref-text-scale, 1));
   line-height: 1.56;
-  contain: layout style paint;
-  will-change: scroll-position;
+  contain: layout style;
 }
 .runner-pane-ref-scroll .markdown-body h1,
 .runner-pane-ref-scroll .markdown-body h2 {
@@ -14218,8 +14215,7 @@ html[data-theme="dark"] .obs-outline-tag.is-related {
 .runner-pane-right,
 .ref-drawer-body,
 .ref-reader-scroll {
-  contain: layout style paint;
-  will-change: scroll-position;
+  contain: layout style;
 }
 .ref-chapter-block h1,
 .ref-chapter-block h2,
@@ -19808,9 +19804,9 @@ html[data-theme="dark"] .katex-error {
 .study-tour-popover {
   position: fixed;
   z-index: 99995;
-  width: min(372px, calc(100vw - 24px));
+  width: min(420px, calc(100vw - 24px));
   padding: 16px 18px 14px;
-  border-radius: 16px;
+  border-radius: 18px;
   background: var(--surface, #ffffff);
   color: var(--ink, #0f172a);
   border: 1px solid color-mix(in srgb, var(--accent, #0f6e57) 30%, var(--line, #dce3df));
@@ -19836,12 +19832,13 @@ html[data-theme="dark"] .study-tour-popover {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
 }
 .tour-card-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 .tour-step-count {
   font-size: 11.5px;
@@ -19849,6 +19846,72 @@ html[data-theme="dark"] .study-tour-popover {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.tour-voice-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.tour-voice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tour-voice-btn.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.tour-voice-mini {
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-alt);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.tour-voice-mini:hover { color: var(--ink); border-color: var(--accent); }
+.tour-voice-mini.is-active {
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel));
+  border-color: var(--accent);
+  color: var(--accent);
+}
+@keyframes tourVoiceBar {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+.tour-voice-wave {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 10px;
+}
+.tour-voice-wave i {
+  display: block;
+  width: 2px;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleY(0.45);
+  transform-origin: bottom;
+}
+.tour-voice-wave.is-speaking i {
+  animation: tourVoiceBar 0.72s ease-in-out infinite;
+}
+.tour-voice-wave.is-speaking i:nth-child(2) { animation-delay: 0.16s; }
+.tour-voice-wave.is-speaking i:nth-child(3) { animation-delay: 0.32s; }
+
 .tour-card-title {
   margin: 0 0 6px;
   font-size: 16px;
@@ -19856,10 +19919,122 @@ html[data-theme="dark"] .study-tour-popover {
   letter-spacing: -0.015em;
 }
 .tour-card-body {
-  margin: 0 0 14px;
+  margin: 0 0 11px;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.52;
   color: var(--muted);
+}
+.tour-ref-demo {
+  display: grid;
+  grid-template-columns: 1.15fr auto 0.9fr;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 11px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: var(--panel-alt);
+  border: 1px solid var(--line);
+}
+.tour-ref-demo-pane {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 7px 8px;
+}
+.tour-ref-demo-pane.is-ref {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.tour-ref-demo-bar {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.tour-ref-pill {
+  font-size: 9px;
+  font-weight: 750;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--panel-alt);
+  color: var(--muted);
+}
+.tour-ref-pill.is-on {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+.tour-ref-demo-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tour-ref-demo-lines span {
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line) 90%, transparent);
+}
+.tour-ref-demo-lines span.is-accent {
+  width: 72%;
+  background: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.tour-ref-demo-lines span.is-short {
+  width: 58%;
+}
+.tour-ref-demo-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.tour-ref-demo-key kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 36%, transparent);
+}
+.tour-ref-demo-key small {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.tour-kbd-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 0 12px;
+}
+.tour-kbd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel-alt);
+  font-size: 11px;
+  color: var(--ink);
+}
+.tour-kbd-chip.is-highlight {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  font-weight: 650;
+}
+.tour-kbd-chip kbd {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--accent);
 }
 .tour-card-foot {
   display: flex;
@@ -19873,8 +20048,11 @@ html[data-theme="dark"] .study-tour-popover {
   gap: 5px;
 }
 .tour-dot {
-  width: 6px;
-  height: 6px;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
   background: var(--line, #cbd5e1);
   transition: width 0.22s ease, background 0.22s ease;
@@ -19894,6 +20072,41 @@ html[data-theme="dark"] .study-tour-popover {
 .tour-btn {
   padding: 6px 12px !important;
   font-size: 12.5px !important;
+}
+
+.runner-ref-o-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel-alt));
+  font-size: 12px;
+  color: var(--ink);
+}
+.runner-ref-o-tip kbd {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+.runner-ref-o-tip-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.runner-ref-o-tip .mini-tool-btn.is-accent {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 700;
 }
 
 /* Course Explorer Concept Subtitles, Clickable Chapter Badges, Full-Row Launch & Compact Fit */
@@ -26732,8 +26945,7 @@ html[data-theme="dark"] .mc-hm-cell.lv-0 {
 .runner-pane-right,
 .ref-drawer-body,
 .ref-reader-scroll {
-  contain: layout style paint;
-  will-change: scroll-position;
+  contain: layout style;
 }
 @supports not (content-visibility: auto) {
   .exp-task-row,

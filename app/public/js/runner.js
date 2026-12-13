@@ -2592,7 +2592,7 @@ window.StudyRunner = (() => {
       window.StudyApp.showRawView('runner');
       clearInterval(tickInterval);
       enterQuestion(activeRun.index);
-      tickInterval = setInterval(tickLiveClocks, 250);
+      tickInterval = setInterval(tickLiveClocks, 500);
       syncGlobalResumeUi();
       const label = activeRun.examTitle || activeRun.courseMeta.shortTitle || activeRun.courseMeta.title;
       toast(`Restored ${label} · Q${activeRun.index + 1} of ${activeRun.questionIds.length}`);
@@ -2605,7 +2605,7 @@ window.StudyRunner = (() => {
     }
 
     clearInterval(tickInterval);
-    tickInterval = setInterval(tickLiveClocks, 250);
+    tickInterval = setInterval(tickLiveClocks, 500);
     persistActiveRun(false);
     syncGlobalResumeUi();
     return { restored: true, opened: false };
@@ -3712,7 +3712,7 @@ window.StudyRunner = (() => {
 
     enterQuestion(activeRun.index);
     maybeAutoEnsurePadSession(currentQuestion());
-    tickInterval = setInterval(tickLiveClocks, 250);
+    tickInterval = setInterval(tickLiveClocks, 500);
     persistActiveRun(true);
     syncGlobalResumeUi();
   }
@@ -7290,7 +7290,23 @@ window.StudyRunner = (() => {
     const preRevealAuditCueHtml = (!st.revealed && !isBlindUnfinished && q.kind !== 'mcq' && !hasWf)
       ? (window.StudyWrittenAudit?.renderPreRevealRetryCueHtml?.(q.id) || '')
       : '';
+    const showRefOCoachmark = Boolean(
+      canOpenReference
+      && !isTriPane
+      && !isBlindUnfinished
+      && !(() => { try { return localStorage.getItem('study-os-ref-o-tip-v1') === '1'; } catch { return true; } })()
+    );
+    const refOCoachmarkHtml = showRefOCoachmark
+      ? `<div class="runner-ref-o-tip" id="runner-ref-o-tip" data-study-help role="status">
+           <span class="runner-ref-o-tip-copy"><strong>Tip:</strong> Press <kbd>${esc((sc.reference || 'o').toUpperCase())}</kbd> anytime to expand side-by-side Reference notes (Needed · Map · Search)</span>
+           <span class="runner-ref-o-tip-actions">
+             <button type="button" class="mini-tool-btn is-accent" id="btn-try-ref-o">Press ${esc((sc.reference || 'o').toUpperCase())} now</button>
+             <button type="button" class="mini-tool-btn" id="btn-dismiss-ref-o" aria-label="Dismiss tip">×</button>
+           </span>
+         </div>`
+      : '';
     const aiAssistedBannerHtml = `
+      ${refOCoachmarkHtml}
       ${preRevealAuditCueHtml}
       <div id="ai-assisted-banner" class="ai-assisted-banner${activeRun.mode === 'exam' ? ' is-exam-failed is-ai-assisted' : ''}" ${showAiAssistedBanner ? '' : 'hidden'}${activeRun.mode === 'exam' ? ' style="border-color:color-mix(in srgb, var(--bad) 45%, var(--line));background:var(--bad-soft)"' : ''}>
         <span><strong${activeRun.mode === 'exam' ? ' style="color:var(--bad)"' : ''}>AI-Assisted</strong> · ${activeRun.mode === 'exam' ? 'Flagged red for solo retry after this exam (study time still counts)' : 'Solo retry will be queued in 1d (study time still counts)'}</span>
@@ -7758,23 +7774,24 @@ window.StudyRunner = (() => {
     });
 
     // Compact Docked Reference Pane: Needed continuous stream, full-height searchable TOC, and background toggle
-    const bindInlineOutlineClicks = () => {
-      card.querySelectorAll('#inline-ref-outline-tree [data-outline-heading]').forEach((btn) => {
-        btn.addEventListener('click', async (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          st.inlineRefTocOpen = false;
-          st.inlineRefData = null;
-          st.inlineRefCacheSig = '';
-          resetInlineRefScroll(q.id);
-          await ensureInlineRefLoaded(q, st, st.inlineRefFile, btn.dataset.outlineHeading || '', { mode: 'section' });
-          if (!activeRun || currentQuestion() !== q) return;
-          renderRunner();
-          window.StudyUI.highlightReference(card.querySelector('.runner-pane-ref-scroll'), st.inlineRefFilter);
-        });
+    const inlineTreeRoot = card.querySelector('#inline-ref-outline-tree');
+    if (inlineTreeRoot) {
+      inlineTreeRoot.addEventListener('click', async (ev) => {
+        const btn = ev.target?.closest?.('[data-outline-heading]');
+        if (!btn || !inlineTreeRoot.contains(btn)) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        st.inlineRefTocOpen = false;
+        st.inlineRefMapOpen = false;
+        st.inlineRefData = null;
+        st.inlineRefCacheSig = '';
+        resetInlineRefScroll(q.id);
+        await ensureInlineRefLoaded(q, st, st.inlineRefFile, btn.dataset.outlineHeading || '', { mode: 'section' });
+        if (!activeRun || currentQuestion() !== q) return;
+        renderRunner();
+        window.StudyUI.highlightReference(card.querySelector('.runner-pane-ref-scroll'), st.inlineRefFilter);
       });
-    };
-    bindInlineOutlineClicks();
+    }
 
     document.getElementById('btn-inline-ref-needed')?.addEventListener('click', async () => {
       st.inlineRefTocOpen = false;
@@ -7808,8 +7825,7 @@ window.StudyRunner = (() => {
     const inlineKbd = (inlineFilterInp && inlineTreeEl && window.StudyUI.bindOutlineSearchKeyboard)
       ? window.StudyUI.bindOutlineSearchKeyboard(inlineFilterInp, inlineTreeEl, { onEscape: () => setInlineTocOpen(false) })
       : null;
-    inlineFilterInp?.addEventListener('input', (ev) => {
-      st.inlineRefFilter = ev.target.value || '';
+    const renderInlineOutlineFilter = () => {
       if (!st.inlineRefFilter.trim()) {
         window.StudyUI.highlightReference?.(card.querySelector('.runner-pane-ref-scroll'), '');
       }
@@ -7831,9 +7847,18 @@ window.StudyRunner = (() => {
           filter: st.inlineRefFilter,
           collapsedByDefault: true,
         });
-        bindInlineOutlineClicks();
         inlineKbd?.sync?.();
       }
+    };
+    let inlineFilterTimer = 0;
+    inlineFilterInp?.addEventListener('input', (ev) => {
+      st.inlineRefFilter = ev.target.value || '';
+      clearTimeout(inlineFilterTimer);
+      if (!st.inlineRefFilter.trim()) {
+        renderInlineOutlineFilter();
+        return;
+      }
+      inlineFilterTimer = setTimeout(renderInlineOutlineFilter, 65);
     });
     if (inlineFilterInp && !inlineKbd) {
       inlineFilterInp.addEventListener('keydown', (ev) => {
@@ -7917,6 +7942,14 @@ window.StudyRunner = (() => {
 
     window.StudyPdf.bindExcerpts(card, st.excerptViews);
     card.querySelector('[data-toggle-ref-pane]')?.addEventListener('click', toggleRunnerReference);
+    card.querySelector('#btn-try-ref-o')?.addEventListener('click', () => {
+      try { localStorage.setItem('study-os-ref-o-tip-v1', '1'); } catch {}
+      toggleRunnerReference();
+    });
+    card.querySelector('#btn-dismiss-ref-o')?.addEventListener('click', () => {
+      try { localStorage.setItem('study-os-ref-o-tip-v1', '1'); } catch {}
+      card.querySelector('#runner-ref-o-tip')?.remove();
+    });
 
     const triGrid = card.querySelector('.runner-split-grid.is-tri-pane');
     if (triGrid) {
@@ -10065,10 +10098,14 @@ window.StudyRunner = (() => {
     const status = document.getElementById('run-pace-status');
     const hintTime = st.hintsUsed * st.handicapPerHintSec;
     const elapsed = st.loggedAttempt?.effectiveSec ?? activeSec + hintTime;
-    const elapsedLabel = clockSec(Math.floor(elapsed));
+    const elapsedFloor = Math.floor(elapsed);
+    const elapsedLabel = clockSec(elapsedFloor);
     const remaining = st.targetSec - elapsed;
     const devPaused = devMode.isActive();
     const paused = st.runningSince === null && !finished;
+    const paceKey = `${elapsedFloor}|${Math.ceil(remaining)}|${paused ? 1 : 0}|${finished ? 1 : 0}|${devPaused ? 1 : 0}|${hintTime}|${st.pauseActive ? 1 : 0}|${st.loggedAttempt?.beatAi ? 1 : 0}`;
+    if (pace && pace.dataset.lastPaceKey === paceKey) return;
+    if (pace) pace.dataset.lastPaceKey = paceKey;
     let tone = 'running';
     let message = `${clockSec(Math.ceil(remaining))} ${uiT('left', 'igjen')}`;
     if (st.loggedAttempt?.beatAi) {
@@ -10914,7 +10951,7 @@ window.StudyRunner = (() => {
     }
     if (activeRun) {
       if (!document.getElementById('view-runner').hidden) renderRunner();
-      tickInterval = setInterval(tickLiveClocks, 250);
+      tickInterval = setInterval(tickLiveClocks, 500);
     }
   }
 
@@ -10952,6 +10989,7 @@ window.StudyRunner = (() => {
       window.StudyApp?.toggleSiteReferenceSidebar?.();
       return;
     }
+    try { localStorage.setItem('study-os-ref-o-tip-v1', '1'); } catch {}
     const q = currentQuestion();
     const refButton = document.getElementById('run-ref-btn');
     if (!q || refButton.hidden) return;

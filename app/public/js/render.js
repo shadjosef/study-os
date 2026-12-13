@@ -1319,19 +1319,25 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     const activeNorm = normalizeHeadingForMatch(activeHeading);
     const primaryNorm = normalizeHeadingForMatch(primaryHeading);
 
-    // Build H2 -> H3 -> H4 nested tree
+    // Build H2 -> H3 -> H4 nested tree with pre-folded search strings
     const chapters = [];
     let curH2 = null;
     let curH3 = null;
     for (const h of items) {
-      const node = { ...h, label: cleanOutlineTitle(h.title), children: [] };
+      const label = cleanOutlineTitle(h.title);
+      const node = {
+        ...h,
+        label,
+        foldedTitle: qTokens.length ? `${foldSearchText(label)} ${foldSearchText(h.title)}` : '',
+        children: [],
+      };
       if (h.level === 2) {
         curH2 = node;
         curH3 = null;
         chapters.push(node);
       } else if (h.level === 3) {
         if (!curH2) {
-          curH2 = { level: 2, title: 'Overview', label: 'Overview', line: 0, children: [] };
+          curH2 = { level: 2, title: 'Overview', label: 'Overview', foldedTitle: 'overview', line: 0, children: [] };
           chapters.push(curH2);
         }
         curH3 = node;
@@ -1340,22 +1346,25 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         if (curH3) curH3.children.push(node);
         else if (curH2) curH2.children.push(node);
         else {
-          curH2 = { level: 2, title: 'Overview', label: 'Overview', line: 0, children: [node] };
+          curH2 = { level: 2, title: 'Overview', label: 'Overview', foldedTitle: 'overview', line: 0, children: [node] };
           chapters.push(curH2);
         }
       }
     }
 
+    const filterMemo = new Map();
     const matchesOwn = (node) => {
       if (!qTokens.length) return true;
       const entry = bodyIndex?.get(node.line);
-      const combined = `${foldSearchText(node.label)} ${foldSearchText(node.title)} ${entry?.folded || entry?.lower || ''}`;
-      return qTokens.every((tok) => combined.includes(tok));
+      const bodyStr = entry?.folded || entry?.lower || '';
+      return qTokens.every((tok) => node.foldedTitle.includes(tok) || bodyStr.includes(tok));
     };
     const matchesFilter = (node) => {
       if (!qTokens.length) return true;
-      if (matchesOwn(node)) return true;
-      return (node.children || []).some(matchesFilter);
+      if (filterMemo.has(node)) return filterMemo.get(node);
+      const res = matchesOwn(node) || (node.children || []).some(matchesFilter);
+      filterMemo.set(node, res);
+      return res;
     };
 
     const nodeHasHighlight = (node) => {
@@ -2329,7 +2338,15 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     noteSel.hidden = drawerNotes.length <= 1;
     if (filterEl) {
       filterEl.value = '';
-      filterEl.oninput = () => renderDrawerOutline();
+      let drawerFilterTimer = 0;
+      filterEl.oninput = () => {
+        clearTimeout(drawerFilterTimer);
+        if (!String(filterEl.value || '').trim()) {
+          renderDrawerOutline();
+          return;
+        }
+        drawerFilterTimer = setTimeout(() => renderDrawerOutline(), 65);
+      };
     }
     if (neededBtn) {
       neededBtn.onclick = () => {

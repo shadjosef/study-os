@@ -70,17 +70,77 @@ test('Report 2 (6f02d350): Runner scroll containers avoid live GPU backdrop blur
   assert.doesNotMatch(zoomPillBlock, /backdrop-filter:\s*blur/i, '.ref-text-zoom-pill must not use live backdrop-filter blur');
 
   const refScrollBlock = css.slice(css.indexOf('.runner-pane-ref-scroll {'), css.indexOf('.runner-pane-ref-scroll {') + 350);
-  assert.match(refScrollBlock, /contain:\s*layout style paint/i);
-  assert.match(refScrollBlock, /will-change:\s*scroll-position/i);
+  assert.match(refScrollBlock, /contain:\s*layout style/i);
+  assert.doesNotMatch(refScrollBlock, /will-change:\s*scroll-position/i, 'Avoid pinning huge multi-MB GPU backing textures');
 
-  const streamSecBlock = css.slice(css.indexOf('.ref-stream-section {'), css.indexOf('.ref-stream-section {') + 220);
-  assert.match(streamSecBlock, /content-visibility:\s*auto/i);
+  const streamSecBlock = css.slice(css.indexOf('.ref-stream-section {'), css.indexOf('.ref-stream-section {') + 120);
+  assert.doesNotMatch(streamSecBlock, /content-visibility:\s*auto/i, 'Avoid scroll-reveal pauses on short Needed stream sections');
 
   // Passive capture scroll listeners
   assert.match(localSources, /document\.addEventListener\('scroll',[\s\S]*?\{\s*capture:\s*true,\s*passive:\s*true\s*\}/);
   assert.match(appJs, /document\.addEventListener\('scroll',[\s\S]*?\{\s*capture:\s*true,\s*passive:\s*true\s*\}/);
   // rAF-throttled scroll recorder in runner.js
   assert.match(runnerJs, /refScrollSavePending/);
+});
+
+test('Report 9 (6332c222): Reference search debouncing, memoized O(N) outline filter, ref-sources mark skip, and 500ms dirty-checked clock tick', () => {
+  const renderSrc = fs.readFileSync(path.join(REPO, 'app/public/js/render.js'), 'utf8');
+  const runnerSrc = fs.readFileSync(path.join(REPO, 'app/public/js/runner.js'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(REPO, 'app/public/js/app.js'), 'utf8');
+  const refSourcesSrc = fs.readFileSync(path.join(REPO, 'app/public/js/ref-sources.js'), 'utf8');
+
+  assert.match(renderSrc, /const filterMemo = new Map\(\);/, 'buildOutlineTreeHtml should memoize matchesFilter');
+  assert.match(renderSrc, /drawerFilterTimer = setTimeout\(\(\) => renderDrawerOutline\(\), 65\)/);
+  assert.match(runnerSrc, /inlineFilterTimer = setTimeout\(renderInlineOutlineFilter, 65\)/);
+  assert.match(appSrc, /outlineFilterTimer = setTimeout\(applyOutlineFilter, 65\)/);
+  assert.match(refSourcesSrc, /n\.tagName !== 'MARK'/);
+  assert.match(runnerSrc, /pace\.dataset\.lastPaceKey === paceKey/);
+  assert.doesNotMatch(runnerSrc, /setInterval\(tickLiveClocks, 250\)/);
+  assert.match(runnerSrc, /setInterval\(tickLiveClocks, 500\)/);
+});
+
+test('Report 10 (e3a5139a): Flagship first-login Spotlight Tour includes O Reference guide, Voiceover + Auto-Play mode, all login triggers, and Runner O coachmark', () => {
+  const tourCode = fs.readFileSync(path.join(REPO, 'app/public/js/spotlight-tour.js'), 'utf8');
+  const communitySrc = fs.readFileSync(path.join(REPO, 'app/public/js/community.js'), 'utf8');
+  const runnerSrc = fs.readFileSync(path.join(REPO, 'app/public/js/runner.js'), 'utf8');
+
+  const sandbox = {
+    window: {
+      StudyUI: { esc: (s) => String(s ?? '') },
+      StudyI18n: { getLang: () => 'en' },
+    },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    console,
+    setTimeout,
+    clearTimeout,
+  };
+  sandbox.window.window = sandbox.window;
+  vm.runInNewContext(tourCode, sandbox, { filename: 'spotlight-tour.js' });
+
+  const tour = sandbox.window.StudySpotlightTour;
+  const steps = tour.getSteps();
+  assert.equal(steps.length, 8);
+  const refStep = steps.find((s) => s.id === 'reference-o');
+  assert.ok(refStep, 'Tour must include dedicated Press O Reference step');
+  assert.equal(refStep.visualDemo, 'runner-ref-o');
+  assert.ok(refStep.shortcuts.some((sc) => sc.key === 'O' && sc.highlight));
+  for (const s of steps) {
+    assert.ok(typeof s.voiceScript === 'string' && s.voiceScript.length > 40, `Step ${s.id} must have a calm voiceover script`);
+  }
+
+  // Voiceover controls & Auto-play support
+  assert.match(tourCode, /study-tour-voice-btn/);
+  assert.match(tourCode, /study-tour-autoplay-btn/);
+  assert.match(tourCode, /study-tour-speed-btn/);
+  assert.match(tourCode, /pickBestSpeechVoice/);
+
+  // All login & signup paths trigger maybeStartAfterSignup (guarded by hasSeen)
+  const triggerCount = (communitySrc.match(/StudySpotlightTour\?\.maybeStartAfterSignup\?\.\(\)/g) || []).length;
+  assert.ok(triggerCount >= 5, `Expected >=5 login/signup tour hooks in community.js, got ${triggerCount}`);
+
+  // Live first-time Runner O coachmark
+  assert.match(runnerSrc, /runner-ref-o-tip/);
+  assert.match(runnerSrc, /study-os-ref-o-tip-v1/);
 });
 
 test('Reports 3 & 4 (70e371dd + a4199428): Reference Needed stream renders chapter hierarchy breadcrumbs, sibling concept rail, cross-chapter bridge, and Concept Map', () => {
