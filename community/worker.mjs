@@ -539,7 +539,7 @@ export default {
       return handlePublicReferenceSheets({ path, request, db, reply });
     }
     if (path === '/exam-recall') {
-      if (!isAllowedWeb) return reply({ error: 'Origin not allowed.' }, 403);
+      if (!isAllowedWeb && !isAllowedDesktop) return reply({ error: 'Origin not allowed.' }, 403);
       return handlePublicExamRecall({ request, url, db, now: Date.now(), data, headers, digest, tokenPattern, reply });
     }
     if (path === '/grades/course' || path === '/grades/summary' || path === '/grades/report') {

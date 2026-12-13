@@ -2129,12 +2129,19 @@ test('Exam Recall (/exam-recall & /admin/exam-recall): allows anonymous & authed
   const userHash = await sha256Hex(userToken);
   const env = { DB: db, WEB_ORIGIN: ALLOWED_ORIGIN, ADMIN_TOKEN_HASH: adminHash };
 
-  // 1. Untrusted origin rejected
+  // 1. Untrusted origin rejected, while Study-OS Desktop loopback origin is allowed
   const badOrig = await worker.fetch(new Request(`${WORKER_URL}/exam-recall?exam=exc3430-2026-fall`, {
     method: 'GET',
     headers: { Origin: 'https://evil.example' },
   }), env);
   assert.equal(badOrig.status, 403);
+
+  const desktopOrig = await worker.fetch(new Request(`${WORKER_URL}/exam-recall?exam=exc3430-2026-fall`, {
+    method: 'GET',
+    headers: { Origin: 'http://127.0.0.1:8765' },
+  }), env);
+  assert.equal(desktopOrig.status, 200);
+  assert.equal(desktopOrig.headers.get('Access-Control-Allow-Origin'), 'http://127.0.0.1:8765');
 
   // 2. Anonymous student posts Q8 memory cleanly
   const postRes = await worker.fetch(new Request(`${WORKER_URL}/exam-recall`, {

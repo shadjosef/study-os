@@ -6,6 +6,31 @@ window.StudyCommunity = (() => {
   const demoKey = 'study-os-demo';
   const pendingCodeKey = 'study-os-pending-access-code';
   const oauthFlowKey = 'study-os-oauth-flow-v1';
+  const DESKTOP_AUTH_FLOW_KEY = 'study-os-desktop-auth-v1';
+  const HOSTED_WEB_ORIGIN = 'https://studyos.no';
+  const ALLOWED_DESKTOP_ORIGINS = new Set(['http://127.0.0.1:8765', 'http://localhost:8765']);
+  const DESKTOP_STATE_RE = /^[A-Za-z0-9_-]{16,128}$/;
+  const DESKTOP_CODE_RE = /^[A-Z2-9]{3}-?[A-Z2-9]{3}$/i;
+  const isDesktopLoopbackHost = () => (
+    window.location?.hostname === '127.0.0.1'
+    || window.location?.hostname === 'localhost'
+    || document.documentElement?.dataset?.studyMode === 'local'
+  );
+  const GOOGLE_MARK_SVG = `
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"></path>
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"></path>
+      <path fill="#FBBC05" d="M5.84 14.09a6.97 6.97 0 0 1 0-4.18V7.07H2.18a11.01 11.01 0 0 0 0 9.86l3.66-2.84z"></path>
+      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"></path>
+    </svg>`;
+  const PASSKEY_MINI_SVG = `
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="8" cy="15" r="4"></circle>
+      <path d="M10.85 12.15L19 4"></path>
+      <path d="M18 5l2 2"></path>
+      <path d="M15 8l2 2"></path>
+    </svg>`;
+  const BRAND_EMBLEM_HTML = `<img class="auth-emblem-img" src="./pwa/icon-192-v2.png" width="54" height="54" alt="" decoding="async">`;
   const { esc, toast, clockSec, workClock } = window.StudyUI;
   const uiIco = (name, opts) => (window.StudyUI && typeof window.StudyUI.icon === 'function' ? window.StudyUI.icon(name, opts) : '');
   const isNbLang = () => window.StudyI18n?.getLang?.() === 'nb';
@@ -997,7 +1022,11 @@ window.StudyCommunity = (() => {
         state,
         verifier,
         redirectUri,
-        returnSearch: mode === 'login' && (returnParams.get('signin') === '1' || returnParams.get('connect_extension') === '1')
+        returnSearch: mode === 'login' && (
+          returnParams.get('signin') === '1'
+          || returnParams.get('connect_extension') === '1'
+          || returnParams.get('desktop_auth') === '1'
+        )
           ? returnParams.toString() : '',
         createdAt: Date.now(),
       }));
@@ -1031,8 +1060,218 @@ window.StudyCommunity = (() => {
     window.location.assign(url.toString());
   }
 
+  function parseDesktopAuthRequest(search = window.location.search) {
+    try {
+      const params = new URLSearchParams(search || '');
+      if (params.get('desktop_auth') !== '1') return null;
+      const rawOrigin = String(params.get('desktop_origin') || '').trim().replace(/\/+$/, '');
+      const state = String(params.get('desktop_state') || '').trim();
+      if (!ALLOWED_DESKTOP_ORIGINS.has(rawOrigin) || !DESKTOP_STATE_RE.test(state)) return null;
+      return { origin: rawOrigin, state, host: rawOrigin.replace(/^http:\/\//i, '') };
+    } catch {
+      return null;
+    }
+  }
+
+  function clearDesktopAuthParamsFromUrl() {
+    try {
+      const clean = new URLSearchParams(window.location.search);
+      let changed = false;
+      for (const k of ['desktop_auth', 'desktop_origin', 'desktop_state', 'desktop_code']) {
+        if (clean.has(k)) {
+          clean.delete(k);
+          changed = true;
+        }
+      }
+      if (!changed) return;
+      const nextSearch = clean.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash || ''}`;
+      window.history.replaceState({}, '', nextUrl);
+    } catch {}
+  }
+
+  function startDesktopWebAuthRedirect({ prefillCode = '' } = {}) {
+    const origin = String(window.location?.origin || '').replace(/\/+$/, '');
+    if (!ALLOWED_DESKTOP_ORIGINS.has(origin)) {
+      throw new Error('Desktop sign-in relay is only available from local Study-OS Desktop.');
+    }
+    const state = toBase64Url(crypto.getRandomValues(new Uint8Array(24)));
+    try {
+      sessionStorage.setItem(DESKTOP_AUTH_FLOW_KEY, JSON.stringify({
+        state,
+        origin,
+        createdAt: Date.now(),
+      }));
+    } catch {
+      throw new Error('Enable browser storage to complete 1-click Desktop sign-in.');
+    }
+    const target = new URL('/', HOSTED_WEB_ORIGIN);
+    target.searchParams.set('desktop_auth', '1');
+    target.searchParams.set('desktop_origin', origin);
+    target.searchParams.set('desktop_state', state);
+    const cleanCode = String(prefillCode || getPendingAccessCode() || '').trim().slice(0, 120);
+    if (cleanCode && !/^sos1_/i.test(cleanCode)) {
+      target.searchParams.set('code', cleanCode);
+    }
+    window.location.assign(target.toString());
+    return target.toString();
+  }
+
+  async function handleDesktopAuthCallback() {
+    if (!api) return null;
+    const params = new URLSearchParams(window.location.search);
+    const desktopCode = String(params.get('desktop_code') || '').trim();
+    const desktopState = String(params.get('desktop_state') || '').trim();
+    if (!desktopCode && !desktopState) return null;
+
+    clearDesktopAuthParamsFromUrl();
+
+    let flow = null;
+    try {
+      const raw = sessionStorage.getItem(DESKTOP_AUTH_FLOW_KEY);
+      sessionStorage.removeItem(DESKTOP_AUTH_FLOW_KEY);
+      flow = raw ? JSON.parse(raw) : null;
+    } catch {}
+
+    const origin = String(window.location?.origin || '').replace(/\/+$/, '');
+    const fresh = flow && (Date.now() - Number(flow.createdAt || 0) < 10 * 60 * 1000);
+    if (
+      !isDesktopLoopbackHost()
+      || !DESKTOP_CODE_RE.test(desktopCode)
+      || !DESKTOP_STATE_RE.test(desktopState)
+      || !fresh
+      || flow.state !== desktopState
+      || flow.origin !== origin
+    ) {
+      toast('Desktop sign-in session expired. Click Continue with studyos.no to try again.');
+      return { handled: true, error: 'expired' };
+    }
+
+    try {
+      const res = await request('/auth/link-redeem', {
+        code: desktopCode,
+        label: `${detectDeviceLabel()} · Desktop`,
+      }, '');
+      if (res?.token) {
+        useProfile(res.token);
+        try { sessionStorage.removeItem(demoKey); } catch {}
+        const pendingCode = getPendingAccessCode();
+        if (pendingCode && !/^sos1_/i.test(pendingCode)) {
+          const codeRes = await redeemAccessCode(pendingCode).catch(() => null);
+          if (codeRes?.archiveUnlocked) clearPendingAccessCode();
+        }
+        currentProfile = await request('/profile').catch(() => null);
+        const unlocked = await syncTransientArchiveFromProfile(currentProfile);
+        if (unlocked) clearPendingAccessCode();
+        toast(unlocked
+          ? `Connected Study-OS Desktop as ${res.nickname}! Course PDFs unlocked.`
+          : `Connected Study-OS Desktop as ${res.nickname}!`);
+        return { handled: true, signedIn: true, desktopLinked: true };
+      }
+      return { handled: true, error: 'empty_response' };
+    } catch (err) {
+      toast(err.message || 'Could not finish linking Study-OS Desktop.');
+      return { handled: true, error: err.message || 'link_failed' };
+    }
+  }
+
+  async function handleDesktopAuthRelay() {
+    if (!api || isDesktopLoopbackHost()) return false;
+    const req = parseDesktopAuthRequest();
+    if (!req) return false;
+    if (!token) {
+      const ok = await requireProfile({ allowDemo: false, forcePrompt: true });
+      if (!ok || !token) {
+        clearDesktopAuthParamsFromUrl();
+        return false;
+      }
+    }
+    if (!currentProfile) {
+      currentProfile = await request('/profile').catch(() => null);
+    }
+    const prof = currentProfile;
+    if (!prof) {
+      clearDesktopAuthParamsFromUrl();
+      return false;
+    }
+
+    const gate = document.getElementById('profile-gate');
+    if (!gate) {
+      clearDesktopAuthParamsFromUrl();
+      return false;
+    }
+    gate.setAttribute('closedby', 'none');
+    return new Promise((resolve) => {
+      const cancel = () => {
+        clearDesktopAuthParamsFromUrl();
+        try { gate.close(); } catch {}
+        resolve(false);
+      };
+      gate.innerHTML = `
+        <div class="auth-card" data-auth-step="desktop-relay">
+          <div class="auth-step-pane" data-step-pane="desktop-relay">
+            <button type="button" class="auth-close-x" id="desktop-relay-close" aria-label="Cancel">${uiIco('x', { size: 15 }) || '×'}</button>
+            <div class="auth-hero-center">
+              <div class="auth-emblem auth-emblem-brand" aria-hidden="true">${BRAND_EMBLEM_HTML}</div>
+              <span class="auth-desktop-pill">Connect Study-OS Desktop</span>
+              <h1 class="auth-title">Approve Desktop Sign-In</h1>
+              <p class="muted auth-sub">Link your account to Study-OS Desktop running locally on <strong>${esc(req.host)}</strong>.</p>
+            </div>
+            <div class="auth-relay-account">
+              ${avatarHtml(prof.nickname, prof.avatar, 40)}
+              <div class="auth-relay-account-copy">
+                <strong>${esc(prof.nickname)}</strong>
+                <small class="muted">Syncs courses, FSRS progress, exams &amp; leaderboard</small>
+              </div>
+            </div>
+            <div class="auth-primary-stack">
+              <button type="button" class="primary-btn auth-passkey-btn" id="desktop-relay-approve">
+                <span>Connect as ${esc(prof.nickname)} →</span>
+              </button>
+              <button type="button" class="ghost-btn auth-create-cta" id="desktop-relay-cancel">Cancel</button>
+            </div>
+            <p id="desktop-relay-status" class="auth-status" role="status"></p>
+          </div>
+        </div>`;
+
+      const statusEl = gate.querySelector('#desktop-relay-status');
+      const approveBtn = gate.querySelector('#desktop-relay-approve');
+      gate.querySelector('#desktop-relay-close').onclick = cancel;
+      gate.querySelector('#desktop-relay-cancel').onclick = cancel;
+      gate.oncancel = (ev) => { ev.preventDefault(); cancel(); };
+      gate.onclick = (ev) => { if (ev.target === gate) cancel(); };
+
+      approveBtn.onclick = async () => {
+        approveBtn.disabled = true;
+        statusEl.textContent = 'Generating one-time Desktop handoff…';
+        try {
+          const res = await request('/auth/link-code', {});
+          const code = String(res?.code || '').trim();
+          if (!code) throw new Error('Could not generate a Desktop link code.');
+          clearDesktopAuthParamsFromUrl();
+          const dest = new URL('/', req.origin);
+          dest.searchParams.set('desktop_code', code);
+          dest.searchParams.set('desktop_state', req.state);
+          statusEl.textContent = 'Returning to Study-OS Desktop…';
+          window.location.assign(dest.toString());
+          resolve(true);
+        } catch (err) {
+          approveBtn.disabled = false;
+          statusEl.textContent = err.message || 'Could not link Study-OS Desktop.';
+        }
+      };
+
+      if (!gate.open) {
+        gate.showModal();
+        gate.focus({ preventScroll: true });
+      }
+    });
+  }
+
   async function handleOAuthCallback() {
     if (!api) return null;
+    const desktopReturn = await handleDesktopAuthCallback();
+    if (desktopReturn) return desktopReturn;
     const params = new URLSearchParams(window.location.search);
     const state = params.get('state');
     const code = params.get('code');
@@ -1365,22 +1604,14 @@ window.StudyCommunity = (() => {
 
   function renderEntry(root, error = '', onSignedIn = render, onDemo, prefillCode = '') {
     window.StudyWebTelemetry?.track?.('auth_open', onDemo ? 'modal' : 'tab');
-    const isDesktopLoopback = (
-      window.location?.hostname === '127.0.0.1'
-      || window.location?.hostname === 'localhost'
-      || document.documentElement?.dataset?.studyMode === 'local'
-    );
+    const isDesktopLoopback = isDesktopLoopbackHost();
+    const desktopAuthReq = !isDesktopLoopback ? parseDesktopAuthRequest() : null;
     const isInAppBrowser = /MicroMessenger|Instagram|FBAN|FBAV|Line\/|Snapchat|Musical_ly|TikTok|BytedanceWebview|Weibo/i.test(navigator.userAgent || '');
     const passkeyReady = supportsPasskeys() && !isDesktopLoopback && !isInAppBrowser;
     const localSchool = readLocalSchool();
     const localMajor = readLocalMajor();
     const cleanPrefill = String(prefillCode || getPendingAccessCode() || '').trim().slice(0, 120);
     if (cleanPrefill) setPendingAccessCode(cleanPrefill);
-    const bookMarkSvg = `
-      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-      </svg>`;
     const legalLineHtml = (verb = 'continuing') => `
       <p class="auth-legal-line">By ${verb}, you agree to our <a href="./terms.html" target="_blank" rel="noopener">Terms</a> and <a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>`;
 
@@ -1390,11 +1621,15 @@ window.StudyCommunity = (() => {
         <div class="auth-step-pane" data-step-pane="entry">
           ${onDemo ? `<button type="button" class="auth-close-x" id="auth-close-x" title="Continue with limited preview" aria-label="Close sign in">${uiIco('x', { size: 15 }) || '×'}</button>` : ''}
           <div class="auth-hero-center">
-            <div class="auth-emblem" aria-hidden="true">${bookMarkSvg}</div>
+            <div class="auth-emblem auth-emblem-brand" aria-hidden="true">${BRAND_EMBLEM_HTML}</div>
+            ${isDesktopLoopback ? '<span class="auth-desktop-pill">Desktop Edition · Local + Cloud</span>' : ''}
             <h1 class="auth-title">Welcome to Study-OS</h1>
-            <p class="muted auth-sub" id="community-signup-intro">Save your progress and sync your university courses.</p>
+            <p class="muted auth-sub" id="community-signup-intro">${isDesktopLoopback
+              ? 'Sign in once to sync your courses, progress &amp; leaderboard with studyos.no.'
+              : 'Save your progress and sync your university courses.'}</p>
           </div>
 
+          ${desktopAuthReq ? `<div class="auth-pass-ready-pill" role="status"><span>${uiIco('check', { size: 13 })} Sign in to connect <strong>Study-OS Desktop</strong> (${esc(desktopAuthReq.host)})</span></div>` : ''}
           ${cleanPrefill ? `<div class="auth-pass-ready-pill" role="status"><span>${uiIco('check', { size: 13 })} Class code <strong>${esc(cleanPrefill)}</strong> applied — sign in to unlock PDFs</span> <button type="button" class="auth-link-btn" id="community-edit-code" style="margin-left:6px;text-decoration:underline;font-size:11.5px">Change</button></div>` : ''}
 
           <div id="community-top-code-wrap" class="auth-access-code-box" hidden>
@@ -1406,12 +1641,14 @@ window.StudyCommunity = (() => {
 
           <div class="auth-primary-stack">
             ${isDesktopLoopback ? `
-              <button type="button" class="primary-btn auth-passkey-btn" id="community-desktop-device-cta">
-                <span>Link Existing studyos.no Account (Device Code)</span>
+              <button type="button" class="primary-btn auth-passkey-btn" id="community-desktop-web-cta">
+                <span>Continue with studyos.no →</span>
               </button>
-              <p class="muted" style="margin:2px 0 6px;font-size:12.5px;text-align:center">
-                On <strong>studyos.no</strong>, open <strong>Settings → Sign-in &amp; Devices → Link another device</strong> for a 6-char code, or use your Recovery Key.
-              </p>
+              <div class="auth-desktop-providers" aria-label="Supported sign-in methods via studyos.no">
+                <span class="auth-provider-chip">${GOOGLE_MARK_SVG}<span>Google</span></span>
+                <span class="auth-provider-chip">${MICROSOFT_ICON_SVG}<span>Microsoft</span></span>
+                <span class="auth-provider-chip">${PASSKEY_MINI_SVG}<span>Passkey</span></span>
+              </div>
             ` : isInAppBrowser ? `
               <p class="muted" id="community-in-app-signup-note" style="margin:0 0 6px;font-size:12px;text-align:center">
                 Open Study-OS in your browser for Google or passkey sign-in.
@@ -1433,15 +1670,26 @@ window.StudyCommunity = (() => {
             ` : ''}
           </div>
 
-          <div class="auth-or" id="community-auth-or" ${passkeyReady ? '' : 'hidden'}><span>or</span></div>
+          <div class="auth-or" id="community-auth-or" ${passkeyReady || isDesktopLoopback ? '' : 'hidden'}><span>or</span></div>
 
-          <button type="button" class="${isInAppBrowser ? 'primary-btn auth-passkey-btn' : 'ghost-btn'} auth-create-cta" id="community-start-signup">${cleanPrefill ? 'Create free account' : 'Create account with a class code'}</button>
+          ${isDesktopLoopback ? `
+            <button type="button" class="ghost-btn auth-create-cta" id="community-desktop-device-cta">Enter 6-character device code or key</button>
+          ` : `
+            <button type="button" class="${isInAppBrowser ? 'primary-btn auth-passkey-btn' : 'ghost-btn'} auth-create-cta" id="community-start-signup">${cleanPrefill ? 'Create free account' : 'Create account with a class code'}</button>
+          `}
 
           <div class="auth-entry-links">
-            <button type="button" class="auth-link-btn" id="community-toggle-code" ${cleanPrefill ? 'hidden' : ''}>Class code</button>
-            <span class="auth-link-dot" id="community-link-dot-1" ${cleanPrefill ? 'hidden' : ''} aria-hidden="true">·</span>
-            <button type="button" class="auth-link-btn" id="community-open-device">Device code</button>
-            ${onDemo ? '<span class="auth-link-dot" aria-hidden="true">·</span><button type="button" class="auth-link-btn" id="community-demo">Preview first</button>' : ''}
+            ${isDesktopLoopback ? `
+              <button type="button" class="auth-link-btn" id="community-start-signup">Create account</button>
+              <span class="auth-link-dot" aria-hidden="true">·</span>
+              <button type="button" class="auth-link-btn" id="community-toggle-code" ${cleanPrefill ? 'hidden' : ''}>Class code</button>
+              ${onDemo ? `<span class="auth-link-dot" id="community-link-dot-1" ${cleanPrefill ? 'hidden' : ''} aria-hidden="true">·</span><button type="button" class="auth-link-btn" id="community-demo">Preview first</button>` : ''}
+            ` : `
+              <button type="button" class="auth-link-btn" id="community-toggle-code" ${cleanPrefill ? 'hidden' : ''}>Class code</button>
+              <span class="auth-link-dot" id="community-link-dot-1" ${cleanPrefill ? 'hidden' : ''} aria-hidden="true">·</span>
+              <button type="button" class="auth-link-btn" id="community-open-device">Device code</button>
+              ${onDemo ? '<span class="auth-link-dot" aria-hidden="true">·</span><button type="button" class="auth-link-btn" id="community-demo">Preview first</button>' : ''}
+            `}
           </div>
 
           <div class="auth-lang-row" data-no-i18n style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;font-size:12px;color:var(--muted)">
@@ -1639,9 +1887,9 @@ window.StudyCommunity = (() => {
     let googleShown = false;
     let extraOAuthShown = false;
     const syncEntryPrimaryCta = () => {
-      const anyPrimary = googleShown || extraOAuthShown || passkeyReady;
+      const anyPrimary = googleShown || extraOAuthShown || passkeyReady || isDesktopLoopback;
       if (authOr) authOr.hidden = !anyPrimary;
-      if (createBtn && !isInAppBrowser) {
+      if (createBtn && !isInAppBrowser && !isDesktopLoopback) {
         createBtn.classList.toggle('primary-btn', !anyPrimary);
         createBtn.classList.toggle('auth-passkey-btn', !anyPrimary);
         createBtn.classList.toggle('ghost-btn', anyPrimary);
@@ -1711,7 +1959,7 @@ window.StudyCommunity = (() => {
       authCfg = cfg || authCfg;
       const { openSignup, googleOpenSignup, oauthOpenSignup, requireCodeOnLogin, archivePassEnabled, microsoftClientId, githubClientId } = authCfg;
       const canOAuthOpenSignup = Boolean(oauthOpenSignup ?? googleOpenSignup);
-      if (createBtn && openSignup) createBtn.textContent = 'Create free account';
+      if (createBtn && openSignup && !isDesktopLoopback) createBtn.textContent = 'Create free account';
       if (inAppSignupNote && !openSignup && !cleanPrefill && authCfg.signupsOpen && googleOpenSignup && !requireCodeOnLogin) {
         inAppSignupNote.textContent = 'Open Study-OS in Safari or Chrome to sign up with Google without a class code.';
       }
@@ -1802,6 +2050,17 @@ window.StudyCommunity = (() => {
     }
 
     if (isDesktopLoopback) {
+      root.querySelector('#community-desktop-web-cta')?.addEventListener('click', (ev) => {
+        const btn = ev.currentTarget;
+        btn.disabled = true;
+        status.textContent = 'Opening studyos.no to link your account…';
+        try {
+          startDesktopWebAuthRedirect({ prefillCode: topCodeInput?.value || cleanPrefill });
+        } catch (err) {
+          btn.disabled = false;
+          status.textContent = err.message || 'Could not open studyos.no sign-in.';
+        }
+      });
       root.querySelector('#community-desktop-device-cta')?.addEventListener('click', () => setStep('device'));
     } else if (!isInAppBrowser) {
       mountGoogleButton(googleSlot, async (idToken) => {
@@ -2101,14 +2360,18 @@ window.StudyCommunity = (() => {
     let activeCode = null;
 
     async function paint() {
+      const isDesktopLoopback = isDesktopLoopbackHost();
       dialog.innerHTML = `
         <div class="row-between" style="margin:0 0 12px">
           <h2 id="security-sheet-title" style="margin:0">Sign-in &amp; Devices</h2>
           <button type="button" class="ios-done-btn" id="security-sheet-close">Done</button>
         </div>
-        <p class="muted" style="margin:0 0 14px;font-size:13.5px">Sign in with Face ID / Touch ID across devices, or generate a 5-minute code to link another phone or computer.</p>
+        <p class="muted" style="margin:0 0 14px;font-size:13.5px">${isDesktopLoopback
+          ? 'Manage linked sessions, generate a 5-minute device code, or connect Google, Microsoft &amp; Passkeys on studyos.no.'
+          : 'Sign in with Face ID / Touch ID across devices, or generate a 5-minute code to link another phone or computer.'}</p>
         <div class="row-actions" style="margin-bottom:12px">
-          ${supportsPasskeys() ? '<button type="button" class="primary-btn" id="sec-add-passkey">+ Add Passkey</button>' : ''}
+          ${supportsPasskeys() && !isDesktopLoopback ? '<button type="button" class="primary-btn" id="sec-add-passkey">+ Add Passkey</button>' : ''}
+          ${isDesktopLoopback ? '<a class="primary-btn" href="https://studyos.no/?view=settings" target="_blank" rel="noopener">Manage on studyos.no ↗</a>' : ''}
           <button type="button" class="ghost-btn" id="sec-gen-link-code">Generate 5-min device code</button>
         </div>
         <div id="sec-link-code-box" class="admin-created-code" hidden></div>
@@ -2211,11 +2474,6 @@ window.StudyCommunity = (() => {
       try {
         const { passkeys, sessions, googleEnabled, google, microsoftEnabled, microsoft, githubEnabled, github } = await request('/auth/devices');
         const fmt = (ms) => ms ? new Date(ms).toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' }) : tr('Never', 'Aldri');
-        const isDesktopLoopback = (
-          window.location?.hostname === '127.0.0.1'
-          || window.location?.hostname === 'localhost'
-          || document.documentElement?.dataset?.studyMode === 'local'
-        );
         const oauthRows = [];
         if (googleEnabled) {
           oauthRows.push(google?.linked ? `
@@ -2225,6 +2483,14 @@ window.StudyCommunity = (() => {
                 <small class="ios-row-sub">${esc(google.emailHint || 'Linked')} · Added ${fmt(google.createdAt)}</small>
               </span>
               <button type="button" class="ghost-btn" style="padding:4px 10px;font-size:12px" id="sec-unlink-google">Disconnect</button>
+            </div>
+          ` : isDesktopLoopback ? `
+            <div class="ios-row">
+              <span class="ios-row-copy">
+                <span class="ios-row-label">Google</span>
+                <small class="ios-row-sub">Connect on studyos.no for 1-click Google sign-in</small>
+              </span>
+              <a class="ghost-btn sec-oauth-connect-btn" href="https://studyos.no/?view=settings" target="_blank" rel="noopener">${GOOGLE_MARK_SVG}<span>Open studyos.no ↗</span></a>
             </div>
           ` : `
             <div class="ios-row" style="flex-direction:column;align-items:stretch;gap:8px;padding:12px 14px">
@@ -2242,13 +2508,21 @@ window.StudyCommunity = (() => {
               </span>
               <button type="button" class="ghost-btn" style="padding:4px 10px;font-size:12px" data-unlink-oauth="microsoft">Disconnect</button>
             </div>
+          ` : isDesktopLoopback ? `
+            <div class="ios-row">
+              <span class="ios-row-copy">
+                <span class="ios-row-label">Microsoft</span>
+                <small class="ios-row-sub">Connect on studyos.no to link school or personal Microsoft account</small>
+              </span>
+              <a class="ghost-btn sec-oauth-connect-btn" href="https://studyos.no/?view=settings" target="_blank" rel="noopener">${MICROSOFT_ICON_SVG}<span>Open studyos.no ↗</span></a>
+            </div>
           ` : `
             <div class="ios-row">
               <span class="ios-row-copy">
                 <span class="ios-row-label">Microsoft</span>
-                <small class="ios-row-sub">${isDesktopLoopback ? 'Connect on studyos.no to link school or personal Microsoft account' : 'School (@bi.no, @ntnu.no, …) or Outlook account'}</small>
+                <small class="ios-row-sub">School (@bi.no, @ntnu.no, …) or Outlook account</small>
               </span>
-              <button type="button" class="ghost-btn sec-oauth-connect-btn" data-link-oauth="microsoft" ${isDesktopLoopback ? 'disabled title="Connect on studyos.no"' : ''}>${MICROSOFT_ICON_SVG}<span>Connect</span></button>
+              <button type="button" class="ghost-btn sec-oauth-connect-btn" data-link-oauth="microsoft">${MICROSOFT_ICON_SVG}<span>Connect</span></button>
             </div>
           `);
         }
@@ -2261,13 +2535,21 @@ window.StudyCommunity = (() => {
               </span>
               <button type="button" class="ghost-btn" style="padding:4px 10px;font-size:12px" data-unlink-oauth="github">Disconnect</button>
             </div>
+          ` : isDesktopLoopback ? `
+            <div class="ios-row">
+              <span class="ios-row-copy">
+                <span class="ios-row-label">GitHub</span>
+                <small class="ios-row-sub">Connect on studyos.no to link your GitHub account</small>
+              </span>
+              <a class="ghost-btn sec-oauth-connect-btn" href="https://studyos.no/?view=settings" target="_blank" rel="noopener">${GITHUB_ICON_SVG}<span>Open studyos.no ↗</span></a>
+            </div>
           ` : `
             <div class="ios-row">
               <span class="ios-row-copy">
                 <span class="ios-row-label">GitHub</span>
-                <small class="ios-row-sub">${isDesktopLoopback ? 'Connect on studyos.no to link your GitHub account' : 'Sign in with 1 click using GitHub'}</small>
+                <small class="ios-row-sub">Sign in with 1 click using GitHub</small>
               </span>
-              <button type="button" class="ghost-btn sec-oauth-connect-btn" data-link-oauth="github" ${isDesktopLoopback ? 'disabled title="Connect on studyos.no"' : ''}>${GITHUB_ICON_SVG}<span>Connect</span></button>
+              <button type="button" class="ghost-btn sec-oauth-connect-btn" data-link-oauth="github">${GITHUB_ICON_SVG}<span>Connect</span></button>
             </div>
           `);
         }
@@ -6141,6 +6423,10 @@ window.StudyCommunity = (() => {
     shareSet,
     requireProfile,
     handleOAuthCallback,
+    handleDesktopAuthCallback,
+    handleDesktopAuthRelay,
+    parseDesktopAuthRequest,
+    startDesktopWebAuthRedirect,
     resumePendingOAuthJoin,
     roomRequest,
     duelRequest,

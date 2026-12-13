@@ -181,7 +181,7 @@ window.StudyApp = (() => {
     } catch {}
   }
 
-  const STATIC_WEB_ONLY_PAGES_RE = /^\.\/(welcome|emnebase|bi-oslo|gpa-calculator|notes|study-os)\.html(?:[?#].*)?$/i;
+  const STATIC_WEB_ONLY_PAGES_RE = /^\.\/(welcome|velkommen|emnebase|bi-oslo|universities|gpa-calculator|exchange-gpa-converter|compare|norsk|wiseflow-practice|bi-canvas-timeedit-sync|notes|study-os|python-sandbox|past-exams|tidligere-eksamener)\.html(?:[?#].*)?$/i;
   function resolveStaticWebHref(rawHref) {
     const href = String(rawHref || '').trim();
     if (!isStaticWeb && STATIC_WEB_ONLY_PAGES_RE.test(href)) {
@@ -3057,7 +3057,7 @@ window.StudyApp = (() => {
     } else {
       if (profileAvatar && profileAvatar.classList.contains('ios-profile-has-avatar')) {
         profileAvatar.classList.remove('ios-profile-has-avatar');
-        profileAvatar.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>';
+        profileAvatar.innerHTML = '<img src="./pwa/icon-48-v2.png" width="44" height="44" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block">';
       }
       if (profileName) profileName.textContent = isStaticWeb && communityOn ? 'Study-OS · Demo' : 'Study-OS';
       if (modeBadge) modeBadge.textContent = isStaticWeb ? (communityOn ? tr('Sign in', 'Logg inn') : 'Web') : (communityOn ? tr('Desktop · Sign in', 'Desktop · Logg inn') : 'Desktop');
@@ -16096,7 +16096,27 @@ window.StudyApp = (() => {
             updatedAt: new Date().toISOString(),
           };
           saveWebState(ws);
-          recomputeWebAnalytics();
+          if (isStaticWeb) {
+            recomputeWebAnalytics();
+          } else {
+            const localBlocks = mergedBlocks.map((b) => ({
+              title: b.summary,
+              date: b.date,
+              start: b.startIso,
+              end: b.endIso,
+              startTime: b.startLabel,
+              endTime: b.endLabel,
+              durationMinutes: b.focusMinutes,
+              courseId: b.courseId,
+              blockKind: b.blockKind,
+              dlpfcMode: b.dlpfcMode,
+              recommendedProfile: b.profile,
+            }));
+            const localRes = await apiPost('/api/schedule/import-llm', {
+              payload: JSON.stringify({ format: 'study-os-schedule-v1', blocks: localBlocks }),
+            }).catch(() => null);
+            if (localRes?.bootstrap) boot = localRes.bootstrap;
+          }
           syncCloudProgress().catch(() => {});
           toast(`Planned ${aiBlocks.length} study blocks with ${res.modelLabel || 'Gemini 4 Hydrogen'}${fixedBlocks.length ? ` around ${fixedBlocks.length} classes` : ''}.`);
           renderScheduleStudio();
@@ -19130,9 +19150,10 @@ window.StudyApp = (() => {
       }
       syncSettingsRows();
       renderCourseDirectory();
+      const isDesktopAuthFlow = isStaticWeb && Boolean(window.StudyCommunity?.parseDesktopAuthRequest?.());
       if (signedIn) {
         syncCloudProgress().catch(() => {});
-        if (isStaticWeb && !sharedExamSignIn && params.get('connect_extension') !== '1' && !members.isUnlocked()) {
+        if (isStaticWeb && !sharedExamSignIn && !isDesktopAuthFlow && params.get('connect_extension') !== '1' && !members.isUnlocked()) {
           maybePromptFirstLoginBiSync();
         }
       }
@@ -19142,6 +19163,8 @@ window.StudyApp = (() => {
         window.StudyCommunity?.resumePendingOAuthJoin?.().catch(() => {});
       } else if (oauthReturn?.linked) {
         window.StudyCommunity?.openSecuritySheet?.().catch(() => {});
+      } else if (isDesktopAuthFlow) {
+        window.StudyCommunity?.handleDesktopAuthRelay?.().catch(() => {});
       }
     } catch {
       const hero = document.getElementById('up-next-hero');
