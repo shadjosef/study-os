@@ -241,3 +241,37 @@ test('Report 3dfcda37: Post-answer Task collapse & Horizontal Side-by-Side Refer
   assert.match(cssSrc, /\.runner-split-grid\.is-tri-pane\.is-review-ref/);
   assert.match(cssSrc, /\.runner-collapsed-task/);
 });
+
+test('Reports e9515af1, 5ea1da9a, b044f39c & 6aead5cf: Hydrogen TTFT fix, fullscreen, Gemini Notes inbox, unread bubbles & targeted nudges', () => {
+  const aiMjs = fs.readFileSync(path.join(REPO, 'community/ai.mjs'), 'utf8');
+  const workerSrc = fs.readFileSync(path.join(REPO, 'community/worker.mjs'), 'utf8');
+  const tutorSrc = fs.readFileSync(path.join(REPO, 'app/public/js/ai-tutor.js'), 'utf8');
+  const commSrc = fs.readFileSync(path.join(REPO, 'app/public/js/community.js'), 'utf8');
+  const runnerSrc = fs.readFileSync(path.join(REPO, 'app/public/js/runner.js'), 'utf8');
+  const htmlSrc = fs.readFileSync(path.join(REPO, 'app/public/index.html'), 'utf8');
+
+  // e9515af1: Hydrogen TTFT-only stream abort + single retry before fallback
+  assert.match(aiMjs, /const isStream = String\(endpoint \|\| ''\)\.includes\('streamGenerateContent'\)/);
+  assert.match(aiMjs, /clearTimeout\(timer\)/);
+  assert.match(aiMjs, /if \(modelId === 'gemini-4-hydrogen'\)/);
+
+  // 5ea1da9a: Fullscreen toggle button + Shift+F + Gemini Notes inbox endpoints & UI
+  assert.match(htmlSrc, /id="run-fullscreen-btn"/);
+  assert.match(runnerSrc, /function toggleRunnerFullscreen\(\)/);
+  assert.match(workerSrc, /path === '\/admin\/agent-note'/);
+  assert.match(workerSrc, /path === '\/inbox\/agent-notes\/read'/);
+  assert.match(tutorSrc, /id="sc-open-agent-notes"/);
+  assert.match(tutorSrc, /chatView === 'agent_notes'/);
+
+  // b044f39c: Unread notification bubbles on Adamlite, Chat tab, and runner/header triggers
+  assert.match(htmlSrc, /id="hdr-al-dot"/);
+  assert.match(htmlSrc, /id="run-al-dot"/);
+  assert.match(tutorSrc, /function totalChatUnreadCount\(\)/);
+  assert.match(tutorSrc, /function unreadAgentNotesCount\(\)/);
+  assert.match(tutorSrc, /scheduleBgInboxPoll/);
+
+  // 6aead5cf: Admin targeted one-time dismissible pop-up nudge
+  assert.match(workerSrc, /path === '\/admin\/nudge'/);
+  assert.match(commSrc, /const isNudge = d\.kind === 'nudge'/);
+  assert.match(commSrc, /id="admin-nudge-form"/);
+});

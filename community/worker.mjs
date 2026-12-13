@@ -51,6 +51,39 @@ const BASE_SECURITY_HEADERS = Object.freeze({
 });
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'OPTIONS']);
 
+let agentNotesTableReady = false;
+async function ensureAgentNotesTable(db) {
+  if (agentNotesTableReady) return;
+  try {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS agent_notes (
+        id TEXT PRIMARY KEY,
+        profile_id TEXT NOT NULL,
+        sender TEXT NOT NULL DEFAULT 'Gemini',
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'note',
+        read_at INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL
+      )
+    `).run();
+    await db.prepare(`
+      CREATE INDEX IF NOT EXISTS idx_agent_notes_profile
+      ON agent_notes(profile_id, created_at DESC)
+    `).run();
+    agentNotesTableReady = true;
+  } catch {}
+}
+
+function sanitizeNudgeImageUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s.length > 8000) return '';
+  if (/^https:\/\/[^\s"'<>]+$/i.test(s)) return s;
+  if (/^\.\/[a-zA-Z0-9._/-]+\.(?:png|jpg|jpeg|webp|svg|gif)$/i.test(s)) return s;
+  if (/^data:image\/svg\+xml;(?:charset=utf-8|base64),[A-Za-z0-9+/=%._-]+$/i.test(s)) return s;
+  return '';
+}
+
 export function normalizeOrigin(raw) {
   if (typeof raw !== 'string') return '';
   const trimmed = raw.trim();
@@ -857,6 +890,68 @@ export default {
     if (path === '/journal' || path === '/journal/transcribe') {
       return handleJournal({ request, path, db, env, me, isAdmin, now, data, reply });
     }
+    if (path === '/admin/agent-note' && request.method === 'POST') {
+      if (!isAdmin) return reply({ error: 'Admin access required.' }, 403);
+      await ensureAgentNotesTable(db);
+      const rawProfileId = String(data?.profileId || '').trim();
+      const rawNick = String(data?.nickname || '').trim();
+      let targetProfileId = me.id;
+      if (rawProfileId && idPattern.test(rawProfileId)) {
+        targetProfileId = rawProfileId;
+      } else if (rawNick) {
+        const found = await db.prepare('SELECT id FROM profiles WHERE lower(nickname) = lower(?) LIMIT 1').bind(rawNick).first();
+        if (!found) return reply({ error: 'Target member not found.' }, 404);
+        targetProfileId = found.id;
+      }
+      const title = String(data?.title || '').trim().replace(/\s+/g, ' ').slice(0, 140);
+      const body = String(data?.body || '').trim().slice(0, 3200);
+      const sender = String(data?.sender || 'Gemini').trim().slice(0, 40) || 'Gemini';
+      const category = ['tip', 'update', 'answer', 'note'].includes(String(data?.category || '').trim())
+        ? String(data.category).trim()
+        : 'note';
+      if (!title || !body) return reply({ error: 'Title and body are required.' }, 400);
+      const id = crypto.randomUUID();
+      await db.prepare(`
+        INSERT INTO agent_notes(id, profile_id, sender, title, body, category, read_at, created_at)
+        VALUES(?, ?, ?, ?, ?, ?, 0, ?)
+      `).bind(id, targetProfileId, sender, title, body, category, now).run();
+      return reply({ ok: true, id, targetProfileId }, 201);
+    }
+    if (path === '/admin/nudge' && request.method === 'POST') {
+      if (!isAdmin) return reply({ error: 'Admin access required.' }, 403);
+      const rawProfileId = String(data?.profileId || '').trim();
+      const rawNick = String(data?.nickname || '').trim();
+      let target = null;
+      if (rawProfileId && idPattern.test(rawProfileId)) {
+        target = await db.prepare('SELECT id, nickname FROM profiles WHERE id = ? LIMIT 1').bind(rawProfileId).first();
+      } else if (rawNick) {
+        target = await db.prepare('SELECT id, nickname FROM profiles WHERE lower(nickname) = lower(?) LIMIT 1').bind(rawNick).first();
+      }
+      if (!target) return reply({ error: 'Target classmate not found.' }, 404);
+      const title = String(data?.title || '').trim().replace(/\s+/g, ' ').slice(0, 140);
+      const message = String(data?.message || '').trim().slice(0, 1200);
+      const emoji = String(data?.emoji || '👀').trim().slice(0, 12) || '👀';
+      const fromLabel = String(data?.fromLabel || me.nickname || 'Admin').trim().slice(0, 40);
+      const buttonLabel = String(data?.buttonLabel || 'Got it!').trim().slice(0, 48) || 'Got it!';
+      const imageUrl = sanitizeNudgeImageUrl(data?.imageUrl || '');
+      const expiresHours = Math.max(1, Math.min(336, Number(data?.expiresHours || 72) || 72));
+      if (!title || !message) return reply({ error: 'Title and message are required.' }, 400);
+      const id = `nudge:${crypto.randomUUID().slice(0, 12)}`;
+      const payload = {
+        kind: 'nudge',
+        emoji,
+        headline: title,
+        message,
+        fromLabel,
+        buttonLabel,
+        ...(imageUrl ? { imageUrl } : {}),
+      };
+      await db.prepare(`
+        INSERT INTO exam_briefings(id, profile_id, course_id, exam_code, title, briefing_json, created_at, dismissed_at, expires_at)
+        VALUES(?, ?, 'community', 'NUDGE', ?, ?, ?, 0, ?)
+      `).bind(id, target.id, title, JSON.stringify(payload), now, now + expiresHours * 3_600_000).run();
+      return reply({ ok: true, id, targetProfileId: target.id, targetNickname: target.nickname }, 201);
+    }
     if (path === '/admin/lineage' || path.startsWith('/admin/lineage/') || path === '/admin/course-intake') {
       return handleAdminLineage({ path, request, url, db, isAdmin, data, now, reply });
     }
@@ -1020,12 +1115,28 @@ export default {
           : Promise.resolve({ results: [] }),
       ]);
 
+      let agentNotes = [];
+      try {
+        await ensureAgentNotesTable(db);
+        const notesRes = await db.prepare(`
+          SELECT id, sender, title, body, category, read_at AS readAt, created_at AS createdAt
+          FROM agent_notes
+          WHERE profile_id = ?
+          ORDER BY created_at DESC
+          LIMIT 30
+        `).bind(me.id).all();
+        agentNotes = notesRes.results || [];
+      } catch {}
+      const unreadAgentNotes = agentNotes.filter((n) => !Number(n.readAt || 0)).length;
+
       return reply({
         now,
         canChat,
         me: { id: me.id, nickname: me.nickname, avatar: me.avatar || '' },
         contacts: contactsRes.results || [],
         messages: msgsRes.results || [],
+        agentNotes,
+        unreadAgentNotes,
         duelInvites: (duelsRes.results || []).map((d) => {
           let isAsync = false;
           if (d.roomCode && typeof d.roomDeck === 'string' && d.roomDeck) {
@@ -1060,6 +1171,14 @@ export default {
         }),
         communityChat: chatRes.results || [],
       });
+    }
+    if (path === '/inbox/agent-notes/read' && request.method === 'POST') {
+      try {
+        await ensureAgentNotesTable(db);
+        await db.prepare('UPDATE agent_notes SET read_at = ? WHERE profile_id = ? AND read_at = 0')
+          .bind(now, me.id).run();
+      } catch {}
+      return reply({ ok: true });
     }
     if (path === '/shares') {
       if (request.method === 'GET') {

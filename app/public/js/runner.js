@@ -11381,7 +11381,7 @@ window.StudyRunner = (() => {
       const runnerHeader = document.getElementById('runner-header');
       if (!runnerHeader || runnerHeader.hidden) return;
       const h = runnerHeader.offsetHeight || 72;
-      const topGap = window.innerWidth >= 721 ? 16 : 6;
+      const topGap = window.innerWidth >= 721 ? 8 : 5;
       document.body.style.setProperty('--runner-sticky-top', `${h + topGap}px`);
     });
   }
@@ -11409,7 +11409,32 @@ window.StudyRunner = (() => {
     window.StudyApp?.openShareRunDialog?.(spec);
   }
 
+  function toggleRunnerFullscreen() {
+    if (typeof document === 'undefined') return;
+    try {
+      if (document.fullscreenElement) {
+        document.exitFullscreen?.().catch(() => {});
+      } else {
+        document.documentElement?.requestFullscreen?.().catch(() => {
+          toast('Tip: press ⌃⌘F (Mac) or F11 (Windows) for browser fullscreen.');
+        });
+      }
+    } catch {
+      toast('Tip: press ⌃⌘F (Mac) or F11 (Windows) for browser fullscreen.');
+    }
+  }
+
   function bindRunnerGlobals() {
+    document.getElementById('run-fullscreen-btn')?.addEventListener('click', toggleRunnerFullscreen);
+    document.addEventListener('fullscreenchange', () => {
+      const active = Boolean(document.fullscreenElement);
+      const fsBtn = document.getElementById('run-fullscreen-btn');
+      if (fsBtn) {
+        fsBtn.setAttribute('aria-pressed', String(active));
+        fsBtn.classList.toggle('is-active', active);
+      }
+      syncRunnerStickyOffset();
+    });
     const runnerHeader = document.getElementById('runner-header');
     new ResizeObserver(() => {
       syncRunnerStickyOffset();
@@ -11571,6 +11596,12 @@ window.StudyRunner = (() => {
           peek.click();
           consumeShortcut();
         }
+        return;
+      }
+
+      if (e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'f') {
+        toggleRunnerFullscreen();
+        consumeShortcut();
         return;
       }
 

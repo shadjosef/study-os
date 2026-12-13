@@ -584,8 +584,9 @@ async function fetchGeminiWithThinkingFallback(apiKey, modelId, endpoint, bodyBa
     stylesToTry = ['none'];
   }
 
-  const baseTimeoutMs = thinking === 'high' ? 45_000 : thinking === 'medium' ? 32_000 : thinking === 'low' ? 24_000 : 18_000;
-  const timeoutMs = baseTimeoutMs + (hasImages ? 8_000 : 0);
+  const isStream = String(endpoint || '').includes('streamGenerateContent');
+  const baseTimeoutMs = thinking === 'high' ? 55_000 : thinking === 'medium' ? 42_000 : thinking === 'low' ? 34_000 : 28_000;
+  const timeoutMs = baseTimeoutMs + (hasImages ? 12_000 : 0);
 
   let lastRes = null;
   for (const style of stylesToTry) {
@@ -594,20 +595,57 @@ async function fetchGeminiWithThinkingFallback(apiKey, modelId, endpoint, bodyBa
     if (tc) generationConfig.thinkingConfig = tc;
     else delete generationConfig.thinkingConfig;
 
-    const doReq = () => fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:${endpoint}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify({ ...bodyBase, generationConfig }),
-        signal: AbortSignal.timeout(timeoutMs),
+    const doReq = async () => {
+      // For SSE streams, only guard Time-To-First-Byte (headers) so healthy long replies never abort mid-stream
+      if (isStream) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(new DOMException('The operation timed out.', 'TimeoutError')), timeoutMs);
+        try {
+          const r = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:${endpoint}`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey,
+              },
+              body: JSON.stringify({ ...bodyBase, generationConfig }),
+              signal: ctrl.signal,
+            }
+          );
+          clearTimeout(timer);
+          return r;
+        } catch (err) {
+          clearTimeout(timer);
+          throw err;
+        }
       }
-    );
+      return fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:${endpoint}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify({ ...bodyBase, generationConfig }),
+          signal: AbortSignal.timeout(timeoutMs),
+        }
+      );
+    };
 
-    let res = await doReq();
+    let res;
+    try {
+      res = await doReq();
+    } catch (firstErr) {
+      // Retry primary Hydrogen model once on transient TTFT timeout before falling back to older models
+      if (modelId === 'gemini-4-hydrogen') {
+        await sleep(650);
+        res = await doReq();
+      } else {
+        throw firstErr;
+      }
+    }
     // For primary Hydrogen model, retry briefly on transient 503/429 (honoring Retry-After <= 2.5s) before falling back
     if (modelId === 'gemini-4-hydrogen' && (res.status === 503 || res.status === 429)) {
       for (const defaultDelay of [350, 950, 1800]) {

@@ -3565,9 +3565,39 @@ window.StudyCommunity = (() => {
         </div>
       `;
 
+      const memberOptionsHtml = (members || [])
+        .map((m) => `<option value="${esc(m.id)}">${esc(m.nickname)}${m.school ? ` (${esc(m.school)})` : ''}</option>`)
+        .join('');
+      const adminNudgeSectionHtml = `
+        <div class="admin-section" id="admin-nudge-section">
+          <div class="row-between" style="gap:8px;flex-wrap:wrap">
+            <div>
+              <h3 style="margin:0">Send Targeted Pop-Up Nudge or Inbox Note</h3>
+              <small class="muted">Deliver a 1-click-dismissible friendly pop-up card (never interrupts active exams) or a persistent Gemini Note inside a member's Chat inbox.</small>
+            </div>
+          </div>
+          <form id="admin-nudge-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:10px">
+            <select id="admin-nudge-target" aria-label="Recipient">${memberOptionsHtml}</select>
+            <select id="admin-nudge-mode" aria-label="Delivery mode">
+              <option value="popup">One-time Pop-Up Card</option>
+              <option value="inbox">Inbox Gemini Note</option>
+            </select>
+            <input type="text" id="admin-nudge-title" placeholder="Headline (e.g. Lock in!)" maxlength="140" required>
+            <input type="text" id="admin-nudge-emoji" placeholder="Emoji (optional, e.g. 👀)" maxlength="12" value="👀">
+            <input type="url" id="admin-nudge-img" placeholder="Optional HTTPS image URL" style="grid-column:1 / -1">
+            <textarea id="admin-nudge-msg" rows="2" placeholder="Message body…" maxlength="1200" required style="grid-column:1 / -1"></textarea>
+            <div style="grid-column:1 / -1;display:flex;align-items:center;gap:8px">
+              <button type="submit" class="primary-btn" id="admin-nudge-send-btn">Send</button>
+              <small class="muted" id="admin-nudge-status" role="status"></small>
+            </div>
+          </form>
+        </div>
+      `;
+
       body.innerHTML = `
         ${renderAdminTelemetryHtml(telemetry)}
         ${courseIntakeSectionHtml}
+        ${adminNudgeSectionHtml}
         <div class="admin-section">
           <div class="row-between">
             <h3>Joining access</h3>
@@ -3793,6 +3823,37 @@ window.StudyCommunity = (() => {
         updateSetting({ archivePassEnabled: ev.currentTarget.checked }, ev.currentTarget.checked ? 'Temporary PDF Archive Pass enabled.' : 'Temporary PDF Archive Pass disabled — users will sync their own Canvas.'));
       body.querySelector('#admin-toggle-env-join')?.addEventListener('change', (ev) =>
         updateSetting({ envJoinEnabled: ev.currentTarget.checked }, ev.currentTarget.checked ? 'Legacy env invite enabled.' : 'Legacy env invite disabled.'));
+
+      body.querySelector('#admin-nudge-form')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const targetId = body.querySelector('#admin-nudge-target')?.value || '';
+        const mode = body.querySelector('#admin-nudge-mode')?.value || 'popup';
+        const title = body.querySelector('#admin-nudge-title')?.value?.trim() || '';
+        const emoji = body.querySelector('#admin-nudge-emoji')?.value?.trim() || '👀';
+        const imageUrl = body.querySelector('#admin-nudge-img')?.value?.trim() || '';
+        const message = body.querySelector('#admin-nudge-msg')?.value?.trim() || '';
+        const stEl = body.querySelector('#admin-nudge-status');
+        const btn = body.querySelector('#admin-nudge-send-btn');
+        if (!targetId || !title || !message) return;
+        if (btn) btn.disabled = true;
+        if (stEl) stEl.textContent = 'Sending…';
+        try {
+          if (mode === 'inbox') {
+            await request('/admin/agent-note', { profileId: targetId, title, body: message, category: 'note', sender: 'Admin' });
+            if (stEl) stEl.textContent = 'Sent to member\'s Messages → Gemini Notes!';
+          } else {
+            await request('/admin/nudge', { profileId: targetId, title, message, emoji, imageUrl, buttonLabel: 'Got it!' });
+            if (stEl) stEl.textContent = 'Pop-up nudge queued (shows next time they open Study-OS)!';
+          }
+          body.querySelector('#admin-nudge-title').value = '';
+          body.querySelector('#admin-nudge-msg').value = '';
+          toast('Sent!');
+        } catch (err) {
+          if (stEl) stEl.textContent = err?.message || 'Could not send.';
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
 
       body.querySelector('#admin-copy-new-code')?.addEventListener('click', async () => {
         try {
@@ -5498,10 +5559,13 @@ window.StudyCommunity = (() => {
   function openExamBriefingDialog(briefing, { manual = false } = {}) {
     if (!briefing?.id || !briefing?.data) return;
     if (!manual && window.StudyRunner?.isInExam?.()) return; // Never interrupt active exam
-    latestExamBriefing = briefing;
-    ensureExamBriefingReopenChip(briefing);
-
     const d = briefing.data;
+    const isNudge = d.kind === 'nudge';
+    if (!isNudge) {
+      latestExamBriefing = briefing;
+      ensureExamBriefingReopenChip(briefing);
+    }
+
     const stats = d.stats || {};
     let dlg = document.getElementById('exam-briefing-dialog');
     if (!dlg) {
@@ -5528,6 +5592,34 @@ window.StudyCommunity = (() => {
         request('/briefings/dismiss', { id: briefing.id }).catch(() => {});
       }
     };
+
+    if (isNudge) {
+      const safeImg = typeof d.imageUrl === 'string' && /^(?:https:\/\/|\.\/|data:image\/svg\+xml;)/i.test(d.imageUrl.trim())
+        ? d.imageUrl.trim()
+        : '';
+      dlg.innerHTML = `
+        <div class="eb-nudge-card">
+          ${safeImg
+            ? `<img class="eb-nudge-img" src="${esc(safeImg)}" alt="">`
+            : `<div class="eb-nudge-emoji" aria-hidden="true">${esc(d.emoji || '👀')}</div>`}
+          <h2 id="exam-briefing-title" style="margin:0;font-size:20px;line-height:1.25">${esc(d.headline || briefing.title || 'Quick Study-OS Note')}</h2>
+          <p class="eb-nudge-msg">${esc(d.message || '')}</p>
+          ${d.fromLabel ? `<span class="eb-nudge-from">— ${esc(d.fromLabel)}</span>` : ''}
+          <div style="margin-top:4px">
+            <button type="button" class="primary-btn" id="eb-done-btn">${esc(d.buttonLabel || 'Got it!')}</button>
+          </div>
+        </div>
+      `;
+      const closeAndAck = () => {
+        dismissBriefing(true);
+        if (dlg.open) dlg.close();
+      };
+      dlg.querySelector('#eb-done-btn')?.addEventListener('click', closeAndAck);
+      dlg.addEventListener('cancel', () => dismissBriefing(true), { once: true });
+      examBriefingShownId = briefing.id;
+      if (!dlg.open) dlg.showModal();
+      return;
+    }
 
     const gaps = Array.isArray(d.gaps) ? d.gaps : [];
     const models = Array.isArray(d.modelAnswers) ? d.modelAnswers : [];
@@ -5658,8 +5750,10 @@ window.StudyCommunity = (() => {
 
   function inspectIncomingBriefing(briefing) {
     if (!briefing?.id || !briefing?.data) return;
-    latestExamBriefing = briefing;
-    ensureExamBriefingReopenChip(briefing);
+    if (briefing.data.kind !== 'nudge') {
+      latestExamBriefing = briefing;
+      ensureExamBriefingReopenChip(briefing);
+    }
     if (examBriefingShownId === briefing.id) return;
     if (readSeenBriefings().has(String(briefing.id))) return;
     if (window.StudyRunner?.isInExam?.()) return;
@@ -6653,6 +6747,8 @@ window.StudyCommunity = (() => {
     openMaterial,
     postChatMessage: (message) => request('/chat', { message: String(message || '').trim() }),
     fetchInbox: () => (api && token ? request('/inbox') : Promise.resolve(null)),
+    markAgentNotesRead: () => (api && token ? request('/inbox/agent-notes/read', {}) : Promise.resolve(null)),
+    sendAdminNudge: (payload) => request('/admin/nudge', payload),
     sendDirectMessage: (recipient, message) => request('/message', { recipient: String(recipient || '').trim(), message: String(message || '').trim() }),
     parseMessageDisplay: (text) => {
       const share = extractPlaylistShare(text);

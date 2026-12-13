@@ -2102,7 +2102,7 @@ body.runner-split-wide.runner-split-pdf .container {
 .runner-pane-left {
   position: sticky;
   top: var(--runner-sticky-top, 66px);
-  max-height: max(14rem, calc(100dvh - var(--runner-sticky-top, 66px) - 24px));
+  max-height: max(14rem, calc(100dvh - var(--runner-sticky-top, 66px) - 10px));
   display: flex;
   flex-direction: column;
   background: var(--panel);
@@ -11980,7 +11980,7 @@ body.runner-split-wide.runner-split-ref .container {
 .runner-pane-ref {
   position: sticky;
   top: var(--runner-sticky-top, 66px);
-  max-height: max(14rem, calc(100dvh - var(--runner-sticky-top, 66px) - 24px));
+  max-height: max(14rem, calc(100dvh - var(--runner-sticky-top, 66px) - 10px));
   display: flex;
   flex-direction: column;
   background: var(--panel);
@@ -15329,8 +15329,38 @@ dialog.pdfcraft-dialog::backdrop {
   background: color-mix(in srgb, #d4a02c 14%, var(--panel));
   border-color: color-mix(in srgb, #d4a02c 45%, var(--border));
 }
+.adamlite-hdr-btn,
+.adamlite-run-btn {
+  position: relative;
+}
 .adamlite-run-btn {
   padding: 4px !important;
+}
+.al-hdr-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--panel);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.al-hdr-badge[hidden] {
+  display: none !important;
+}
+#run-fullscreen-btn.is-active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
 }
 .adamlite-hero-mark {
   width: 64px !important;
@@ -22074,15 +22104,128 @@ html[data-theme="dark"] .mp-act-danger { color: #fca5a5; }
 }
 .chat-hdr-dot {
   position: absolute;
-  top: 5px;
-  right: 5px;
+  top: 4px;
+  right: 4px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: #10b981;
   box-shadow: 0 0 0 2px var(--panel);
 }
-.chat-hdr-dot.is-urgent { background: #f59e0b; }
+.chat-hdr-dot.is-urgent { background: #ef4444; }
+.chat-hdr-dot.has-count {
+  top: -3px;
+  right: -3px;
+  width: auto;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.sc-thread-agent-notes {
+  background: color-mix(in srgb, var(--accent) 6%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
+}
+.sc-agent-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  flex-shrink: 0;
+}
+.sc-agent-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+.sc-agent-note-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sc-agent-note-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sc-agent-note-cat {
+  font-size: 10px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.sc-agent-note-cat.is-tip {
+  background: color-mix(in srgb, #6366f1 12%, transparent);
+  color: #6366f1;
+}
+.sc-agent-note-title {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.sc-agent-note-body {
+  font-size: 12.6px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.sc-thread-row.is-unread strong {
+  color: var(--accent);
+}
+.eb-nudge-card {
+  padding: 24px 24px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 440px;
+  margin: 0 auto;
+}
+.eb-nudge-emoji {
+  font-size: 46px;
+  line-height: 1;
+}
+.eb-nudge-img {
+  max-width: 100%;
+  max-height: 220px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  object-fit: contain;
+}
+.eb-nudge-msg {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink);
+  white-space: pre-line;
+}
+.eb-nudge-from {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--muted);
+}
 @container global-hdr (max-width: 1080px) {
   .chat-hdr-label { display: none; }
   .chat-hdr-btn { padding: 6px 8px; }

@@ -299,12 +299,22 @@ window.StudyAiTutor = (() => {
   }
 
   // Register a single language-change listener (never inside per-frame hot functions!)
-  if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined') {
     window.addEventListener('studyos:langchange', () => {
       if (isOpen && !busy) {
         renderPane();
       }
     });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && window.StudyCommunity?.isSignedIn?.()) {
+        refreshInbox({ silent: true });
+      }
+    });
+    setTimeout(() => {
+      if (window.StudyCommunity?.enabled && window.StudyCommunity?.isSignedIn?.()) {
+        refreshInbox({ silent: true }).then(() => scheduleBgInboxPoll());
+      }
+    }, 2500);
   }
 
   function shortContextTag(snap) {
@@ -1248,14 +1258,111 @@ window.StudyAiTutor = (() => {
     updateChatBadgeDot();
   }
 
+  const DM_SEEN_KEY = 'study-os-dm-seen-v1';
+  let unreadAiCount = 0;
+  let bgInboxPollTimer = null;
+
+  function readDmSeenMap() {
+    try {
+      const raw = localStorage.getItem(DM_SEEN_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+      // First run: baseline at 24h ago so ancient threads don't falsely flash unread
+      const init = { _baseline: Date.now() - 86_400_000 };
+      localStorage.setItem(DM_SEEN_KEY, JSON.stringify(init));
+      return init;
+    } catch {
+      return { _baseline: Date.now() - 86_400_000 };
+    }
+  }
+
+  function markPeerDmSeen(peerId, latestTs = Date.now()) {
+    if (!peerId) return;
+    try {
+      const m = readDmSeenMap();
+      m[peerId] = Math.max(Number(m[peerId] || 0), Number(latestTs || Date.now()));
+      localStorage.setItem(DM_SEEN_KEY, JSON.stringify(m));
+    } catch {}
+    updateChatBadgeDot();
+  }
+
+  function unreadDmCountForPeer(peerId) {
+    const meId = inboxData?.me?.id || '';
+    if (!meId || !peerId) return 0;
+    const seenMap = readDmSeenMap();
+    const seenTs = Math.max(Number(seenMap[peerId] || 0), Number(seenMap._baseline || 0));
+    let n = 0;
+    for (const m of (inboxData?.messages || [])) {
+      if (m.sender === peerId && m.recipient === meId && Number(m.createdAt || 0) > seenTs) n += 1;
+    }
+    return n;
+  }
+
+  function totalUnreadDmCount() {
+    const meId = inboxData?.me?.id || '';
+    if (!meId) return 0;
+    const seenMap = readDmSeenMap();
+    const base = Number(seenMap._baseline || 0);
+    let n = 0;
+    for (const m of (inboxData?.messages || [])) {
+      if (m.sender && m.sender !== meId && m.recipient === meId) {
+        const seenTs = Math.max(Number(seenMap[m.sender] || 0), base);
+        if (Number(m.createdAt || 0) > seenTs) n += 1;
+      }
+    }
+    return n;
+  }
+
+  function unreadAgentNotesCount() {
+    if (!inboxData) return 0;
+    if (Array.isArray(inboxData.agentNotes)) {
+      return inboxData.agentNotes.filter((n) => !Number(n.readAt || 0)).length;
+    }
+    return Number(inboxData.unreadAgentNotes || 0);
+  }
+
+  function totalChatUnreadCount() {
+    const duels = Math.max(pendingIncomingDuelCount(), externalPendingDuelCount);
+    return duels + totalUnreadDmCount() + unreadAgentNotesCount();
+  }
+
+  function scheduleBgInboxPoll() {
+    clearTimeout(bgInboxPollTimer);
+    bgInboxPollTimer = null;
+    if (typeof document === 'undefined' || document.hidden) return;
+    if (!window.StudyCommunity?.enabled || !window.StudyCommunity?.isSignedIn?.()) return;
+    if (isOpen && paneTab === 'chat') return; // fast 10s poll already active
+    bgInboxPollTimer = setTimeout(async () => {
+      await refreshInbox({ silent: true });
+      scheduleBgInboxPoll();
+    }, 60_000);
+  }
+
   function updateChatBadgeDot() {
+    const chatUnread = totalChatUnreadCount();
+    const aiUnread = unreadAiCount;
+    const totalUnread = chatUnread + aiUnread;
+    const fmt = (n) => (n > 9 ? '9+' : String(n));
+
     const dot = document.getElementById('hdr-chat-dot');
-    if (!dot) return;
-    const count = Math.max(pendingIncomingDuelCount(), externalPendingDuelCount);
-    dot.hidden = !(count > 0 || inboxData?.canChat);
-    dot.classList.toggle('is-urgent', count > 0);
-    dot.classList.toggle('has-count', count > 0);
-    dot.textContent = count > 0 ? String(Math.min(9, count)) : '';
+    if (dot) {
+      dot.hidden = !(chatUnread > 0 || inboxData?.canChat);
+      dot.classList.toggle('is-urgent', chatUnread > 0);
+      dot.classList.toggle('has-count', chatUnread > 0);
+      dot.textContent = chatUnread > 0 ? fmt(chatUnread) : '';
+    }
+    const hdrAlDot = document.getElementById('hdr-al-dot');
+    if (hdrAlDot) {
+      hdrAlDot.hidden = aiUnread <= 0;
+      hdrAlDot.textContent = aiUnread > 0 ? fmt(aiUnread) : '';
+    }
+    const runAlDot = document.getElementById('run-al-dot');
+    if (runAlDot) {
+      runAlDot.hidden = totalUnread <= 0;
+      runAlDot.textContent = totalUnread > 0 ? fmt(totalUnread) : '';
+    }
   }
 
   function formatRelativeShort(ts, nowTs = Date.now()) {
@@ -1371,7 +1478,8 @@ window.StudyAiTutor = (() => {
   }
 
   function renderTopTabbarHtml(side) {
-    const duelCount = pendingIncomingDuelCount();
+    const chatUnread = totalChatUnreadCount();
+    const aiUnread = unreadAiCount;
     const dockSvg = side === 'right'
       ? '<rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6.2 2.5v11M3.8 6.5h1M3.8 9h1"/>'
       : '<rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M9.8 2.5v11M11.2 6.5h1M11.2 9h1"/>';
@@ -1381,13 +1489,14 @@ window.StudyAiTutor = (() => {
           <button type="button" class="ai-codex-tab ${paneTab === 'ai' ? 'is-active' : 'is-inactive'}" data-pane-tab="ai" role="tab" aria-selected="${paneTab === 'ai'}">
             <img class="adamlite-tab-img" src="${AVATAR_SRC}" alt="" width="16" height="16">
             <span>Adamlite</span>
+            ${aiUnread > 0 ? `<span class="sc-tab-badge">${aiUnread > 9 ? '9+' : aiUnread}</span>` : ''}
           </button>
           <button type="button" class="ai-codex-tab ${paneTab === 'chat' ? 'is-active' : 'is-inactive'}" data-pane-tab="chat" role="tab" aria-selected="${paneTab === 'chat'}">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
             </svg>
             <span>Chat</span>
-            ${duelCount > 0 ? `<span class="sc-tab-badge">${duelCount}</span>` : ''}
+            ${chatUnread > 0 ? `<span class="sc-tab-badge">${chatUnread > 9 ? '9+' : chatUnread}</span>` : ''}
           </button>
         </div>
         <div class="ai-codex-tab-actions">
@@ -1437,6 +1546,33 @@ window.StudyAiTutor = (() => {
     } else if (!inboxData && inboxError) {
       subbarHtml = `<div class="ai-codex-subbar"><span class="ai-codex-sub-title">Messages &amp; Shares</span><button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Retry" aria-label="Retry">${uiIco('refresh', { size: 14 })}</button></div>`;
       bodyHtml = `<div class="sc-empty-state"><p class="muted">${esc(inboxError)}</p><button type="button" class="ghost-btn" id="sc-retry-btn">Try again</button></div>`;
+    } else if (chatView === 'agent_notes') {
+      const notes = Array.isArray(inboxData?.agentNotes) ? inboxData.agentNotes : [];
+      subbarHtml = `
+        <div class="ai-codex-subbar">
+          <button type="button" class="ai-codex-back-btn" id="sc-back-inbox">← Inbox</button>
+          <div class="sc-sub-peer">
+            <strong>✦ Gemini Notes</strong>
+            <span class="sc-pill is-live">Always open</span>
+          </div>
+          <div class="ai-codex-sub-actions">
+            <button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Refresh notes" aria-label="Refresh">${uiIco('refresh', { size: 14 })}</button>
+          </div>
+        </div>`;
+      const catLabel = (c) => (c === 'tip' ? 'Tip' : c === 'update' ? 'Update' : c === 'answer' ? 'Answer' : 'Note');
+      bodyHtml = `
+        <div class="sc-timeline sc-agent-notes-list" id="sc-timeline">
+          ${notes.length ? notes.map((n) => `
+            <article class="sc-agent-note-card">
+              <div class="sc-agent-note-top">
+                <span class="sc-agent-note-cat is-${esc(n.category || 'note')}">${esc(catLabel(n.category))}</span>
+                <small class="muted">${esc(n.sender || 'Gemini')} · ${esc(formatRelativeShort(n.createdAt, nowTs))}</small>
+              </div>
+              <h4 class="sc-agent-note-title">${esc(n.title || '')}</h4>
+              <div class="sc-agent-note-body">${esc(n.body || '').replace(/\n/g, '<br>')}</div>
+            </article>
+          `).join('') : '<div class="sc-empty-state"><p class="muted">No Gemini notes yet. Important shortcuts, audit answers, and key Study-OS updates will land right here so they never get buried in chat history.</p></div>'}
+        </div>`;
     } else if (chatView === 'community') {
       const msgs = [...(inboxData?.communityChat || [])].reverse();
       subbarHtml = `
@@ -1648,9 +1784,25 @@ window.StudyAiTutor = (() => {
           </div>`
         : '';
 
+      const agentNotes = Array.isArray(inboxData?.agentNotes) ? inboxData.agentNotes : [];
+      const agentUnread = unreadAgentNotesCount();
+      const latestAgentNote = agentNotes[0] || null;
+      const agentNotesRowHtml = agentNotes.length
+        ? `<button type="button" class="sc-thread-row sc-thread-agent-notes" id="sc-open-agent-notes">
+            <span class="sc-agent-ico" aria-hidden="true">✦</span>
+            <span class="sc-thread-copy">
+              <span class="sc-thread-top">
+                <strong>Gemini Notes</strong>
+                ${agentUnread > 0 ? `<span class="sc-tab-badge">${agentUnread > 9 ? '9+' : agentUnread}</span>` : `<small class="muted">${esc(formatRelativeShort(latestAgentNote?.createdAt, nowTs))}</small>`}
+              </span>
+              <small class="muted sc-thread-prev">${esc(latestAgentNote?.title || 'Updates, shortcuts & key notes')}</small>
+            </span>
+          </button>`
+        : '';
+
       bodyHtml = `
         <div class="sc-inbox-list">
-          ${!canChat ? '<div class="sc-focus-bar">Focus mode · Shared tasks &amp; duel history stay open. Live chat unlocks on break or 18:00–22:30 Oslo.</div>' : ''}
+          ${!canChat ? '<div class="sc-focus-bar">Focus mode · Shared tasks, Gemini Notes &amp; duel history stay open. Live chat unlocks on break or 18:00–22:30 Oslo.</div>' : ''}
           ${pickerHtml}
           <button type="button" class="sc-thread-row sc-thread-community" id="sc-open-community">
             <span class="sc-comm-icon" aria-hidden="true">#</span>
@@ -1664,10 +1816,12 @@ window.StudyAiTutor = (() => {
                 : 'Unlocks on break or 18:00–22:30 Oslo'}</small>
             </span>
           </button>
+          ${agentNotesRowHtml}
           <div class="sc-section-label">Direct · Shared Tasks &amp; Duels</div>
           ${threads.length ? threads.map((t) => {
             const online = t.mode === 'working' || t.mode === 'break';
-            return `<button type="button" class="sc-thread-row" data-sc-open-dm="${esc(t.peerId)}" data-sc-open-name="${esc(t.name)}">
+            const dmUnread = unreadDmCountForPeer(t.peerId);
+            return `<button type="button" class="sc-thread-row${dmUnread > 0 ? ' is-unread' : ''}" data-sc-open-dm="${esc(t.peerId)}" data-sc-open-name="${esc(t.name)}">
               <span class="lb-avatar-wrap">
                 ${avatarHtml(t.name, t.avatar, 32)}
                 ${online ? `<span class="lb-online-dot ${t.mode === 'break' ? 'is-break' : ''}"></span>` : ''}
@@ -1675,7 +1829,11 @@ window.StudyAiTutor = (() => {
               <span class="sc-thread-copy">
                 <span class="sc-thread-top">
                   <strong>${esc(t.name)}</strong>
-                  ${t.pendingDuels > 0 ? `<span class="sc-tab-badge">${uiIco('swords', { size: 11 })} ${t.pendingDuels}</span>` : `<small class="muted">${esc(formatRelativeShort(t.lastTs, nowTs))}</small>`}
+                  ${dmUnread > 0
+                    ? `<span class="sc-tab-badge">${dmUnread > 9 ? '9+' : dmUnread}</span>`
+                    : t.pendingDuels > 0
+                    ? `<span class="sc-tab-badge">${uiIco('swords', { size: 11 })} ${t.pendingDuels}</span>`
+                    : `<small class="muted">${esc(formatRelativeShort(t.lastTs, nowTs))}</small>`}
                 </span>
                 <small class="muted sc-thread-prev">${esc(t.preview || 'Open thread')}</small>
               </span>
@@ -1718,7 +1876,10 @@ window.StudyAiTutor = (() => {
           renderPane();
           refreshInbox({ silent: Boolean(inboxData) });
         } else {
+          unreadAiCount = 0;
+          updateChatBadgeDot();
           stopInboxPoll();
+          scheduleBgInboxPoll();
           renderPane({ focusInput: true });
         }
       });
@@ -1741,6 +1902,17 @@ window.StudyAiTutor = (() => {
       chatView = 'community';
       renderPane({ preserveChatFocus: true });
     });
+    pane.querySelector('#sc-open-agent-notes')?.addEventListener('click', () => {
+      chatView = 'agent_notes';
+      if (Array.isArray(inboxData?.agentNotes)) {
+        const nowRead = Date.now();
+        inboxData.agentNotes.forEach((n) => { if (!n.readAt) n.readAt = nowRead; });
+        inboxData.unreadAgentNotes = 0;
+      }
+      updateChatBadgeDot();
+      window.StudyCommunity?.markAgentNotesRead?.().catch(() => {});
+      renderPane();
+    });
     pane.querySelector('#sc-new-dm-btn')?.addEventListener('click', () => {
       chatNewPickerOpen = !chatNewPickerOpen;
       chatPickerQuery = '';
@@ -1760,6 +1932,7 @@ window.StudyAiTutor = (() => {
         chatPeerName = btn.dataset.scOpenName || 'Classmate';
         chatView = 'dm';
         chatNewPickerOpen = false;
+        markPeerDmSeen(chatPeerId, Date.now());
         renderPane({ preserveChatFocus: true });
       });
     });
@@ -2799,7 +2972,11 @@ window.StudyAiTutor = (() => {
       assistantMsg.meta = 'Error';
     } finally {
       busy = false;
-      renderPane({ focusInput: true });
+      if (!isOpen || paneTab !== 'ai') {
+        unreadAiCount = Math.min(9, unreadAiCount + 1);
+        updateChatBadgeDot();
+      }
+      renderPane({ focusInput: isOpen && paneTab === 'ai' });
     }
   }
 
@@ -2858,6 +3035,8 @@ window.StudyAiTutor = (() => {
     if (paneTab === 'chat') {
       refreshInbox({ silent: Boolean(inboxData) });
     } else {
+      unreadAiCount = 0;
+      updateChatBadgeDot();
       requestAnimationFrame(() => focusComposerIfReady());
       if (!serverStatus) refreshStatus();
     }
@@ -3013,12 +3192,22 @@ window.StudyAiTutor = (() => {
     });
   }
 
-  if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined') {
     window.addEventListener('studyos:langchange', () => {
       if (isOpen && !busy) {
         renderPane();
       }
     });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && window.StudyCommunity?.isSignedIn?.()) {
+        refreshInbox({ silent: true });
+      }
+    });
+    setTimeout(() => {
+      if (window.StudyCommunity?.enabled && window.StudyCommunity?.isSignedIn?.()) {
+        refreshInbox({ silent: true }).then(() => scheduleBgInboxPoll());
+      }
+    }, 2500);
   }
 
   return {
