@@ -4275,13 +4275,15 @@ window.StudyRunner = (() => {
     const hasNeeded = rel.coreHeadings.length > 0;
     const inNeededMode = hasNeeded && refData?.mode === 'needed';
     const tocOpen = Boolean(st.inlineRefTocOpen);
+    const mapOpen = Boolean(!tocOpen && st.inlineRefMapOpen);
+    const overlayOpen = tocOpen || mapOpen;
     const activeNeededCount = rel.coreHeadings.length + (st.inlineRefShowBg ? rel.backgroundHeadings.length : 0);
 
-    // Compact quick-jump chips in Needed mode (or active section breadcrumb when expanded past Needed)
+    // Compact quick-jump chips in Needed mode (or hierarchical parent > section breadcrumb + prev/next in single-section mode)
     const normHeading = window.StudyUI.normalizeHeadingForMatch || ((x) => String(x || '').trim().toLowerCase().replace(/^#+\s*/, '').replace(/`/g, '').replace(/\s+/g, ' '));
     const primaryNorm = normHeading(rel.primaryHeading || '');
     let jumpStripHtml = '';
-    if (!tocOpen && inNeededMode && Array.isArray(refData?.sections) && refData.sections.length) {
+    if (!overlayOpen && inNeededMode && Array.isArray(refData?.sections) && refData.sections.length) {
       const chips = refData.sections
         .map((sec, idx) => {
           const isPrimary = Boolean(!sec.isBackground && primaryNorm && (normHeading(sec.heading || '') === primaryNorm || normHeading(sec.title || '') === primaryNorm));
@@ -4292,8 +4294,18 @@ window.StudyRunner = (() => {
         ? `<button type="button" class="ref-jump-chip is-bg-toggle${st.inlineRefShowBg ? ' active' : ''}" id="btn-inline-ref-toggle-bg" title="Toggle assumed background sections">${st.inlineRefShowBg ? 'Hide assumed' : `+${rel.backgroundHeadings.length} assumed`}</button>`
         : '';
       jumpStripHtml = `<div class="ref-jump-strip">${chips}${bgPill}</div>`;
-    } else if (!tocOpen && refData?.selectedHeading) {
-      jumpStripHtml = `<div class="ref-jump-strip is-crumb-only"><span class="ref-current-crumb" title="${esc(cleanTitle(refData.selectedHeading))}">${esc(cleanTitle(refData.selectedHeading))}</span></div>`;
+    } else if (!overlayOpen && refData?.selectedHeading) {
+      const hCtx = window.StudyUI.lookupSectionHierarchy?.(tocList, refData.selectedHeading, '') || null;
+      const parentCrumb = hCtx?.chapter && !hCtx.isChapterRoot
+        ? `<button type="button" class="ref-crumb-parent" data-inline-expand-heading="${esc(hCtx.chapter.title)}" title="Expand parent chapter: ${esc(hCtx.chapter.label)}">${esc(hCtx.chapter.shortLabel)}</button><span class="ref-crumb-sep" aria-hidden="true">›</span>`
+        : '';
+      const navBtns = (hCtx?.prevSibling || hCtx?.nextSibling)
+        ? `<span class="ref-crumb-nav">
+             ${hCtx.prevSibling ? `<button type="button" class="ref-crumb-nav-btn" data-inline-expand-heading="${esc(hCtx.prevSibling.title)}" title="Previous: ${esc(hCtx.prevSibling.label)}">←</button>` : ''}
+             ${hCtx.nextSibling ? `<button type="button" class="ref-crumb-nav-btn" data-inline-expand-heading="${esc(hCtx.nextSibling.title)}" title="Next: ${esc(hCtx.nextSibling.label)}">→</button>` : ''}
+           </span>`
+        : '';
+      jumpStripHtml = `<div class="ref-jump-strip is-crumb-only"><div class="ref-crumb-trail">${parentCrumb}<span class="ref-current-crumb" title="${esc(cleanTitle(refData.selectedHeading))}">${esc(cleanTitle(refData.selectedHeading))}</span></div>${navBtns}</div>`;
     }
 
     // Full-height searchable TOC overlay (replaces ugly native <select> and cramped 230px outline box)
@@ -4324,10 +4336,24 @@ window.StudyRunner = (() => {
       <div class="ref-toc-overlay" id="inline-ref-toc-panel"${tocOpen ? '' : ' hidden'}>
         ${noteSwitcherHtml}
         <div class="ref-toc-search-row">
-          <input type="search" id="inp-inline-ref-filter" class="ref-outline-filter" value="${esc(filterVal)}" placeholder="Search headings and text…" aria-label="Search headings and text" autocomplete="off">
+          <input type="search" id="inp-inline-ref-filter" class="ref-outline-filter" value="${esc(filterVal)}" placeholder="Search headings and text… (↑↓ + Enter)" aria-label="Search headings and text" autocomplete="off">
           <button type="button" class="mini-tool-btn" id="btn-inline-ref-toc-done">Done</button>
         </div>
         <div class="obs-outline-tree ref-toc-scroll" id="inline-ref-outline-tree">${outlineTreeHtml}</div>
+      </div>
+    `;
+
+    const mapOverlayHtml = `
+      <div class="ref-map-overlay" id="inline-ref-map-panel"${mapOpen ? '' : ' hidden'}>
+        ${mapOpen && tocList.length && window.StudyUI.renderConceptMapHtml
+          ? window.StudyUI.renderConceptMapHtml(tocList, {
+              primaryHeading: rel.primaryHeading || '',
+              relatedHeadings: rel.relatedHeadings,
+              backgroundHeadings: rel.backgroundSet,
+              activeHeading: refData?.mode === 'section' ? (refData?.selectedHeading || '') : (rel.primaryHeading || ''),
+              isDrawer: false,
+            })
+          : ''}
       </div>
     `;
 
@@ -4344,6 +4370,7 @@ window.StudyRunner = (() => {
         showBg: Boolean(st.inlineRefShowBg),
         isDrawer: false,
         primaryHeading: rel.primaryHeading || '',
+        toc: tocList,
       });
     } else {
       bodyInner = renderMarkdownWithMath(refData.markdown || '');
@@ -4357,11 +4384,15 @@ window.StudyRunner = (() => {
           ${
             hasNeeded
               ? `<div class="ref-mode-tabs" role="group" aria-label="Reference scope">
-                   <button type="button" class="ref-mode-pill${inNeededMode && !tocOpen ? ' active' : ''}" id="btn-inline-ref-needed" title="Continuous stream of sections needed for this exercise">Needed (${activeNeededCount})</button>
+                   <button type="button" class="ref-mode-pill${inNeededMode && !overlayOpen ? ' active' : ''}" id="btn-inline-ref-needed" title="Continuous stream of sections needed for this exercise">Needed (${activeNeededCount})</button>
+                   <button type="button" class="ref-mode-pill${mapOpen ? ' active' : ''}" id="btn-inline-ref-map" aria-expanded="${mapOpen ? 'true' : 'false'}" title="Visual chapter & subtopic hierarchy map">Map</button>
                    <button type="button" class="ref-mode-pill${tocOpen ? ' active' : ''}" id="btn-inline-ref-browse" aria-expanded="${tocOpen ? 'true' : 'false'}" title="Search and browse all chapters">Search</button>
                  </div>`
               : `<strong style="font-size:12.5px">${esc(activeRun.courseMeta?.shortTitle || 'Notes')}</strong>
-                 <button type="button" class="ref-mode-pill${tocOpen ? ' active' : ''}" id="btn-inline-ref-browse" aria-expanded="${tocOpen ? 'true' : 'false'}" title="Search and browse all chapters">Chapters</button>`
+                 <div class="ref-mode-tabs" role="group" aria-label="Reference scope">
+                   <button type="button" class="ref-mode-pill${mapOpen ? ' active' : ''}" id="btn-inline-ref-map" aria-expanded="${mapOpen ? 'true' : 'false'}" title="Visual chapter & subtopic hierarchy map">Map</button>
+                   <button type="button" class="ref-mode-pill${tocOpen ? ' active' : ''}" id="btn-inline-ref-browse" aria-expanded="${tocOpen ? 'true' : 'false'}" title="Search and browse all chapters">Chapters</button>
+                 </div>`
           }
         </div>
         <div class="reader-tools" style="gap:4px">
@@ -4372,7 +4403,8 @@ window.StudyRunner = (() => {
       </div>
       ${jumpStripHtml}
       ${tocOverlayHtml}
-      <div class="runner-pane-ref-scroll"${tocOpen ? ' hidden' : ''}${refData?.available ? ` data-ref-rendered-sig="${esc(st.inlineRefCacheSig || '')}"` : ''}>
+      ${mapOverlayHtml}
+      <div class="runner-pane-ref-scroll"${overlayOpen ? ' hidden' : ''}${refData?.available ? ` data-ref-rendered-sig="${esc(st.inlineRefCacheSig || '')}"` : ''}>
         <div class="markdown-body obs-prose">${bodyInner}</div>
       </div>
     `;
@@ -7382,13 +7414,19 @@ window.StudyRunner = (() => {
           newRefEl.scrollTop = 0;
         }
       }
+      let refScrollSavePending = false;
       newRefEl.addEventListener('scroll', () => {
-        if (!activeRun || !st.inlineRefData?.available) return;
-        activeRun.refScrollByQid = activeRun.refScrollByQid || {};
-        activeRun.refScrollByQid[q.id] = {
-          top: newRefEl.scrollTop,
-          sig: st.inlineRefCacheSig || '',
-        };
+        if (refScrollSavePending || !activeRun || !st.inlineRefData?.available) return;
+        refScrollSavePending = true;
+        requestAnimationFrame(() => {
+          refScrollSavePending = false;
+          if (!activeRun || !st.inlineRefData?.available || !newRefEl.isConnected) return;
+          activeRun.refScrollByQid = activeRun.refScrollByQid || {};
+          activeRun.refScrollByQid[q.id] = {
+            top: newRefEl.scrollTop,
+            sig: st.inlineRefCacheSig || '',
+          };
+        });
       }, { passive: true });
     }
     if (isTriPane && !st.inlineRefData && !st.inlineRefLoading) {
@@ -7740,6 +7778,7 @@ window.StudyRunner = (() => {
 
     document.getElementById('btn-inline-ref-needed')?.addEventListener('click', async () => {
       st.inlineRefTocOpen = false;
+      st.inlineRefMapOpen = false;
       st.inlineRefMode = 'needed';
       st.inlineRefData = null;
       st.inlineRefCacheSig = '';
@@ -7749,15 +7788,27 @@ window.StudyRunner = (() => {
     });
     const setInlineTocOpen = (open) => {
       st.inlineRefTocOpen = Boolean(open);
+      if (st.inlineRefTocOpen) st.inlineRefMapOpen = false;
       renderRunner();
       if (st.inlineRefTocOpen) {
         setTimeout(() => document.getElementById('inp-inline-ref-filter')?.focus(), 20);
       }
     };
+    const setInlineMapOpen = (open) => {
+      st.inlineRefMapOpen = Boolean(open);
+      if (st.inlineRefMapOpen) st.inlineRefTocOpen = false;
+      renderRunner();
+    };
+    document.getElementById('btn-inline-ref-map')?.addEventListener('click', () => setInlineMapOpen(!st.inlineRefMapOpen));
     document.getElementById('btn-inline-ref-browse')?.addEventListener('click', () => setInlineTocOpen(!st.inlineRefTocOpen));
     document.getElementById('btn-inline-ref-toc-done')?.addEventListener('click', () => setInlineTocOpen(false));
     window.StudyRefSources?.attach?.(card.querySelector('.runner-pane-ref-scroll .obs-prose'), document.getElementById('btn-inline-ref-sources'));
-    document.getElementById('inp-inline-ref-filter')?.addEventListener('input', (ev) => {
+    const inlineFilterInp = document.getElementById('inp-inline-ref-filter');
+    const inlineTreeEl = document.getElementById('inline-ref-outline-tree');
+    const inlineKbd = (inlineFilterInp && inlineTreeEl && window.StudyUI.bindOutlineSearchKeyboard)
+      ? window.StudyUI.bindOutlineSearchKeyboard(inlineFilterInp, inlineTreeEl, { onEscape: () => setInlineTocOpen(false) })
+      : null;
+    inlineFilterInp?.addEventListener('input', (ev) => {
       st.inlineRefFilter = ev.target.value || '';
       if (!st.inlineRefFilter.trim()) {
         window.StudyUI.highlightReference?.(card.querySelector('.runner-pane-ref-scroll'), '');
@@ -7781,15 +7832,18 @@ window.StudyRunner = (() => {
           collapsedByDefault: true,
         });
         bindInlineOutlineClicks();
+        inlineKbd?.sync?.();
       }
     });
-    document.getElementById('inp-inline-ref-filter')?.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') {
-        ev.preventDefault();
-        ev.stopPropagation();
-        setInlineTocOpen(false);
-      }
-    });
+    if (inlineFilterInp && !inlineKbd) {
+      inlineFilterInp.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          ev.stopPropagation();
+          setInlineTocOpen(false);
+        }
+      });
+    }
     card.querySelectorAll('[data-inline-ref-note]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         st.inlineRefData = null;
@@ -7799,7 +7853,7 @@ window.StudyRunner = (() => {
         renderRunner();
       });
     });
-    card.querySelectorAll('[data-inline-stream-jump]').forEach((btn) => {
+    const bindInlineStreamJumpBtn = (btn) => {
       btn.addEventListener('click', () => {
         const rawIdx = String(btn.dataset.inlineStreamJump || '').trim();
         if (!rawIdx) return;
@@ -7807,7 +7861,11 @@ window.StudyRunner = (() => {
         const target = card.querySelector(`.runner-pane-ref-scroll [data-ref-stream-idx="${safeIdx}"]`);
         target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
-    });
+    };
+    card.querySelectorAll('.ref-jump-strip [data-inline-stream-jump]').forEach(bindInlineStreamJumpBtn);
+    if (!retainedProse) {
+      card.querySelectorAll('.runner-pane-ref-scroll [data-inline-stream-jump]').forEach(bindInlineStreamJumpBtn);
+    }
     document.getElementById('btn-inline-ref-toggle-bg')?.addEventListener('click', async () => {
       st.inlineRefShowBg = !st.inlineRefShowBg;
       st.inlineRefData = null;
@@ -7816,16 +7874,24 @@ window.StudyRunner = (() => {
       await ensureInlineRefLoaded(q, st, st.inlineRefFile, null, { mode: 'needed' });
       renderRunner();
     });
-    if (!retainedProse) card.querySelectorAll('[data-inline-expand-heading]').forEach((btn) => {
+    const bindInlineExpandBtn = (btn) => {
       btn.addEventListener('click', async () => {
         st.inlineRefTocOpen = false;
+        st.inlineRefMapOpen = false;
         st.inlineRefData = null;
         st.inlineRefCacheSig = '';
         resetInlineRefScroll(q.id);
         await ensureInlineRefLoaded(q, st, st.inlineRefFile, btn.dataset.inlineExpandHeading || '', { mode: 'section' });
         renderRunner();
       });
-    });
+    };
+    card.querySelectorAll('#inline-ref-map-panel [data-inline-expand-heading], .ref-jump-strip [data-inline-expand-heading]').forEach(bindInlineExpandBtn);
+    if (!retainedProse) {
+      card.querySelectorAll('.runner-pane-ref-scroll [data-inline-expand-heading]').forEach(bindInlineExpandBtn);
+      card.querySelectorAll('.runner-pane-ref-scroll [data-inline-open-map]').forEach((btn) => {
+        btn.addEventListener('click', () => setInlineMapOpen(true));
+      });
+    }
     if (!retainedProse) card.querySelector('[data-inline-show-bg]')?.addEventListener('click', async () => {
       st.inlineRefShowBg = true;
       st.inlineRefData = null;
@@ -11045,19 +11111,8 @@ window.StudyRunner = (() => {
     });
     renderAutoPauseHeaderUi();
 
-    // Check-in modal pills & buttons
-    document.querySelectorAll('.rating-pills').forEach((grp) => {
-      grp.querySelectorAll('button').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          grp.querySelectorAll('button').forEach((x) => x.classList.remove('selected'));
-          btn.classList.add('selected');
-        });
-      });
-    });
-    document.querySelectorAll('#checkin-tags .tag-chip').forEach((chip) => {
-      chip.addEventListener('click', () => chip.classList.toggle('selected'));
-    });
-    document.getElementById('checkin-save-btn')?.addEventListener('click', () => finalizeSession(true));
+    // End-of-run metrics summary modal (objective telemetry only — no manual sliders)
+    document.getElementById('checkin-save-btn')?.addEventListener('click', () => finalizeSession(false));
     document.getElementById('checkin-skip-btn')?.addEventListener('click', () => finalizeSession(false));
 
     // Add concise 1-line fallback & Vimium exclusion tip in Settings -> Keyboard Shortcuts footer
@@ -11079,7 +11134,7 @@ window.StudyRunner = (() => {
       const checkinModal = document.getElementById('checkin-modal');
       const imgLightbox = document.getElementById('img-lightbox');
       if (!activeRun || !runnerView || runnerView.hidden || (checkinModal && !checkinModal.hidden)) return;
-      if (e.target?.closest?.('#ai-tutor-pane, #quick-fix-popover, #runner-tools-popover')) return;
+      if (e.target?.closest?.('#ai-tutor-pane, #quick-fix-popover, #runner-tools-popover, #inline-ref-toc-panel, #inline-ref-map-panel, #ref-drawer')) return;
       if (imgLightbox && !imgLightbox.hidden) return;
       // Inside PDF viewer / toolbar, reserve arrow & zoom keys for PDF navigation,
       // but still allow letter shortcuts (like P to pause/unpause, O for Ref, N for Next)!

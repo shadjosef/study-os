@@ -573,7 +573,7 @@ window.StudyProvenance = (() => {
     });
     document.addEventListener('scroll', () => {
       if (activeTrigger) hideHoverCard();
-    }, true);
+    }, { capture: true, passive: true });
     document.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape' && activeTrigger) hideHoverCard();
     });

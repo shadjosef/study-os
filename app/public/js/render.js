@@ -1440,6 +1440,269 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     return rendered || '<p class="muted" style="font-size:12px;padding:6px">No matching sections.</p>';
   }
 
+  function bindOutlineSearchKeyboard(inputEl, treeEl, { onEscape = null } = {}) {
+    if (!inputEl || !treeEl) return { sync: () => {}, destroy: () => {} };
+    if (typeof inputEl._outlineKbdCleanup === 'function') {
+      inputEl._outlineKbdCleanup();
+    }
+
+    const getVisibleLinks = () => {
+      const links = [...treeEl.querySelectorAll('button.obs-outline-link')];
+      return links.filter((btn) => {
+        if (btn.hidden || btn.disabled) return false;
+        let det = btn.closest('details.obs-outline-branch');
+        while (det && treeEl.contains(det)) {
+          if (!det.open) {
+            const sum = det.firstElementChild;
+            if (!sum || sum.tagName !== 'SUMMARY' || !sum.contains(btn)) return false;
+          }
+          det = det.parentElement?.closest('details.obs-outline-branch');
+        }
+        return true;
+      });
+    };
+
+    const setActiveIdx = (idx, { scroll = true } = {}) => {
+      const links = getVisibleLinks();
+      links.forEach((b) => {
+        b.classList.remove('is-kbd-active');
+        b.removeAttribute('aria-selected');
+      });
+      if (!links.length || idx === null || idx === undefined) return null;
+      const wrapped = ((idx % links.length) + links.length) % links.length;
+      const target = links[wrapped];
+      target.classList.add('is-kbd-active');
+      target.setAttribute('aria-selected', 'true');
+      if (scroll && typeof target.scrollIntoView === 'function') {
+        try {
+          target.scrollIntoView({ block: 'nearest' });
+        } catch {
+          target.scrollIntoView();
+        }
+      }
+      return target;
+    };
+
+    const sync = () => {
+      const q = String(inputEl.value || '').trim();
+      if (q) {
+        setActiveIdx(0, { scroll: false });
+      } else {
+        setActiveIdx(null, { scroll: false });
+      }
+    };
+
+    const onKeyDown = (ev) => {
+      const key = ev.key;
+      const isDown = key === 'ArrowDown' || (ev.ctrlKey && !ev.metaKey && !ev.altKey && (key === 'n' || key === 'N'));
+      const isUp = key === 'ArrowUp' || (ev.ctrlKey && !ev.metaKey && !ev.altKey && (key === 'p' || key === 'P'));
+
+      if (isDown || isUp) {
+        const links = getVisibleLinks();
+        if (!links.length) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const curIdx = links.findIndex((b) => b.classList.contains('is-kbd-active'));
+        const nextIdx = isDown
+          ? (curIdx < 0 ? 0 : curIdx + 1)
+          : (curIdx < 0 ? links.length - 1 : curIdx - 1);
+        setActiveIdx(nextIdx, { scroll: true });
+        return;
+      }
+
+      if (key === 'Enter') {
+        const links = getVisibleLinks();
+        if (!links.length) return;
+        const active = links.find((b) => b.classList.contains('is-kbd-active')) || (String(inputEl.value || '').trim() ? links[0] : null);
+        if (!active) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        active.click();
+        return;
+      }
+
+      if (key === 'Escape' && typeof onEscape === 'function') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        onEscape();
+      }
+    };
+
+    inputEl.addEventListener('keydown', onKeyDown);
+    const destroy = () => {
+      inputEl.removeEventListener('keydown', onKeyDown);
+      if (inputEl._outlineKbdCleanup === destroy) delete inputEl._outlineKbdCleanup;
+    };
+    inputEl._outlineKbdCleanup = destroy;
+    sync();
+    return { sync, destroy };
+  }
+
+  function buildTocChapterTree(toc = []) {
+    const items = (toc || []).filter((h) => h && h.level >= 2 && h.level <= 4);
+    const chapters = [];
+    let curH2 = null;
+    for (const h of items) {
+      const label = cleanOutlineTitle(h.title);
+      if (h.level === 2) {
+        curH2 = {
+          title: h.title,
+          label,
+          shortLabel: shortSectionChipLabel(h.title),
+          line: h.line,
+          subtopics: [],
+        };
+        chapters.push(curH2);
+      } else if (h.level === 3) {
+        if (!curH2) {
+          curH2 = { title: 'Overview', label: 'Overview', shortLabel: 'Overview', line: 0, subtopics: [] };
+          chapters.push(curH2);
+        }
+        curH2.subtopics.push({
+          title: h.title,
+          label,
+          shortLabel: shortSectionChipLabel(h.title),
+          line: h.line,
+        });
+      }
+    }
+    const total = chapters.length;
+    chapters.forEach((ch, idx) => {
+      ch.chapterIdx = idx;
+      ch.totalChapters = total;
+    });
+    return chapters;
+  }
+
+  function lookupSectionHierarchy(toc = [], heading = '', chapterHeadingHint = '') {
+    const chapters = buildTocChapterTree(toc);
+    if (!chapters.length) return null;
+    const hNorm = normalizeHeadingForMatch(heading);
+    const chHintNorm = normalizeHeadingForMatch(chapterHeadingHint);
+
+    for (const ch of chapters) {
+      const subIdx = ch.subtopics.findIndex((sub) => {
+        const sNorm = normalizeHeadingForMatch(sub.title);
+        const sClean = normalizeHeadingForMatch(sub.label);
+        return (hNorm && (sNorm === hNorm || sClean === hNorm));
+      });
+      if (subIdx >= 0) {
+        return {
+          chapter: ch,
+          subtopics: ch.subtopics,
+          subIdx,
+          prevSibling: subIdx > 0 ? ch.subtopics[subIdx - 1] : null,
+          nextSibling: subIdx + 1 < ch.subtopics.length ? ch.subtopics[subIdx + 1] : null,
+          isChapterRoot: false,
+        };
+      }
+    }
+
+    for (const ch of chapters) {
+      const cNorm = normalizeHeadingForMatch(ch.title);
+      const cClean = normalizeHeadingForMatch(ch.label);
+      if (
+        (hNorm && (cNorm === hNorm || cClean === hNorm))
+        || (chHintNorm && (cNorm === chHintNorm || cClean === chHintNorm))
+      ) {
+        return {
+          chapter: ch,
+          subtopics: ch.subtopics,
+          subIdx: -1,
+          prevSibling: ch.chapterIdx > 0 ? chapters[ch.chapterIdx - 1] : null,
+          nextSibling: ch.chapterIdx + 1 < chapters.length ? chapters[ch.chapterIdx + 1] : null,
+          isChapterRoot: true,
+        };
+      }
+    }
+    return null;
+  }
+
+  function renderConceptMapHtml(toc = [], {
+    primaryHeading = '',
+    relatedHeadings = new Set(),
+    backgroundHeadings = new Set(),
+    activeHeading = '',
+    isDrawer = false,
+  } = {}) {
+    const chapters = buildTocChapterTree(toc);
+    if (!chapters.length) {
+      return '<p class="muted" style="font-size:12px;padding:10px">No chapter map available for this note.</p>';
+    }
+    const attrJump = isDrawer ? 'data-drawer-expand-heading' : 'data-inline-expand-heading';
+    const primaryNorm = normalizeHeadingForMatch(primaryHeading);
+    const activeNorm = normalizeHeadingForMatch(activeHeading);
+    const relNorms = new Set([...(relatedHeadings || [])].map((h) => normalizeHeadingForMatch(h)));
+    const bgNorms = new Set([...(backgroundHeadings || [])].map((h) => normalizeHeadingForMatch(h)));
+
+    const matchedChapters = [];
+    const cardsHtml = chapters.map((ch) => {
+      const chNorm = normalizeHeadingForMatch(ch.title);
+      const chIsPrimary = Boolean(primaryNorm && chNorm === primaryNorm);
+      const chIsRelated = !chIsPrimary && relNorms.has(chNorm);
+      let hasPrimarySub = chIsPrimary;
+      let hasNeededSub = chIsPrimary || chIsRelated;
+      let hasBgSub = bgNorms.has(chNorm);
+
+      const subChips = ch.subtopics.map((sub) => {
+        const sNorm = normalizeHeadingForMatch(sub.title);
+        const isPrimary = Boolean(primaryNorm && sNorm === primaryNorm);
+        const isNeeded = !isPrimary && relNorms.has(sNorm);
+        const isBg = !isPrimary && !isNeeded && bgNorms.has(sNorm);
+        const isActive = Boolean(activeNorm && sNorm === activeNorm);
+        if (isPrimary) hasPrimarySub = true;
+        if (isPrimary || isNeeded) hasNeededSub = true;
+        if (isBg) hasBgSub = true;
+        const cls = [
+          'ref-map-chip',
+          isPrimary ? 'is-primary' : isNeeded ? 'is-needed' : isBg ? 'is-bg' : '',
+          isActive ? 'is-active' : '',
+        ].filter(Boolean).join(' ');
+        return `<button type="button" class="${cls}" ${attrJump}="${esc(sub.title)}" title="${esc(sub.label)}">${isPrimary ? '<span class="ref-map-dot" aria-hidden="true"></span>' : ''}${esc(sub.label)}</button>`;
+      }).join('');
+
+      if (hasNeededSub) matchedChapters.push({ ch, isPrimary: hasPrimarySub });
+
+      const statusBadge = hasPrimarySub
+        ? '<span class="ref-map-badge is-primary">Primary</span>'
+        : hasNeededSub
+        ? '<span class="ref-map-badge is-needed">Connected</span>'
+        : hasBgSub
+        ? '<span class="ref-map-badge is-bg">Assumed</span>'
+        : '';
+
+      const cardCls = [
+        'ref-map-card',
+        hasPrimarySub ? 'is-primary' : hasNeededSub ? 'is-needed' : '',
+      ].filter(Boolean).join(' ');
+
+      return `<div class="${cardCls}">
+        <div class="ref-map-card-head">
+          <button type="button" class="ref-map-ch-btn" ${attrJump}="${esc(ch.title)}" title="Open full chapter: ${esc(ch.label)}">
+            <span class="ref-map-ch-idx">${ch.chapterIdx + 1}</span>
+            <span class="ref-map-ch-title">${esc(ch.label)}</span>
+          </button>
+          ${statusBadge}
+        </div>
+        ${subChips ? `<div class="ref-map-sub-grid">${subChips}</div>` : ''}
+      </div>`;
+    }).join('');
+
+    const bridgeSummary = matchedChapters.length >= 2
+      ? `<div class="ref-map-bridge-summary">
+           <span class="ref-map-bridge-eyebrow">Active question connects ${matchedChapters.length} chapters</span>
+           <div class="ref-map-bridge-chain">${matchedChapters.map(({ ch, isPrimary }) => `<button type="button" class="ref-bridge-chip${isPrimary ? ' is-primary' : ''}" ${attrJump}="${esc(ch.title)}">${esc(ch.shortLabel)}</button>`).join('<span class="ref-bridge-arrow" aria-hidden="true">↔</span>')}</div>
+         </div>`
+      : matchedChapters.length === 1
+      ? `<div class="ref-map-bridge-summary">
+           <span class="ref-map-bridge-eyebrow">Current focus · Chapter ${matchedChapters[0].ch.chapterIdx + 1} of ${chapters.length}</span>
+           <div class="ref-map-bridge-chain"><button type="button" class="ref-bridge-chip is-primary" ${attrJump}="${esc(matchedChapters[0].ch.title)}">${esc(matchedChapters[0].ch.label)}</button></div>
+         </div>`
+      : `<div class="ref-map-bridge-summary"><span class="ref-map-bridge-eyebrow">Course Mental Map · ${chapters.length} Chapters</span></div>`;
+
+    return `<div class="ref-map-wrap">${bridgeSummary}<div class="ref-map-list">${cardsHtml}</div></div>`;
+  }
+
   let toastTimer = null;
   function toast(msg, ms = 2800) {
     const el = document.getElementById('toast');
@@ -1993,6 +2256,10 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         loadDrawerSection(currentNoteFile, heading, { forceSection: true, query: filterVal });
       });
     });
+    if (filterEl && treeEl) {
+      const kbd = bindOutlineSearchKeyboard(filterEl, treeEl, { onEscape: () => setDrawerTocOpen(false) });
+      kbd.sync();
+    }
   }
 
   async function openReferenceDrawer(courseMeta, targetFile = '', targetHeading = '', extraOpts = {}) {
@@ -2157,25 +2424,115 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     return true;
   }
 
-  function renderContinuousNeededSectionsHtml(sections = [], { backgroundHeadings = [], showBg = false, isDrawer = false, primaryHeading = '' } = {}) {
+  function renderContinuousNeededSectionsHtml(sections = [], { backgroundHeadings = [], showBg = false, isDrawer = false, primaryHeading = '', toc = [] } = {}) {
     const attrExpand = isDrawer ? 'data-drawer-expand-heading' : 'data-inline-expand-heading';
     const attrShowBg = isDrawer ? 'data-drawer-show-bg' : 'data-inline-show-bg';
     const attrBrowse = isDrawer ? 'data-drawer-open-toc' : 'data-inline-open-toc';
+    const attrStreamJump = isDrawer ? 'data-drawer-stream-jump' : 'data-inline-stream-jump';
+    const attrOpenMap = isDrawer ? 'data-drawer-open-toc' : 'data-inline-open-map';
     const primaryNorm = normalizeHeadingForMatch(primaryHeading);
+
+    // Map needed section normalized titles -> stream index so sibling pills can scroll smoothly if already loaded
+    const streamIdxByNorm = new Map();
+    sections.forEach((sec, idx) => {
+      const h1 = normalizeHeadingForMatch(sec.heading || '');
+      const h2 = normalizeHeadingForMatch(sec.title || '');
+      if (h1 && !streamIdxByNorm.has(h1)) streamIdxByNorm.set(h1, idx);
+      if (h2 && !streamIdxByNorm.has(h2)) streamIdxByNorm.set(h2, idx);
+    });
+
+    // Build top curriculum bridge banner showing which chapters this question connects
+    const seenChapters = [];
+    const seenChapterKeys = new Set();
+    const secHierarchies = sections.map((sec) => {
+      const ctx = Array.isArray(toc) && toc.length
+        ? lookupSectionHierarchy(toc, sec.title || sec.heading || '', sec.chapterHeading || '')
+        : null;
+      if (ctx?.chapter && !sec.isBackground) {
+        const key = normalizeHeadingForMatch(ctx.chapter.title);
+        if (key && !seenChapterKeys.has(key)) {
+          seenChapterKeys.add(key);
+          seenChapters.push(ctx.chapter);
+        }
+      }
+      return ctx;
+    });
+
+    let bridgeBarHtml = '';
+    if (seenChapters.length >= 2) {
+      const chips = seenChapters
+        .map((ch) => `<button type="button" class="ref-bridge-chip" ${attrExpand}="${esc(ch.title)}" title="Open full chapter: ${esc(ch.label)}">${esc(ch.shortLabel)}</button>`)
+        .join('<span class="ref-bridge-arrow" aria-hidden="true">↔</span>');
+      bridgeBarHtml = `<div class="ref-bridge-bar" role="region" aria-label="Curriculum connections">
+        <div class="ref-bridge-row">
+          <span class="ref-bridge-kicker">Connects ${seenChapters.length} chapters</span>
+          <div class="ref-bridge-chips">${chips}</div>
+          <button type="button" class="ref-bridge-map-btn" ${attrOpenMap} title="View full course hierarchy map">Map</button>
+        </div>
+      </div>`;
+    } else if (seenChapters.length === 1) {
+      const ch = seenChapters[0];
+      bridgeBarHtml = `<div class="ref-bridge-bar is-single" role="region" aria-label="Chapter context">
+        <div class="ref-bridge-row">
+          <span class="ref-bridge-kicker">Ch. ${ch.chapterIdx + 1}/${ch.totalChapters}</span>
+          <button type="button" class="ref-bridge-chip" ${attrExpand}="${esc(ch.title)}" title="Open full chapter: ${esc(ch.label)}">${esc(ch.label)}</button>
+          <button type="button" class="ref-bridge-map-btn" ${attrOpenMap} title="View full course hierarchy map">Map</button>
+        </div>
+      </div>`;
+    }
+
     const blocks = sections.map((sec, idx) => {
-      const chBtn = sec.chapterHeading && sec.chapterHeading !== sec.heading
-        ? `<button type="button" class="ref-stream-expand-btn" ${attrExpand}="${esc(sec.chapterHeading)}" title="Expand full chapter: ${esc(cleanOutlineTitle(sec.chapterHeading))}">Expand Ch. ↗</button>`
+      const ctx = secHierarchies[idx];
+      const parentChTitle = ctx?.chapter?.title || sec.chapterHeading || '';
+      const parentChLabel = ctx?.chapter?.label || (sec.chapterHeading ? cleanOutlineTitle(sec.chapterHeading) : '');
+      const hasDistinctParent = Boolean(parentChTitle && normalizeHeadingForMatch(parentChTitle) !== normalizeHeadingForMatch(sec.title || sec.heading || ''));
+      const chBtn = hasDistinctParent
+        ? `<button type="button" class="ref-stream-expand-btn" ${attrExpand}="${esc(parentChTitle)}" title="Expand full chapter: ${esc(parentChLabel)}">Full Ch. ↗</button>`
         : '';
       const isBg = sec.isBackground;
       const isPrimary = Boolean(!isBg && primaryNorm && (
         normalizeHeadingForMatch(sec.heading || '') === primaryNorm
         || normalizeHeadingForMatch(sec.title || '') === primaryNorm
       ));
+      const posBadge = ctx && !ctx.isChapterRoot && ctx.subtopics.length > 1
+        ? `<span class="ref-stream-pos" title="Subsection ${ctx.subIdx + 1} of ${ctx.subtopics.length} in ${esc(parentChLabel)}">${ctx.subIdx + 1}/${ctx.subtopics.length}</span>`
+        : '';
+      const parentTrailHtml = hasDistinctParent
+        ? `<div class="ref-stream-parent-row">
+             <button type="button" class="ref-stream-parent-btn" ${attrExpand}="${esc(parentChTitle)}" title="Expand full parent chapter: ${esc(parentChLabel)}">${esc(parentChLabel)}</button>
+             <span class="ref-stream-parent-sep" aria-hidden="true">›</span>
+             ${posBadge}
+           </div>`
+        : '';
+
+      // Compact Sibling Concept Rail: shows where this snippet sits alongside its chapter peers
+      let siblingRailHtml = '';
+      if (ctx && !ctx.isChapterRoot && ctx.subtopics.length >= 2) {
+        const sibPills = ctx.subtopics.map((sub, sIdx) => {
+          const isCur = sIdx === ctx.subIdx;
+          const sNorm = normalizeHeadingForMatch(sub.title);
+          const streamTargetIdx = streamIdxByNorm.get(sNorm);
+          const isOtherNeeded = !isCur && streamTargetIdx !== undefined;
+          if (isCur) {
+            return `<span class="ref-sibling-pill is-current" aria-current="true" title="Currently reading: ${esc(sub.label)}">${esc(sub.shortLabel)}</span>`;
+          }
+          if (isOtherNeeded) {
+            return `<button type="button" class="ref-sibling-pill is-needed-sibling" ${attrStreamJump}="${streamTargetIdx}" title="Also needed for this question — jump to ${esc(sub.label)}">${esc(sub.shortLabel)}</button>`;
+          }
+          return `<button type="button" class="ref-sibling-pill" ${attrExpand}="${esc(sub.title)}" title="Open sibling topic: ${esc(sub.label)}">${esc(sub.shortLabel)}</button>`;
+        }).join('');
+        siblingRailHtml = `<div class="ref-sibling-rail" role="navigation" aria-label="Chapter subtopics">${sibPills}</div>`;
+      }
+
       return `<section class="ref-stream-section${isBg ? ' is-bg-section' : ''}${isPrimary ? ' is-primary-section' : ''}" data-ref-stream-idx="${idx}"${isPrimary ? ' data-ref-primary="1"' : ''}>
-        <div class="ref-stream-divider">
-          <span class="ref-stream-badge${isBg ? ' is-bg' : ''}${isPrimary ? ' is-primary' : ''}">${isBg ? 'Assumed' : isPrimary ? 'Primary' : 'Needed'}</span>
-          <span class="ref-stream-label">${esc(cleanOutlineTitle(sec.title || sec.heading))}</span>
-          ${chBtn}
+        <div class="ref-stream-head">
+          ${parentTrailHtml}
+          <div class="ref-stream-divider">
+            <span class="ref-stream-badge${isBg ? ' is-bg' : ''}${isPrimary ? ' is-primary' : ''}">${isBg ? 'Assumed' : isPrimary ? 'Primary' : 'Needed'}</span>
+            <span class="ref-stream-label">${esc(cleanOutlineTitle(sec.title || sec.heading))}</span>
+            ${chBtn}
+          </div>
+          ${siblingRailHtml}
         </div>
         <div class="ref-stream-body">${renderMarkdownWithMath(sec.markdown || '')}</div>
       </section>`;
@@ -2193,7 +2550,7 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     const browseFooter = `<div class="ref-stream-footer-actions">
       <button type="button" class="mini-tool-btn" ${attrBrowse}>Expand past needed · Browse all chapters</button>
     </div>`;
-    return `${blocks}${bgFooter}${browseFooter}`;
+    return `${bridgeBarHtml}${blocks}${bgFooter}${browseFooter}`;
   }
 
   async function loadDrawerSection(relFile, heading, opts = {}) {
@@ -2240,6 +2597,14 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
             showBg: drawerShowBg,
             isDrawer: true,
             primaryHeading: rel.primaryHeading,
+            toc: drawerToc,
+          });
+          bodyEl.querySelectorAll('[data-drawer-stream-jump]').forEach((btn) => {
+            btn.onclick = () => {
+              const rawIdx = String(btn.dataset.drawerStreamJump || '').trim();
+              const target = bodyEl.querySelector(`[data-ref-stream-idx="${CSS.escape(rawIdx)}"]`);
+              target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            };
           });
           bodyEl.querySelectorAll('[data-drawer-expand-heading]').forEach((btn) => {
             btn.onclick = () => {
@@ -6453,6 +6818,10 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     renderNoteProgressive,
     findRelevantReferenceHeadings,
     buildOutlineTreeHtml,
+    bindOutlineSearchKeyboard,
+    buildTocChapterTree,
+    lookupSectionHierarchy,
+    renderConceptMapHtml,
     referenceIndex,
     highlightReference,
     renderContinuousNeededSectionsHtml,

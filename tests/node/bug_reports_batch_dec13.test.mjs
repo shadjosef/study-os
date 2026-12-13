@@ -1,0 +1,276 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+const REPO = path.resolve(import.meta.dirname, '../..');
+
+function loadStudyUI() {
+  const code = fs.readFileSync(path.join(REPO, 'app/public/js/render.js'), 'utf8');
+  const noop = () => {};
+  const makeClassList = () => {
+    const set = new Set();
+    return {
+      add: (...c) => c.forEach((x) => set.add(x)),
+      remove: (...c) => c.forEach((x) => set.delete(x)),
+      contains: (x) => set.has(x),
+      toggle: (x, force) => (force === undefined ? (set.has(x) ? (set.delete(x), false) : (set.add(x), true)) : (force ? (set.add(x), true) : (set.delete(x), false))),
+    };
+  };
+  const doc = {
+    documentElement: { dataset: {}, toggleAttribute: noop },
+    body: { classList: makeClassList() },
+    getElementById: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: noop,
+    createElement: () => ({
+      style: {},
+      innerHTML: '',
+      content: { querySelectorAll: () => [] },
+      classList: makeClassList(),
+      setAttribute: noop,
+      appendChild: noop,
+    }),
+  };
+  const sandbox = {
+    window: {
+      matchMedia: () => ({ matches: false, addEventListener: noop }),
+      addEventListener: noop,
+      location: { origin: 'https://studyos.no', href: 'https://studyos.no/', pathname: '/' },
+      StudyI18n: { t: (s) => s },
+    },
+    document: doc,
+    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    CSS: { escape: (s) => String(s).replace(/["\\]/g, '\\$&') },
+    console,
+    setTimeout,
+    clearTimeout,
+    requestAnimationFrame: (fn) => fn(),
+  };
+  sandbox.window.window = sandbox.window;
+  sandbox.window.document = doc;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(code, sandbox, { filename: 'render.js' });
+  return sandbox.window.StudyUI;
+}
+
+test('Report 2 (6f02d350): Runner scroll containers avoid live GPU backdrop blur and use CSS containment + passive scroll listeners', () => {
+  const css = fs.readFileSync(path.join(REPO, 'app/public/styles.css'), 'utf8');
+  const localSources = fs.readFileSync(path.join(REPO, 'app/public/js/local-sources.js'), 'utf8');
+  const appJs = fs.readFileSync(path.join(REPO, 'app/public/js/app.js'), 'utf8');
+  const runnerJs = fs.readFileSync(path.join(REPO, 'app/public/js/runner.js'), 'utf8');
+
+  // Verify hot scrolling chrome blocks do NOT apply blur()
+  const railBlock = css.slice(css.indexOf('.runner-rail {'), css.indexOf('.runner-rail {') + 450);
+  assert.doesNotMatch(railBlock, /backdrop-filter:\s*blur/i, '.runner-rail must not use live backdrop-filter blur');
+
+  const zoomPillBlock = css.slice(css.indexOf('.ref-text-zoom-pill {'), css.indexOf('.ref-text-zoom-pill {') + 500);
+  assert.doesNotMatch(zoomPillBlock, /backdrop-filter:\s*blur/i, '.ref-text-zoom-pill must not use live backdrop-filter blur');
+
+  const refScrollBlock = css.slice(css.indexOf('.runner-pane-ref-scroll {'), css.indexOf('.runner-pane-ref-scroll {') + 350);
+  assert.match(refScrollBlock, /contain:\s*layout style paint/i);
+  assert.match(refScrollBlock, /will-change:\s*scroll-position/i);
+
+  const streamSecBlock = css.slice(css.indexOf('.ref-stream-section {'), css.indexOf('.ref-stream-section {') + 220);
+  assert.match(streamSecBlock, /content-visibility:\s*auto/i);
+
+  // Passive capture scroll listeners
+  assert.match(localSources, /document\.addEventListener\('scroll',[\s\S]*?\{\s*capture:\s*true,\s*passive:\s*true\s*\}/);
+  assert.match(appJs, /document\.addEventListener\('scroll',[\s\S]*?\{\s*capture:\s*true,\s*passive:\s*true\s*\}/);
+  // rAF-throttled scroll recorder in runner.js
+  assert.match(runnerJs, /refScrollSavePending/);
+});
+
+test('Reports 3 & 4 (70e371dd + a4199428): Reference Needed stream renders chapter hierarchy breadcrumbs, sibling concept rail, cross-chapter bridge, and Concept Map', () => {
+  const ui = loadStudyUI();
+  const toc = [
+    { level: 2, title: '5. Lesson 5: Leadership Part 1', line: 500 },
+    { level: 3, title: '5.1 Trait Theories', line: 510 },
+    { level: 3, title: '5.2 Behavioral Theories', line: 540 },
+    { level: 3, title: '5.5 Full-Range Leadership', line: 600 },
+    { level: 3, title: '5.6 Positive Ethics-Anchored Leadership', line: 640 },
+    { level: 2, title: '12. Lesson 12: Motivation', line: 1200 },
+    { level: 3, title: '12.1 Self-Determination Theory', line: 1210 },
+    { level: 3, title: '12.3 Expectancy Theory', line: 1260 },
+  ];
+
+  const tree = ui.buildTocChapterTree(toc);
+  assert.equal(tree.length, 2);
+  assert.equal(tree[0].subtopics.length, 4);
+
+  const ctx = ui.lookupSectionHierarchy(toc, '5.5 Full-Range Leadership');
+  assert.ok(ctx);
+  assert.equal(ctx.chapter.title, '5. Lesson 5: Leadership Part 1');
+  assert.equal(ctx.subIdx, 2);
+  assert.equal(ctx.prevSibling.title, '5.2 Behavioral Theories');
+  assert.equal(ctx.nextSibling.title, '5.6 Positive Ethics-Anchored Leadership');
+
+  const html = ui.renderContinuousNeededSectionsHtml(
+    [
+      {
+        heading: '5.5 Full-Range Leadership',
+        title: '5.5 Full-Range Leadership',
+        chapterHeading: '5. Lesson 5: Leadership Part 1',
+        markdown: 'Bass & Avolio effectiveness x activity.',
+      },
+      {
+        heading: '12.3 Expectancy Theory',
+        title: '12.3 Expectancy Theory',
+        chapterHeading: '12. Lesson 12: Motivation',
+        markdown: 'Vroom E x I x V.',
+      },
+    ],
+    {
+      primaryHeading: '5.5 Full-Range Leadership',
+      toc,
+    }
+  );
+
+  assert.match(html, /Connects 2 chapters/, 'Should show cross-chapter bridge banner');
+  assert.match(html, /ref-stream-parent-btn/, 'Should render clickable parent chapter breadcrumb');
+  assert.match(html, /3\/4/, 'Should show subsection position (3/4)');
+  assert.match(html, /ref-sibling-rail/, 'Should render sibling concept rail');
+  assert.match(html, /ref-sibling-pill is-current/, 'Should mark active sibling');
+  assert.match(html, /data-inline-open-map/, 'Should include Map trigger');
+
+  const mapHtml = ui.renderConceptMapHtml(toc, {
+    primaryHeading: '5.5 Full-Range Leadership',
+    relatedHeadings: new Set(['5.5 Full-Range Leadership', '12.3 Expectancy Theory']),
+  });
+  assert.match(mapHtml, /Active question connects 2 chapters/);
+  assert.match(mapHtml, /ref-map-card is-primary/);
+  assert.match(mapHtml, /ref-map-chip is-primary/);
+  assert.match(mapHtml, /ref-map-chip is-needed/);
+});
+
+test('Report 5 (d1f12efb): bindOutlineSearchKeyboard cycles visible search results with ArrowDown/ArrowUp, selects on Enter, and respects collapsed details', () => {
+  const ui = loadStudyUI();
+  const makeLink = (heading, { inClosedDetails = false } = {}) => {
+    const cls = new Set();
+    const attrs = new Map();
+    let clicked = 0;
+    let scrolled = 0;
+    const summaryEl = { tagName: 'SUMMARY', contains: () => false };
+    const closedDet = inClosedDetails ? { open: false, firstElementChild: summaryEl, parentElement: null } : null;
+    return {
+      heading,
+      hidden: false,
+      disabled: false,
+      get clicked() { return clicked; },
+      get scrolled() { return scrolled; },
+      classList: {
+        add: (c) => cls.add(c),
+        remove: (c) => cls.delete(c),
+        contains: (c) => cls.has(c),
+      },
+      setAttribute: (k, v) => attrs.set(k, v),
+      removeAttribute: (k) => attrs.delete(k),
+      closest: (sel) => (sel === 'details.obs-outline-branch' ? closedDet : null),
+      scrollIntoView: () => { scrolled += 1; },
+      click: () => { clicked += 1; },
+    };
+  };
+
+  const linkA = makeLink('4.2 Psychological Safety');
+  const linkHidden = makeLink('Hidden Child', { inClosedDetails: true });
+  const linkB = makeLink('9.3 Psychological Safety & Innovation');
+  const links = [linkA, linkHidden, linkB];
+
+  const listeners = new Map();
+  const inputEl = {
+    value: 'psychological safety',
+    addEventListener: (ev, fn) => listeners.set(ev, fn),
+    removeEventListener: (ev) => listeners.delete(ev),
+  };
+  const treeEl = {
+    contains: () => true,
+    querySelectorAll: () => links,
+  };
+
+  let escaped = 0;
+  ui.bindOutlineSearchKeyboard(inputEl, treeEl, { onEscape: () => { escaped += 1; } });
+
+  // Non-empty query auto-selects first visible link
+  assert.equal(linkA.classList.contains('is-kbd-active'), true);
+  assert.equal(linkHidden.classList.contains('is-kbd-active'), false);
+
+  const fire = (key) => {
+    let prevented = false;
+    let stopped = false;
+    listeners.get('keydown')({
+      key,
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => { stopped = true; },
+    });
+    return { prevented, stopped };
+  };
+
+  // ArrowDown skips collapsed hidden child and highlights linkB
+  const down = fire('ArrowDown');
+  assert.equal(down.prevented, true);
+  assert.equal(down.stopped, true);
+  assert.equal(linkA.classList.contains('is-kbd-active'), false);
+  assert.equal(linkB.classList.contains('is-kbd-active'), true);
+  assert.equal(linkB.scrolled, 1);
+
+  // ArrowDown wraps back to linkA
+  fire('ArrowDown');
+  assert.equal(linkA.classList.contains('is-kbd-active'), true);
+
+  // ArrowUp wraps to linkB
+  fire('ArrowUp');
+  assert.equal(linkB.classList.contains('is-kbd-active'), true);
+
+  // Enter activates linkB
+  fire('Enter');
+  assert.equal(linkB.clicked, 1);
+
+  // Escape calls onEscape
+  fire('Escape');
+  assert.equal(escaped, 1);
+});
+
+test('Report 6 (312f823e): End-of-exam modal removes subjective Focus/Energy/Start Inertia sliders and saves pure metrics', () => {
+  const html = fs.readFileSync(path.join(REPO, 'app/public/index.html'), 'utf8');
+  const modalStart = html.indexOf('id="checkin-modal"');
+  const modalEnd = html.indexOf('id="break-modal"');
+  assert.ok(modalStart > 0 && modalEnd > modalStart);
+  const modalHtml = html.slice(modalStart, modalEnd);
+
+  assert.doesNotMatch(modalHtml, /rating-pills/);
+  assert.doesNotMatch(modalHtml, /startInertia/);
+  assert.doesNotMatch(modalHtml, /checkin-tags/);
+  assert.doesNotMatch(modalHtml, /checkin-note/);
+  assert.match(modalHtml, /id="checkin-summary-header"/);
+  assert.match(modalHtml, /id="checkin-save-btn"/);
+
+  const runnerJs = fs.readFileSync(path.join(REPO, 'app/public/js/runner.js'), 'utf8');
+  assert.match(runnerJs, /getElementById\('checkin-save-btn'\)\?\.addEventListener\('click',\s*\(\)\s*=>\s*finalizeSession\(false\)\)/);
+});
+
+test('Report 7 (dbb96c64): Exams view displays permitted aids + BI WISEflow dictionary guidance, and EXC 3460 reference includes English-Norwegian exam vocabulary', () => {
+  const appJs = fs.readFileSync(path.join(REPO, 'app/public/js/app.js'), 'utf8');
+  assert.match(appJs, /exam-aids-strip/);
+  assert.match(appJs, /Dictionary rule \(WISEflow\)/);
+  assert.match(appJs, /portal\.bi\.no/);
+
+  const obRef = JSON.parse(
+    fs.readFileSync(
+      path.join(REPO, 'site-pack/static-data/references/exc3460-obsidian-exc3460-organizational-behavior-and-leadership.json'),
+      'utf8'
+    )
+  );
+  assert.match(obRef.markdown, /### 15\.5 High-Yield Academic English ↔ Norwegian OB Exam Vocabulary/);
+  assert.match(obRef.markdown, /\*\*Coercive\*\*/);
+  assert.match(obRef.markdown, /\*\*Discretionary\*\*/);
+  assert.match(obRef.markdown, /\*\*Ostracism\*\*/);
+  const tocEntry = obRef.toc.find((t) => t.title === '15.5 High-Yield Academic English ↔ Norwegian OB Exam Vocabulary');
+  assert.ok(tocEntry, 'TOC must contain section 15.5');
+  const lines = obRef.markdown.split(/\r?\n/);
+  assert.equal(lines[tocEntry.line], '### 15.5 High-Yield Academic English ↔ Norwegian OB Exam Vocabulary');
+});

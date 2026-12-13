@@ -765,74 +765,15 @@
   </aside>
   <div id="ref-backdrop" class="backdrop" hidden></div>
 
-  <!-- END-OF-RUN SUMMARY + 5-SECOND FRICTIONLESS CHECK-IN MODAL -->
+  <!-- END-OF-RUN OBJECTIVE METRICS SUMMARY MODAL -->
   <div id="checkin-modal" class="modal-wrap" hidden role="dialog" aria-modal="true" aria-labelledby="checkin-title">
     <div class="modal-card">
+      <h3 id="checkin-title" class="sr-only">Session Summary</h3>
       <div id="checkin-summary-header"></div>
-      <hr class="divider">
-      <div class="checkin-form">
-        <div class="row-between">
-          <div>
-            <span class="eyebrow">5-Second Al Telemetry Check-In</span>
-            <h3 id="checkin-title">Log session context (optional, 3 taps)</h3>
-          </div>
-          <small class="muted">Correlates state with UPI and pace wins</small>
-        </div>
-
-        <div class="pill-rating-group">
-          <label>Focus</label>
-          <div class="rating-pills" data-field="focus">
-            <button type="button" data-val="1">1 · Scattered</button>
-            <button type="button" data-val="2">2</button>
-            <button type="button" data-val="3">3 · Solid</button>
-            <button type="button" data-val="4" class="selected">4</button>
-            <button type="button" data-val="5">5 · Deep Flow</button>
-          </div>
-        </div>
-
-        <div class="pill-rating-group">
-          <label>Energy</label>
-          <div class="rating-pills" data-field="energy">
-            <button type="button" data-val="1">1 · Drained</button>
-            <button type="button" data-val="2">2</button>
-            <button type="button" data-val="3">3 · Normal</button>
-            <button type="button" data-val="4" class="selected">4</button>
-            <button type="button" data-val="5">5 · Sharp</button>
-          </div>
-        </div>
-
-        <div class="pill-rating-group">
-          <label>Start Inertia</label>
-          <div class="rating-pills" data-field="startInertia">
-            <button type="button" data-val="1">1 · Zero Friction</button>
-            <button type="button" data-val="2" class="selected">2 · Easy</button>
-            <button type="button" data-val="3">3 · Moderate</button>
-            <button type="button" data-val="4">4 · Procrastinated</button>
-            <button type="button" data-val="5">5 · Heavy Drag</button>
-          </div>
-        </div>
-
-        <div class="pill-rating-group">
-          <label>Quick Context Tags</label>
-          <div class="context-tags" id="checkin-tags">
-            <button type="button" class="tag-chip" data-tag="BI Library">BI Library</button>
-            <button type="button" class="tag-chip" data-tag="Home">Home</button>
-            <button type="button" class="tag-chip" data-tag="Flow State">Flow State</button>
-            <button type="button" class="tag-chip" data-tag="Low Sleep">Low Sleep</button>
-            <button type="button" class="tag-chip" data-tag="Phone Distraction">Phone Distraction</button>
-            <button type="button" class="tag-chip" data-tag="Concept Gap">Concept Gap</button>
-            <button type="button" class="tag-chip" data-tag="Post-Workout">Post-Gym</button>
-          </div>
-        </div>
-
-        <label class="field-label">
-          1-Line Takeaway / Bottleneck for Al (optional)
-          <input type="text" id="checkin-note" placeholder="e.g. Fast on MCQs, tripped up on terminal working capital sign in NPV...">
-        </label>
-
+      <div class="checkin-metrics-footer">
+        <small class="muted checkin-metrics-note">Saved from objective run metrics only — accuracy, pace, focus time, and aid adjustments.</small>
         <div class="modal-actions">
-          <button type="button" class="ghost-btn" id="checkin-skip-btn">Save Without Check-In</button>
-          <button type="button" class="primary-btn" id="checkin-save-btn">Save Session &amp; Update Dashboard</button>
+          <button type="button" class="primary-btn" id="checkin-save-btn">Save &amp; Update Dashboard</button>
         </div>
       </div>
     </div>

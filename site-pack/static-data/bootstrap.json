@@ -2765,7 +2765,7 @@
         "primaryType": "school",
         "isHomeExam": false,
         "homeExamPct": null,
-        "aids": "Closed book",
+        "aids": "Closed book (no digital dictionary in WISEflow; verify printed bilingual dictionary on portal.bi.no)",
         "parts": [
           {
             "type": "school",

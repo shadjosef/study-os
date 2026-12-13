@@ -5390,7 +5390,7 @@ window.StudyApp = (() => {
         if (!roadmapMenuEl || roadmapMenuEl.hidden) return;
         if (ev.target && roadmapMenuEl.contains(ev.target)) return;
         closeRoadmapMajorMenu();
-      }, true);
+      }, { capture: true, passive: true });
     }
     roadmapMenuEl = el;
     return el;
@@ -10132,6 +10132,17 @@ window.StudyApp = (() => {
                   ${masteryPipsHtml}
                 </div>
                 ${c.examInfo?.notes ? `<p class="muted" style="font-size:13px;margin:8px 0 0">${esc(c.examInfo.notes)}</p>` : ''}
+                ${c.examInfo?.aids ? `
+                  <div class="exam-aids-strip">
+                    <span class="exam-aids-badge">${uiIco('book', { size: 12 })} <strong>Permitted aids:</strong> ${esc(c.examInfo.aids)}</span>
+                    ${c.examInfo?.primaryType === 'school' && !c.examInfo?.isHomeExam ? `
+                      <details class="exam-dict-details">
+                        <summary>Dictionary rule (WISEflow)</summary>
+                        <p>No digital dictionaries (Ordnett, Google Translate, or browser add-ons) work inside WISEflow FLOWlock. A clean <strong>printed bilingual dictionary</strong> (e.g. <em>Kunnskapsforlaget Engelsk–Norsk / Norsk–Engelsk</em>, zero handwritten notes or loose pages) is allowed <strong>only</strong> if explicitly listed under <em>Support Materials / Hjelpemidler</em> in your course description on <a href="https://portal.bi.no" target="_blank" rel="noopener">BI Student Portal ↗</a>.</p>
+                      </details>
+                    ` : ''}
+                  </div>
+                ` : ''}
                 <div class="row-actions" style="gap:12px;margin-top:6px;font-size:12.5px">
                   ${mathPrep ? `<a href="${esc(mathPrep)}">2026 preparation guide</a>` : ''}
                   ${c.courseId === 'math-2588' ? '<a href="https://www.dr-eriksen.no/teaching/EBA1180/exams.php" target="_blank" rel="noopener">Dr. Eriksen EBA 1180 archive ↗</a>' : ''}
@@ -14211,7 +14222,7 @@ window.StudyApp = (() => {
             </div>
           </div>
           <div class="ref-pane-search-wrap">
-            <input type="search" id="ref-outline-search" class="ref-outline-filter" placeholder="Search headings and text…" aria-label="Search headings and text">
+            <input type="search" id="ref-outline-search" class="ref-outline-filter" placeholder="Search headings and text… (↑↓ + Enter)" aria-label="Search headings and text">
           </div>
           <div class="ref-outline-scroll">
             <div id="ref-outline-tree" class="obs-outline-tree"></div>
@@ -14397,8 +14408,22 @@ window.StudyApp = (() => {
         d.open = !allCollapsed;
       });
     });
+    const outlineKbd = (outlineSearchEl && outlineTreeEl && window.StudyUI?.bindOutlineSearchKeyboard)
+      ? window.StudyUI.bindOutlineSearchKeyboard(outlineSearchEl, outlineTreeEl, {
+          onEscape: () => {
+            if (outlineSearchEl.value) {
+              outlineSearchEl.value = '';
+              paintOutline();
+              window.StudyUI.highlightReference?.(document.getElementById('ref-pane-body'), '');
+            } else if (isCompactOutlineBp()) {
+              setOutlineDrawerMobile(false);
+            }
+          },
+        })
+      : null;
     outlineSearchEl?.addEventListener('input', () => {
       paintOutline();
+      outlineKbd?.sync?.();
       if (!outlineSearchEl.value.trim()) {
         window.StudyUI.highlightReference?.(document.getElementById('ref-pane-body'), '');
       }
