@@ -397,3 +397,56 @@ test('Report 8 (dc336a8c): Visual Break Debrief renders SVG accuracy ring + 7d b
   assert.match(html, /break-bench-row/);
   assert.match(html, /7d benchmark/);
 });
+
+test('Report 11 (a909aa10): Closed-book exam navigation auto-closes Reference on unrevealed next question and bumps passive grace to 8s', () => {
+  const runnerSrc = fs.readFileSync(path.join(REPO, 'app/public/js/runner.js'), 'utf8');
+  assert.match(runnerSrc, /function maybeAutoCloseRefForClosedBookExam\(/);
+  assert.match(runnerSrc, /maybeAutoCloseRefForClosedBookExam\(curQ, \{ notify: !isInitial \}\);/);
+  assert.match(runnerSrc, /saveRunnerUiPrefs\(\{ dockRefPane: false \}\);/);
+  assert.match(runnerSrc, /window\.StudyUI\.closeReferenceDrawer\?\.\(\);/);
+  assert.match(runnerSrc, /if \(!st\.refUsed && st\.refSec >= 8\)/);
+});
+
+test('Report 12 (73f4c665): StudyRefConcepts builds curated OB cross-chapter concept bridges, dynamic TOC links for other courses, and OB Section 15.6 Concept Web', () => {
+  const code = fs.readFileSync(path.join(REPO, 'app/public/js/ref-concepts.js'), 'utf8');
+  const sandbox = { window: {}, console };
+  sandbox.window.window = sandbox.window;
+  vm.runInNewContext(code, sandbox, { filename: 'ref-concepts.js' });
+  const rc = sandbox.window.StudyRefConcepts;
+
+  assert.ok(Array.isArray(rc.OB_GRAPH) && rc.OB_GRAPH.length >= 20, 'Curated OB concept graph should have >=20 cross-linked nodes');
+
+  // Leadership (Ch. 5.5) connects to Traits (Ch. 3.4), Behavioral (Ch. 5.2), Power (Ch. 14.3), Motivation (Ch. 12.1), Culture (Ch. 2)
+  const { connections } = rc.getConnectedNodesForSection(
+    '5.5 Full-Range Leadership Model (Laissez-Faire, Transactional, Transformational)',
+    'Bass & Avolio leadership connects traits, charismatic influence, and expectancy rewards.',
+    { file: 'EXC3460-Obsidian/EXC3460 - Organizational Behavior and Leadership.md' }
+  );
+  const connIds = connections.map((c) => c.node.id);
+  assert.ok(connIds.includes('big-five'), 'Full-Range Leadership should connect to Big Five traits (Ch. 3.4)');
+  assert.ok(connIds.includes('behavioral-leadership'), 'Full-Range Leadership should connect to Behavioral Leadership (Ch. 5.2)');
+  assert.ok(connIds.includes('power-bases'), 'Full-Range Leadership should connect to Power Bases (Ch. 14.3)');
+  assert.ok(connections.every((c) => c.why && c.why.length > 20), 'Every curated link should carry a domain explanation');
+
+  // Dynamic TOC graph for non-OB courses
+  const econGraph = rc.resolveGraph('EXC3420-Economics.md', [
+    { level: 2, title: '4. Monopoly and Price Discrimination', line: 400 },
+    { level: 3, title: '4.2 Deadweight Loss and Consumer Surplus', line: 420 },
+    { level: 2, title: '6. Unemployment and WS-PS Model', line: 600 },
+  ]);
+  assert.equal(econGraph.isCurated, false);
+  assert.ok(econGraph.nodes.length >= 2);
+
+  // Verify OB reference JSON contains Section 15.6 with exact TOC line match
+  const obRef = JSON.parse(
+    fs.readFileSync(
+      path.join(REPO, 'site-pack/static-data/references/exc3460-obsidian-exc3460-organizational-behavior-and-leadership.json'),
+      'utf8'
+    )
+  );
+  const webHeading = '15.6 Master Cross-Chapter Concept Web (How All 14 OB Lessons Connect)';
+  const tocEntry = obRef.toc.find((t) => t.title === webHeading);
+  assert.ok(tocEntry, 'EXC 3460 TOC must include section 15.6');
+  const lines = obRef.markdown.split(/\r?\n/);
+  assert.equal(lines[tocEntry.line], `### ${webHeading}`);
+});

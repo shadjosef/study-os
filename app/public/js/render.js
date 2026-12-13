@@ -1891,6 +1891,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
     restoreScrollTop = 0,
     onLinkJump = null,
     onActiveHeading = null,
+    conceptFile = '',
+    conceptToc = null,
   } = {}) {
     if (!containerEl) return { abort() {}, jumpToHeading() {} };
     // Cancel any previous progressive job attached to this container
@@ -1943,6 +1945,16 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       if (!sec || sec.dataset.rendered === '1') return;
       sec.dataset.rendered = '1';
       sec.innerHTML = renderMarkdownWithMath(chunks[idx].markdown);
+      if (conceptFile || (Array.isArray(conceptToc) && conceptToc.length)) {
+        window.StudyRefConcepts?.decorateProseSection?.(sec, chunks[idx].title || '', {
+          file: conceptFile,
+          toc: conceptToc || [],
+          onJump: (h) => {
+            if (typeof onLinkJump === 'function') onLinkJump('', h);
+            else jumpToHeading(h, true);
+          },
+        });
+      }
     };
 
     const findChunkIndexForHeading = (headingStr) => {
@@ -2636,6 +2648,15 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
             loadDrawerSection(currentNoteFile, '', { forceNeeded: true });
           });
           bodyEl.querySelector('[data-drawer-open-toc]')?.addEventListener('click', () => setDrawerTocOpen(true));
+          window.StudyRefConcepts?.attach?.(bodyEl, {
+            file: currentNoteFile,
+            toc: drawerToc,
+            onJump: (jumpHeading) => {
+              drawerMode = 'section';
+              lastDrawerScrollState = null;
+              loadDrawerSection(currentNoteFile, jumpHeading, { forceSection: true });
+            },
+          });
           if (opts.hasSavedScroll) {
             const targetScroll = Math.max(0, Number(opts.restoreScrollTop) || 0);
             bodyEl.scrollTop = targetScroll;
@@ -2658,6 +2679,8 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         scrollRoot: bodyEl,
         initialHeading: '',
         restoreScrollTop: targetScroll,
+        conceptFile: currentNoteFile,
+        conceptToc: drawerToc,
         onLinkJump: (jumpFile, jumpHeading) => {
           lastDrawerScrollState = null;
           const sameNote = !jumpFile || jumpFile.toLowerCase().includes(currentNoteFile.replace(/\.md$/i, '').toLowerCase());

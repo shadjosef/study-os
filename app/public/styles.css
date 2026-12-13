@@ -28792,3 +28792,176 @@ html[data-theme="dark"] .access-lock-overlay {
   line-height: 1.48;
   max-width: 620px;
 }
+
+/* ==========================================================================
+   Semantic Concept Cross-Links & Hover/Click Bridge Popover (StudyRefConcepts)
+   ========================================================================== */
+.ref-concept-link {
+  display: inline;
+  padding: 0 1px;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted color-mix(in srgb, var(--accent) 62%, transparent);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+  border-radius: 3px;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.ref-concept-link:hover,
+.ref-concept-link:focus-visible {
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  color: var(--accent);
+  text-decoration-style: solid;
+  outline: none;
+}
+
+.ref-concept-strip {
+  margin-top: 12px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 28%, var(--line));
+  background: color-mix(in srgb, var(--accent) 4%, var(--panel-alt));
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 6px;
+}
+.ref-concept-strip-lbl {
+  font-size: 10px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-right: 2px;
+}
+.ref-concept-strip-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ref-concept-chip,
+.ref-concept-nb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.3;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+.ref-concept-chip:hover,
+.ref-concept-nb-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.ref-concept-chip-ch {
+  font-size: 9.8px;
+  font-weight: 750;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.ref-concept-card {
+  position: fixed;
+  z-index: 99960;
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
+  box-shadow: 0 18px 42px rgba(4, 15, 11, 0.24), 0 2px 8px rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+html[data-theme="dark"] .ref-concept-card {
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(46, 204, 155, 0.16);
+}
+.ref-concept-card[hidden] {
+  display: none !important;
+}
+.ref-concept-card-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ref-concept-ch-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ref-concept-card-title {
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.28;
+  flex: 1;
+  min-width: 0;
+}
+.ref-concept-essence {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.46;
+  color: var(--muted);
+}
+.ref-concept-why {
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel-alt));
+  border-left: 3px solid var(--accent);
+}
+.ref-concept-why span {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  margin-bottom: 2px;
+}
+.ref-concept-why p {
+  margin: 0;
+  font-size: 11.8px;
+  line-height: 1.44;
+  color: var(--ink);
+}
+.ref-concept-neighbors {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ref-concept-nb-lbl {
+  font-size: 10px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.ref-concept-nb-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ref-concept-card-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+.ref-concept-jump-btn {
+  padding: 5px 11px !important;
+  font-size: 11.8px !important;
+}

@@ -506,6 +506,8 @@
               if (
                 n.nodeType === 1
                 && !n.classList?.contains('ref-src-cite')
+                && !n.classList?.contains('ref-concept-link')
+                && !n.classList?.contains('ref-concept-strip')
                 && n.tagName !== 'MARK'
                 && n.dataset?.refHit !== '1'
               ) {

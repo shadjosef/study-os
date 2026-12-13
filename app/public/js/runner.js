@@ -2591,7 +2591,7 @@ window.StudyRunner = (() => {
       syncRunnerStickyOffset();
       window.StudyApp.showRawView('runner');
       clearInterval(tickInterval);
-      enterQuestion(activeRun.index);
+      enterQuestion(activeRun.index, { isInitial: true });
       tickInterval = setInterval(tickLiveClocks, 500);
       syncGlobalResumeUi();
       const label = activeRun.examTitle || activeRun.courseMeta.shortTitle || activeRun.courseMeta.title;
@@ -3710,34 +3710,64 @@ window.StudyRunner = (() => {
     syncRunnerStickyOffset();
     window.StudyApp.showRawView('runner');
 
-    enterQuestion(activeRun.index);
+    enterQuestion(activeRun.index, { isInitial: true });
     maybeAutoEnsurePadSession(currentQuestion());
     tickInterval = setInterval(tickLiveClocks, 500);
     persistActiveRun(true);
     syncGlobalResumeUi();
   }
 
-  function enterQuestion(newIndex) {
+  function maybeAutoCloseRefForClosedBookExam(nextQ, { notify = true } = {}) {
+    if (!activeRun || activeRun.mode !== 'exam' || !nextQ) return false;
+    if (isOpenBookExamCourse(activeRun.courseMeta)) return false;
+    const nextSt = itemState(nextQ.id);
+    if (nextSt?.revealed) return false;
+    const uiPrefs = getRunnerUiPrefs();
+    const inlineOpen = Boolean(uiPrefs.dockRefPane || document.body.classList.contains('runner-split-ref'));
+    const drawerOpen = Boolean(window.StudyUI.isReferenceDrawerOpen?.());
+    if (!inlineOpen && !drawerOpen) return false;
+
+    if (inlineOpen) {
+      saveRunnerUiPrefs({ dockRefPane: false });
+    }
+    if (drawerOpen) {
+      window.StudyUI.closeReferenceDrawer?.();
+    }
+    if (nextSt) {
+      nextSt.refLastTickMs = null;
+    }
+    if (notify && !activeRun._notifiedAutoCloseRef) {
+      activeRun._notifiedAutoCloseRef = true;
+      toast('Reference auto-closed for next closed-book question (press O anytime)');
+    }
+    return true;
+  }
+
+  function enterQuestion(newIndex, { isInitial = false } = {}) {
     if (!activeRun) return;
+    const prevQ = currentQuestion();
+    if (prevQ && !isInitial) {
+      saveInlineRefScroll(prevQ, itemState(prevQ.id));
+    }
     window.StudyApp.flushPendingDrafts?.();
     clearWfAutoCheckTimers();
     pauseCurrentTimer();
     activeRun.index = Math.max(0, Math.min(activeRun.questionIds.length - 1, newIndex));
+    const curQ = currentQuestion();
+    maybeAutoCloseRefForClosedBookExam(curQ, { notify: !isInitial });
     resumeCurrentTimer();
     renderRunner();
     persistActiveRun(true);
-    maybeAutoEnsurePadSession(currentQuestion());
+    maybeAutoEnsurePadSession(curQ);
     window.StudyPadSnap?.syncActiveQuestion?.();
-    const curQ = currentQuestion();
     if (curQ) {
       window.StudyRooms?.reportCurrentQuestion?.(curQ, activeRun);
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
     window.StudyApp?.refreshSiteExplorerIfOpen?.();
     if (window.StudyUI.isReferenceDrawerOpen?.()) {
-      const q = currentQuestion();
-      if (q) {
-        window.StudyUI.syncReferenceDrawerForQuestion?.(activeRun.courseMeta, q, activeRun.bank);
+      if (curQ) {
+        window.StudyUI.syncReferenceDrawerForQuestion?.(activeRun.courseMeta, curQ, activeRun.bank);
       } else {
         window.StudyUI.closeReferenceDrawer?.();
       }
@@ -7820,6 +7850,21 @@ window.StudyRunner = (() => {
     document.getElementById('btn-inline-ref-browse')?.addEventListener('click', () => setInlineTocOpen(!st.inlineRefTocOpen));
     document.getElementById('btn-inline-ref-toc-done')?.addEventListener('click', () => setInlineTocOpen(false));
     window.StudyRefSources?.attach?.(card.querySelector('.runner-pane-ref-scroll .obs-prose'), document.getElementById('btn-inline-ref-sources'));
+    window.StudyRefConcepts?.attach?.(card.querySelector('.runner-pane-ref-scroll .obs-prose'), {
+      file: st.inlineRefFile || '',
+      toc: st.inlineRefData?.toc || [],
+      heading: st.inlineRefData?.selectedHeading || '',
+      onJump: async (jumpHeading) => {
+        if (!jumpHeading || !activeRun) return;
+        st.inlineRefTocOpen = false;
+        st.inlineRefMapOpen = false;
+        st.inlineRefData = null;
+        st.inlineRefCacheSig = '';
+        resetInlineRefScroll(q.id);
+        await ensureInlineRefLoaded(q, st, st.inlineRefFile, jumpHeading, { mode: 'section' });
+        if (activeRun && currentQuestion() === q) renderRunner();
+      },
+    });
     const inlineFilterInp = document.getElementById('inp-inline-ref-filter');
     const inlineTreeEl = document.getElementById('inline-ref-outline-tree');
     const inlineKbd = (inlineFilterInp && inlineTreeEl && window.StudyUI.bindOutlineSearchKeyboard)
@@ -9914,7 +9959,7 @@ window.StudyRunner = (() => {
         const freshSt = itemState(q.id);
         freshSt.optionOrder = buildMcqOptionOrder(q, prevOrder);
       }
-      enterQuestion(activeRun.index);
+      enterQuestion(activeRun.index, { isInitial: true });
       toast(wasDone
         ? 'Fresh replay started — your ✓ Done progress is kept!'
         : 'Attempt reset — fresh timer started.');
@@ -10254,8 +10299,8 @@ window.StudyRunner = (() => {
           st.refSec = (Number(st.refSec) || 0) + dtSec;
         }
         st.refLastTickMs = nowMs;
-        // 3s grace window if user navigated onto a new question while Reference was already docked open
-        if (!st.refUsed && st.refSec >= 3) {
+        // 8s grace window if Reference is somehow still open on an unrevealed question
+        if (!st.refUsed && st.refSec >= 8) {
           markQuestionRefOpened(q, st, false);
         }
       } else {
@@ -11444,7 +11489,7 @@ window.StudyRunner = (() => {
     if (curUntouched) {
       pauseCurrentTimer();
       activeRun.questionIds[activeRun.index] = qid;
-      enterQuestion(activeRun.index);
+      enterQuestion(activeRun.index, { isInitial: true });
       toast(`Switched to ${qObj.title || qid}`);
     } else {
       activeRun.questionIds.splice(activeRun.index + 1, 0, qid);

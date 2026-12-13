@@ -14496,6 +14496,8 @@ window.StudyApp = (() => {
         activeReaderCtrl = window.StudyUI.renderNoteProgressive(bodyEl, res.markdown || '', {
           scrollRoot: null,
           initialHeading: heading,
+          conceptFile: targetDoc,
+          conceptToc: currentToc,
           onLinkJump: async (jumpFile, jumpHeading) => {
             const normCur = currentDocPath.replace(/\.md$/i, '').toLowerCase();
             const normTarget = jumpFile.replace(/\.md$/i, '').toLowerCase();
