@@ -176,8 +176,10 @@ class TestBuildPublicSiteBootstrapAndThomas(unittest.TestCase):
             self.assertEqual(ob_ranks["wiseflow-mock-3"], 6)
             self.assertEqual(ob_ranks["wiseflow-mock-4"], 7)
             self.assertEqual(ob_ranks["wiseflow-mock-5"], 8)
-            self.assertEqual(ob_ranks["bi-2026-slide-drills"], 9)
-            self.assertEqual(ob_ranks["robbins-async-drills"], 10)
+            self.assertEqual(ob_ranks["tech-structure"], 9)
+            self.assertEqual(ob_ranks["lesson-8"], 10)
+            self.assertEqual(ob_ranks["bi-2026-slide-drills"], 11)
+            self.assertEqual(ob_ranks["robbins-async-drills"], 12)
 
             # Verify OB reference questionCount synced too
             ob_ref = next(r for r in boot["references"] if r.get("courseId") == "ob-2537")
@@ -353,8 +355,10 @@ class TestBuildPublicSiteBootstrapAndThomas(unittest.TestCase):
             self.assertEqual(ob_ranks["wiseflow-mock-3"], 6)
             self.assertEqual(ob_ranks["wiseflow-mock-4"], 7)
             self.assertEqual(ob_ranks["wiseflow-mock-5"], 8)
-            self.assertEqual(ob_ranks["bi-2026-slide-drills"], 9)
-            self.assertEqual(ob_ranks["robbins-async-drills"], 10)
+            self.assertEqual(ob_ranks["tech-structure"], 9)
+            self.assertEqual(ob_ranks["lesson-8"], 10)
+            self.assertEqual(ob_ranks["bi-2026-slide-drills"], 11)
+            self.assertEqual(ob_ranks["robbins-async-drills"], 12)
 
             ob_html = (out_dir / "courses" / "ob-2537.html").read_text(encoding="utf-8")
             self.assertIn("45 official · 372 AI mock", ob_html)

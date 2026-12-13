@@ -9473,7 +9473,8 @@ window.StudyApp = (() => {
       else durMin = defaultDur;
     }
 
-    const isOfficialSample = id === 'sample-exam' || /^official-mock/i.test(id);
+    const isObOfficialSet = cid === 'ob-2537' && (id === 'tech-structure' || id === 'lesson-8');
+    const isOfficialSample = id === 'sample-exam' || /^official-mock/i.test(id) || isObOfficialSet;
     const isSynthetic = Boolean(colProv?.synthetic) || col.kind === 'mock_exam' || col.kind === 'mock' || /^(WF-MOCK|nov19-mock|wiseflow-mock|mock-exam)/i.test(id);
     const isPartialPast = !isSynthetic && !isOfficialSample && cid === 'econ-2522' && !col.translatedPractice && qCount > 0 && qCount < 12;
     const isParallelCopy = Boolean(col.duplicateOf);
@@ -9523,9 +9524,11 @@ window.StudyApp = (() => {
       return {
         group: 'mock',
         tier: 'official_sample',
-        badgeText: id === 'sample-exam' ? 'Official BI Sample' : 'Official Short Mock',
+        badgeText: id === 'sample-exam' ? 'Official BI Sample' : (isObOfficialSet ? 'Official BI Set' : 'Official Short Mock'),
         badgeClass: 'exam-type-sample',
-        tooltip: 'Official BI sample or short rehearsal paper — shorter than a full 3-hour final exam.',
+        tooltip: isObOfficialSet
+          ? 'Official BI EXC 3460 exam/review MCQ set from lecture slides and official exam files.'
+          : 'Official BI sample or short rehearsal paper — shorter than a full 3-hour final exam.',
         provSummary: colProv || null,
         durMin,
         qCount,
