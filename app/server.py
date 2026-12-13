@@ -374,6 +374,7 @@ class StudyStore:
         self.courses_dir = self.data_dir / "courses"
         self.progress_path = self.data_dir / "state" / "progress.json"
         self.calendar_path = self.data_dir / "state" / "calendar_cache.json"
+        self.account_owner_path = self.data_dir / "state" / "account_owner.json"
         self.attempts_path = self.data_dir / "logs" / "attempts.jsonl"
         self.sessions_path = self.data_dir / "logs" / "sessions.jsonl"
         self.catalog_path = self.data_dir / "catalog.json"
@@ -428,6 +429,36 @@ class StudyStore:
         state["updatedAt"] = datetime.now(OSLO_TZ).isoformat()
         atomic_write_json(self.progress_path, state)
         self._progress_seen = True
+
+    def load_account_owner(self) -> dict[str, Any] | None:
+        if not self.account_owner_path.is_file():
+            return None
+        try:
+            raw = json.loads(self.account_owner_path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict) and str(raw.get("profileId") or "").strip():
+                return {
+                    "profileId": str(raw["profileId"]).strip()[:120],
+                    "nickname": str(raw.get("nickname") or "").strip()[:60],
+                    "boundAt": str(raw.get("boundAt") or ""),
+                }
+        except (OSError, ValueError):
+            return None
+        return None
+
+    def save_account_owner(self, profile_id: str, nickname: str = "", force: bool = False) -> tuple[bool, dict[str, Any] | None]:
+        pid = str(profile_id or "").strip()[:120]
+        if not pid:
+            return False, self.load_account_owner()
+        existing = self.load_account_owner()
+        if existing and existing.get("profileId") != pid and not force:
+            return False, existing
+        owner = {
+            "profileId": pid,
+            "nickname": str(nickname or (existing.get("nickname") if existing else "") or "").strip()[:60],
+            "boundAt": (existing.get("boundAt") if existing and not force else "") or datetime.now(OSLO_TZ).isoformat(),
+        }
+        atomic_write_json(self.account_owner_path, owner)
+        return True, owner
 
     def load_course_bank(self, course_id: str) -> dict[str, Any] | None:
         if (
@@ -777,6 +808,7 @@ class StudyStore:
                     "estimate": sched_cfg.get("estimate"),
                 },
                 "progress": progress,
+                "accountOwner": self.load_account_owner(),
                 "calendar": {
                     "updatedAt": cal.get("updatedAt"),
                     "source": cal.get("source"),
@@ -2960,12 +2992,38 @@ class StudyOSHandler(SimpleHTTPRequestHandler):
             self.send_json({"ok": True, "session": session_row, "analytics": analytics})
             return
 
+        if route == "/api/account-owner":
+            pid = str(body.get("profileId") or "").strip()
+            nick = str(body.get("nickname") or "").strip()
+            force = bool(body.get("force"))
+            if not pid:
+                self.send_json({"ok": False, "error": "Missing profileId"}, status=400)
+                return
+            with STATE_LOCK:
+                bound, owner = store.save_account_owner(pid, nick, force=force)
+            if not bound:
+                self.send_json(
+                    {"ok": False, "conflict": True, "owner": owner, "error": "Desktop study files belong to another account."},
+                    status=409,
+                )
+                return
+            self.send_json({"ok": True, "owner": owner})
+            return
+
         if route == "/api/sync-merge":
             # Non-destructive bi-directional merge from Study-OS Cloud backup into local data/.
             merged_records = 0
             added_attempts = 0
             added_sessions = 0
             with STATE_LOCK:
+                req_pid = str(body.get("profileId") or "").strip()
+                owner = store.load_account_owner()
+                if req_pid and owner and owner.get("profileId") and owner["profileId"] != req_pid:
+                    self.send_json(
+                        {"ok": False, "conflict": True, "owner": owner, "error": "Desktop study files belong to another account."},
+                        status=409,
+                    )
+                    return
                 prog = store.load_progress()
                 recs = prog.setdefault("records", {})
                 src_prog = body.get("progress")

@@ -29448,6 +29448,42 @@ html[data-theme="dark"] .access-lock-overlay {
   margin-top: 2px;
 }
 
+.admin-fb-done-wrap {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+.admin-fb-section-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--panel-alt);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.admin-fb-pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+}
+.admin-fb-pager .ghost-btn,
+.admin-fb-section-bar .ghost-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.admin-fb-row.is-done {
+  opacity: 0.9;
+}
+.admin-fb-row.is-done .admin-fb-shot {
+  max-height: 68px;
+}
+
 .ref-bridge-bar {
   margin: 0 0 12px;
   padding: 7px 10px;

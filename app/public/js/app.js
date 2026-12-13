@@ -66,6 +66,7 @@ window.StudyApp = (() => {
   const isStaticWeb = document.documentElement.dataset.studyMode === 'web';
   const members = window.StudyMembers;
   const WEB_STATE_KEY = 'study-os-web-state-v1';
+  const LOCAL_OWNER_KEY = 'study-os-local-owner-profile-v1';
 
   // EBA 3400 Programming reopened with VS Code / Antigravity Companion v0.3 + Subpart Cards + Top-Center AI-Par Bar
   const MAINTENANCE_COURSES = {};
@@ -2733,6 +2734,175 @@ window.StudyApp = (() => {
   let cloudSyncTimer = null;
   let cloudSyncInFlight = false;
   let cloudSyncMeta = { status: '', updatedAt: 0, recordCount: 0 };
+  let localAccountGuard = { ready: false, allowed: true, ownerProfileId: '', ownerNickname: '', activeProfileId: '', reason: '' };
+  let lastMismatchToastPid = '';
+
+  function readStoredLocalOwner() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LOCAL_OWNER_KEY) || 'null');
+      if (raw && typeof raw.profileId === 'string' && raw.profileId.trim()) {
+        return {
+          profileId: raw.profileId.trim(),
+          nickname: String(raw.nickname || '').trim(),
+          updatedAt: Number(raw.updatedAt || 0),
+        };
+      }
+    } catch {}
+    return null;
+  }
+
+  function writeStoredLocalOwner(profileId, nickname = '') {
+    const pid = String(profileId || '').trim();
+    if (!pid) return;
+    try {
+      localStorage.setItem(LOCAL_OWNER_KEY, JSON.stringify({
+        profileId: pid,
+        nickname: String(nickname || '').trim().slice(0, 60),
+        updatedAt: Date.now(),
+      }));
+    } catch {}
+  }
+
+  function clearStaticLocalProgress() {
+    if (!isStaticWeb) return;
+    try { localStorage.removeItem(WEB_STATE_KEY); } catch {}
+    try { localStorage.removeItem(LOCAL_EXAM_RESULTS_KEY); } catch {}
+    webStateMemRaw = null;
+    webStateMemCache = null;
+    try { window.StudySets?.replaceAllFromSync?.([]); } catch {}
+    try {
+      recomputeWebAnalytics();
+      updateHeaderStats();
+      if (currentView === 'home') renderHome();
+      else if (currentView === 'analytics') renderAnalytics();
+      else if (currentView === 'schedule') renderScheduleStudio();
+      else if (currentView === 'exams') renderExamsHub();
+    } catch {}
+  }
+
+  function onAccountSignedOut(prevProfile = null) {
+    if (prevProfile?.id) {
+      writeStoredLocalOwner(prevProfile.id, prevProfile.nickname || '');
+      if (!isStaticWeb && !boot.accountOwner?.profileId) {
+        apiPost('/api/account-owner', { profileId: prevProfile.id, nickname: prevProfile.nickname || '' })
+          .then((res) => { if (res?.owner) boot.accountOwner = res.owner; })
+          .catch(() => {});
+      }
+    }
+    localAccountGuard = { ready: false, allowed: false, ownerProfileId: prevProfile?.id || '', ownerNickname: prevProfile?.nickname || '', activeProfileId: '', reason: 'signed_out' };
+    clearTimeout(cloudSyncTimer);
+    if (isStaticWeb) {
+      clearStaticLocalProgress();
+    }
+    syncSettingsRows();
+  }
+
+  async function verifyAccountOwnership(profile, { isNewAccount = false } = {}) {
+    const pid = String(profile?.id || '').trim();
+    const nick = String(profile?.nickname || '').trim();
+    if (!pid) {
+      localAccountGuard = { ready: false, allowed: false, ownerProfileId: '', ownerNickname: '', activeProfileId: '', reason: 'no_profile' };
+      return localAccountGuard;
+    }
+    if (localAccountGuard.ready && localAccountGuard.activeProfileId === pid) {
+      return localAccountGuard;
+    }
+
+    const desktopOwner = !isStaticWeb && boot?.accountOwner?.profileId ? boot.accountOwner : null;
+    const storedOwner = readStoredLocalOwner();
+    const owner = desktopOwner || storedOwner;
+    const statsNow = communityStats();
+    const hasSubstantialLocal = Number(statsNow.completed || 0) >= 15
+      || Number(statsNow.attempts || 0) >= 25
+      || Number(statsNow.studyMinutes || 0) >= 90;
+    const profileIsEmpty = Number(profile?.completed || 0) === 0
+      && Number(profile?.attempts || 0) === 0
+      && Number(profile?.studyMinutes || 0) === 0;
+
+    // Case 1: Local storage/disk already belongs to a DIFFERENT account!
+    if (owner && owner.profileId && owner.profileId !== pid) {
+      if (isStaticWeb) {
+        clearStaticLocalProgress();
+        writeStoredLocalOwner(pid, nick);
+        localAccountGuard = { ready: true, allowed: true, ownerProfileId: pid, ownerNickname: nick, activeProfileId: pid, reason: 'web_switched_clean' };
+        return localAccountGuard;
+      }
+      // Desktop: NEVER wipe local disk files and NEVER upload another account's disk stats to this account!
+      localAccountGuard = {
+        ready: true,
+        allowed: false,
+        ownerProfileId: owner.profileId,
+        ownerNickname: owner.nickname || '',
+        activeProfileId: pid,
+        reason: 'desktop_owner_mismatch',
+      };
+      cloudSyncMeta = { status: 'Paused (other account)', updatedAt: 0, recordCount: 0 };
+      syncSettingsRows();
+      if (lastMismatchToastPid !== pid) {
+        lastMismatchToastPid = pid;
+        toast(`Signed in as ${nick || 'new account'} — Desktop study files belong to ${owner.nickname || 'another account'}. Cloud sync & leaderboard upload are paused so progress isn’t duplicated.`);
+      }
+      return localAccountGuard;
+    }
+
+    // Case 2: No owner stamped yet, but brand-new empty account signed into a pre-populated Desktop/browser!
+    if (!owner && hasSubstantialLocal && profileIsEmpty && isNewAccount) {
+      if (isStaticWeb) {
+        clearStaticLocalProgress();
+        writeStoredLocalOwner(pid, nick);
+        localAccountGuard = { ready: true, allowed: true, ownerProfileId: pid, ownerNickname: nick, activeProfileId: pid, reason: 'web_new_account_isolated' };
+        return localAccountGuard;
+      }
+      localAccountGuard = {
+        ready: true,
+        allowed: false,
+        ownerProfileId: '',
+        ownerNickname: '',
+        activeProfileId: pid,
+        reason: 'desktop_new_account_mismatch',
+      };
+      cloudSyncMeta = { status: 'Paused (new account)', updatedAt: 0, recordCount: 0 };
+      syncSettingsRows();
+      if (lastMismatchToastPid !== pid) {
+        lastMismatchToastPid = pid;
+        toast(`Signed in as new account ${nick || ''} — local Desktop study history was NOT uploaded so it won’t duplicate your leaderboard stats.`);
+      }
+      return localAccountGuard;
+    }
+
+    // Case 3: Verified owner (matching existing owner, existing account matching disk, or small guest-to-signup progress)
+    writeStoredLocalOwner(pid, nick);
+    if (!isStaticWeb) {
+      try {
+        const res = await apiPost('/api/account-owner', { profileId: pid, nickname: nick });
+        if (res?.owner) boot.accountOwner = res.owner;
+      } catch (err) {
+        if (err?.status === 409) {
+          localAccountGuard = {
+            ready: true,
+            allowed: false,
+            ownerProfileId: boot?.accountOwner?.profileId || '',
+            ownerNickname: boot?.accountOwner?.nickname || '',
+            activeProfileId: pid,
+            reason: 'desktop_owner_conflict',
+          };
+          cloudSyncMeta = { status: 'Paused (other account)', updatedAt: 0, recordCount: 0 };
+          syncSettingsRows();
+          return localAccountGuard;
+        }
+      }
+    }
+    localAccountGuard = { ready: true, allowed: true, ownerProfileId: pid, ownerNickname: nick, activeProfileId: pid, reason: 'verified' };
+    return localAccountGuard;
+  }
+
+  function canSyncLocalStatsForActiveAccount() {
+    if (!window.StudyCommunity?.isSignedIn?.()) return false;
+    const activeId = (window.StudyCommunity?.getCurrentProfile?.() || window.StudyCommunity?.getProfile?.())?.id || '';
+    if (!activeId) return false;
+    if (!localAccountGuard.ready || localAccountGuard.activeProfileId !== activeId) return false;
+    return Boolean(localAccountGuard.allowed);
+  }
 
   function screenHistoryTotalSec(hist) {
     if (!isRecord(hist)) return 0;
@@ -2790,6 +2960,18 @@ window.StudyApp = (() => {
       return false;
     }
     if (!window.StudyCommunity?.enabled || !window.StudyCommunity?.isSignedIn?.()) return;
+    let activeProfile = window.StudyCommunity?.getCurrentProfile?.() || window.StudyCommunity?.getProfile?.() || null;
+    if (!activeProfile?.id && window.StudyCommunity?.ensureProfileLoaded) {
+      activeProfile = await window.StudyCommunity.ensureProfileLoaded();
+    }
+    if (!activeProfile?.id) return false;
+    const guard = await verifyAccountOwnership(activeProfile);
+    if (!guard?.allowed) {
+      if (interactive) {
+        toast(`Cloud sync is paused on this Desktop because local study files belong to ${guard?.ownerNickname || 'another account'}.`);
+      }
+      return false;
+    }
     if (cloudSyncInFlight) return;
     cloudSyncInFlight = true;
     cloudSyncMeta.status = 'Syncing…';
@@ -2833,7 +3015,7 @@ window.StudyApp = (() => {
           const msg = restoreWebBackup(remote.data);
           let localMerged = false;
           if (!isStaticWeb) {
-            const mRes = await apiPost('/api/sync-merge', remote.data).catch(() => null);
+            const mRes = await apiPost('/api/sync-merge', { ...remote.data, profileId: activeProfile.id }).catch(() => null);
             localMerged = Boolean(
               mRes && (Number(mRes.mergedRecords || 0) > 0 || Number(mRes.addedAttempts || 0) > 0 || Number(mRes.addedSessions || 0) > 0)
             );
@@ -2901,6 +3083,7 @@ window.StudyApp = (() => {
   function queueCloudSync() {
     if (isDevSandbox()) return;
     if (!window.StudyCommunity?.enabled || !window.StudyCommunity?.isSignedIn?.()) return;
+    if (!canSyncLocalStatsForActiveAccount()) return;
     clearTimeout(cloudSyncTimer);
     cloudSyncTimer = setTimeout(() => {
       syncCloudProgress({ pushOnly: true }).catch(() => {});
@@ -21011,6 +21194,10 @@ window.StudyApp = (() => {
     cancelShortcutCapture,
     syncCloudProgress,
     queueCloudSync,
+    verifyAccountOwnership,
+    onAccountSignedOut,
+    canSyncLocalStatsForActiveAccount,
+    getLocalAccountGuard: () => ({ ...localAccountGuard }),
     getUserSchoolConfig,
     onSchoolChanged,
     getBiSyncStatus,

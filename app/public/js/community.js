@@ -73,15 +73,28 @@ window.StudyCommunity = (() => {
   const canUse = () => (workClock.canUseBreakTools() || hasWelcomeAccess()) && !window.StudyRooms?.running();
   try { token = localStorage.getItem(keyName) || ''; } catch {}
 
-  function useProfile(key) {
+  let pendingNewAccountSignup = false;
+  let ownershipVerifiedForToken = '';
+  let ownershipVerifyPromise = null;
+
+  function useProfile(key, { isNewAccount = false } = {}) {
     const wasSignedOut = !token;
+    const prevToken = token;
     localStorage.setItem(keyName, key);
     token = key;
+    if (key !== prevToken) {
+      ownershipVerifiedForToken = '';
+      ownershipVerifyPromise = null;
+      pendingNewAccountSignup = Boolean(key && isNewAccount);
+    }
     if (key && wasSignedOut) {
       window.StudyWebTelemetry?.track?.('signup', 'session');
     }
     if (!key) {
       currentProfile = null;
+      pendingNewAccountSignup = false;
+      ownershipVerifiedForToken = '';
+      ownershipVerifyPromise = null;
       if (window.StudyMembers?.isTransient?.()) {
         window.StudyMembers.forget().catch(() => {});
       }
@@ -96,6 +109,42 @@ window.StudyCommunity = (() => {
     lastSharePollAt = 0;
     if (key) setTimeout(() => pollSharesNow().catch(() => {}), 800);
     else hideSharePopup();
+  }
+
+  async function ensureOwnershipVerified() {
+    if (!api || !token) return false;
+    const key = token;
+    if (ownershipVerifiedForToken === key && currentProfile?.id) {
+      return window.StudyApp?.canSyncLocalStatsForActiveAccount?.() !== false;
+    }
+    if (ownershipVerifyPromise && ownershipVerifyPromise.key === key) {
+      return ownershipVerifyPromise.promise;
+    }
+    const promise = (async () => {
+      try {
+        if (!currentProfile?.id) {
+          const prof = await request('/profile', null, key);
+          if (token !== key) return false;
+          currentProfile = prof;
+        }
+        const isNew = pendingNewAccountSignup;
+        pendingNewAccountSignup = false;
+        if (window.StudyApp?.verifyAccountOwnership) {
+          const guard = await window.StudyApp.verifyAccountOwnership(currentProfile, { isNewAccount: isNew });
+          if (token !== key) return false;
+          ownershipVerifiedForToken = key;
+          return Boolean(guard?.allowed);
+        }
+        ownershipVerifiedForToken = key;
+        return true;
+      } catch {
+        return false;
+      } finally {
+        if (ownershipVerifyPromise?.key === key) ownershipVerifyPromise = null;
+      }
+    })();
+    ownershipVerifyPromise = { key, promise };
+    return promise;
   }
 
   async function hashAccessCode(rawCode) {
@@ -1439,9 +1488,11 @@ window.StudyCommunity = (() => {
   }
 
   async function signOut() {
+    const prevProfile = currentProfile ? { ...currentProfile } : null;
     if (api && token) {
       await request('/auth/logout', {}).catch(() => {});
     }
+    window.StudyApp?.onAccountSignedOut?.(prevProfile);
     useProfile('');
     window.StudyRooms?.reset?.();
     try { sessionStorage.setItem(demoKey, '1'); } catch {}
@@ -1506,6 +1557,8 @@ window.StudyCommunity = (() => {
   async function syncStats() {
     if (!api || !token || window.StudyUI?.devMode?.isActive?.()) return;
     const key = token;
+    const allowed = await ensureOwnershipVerified();
+    if (!allowed || token !== key) return;
     const stats = window.StudyApp.communityStats();
     const snapshot = JSON.stringify(stats);
     if (snapshot === lastSync) return;
@@ -2187,7 +2240,7 @@ window.StudyCommunity = (() => {
       }, '');
       if (school || canvasOrigin) saveLocalSchool(school, canvasOrigin);
       if (major) saveLocalMajor(major);
-      useProfile(res.token);
+      useProfile(res.token, { isNewAccount: true });
       currentProfile = await request('/profile').catch(() => null);
       const unlocked = await syncTransientArchiveFromProfile(currentProfile);
       if (unlocked) clearPendingAccessCode();
@@ -2267,7 +2320,7 @@ window.StudyCommunity = (() => {
       }, '');
       if (school || canvasOrigin) saveLocalSchool(school, canvasOrigin);
       if (major) saveLocalMajor(major);
-      useProfile(result.token);
+      useProfile(result.token, { isNewAccount: true });
       currentProfile = await request('/profile').catch(() => null);
       const unlocked = await syncTransientArchiveFromProfile(currentProfile);
       if (unlocked) clearPendingAccessCode();
@@ -2326,6 +2379,7 @@ window.StudyCommunity = (() => {
     if (token) {
       try {
         currentProfile = await request('/profile');
+        await ensureOwnershipVerified();
         await syncTransientArchiveFromProfile(currentProfile);
         window.StudyApp?.syncSettingsRows?.();
         return true;
@@ -2360,9 +2414,13 @@ window.StudyCommunity = (() => {
       renderEntry(gate, '', () => {
         gate.close();
         try { sessionStorage.removeItem(demoKey); } catch {}
-        queueStatsSync();
         window.StudyApp?.syncSettingsRows?.();
-        window.StudyApp?.syncCloudProgress?.().catch(() => {});
+        (async () => {
+          const allowed = await ensureOwnershipVerified();
+          if (!allowed) return;
+          await window.StudyApp?.syncCloudProgress?.().catch(() => {});
+          queueStatsSync();
+        })();
         resolve(true);
       }, allowDemo ? tryDemo : undefined, effectivePrefill);
       // Never accidentally dismiss on stray backdrop click or accidental Escape
@@ -3033,6 +3091,9 @@ window.StudyCommunity = (() => {
     if (!panel || !me?.isAdmin) return;
     let lastCreatedCode = '';
     let adminMemberFilter = 'all';
+    let fbOpenLimit = 3;
+    let fbDoneLimit = 0; // Resolved/Done reports start collapsed so Admin controls stay immediately reachable
+    let coursesLimit = 5;
 
     async function loadAdmin() {
       const body = panel.querySelector('#community-admin-body');
@@ -3112,9 +3173,11 @@ window.StudyCommunity = (() => {
 
         const fbItems = Array.isArray(feedbackRes?.items) ? feedbackRes.items : [];
         const fbSec = document.createElement('section');
-        fbSec.className = 'panel course-review';
+        fbSec.className = 'panel course-review admin-fb-card';
         const feedbackDone = (f) => f.status === 'done' || f.status === 'resolved';
-        const openFbCount = fbItems.filter((f) => !feedbackDone(f)).length;
+        const openFbItems = fbItems.filter((f) => !feedbackDone(f));
+        const doneFbItems = fbItems.filter((f) => feedbackDone(f));
+        const fbById = new Map(fbItems.map((f) => [String(f.id), f]));
         const getFbShots = (f) => {
           const raw = Array.isArray(f?.screenshots) && f.screenshots.length
             ? f.screenshots
@@ -3147,124 +3210,201 @@ window.StudyCommunity = (() => {
           if (ctx.length) lines.push('', ...ctx);
           return lines.join('\n');
         };
-        fbSec.innerHTML = `<h3>Feedback inbox (${openFbCount} open · ${fbItems.length} total)</h3>${fbItems.length
-          ? fbItems.map((f, idx) => {
-              const done = feedbackDone(f);
-              const m = f.meta && typeof f.meta === 'object' ? f.meta : null;
-              const ctxBits = [
-                m?.courseCode || m?.courseId || '',
-                m?.questionTitle || m?.questionId || '',
-                m?.kind || '',
-                m?.viewport || '',
-              ].filter(Boolean);
-              const ctxLine = ctxBits.length ? ctxBits.join(' · ') : (f.pageContext || '');
-              const shots = getFbShots(f);
-              const shotsHtml = shots.length
-                ? `<div class="admin-fb-shots-row">${shots.map((src, sIdx) => `<button type="button" class="admin-fb-shot-btn" data-fb-shot="${idx}" data-fb-shot-i="${sIdx}" title="Click to view full screenshot${shots.length > 1 ? ` (${sIdx + 1}/${shots.length})` : ''}"><img class="admin-fb-shot" src="${src}" alt="Attached screenshot ${sIdx + 1}"></button>`).join('')}</div>`
-                : '';
-              return `<div class="row-between" style="gap:8px;padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start">
-                <div style="flex:1;min-width:0">
-                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:3px">
-                    <span class="badge ${done ? '' : 'gold'}">${esc(f.category || 'idea')}</span>
-                    <strong>${esc(f.nickname || 'Student')}</strong>
-                    <small class="muted">${esc(new Date(f.createdAt).toLocaleString())}</small>
-                    ${done ? '<span class="badge good">Done</span>' : ''}
-                  </div>
-                  ${ctxLine ? `<div class="admin-fb-meta">${esc(ctxLine)}</div>` : ''}
-                  <p style="margin:3px 0 0;font-size:13.5px;white-space:pre-wrap;word-break:break-word">${esc(f.message)}</p>
-                  ${shotsHtml}
-                </div>
-                <div class="row-actions" style="flex-shrink:0;flex-wrap:wrap">
-                  <button type="button" class="ghost-btn" data-fb-copy="${idx}" title="Copy structured fix prompt">Copy prompt</button>
-                  <button type="button" class="ghost-btn" data-fb-act="${done ? 'open' : 'done'}" data-fb-id="${esc(f.id)}">${done ? 'Reopen' : 'Done'}</button>
-                  <button type="button" class="ghost-btn" data-fb-act="delete" data-fb-id="${esc(f.id)}">Delete</button>
-                </div>
-              </div>`;
-            }).join('')
-          : '<p class="muted">No user feedback yet.</p>'}`;
-        body.prepend(fbSec);
-        fbSec.querySelectorAll('[data-fb-copy]').forEach((btn) => {
-          btn.onclick = async () => {
-            const item = fbItems[Number(btn.dataset.fbCopy)];
-            if (!item) return;
-            try {
-              await navigator.clipboard.writeText(formatAdminFbPrompt(item));
-              toast('Copied structured fix prompt.');
-            } catch {
-              toast('Could not copy to clipboard.');
-            }
-          };
-        });
-        fbSec.querySelectorAll('[data-fb-shot]').forEach((btn) => {
-          btn.onclick = () => {
-            const item = fbItems[Number(btn.dataset.fbShot)];
-            const shots = getFbShots(item);
-            const sIdx = Math.max(0, Number(btn.dataset.fbShotI || 0));
-            const shotSrc = shots[sIdx] || shots[0];
-            if (!shotSrc) return;
-            const caption = `${item.nickname || 'Student'}${shots.length > 1 ? ` (${sIdx + 1}/${shots.length})` : ''}: ${item.message || 'Attached screenshot'}`;
-            if (window.StudyUI?.openLightbox) {
-              window.StudyUI.openLightbox(shotSrc, caption);
-            } else {
-              window.open(shotSrc, '_blank', 'noopener');
-            }
-          };
-        });
-        fbSec.querySelectorAll('[data-fb-act]').forEach((btn) => {
-          btn.onclick = async () => {
-            btn.disabled = true;
-            try {
-              await request('/admin/feedback', { id: btn.dataset.fbId, action: btn.dataset.fbAct });
-              await loadAdmin();
-            } catch (err) {
-              toast(err.message || 'Could not update feedback.');
-              btn.disabled = false;
-            }
-          };
-        });
+        const renderFbRow = (f) => {
+          const done = feedbackDone(f);
+          const m = f.meta && typeof f.meta === 'object' ? f.meta : null;
+          const ctxBits = [
+            m?.courseCode || m?.courseId || '',
+            m?.questionTitle || m?.questionId || '',
+            m?.kind || '',
+            m?.viewport || '',
+          ].filter(Boolean);
+          const ctxLine = ctxBits.length ? ctxBits.join(' · ') : (f.pageContext || '');
+          const shots = getFbShots(f);
+          const shotsHtml = shots.length
+            ? `<div class="admin-fb-shots-row">${shots.map((src, sIdx) => `<button type="button" class="admin-fb-shot-btn" data-fb-shot-id="${esc(f.id)}" data-fb-shot-i="${sIdx}" title="Click to view full screenshot${shots.length > 1 ? ` (${sIdx + 1}/${shots.length})` : ''}"><img class="admin-fb-shot" src="${src}" loading="lazy" alt="Attached screenshot ${sIdx + 1}"></button>`).join('')}</div>`
+            : '';
+          return `<div class="row-between admin-fb-row${done ? ' is-done' : ''}" style="gap:8px;padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start">
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:3px">
+                <span class="badge ${done ? '' : 'gold'}">${esc(f.category || 'idea')}</span>
+                <strong>${esc(f.nickname || 'Student')}</strong>
+                <small class="muted">${esc(new Date(f.createdAt).toLocaleString())}</small>
+                ${done ? '<span class="badge good">Done</span>' : ''}
+              </div>
+              ${ctxLine ? `<div class="admin-fb-meta">${esc(ctxLine)}</div>` : ''}
+              <p style="margin:3px 0 0;font-size:13.5px;white-space:pre-wrap;word-break:break-word">${esc(f.message)}</p>
+              ${shotsHtml}
+            </div>
+            <div class="row-actions" style="flex-shrink:0;flex-wrap:wrap">
+              <button type="button" class="ghost-btn" data-fb-copy-id="${esc(f.id)}" title="Copy structured fix prompt">Copy prompt</button>
+              <button type="button" class="ghost-btn" data-fb-act="${done ? 'open' : 'done'}" data-fb-id="${esc(f.id)}">${done ? 'Reopen' : 'Done'}</button>
+              <button type="button" class="ghost-btn" data-fb-act="delete" data-fb-id="${esc(f.id)}">Delete</button>
+            </div>
+          </div>`;
+        };
+        const renderFeedbackInbox = () => {
+          const visibleOpen = openFbItems.slice(0, fbOpenLimit);
+          const hiddenOpen = Math.max(0, openFbItems.length - visibleOpen.length);
+          const visibleDone = fbDoneLimit > 0 ? doneFbItems.slice(0, fbDoneLimit) : [];
+          const hiddenDone = Math.max(0, doneFbItems.length - visibleDone.length);
 
+          const openPagerHtml = openFbItems.length > 3
+            ? `<div class="admin-fb-pager">
+                ${hiddenOpen > 0 ? `<button type="button" class="ghost-btn" data-fb-open-more="3">Show +${Math.min(3, hiddenOpen)} more</button>` : ''}
+                ${hiddenOpen > 3 ? `<button type="button" class="ghost-btn" data-fb-open-all="1">Show all open (${openFbItems.length})</button>` : ''}
+                ${fbOpenLimit > 3 ? `<button type="button" class="ghost-btn" data-fb-open-collapse="1">Collapse to 3</button>` : ''}
+              </div>`
+            : '';
+
+          const doneBlockHtml = doneFbItems.length
+            ? `<div class="admin-fb-done-wrap">
+                <div class="admin-fb-section-bar">
+                  <span class="muted"><strong>Resolved reports (${doneFbItems.length})</strong>${fbDoneLimit > 0 ? ` · showing ${visibleDone.length} of ${doneFbItems.length}` : ' · collapsed'}</span>
+                  <div class="row-actions" style="gap:6px;flex-wrap:wrap">
+                    ${fbDoneLimit === 0
+                      ? `<button type="button" class="ghost-btn" data-fb-done-more="3">Show 3</button>
+                         <button type="button" class="ghost-btn" data-fb-done-all="1">Show all (${doneFbItems.length})</button>`
+                      : `${hiddenDone > 0 ? `<button type="button" class="ghost-btn" data-fb-done-more="3">Show +${Math.min(3, hiddenDone)} more</button>` : ''}
+                         ${hiddenDone > 3 ? `<button type="button" class="ghost-btn" data-fb-done-all="1">Show all (${doneFbItems.length})</button>` : ''}
+                         <button type="button" class="ghost-btn" data-fb-done-collapse="1">Collapse</button>`}
+                  </div>
+                </div>
+                ${visibleDone.length ? visibleDone.map(renderFbRow).join('') : ''}
+                ${visibleDone.length && (hiddenDone > 0 || visibleDone.length > 3)
+                  ? `<div class="admin-fb-pager">
+                      ${hiddenDone > 0 ? `<button type="button" class="ghost-btn" data-fb-done-more="3">Show +${Math.min(3, hiddenDone)} more</button>` : ''}
+                      ${hiddenDone > 3 ? `<button type="button" class="ghost-btn" data-fb-done-all="1">Show all (${doneFbItems.length})</button>` : ''}
+                      <button type="button" class="ghost-btn" data-fb-done-collapse="1">Hide resolved</button>
+                    </div>`
+                  : ''}
+              </div>`
+            : '';
+
+          fbSec.innerHTML = `
+            <div class="row-between admin-fb-header" style="gap:8px;flex-wrap:wrap;margin-bottom:6px">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <h3 style="margin:0">Feedback inbox</h3>
+                <span class="badge ${openFbItems.length ? 'gold' : 'good'}">${openFbItems.length ? `${openFbItems.length} open` : '✓ 0 open'}</span>
+                <small class="muted">${doneFbItems.length} resolved · ${fbItems.length} total</small>
+              </div>
+              ${doneFbItems.length
+                ? `<button type="button" class="ghost-btn" data-fb-done-toggle="1">${fbDoneLimit > 0 ? 'Hide resolved' : `Show resolved (${doneFbItems.length})`}</button>`
+                : ''}
+            </div>
+            ${openFbItems.length
+              ? visibleOpen.map(renderFbRow).join('') + openPagerHtml
+              : (fbItems.length ? '<p class="muted" style="margin:4px 0 8px;font-size:13px">All caught up — no open bug reports.</p>' : '<p class="muted">No user feedback yet.</p>')}
+            ${doneBlockHtml}`;
+
+          fbSec.querySelector('[data-fb-open-more]')?.addEventListener('click', () => { fbOpenLimit += 3; renderFeedbackInbox(); });
+          fbSec.querySelector('[data-fb-open-all]')?.addEventListener('click', () => { fbOpenLimit = openFbItems.length; renderFeedbackInbox(); });
+          fbSec.querySelector('[data-fb-open-collapse]')?.addEventListener('click', () => { fbOpenLimit = 3; renderFeedbackInbox(); });
+          fbSec.querySelector('[data-fb-done-toggle]')?.addEventListener('click', () => { fbDoneLimit = fbDoneLimit > 0 ? 0 : 3; renderFeedbackInbox(); });
+          fbSec.querySelectorAll('[data-fb-done-more]').forEach((b) => { b.onclick = () => { fbDoneLimit += Number(b.dataset.fbDoneMore || 3); renderFeedbackInbox(); }; });
+          fbSec.querySelectorAll('[data-fb-done-all]').forEach((b) => { b.onclick = () => { fbDoneLimit = doneFbItems.length; renderFeedbackInbox(); }; });
+          fbSec.querySelectorAll('[data-fb-done-collapse]').forEach((b) => { b.onclick = () => { fbDoneLimit = 0; renderFeedbackInbox(); }; });
+          fbSec.querySelectorAll('[data-fb-copy-id]').forEach((btn) => {
+            btn.onclick = async () => {
+              const item = fbById.get(String(btn.dataset.fbCopyId || ''));
+              if (!item) return;
+              try {
+                await navigator.clipboard.writeText(formatAdminFbPrompt(item));
+                toast('Copied structured fix prompt.');
+              } catch {
+                toast('Could not copy to clipboard.');
+              }
+            };
+          });
+          fbSec.querySelectorAll('[data-fb-shot-id]').forEach((btn) => {
+            btn.onclick = () => {
+              const item = fbById.get(String(btn.dataset.fbShotId || ''));
+              const shots = getFbShots(item);
+              const sIdx = Math.max(0, Number(btn.dataset.fbShotI || 0));
+              const shotSrc = shots[sIdx] || shots[0];
+              if (!shotSrc) return;
+              const caption = `${item.nickname || 'Student'}${shots.length > 1 ? ` (${sIdx + 1}/${shots.length})` : ''}: ${item.message || 'Attached screenshot'}`;
+              if (window.StudyUI?.openLightbox) {
+                window.StudyUI.openLightbox(shotSrc, caption);
+              } else {
+                window.open(shotSrc, '_blank', 'noopener');
+              }
+            };
+          });
+          fbSec.querySelectorAll('[data-fb-act]').forEach((btn) => {
+            btn.onclick = async () => {
+              btn.disabled = true;
+              try {
+                await request('/admin/feedback', { id: btn.dataset.fbId, action: btn.dataset.fbAct });
+                await loadAdmin();
+              } catch (err) {
+                toast(err.message || 'Could not update feedback.');
+                btn.disabled = false;
+              }
+            };
+          });
+        };
+        renderFeedbackInbox();
+        body.prepend(fbSec);
+
+        const allCourses = Array.isArray(courseList?.courses) ? courseList.courses : [];
         const courses = document.createElement('section');
         courses.className = 'panel course-review';
-        courses.innerHTML = `<h3>Community-synced courses (${courseList.courses.length})</h3>${courseList.courses.length
-          ? courseList.courses.map(course => `<div class="row-between" style="gap:8px;padding:6px 0;border-bottom:1px solid var(--line)">
-            <span>
-              <strong>${esc(course.code || 'BI')} · ${esc(course.title)}</strong>
-              ${course.verified ? '<span class="badge good" style="margin-left:4px">Verified</span>' : ''}
-              ${course.status === 'rejected' ? '<span class="badge bad" style="margin-left:4px">Hidden</span>' : ''}
-              <br><small class="muted">${course.contributorCount || 1} student${(course.contributorCount || 1) === 1 ? '' : 's'} · ${course.syncCount || 1} sync${(course.syncCount || 1) === 1 ? '' : 's'}${(() => { const a = window.StudyUI?.formatSyncAge?.(course.lastSeenAt); return a ? ` · <span class="course-sync-age" title="${esc(a.full)}">${esc(a.short)}</span>` : ''; })()}${course.topicCount ? ` · ${course.topicCount} topics` : ''}${course.edCourseId ? ' · Ed linked' : ''}</small>
-            </span>
-            <div class="row-actions">
-              <button type="button" class="ghost-btn" data-course-verify="${course.verified ? '0' : '1'}" data-id="${esc(course.id)}">${course.verified ? 'Unverify' : 'Verify'}</button>
-              ${course.status !== 'approved' ? `<button type="button" class="ghost-btn" data-course-review="approved" data-id="${esc(course.id)}">Show</button>` : ''}
-              ${course.status !== 'rejected' ? `<button type="button" class="ghost-btn" data-course-review="rejected" data-id="${esc(course.id)}">Hide</button>` : ''}
-            </div>
-          </div>`).join('')
-          : '<p class="muted">No community courses synced from Canvas or Ed yet.</p>'}`;
+        const renderAdminCourses = () => {
+          const shownCourses = allCourses.slice(0, coursesLimit);
+          const hiddenCourses = Math.max(0, allCourses.length - shownCourses.length);
+          const pagerHtml = allCourses.length > 5
+            ? `<div class="admin-fb-pager">
+                ${hiddenCourses > 0 ? `<button type="button" class="ghost-btn" data-admin-courses-more="5">Show +${Math.min(5, hiddenCourses)} more</button>` : ''}
+                ${hiddenCourses > 5 ? `<button type="button" class="ghost-btn" data-admin-courses-all="1">Show all (${allCourses.length})</button>` : ''}
+                ${coursesLimit > 5 ? `<button type="button" class="ghost-btn" data-admin-courses-collapse="1">Collapse to 5</button>` : ''}
+              </div>`
+            : '';
+          courses.innerHTML = `<div class="row-between" style="gap:8px;margin-bottom:6px"><h3 style="margin:0">Community-synced courses (${allCourses.length})</h3>${allCourses.length > 5 ? `<small class="muted">Showing ${shownCourses.length} of ${allCourses.length}</small>` : ''}</div>${shownCourses.length
+            ? shownCourses.map(course => `<div class="row-between" style="gap:8px;padding:6px 0;border-bottom:1px solid var(--line)">
+              <span>
+                <strong>${esc(course.code || 'BI')} · ${esc(course.title)}</strong>
+                ${course.verified ? '<span class="badge good" style="margin-left:4px">Verified</span>' : ''}
+                ${course.status === 'rejected' ? '<span class="badge bad" style="margin-left:4px">Hidden</span>' : ''}
+                <br><small class="muted">${course.contributorCount || 1} student${(course.contributorCount || 1) === 1 ? '' : 's'} · ${course.syncCount || 1} sync${(course.syncCount || 1) === 1 ? '' : 's'}${(() => { const a = window.StudyUI?.formatSyncAge?.(course.lastSeenAt); return a ? ` · <span class="course-sync-age" title="${esc(a.full)}">${esc(a.short)}</span>` : ''; })()}${course.topicCount ? ` · ${course.topicCount} topics` : ''}${course.edCourseId ? ' · Ed linked' : ''}</small>
+              </span>
+              <div class="row-actions">
+                <button type="button" class="ghost-btn" data-course-verify="${course.verified ? '0' : '1'}" data-id="${esc(course.id)}">${course.verified ? 'Unverify' : 'Verify'}</button>
+                ${course.status !== 'approved' ? `<button type="button" class="ghost-btn" data-course-review="approved" data-id="${esc(course.id)}">Show</button>` : ''}
+                ${course.status !== 'rejected' ? `<button type="button" class="ghost-btn" data-course-review="rejected" data-id="${esc(course.id)}">Hide</button>` : ''}
+              </div>
+            </div>`).join('') + pagerHtml
+            : '<p class="muted">No community courses synced from Canvas or Ed yet.</p>'}`;
+          courses.querySelector('[data-admin-courses-more]')?.addEventListener('click', () => { coursesLimit += 5; renderAdminCourses(); });
+          courses.querySelector('[data-admin-courses-all]')?.addEventListener('click', () => { coursesLimit = allCourses.length; renderAdminCourses(); });
+          courses.querySelector('[data-admin-courses-collapse]')?.addEventListener('click', () => { coursesLimit = 5; renderAdminCourses(); });
+          courses.querySelectorAll('[data-course-verify]').forEach(button => {
+            button.onclick = async () => {
+              button.disabled = true;
+              try {
+                await request('/admin/courses', { id: button.dataset.id, verified: button.dataset.courseVerify === '1' });
+                await loadAdmin();
+              } catch (error) {
+                toast(error.message || 'Could not update course verification.');
+                button.disabled = false;
+              }
+            };
+          });
+          courses.querySelectorAll('[data-course-review]').forEach(button => {
+            button.onclick = async () => {
+              button.disabled = true;
+              try {
+                await request('/admin/courses', { id: button.dataset.id, status: button.dataset.courseReview });
+                await loadAdmin();
+              } catch (error) {
+                toast(error.message || 'Could not review the course.');
+                button.disabled = false;
+              }
+            };
+          });
+        };
+        renderAdminCourses();
         body.prepend(courses);
-        courses.querySelectorAll('[data-course-verify]').forEach(button => {
-          button.onclick = async () => {
-            button.disabled = true;
-            try {
-              await request('/admin/courses', { id: button.dataset.id, verified: button.dataset.courseVerify === '1' });
-              await loadAdmin();
-            } catch (error) {
-              toast(error.message || 'Could not update course verification.');
-              button.disabled = false;
-            }
-          };
-        });
-        courses.querySelectorAll('[data-course-review]').forEach(button => {
-          button.onclick = async () => {
-            button.disabled = true;
-            try {
-              await request('/admin/courses', { id: button.dataset.id, status: button.dataset.courseReview });
-              await loadAdmin();
-            } catch (error) {
-              toast(error.message || 'Could not review the course.');
-              button.disabled = false;
-            }
-          };
-        });
       } catch (err) {
         body.innerHTML = `<p class="muted">${esc(err.message || 'Could not load admin controls.')}</p>`;
       }
@@ -6812,6 +6952,20 @@ window.StudyCommunity = (() => {
     isSignedIn: () => Boolean(api && token),
     isAdmin: () => Boolean(currentProfile?.isAdmin),
     getCurrentProfile: () => currentProfile,
+    getProfile: () => currentProfile,
+    ensureProfileLoaded: async () => {
+      if (!api || !token) return null;
+      if (currentProfile?.id) return currentProfile;
+      const key = token;
+      try {
+        const prof = await request('/profile', null, key);
+        if (token === key && prof?.id) currentProfile = prof;
+        return currentProfile;
+      } catch {
+        return null;
+      }
+    },
+    ensureOwnershipVerified,
     avatarHtml,
     render,
     queueStatsSync,
