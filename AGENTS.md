@@ -2,7 +2,7 @@
 
 Resolve all paths relative to this directory (`Study-OS`). Handing this folder to any AI coding agent (Antigravity, Claude Code, Codex, Cursor) provides everything needed to maintain, extend, rebuild, or publish `Study-OS`.
 
-1. **Read `AI_AGENT_PROTOCOL.md` first** — documents the module map (`app/`, `tools/`, `obsidian-plugin/`, `examples/`, `site-pack/`, `data/`), the `bank.json` + WISEflow `FLOWmulti` (`wiseflowFields` `±2%` / dot-decimal) schema, `study-os-schedule-v1` calendar JSON, and maintenance recipes.
+1. **Read `AI_AGENT_PROTOCOL.md` first** — documents the module map (`app/`, `tools/`, `obsidian-plugin/`, `examples/`, `site-pack/`, `data/`), the `bank.json` + WISEflow `FLOWmulti` (`wiseflowFields` `±2%` / dot-decimal) schema, `study-os-schedule-v1` calendar JSON, and maintenance recipes. For the **Notes tab's Number-Anchored Recall Skeleton, Dual-Pane Split View, anti-hallucination provenance model, keyboard shortcuts (`↑↓`/`WASD`/`1`/`2`), and video/demo storyboard cues**, read `docs/notes-recall-skeleton.md`.
 2. **Protect Live Student Data (`CRITICAL`)**:
    - `data/state/progress.json`, `data/logs/attempts.jsonl`, and `data/logs/sessions.jsonl` hold **live study progress, FSRS memory states, Personal Bests, and session check-ins**.
    - **NEVER** wipe, overwrite, or inject synthetic test attempts/sessions into those files. Read `data/logs/ai_context_snapshot.json` (or run `python3 tools/cli.py status`) to inspect current student telemetry.
