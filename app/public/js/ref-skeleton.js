@@ -1788,20 +1788,20 @@
             <div class="rsk-card-body">
               <div class="rsk-card-actions rsk-card-actions-top">
                 <div class="rsk-card-actions-left">
-                  <button type="button" class="rsk-mark-btn${st === 'nailed' ? ' is-nailed' : ''}" data-rsk-mark="${esc(fw.id)}" data-rsk-status="nailed" title="Mark nailed and move on (Key: 1)">
-                    ✓ Nailed
-                  </button>
-                  <button type="button" class="rsk-mark-btn${st === 'retry' ? ' is-retry' : ''}" data-rsk-mark="${esc(fw.id)}" data-rsk-status="retry" title="Mark for retry and move on (Key: 2)">
-                    ↻ Retry
-                  </button>
-                </div>
-                <div class="rsk-card-actions-right">
                   ${showNotesBtn ? `
                     <button type="button" class="rsk-link-btn rsk-notes-jump-btn" data-rsk-jump="${esc(fw.heading)}" data-rsk-jump-id="${esc(fw.id)}">Notes ↗</button>
                   ` : ''}
                   ${fw.origin === 'custom' ? `
                     <button type="button" class="rsk-link-btn is-danger" data-rsk-delete="${esc(fw.id)}">Remove</button>
                   ` : ''}
+                </div>
+                <div class="rsk-card-actions-right">
+                  <button type="button" class="rsk-mark-btn${st === 'nailed' ? ' is-nailed' : ''}" data-rsk-mark="${esc(fw.id)}" data-rsk-status="nailed" title="Mark nailed and move on (Key: 1)">
+                    ✓ Nailed
+                  </button>
+                  <button type="button" class="rsk-mark-btn${st === 'retry' ? ' is-retry' : ''}" data-rsk-mark="${esc(fw.id)}" data-rsk-status="retry" title="Mark for retry and move on (Key: 2)">
+                    ↻ Retry
+                  </button>
                 </div>
               </div>
               <ul class="rsk-items">
