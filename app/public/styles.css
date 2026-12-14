@@ -9330,6 +9330,110 @@ dialog.mobile-more-sheet::backdrop {
 }
 
 /* Pre-Exam Tailored Briefing Modal (<dialog closedby="any">) */
+.exam-briefing-home-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 11%, var(--panel)) 0%, var(--panel) 100%);
+  box-shadow: 0 4px 16px -8px color-mix(in srgb, var(--accent) 28%, transparent);
+  font-size: 13px;
+}
+.exam-briefing-home-bar[hidden] { display: none !important; }
+.eb-home-bar-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.eb-home-bar-text {
+  color: var(--ink);
+  line-height: 1.35;
+}
+.eb-home-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.eb-home-bar-btn {
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+  white-space: nowrap;
+}
+.eb-rules-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel-alt));
+}
+.eb-rules-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+.eb-rules-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.eb-rule-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.eb-rules-warn {
+  font-size: 12px;
+  font-weight: 650;
+  color: #b45309;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+html[data-theme="dark"] .eb-rules-warn {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.14);
+}
+@media (max-width: 600px) {
+  dialog.exam-briefing-sheet .eb-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 10px 14px;
+  }
+  dialog.exam-briefing-sheet .eb-foot-left {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    width: 100%;
+  }
+  dialog.exam-briefing-sheet .eb-foot-left #eb-notes-btn,
+  dialog.exam-briefing-sheet #eb-done-btn {
+    padding: 8px 10px;
+    font-size: 12.5px;
+  }
+}
 .exam-briefing-reopen-btn {
   display: inline-flex;
   align-items: center;

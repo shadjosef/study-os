@@ -5845,6 +5845,7 @@ window.StudyCommunity = (() => {
   const EXAM_BRIEFING_SEEN_KEY = 'study-os-exam-briefing-seen-v1';
   let latestExamBriefing = null;
   let examBriefingShownId = '';
+  let latestBriefingBannerChecked = false;
 
   function readSeenBriefings() {
     try {
@@ -5862,8 +5863,57 @@ window.StudyCommunity = (() => {
     } catch {}
   }
 
+  function isRunnerOrExamActive() {
+    return Boolean(
+      window.StudyRunner?.isInExam?.()
+      || document.body.classList.contains('in-runner')
+      || document.getElementById('study-tour-overlay')?.classList.contains('is-visible')
+    );
+  }
+
   function ensureExamBriefingReopenChip(briefing) {
-    if (!briefing?.id || !briefing?.data) return;
+    if (!briefing?.id || !briefing?.data || briefing.data.kind === 'nudge') return;
+    if (briefing.expiresAt && Number(briefing.expiresAt) > 0 && Date.now() > Number(briefing.expiresAt)) return;
+    const d = briefing.data;
+    const examCode = d.examCode || briefing.examCode || 'Exam';
+    const drillIds = Array.isArray(d.drillQuestionIds) ? d.drillQuestionIds.filter(Boolean) : [];
+    const gapsCount = Array.isArray(d.gaps) ? d.gaps.length : 0;
+
+    // 1. Primary persistent bar inside #view-home (works on Desktop, Web & Mobile, survives renderHome!)
+    const bar = document.getElementById('exam-briefing-home-bar');
+    if (bar) {
+      bar.hidden = false;
+      const summaryCopy = d.barSummary
+        || (gapsCount
+          ? `${gapsCount} priority gap${gapsCount === 1 ? '' : 's'} & exam-day traps tailored to your history`
+          : 'High-yield traps, look-alike pairs & exam-day rules');
+      bar.innerHTML = `
+        <div class="eb-home-bar-copy">
+          <span class="briefing-live-dot" aria-hidden="true"></span>
+          <span class="badge good">${esc(examCode)} Briefing</span>
+          <span class="eb-home-bar-text"><strong>${esc(d.barTitle || 'Pre-Exam Debrief Ready')}</strong> — ${esc(summaryCopy)}</span>
+        </div>
+        <div class="eb-home-bar-actions">
+          <button type="button" class="primary-btn eb-home-bar-btn" id="eb-home-open-btn">Open Debrief</button>
+          ${drillIds.length ? `<button type="button" class="ghost-btn eb-home-bar-btn" id="eb-home-drill-btn">Drill ${drillIds.length} Gaps →</button>` : ''}
+        </div>`;
+      bar.querySelector('#eb-home-open-btn')?.addEventListener('click', () => {
+        openExamBriefingDialog(latestExamBriefing, { manual: true });
+      });
+      bar.querySelector('#eb-home-drill-btn')?.addEventListener('click', async () => {
+        if (window.StudyApp?.launchSharedPlaylist && drillIds.length) {
+          await window.StudyApp.launchSharedPlaylist({
+            courseId: d.courseId || briefing.courseId || 'ob-2537',
+            mode: 'practice',
+            questionIds: drillIds,
+            title: `${examCode} Gap Drill`,
+          });
+        }
+      });
+      return;
+    }
+
+    // Fallback chip if bar container is absent
     const host = document.querySelector('#view-home .home-hero-actions') || document.querySelector('#view-home .home-hero');
     if (!host) return;
     let btn = document.getElementById('btn-home-exam-briefing');
@@ -5872,7 +5922,7 @@ window.StudyCommunity = (() => {
       btn.type = 'button';
       btn.id = 'btn-home-exam-briefing';
       btn.className = 'ghost-btn exam-briefing-reopen-btn';
-      btn.innerHTML = `<span class="briefing-live-dot" aria-hidden="true"></span><span>${esc(briefing.examCode || 'Exam')} Briefing</span>`;
+      btn.innerHTML = `<span class="briefing-live-dot" aria-hidden="true"></span><span>${esc(examCode)} Briefing</span>`;
       btn.addEventListener('click', () => openExamBriefingDialog(latestExamBriefing, { manual: true }));
       host.appendChild(btn);
     }
@@ -5880,7 +5930,7 @@ window.StudyCommunity = (() => {
 
   function openExamBriefingDialog(briefing, { manual = false } = {}) {
     if (!briefing?.id || !briefing?.data) return;
-    if (!manual && window.StudyRunner?.isInExam?.()) return; // Never interrupt active exam
+    if (!manual && isRunnerOrExamActive()) return; // Never interrupt active exam or practice run
     const d = briefing.data;
     const isNudge = d.kind === 'nudge';
     if (!isNudge) {
@@ -5948,6 +5998,33 @@ window.StudyCommunity = (() => {
     const cheat = Array.isArray(d.cheatSheet) ? d.cheatSheet : [];
     const solid = Array.isArray(d.solidTopics) ? d.solidTopics : [];
     const drillIds = Array.isArray(d.drillQuestionIds) ? d.drillQuestionIds.filter(Boolean) : [];
+    const doneCount = Number(stats.courseDone ?? stats.econDone ?? 0);
+    const revisitCount = Number(stats.courseRevisit ?? stats.econRevisit ?? 0);
+    const topicsCovered = Number(stats.topicsCovered || 0);
+    const topicsTotal = Number(stats.topicsTotal || 9);
+    const topicLabel = d.topicLabel || 'Topic';
+    const topicShort = d.topicShort || 'T';
+    const cueLabel = d.cueLabel || 'Key formula:';
+    const sec1Title = d.section1Title || '1. What You’re Missing or Weak On';
+    const sec1Sub = d.section1Sub || 'Ranked by exam weight & your history';
+    const sec2Title = d.section2Title || '2. Full-Mark Written Answer Blueprints (For Your Gaps)';
+    const sec2Sub = d.section2Sub || 'Include these exact points & terms for 100%';
+    const sec3Title = d.section3Title || '3. Final Must-Remember Formulas & Rules';
+    const sec3Sub = d.section3Sub || 'Quick last-minute scan';
+    const modelPromptLabel = d.modelPromptLabel || 'Exam-style prompt:';
+    const modelTrapLabel = d.modelTrapLabel || 'Avoid losing marks:';
+    const refBtnLabel = d.refButtonLabel || 'Open Formula Sheet';
+    const examRules = d.examRules && typeof d.examRules === 'object' ? d.examRules : null;
+    const rulesPills = Array.isArray(examRules?.pills) ? examRules.pills : [];
+
+    const rulesStripHtml = examRules ? `
+      <div class="eb-rules-strip" role="note" aria-label="Exam-day rules">
+        <div class="eb-rules-top">
+          <strong>${esc(examRules.headline || 'Exam-Day Rules')}</strong>
+          ${rulesPills.length ? `<div class="eb-rules-pills">${rulesPills.map((p) => `<span class="eb-rule-pill">${esc(p)}</span>`).join('')}</div>` : ''}
+        </div>
+        ${examRules.warning ? `<div class="eb-rules-warn">${esc(examRules.warning)}</div>` : ''}
+      </div>` : '';
 
     const gapBadgeCls = (k) => (k === 'fix_first' ? 'eb-badge-danger' : k === 'untouched' ? 'eb-badge-warn' : 'eb-badge-info');
 
@@ -5955,8 +6032,8 @@ window.StudyCommunity = (() => {
       <header class="eb-head">
         <div class="eb-head-copy">
           <div class="eb-eyebrow-row">
-            <span class="badge good">${esc(d.examCode || briefing.examCode || 'Exam')} · Tailored For You</span>
-            <span class="eb-stat-pill">${Number(stats.econDone || 0)} done · ${Number(stats.topicsCovered || 0)}/${Number(stats.topicsTotal || 9)} topics${stats.econRevisit ? ` · ${stats.econRevisit} revisit` : ''}</span>
+            <span class="badge good">${esc(d.examCode || briefing.examCode || 'Exam')} · ${doneCount > 0 ? 'Tailored For You' : 'Exam Survival Briefing'}</span>
+            <span class="eb-stat-pill">${doneCount} done · ${topicsCovered}/${topicsTotal} ${esc(topicLabel.toLowerCase())}s${revisitCount ? ` · ${revisitCount} revisit` : ''}</span>
           </div>
           <h2 id="exam-briefing-title">${esc(d.headline || briefing.title || 'Personal Pre-Exam Briefing')}</h2>
           <p class="muted eb-subtitle">${esc(d.subtitle || '')}</p>
@@ -5966,21 +6043,22 @@ window.StudyCommunity = (() => {
         </button>
       </header>
       <div class="eb-body">
+        ${rulesStripHtml}
         <section class="eb-section">
           <div class="eb-sec-head">
-            <h3>1. What You're Missing or Weak On</h3>
-            <span class="muted">Ranked by exam weight &amp; your history</span>
+            <h3>${esc(sec1Title)}</h3>
+            <span class="muted">${esc(sec1Sub)}</span>
           </div>
           <div class="eb-gap-list">
             ${gaps.map((g) => `
               <article class="eb-gap-card eb-gap-${esc(g.gapKind || 'thin')}">
                 <div class="eb-gap-top">
-                  <strong>Topic ${esc(g.number)} · ${esc(g.title)}</strong>
+                  <strong>${esc(topicLabel)} ${esc(g.number)} · ${esc(g.title)}</strong>
                   <span class="eb-badge ${gapBadgeCls(g.gapKind)}">${esc(g.badge)}</span>
                 </div>
                 <p class="eb-gap-reason">${esc(g.reason)}</p>
                 ${Array.isArray(g.missedTitles) && g.missedTitles.length ? `<div class="eb-missed-row"><span class="muted">Recent revisit Qs:</span> ${g.missedTitles.map((t) => `<span class="eb-missed-chip">${esc(t)}</span>`).join('')}</div>` : ''}
-                ${g.formula ? `<div class="eb-formula-line"><b>Key formula:</b> <span>${esc(g.formula)}</span></div>` : ''}
+                ${g.formula ? `<div class="eb-formula-line"><b>${esc(cueLabel)}</b> <span>${esc(g.formula)}</span></div>` : ''}
                 ${g.keyRule ? `<p class="eb-rule-line">${esc(g.keyRule)}</p>` : ''}
                 ${g.trap ? `<div class="eb-trap-line"><b>Exam trap:</b> ${esc(g.trap)}</div>` : ''}
               </article>
@@ -5991,22 +6069,22 @@ window.StudyCommunity = (() => {
 
         <section class="eb-section">
           <div class="eb-sec-head">
-            <h3>2. Full-Mark Written Answer Blueprints (For Your Gaps)</h3>
-            <span class="muted">Include these exact points &amp; terms for 100%</span>
+            <h3>${esc(sec2Title)}</h3>
+            <span class="muted">${esc(sec2Sub)}</span>
           </div>
           <div class="eb-model-list">
             ${models.map((m, idx) => `
               <details class="eb-model-card" ${idx < 2 ? 'open' : ''}>
                 <summary class="eb-model-sum">
-                  <span class="eb-model-k">T${esc(m.topicNumber)} · ${esc(m.topicTitle)}</span>
+                  <span class="eb-model-k">${esc(topicShort)}${esc(m.topicNumber)} · ${esc(m.topicTitle)}</span>
                   <span class="eb-model-tag">${esc(m.tag || 'Full-mark model')}</span>
                 </summary>
                 <div class="eb-model-inner">
-                  <p class="eb-model-q"><strong>Exam-style prompt:</strong> ${esc(m.question)}</p>
+                  <p class="eb-model-q"><strong>${esc(modelPromptLabel)}</strong> ${esc(m.question)}</p>
                   <ol class="eb-model-pts">
                     ${(Array.isArray(m.points) ? m.points : []).map((pt) => `<li>${esc(pt)}</li>`).join('')}
                   </ol>
-                  ${m.trap ? `<div class="eb-trap-line"><b>Avoid losing marks:</b> ${esc(m.trap)}</div>` : ''}
+                  ${m.trap ? `<div class="eb-trap-line"><b>${esc(modelTrapLabel)}</b> ${esc(m.trap)}</div>` : ''}
                 </div>
               </details>
             `).join('')}
@@ -6016,8 +6094,8 @@ window.StudyCommunity = (() => {
         ${cheat.length ? `
           <section class="eb-section">
             <div class="eb-sec-head">
-              <h3>3. Final Must-Remember Formulas &amp; Rules</h3>
-              <span class="muted">Quick last-minute scan</span>
+              <h3>${esc(sec3Title)}</h3>
+              <span class="muted">${esc(sec3Sub)}</span>
             </div>
             <div class="eb-cheat-grid">
               ${cheat.map((c) => `
@@ -6034,7 +6112,7 @@ window.StudyCommunity = (() => {
       <footer class="eb-foot">
         <div class="eb-foot-left">
           ${drillIds.length ? `<button type="button" class="primary-btn" id="eb-drill-btn">Drill My Gaps (${drillIds.length} Qs) →</button>` : ''}
-          ${d.refFile ? `<button type="button" class="ghost-btn" id="eb-notes-btn">Open Formula Sheet</button>` : ''}
+          ${d.refFile ? `<button type="button" class="ghost-btn" id="eb-notes-btn">${esc(refBtnLabel)}</button>` : ''}
         </div>
         <button type="button" class="ghost-btn" id="eb-done-btn">Got it — Good luck!</button>
       </footer>
@@ -6050,18 +6128,22 @@ window.StudyCommunity = (() => {
 
     dlg.querySelector('#eb-notes-btn')?.addEventListener('click', () => {
       closeAndAck();
-      const notesBtn = document.querySelector('.tab-btn[data-nav="references"]');
-      if (notesBtn) notesBtn.click();
+      if (window.StudyApp?.navigate && d.refFile) {
+        window.StudyApp.navigate('references', { refFile: d.refFile, heading: d.refHeading || '' });
+      } else {
+        const notesBtn = document.querySelector('.tab-btn[data-nav="references"]');
+        if (notesBtn) notesBtn.click();
+      }
     });
 
     dlg.querySelector('#eb-drill-btn')?.addEventListener('click', async () => {
       closeAndAck();
       if (window.StudyApp?.launchSharedPlaylist && drillIds.length) {
         await window.StudyApp.launchSharedPlaylist({
-          courseId: d.courseId || briefing.courseId || 'econ-2522',
+          courseId: d.courseId || briefing.courseId || 'ob-2537',
           mode: 'practice',
           questionIds: drillIds,
-          title: `${d.examCode || 'EXC 3420'} Gap Drill`,
+          title: `${d.examCode || briefing.examCode || 'Exam'} Gap Drill`,
         });
       }
     });
@@ -6078,11 +6160,11 @@ window.StudyCommunity = (() => {
     }
     if (examBriefingShownId === briefing.id) return;
     if (readSeenBriefings().has(String(briefing.id))) return;
-    if (window.StudyRunner?.isInExam?.()) return;
+    if (isRunnerOrExamActive()) return;
     // Let initial UI settle cleanly before presenting modal
     setTimeout(() => {
       if (examBriefingShownId === briefing.id || readSeenBriefings().has(String(briefing.id))) return;
-      if (window.StudyRunner?.isInExam?.()) return;
+      if (isRunnerOrExamActive()) return;
       openExamBriefingDialog(briefing);
     }, 650);
   }
@@ -6098,6 +6180,15 @@ window.StudyCommunity = (() => {
       }
       if (res && res.briefing) {
         inspectIncomingBriefing(res.briefing);
+      } else if (!latestBriefingBannerChecked && !latestExamBriefing) {
+        latestBriefingBannerChecked = true;
+        // Silently restore persistent Home reopen bar if user dismissed modal earlier today
+        request('/briefings/latest').then((bRes) => {
+          if (bRes?.briefing?.data && bRes.briefing.data.kind !== 'nudge') {
+            latestExamBriefing = bRes.briefing;
+            ensureExamBriefingReopenChip(bRes.briefing);
+          }
+        }).catch(() => {});
       }
       return res;
     } catch (err) {
