@@ -537,29 +537,27 @@
   border: 1px solid var(--line);
   border-radius: var(--r-md, 10px);
   overflow: hidden;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
-}
-.rsk-card:hover {
-  border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+  transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 .rsk-card.is-nailed {
-  border-color: rgba(22, 163, 74, 0.4);
+  border-color: rgba(22, 163, 74, 0.36);
 }
 .rsk-card.is-retry {
-  border-color: rgba(217, 119, 6, 0.48);
+  border-color: rgba(217, 119, 6, 0.44);
 }
-.rsk-card.is-notes-synced {
-  border-color: var(--accent);
+/* Subtle indicator only when open & synced — never competes with the single active highlight! */
+.rsk-card.is-open.is-notes-synced {
   box-shadow: inset 3px 0 0 var(--accent);
 }
+/* Single unified Spotlight/Linear active highlight (driven by arrow keys OR mouse, NEVER both!) */
 .rsk-card.is-kbd-focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 26%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 .rsk-card.is-kbd-focus > .rsk-card-head {
   background: color-mix(in srgb, var(--accent) 8%, var(--panel-alt));
 }
-
+/* Disable CSS :hover completely so parked cursor never creates a second highlight! */
 .rsk-card-head {
   width: 100%;
   display: flex;
@@ -571,13 +569,13 @@
   color: var(--ink);
   text-align: left;
   cursor: pointer;
-  transition: background 120ms ease;
+  transition: background 110ms ease;
 }
-.rsk-card-head:hover {
+.rsk-card.is-open > .rsk-card-head {
   background: var(--panel-alt);
 }
-.rsk-card.is-open .rsk-card-head {
-  background: var(--panel-alt);
+.rsk-card.is-open.is-kbd-focus > .rsk-card-head {
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel-alt));
 }
 
 .rsk-count-badge {

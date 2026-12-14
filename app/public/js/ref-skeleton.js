@@ -1560,8 +1560,11 @@
 
     let isOpen = false;
     let splitOpen = false;
-    let focusedId = ''; // Keyboard selection cursor (highlights row without expanding)
+    let focusedId = ''; // Single unified active-row highlight (shared by keyboard & pointer!)
     let activeOpenId = ''; // Single-accordion: at most 1 card expanded at a time!
+    let kbdNavActive = false;
+    let lastPointerX = -1;
+    let lastPointerY = -1;
     let activeSyncedId = '';
     let activeSyncedHeading = '';
     let currentDocCtx = null;
@@ -2239,6 +2242,35 @@
 
     if (paneEl) {
       paneEl.addEventListener('click', handlePaneClick);
+      // Spotlight / Linear single-cursor modality:
+      // Real mouse movement (>4px) hands the SINGLE highlight smoothly to the hovered card
+      // and unlocks pointer mode; arrow keys lock out parked cursor hover until mouse moves again.
+      paneEl.addEventListener('pointermove', (ev) => {
+        if (ev.pointerType && ev.pointerType !== 'mouse') return;
+        const dx = lastPointerX < 0 ? 99 : Math.abs(ev.clientX - lastPointerX);
+        const dy = lastPointerY < 0 ? 99 : Math.abs(ev.clientY - lastPointerY);
+        if (kbdNavActive && dx < 4 && dy < 4) return;
+        lastPointerX = ev.clientX;
+        lastPointerY = ev.clientY;
+        if (kbdNavActive) {
+          kbdNavActive = false;
+          paneEl.classList.remove('is-kbd-nav');
+        }
+        const cardEl = /** @type {HTMLElement | null} */ (ev.target)?.closest?.('[data-rsk-card]');
+        const hoverId = cardEl?.getAttribute('data-rsk-card') || '';
+        if (hoverId && hoverId !== focusedId) {
+          const prevEl = focusedId ? paneEl.querySelector(`[data-rsk-card="${CSS.escape(focusedId)}"]`) : null;
+          prevEl?.classList.remove('is-kbd-focus');
+          focusedId = hoverId;
+          cardEl.classList.add('is-kbd-focus');
+        }
+      }, { passive: true });
+      paneEl.addEventListener('pointerleave', () => {
+        if (kbdNavActive || !focusedId) return;
+        const prevEl = paneEl.querySelector(`[data-rsk-card="${CSS.escape(focusedId)}"]`);
+        prevEl?.classList.remove('is-kbd-focus');
+        focusedId = '';
+      });
     }
 
     // Keyboard power navigation while Recall Skeleton is active:
@@ -2263,6 +2295,8 @@
 
         if (ev.key === 'ArrowDown' || ev.key === 'j') {
           ev.preventDefault();
+          kbdNavActive = true;
+          paneEl.classList.add('is-kbd-nav');
           // Blur any previously clicked toolbar/card button so Enter reveals the selected card cleanly
           if (document.activeElement && document.activeElement !== document.body) {
             /** @type {HTMLElement} */ (document.activeElement).blur?.();
@@ -2274,6 +2308,8 @@
           scrollFocusedIntoView(focusedId);
         } else if (ev.key === 'ArrowUp' || ev.key === 'k') {
           ev.preventDefault();
+          kbdNavActive = true;
+          paneEl.classList.add('is-kbd-nav');
           if (document.activeElement && document.activeElement !== document.body) {
             /** @type {HTMLElement} */ (document.activeElement).blur?.();
           }
