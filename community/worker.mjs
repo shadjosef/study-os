@@ -10,6 +10,7 @@ import { checkHuman } from './human.mjs';
 import { readTimeEdit, pushTimeEditFeed, getTimeEditFeed } from './timeedit.mjs';
 import { handleCourses } from './courses.mjs';
 import { handleAi } from './ai.mjs';
+import { handleReceiptGrader } from './receipt_grader.mjs';
 import { handleTts } from './tts.mjs';
 import { SYNC_REQUEST_BYTES } from './backup.mjs';
 import { handleFeedback } from './feedback.mjs';
@@ -568,7 +569,7 @@ export default {
     if (request.method === 'POST') {
       const limit = path === '/t'
         ? 4_096
-        : path === '/journal/transcribe'
+        : (path === '/journal/transcribe' || path === '/exam-grader/grade')
           ? 4_800_000
           : path === '/journal'
             ? 96_000
@@ -905,6 +906,9 @@ export default {
         ? { ...BASE_SECURITY_HEADERS, 'Access-Control-Allow-Origin': headers['Access-Control-Allow-Origin'], Vary: 'Origin' }
         : { ...BASE_SECURITY_HEADERS, Vary: 'Origin' };
       return handleAi({ request, path, db, env, ctx, me, isAdmin, now, data, reply, corsHeaders });
+    }
+    if (path === '/exam-grader/grade' || path === '/exam-grader/flag' || path === '/admin/exam-grader/verify' || path === '/admin/exam-grader/stats') {
+      return handleReceiptGrader({ request, path, db, env, ctx, me, isAdmin, now, data, reply });
     }
     if (path === '/feedback' || path === '/admin/feedback') {
       return handleFeedback({ request, path, db, me, isAdmin, now, data, reply });

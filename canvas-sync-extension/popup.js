@@ -20,6 +20,8 @@ const vaultMirrorSub = document.getElementById('vault-mirror-sub');
 const syncBtn = document.getElementById('sync-btn');
 const wiseflowBtn = document.getElementById('wiseflow-sync-btn');
 const wiseflowBtnLabel = document.getElementById('wiseflow-sync-label');
+const wiseflowGradeBtn = document.getElementById('wiseflow-grade-btn');
+const wiseflowGradeLabel = document.getElementById('wiseflow-grade-label');
 const disconnectBtn = document.getElementById('disconnect-btn');
 const logisticsBar = document.getElementById('exam-logistics-bar');
 const logisticsTitle = document.getElementById('exam-logistics-title');
@@ -598,6 +600,42 @@ wiseflowBtn?.addEventListener('click', async () => {
     }
   }
   await runWiseflowPull();
+});
+
+wiseflowGradeBtn?.addEventListener('click', async () => {
+  if (chrome.permissions?.request) {
+    const origins = [
+      ...WISEFLOW_ORIGINS,
+      'https://api.eu.wiseflow.io/*',
+      'https://wf-eu-central-1-production-author-assets.s3.eu-central-1.amazonaws.com/*',
+    ];
+    const granted = await chrome.permissions.request({ origins }).catch(() => false);
+    if (!granted) {
+      // Fallback: request core WISEflow origins only (text MCQs still work cleanly!)
+      const coreOk = await chrome.permissions.request({ origins: WISEFLOW_ORIGINS }).catch(() => false);
+      if (!coreOk) {
+        statusEl.textContent = 'Allow read-only WISEflow access when prompted to grade an ended paper.';
+        return;
+      }
+    }
+  }
+  wiseflowGradeBtn.disabled = true;
+  if (wiseflowGradeLabel) wiseflowGradeLabel.textContent = 'Reading ended WISEflow paper…';
+  statusEl.textContent = 'Reading your ended WISEflow submission (strictly post-exam only)…';
+  try {
+    const res = await chrome.runtime.sendMessage({ action: 'captureWiseflowSubmission', pushToStudyOs: true });
+    if (!res?.ok) {
+      statusEl.textContent = res?.error || 'Could not read submitted WISEflow paper.';
+      return;
+    }
+    const qCount = Array.isArray(res.items) ? res.items.length : 0;
+    statusEl.textContent = `Sent ${qCount} submitted question${qCount === 1 ? '' : 's'} to Study-OS! Opening grader…`;
+  } catch (err) {
+    statusEl.textContent = err?.message || 'Could not capture submitted WISEflow paper.';
+  } finally {
+    wiseflowGradeBtn.disabled = false;
+    if (wiseflowGradeLabel) wiseflowGradeLabel.textContent = 'Grade Submitted WISEflow Paper';
+  }
 });
 
 function optionalOriginPatternForUrl(rawHref) {

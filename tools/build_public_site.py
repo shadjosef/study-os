@@ -3124,6 +3124,8 @@ _LAZY_JS_FILES = (
     "vault-export.js",
     "playbook.js",
     "pdfcraft-editor.js",
+    "wiseflow-receipt-parser.js",
+    "wiseflow-receipt-grader.js",
 )
 
 
@@ -3553,6 +3555,7 @@ def finalize_site(
         "js/runner.js", "js/members.js", "js/local-sources.js", "js/question-copy.js",
         "js/study-tutor.js", "js/major-tracks.js", "js/core/grade-scales.js",
         "js/playbook.js", "js/web-telemetry.js", "js/vault-export.js", "js/ref-sources.js", "js/ref-skeleton.js", "js/ref-concepts.js", "js/chat-e2ee.js",
+        "js/wiseflow-receipt-parser.js", "js/wiseflow-receipt-grader.js",
     }
     for path in sorted(out_dir.rglob("*")):
         if path.is_file() and path.name not in seo_skip_files:

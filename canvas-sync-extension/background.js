@@ -3288,6 +3288,350 @@ async function syncWiseflowLogistics() {
   };
 }
 
+// Ephemeral in-memory handoff for post-exam WISEflow receipts (never written to disk).
+let pendingWiseflowReceiptMem = null;
+
+// Runs in MAIN world on an ALREADY ENDED/SUBMITTED WISEflow display.php page.
+// Strictly read-only & hardware-blocked on active/live exams (`flowInfo.isOver` required).
+async function collectWiseflowSubmissionMainWorld() {
+  const host = location.hostname.toLowerCase();
+  if (location.protocol !== 'https:' || (host !== 'europe.wiseflow.net' && !/^[a-z0-9-]+\.wiseflow\.net$/i.test(host))) {
+    return { ok: false, error: 'Open your ended WISEflow exam tab (europe.wiseflow.net) first.' };
+  }
+
+  const fi = window.flowInfo || {};
+  const bodyTxt = String(document.body?.innerText || '');
+  const isDisplayPage = /\/display\.php$/i.test(location.pathname) && /[?&]id=\d+/i.test(location.search);
+  if (!isDisplayPage) {
+    return {
+      ok: false,
+      needsFlowPage: true,
+      error: 'Open a specific completed exam on WISEflow (click the exam card so "My paper" is visible), then try again.',
+    };
+  }
+
+  const isEnded = Boolean(
+    fi.isOver === true
+    || window.flowEnded === true
+    || (/participation\s+ended|deltakelse\s+avsluttet/i.test(bodyTxt) && /\b(?:submitted|levert)\b/i.test(bodyTxt))
+  );
+  if (!isEnded) {
+    return {
+      ok: false,
+      blockedLiveExam: true,
+      error: 'Post-exam grading is strictly disabled during live or upcoming exams. Open an ended, submitted exam instead.',
+    };
+  }
+
+  const htmlToCleanText = (rawHtml) => {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = String(rawHtml || '');
+    tmp.querySelectorAll('script, style, noscript').forEach((n) => n.remove());
+    tmp.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+    tmp.querySelectorAll('p, div, li, tr').forEach((el) => {
+      if (el.lastChild && el.lastChild.nodeType === 3) el.appendChild(document.createTextNode('\n'));
+    });
+    return String(tmp.textContent || '')
+      .replace(/\u00a0/g, ' ')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  };
+
+  const extractImgUrls = (rawHtml) => {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = String(rawHtml || '');
+    const urls = [];
+    tmp.querySelectorAll('img[src]').forEach((img) => {
+      const s = img.getAttribute('src') || '';
+      if (/^https:\/\//i.test(s) && !urls.includes(s)) urls.push(s);
+    });
+    return urls.slice(0, 2);
+  };
+
+  const tryReadLearnosity = () => {
+    try {
+      const la = window.LearnosityAssess;
+      if (!la || typeof la.getQuestions !== 'function') return null;
+      const qs = la.getQuestions() || {};
+      if (!Object.keys(qs).length) return null;
+      return {
+        qs,
+        rs: typeof la.getResponses === 'function' ? (la.getResponses() || {}) : {},
+        items: typeof la.getItems === 'function' ? (la.getItems() || {}) : {},
+        feats: typeof la.getFeatures === 'function' ? (la.getFeatures() || {}) : {},
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  let autoOpened = false;
+  let lrn = tryReadLearnosity();
+  if (!lrn) {
+    const openBtn = document.querySelector('button[ng-click="vm.openSessionModal()"]')
+      || [...document.querySelectorAll('button, a')].find((b) => /my paper|min besvarelse/i.test((b.closest('.fs-list-item, .fs-row, div')?.innerText || '').trim()) && b.querySelector('i, svg'));
+    if (openBtn) {
+      autoOpened = true;
+      openBtn.click();
+      for (let i = 0; i < 40; i++) {
+        await new Promise((r) => setTimeout(r, 200));
+        lrn = tryReadLearnosity();
+        if (lrn) break;
+      }
+      if (lrn) await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+
+  if (!lrn) {
+    return {
+      ok: false,
+      error: 'Could not read "My paper" from this WISEflow page. Click the eye icon next to "My paper" once to open your submitted review, then click Grade again.',
+    };
+  }
+
+  const { qs, rs, items, feats } = lrn;
+  const orderedQids = [];
+  const passageByQid = new Map();
+  const seenQid = new Set();
+
+  for (const it of Object.values(items || {})) {
+    const fIds = Array.isArray(it?.feature_ids) ? it.feature_ids : [];
+    const passageParts = [];
+    for (const fid of fIds) {
+      const f = feats[fid];
+      if (f && f.content) {
+        const cleanP = htmlToCleanText(f.content);
+        if (cleanP) passageParts.push(cleanP);
+      }
+    }
+    const passageText = passageParts.join('\n\n').slice(0, 1800);
+    const rIds = Array.isArray(it?.response_ids) ? it.response_ids : [];
+    for (const qid of rIds) {
+      if (qs[qid] && !seenQid.has(qid)) {
+        seenQid.add(qid);
+        orderedQids.push(qid);
+        if (passageText) passageByQid.set(qid, passageText);
+      }
+    }
+  }
+  for (const qid of Object.keys(qs)) {
+    if (!seenQid.has(qid)) {
+      seenQid.add(qid);
+      orderedQids.push(qid);
+    }
+  }
+
+  const LETTERS = 'ABCDEFGHIJ';
+  const outItems = [];
+  const imageUrlsByIdx = {};
+
+  for (let i = 0; i < orderedQids.length; i++) {
+    const qid = orderedQids[i];
+    const q = qs[qid];
+    if (!q || typeof q !== 'object') continue;
+    const resp = rs[qid] || {};
+    const stem = htmlToCleanText(q.stimulus || '');
+    if (!stem) continue;
+    const qImgs = extractImgUrls(q.stimulus || '');
+    const passageContext = passageByQid.get(qid) || '';
+    const weight = Number(q?.validation?.valid_response?.score ?? q?.metadata?.max_score ?? 1) || 1;
+    const idx = outItems.length;
+
+    if (q.type === 'mcq' && Array.isArray(q.options) && q.options.length >= 2) {
+      const options = q.options.map((o, oi) => ({
+        label: LETTERS[oi] || String(oi + 1),
+        value: String(o?.value ?? oi),
+        text: htmlToCleanText(o?.label || ''),
+      })).filter((o) => o.text.length > 0);
+      if (options.length < 2) continue;
+
+      const rawVals = Array.isArray(resp.value)
+        ? resp.value.map((v) => String(v))
+        : (resp.value != null && String(resp.value).trim() !== '' ? [String(resp.value)] : []);
+      const selectedIndexes = [];
+      for (const rv of rawVals) {
+        const hitIdx = options.findIndex((o) => o.value === rv);
+        if (hitIdx >= 0 && !selectedIndexes.includes(hitIdx)) selectedIndexes.push(hitIdx);
+      }
+      outItems.push({
+        idx,
+        number: idx + 1,
+        kind: 'mcq',
+        weight,
+        stem,
+        passageContext,
+        options: options.map((o) => ({ label: o.label, text: o.text })),
+        selectedIndexes: selectedIndexes.sort((a, b) => a - b),
+        multiSelect: Boolean(q.multiple_responses || selectedIndexes.length > 1),
+      });
+      if (qImgs.length) imageUrlsByIdx[idx] = qImgs;
+    } else if (/^(?:longtext|shorttext|clozetext|formula|plaintext)/i.test(String(q.type || ''))) {
+      const rawVal = Array.isArray(resp.value) ? resp.value.join('\n') : String(resp.value || '');
+      const studentAnswer = htmlToCleanText(rawVal);
+      const wordCount = Number(resp.wordCount || 0) || (studentAnswer ? studentAnswer.split(/\s+/).filter(Boolean).length : 0);
+      outItems.push({
+        idx,
+        number: idx + 1,
+        kind: 'written',
+        weight,
+        stem,
+        passageContext,
+        studentAnswer,
+        wordCount,
+      });
+      if (qImgs.length) imageUrlsByIdx[idx] = qImgs;
+    }
+  }
+
+  if (autoOpened) {
+    const closeBtn = document.querySelector('#sessionModal button.fs-dialog__close, #sessionModal .fs-dialog__header button, #sessionModal [ng-click*="close"]');
+    if (closeBtn) closeBtn.click();
+  }
+
+  return {
+    ok: outItems.length > 0,
+    platform: 'WISEflow',
+    flowTitle: String(fi.title || document.title || '').trim().slice(0, 120),
+    subtitle: String(fi.subtitle || '').trim().slice(0, 120),
+    courseCode: String(fi.title || document.title || '').trim(),
+    items: outItems,
+    imageUrlsByIdx,
+    capturedAt: new Date().toISOString(),
+    error: outItems.length ? '' : 'No gradable MCQ or written questions found inside My paper.',
+  };
+}
+
+async function fetchWiseflowGraphImageB64(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.hostname !== 'api.eu.wiseflow.io' && !parsed.hostname.endsWith('.wiseflow.net') && !parsed.hostname.endsWith('.amazonaws.com')) {
+      return null;
+    }
+    const res = await fetch(url, { credentials: 'include' });
+    if (!res.ok) return null;
+    const ct = (res.headers.get('content-type') || 'image/png').split(';')[0].trim().toLowerCase();
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(ct)) return null;
+    const buf = await res.arrayBuffer();
+    if (!buf.byteLength || buf.byteLength > 340_000) return null;
+    return { mimeType: ct, base64: bytesToBase64(new Uint8Array(buf)) };
+  } catch {
+    return null;
+  }
+}
+
+async function captureWiseflowSubmission({ pushToStudyOs = false } = {}) {
+  const granted = await hasWiseflowPermission();
+  if (!granted) {
+    return {
+      ok: false,
+      needsPermission: true,
+      loginUrl: WISEFLOW_LOGIN_URL,
+      error: 'Click "Grade Submitted WISEflow Paper" in the Study-OS Sync extension popup once to grant read-only WISEflow access.',
+    };
+  }
+
+  const tabs = await chrome.tabs.query({ url: WISEFLOW_URL_PATTERNS }).catch(() => []);
+  const wfTabs = tabs.filter((t) => t?.id && isWiseflowOrigin(t.url || ''));
+  if (!wfTabs.length) {
+    return {
+      ok: false,
+      needsWiseflowTab: true,
+      loginUrl: WISEFLOW_LOGIN_URL,
+      error: 'Open your completed exam on europe.wiseflow.net first, then click Grade again.',
+    };
+  }
+  // Prefer an open display.php?id=... page over overview
+  wfTabs.sort((a, b) => {
+    const aDisp = /\/display\.php\?.*id=\d+/i.test(a.url || '') ? 2 : (/\/participant\//i.test(a.url || '') ? 1 : 0);
+    const bDisp = /\/display\.php\?.*id=\d+/i.test(b.url || '') ? 2 : (/\/participant\//i.test(b.url || '') ? 1 : 0);
+    if (aDisp !== bDisp) return bDisp - aDisp;
+    if (a.active !== b.active) return a.active ? -1 : 1;
+    return (b.lastAccessed || 0) - (a.lastAccessed || 0);
+  });
+  const wfTab = wfTabs[0];
+
+  let injected;
+  try {
+    injected = await chrome.scripting.executeScript({
+      target: { tabId: wfTab.id },
+      world: 'MAIN',
+      func: collectWiseflowSubmissionMainWorld,
+    });
+  } catch (err) {
+    return { ok: false, error: `Could not read WISEflow tab (${err?.message || 'permission needed'}).` };
+  }
+
+  const res = injected?.[0]?.result;
+  if (!res || !res.ok) {
+    return {
+      ok: false,
+      blockedLiveExam: Boolean(res?.blockedLiveExam),
+      needsFlowPage: Boolean(res?.needsFlowPage),
+      error: res?.error || 'Could not extract submitted paper from WISEflow.',
+    };
+  }
+
+  // Best-effort fetch of up to 8 embedded exam graph figures (for multimodal Gemini grading!)
+  const items = Array.isArray(res.items) ? res.items : [];
+  const imgMap = res.imageUrlsByIdx && typeof res.imageUrlsByIdx === 'object' ? res.imageUrlsByIdx : {};
+  let attachedImages = 0;
+  for (const [idxStr, urls] of Object.entries(imgMap)) {
+    if (attachedImages >= 8) break;
+    const targetItem = items.find((it) => String(it.idx) === String(idxStr));
+    if (!targetItem || !Array.isArray(urls)) continue;
+    const imgs = [];
+    for (const u of urls.slice(0, 2)) {
+      if (attachedImages >= 8) break;
+      const fetched = await fetchWiseflowGraphImageB64(u);
+      if (fetched) {
+        imgs.push(fetched);
+        attachedImages += 1;
+      }
+    }
+    if (imgs.length) targetItem.images = imgs;
+  }
+
+  const payload = {
+    ok: true,
+    batchId: `rcpt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    platform: res.platform || 'WISEflow',
+    flowTitle: res.flowTitle || '',
+    subtitle: res.subtitle || '',
+    courseCode: res.courseCode || '',
+    capturedAt: res.capturedAt || new Date().toISOString(),
+    items,
+    imageCount: attachedImages,
+  };
+
+  if (pushToStudyOs) {
+    pendingWiseflowReceiptMem = { ...payload, expiresAt: Date.now() + 5 * 60_000 };
+    let delivered = 0;
+    try {
+      const studyTabs = await queryStudyOsBridgeTabs();
+      for (const st of studyTabs) {
+        if (!st?.id) continue;
+        try {
+          const ack = await chrome.tabs.sendMessage(st.id, { type: 'wiseflowReceipt', ...payload });
+          if (ack?.received) {
+            delivered += 1;
+            await chrome.tabs.update(st.id, { active: true }).catch(() => {});
+            break;
+          }
+        } catch {}
+      }
+    } catch {}
+    if (delivered > 0) {
+      pendingWiseflowReceiptMem = null;
+    } else {
+      await chrome.tabs.create({ url: 'https://studyos.no/?view=exams' }).catch(() => {});
+    }
+  }
+
+  return payload;
+}
+
 function bytesToBase64(bytes) {
   let bin = '';
   const step = 0x8000;
@@ -3689,6 +4033,10 @@ async function handle(message) {
     return await syncWiseflowLogistics();
   }
 
+  if (message.action === 'captureWiseflowSubmission') {
+    return await captureWiseflowSubmission({ pushToStudyOs: Boolean(message.pushToStudyOs) });
+  }
+
   if (message.action === 'syncAll' || message.action === 'sync') {
     const stored = await chrome.storage.local.get(['cloudToken', 'token', 'sharePublic']);
     if (!stored.cloudToken && !stored.token) return { state: 'pair' };
@@ -3888,6 +4236,31 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       }
     })();
     return true;
+  }
+  if (message?.action === 'captureWiseflowSubmission' && isTrustedBridgeSender(sender)) {
+    (async () => {
+      try {
+        await clearStaleBadgeIfNeeded();
+        const result = await captureWiseflowSubmission({ pushToStudyOs: false });
+        respond(result);
+      } catch (error) {
+        respond({ ok: false, error: error?.message || 'Could not capture submitted WISEflow paper.' });
+      }
+    })();
+    return true;
+  }
+  if (message?.action === 'getPendingWiseflowReceipt' && isTrustedBridgeSender(sender)) {
+    const p = pendingWiseflowReceiptMem && pendingWiseflowReceiptMem.expiresAt > Date.now() ? pendingWiseflowReceiptMem : null;
+    if (!p) pendingWiseflowReceiptMem = null;
+    respond({ ok: true, pending: p });
+    return false;
+  }
+  if (message?.action === 'ackWiseflowReceipt' && isTrustedBridgeSender(sender)) {
+    if (pendingWiseflowReceiptMem && (!message.batchId || pendingWiseflowReceiptMem.batchId === message.batchId)) {
+      pendingWiseflowReceiptMem = null;
+    }
+    respond({ ok: true });
+    return false;
   }
   if (message?.action === 'syncWiseflowLogistics' && isTrustedBridgeSender(sender)) {
     (async () => {

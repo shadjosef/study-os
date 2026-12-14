@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Study-OS Sync",
-  "version": "1.9.1",
+  "version": "1.9.2",
   "description": "One-click & auto-sync for Canvas LMS, Studentweb, BI Portal, WISEflow/Inspera, TimeEdit/TP timetables & Ed.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -55,6 +55,8 @@
     "https://studentweb.uio.no/*",
     "https://europe.wiseflow.net/*",
     "https://*.wiseflow.net/*",
+    "https://api.eu.wiseflow.io/*",
+    "https://wf-eu-central-1-production-author-assets.s3.eu-central-1.amazonaws.com/*",
     "https://*.inspera.no/*",
     "https://inspera.oslomet.no/*"
   ],

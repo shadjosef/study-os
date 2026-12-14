@@ -10602,6 +10602,7 @@ window.StudyApp = (() => {
             ${isStaticWeb && !getBiSyncStatus().hasEverSynced
               ? `<button type="button" class="primary-btn" id="btn-exams-sync-bi" style="padding:6px 12px;font-size:12.5px">Sync BI Canvas</button>`
               : ''}
+            <button type="button" class="primary-btn" id="btn-exams-grade-receipt" style="padding:6px 12px;font-size:12.5px" title="Estimate your unofficial ECTS grade in seconds from an ended WISEflow / Inspera submission (1-click extension pull or PDF)">⚡ Grade WISEflow Paper</button>
             <button type="button" class="ghost-btn" id="btn-exams-import-pdf" style="padding:6px 11px;font-size:12.5px" title="Turn any downloaded university past-exam PDF into a timed Study-OS paper privately in your browser">+ Import Past Exam PDF</button>
             <a class="ghost-btn" href="https://portal.bi.no/en/exams/former-examination-papers" target="_blank" rel="noopener" style="padding:6px 11px;font-size:12.5px">BI past papers ↗</a>
             <button type="button" class="ghost-btn" id="btn-exams-guide" style="padding:6px 10px;font-size:12.5px" title="Watch the 15s Exam Simulator walkthrough">? Guide</button>
@@ -10627,6 +10628,9 @@ window.StudyApp = (() => {
     });
     root.querySelector('#btn-exams-sync-bi')?.addEventListener('click', () => {
       openBiSyncHub();
+    });
+    root.querySelector('#btn-exams-grade-receipt')?.addEventListener('click', () => {
+      window.StudyWiseflowGrader?.open?.();
     });
     root.querySelector('#btn-exams-import-pdf')?.addEventListener('click', () => {
       window.StudySets?.openExamPdfImporter?.({
@@ -21060,6 +21064,11 @@ window.StudyApp = (() => {
     const msg = event.data;
     if (!msg || typeof msg !== 'object') return;
 
+    if (msg.source === 'studyos-extension' && msg.type === 'STUDYOS_WISEFLOW_RECEIPT' && msg.push && msg.ok && Array.isArray(msg.items) && msg.items.length) {
+      window.StudyWiseflowGrader?.open?.({ capturedPayload: msg });
+      return;
+    }
+
     if (msg.source === 'studyos-extension' && msg.type === 'STUDYOS_WISEFLOW_LOGISTICS') {
       if (msg.needsWiseflowTab) {
         toast(tr(
@@ -21410,6 +21419,7 @@ window.StudyApp = (() => {
     fetchCanvasPdfViaExtension,
     onDevModeChange,
     getCurrentView: () => currentView,
+    getBoot: () => boot,
     getSelectedCourseId: () => selectedCourseId || '',
     navigate,
     closeSiteExplorer: () => closeSiteExplorerFn(),

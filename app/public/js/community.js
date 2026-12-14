@@ -7257,5 +7257,9 @@ window.StudyCommunity = (() => {
     clearPendingAccessCode,
     isInActiveExercise,
     notifyViewChange,
+    gradeWiseflowReceipt: (payload) => request('/exam-grader/grade', payload),
+    flagWiseflowGradeKey: (questionHash) => request('/exam-grader/flag', { questionHash }),
+    adminVerifyWiseflowGradeKey: (payload) => request('/admin/exam-grader/verify', payload),
+    adminWiseflowGradeStats: () => request('/admin/exam-grader/stats'),
   };
 })();

@@ -118,6 +118,8 @@ window.StudyLazy = (() => {
 
   makeProxy('StudyPlaybook', 'playbook.js', ['open', 'close']);
 
+  makeProxy('StudyWiseflowGrader', ['wiseflow-receipt-parser.js', 'wiseflow-receipt-grader.js'], ['open', 'close', 'ingestCapturedPayload']);
+
   makeProxy('StudyPdfCraft', 'pdfcraft-editor.js', ['openSource', 'open', 'close'], {
     isAvailable() {
       return document.documentElement.dataset.pdfcraft === '1';

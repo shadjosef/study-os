@@ -5,6 +5,48 @@
   const EXT_VERSION = chrome.runtime.getManifest().version;
   const deliveredWiseflowBatches = new Set();
 
+  function postWiseflowReceiptToPage(payload, extra = {}) {
+    const batchId = typeof payload?.batchId === 'string' ? payload.batchId : '';
+    if (batchId && deliveredWiseflowBatches.has(`rcpt:${batchId}`)) return false;
+    if (batchId) deliveredWiseflowBatches.add(`rcpt:${batchId}`);
+    window.postMessage({
+      source: 'studyos-extension',
+      type: 'STUDYOS_WISEFLOW_RECEIPT',
+      ok: Boolean(payload?.ok),
+      items: Array.isArray(payload?.items) ? payload.items : [],
+      flowTitle: typeof payload?.flowTitle === 'string' ? payload.flowTitle : '',
+      subtitle: typeof payload?.subtitle === 'string' ? payload.subtitle : '',
+      courseCode: typeof payload?.courseCode === 'string' ? payload.courseCode : '',
+      platform: typeof payload?.platform === 'string' ? payload.platform : 'WISEflow',
+      capturedAt: typeof payload?.capturedAt === 'string' ? payload.capturedAt : '',
+      imageCount: Number(payload?.imageCount || 0),
+      batchId,
+      blockedLiveExam: Boolean(payload?.blockedLiveExam),
+      needsFlowPage: Boolean(payload?.needsFlowPage),
+      needsWiseflowTab: Boolean(payload?.needsWiseflowTab),
+      needsPermission: Boolean(payload?.needsPermission),
+      error: typeof payload?.error === 'string' ? payload.error : '',
+      ...extra,
+    }, window.location.origin);
+    return true;
+  }
+
+  function pushPendingWiseflowReceiptToPage() {
+    try {
+      chrome.runtime.sendMessage({ action: 'getPendingWiseflowReceipt' }, (resp) => {
+        if (chrome.runtime.lastError || !resp?.ok || !resp.pending) return;
+        const p = resp.pending;
+        if (!Array.isArray(p.items) || !p.items.length) return;
+        const posted = postWiseflowReceiptToPage(p, { push: true, fromQueue: true });
+        if (posted && p.batchId) {
+          chrome.runtime.sendMessage({ action: 'ackWiseflowReceipt', batchId: p.batchId }, () => {
+            void chrome.runtime.lastError;
+          });
+        }
+      });
+    } catch {}
+  }
+
   function postWiseflowLogisticsToPage(payload, extra = {}) {
     const batchId = typeof payload?.batchId === 'string' ? payload.batchId : '';
     if (batchId && deliveredWiseflowBatches.has(batchId)) return false;
@@ -71,6 +113,7 @@
     window.postMessage({ type: 'STUDY_OS_EXT_READY', version: EXT_VERSION }, window.location.origin);
     pushTelemetryToPage();
     setTimeout(pushPendingWiseflowToPage, 150);
+    setTimeout(pushPendingWiseflowReceiptToPage, 350);
   } catch {}
 
   window.addEventListener('message', (event) => {
@@ -81,6 +124,20 @@
     if (msg.type === 'STUDY_OS_PING_EXT') {
       window.postMessage({ type: 'STUDY_OS_EXT_READY', version: EXT_VERSION }, window.location.origin);
       pushPendingWiseflowToPage();
+      pushPendingWiseflowReceiptToPage();
+      return;
+    }
+
+    if (msg.type === 'STUDYOS_REQUEST_WISEFLOW_RECEIPT' && (!msg.source || msg.source === 'studyos-page')) {
+      const requestId = typeof msg.requestId === 'string' ? msg.requestId : '';
+      chrome.runtime.sendMessage({ action: 'captureWiseflowSubmission' }, (resp) => {
+        const err = chrome.runtime.lastError?.message || '';
+        postWiseflowReceiptToPage({
+          ...(resp || {}),
+          ok: Boolean(!err && resp?.ok),
+          error: err || resp?.error || '',
+        }, { requestId });
+      });
       return;
     }
 
@@ -166,6 +223,11 @@
     }
     if (message?.type === 'wiseflowLogistics') {
       postWiseflowLogisticsToPage(message, { push: true });
+      if (typeof sendResponse === 'function') sendResponse({ received: true });
+      return;
+    }
+    if (message?.type === 'wiseflowReceipt') {
+      postWiseflowReceiptToPage(message, { push: true });
       if (typeof sendResponse === 'function') sendResponse({ received: true });
       return;
     }
