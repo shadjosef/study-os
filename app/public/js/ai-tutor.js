@@ -18,6 +18,8 @@ window.StudyAiTutor = (() => {
   const THINKING_KEY = 'study-os-ai-thinking-v1';
   const SIDE_KEY = 'study-os-ai-side-v2';
   const WIDTH_KEY = 'study-os-ai-width-v1';
+  const CHAT_SPLIT_PREF_KEY = 'study-os-chat-split-pref-v1';
+  const CHAT_SPLIT_W_KEY = 'study-os-chat-split-w-v1';
   const CHATS_KEY = 'study-os-adamlite-chats-v1';
   const MAX_STORED_CHATS = 40;
   const MAX_MSGS_PER_CHAT = 60;
@@ -44,6 +46,10 @@ window.StudyAiTutor = (() => {
 
   const AI_PANE_MIN_W = 152;
   const AI_PANE_MAX_W = 640;
+  const CHAT_PANE_MAX_W = 860;
+  const CHAT_SPLIT_MIN_VP = 1020;
+  const CHAT_SPLIT_DEFAULT_W = 684;
+  const CHAT_SPLIT_FOLD_W = 540;
   const AI_COLLAPSE_THRESHOLD = 92;
   const AI_DOCK_MIN_VP = 760;
 
@@ -74,6 +80,12 @@ window.StudyAiTutor = (() => {
   let chatDraftByKey = new Map();
   let chatNewPickerOpen = false;
   let chatPickerQuery = '';
+  let chatRailFilter = 'all'; // 'all' | 'people' | 'active' | 'channels'
+  let chatSplitPref = 'auto'; // 'auto' | 'compact' | 'split'
+  try {
+    const sp = localStorage.getItem(CHAT_SPLIT_PREF_KEY);
+    if (sp === 'compact' || sp === 'split' || sp === 'auto') chatSplitPref = sp;
+  } catch {}
   let chatSending = false;
   let chatAnonMode = false;
   let chatReplyTarget = null; // { id, author, isAnon, snippet }
@@ -285,10 +297,63 @@ window.StudyAiTutor = (() => {
     } catch {}
     return null;
   }
-  function applyPaneWidth(px) {
-    if (Number.isFinite(px) && px >= AI_PANE_MIN_W && px <= AI_PANE_MAX_W) {
-      document.documentElement.style.setProperty('--ai-pane-w', `${Math.round(px)}px`);
-      try { localStorage.setItem(WIDTH_KEY, String(Math.round(px))); } catch {}
+  function getSavedChatSplitWidth() {
+    try {
+      const n = Number(localStorage.getItem(CHAT_SPLIT_W_KEY));
+      if (Number.isFinite(n) && n >= CHAT_SPLIT_FOLD_W && n <= CHAT_PANE_MAX_W) return Math.round(n);
+    } catch {}
+    return null;
+  }
+  function saveChatSplitWidth(px) {
+    if (Number.isFinite(px) && px >= CHAT_SPLIT_FOLD_W && px <= CHAT_PANE_MAX_W) {
+      try { localStorage.setItem(CHAT_SPLIT_W_KEY, String(Math.round(px))); } catch {}
+    }
+  }
+  function setChatSplitPref(pref) {
+    chatSplitPref = (pref === 'compact' || pref === 'split') ? pref : 'auto';
+    try { localStorage.setItem(CHAT_SPLIT_PREF_KEY, chatSplitPref); } catch {}
+  }
+  function isChatSplitEligible() {
+    return typeof window !== 'undefined' && window.innerWidth >= CHAT_SPLIT_MIN_VP;
+  }
+  function isChatSplitActive() {
+    if (paneTab !== 'chat' || !isChatSplitEligible()) return false;
+    const signedIn = Boolean(window.StudyCommunity?.enabled && window.StudyCommunity?.isSignedIn?.());
+    if (!signedIn || !inboxData) return false;
+    if (chatSplitPref === 'compact') return false;
+    if (chatSplitPref === 'split') return true;
+    return chatView !== 'inbox';
+  }
+  function applyPaneWidth(px, { persist = true } = {}) {
+    const maxW = paneTab === 'chat' ? CHAT_PANE_MAX_W : AI_PANE_MAX_W;
+    if (Number.isFinite(px) && px >= AI_PANE_MIN_W && px <= maxW) {
+      const rounded = Math.round(px);
+      document.documentElement.style.setProperty('--ai-pane-w', `${rounded}px`);
+      if (persist) {
+        if (paneTab === 'chat' && rounded >= CHAT_SPLIT_FOLD_W) {
+          saveChatSplitWidth(rounded);
+        } else {
+          try { localStorage.setItem(WIDTH_KEY, String(Math.min(AI_PANE_MAX_W, rounded))); } catch {}
+        }
+      }
+    }
+  }
+  function syncEffectivePaneWidth(pane = document.getElementById('ai-tutor-pane')) {
+    const split = isOpen && isChatSplitActive();
+    if (pane) pane.classList.toggle('is-chat-split', split);
+    document.body.classList.toggle('ai-pane-chat-split', split);
+    if (!isOpen) return;
+    if (split) {
+      const maxAuto = Math.max(580, Math.min(CHAT_PANE_MAX_W, Math.round(window.innerWidth * 0.56)));
+      const target = Math.min(maxAuto, getSavedChatSplitWidth() || CHAT_SPLIT_DEFAULT_W);
+      document.documentElement.style.setProperty('--ai-pane-w', `${Math.round(target)}px`);
+    } else {
+      const savedW = getSavedWidth();
+      if (savedW) {
+        document.documentElement.style.setProperty('--ai-pane-w', `${savedW}px`);
+      } else {
+        document.documentElement.style.removeProperty('--ai-pane-w');
+      }
     }
   }
 
@@ -1011,6 +1076,7 @@ window.StudyAiTutor = (() => {
     document.body.classList.toggle('ai-pane-open', isOpen);
     document.body.classList.toggle('ai-pane-left', isOpen && side === 'left');
     document.body.classList.toggle('ai-pane-right', isOpen && side !== 'left');
+    syncEffectivePaneWidth();
     document.getElementById('run-al-btn')?.setAttribute('aria-expanded', String(isOpen && paneTab === 'ai'));
     document.getElementById('hdr-al-btn')?.setAttribute('aria-expanded', String(isOpen && paneTab === 'ai'));
     const chatBtn = document.getElementById('hdr-chat-btn');
@@ -1075,6 +1141,16 @@ window.StudyAiTutor = (() => {
       paneResizeObs = new ResizeObserver(() => updatePaneNarrowClass(pane));
       paneResizeObs.observe(pane);
     }
+    let lastWinSplit = isChatSplitEligible();
+    window.addEventListener('resize', () => {
+      if (!isOpen || paneTab !== 'chat') return;
+      const nextSplit = isChatSplitEligible();
+      syncEffectivePaneWidth(pane);
+      if (nextSplit !== lastWinSplit) {
+        lastWinSplit = nextSplit;
+        renderPane({ preserveChatFocus: false });
+      }
+    });
     return pane;
   }
 
@@ -1093,13 +1169,16 @@ window.StudyAiTutor = (() => {
       handle.setPointerCapture?.(startEv.pointerId);
       const restoreW = Math.max(AI_PANE_MIN_W, Math.round(pane.getBoundingClientRect().width || getSavedWidth() || 340));
       let willCollapse = false;
+      let lastDraggedW = restoreW;
+      const startWasSplit = pane.classList.contains('is-chat-split');
       document.body.classList.add('ai-pane-resizing');
       pane.classList.add('is-resizing');
       const side = getDockSide();
       const railW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--runner-rail-width')) || 0;
       const onMove = (ev) => {
         const rawW = side === 'left' ? ev.clientX - railW : window.innerWidth - ev.clientX;
-        const maxW = Math.min(AI_PANE_MAX_W, Math.round(window.innerWidth * 0.65));
+        const limitMax = paneTab === 'chat' ? CHAT_PANE_MAX_W : AI_PANE_MAX_W;
+        const maxW = Math.min(limitMax, Math.round(window.innerWidth * 0.65));
         if (rawW < AI_COLLAPSE_THRESHOLD) {
           willCollapse = true;
           pane.classList.add('is-collapsing');
@@ -1111,6 +1190,7 @@ window.StudyAiTutor = (() => {
         willCollapse = false;
         pane.classList.remove('is-collapsing');
         const clamped = Math.max(AI_PANE_MIN_W, Math.min(maxW, rawW));
+        lastDraggedW = clamped;
         applyPaneWidth(clamped);
         updatePaneNarrowClass(pane);
       };
@@ -1123,6 +1203,17 @@ window.StudyAiTutor = (() => {
         if (willCollapse) {
           applyPaneWidth(restoreW);
           close();
+          return;
+        }
+        if (paneTab === 'chat' && isChatSplitEligible()) {
+          const wantSplit = lastDraggedW >= CHAT_SPLIT_FOLD_W;
+          if (wantSplit && !startWasSplit) {
+            setChatSplitPref('split');
+            renderPane({ preserveChatFocus: false });
+          } else if (!wantSplit && startWasSplit) {
+            setChatSplitPref('compact');
+            renderPane({ preserveChatFocus: false });
+          }
         }
       };
       const onUp = () => cleanup();
@@ -1436,6 +1527,44 @@ window.StudyAiTutor = (() => {
     return map[status] || { label: String(status || 'Expired'), cls: 'is-expired' };
   }
 
+  function formatContactPresence(contact, nowTs = Date.now()) {
+    const mode = contact?.mode || null;
+    const rawAct = String(contact?.activity || '').trim();
+    if (mode === 'working') {
+      return {
+        text: rawAct ? `Studying · ${rawAct}` : 'Studying now',
+        short: rawAct ? `Studying · ${rawAct}` : 'Studying now',
+        isLive: true,
+        isBreak: false,
+      };
+    }
+    if (mode === 'break') {
+      return {
+        text: 'On break',
+        short: 'On break',
+        isLive: true,
+        isBreak: true,
+      };
+    }
+    const lastTs = Number(contact?.last_active_at ?? contact?.lastActiveAt ?? 0);
+    if (lastTs > 0) {
+      const rel = window.StudyCommunity?.formatLastActive?.(lastTs, nowTs)
+        || (() => {
+          const s = formatRelativeShort(lastTs, nowTs);
+          return s === 'now' ? 'just now' : (s ? `${s} ago` : '');
+        })();
+      if (rel) {
+        return {
+          text: `Active ${rel}`,
+          short: `Active ${rel}`,
+          isLive: false,
+          isBreak: false,
+        };
+      }
+    }
+    return { text: 'Offline', short: '', isLive: false, isBreak: false };
+  }
+
   function buildDirectThreads(data) {
     const meId = data?.me?.id || '';
     const contactsMap = new Map((data?.contacts || []).map((c) => [c.id, c]));
@@ -1451,6 +1580,7 @@ window.StudyAiTutor = (() => {
           avatar: c?.avatar || fallbackAvatar || '',
           school: c?.school || '',
           mode: c?.mode || null,
+          activity: c?.activity || '',
           lastActiveAt: Number(c?.last_active_at || 0),
           lastTs: 0,
           preview: '',
@@ -1548,6 +1678,14 @@ window.StudyAiTutor = (() => {
           </button>
         </div>
         <div class="ai-codex-tab-actions">
+          ${paneTab === 'chat' && isChatSplitEligible() ? `
+          <button type="button" class="ai-codex-icon-btn sc-split-toggle-btn${isChatSplitActive() ? ' is-active' : ''}" id="sc-split-toggle" title="${isChatSplitActive() ? 'Switch to compact single-column side panel' : 'Expand to 2-pane split chat'}" aria-label="${isChatSplitActive() ? 'Compact chat panel' : 'Expand split chat'}">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              ${isChatSplitActive()
+                ? '<rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M9.5 6 7 8l2.5 2"/>'
+                : '<rect x="1.8" y="2.5" width="12.4" height="11" rx="2"/><path d="M6.4 2.5v11"/>'}
+            </svg>
+          </button>` : ''}
           <button type="button" class="ai-codex-icon-btn ai-dock-flip-btn" id="ai-dock-flip" title="Move panel to ${side === 'right' ? 'left' : 'right'} side" aria-label="Move panel to ${side === 'right' ? 'left' : 'right'} side">
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               ${dockSvg}
@@ -2009,6 +2147,79 @@ window.StudyAiTutor = (() => {
     return parts.join('');
   }
 
+  function renderTelegramBubbleRow({
+    rawText = '',
+    clockLabel = '',
+    fullTimeLabel = '',
+    isMine = false,
+    isGrouped = false,
+    isAnon = false,
+    isEncrypted = false,
+    replyHtml = '',
+    attHtml = '',
+    roomCode = '',
+    reactHtml = '',
+    quickReacts = '',
+    msgId = '',
+    replyAuthor = '',
+    replyAnon = false,
+    replySnip = '',
+    anonColor = '',
+  }) {
+    const { text, gifs } = extractMessageGifs(rawText);
+    const favSet = new Set(loadFavGifs().map((g) => g.url));
+    const hasText = Boolean(text);
+    const hasGifs = gifs.length > 0;
+    const isJumbo = hasText && !hasGifs && !attHtml && !replyHtml && !roomCode && isJumbojiText(text);
+    const isMediaOnly = !hasText && hasGifs && !attHtml && !replyHtml && !roomCode;
+    const lockPrefix = isEncrypted ? '<span class="sc-tg-lock" title="End-to-end encrypted">🔒</span>' : '';
+    const timeStampHtml = `<time class="sc-tg-time" title="${esc(fullTimeLabel || clockLabel)}">${lockPrefix}${esc(clockLabel)}</time>`;
+
+    let innerHtml = '';
+    if (isJumbo) {
+      innerHtml = `<div class="sc-tg-jumbo-wrap"><div class="sc-dc-text sc-jumboji">${esc(text)}</div>${timeStampHtml}</div>`;
+    } else if (isMediaOnly) {
+      const gifHtml = gifs.map((g, idx) => {
+        const isFav = favSet.has(g.url);
+        return `<div class="sc-gif-card sc-tg-gif-card">`
+          + `<img class="sc-gif-img" src="${esc(g.url)}" alt="${esc(g.title)}" loading="lazy" decoding="async">`
+          + `<span class="sc-gif-badge">GIF</span>`
+          + (idx === gifs.length - 1 ? `<span class="sc-tg-media-time" title="${esc(fullTimeLabel || clockLabel)}">${lockPrefix}${esc(clockLabel)}</span>` : '')
+          + `<button type="button" class="sc-gif-fav-btn${isFav ? ' is-fav' : ''}" data-sc-fav-gif-url="${esc(g.url)}" data-sc-fav-gif-title="${esc(g.title)}" title="${isFav ? 'Remove from Favorite GIFs' : 'Save to Favorite GIFs'}" aria-label="Favorite GIF">${isFav ? '★' : '☆'}</button>`
+          + `</div>`;
+      }).join('');
+      innerHtml = `<div class="sc-tg-media-stack">${gifHtml}</div>`;
+    } else {
+      const gifsHtml = gifs.map((g) => {
+        const isFav = favSet.has(g.url);
+        return `<div class="sc-gif-card sc-tg-inline-gif">`
+          + `<img class="sc-gif-img" src="${esc(g.url)}" alt="${esc(g.title)}" loading="lazy" decoding="async">`
+          + `<span class="sc-gif-badge">GIF</span>`
+          + `<button type="button" class="sc-gif-fav-btn${isFav ? ' is-fav' : ''}" data-sc-fav-gif-url="${esc(g.url)}" data-sc-fav-gif-title="${esc(g.title)}" title="${isFav ? 'Remove from Favorite GIFs' : 'Save to Favorite GIFs'}" aria-label="Favorite GIF">${isFav ? '★' : '☆'}</button>`
+          + `</div>`;
+      }).join('');
+      const roomHtml = roomCode
+        ? `<div class="sc-share-chip"><button type="button" class="primary-btn sc-join-room-btn" data-sc-room="${esc(roomCode)}">Join Room ${esc(roomCode)} →</button></div>`
+        : '';
+      const textHtml = hasText
+        ? `<span class="sc-tg-text">${renderChatTextWithMentions(text)}</span>`
+        : '';
+      innerHtml = `<div class="sc-tg-bubble${isMine ? ' is-me' : ' is-peer'}${isAnon ? ' is-anon' : ''}">`
+        + `${replyHtml}`
+        + `${gifsHtml}`
+        + `${attHtml}`
+        + `<div class="sc-tg-line">${textHtml}${timeStampHtml}</div>`
+        + `${roomHtml}`
+        + `</div>`;
+    }
+
+    const actionsHtml = `<div class="sc-msg-actions sc-tg-actions" role="toolbar" aria-label="Message actions">${quickReacts}<button type="button" class="sc-act-ico" data-sc-reply-id="${esc(msgId)}" data-sc-reply-author="${esc(replyAuthor)}" data-sc-reply-anon="${replyAnon ? '1' : '0'}" data-sc-reply-snip="${esc(replySnip)}" title="Reply">↩</button></div>`;
+    return `<div class="sc-tg-row${isMine ? ' is-me' : ' is-peer'}${isGrouped ? ' is-grouped' : ''}${isAnon ? ' is-anon' : ''}" data-sc-msg-id="${esc(msgId)}"${anonColor ? ` style="--sc-anon-color:${esc(anonColor)}"` : ''}>`
+      + `<div class="sc-tg-col">${innerHtml}${reactHtml}</div>`
+      + `${actionsHtml}`
+      + `</div>`;
+  }
+
   function renderReactionsBarHtml(reactions, scope, messageId, canReact) {
     const list = Array.isArray(reactions) ? reactions.filter((r) => r && r.emoji && Number(r.count) > 0) : [];
     if (!list.length) return '';
@@ -2428,9 +2639,190 @@ window.StudyAiTutor = (() => {
     renderPane({ preserveChatFocus: true });
   }
 
+  function renderChatRailHtml({ data, nowTs, canChat, avatarHtml, isSplit }) {
+    const threads = buildDirectThreads(data);
+    const lastGlobal = (data?.communityChat || [])[0];
+    const contacts = data?.contacts || [];
+    const liveContacts = contacts.filter((c) => c.mode === 'working' || c.mode === 'break');
+    const recentContacts = contacts.filter((c) => {
+      if (c.mode === 'working' || c.mode === 'break') return true;
+      const last = Number(c.last_active_at || 0);
+      return last > 0 && (nowTs - last) <= 24 * 3600_000;
+    });
+    const onlineCount = liveContacts.length;
+    const q = chatPickerQuery.trim().toLowerCase();
+    const filter = q ? 'search' : chatRailFilter;
+
+    const matchesQuery = (text) => !q || String(text || '').toLowerCase().includes(q);
+    const filteredContacts = q
+      ? contacts.filter((c) => matchesQuery(`${c.nickname} ${c.school || ''} ${c.major || ''} ${c.activity || ''}`))
+      : (filter === 'active' ? recentContacts : contacts);
+    const filteredThreads = q
+      ? threads.filter((t) => matchesQuery(`${t.name} ${t.school || ''} ${t.preview || ''} ${t.activity || ''}`))
+      : threads;
+    const threadPeerIds = new Set(threads.map((t) => t.peerId));
+
+    const renderContactRow = (c, { compact = false } = {}) => {
+      const online = c.mode === 'working' || c.mode === 'break';
+      const pres = formatContactPresence(c, nowTs);
+      const isSelected = isSplit && chatView === 'dm' && chatPeerId === c.id;
+      const actLabel = pres.short || 'Offline';
+      return `<button type="button" class="sc-thread-row sc-person-row${compact ? ' is-compact' : ''}${isSelected ? ' is-selected' : ''}" data-sc-open-dm="${esc(c.id)}" data-sc-open-name="${esc(c.nickname)}">
+        <span class="lb-avatar-wrap">
+          ${avatarHtml(c.nickname, c.avatar, compact ? 32 : 36)}
+          ${online ? `<span class="lb-online-dot ${c.mode === 'break' ? 'is-break' : ''}"></span>` : ''}
+        </span>
+        <span class="sc-thread-copy">
+          <span class="sc-thread-top">
+            <strong>${esc(c.nickname)}</strong>
+            ${c.school ? `<small class="sc-school-tag">${esc(c.school)}</small>` : ''}
+          </span>
+          <span class="sc-presence-line${pres.isLive ? (pres.isBreak ? ' is-break' : ' is-live') : ''}">
+            ${pres.isLive ? '<span class="sc-pres-dot" aria-hidden="true"></span>' : ''}
+            <span>${esc(actLabel)}</span>
+          </span>
+        </span>
+      </button>`;
+    };
+
+    const agentNotes = Array.isArray(data?.agentNotes) ? data.agentNotes : [];
+    const agentUnread = unreadAgentNotesCount();
+    const latestAgentNote = agentNotes[0] || null;
+    const showCommunity = (filter === 'all' || filter === 'channels') || (q && matchesQuery('community chat global'));
+    const showAgentNotes = agentNotes.length > 0 && ((filter === 'all' || filter === 'channels') || (q && matchesQuery(`gemini notes ${latestAgentNote?.title || ''}`)));
+    const anonThreads = (data?.anonDmThreads || []).filter((at) => !q || matchesQuery(`${at.peerAlias} ${at.peerRealNickname || ''} ${at.lastPreview || ''}`));
+    const showAnonThreads = anonThreads.length > 0 && (filter === 'all' || filter === 'channels' || Boolean(q));
+    const showDirectThreads = (filter === 'all' || Boolean(q));
+
+    const commRowHtml = showCommunity
+      ? `<button type="button" class="sc-thread-row sc-thread-community${isSplit && chatView === 'community' ? ' is-selected' : ''}" id="sc-open-community">
+          <span class="sc-comm-icon" aria-hidden="true">#</span>
+          <span class="sc-thread-copy">
+            <span class="sc-thread-top">
+              <strong>Community Chat</strong>
+              <span class="sc-pill ${canChat ? 'is-live' : 'is-lock'}">${canChat ? (onlineCount > 0 ? `${onlineCount} live` : 'Live') : 'In exercise'}</span>
+            </span>
+            <small class="muted sc-thread-prev">${canChat
+              ? (lastGlobal ? `${esc(lastGlobal.nickname)}: ${esc(formatChatPreviewSnippet(lastGlobal.message || '', 52))}` : 'Say hi to everyone studying')
+              : 'Unlocks outside exercises, on break, or 18:00–22:30 Oslo'}</small>
+          </span>
+        </button>`
+      : '';
+
+    const agentNotesRowHtml = showAgentNotes
+      ? `<button type="button" class="sc-thread-row sc-thread-agent-notes${isSplit && chatView === 'agent_notes' ? ' is-selected' : ''}" id="sc-open-agent-notes">
+          <span class="sc-agent-ico" aria-hidden="true">✦</span>
+          <span class="sc-thread-copy">
+            <span class="sc-thread-top">
+              <strong>Gemini Notes</strong>
+              ${agentUnread > 0 ? `<span class="sc-tab-badge">${agentUnread > 9 ? '9+' : agentUnread}</span>` : `<small class="sc-row-time">${esc(formatRelativeShort(latestAgentNote?.createdAt, nowTs))}</small>`}
+            </span>
+            <small class="muted sc-thread-prev">${esc(latestAgentNote?.title || 'Updates, shortcuts & key notes')}</small>
+          </span>
+        </button>`
+      : '';
+
+    const anonRowsHtml = showAnonThreads
+      ? `<div class="sc-section-label">🎭 Anonymous E2EE</div>
+         ${anonThreads.map((at) => {
+           const title = at.mutualReveal && at.peerRealNickname ? `${at.peerAlias} · ${at.peerRealNickname}` : at.peerAlias;
+           const isSel = isSplit && chatView === 'anon_dm' && anonDmThreadId === at.threadId;
+           return `<button type="button" class="sc-thread-row${isSel ? ' is-selected' : ''}" data-sc-open-anon-dm="${esc(at.threadId)}">
+             ${anonAvatarBadgeHtml(at.peerAlias, at.peerColor || '#4338ca', 36)}
+             <span class="sc-thread-copy">
+               <span class="sc-thread-top">
+                 <strong>${esc(title)}</strong>
+                 <small class="sc-row-time">${at.e2eeReady ? '🔒 ' : ''}${esc(formatRelativeShort(at.lastMsgAt || at.updatedAt, nowTs))}</small>
+               </span>
+               <small class="muted sc-thread-prev">${esc(at.lastPreview || '🔒 Encrypted anonymous thread')}</small>
+             </span>
+           </button>`;
+         }).join('')}`
+      : '';
+
+    const directRowsHtml = showDirectThreads && filteredThreads.length
+      ? `<div class="sc-section-label">Direct Messages</div>
+         ${filteredThreads.map((t) => {
+           const online = t.mode === 'working' || t.mode === 'break';
+           const pres = formatContactPresence(t, nowTs);
+           const dmUnread = unreadDmCountForPeer(t.peerId);
+           const isSel = isSplit && chatView === 'dm' && chatPeerId === t.peerId;
+           return `<button type="button" class="sc-thread-row${dmUnread > 0 ? ' is-unread' : ''}${isSel ? ' is-selected' : ''}" data-sc-open-dm="${esc(t.peerId)}" data-sc-open-name="${esc(t.name)}">
+             <span class="lb-avatar-wrap">
+               ${avatarHtml(t.name, t.avatar, 36)}
+               ${online ? `<span class="lb-online-dot ${t.mode === 'break' ? 'is-break' : ''}"></span>` : ''}
+             </span>
+             <span class="sc-thread-copy">
+               <span class="sc-thread-top">
+                 <strong>${esc(t.name)}</strong>
+                 ${dmUnread > 0
+                   ? `<span class="sc-tab-badge">${dmUnread > 9 ? '9+' : dmUnread}</span>`
+                   : t.pendingDuels > 0
+                   ? `<span class="sc-tab-badge">${uiIco('swords', { size: 11 })} ${t.pendingDuels}</span>`
+                   : `<small class="sc-row-time">${esc(formatRelativeShort(t.lastTs, nowTs))}</small>`}
+               </span>
+               <small class="muted sc-thread-prev">${esc(t.preview || 'Open thread')}</small>
+               ${pres.short ? `<span class="sc-presence-line is-subtle${pres.isLive ? (pres.isBreak ? ' is-break' : ' is-live') : ''}">${pres.isLive ? '<span class="sc-pres-dot" aria-hidden="true"></span>' : ''}<span>${esc(pres.short)}</span></span>` : ''}
+             </span>
+           </button>`;
+         }).join('')}`
+      : '';
+
+    let peopleBlockHtml = '';
+    if (filter === 'people' || filter === 'active' || q) {
+      const list = filteredContacts.slice(0, 36);
+      const heading = q
+        ? `Classmates (${filteredContacts.length})`
+        : filter === 'active'
+          ? `Active & Recent (${recentContacts.length})`
+          : `All Classmates (${contacts.length})`;
+      peopleBlockHtml = `<div class="sc-section-label">${esc(heading)}</div>`
+        + (list.length
+          ? list.map((c) => renderContactRow(c)).join('')
+          : `<div class="sc-rail-empty muted">${q ? 'No matching classmates.' : 'No classmates active in the last 24h.'}</div>`);
+    } else if (filter === 'all') {
+      const discoverable = contacts.filter((c) => !threadPeerIds.has(c.id)).slice(0, 8);
+      if (discoverable.length) {
+        peopleBlockHtml = `<div class="sc-section-label">Classmates · Activity</div>`
+          + discoverable.map((c) => renderContactRow(c, { compact: true })).join('');
+      }
+    }
+
+    const pillsHtml = `
+      <div class="sc-rail-pills" role="tablist" aria-label="Filter conversations">
+        <button type="button" class="sc-rail-pill${!q && chatRailFilter === 'all' ? ' is-active' : ''}" data-sc-rail-filter="all">All</button>
+        <button type="button" class="sc-rail-pill${!q && chatRailFilter === 'people' ? ' is-active' : ''}" data-sc-rail-filter="people">People</button>
+        <button type="button" class="sc-rail-pill${!q && chatRailFilter === 'active' ? ' is-active' : ''}" data-sc-rail-filter="active">Active${onlineCount > 0 ? `<span class="sc-pill-count">${onlineCount}</span>` : ''}</button>
+        <button type="button" class="sc-rail-pill${!q && chatRailFilter === 'channels' ? ' is-active' : ''}" data-sc-rail-filter="channels">Channels</button>
+      </div>`;
+
+    return `
+      <div class="sc-rail-head">
+        <div class="sc-rail-search-wrap">
+          <svg class="sc-rail-search-ico" viewBox="0 0 16 16" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="m10.6 10.6 3.2 3.2"/></svg>
+          <input type="search" id="sc-rail-search" class="sc-rail-search" value="${esc(chatPickerQuery)}" placeholder="Search people &amp; chats…" aria-label="Search classmates and chats" autocomplete="off" spellcheck="false">
+          ${chatPickerQuery ? '<button type="button" class="sc-rail-search-clear" id="sc-rail-search-clear" aria-label="Clear search">×</button>' : ''}
+        </div>
+        ${!isSplit ? `<button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Refresh inbox" aria-label="Refresh">${uiIco('refresh', { size: 14 })}</button>` : ''}
+      </div>
+      ${pillsHtml}
+      <div class="sc-inbox-list" id="sc-rail-scroll">
+        ${!canChat && !isSplit ? '<div class="sc-focus-bar">Exercise focus · Shared tasks, Gemini Notes &amp; duel history stay open. Live chat unlocks outside exercises, on break, or 18:00–22:30 Oslo.</div>' : ''}
+        ${commRowHtml}
+        ${agentNotesRowHtml}
+        ${anonRowsHtml}
+        ${directRowsHtml}
+        ${peopleBlockHtml}
+      </div>`;
+  }
+
   function renderSocialChatPane(pane, side, opts = {}) {
     const prevInput = pane.querySelector('#sc-chat-input');
-    const prevFocus = Boolean(opts.preserveChatFocus || document.activeElement === prevInput);
+    const prevSearch = pane.querySelector('#sc-rail-search');
+    const prevSearchFocus = Boolean(prevSearch && document.activeElement === prevSearch);
+    const prevSearchPos = prevSearchFocus ? (prevSearch.selectionStart ?? null) : null;
+    const prevRailScroll = pane.querySelector('#sc-rail-scroll')?.scrollTop || 0;
+    const prevFocus = Boolean(!prevSearchFocus && (opts.preserveChatFocus || document.activeElement === prevInput));
     const prevSelStart = prevInput?.selectionStart ?? null;
     const prevSelEnd = prevInput?.selectionEnd ?? null;
     const draftKey = chatView === 'community'
@@ -2449,10 +2841,13 @@ window.StudyAiTutor = (() => {
     const isAdminUser = Boolean(inboxData?.isAdmin);
     const myAnonAlias = inboxData?.myAnonAlias || { handle: 'Anonymous', icon: '🎭', color: '#4338ca' };
     const myMod = inboxData?.myChatModeration || { blocked: false };
+    const isSplit = isChatSplitActive();
+    syncEffectivePaneWidth(pane);
 
     let subbarHtml = '';
     let bodyHtml = '';
     let composerHtml = '';
+    const onlinePeersCount = (inboxData?.contacts || []).filter((c) => c.mode === 'working' || c.mode === 'break').length;
 
     if (!signedIn) {
       subbarHtml = `<div class="ai-codex-subbar"><span class="ai-codex-sub-title">Messages &amp; Shares</span></div>`;
@@ -2473,7 +2868,7 @@ window.StudyAiTutor = (() => {
       const notes = Array.isArray(inboxData?.agentNotes) ? inboxData.agentNotes : [];
       subbarHtml = `
         <div class="ai-codex-subbar">
-          <button type="button" class="ai-codex-back-btn" id="sc-back-inbox">← Inbox</button>
+          ${!isSplit ? '<button type="button" class="ai-codex-back-btn" id="sc-back-inbox">←</button>' : ''}
           <div class="sc-sub-peer">
             <strong>✦ Gemini Notes</strong>
             <span class="sc-pill is-live">Always open</span>
@@ -2500,10 +2895,10 @@ window.StudyAiTutor = (() => {
       const msgs = [...(inboxData?.communityChat || [])].reverse();
       subbarHtml = `
         <div class="ai-codex-subbar">
-          <button type="button" class="ai-codex-back-btn" id="sc-back-inbox">← Inbox</button>
+          ${!isSplit ? '<button type="button" class="ai-codex-back-btn" id="sc-back-inbox">←</button>' : ''}
           <div class="sc-sub-peer">
             <strong># Community</strong>
-            <span class="sc-pill ${canChat ? 'is-live' : 'is-lock'}">${canChat ? 'Live' : 'In exercise'}</span>
+            <span class="sc-pill ${canChat ? 'is-live' : 'is-lock'}">${canChat ? (onlinePeersCount > 0 ? `${onlinePeersCount} online` : 'Live') : 'In exercise'}</span>
           </div>
           <div class="ai-codex-sub-actions">
             <button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Refresh chat" aria-label="Refresh">${uiIco('refresh', { size: 14 })}</button>
@@ -2643,9 +3038,9 @@ window.StudyAiTutor = (() => {
         : `<span class="sc-pill is-lock" title="Upgrades to E2EE automatically once peer opens Chat">🔒 Ready</span>`;
       subbarHtml = `
         <div class="ai-codex-subbar sc-dm-subbar">
-          <button type="button" class="ai-codex-back-btn" id="sc-back-inbox" title="Back to Inbox">←</button>
+          ${!isSplit ? '<button type="button" class="ai-codex-back-btn" id="sc-back-inbox" title="Back to Inbox">←</button>' : ''}
           <div class="sc-peer-header-btn" style="cursor:default">
-            ${anonAvatarBadgeHtml(peerAlias, th.peerColor || '#4338ca', 28)}
+            ${anonAvatarBadgeHtml(peerAlias, th.peerColor || '#4338ca', 30)}
             <span class="sc-peer-header-copy">
               <strong>${esc(displayPeer)}</strong>
               <small class="muted">${e2eeBadge}</small>
@@ -2675,10 +3070,9 @@ window.StudyAiTutor = (() => {
               prevDay = dayKey;
               prevMine = Boolean(m.isMine);
               prevTs = Number(m.createdAt || 0);
-              const authorLabel = m.isMine ? myAliasLabel : peerAlias;
               const authorColor = m.isMine ? (myAnonAlias.color || '#0f766e') : (th.peerColor || '#4338ca');
               const repHtml = rep
-                ? `<div class="sc-dc-reply-head" data-sc-jump-msg="${esc(rep.id)}"><span class="sc-dc-reply-spine" aria-hidden="true"></span><strong>@${esc(rep.isMine ? myAliasLabel : peerAlias)}</strong><span>${esc(formatChatPreviewSnippet(rep.text || rep.attachment?.filename || '', 60))}</span></div>`
+                ? `<div class="sc-tg-reply" data-sc-jump-msg="${esc(rep.id)}"><strong>${esc(rep.isMine ? myAliasLabel : peerAlias)}</strong><span>${esc(formatChatPreviewSnippet(rep.text || rep.attachment?.filename || '', 60))}</span></div>`
                 : '';
               const attHtml = m.attachment
                 ? `<div class="sc-att-row"><button type="button" class="sc-att-chip" data-sc-open-att="${esc(m.attachment.id)}" data-sc-att-name="${esc(m.attachment.filename)}" data-sc-att-mime="${esc(m.attachment.mimeType)}" data-sc-att-enc="${m.attachment.isEncrypted ? '1' : '0'}" data-sc-att-spub="${esc(m.senderPubJwk || '')}">${m.attachment.isEncrypted ? '🔒' : '📎'} <span>${esc(m.attachment.filename)}</span> <small class="muted">${esc(formatFileBytes(m.attachment.sizeBytes))}</small></button></div>`
@@ -2688,24 +3082,29 @@ window.StudyAiTutor = (() => {
                 ? QUICK_REACT_EMOJIS.map((em) => `<button type="button" class="sc-act-ico sc-act-emoji" data-sc-react-scope="anon_dm" data-sc-react-msg="${esc(m.id)}" data-sc-react-emoji="${esc(em)}" title="React ${esc(em)}">${em}</button>`).join('')
                   + `<button type="button" class="sc-act-ico" data-sc-open-react-picker="${esc(m.id)}" data-sc-react-scope="anon_dm" title="Add reaction">☺+</button>`
                 : '';
-              return `${dividerHtml}<div class="sc-dc-msg is-anon${isGrouped ? ' is-grouped' : ''}${m.isMine ? ' is-me' : ''}" data-sc-msg-id="${esc(m.id)}" style="--sc-anon-color:${esc(authorColor)}">`
-                + `${repHtml}`
-                + `<div class="sc-dc-row">`
-                + (isGrouped
-                    ? `<span class="sc-dc-gutter-time" aria-hidden="true">${esc(formatDiscordClock(m.createdAt))}</span>`
-                    : `<div class="sc-dc-avatar-col">${anonAvatarBadgeHtml(authorLabel, authorColor, 34)}</div>`)
-                + `<div class="sc-dc-content">`
-                + (isGrouped ? '' : `<div class="sc-dc-meta"><span class="sc-nick-btn" style="cursor:default">${esc(authorLabel)}</span>${m.isEncrypted ? '<span class="sc-anon-tag" title="End-to-end encrypted">🔒 E2EE</span>' : ''}<time class="sc-dc-time">${esc(formatDiscordTimestamp(m.createdAt, nowTs))}</time></div>`)
-                + `${m.text ? renderDiscordBodyHtml(m.text) : ''}`
-                + `${attHtml}${reactHtml}`
-                + `</div></div>`
-                + `<div class="sc-msg-actions" role="toolbar" aria-label="Message actions">${quickReacts}<button type="button" class="sc-act-ico" data-sc-reply-id="${esc(m.id)}" data-sc-reply-author="${esc(m.isMine ? myAliasLabel : peerAlias)}" data-sc-reply-anon="1" data-sc-reply-snip="${esc(formatChatPreviewSnippet(m.text || m.attachment?.filename || '', 70))}" title="Reply">↩</button></div>`
-                + `</div>`;
+              return dividerHtml + renderTelegramBubbleRow({
+                rawText: m.text || '',
+                clockLabel: formatDiscordClock(m.createdAt),
+                fullTimeLabel: formatDiscordTimestamp(m.createdAt, nowTs),
+                isMine: Boolean(m.isMine),
+                isGrouped,
+                isAnon: true,
+                isEncrypted: Boolean(m.isEncrypted),
+                replyHtml: repHtml,
+                attHtml,
+                reactHtml,
+                quickReacts,
+                msgId: m.id || '',
+                replyAuthor: m.isMine ? myAliasLabel : peerAlias,
+                replyAnon: true,
+                replySnip: formatChatPreviewSnippet(m.text || m.attachment?.filename || '', 70),
+                anonColor: authorColor,
+              });
             }).join('')
           : `<div class="sc-dc-welcome">${anonAvatarBadgeHtml(peerAlias, th.peerColor || '#4338ca', 48)}<h3>${esc(peerAlias)}</h3><p class="muted">🔒 End-to-end encrypted anonymous thread. Messages, GIFs &amp; files stay private unless you both click <strong>Reveal</strong>.</p></div>`;
       bodyHtml = `
         ${!canChat ? '<div class="sc-focus-bar">Exercise focus · Previous messages stay readable. Live sending unlocks outside exercises, on break, or 18:00–22:30 Oslo.</div>' : ''}
-        <div class="sc-timeline sc-dc-timeline" id="sc-timeline">${timelineHtml}</div>`;
+        <div class="sc-timeline sc-tg-timeline" id="sc-timeline">${timelineHtml}</div>`;
       const draft = chatDraftByKey.get(`anon_dm:${anonDmThreadId}`) || '';
       const shortcodePopHtml = renderShortcodePopoverHtml();
       const mediaPopHtml = renderChatMediaPopoverHtml();
@@ -2737,28 +3136,24 @@ window.StudyAiTutor = (() => {
                 <div class="sc-dc-composer-foot"><small class="muted">🔒 You: <strong>${esc(myAliasLabel)}</strong></small><span class="sc-dc-hint muted">E2EE · GIFs &amp; files</span></div>
               </form>
             </div>`
-          : `<div class="sc-locked-composer"><span>${uiIco('lock', { size: 13 })} Live messaging opens on break or 18:00–22:30 Oslo</span></div>`;
+          : `<div class="sc-locked-composer"><span>${uiIco('lock', { size: 13 })} Live messaging pauses during active exercises</span></div>`;
     } else if (chatView === 'dm' && chatPeerId) {
       const contact = (inboxData?.contacts || []).find((c) => c.id === chatPeerId);
       const peerName = contact?.nickname || chatPeerName || 'Classmate';
       const peerAvatar = contact?.avatar || '';
       const peerOnline = contact?.mode === 'working' || contact?.mode === 'break';
       const meName = inboxData?.me?.nickname || 'You';
-      const meAvatar = inboxData?.me?.avatar || '';
-      const lastAct = contact?.mode === 'working'
-        ? (contact?.activity ? `Studying · ${contact.activity}` : 'Studying now')
-        : contact?.mode === 'break' ? 'On break'
-        : (window.StudyCommunity?.formatLastActive?.(contact?.last_active_at, nowTs) ? `Active ${window.StudyCommunity.formatLastActive(contact.last_active_at, nowTs)}` : 'Offline');
+      const peerPres = formatContactPresence(contact, nowTs);
       const events = buildPeerTimeline(inboxData, chatPeerId);
 
       subbarHtml = `
         <div class="ai-codex-subbar sc-dm-subbar">
-          <button type="button" class="ai-codex-back-btn" id="sc-back-inbox" title="Back to Inbox">←</button>
+          ${!isSplit ? '<button type="button" class="ai-codex-back-btn" id="sc-back-inbox" title="Back to Inbox">←</button>' : ''}
           <button type="button" class="sc-peer-header-btn" data-sc-profile-id="${esc(chatPeerId)}" data-sc-profile-nick="${esc(peerName)}" title="Inspect ${esc(peerName)}'s profile">
-            <span class="lb-avatar-wrap">${avatarHtml(peerName, peerAvatar, 28)}${peerOnline ? `<span class="lb-online-dot ${contact?.mode === 'break' ? 'is-break' : ''}"></span>` : ''}</span>
+            <span class="lb-avatar-wrap">${avatarHtml(peerName, peerAvatar, 32)}${peerOnline ? `<span class="lb-online-dot ${contact?.mode === 'break' ? 'is-break' : ''}"></span>` : ''}</span>
             <span class="sc-peer-header-copy">
               <strong>${esc(peerName)}</strong>
-              <small class="muted">${esc(lastAct)}</small>
+              <small class="sc-peer-status${peerPres.isLive ? (peerPres.isBreak ? ' is-break' : ' is-live') : ' muted'}">${esc(peerPres.text)}</small>
             </span>
           </button>
           <div class="ai-codex-sub-actions">
@@ -2827,18 +3222,14 @@ window.StudyAiTutor = (() => {
             const m = ev.data;
             const parsed = window.StudyCommunity?.parseMessageDisplay?.(m.message) || { cleanText: m.message, share: null, roomCode: '' };
             const authorName = ev.fromMe ? meName : peerName;
-            const authorAvatar = ev.fromMe ? meAvatar : peerAvatar;
-            const authorId = ev.fromMe ? (inboxData?.me?.id || '') : chatPeerId;
             if (parsed.share) {
               prevDay = dayKey;
               prevSenderKey = '';
               prevTs = evTs;
               const cleanTitle = parsed.cleanText.replace(/^(?:📚\s*)?(?:Shared playlist|Study Together invite)\s*:\s*/i, '').trim() || 'Shared Study Task';
-              return `${dividerHtml}<div class="sc-dc-msg${ev.fromMe ? ' is-me' : ''}"><div class="sc-dc-row">`
-                + `<div class="sc-dc-avatar-col">${avatarHtml(authorName, authorAvatar, 34)}</div>`
-                + `<div class="sc-dc-content"><div class="sc-dc-meta"><span class="sc-nick-btn${ev.fromMe ? ' is-self' : ''}">${esc(authorName)}</span><time class="sc-dc-time">${esc(formatDiscordTimestamp(m.createdAt, nowTs))}</time></div>`
-                + `<div class="sc-share-card"><div class="sc-share-head"><span>${uiIco('book', { size: 13 })} ${parsed.share.isPod ? 'Study Together Invite' : 'Shared Task / Playlist'}</span></div><div class="sc-share-title">${esc(cleanTitle)}</div><button type="button" class="primary-btn sc-open-share-btn" data-sc-share-url="${esc(parsed.share.url)}">${parsed.share.isPod ? 'Open & Join Pod →' : 'Open Playlist →'}</button></div>`
-                + `</div></div></div>`;
+              return `${dividerHtml}<div class="sc-tg-row sc-tg-embed${ev.fromMe ? ' is-me' : ' is-peer'}">`
+                + `<div class="sc-share-card"><div class="sc-share-head"><span>${uiIco('book', { size: 13 })} ${parsed.share.isPod ? 'Study Together Invite' : 'Shared Task / Playlist'}</span><small class="muted">${esc(formatDiscordClock(m.createdAt))}</small></div><div class="sc-share-title">${esc(cleanTitle)}</div><button type="button" class="primary-btn sc-open-share-btn" data-sc-share-url="${esc(parsed.share.url)}">${parsed.share.isPod ? 'Open & Join Pod →' : 'Open Playlist →'}</button></div>`
+                + `</div>`;
             }
             const dmRep = parseInlineDmReply(parsed.cleanText);
             const senderKey = ev.fromMe ? 'me' : 'peer';
@@ -2847,7 +3238,7 @@ window.StudyAiTutor = (() => {
             prevSenderKey = senderKey;
             prevTs = evTs;
             const repHtml = dmRep.quoteAuthor
-              ? `<div class="sc-dc-reply-head"><span class="sc-dc-reply-spine" aria-hidden="true"></span><strong>@${esc(dmRep.quoteAuthor)}</strong><span>${esc(dmRep.quoteText)}</span></div>`
+              ? `<div class="sc-tg-reply"><strong>${esc(dmRep.quoteAuthor)}</strong><span>${esc(dmRep.quoteText)}</span></div>`
               : '';
             const reactHtml = renderReactionsBarHtml(m.reactions, 'dm', m.id, canChat && !myMod.blocked);
             const quickReacts = canChat && !myMod.blocked && m.id
@@ -2855,26 +3246,30 @@ window.StudyAiTutor = (() => {
                 + `<button type="button" class="sc-act-ico" data-sc-open-react-picker="${esc(m.id)}" data-sc-react-scope="dm" title="Add reaction">☺+</button>`
               : '';
             const snip = formatChatPreviewSnippet(dmRep.body || parsed.cleanText || '', 75);
-            return `${dividerHtml}<div class="sc-dc-msg${isGrouped ? ' is-grouped' : ''}${ev.fromMe ? ' is-me' : ''}" data-sc-msg-id="${esc(m.id || '')}">`
-              + `${repHtml}`
-              + `<div class="sc-dc-row">`
-              + (isGrouped
-                  ? `<span class="sc-dc-gutter-time" aria-hidden="true">${esc(formatDiscordClock(m.createdAt))}</span>`
-                  : `<div class="sc-dc-avatar-col"><button type="button" class="sc-avatar-btn" data-sc-profile-nick="${esc(authorName)}" data-sc-profile-id="${esc(authorId)}">${avatarHtml(authorName, authorAvatar, 34)}</button></div>`)
-              + `<div class="sc-dc-content">`
-              + (isGrouped ? '' : `<div class="sc-dc-meta"><button type="button" class="sc-nick-btn${ev.fromMe ? ' is-self' : ''}" data-sc-profile-nick="${esc(authorName)}" data-sc-profile-id="${esc(authorId)}">${esc(authorName)}</button><time class="sc-dc-time">${esc(formatDiscordTimestamp(m.createdAt, nowTs))}</time></div>`)
-              + `${renderDiscordBodyHtml(dmRep.body)}`
-              + `${parsed.roomCode ? `<div class="sc-share-chip"><button type="button" class="primary-btn sc-join-room-btn" data-sc-room="${esc(parsed.roomCode)}">Join Room ${esc(parsed.roomCode)} →</button></div>` : ''}`
-              + `${reactHtml}`
-              + `</div></div>`
-              + `<div class="sc-msg-actions" role="toolbar" aria-label="Message actions">${quickReacts}<button type="button" class="sc-act-ico" data-sc-reply-id="${esc(m.id || '')}" data-sc-reply-author="${esc(authorName)}" data-sc-reply-anon="0" data-sc-reply-snip="${esc(snip)}" title="Reply">↩</button></div>`
-              + `</div>`;
+            return dividerHtml + renderTelegramBubbleRow({
+              rawText: dmRep.body,
+              clockLabel: formatDiscordClock(m.createdAt),
+              fullTimeLabel: formatDiscordTimestamp(m.createdAt, nowTs),
+              isMine: Boolean(ev.fromMe),
+              isGrouped,
+              isAnon: false,
+              isEncrypted: false,
+              replyHtml: repHtml,
+              attHtml: '',
+              roomCode: parsed.roomCode || '',
+              reactHtml,
+              quickReacts,
+              msgId: m.id || '',
+              replyAuthor: authorName,
+              replyAnon: false,
+              replySnip: snip,
+            });
           }).join('')
         : `<div class="sc-dc-welcome">${avatarHtml(peerName, peerAvatar, 54)}<h3>${esc(peerName)}</h3><p class="muted">This is the beginning of your direct message history with <strong>${esc(peerName)}</strong>.${canChat ? ' Send a message, GIF, or emoji below!' : ''}</p></div>`;
 
       bodyHtml = `
         ${!canChat ? '<div class="sc-focus-bar">Exercise focus · Shared tasks &amp; duel history shown. Live DMs unlock outside exercises, on break, or 18:00–22:30 Oslo.</div>' : ''}
-        <div class="sc-timeline sc-dc-timeline" id="sc-timeline">${timelineHtml}</div>`;
+        <div class="sc-timeline sc-tg-timeline" id="sc-timeline">${timelineHtml}</div>`;
 
       const draft = chatDraftByKey.get(`dm:${chatPeerId}`) || '';
       const shortcodePopHtml = renderShortcodePopoverHtml();
@@ -2901,134 +3296,92 @@ window.StudyAiTutor = (() => {
                 </div>
               </form>
             </div>`
-          : `<div class="sc-locked-composer"><span>${uiIco('lock', { size: 13 })} Live messaging opens on break or 18:00–22:30 Oslo</span></div>`;
-    } else {
-      const threads = buildDirectThreads(inboxData);
-      const lastGlobal = (inboxData?.communityChat || [])[0];
-      const contacts = inboxData?.contacts || [];
-      const q = chatPickerQuery.trim().toLowerCase();
-      const filteredContacts = q
-        ? contacts.filter((c) => `${c.nickname} ${c.school || ''}`.toLowerCase().includes(q))
-        : contacts;
-
+          : `<div class="sc-locked-composer"><span>${uiIco('lock', { size: 13 })} Live messaging pauses during active exercises</span></div>`;
+    } else if (isSplit) {
       subbarHtml = `
         <div class="ai-codex-subbar">
-          <span class="ai-codex-sub-title">Messages</span>
+          <span class="ai-codex-sub-title">Study Chat</span>
           <div class="ai-codex-sub-actions">
-            <button type="button" class="mini-tool-btn ${chatNewPickerOpen ? 'is-active' : ''}" id="sc-new-dm-btn" title="Start chat with a classmate">+ New</button>
             <button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Refresh inbox" aria-label="Refresh">${uiIco('refresh', { size: 14 })}</button>
           </div>
         </div>`;
-
-      const pickerHtml = chatNewPickerOpen
-        ? `<div class="sc-picker-box">
-            <input type="search" id="sc-picker-search" value="${esc(chatPickerQuery)}" placeholder="Find classmate to message…" aria-label="Find classmate">
-            <div class="sc-picker-list">
-              ${filteredContacts.slice(0, 12).map((c) => {
-                const online = c.mode === 'working' || c.mode === 'break';
-                return `<button type="button" class="sc-picker-item" data-sc-open-dm="${esc(c.id)}" data-sc-open-name="${esc(c.nickname)}">
-                  <span class="lb-avatar-wrap">${avatarHtml(c.nickname, c.avatar, 24)}${online ? `<span class="lb-online-dot ${c.mode === 'break' ? 'is-break' : ''}"></span>` : ''}</span>
-                  <span class="sc-picker-name">${esc(c.nickname)}</span>
-                  ${c.school ? `<small class="muted">${esc(c.school)}</small>` : ''}
-                </button>`;
-              }).join('') || '<p class="muted" style="margin:6px;font-size:12px">No classmates found.</p>'}
-            </div>
-          </div>`
-        : '';
-
-      const agentNotes = Array.isArray(inboxData?.agentNotes) ? inboxData.agentNotes : [];
-      const agentUnread = unreadAgentNotesCount();
-      const latestAgentNote = agentNotes[0] || null;
-      const agentNotesRowHtml = agentNotes.length
-        ? `<button type="button" class="sc-thread-row sc-thread-agent-notes" id="sc-open-agent-notes">
-            <span class="sc-agent-ico" aria-hidden="true">✦</span>
-            <span class="sc-thread-copy">
-              <span class="sc-thread-top">
-                <strong>Gemini Notes</strong>
-                ${agentUnread > 0 ? `<span class="sc-tab-badge">${agentUnread > 9 ? '9+' : agentUnread}</span>` : `<small class="muted">${esc(formatRelativeShort(latestAgentNote?.createdAt, nowTs))}</small>`}
-              </span>
-              <small class="muted sc-thread-prev">${esc(latestAgentNote?.title || 'Updates, shortcuts & key notes')}</small>
-            </span>
-          </button>`
-        : '';
-
       bodyHtml = `
-        <div class="sc-inbox-list">
-          ${!canChat ? '<div class="sc-focus-bar">Exercise focus · Shared tasks, Gemini Notes &amp; duel history stay open. Live chat unlocks outside exercises, on break, or 18:00–22:30 Oslo.</div>' : ''}
-          ${pickerHtml}
-          <button type="button" class="sc-thread-row sc-thread-community" id="sc-open-community">
-            <span class="sc-comm-icon" aria-hidden="true">#</span>
-            <span class="sc-thread-copy">
-              <span class="sc-thread-top">
-                <strong>Community Chat</strong>
-                <span class="sc-pill ${canChat ? 'is-live' : 'is-lock'}">${canChat ? 'Live' : 'In exercise'}</span>
-              </span>
-              <small class="muted sc-thread-prev">${canChat
-                ? (lastGlobal ? `${esc(lastGlobal.nickname)}: ${esc(formatChatPreviewSnippet(lastGlobal.message || '', 56))}` : 'Say hi to everyone studying')
-                : 'Unlocks outside exercises, on break, or 18:00–22:30 Oslo'}</small>
-            </span>
-          </button>
-          ${agentNotesRowHtml}
-          ${(inboxData?.anonDmThreads || []).length ? `
-            <div class="sc-section-label">🎭 Anonymous E2EE DMs</div>
-            ${(inboxData.anonDmThreads || []).map((at) => {
-              const title = at.mutualReveal && at.peerRealNickname ? `${at.peerAlias} · ${at.peerRealNickname}` : at.peerAlias;
-              return `<button type="button" class="sc-thread-row" data-sc-open-anon-dm="${esc(at.threadId)}">
-                ${anonAvatarBadgeHtml(at.peerAlias, at.peerColor || '#4338ca', 32)}
-                <span class="sc-thread-copy">
-                  <span class="sc-thread-top">
-                    <strong>${esc(title)}</strong>
-                    <small class="muted">${at.e2eeReady ? '🔒 ' : ''}${esc(formatRelativeShort(at.lastMsgAt || at.updatedAt, nowTs))}</small>
-                  </span>
-                  <small class="muted sc-thread-prev">${esc(at.lastPreview || '🔒 Encrypted anonymous thread')}</small>
-                </span>
-              </button>`;
-            }).join('')}
-          ` : ''}
-          <div class="sc-section-label">Direct · Shared Tasks &amp; Duels</div>
-          ${threads.length ? threads.map((t) => {
-            const online = t.mode === 'working' || t.mode === 'break';
-            const dmUnread = unreadDmCountForPeer(t.peerId);
-            return `<button type="button" class="sc-thread-row${dmUnread > 0 ? ' is-unread' : ''}" data-sc-open-dm="${esc(t.peerId)}" data-sc-open-name="${esc(t.name)}">
-              <span class="lb-avatar-wrap">
-                ${avatarHtml(t.name, t.avatar, 32)}
-                ${online ? `<span class="lb-online-dot ${t.mode === 'break' ? 'is-break' : ''}"></span>` : ''}
-              </span>
-              <span class="sc-thread-copy">
-                <span class="sc-thread-top">
-                  <strong>${esc(t.name)}</strong>
-                  ${dmUnread > 0
-                    ? `<span class="sc-tab-badge">${dmUnread > 9 ? '9+' : dmUnread}</span>`
-                    : t.pendingDuels > 0
-                    ? `<span class="sc-tab-badge">${uiIco('swords', { size: 11 })} ${t.pendingDuels}</span>`
-                    : `<small class="muted">${esc(formatRelativeShort(t.lastTs, nowTs))}</small>`}
-                </span>
-                <small class="muted sc-thread-prev">${esc(t.preview || 'Open thread')}</small>
-              </span>
-            </button>`;
-          }).join('') : `<div class="sc-empty-state" style="padding:22px 14px"><p class="muted">No conversations yet. Click <strong>+ New</strong> above to message a classmate, or share a task from any course!</p></div>`}
+        <div class="sc-empty-state">
+          <div class="sc-empty-ico" aria-hidden="true">${uiIco('message', { size: 28, stroke: 1.6 })}</div>
+          <h3>Pick a conversation</h3>
+          <p class="muted">Select any classmate on the left to message them or jump into <strong># Community Chat</strong>.</p>
+          <button type="button" class="primary-btn" id="sc-stage-open-comm">Open # Community →</button>
         </div>`;
+    }
+
+    let mainContentHtml = '';
+    if (signedIn && inboxData && isSplit) {
+      const railHtml = renderChatRailHtml({ data: inboxData, nowTs, canChat, avatarHtml, isSplit: true });
+      mainContentHtml = `
+        <div class="sc-split-shell">
+          <aside class="sc-rail-col" aria-label="Conversations and classmates">
+            ${railHtml}
+          </aside>
+          <section class="sc-stage-col" aria-label="Active conversation">
+            ${subbarHtml}
+            ${bodyHtml}
+            ${composerHtml}
+          </section>
+        </div>`;
+    } else if (signedIn && inboxData && chatView === 'inbox') {
+      const railHtml = renderChatRailHtml({ data: inboxData, nowTs, canChat, avatarHtml, isSplit: false });
+      mainContentHtml = `<div class="sc-single-rail">${railHtml}</div>`;
+    } else {
+      mainContentHtml = `${subbarHtml}${bodyHtml}${composerHtml}`;
     }
 
     pane.innerHTML = `
       <div class="ai-pane-resize-handle ai-codex-resize" id="ai-pane-resize" title="Drag to resize panel" aria-hidden="true"></div>
       <div class="ai-mobile-grabber" aria-hidden="true"></div>
       ${renderTopTabbarHtml(side)}
-      ${subbarHtml}
-      ${bodyHtml}
-      ${composerHtml}
+      ${mainContentHtml}
     `;
 
     updatePaneNarrowClass(pane);
     bindResizeHandle(pane);
     bindCommonTabbarEvents(pane);
     bindSocialChatEvents(pane, draftKey, prevFocus, prevSelStart, prevSelEnd);
+    const railScroll = pane.querySelector('#sc-rail-scroll');
+    if (railScroll && prevRailScroll > 0) railScroll.scrollTop = prevRailScroll;
+    if (prevSearchFocus) {
+      const sEl = pane.querySelector('#sc-rail-search');
+      if (sEl) {
+        sEl.focus({ preventScroll: true });
+        if (prevSearchPos != null) {
+          try { sEl.setSelectionRange(prevSearchPos, prevSearchPos); } catch {}
+        }
+      }
+    }
     const tl = pane.querySelector('#sc-timeline');
     if (tl) tl.scrollTop = tl.scrollHeight;
   }
 
   function bindCommonTabbarEvents(pane) {
     pane.querySelector('#ai-tutor-close')?.addEventListener('click', () => close());
+    pane.querySelector('#sc-split-toggle')?.addEventListener('click', () => {
+      if (isChatSplitActive()) {
+        setChatSplitPref('compact');
+      } else {
+        setChatSplitPref('split');
+        if (chatView === 'inbox') {
+          const threads = buildDirectThreads(inboxData);
+          if (threads.length) {
+            chatPeerId = threads[0].peerId;
+            chatPeerName = threads[0].name;
+            chatView = 'dm';
+            markPeerDmSeen(chatPeerId, Date.now());
+          } else {
+            chatView = 'community';
+          }
+        }
+      }
+      renderPane({ preserveChatFocus: false });
+    });
     pane.querySelector('#ai-dock-flip')?.addEventListener('click', () => {
       setDockSide(getDockSide() === 'right' ? 'left' : 'right');
       renderPane({ focusInput: paneTab === 'ai' });
@@ -3289,18 +3642,35 @@ window.StudyAiTutor = (() => {
       window.StudyCommunity?.markAgentNotesRead?.().catch(() => {});
       renderPane();
     });
-    pane.querySelector('#sc-new-dm-btn')?.addEventListener('click', () => {
-      chatNewPickerOpen = !chatNewPickerOpen;
-      chatPickerQuery = '';
-      renderPane();
-      if (chatNewPickerOpen) pane.querySelector('#sc-picker-search')?.focus();
+    pane.querySelector('#sc-stage-open-comm')?.addEventListener('click', () => {
+      chatView = 'community';
+      renderPane({ preserveChatFocus: true });
     });
-    pane.querySelector('#sc-picker-search')?.addEventListener('input', (ev) => {
+    pane.querySelectorAll('[data-sc-rail-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextF = btn.dataset.scRailFilter || 'all';
+        chatRailFilter = nextF;
+        chatPickerQuery = '';
+        renderPane({ preserveChatFocus: false });
+      });
+    });
+    pane.querySelector('#sc-rail-search')?.addEventListener('input', (ev) => {
       chatPickerQuery = ev.target.value || '';
       const pos = ev.target.selectionStart;
-      renderPane();
-      const el = document.getElementById('sc-picker-search');
-      if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch {} }
+      renderPane({ preserveChatFocus: false });
+      const el = document.getElementById('sc-rail-search');
+      if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(pos, pos); } catch {} }
+    });
+    pane.querySelector('#sc-rail-search-clear')?.addEventListener('click', () => {
+      chatPickerQuery = '';
+      renderPane({ preserveChatFocus: false });
+      document.getElementById('sc-rail-search')?.focus({ preventScroll: true });
+    });
+    pane.querySelector('#sc-new-dm-btn')?.addEventListener('click', () => {
+      chatRailFilter = 'people';
+      chatPickerQuery = '';
+      renderPane({ preserveChatFocus: false });
+      pane.querySelector('#sc-rail-search')?.focus();
     });
     pane.querySelectorAll('[data-sc-open-dm]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -3308,6 +3678,10 @@ window.StudyAiTutor = (() => {
         chatPeerName = btn.dataset.scOpenName || 'Classmate';
         chatView = 'dm';
         chatNewPickerOpen = false;
+        chatReplyTarget = null;
+        chatPendingFile = null;
+        chatMediaTab = '';
+        chatReactTarget = null;
         markPeerDmSeen(chatPeerId, Date.now());
         renderPane({ preserveChatFocus: true });
       });
@@ -3986,6 +4360,7 @@ window.StudyAiTutor = (() => {
       renderSocialChatPane(pane, side, opts);
       return;
     }
+    syncEffectivePaneWidth(pane);
     const prevInput = pane.querySelector('#ai-tutor-input');
     const hadFocus = Boolean(prevInput && document.activeElement === prevInput);
     const prevSelStart = hadFocus ? prevInput.selectionStart : null;
