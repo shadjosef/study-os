@@ -14752,9 +14752,7 @@ window.StudyApp = (() => {
           activeOutlineHeading = targetH;
           highlightActiveOutline(targetH);
           const query = outlineSearchEl?.value.trim();
-          // Return to Notes view if Recall Skeleton was active
-          if (skeletonCtrl?.isOpen?.()) skeletonCtrl.setOpen(false, { silent: true });
-          // Close mobile drawer BEFORE jumping so layout/viewport stabilizes cleanly
+          skeletonCtrl?.isOpen?.() && skeletonCtrl.setOpen(false, { silent: true });
           if (isCompactOutlineBp()) setOutlineDrawerMobile(false);
           activeReaderCtrl?.jumpToHeading?.(targetH, !query);
           window.StudyUI.highlightReference(document.getElementById('ref-pane-body'), query, targetH);
