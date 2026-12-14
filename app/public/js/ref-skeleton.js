@@ -832,7 +832,24 @@
       .trim();
   }
 
-  function renderInlineHtml(raw) {
+  function highlightTermsInHtml(html, rawQuery) {
+    const terms = String(rawQuery || '')
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((t) => t.length >= 2)
+      .slice(0, 5);
+    if (!terms.length || !html) return html;
+    const escaped = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const re = new RegExp(`(${escaped.join('|')})`, 'gi');
+    // Only highlight text outside HTML tags so KaTeX/markup stays 100% intact
+    return html.replace(/(<[^>]+>)|([^<]+)/g, (m, tag, text) => {
+      if (tag) return tag;
+      return text.replace(re, '<mark class="rsk-hl">$1</mark>');
+    });
+  }
+
+  function renderInlineHtml(raw, highlightQuery = '') {
     const cleaned = cleanInlineMarkdown(raw);
     if (!cleaned) return '';
     // Protect inline math $...$ before escaping HTML so KaTeX renders cleanly
@@ -847,6 +864,9 @@
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
       .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em>$1</em>')
       .replace(/`([^`]+)`/g, '<code>$1</code>');
+    if (highlightQuery) {
+      html = highlightTermsInHtml(html, highlightQuery);
+    }
     if (mathTokens.length) {
       html = html.replace(/@@MATH_(\d+)@@/g, (_m, iStr) => {
         const tex = mathTokens[Number(iStr)] || '';
@@ -1741,7 +1761,7 @@
     };
 
     const getFilteredList = () => {
-      const q = searchQuery.trim().toLowerCase();
+      const terms = searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
       return getOrderedFrameworks().filter((fw) => {
         if (activeFilter === 'weak' && !fw.weak) return false;
         if (activeFilter === 'retry' && statusMap[fw.id] !== 'retry') return false;
@@ -1751,12 +1771,26 @@
           const [s, e] = activeFilter.slice(6).split('-').map(Number);
           if (fw.sectionNum == null || fw.sectionNum < s || fw.sectionNum > e) return false;
         }
-        if (q) {
+        if (terms.length) {
           const hay = `${fw.title} ${fw.sectionTitle} ${fw.items.join(' ')} ${fw.trap || ''}`.toLowerCase();
-          if (!hay.includes(q)) return false;
+          for (const t of terms) {
+            if (!hay.includes(t)) return false;
+          }
         }
         return true;
       });
+    };
+
+    const getMatchWhere = (fw, rawQuery) => {
+      const terms = String(rawQuery || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+      if (!terms.length) return '';
+      const titleLow = `${fw.title} ${fw.sectionTitle}`.toLowerCase();
+      if (terms.every((t) => titleLow.includes(t))) return '';
+      const trapLow = String(fw.trap || '').toLowerCase();
+      if (trapLow && terms.some((t) => trapLow.includes(t)) && !terms.every((t) => fw.items.join(' ').toLowerCase().includes(t))) {
+        return 'in trap';
+      }
+      return 'in items';
     };
 
     const renderCardHtml = (fw) => {
@@ -1771,6 +1805,10 @@
       const originPill = fw.origin === 'custom'
         ? '<span class="rsk-pill rsk-pill-custom">Custom</span>'
         : '';
+      const matchWhere = !expanded ? getMatchWhere(fw, searchQuery) : '';
+      const matchPill = matchWhere
+        ? `<span class="rsk-pill rsk-pill-match" title="Matches hidden text inside this collapsed framework — press Enter to reveal">${esc(matchWhere)}</span>`
+        : '';
       const statusMark = st === 'nailed'
         ? '<span class="rsk-mark is-nailed" aria-label="Nailed">✓</span>'
         : st === 'retry'
@@ -1782,8 +1820,9 @@
         <div class="${cardCls}" data-rsk-card="${esc(fw.id)}">
           <button type="button" class="rsk-card-head" data-rsk-toggle="${esc(fw.id)}" aria-expanded="${expanded ? 'true' : 'false'}">
             <span class="rsk-count-badge">${esc(fw.count)}</span>
-            <span class="rsk-card-title">${renderInlineHtml(fw.title)}</span>
+            <span class="rsk-card-title">${renderInlineHtml(fw.title, searchQuery)}</span>
             <span class="rsk-card-meta">
+              ${matchPill}
               ${originPill}
               ${sectionPill}
               ${statusMark}
@@ -1811,12 +1850,12 @@
                 </div>
               </div>
               <ul class="rsk-items">
-                ${fw.items.map((it) => `<li>${renderInlineHtml(it)}</li>`).join('')}
+                ${fw.items.map((it) => `<li>${renderInlineHtml(it, searchQuery)}</li>`).join('')}
               </ul>
               ${fw.trap ? `
                 <div class="rsk-trap">
                   <span class="rsk-trap-label">Exam Trap</span>
-                  <span>${renderInlineHtml(fw.trap)}</span>
+                  <span>${renderInlineHtml(fw.trap, searchQuery)}</span>
                 </div>
               ` : ''}
             </div>
@@ -2022,9 +2061,12 @@
                     <button type="button" class="rsk-filter-chip${activeFilter === c.key ? ' is-active' : ''}" data-rsk-filter="${esc(c.key)}">${esc(c.label)}</button>
                   `).join('')}
                 </div>
-                <input type="search" class="rsk-search" id="rsk-search-input" placeholder="Filter…" aria-label="Filter frameworks by keyword" value="${esc(searchQuery)}">
+                <div class="rsk-search-wrap">
+                  <input type="search" class="rsk-search" id="rsk-search-input" placeholder="Search all (⌘F / /)…" aria-label="Search all frameworks including collapsed items and traps" value="${esc(searchQuery)}">
+                  ${searchQuery.trim() ? `<span class="rsk-search-badge">${list.length}</span>` : ''}
+                </div>
               </div>
-              <div class="rsk-kbd-hint">Keys: <kbd>↑</kbd><kbd>↓</kbd>/<kbd>W</kbd><kbd>S</kbd> select · <kbd>→</kbd>/<kbd>D</kbd>/<kbd>Enter</kbd> reveal · <kbd>←</kbd>/<kbd>A</kbd> close · <kbd>1</kbd> Nailed · <kbd>2</kbd> Retry · <kbd>N</kbd> Split · <kbd>/</kbd> Filter</div>
+              <div class="rsk-kbd-hint">Keys: <kbd>⌘F</kbd>/<kbd>/</kbd> search all · <kbd>↑</kbd><kbd>↓</kbd>/<kbd>W</kbd><kbd>S</kbd> select · <kbd>→</kbd>/<kbd>D</kbd>/<kbd>Enter</kbd> reveal · <kbd>←</kbd>/<kbd>A</kbd> close · <kbd>1</kbd> Nailed · <kbd>2</kbd> Retry · <kbd>N</kbd> Split</div>
             ` : ''}
           </section>
 
@@ -2038,18 +2080,58 @@
       `;
       if (prevScrollTop > 0) paneEl.scrollTop = prevScrollTop;
 
-      // Restore search focus/cursor smoothly if user is actively typing
+      // Restore search focus/cursor smoothly and support ↓/↑/Enter/Esc straight from search!
       const searchEl = paneEl.querySelector('#rsk-search-input');
       if (searchEl) {
         searchEl.addEventListener('input', (ev) => {
           const el = /** @type {HTMLInputElement} */ (ev.target);
           searchQuery = el.value;
+          const matches = getFilteredList();
+          focusedId = searchQuery.trim() && matches.length ? matches[0].id : focusedId;
           const pos = el.selectionStart || searchQuery.length;
           render();
           const fresh = /** @type {HTMLInputElement | null} */ (paneEl.querySelector('#rsk-search-input'));
           if (fresh) {
             fresh.focus();
             try { fresh.setSelectionRange(pos, pos); } catch {}
+          }
+        });
+        searchEl.addEventListener('keydown', (ev) => {
+          const matches = getFilteredList();
+          if (ev.key === 'ArrowDown' && matches.length) {
+            ev.preventDefault();
+            const curIdx = matches.findIndex((f) => f.id === focusedId);
+            focusedId = matches[curIdx < 0 ? 0 : Math.min(matches.length - 1, curIdx + 1)].id;
+            render();
+            const fresh = /** @type {HTMLInputElement | null} */ (paneEl.querySelector('#rsk-search-input'));
+            fresh?.focus();
+            paneEl.querySelector(`[data-rsk-card="${CSS.escape(focusedId)}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+          } else if (ev.key === 'ArrowUp' && matches.length) {
+            ev.preventDefault();
+            const curIdx = matches.findIndex((f) => f.id === focusedId);
+            focusedId = matches[curIdx <= 0 ? 0 : curIdx - 1].id;
+            render();
+            const fresh = /** @type {HTMLInputElement | null} */ (paneEl.querySelector('#rsk-search-input'));
+            fresh?.focus();
+            paneEl.querySelector(`[data-rsk-card="${CSS.escape(focusedId)}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+          } else if (ev.key === 'Enter' && matches.length) {
+            ev.preventDefault();
+            const pick = matches.find((f) => f.id === focusedId) || matches[0];
+            focusedId = pick.id;
+            activeOpenId = pick.id;
+            kbdNavActive = true;
+            paneEl.classList.add('is-kbd-nav');
+            if (splitOpen && canSplitNow()) syncHeadingToNotes(pick);
+            render();
+            paneEl.querySelector(`[data-rsk-card="${CSS.escape(pick.id)}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+          } else if (ev.key === 'Escape') {
+            ev.preventDefault();
+            if (searchQuery) {
+              searchQuery = '';
+              render();
+            } else {
+              /** @type {HTMLElement} */ (searchEl).blur();
+            }
           }
         });
       }
@@ -2281,12 +2363,22 @@
       const onKeyDown = (ev) => {
         if (!isOpen || !paneEl || !paneEl.isConnected || paneEl.hidden) return;
         if (document.querySelector('dialog[open]')) return;
+
+        // Cmd+F / Ctrl+F intercepts native find (which cannot see inside collapsed frameworks!)
+        // and focuses the Skeleton full-text search box. Pressing Cmd+F a second time while
+        // already inside the search box falls through to native browser find if desired.
+        if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && ev.key.toLowerCase() === 'f') {
+          const searchEl = /** @type {HTMLInputElement | null} */ (paneEl.querySelector('#rsk-search-input'));
+          if (searchEl && document.activeElement !== searchEl) {
+            ev.preventDefault();
+            searchEl.focus();
+            searchEl.select?.();
+            return;
+          }
+        }
+
         const tag = (ev.target?.tagName || '').toUpperCase();
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ev.target?.isContentEditable) {
-          if (ev.key === 'Escape' && ev.target?.id === 'rsk-search-input') {
-            ev.preventDefault();
-            /** @type {HTMLElement} */ (ev.target).blur?.();
-          }
           return;
         }
         if (ev.metaKey || ev.ctrlKey || ev.altKey) return;

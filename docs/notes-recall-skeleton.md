@@ -93,7 +93,7 @@ All shortcuts automatically disable while typing in `<input>`, `<textarea>`, `<s
 | `1` | Mark **`✓ Nailed`** → collapse → highlight next row | Next row stays collapsed for true blind recall |
 | `2` | Mark **`↻ Retry`** → collapse → highlight next row | Queues card into the `Retry` filter |
 | `N` | Toggle **Dual-Pane Split Notes** on / off | Desktop `>= 1120px` only |
-| `/` | Focus inline keyword **Filter** box | Press `Esc` inside Filter to return to keyboard nav |
+| `⌘F` · `Ctrl+F` · `/` | Full-text **Search across collapsed items, traps & titles** | Intercepts native find (which cannot see inside collapsed frameworks). Press `↓`/`↑` to pick a match, `Enter` to reveal + sync right Notes + `<mark>` highlight matches, `Esc` to clear. Press `⌘F` twice for native browser find. |
 
 ---
 
