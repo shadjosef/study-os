@@ -8,12 +8,53 @@ sys.path.insert(0, str(ROOT / "tools"))
 import generate_exam_briefings as geb  # noqa: E402
 
 
+def make_synthetic_ob_bank():
+    topics_by_id = {}
+    qs_by_topic = {}
+    qs_by_id = {}
+    for num in range(1, 15):
+        tid = str(num)
+        topics_by_id[tid] = {"id": tid, "number": num, "title": f"Lesson {num}: OB Topic {num}"}
+        tqs = []
+        for idx in range(1, 5):
+            qid = f"ob-2537:L{num}-Q{idx}"
+            q = {
+                "id": qid,
+                "topicId": tid,
+                "kind": "mcq",
+                "origin": "original_exam" if idx == 1 else "mock_exam",
+                "title": f"Mock Q{idx} for Lesson {num}",
+                "promptMarkdown": f"Question prompt for Lesson {num} item {idx}",
+                "tags": ["mcq"],
+            }
+            tqs.append(q)
+            qs_by_id[qid] = q
+        # Include 1 legacy written question on Lesson 12 to prove MCQ-only drill filtering
+        if num == 12:
+            wq = {
+                "id": "ob-2537:L12-WRITTEN",
+                "topicId": tid,
+                "kind": "written",
+                "origin": "original_exercise",
+                "title": "Legacy Written Q",
+                "promptMarkdown": "Write an essay.",
+                "tags": ["written"],
+            }
+            tqs.append(wq)
+            qs_by_id[wq["id"]] = wq
+        qs_by_topic[tid] = tqs
+    return topics_by_id, qs_by_id, qs_by_topic
+
+
 class TestExamBriefings(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.bank_path = ROOT / "data" / "courses" / "ob-2537" / "bank.json"
-        cls.bank, cls.topics_by_id, cls.qs_by_topic = geb.load_bank(cls.bank_path)
-        cls.qs_by_id = {q["id"]: q for tlist in cls.qs_by_topic.values() for q in tlist}
+        bank_path = ROOT / "data" / "courses" / "ob-2537" / "bank.json"
+        if bank_path.exists():
+            _, cls.topics_by_id, cls.qs_by_topic = geb.load_bank(bank_path)
+            cls.qs_by_id = {q["id"]: q for tlist in cls.qs_by_topic.values() for q in tlist}
+        else:
+            cls.topics_by_id, cls.qs_by_id, cls.qs_by_topic = make_synthetic_ob_bank()
 
     def test_cohort_filter_excludes_other_schools_and_empty_ghosts(self):
         ok_uia, r_uia = geb.should_receive_briefing({"school": "UiA", "activity": ""}, {"progress": {"records": {}}}, "ob-2537", "EXC 3460")
@@ -61,7 +102,6 @@ class TestExamBriefings(unittest.TestCase):
         self.assertIsNotNone(b["examRules"])
         self.assertIn("I prefer not to answer", b["examRules"]["warning"])
         self.assertGreaterEqual(len(b["drillQuestionIds"]), 10)
-        # Every drill question in EXC 3460 must be an MCQ (never legacy written)
         for qid in b["drillQuestionIds"]:
             self.assertEqual(self.qs_by_id[qid].get("kind"), "mcq")
         self.assertIn(t12_mcqs[0]["id"], b["drillQuestionIds"])
