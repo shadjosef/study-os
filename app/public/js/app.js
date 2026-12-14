@@ -3494,6 +3494,7 @@ window.StudyApp = (() => {
     if (resetScroll) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     window.StudyTutor.changed();
     window.StudyAiTutor?.syncContext?.();
+    if (wasRunner !== isRunner) window.StudyCommunity?.notifyViewChange?.();
   }
 
   async function navigate(viewName, opts = {}) {
@@ -10359,10 +10360,29 @@ window.StudyApp = (() => {
         const cAvgGrade = cAvgPct != null ? gradeFromPct(cAvgPct) : null;
         const cCompletedAttempts = cUniquePapers.reduce((s, p) => s + Number(p.prog.completedAttempts || 0), 0);
 
-        // Collect all unique missed/revisit question IDs across this course's unique exam papers for 1-click Boss-Fix
+        // Collect all unique missed/revisit + interrupted-retry question IDs across ALL unique exam & mock papers
         const cMissedQids = [];
+        const cPendingRetryQids = [];
         const cMissedSeen = new Set();
+        const cPendingSeen = new Set();
         for (const p of cUniquePapers) {
+          const sum = window.StudyRunner?.getExamFailureSummary?.(c.courseId, p.col.id, { questionIds: p.meta.qIds || [] }) || null;
+          for (const qid of (sum?.pendingRetry || [])) {
+            if (!cPendingSeen.has(qid)) {
+              cPendingSeen.add(qid);
+              cPendingRetryQids.push(qid);
+            }
+            if (!cMissedSeen.has(qid)) {
+              cMissedSeen.add(qid);
+              cMissedQids.push(qid);
+            }
+          }
+          for (const qid of (sum?.failedIds || [])) {
+            if (!cMissedSeen.has(qid)) {
+              cMissedSeen.add(qid);
+              cMissedQids.push(qid);
+            }
+          }
           for (const qid of (p.meta.qIds || [])) {
             if (records[qid]?.status === 'revisit' && !cMissedSeen.has(qid)) {
               cMissedSeen.add(qid);
@@ -10370,6 +10390,10 @@ window.StudyApp = (() => {
             }
           }
         }
+        const cBossQueue = [...cPendingRetryQids, ...cMissedQids.filter((id) => !cPendingSeen.has(id))];
+        const bossBtnTip = cPendingRetryQids.length > 0
+          ? `Sweep ${cBossQueue.length} missed questions across your ${c.code} exams (${cPendingRetryQids.length} interrupted retry untouched prioritized first)`
+          : `Sweep all ${cBossQueue.length} missed questions across your ${c.code} exams in one focused streak`;
         const masteryPipsHtml = cUniquePapers.length > 1
           ? `<div class="exam-mastery-rail" aria-label="Paper mastery overview">
               <div class="exam-mastery-pips">${cUniquePapers.map((p) => {
@@ -10386,7 +10410,7 @@ window.StudyApp = (() => {
                 const tip = `${examLabel(p.col.title)} · ${isFl ? '100% Flawless' : gLet ? `Grade ${gLet} (${p.prog.bestPct}%)` : p.prog.status === 'in_progress' ? `${p.prog.done}/${p.prog.total} done` : 'Not started'}`;
                 return `<button type="button" class="exam-pip ${pipCls}" data-pip-course="${esc(c.courseId)}" data-pip-coll="${esc(p.col.id)}" title="${esc(tip)}" aria-label="${esc(tip)}">${esc(pipTxt)}</button>`;
               }).join('')}</div>
-              ${cMissedQids.length > 0 ? `<button type="button" class="exam-boss-fix-btn" data-boss-fix-course="${esc(c.courseId)}" title="Sweep all ${cMissedQids.length} missed questions across your ${esc(c.code)} exams in one focused streak">⚡ Clear All Missed (${cMissedQids.length}) →</button>` : (cFlawlessCount > 0 ? `<span class="exam-flawless-pill">${uiIco('star', { size: 11 })} ${cFlawlessCount} Flawless</span>` : '')}
+              ${cBossQueue.length > 0 ? `<button type="button" class="exam-boss-fix-btn" data-boss-fix-course="${esc(c.courseId)}" data-boss-fix-qids="${esc(cBossQueue.join(','))}" data-boss-pending-qids="${esc(cPendingRetryQids.join(','))}" title="${esc(bossBtnTip)}">⚡ Clear All Missed (${cBossQueue.length}) →</button>` : (cFlawlessCount > 0 ? `<span class="exam-flawless-pill">${uiIco('star', { size: 11 })} ${cFlawlessCount} Flawless</span>` : '')}
             </div>`
           : '';
 
@@ -10715,24 +10739,70 @@ window.StudyApp = (() => {
         const cMeta = (boot.catalog || []).find((x) => x.courseId === cid);
         if (!cMeta) return;
         const bank = await ensureCourseBank(cid);
+        const availIds = new Set((bank.questions || []).filter((q) => q.available !== false).map((q) => q.id));
         const dupIds = new Set((bank.collections || []).filter((col) => col.duplicateOf).map((col) => String(col.id)));
-        const examCollIds = new Set((bank.collections || []).filter((col) => col.kind === 'exam' && !dupIds.has(String(col.id))).map((col) => String(col.id)));
-        const missed = (bank.questions || [])
-          .filter((q) => q.available !== false && examCollIds.has(String(q.collectionId)) && getProgressRecord(q.id)?.status === 'revisit')
-          .map((q) => q.id);
-        if (!missed.length) {
+        const isPaperColl = (col) => !dupIds.has(String(col.id)) && (
+          col.kind === 'exam' || col.kind === 'mock' || col.kind === 'past_exam' || col.kind === 'practice_exam'
+          || /exam|mock|wiseflow|sample/i.test(String(col.kind || '') + ' ' + String(col.id || ''))
+        );
+        const examCollIds = new Set((bank.collections || []).filter(isPaperColl).map((col) => String(col.id)));
+        const pendingSet = new Set(String(btn.dataset.bossPendingQids || '').split(',').filter((id) => availIds.has(id)));
+        const fromBtn = String(btn.dataset.bossFixQids || '').split(',').filter((id) => availIds.has(id));
+        const missedSeen = new Set();
+        const allMissed = [];
+        for (const id of [...pendingSet, ...fromBtn]) {
+          if (id && !missedSeen.has(id)) {
+            missedSeen.add(id);
+            allMissed.push(id);
+          }
+        }
+        for (const q of (bank.questions || [])) {
+          if (q.available !== false && examCollIds.has(String(q.collectionId)) && getProgressRecord(q.id)?.status === 'revisit' && !missedSeen.has(q.id)) {
+            missedSeen.add(q.id);
+            allMissed.push(q.id);
+          }
+        }
+        if (!allMissed.length) {
           toast('Zero missed exam questions left — nice work!');
           return;
+        }
+        // Respect spacing guard when enabled: ALWAYS include interrupted resume/pendingRetry items + non-cooling items first
+        let runIds = allMissed;
+        let skippedCool = 0;
+        const spacingOn = window.StudyRunner?.isSpacingGuardEnabled ? window.StudyRunner.isSpacingGuardEnabled() : true;
+        const computeSpacing = window.StudyCore?.computeExamSpacingStatus;
+        if (spacingOn && typeof computeSpacing === 'function') {
+          const examDateIso = cMeta.examInfo?.date || '';
+          const nowMs = Date.now();
+          const readyIds = [];
+          for (const id of allMissed) {
+            if (pendingSet.has(id)) {
+              readyIds.push(id);
+              continue;
+            }
+            const rec = getProgressRecord(id);
+            const lastTs = Date.parse(rec?.lastAttemptAt || rec?.updatedAt || '') || 0;
+            const st = computeSpacing({ courseId: cid, examDateIso, nowMs, lastActivityAt: lastTs, failCount: 1 });
+            if (st.state !== 'cooling') readyIds.push(id);
+          }
+          if (readyIds.length > 0 && readyIds.length < allMissed.length) {
+            runIds = readyIds;
+            skippedCool = allMissed.length - readyIds.length;
+          }
         }
         window.StudyRunner.startRun({
           courseMeta: cMeta,
           bank,
-          questionIds: missed,
+          questionIds: runIds,
           mode: 'practice',
-          examTitle: `${cMeta.code || cMeta.shortTitle} · Clear All Missed (${missed.length})`,
+          bypassSpacingNudge: true,
+          examTitle: `${cMeta.code || cMeta.shortTitle} · Clear All Missed (${runIds.length})`,
           profile: 'exam',
           returnTo: { view: 'exams', courseId: cid },
         });
+        if (skippedCool > 0) {
+          toast(`Clearing ${runIds.length} ready / resumed missed task${runIds.length === 1 ? '' : 's'} (${skippedCool} recently attempted left to cool).`);
+        }
       });
     });
 

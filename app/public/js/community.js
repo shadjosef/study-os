@@ -70,7 +70,15 @@ window.StudyCommunity = (() => {
   let openingBreak = false;
   const demoMessages = [];
   const hasWelcomeAccess = () => Number(currentProfile?.welcomeCommunityUntil || 0) > Date.now();
-  const canUse = () => (workClock.canUseBreakTools() || hasWelcomeAccess()) && !window.StudyRooms?.running();
+  const isInActiveExercise = () => {
+    const runnerEl = document.getElementById('view-runner');
+    return Boolean(runnerEl && !runnerEl.hidden);
+  };
+  const canUse = () => {
+    if (window.StudyRooms?.running()) return false;
+    if (workClock.canUseBreakTools() || hasWelcomeAccess()) return true;
+    return !isInActiveExercise();
+  };
   try { token = localStorage.getItem(keyName) || ''; } catch {}
 
   let pendingNewAccountSignup = false;
@@ -1586,9 +1594,10 @@ window.StudyCommunity = (() => {
 
   function syncPresence(status = timerStatus()) {
     if (!api || !token || window.StudyUI?.devMode?.isActive?.()) return Promise.resolve();
+    const inExercise = isInActiveExercise();
     const activity = status.mode === 'idle' ? '' : String(window.StudyApp?.currentStudyActivity?.() || '').slice(0, 60);
-    const marker = `${status.mode}|${status.breakEndsAt || ''}|${activity}`;
-    if (marker === lastPresence && (status.mode === 'idle' || Date.now() - lastPresenceAt < 60_000)) {
+    const marker = `${status.mode}|${status.breakEndsAt || ''}|${activity}|${inExercise ? 1 : 0}`;
+    if (marker === lastPresence && (status.mode === 'idle' && !inExercise || Date.now() - lastPresenceAt < 60_000)) {
       return presenceSync;
     }
     lastPresence = marker;
@@ -1597,13 +1606,23 @@ window.StudyCommunity = (() => {
     presenceSync = presenceSync.catch(() => {}).then(() => {
       if (token !== key) return;
       const { mode, remaining, elapsed } = timerStatus();
+      const inEx = isInActiveExercise();
       const act = mode === 'idle' ? '' : String(window.StudyApp?.currentStudyActivity?.() || '').slice(0, 60);
-      return request('/presence', { mode, remaining, elapsed, activity: act, client: detectClientSurface() }, key);
+      return request('/presence', { mode, remaining, elapsed, activity: act, inExercise: inEx, client: detectClientSurface() }, key);
     }).catch((error) => {
       if (token === key && lastPresence === marker) lastPresence = '';
       throw error;
     });
     return presenceSync;
+  }
+
+  function notifyViewChange() {
+    if (!api || !token) return;
+    syncPresence(timerStatus())
+      .catch(() => {})
+      .finally(() => {
+        window.StudyAiTutor?.refreshChatOnViewChange?.();
+      });
   }
 
   function tickPresencePills(root, now = Date.now()) {
@@ -1635,7 +1654,8 @@ window.StudyCommunity = (() => {
     if (!api) return;
     if (token) {
       const state = timerStatus();
-      if (state.mode !== 'idle' || (lastPresence && lastPresence !== 'idle')) syncPresence(state).catch(() => {});
+      const inEx = isInActiveExercise();
+      if (state.mode !== 'idle' || inEx || (lastPresence && !lastPresence.startsWith('idle||'))) syncPresence(state).catch(() => {});
       if (!document.hidden && !sharesEndpointUnavailable && Date.now() - lastSharePollAt >= 25_000) {
         pollSharesNow().catch(() => {});
       }
@@ -5643,10 +5663,10 @@ window.StudyCommunity = (() => {
         <div class="community-preview-lock">
           <div class="community-preview-blur" inert aria-hidden="true">${demoCardsHtml()}</div>
           <div class="community-break-gate">
-            <h2>${roomRunning ? 'Your study room is active' : 'Community opens on break or 18:00–22:30 Oslo'}</h2>
+            <h2>${roomRunning ? 'Your study room is active' : 'Community pauses during active exercises'}</h2>
             <p>${roomRunning
               ? 'Finish your study room to return to the leaderboard, chat, and messages.'
-              : 'Use the leaderboard, chat, messages, and study rooms during timed breaks or every evening from 18:00 to 22:30 Oslo time.'}</p>
+              : 'Live chat and community stay open whenever you’re on Notes, Home, Metrics, or breaks (and 18:00–22:30 Oslo). Exit your exercise or start a break to open live chat.'}</p>
             ${roomRunning
               ? '<button type="button" class="primary-btn" id="community-return-to-room">Return to study room</button>'
               : '<button type="button" class="primary-btn" id="community-start-break">Start a break</button>'}
@@ -6854,9 +6874,9 @@ window.StudyCommunity = (() => {
   }
   const canShareSet = () => Boolean(api && token);
   async function shareSet(set) {
-    if (!canShareSet() || !canUse()) throw new Error('Sign in to Community and share during break access (or 18:00–22:30 Oslo).');
+    if (!canShareSet() || !canUse()) throw new Error('Exit your active exercise (or take a break / 18:00–22:30 Oslo) to share in Community.');
     await syncPresence();
-    if (!canUse()) throw new Error('Your break has ended.');
+    if (!canUse()) throw new Error('Sharing pauses during active exercises and study rooms.');
     if (Array.isArray(set?.questions) && set.questions.length) {
       return request('/sets', {
         title: set.title,
@@ -7198,7 +7218,7 @@ window.StudyCommunity = (() => {
     searchChatGifs: ({ q = '', category = '', page = 1 } = {}) => request(
       `/chat/gifs?q=${encodeURIComponent(String(q || ''))}&category=${encodeURIComponent(String(category || ''))}&page=${Math.max(1, Math.min(20, Math.floor(Number(page || 1) || 1)))}`
     ),
-    fetchInbox: () => (api && token ? request('/inbox') : Promise.resolve(null)),
+    fetchInbox: () => (api && token ? syncPresence(timerStatus()).catch(() => {}).then(() => request('/inbox')) : Promise.resolve(null)),
     markAgentNotesRead: () => (api && token ? request('/inbox/agent-notes/read', {}) : Promise.resolve(null)),
     sendAdminNudge: (payload) => request('/admin/nudge', payload),
     sendDirectMessage: (recipient, message) => request('/message', { recipient: String(recipient || '').trim(), message: String(message || '').trim() }),
@@ -7235,5 +7255,7 @@ window.StudyCommunity = (() => {
     setPendingAccessCode,
     getPendingAccessCode,
     clearPendingAccessCode,
+    isInActiveExercise,
+    notifyViewChange,
   };
 })();

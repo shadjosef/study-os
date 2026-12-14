@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS presence (
   updated_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
   break_ends_at INTEGER NOT NULL,
-  activity TEXT NOT NULL DEFAULT ''
+  activity TEXT NOT NULL DEFAULT '',
+  in_exercise INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS study_sets (

@@ -151,6 +151,21 @@ const publicAuthPaths = new Set([
   '/auth/extension-link',
   '/auth/recovery',
 ]);
+async function canUseSocialNow(db, me, now) {
+  if (await runningStudyRoom(db, me.id, now)) return false;
+  const breakAccess = isEveningOsloWindow(now)
+    || welcomeCommunityUntil(me, now) > now
+    || (Number(me.break_ends_at || 0) > now && Number(me.expires_at || 0) > now);
+  if (breakAccess) return true;
+  // Unlock chat & social outside active exercises (Notes, Home, Courses, Schedule, Metrics, Community)
+  const activePresence = Number(me.expires_at || 0) > now;
+  const inActiveExercise = activePresence && (
+    Number(me.pres_in_exercise || 0) === 1
+    || (me.pres_in_exercise === undefined && String(me.pres_mode || '') === 'working')
+  );
+  return !inActiveExercise;
+}
+
 const breakRequired = new Set(['/dashboard', '/message', '/chat', '/block', '/sets']);
 const WELCOME_COMMUNITY_WINDOW_MS = 10 * 60_000;
 const osloClock = new Intl.DateTimeFormat('en-GB', {
@@ -824,7 +839,8 @@ export default {
       SELECT profiles.id, profiles.token_hash AS primary_token_hash, nickname, avatar, bio, nickname_changed_at,
         secondary_language, school, major, canvas_origin, newsletter_opt_in, newsletter_opt_in_at, contact_email, tos_accepted_at,
         metrics_public, study_minutes, break_minutes, break_count, last_break_at,
-        completed, attempts, accuracy, break_ends_at, expires_at
+        completed, attempts, accuracy, break_ends_at, expires_at,
+        presence.mode AS pres_mode, presence.in_exercise AS pres_in_exercise
       FROM profiles LEFT JOIN presence ON presence.profile = profiles.id WHERE token_hash = ?
     `).bind(tokenHash).first();
     if (!me) {
@@ -833,6 +849,7 @@ export default {
           secondary_language, school, major, canvas_origin, newsletter_opt_in, newsletter_opt_in_at, contact_email, tos_accepted_at,
           metrics_public, study_minutes, break_minutes, break_count, last_break_at,
           completed, attempts, accuracy, break_ends_at, expires_at,
+          presence.mode AS pres_mode, presence.in_exercise AS pres_in_exercise,
           profile_sessions.created_at AS session_created_at,
           profile_sessions.last_used_at AS session_last_used_at
         FROM profile_sessions
@@ -979,10 +996,7 @@ export default {
       return handleAdmin({ request, url, db, env, me, isAdmin, now, data, reply, digest, nicknamePattern });
     }
     if (path.startsWith('/chat/')) {
-      const breakAccess = isEveningOsloWindow(now)
-        || welcomeCommunityUntil(me, now) > now
-        || (me.break_ends_at > now && me.expires_at > now);
-      const canChatNow = breakAccess && !await runningStudyRoom(db, me.id, now);
+      const canChatNow = await canUseSocialNow(db, me, now);
       return handleAnonChat({ path, request, url, db, env, me, isAdmin, now, data, canChat: canChatNow, reply });
     }
     if (path === '/duels' || path.startsWith('/duels/')) {
@@ -1042,10 +1056,7 @@ export default {
       return reply({ member, now });
     }
     if (path === '/inbox' && request.method === 'GET') {
-      const breakAccess = isEveningOsloWindow(now)
-        || welcomeCommunityUntil(me, now) > now
-        || (me.break_ends_at > now && me.expires_at > now);
-      const canChat = breakAccess && !await runningStudyRoom(db, me.id, now);
+      const canChat = await canUseSocialNow(db, me, now);
       // Lazily expire overdue duel invites only when at least one overdue row exists (avoids D1 writes on read polls)
       const hasOverdueInvite = await db.prepare(`
         SELECT 1 AS hit FROM duel_invites
@@ -1332,15 +1343,12 @@ export default {
       return reply({ ok: true });
     }
     if (breakRequired.has(path) || path === '/rooms' || path.startsWith('/rooms/')) {
-      const breakAccess = isEveningOsloWindow(now)
-        || welcomeCommunityUntil(me, now) > now
-        || (me.break_ends_at > now && me.expires_at > now);
-      const canUseCommunity = breakAccess && !await runningStudyRoom(db, me.id, now);
+      const canUseCommunity = await canUseSocialNow(db, me, now);
       if (path === '/rooms' || path.startsWith('/rooms/')) {
         return handleRooms({ request, url, db, me, now, data, canUseCommunity, reply });
       }
       if (!canUseCommunity) {
-        return reply({ error: 'Community opens on breaks or from 18:00 to 22:30 Oslo time, outside active study rooms.' }, 423);
+        return reply({ error: 'Community pauses during active exercises and study rooms — exit the exercise, take a break, or chat 18:00–22:30 Oslo.' }, 423);
       }
     }
 
@@ -1480,14 +1488,29 @@ export default {
         return reply({ error: 'Invalid timer state.' }, 400);
       }
       const activity = data.mode === 'idle' ? '' : cleanActivityLabel(data.activity || '');
-      await db.prepare(`
-        INSERT INTO presence(profile, mode, elapsed_seconds, updated_at, expires_at, break_ends_at, activity)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(profile) DO UPDATE SET mode = excluded.mode, elapsed_seconds = excluded.elapsed_seconds,
-          updated_at = excluded.updated_at, expires_at = excluded.expires_at, break_ends_at = excluded.break_ends_at,
-          activity = excluded.activity
-      `).bind(me.id, data.mode, data.elapsed, now, data.mode === 'idle' ? now : now + 115_000,
-        data.mode === 'break' ? now + data.remaining * 1000 : 0, activity).run();
+      const inExercise = typeof data.inExercise === 'boolean'
+        ? (data.inExercise ? 1 : 0)
+        : (data.mode === 'working' ? 1 : 0);
+      const expiresAt = (data.mode === 'idle' && !inExercise) ? now : now + 115_000;
+      const breakEndsAt = data.mode === 'break' ? now + data.remaining * 1000 : 0;
+      try {
+        await db.prepare(`
+          INSERT INTO presence(profile, mode, elapsed_seconds, updated_at, expires_at, break_ends_at, activity, in_exercise)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(profile) DO UPDATE SET mode = excluded.mode, elapsed_seconds = excluded.elapsed_seconds,
+            updated_at = excluded.updated_at, expires_at = excluded.expires_at, break_ends_at = excluded.break_ends_at,
+            activity = excluded.activity, in_exercise = excluded.in_exercise
+        `).bind(me.id, data.mode, data.elapsed, now, expiresAt, breakEndsAt, activity, inExercise).run();
+      } catch {
+        await db.prepare('ALTER TABLE presence ADD COLUMN in_exercise INTEGER NOT NULL DEFAULT 0').run().catch(() => {});
+        await db.prepare(`
+          INSERT INTO presence(profile, mode, elapsed_seconds, updated_at, expires_at, break_ends_at, activity, in_exercise)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(profile) DO UPDATE SET mode = excluded.mode, elapsed_seconds = excluded.elapsed_seconds,
+            updated_at = excluded.updated_at, expires_at = excluded.expires_at, break_ends_at = excluded.break_ends_at,
+            activity = excluded.activity, in_exercise = excluded.in_exercise
+        `).bind(me.id, data.mode, data.elapsed, now, expiresAt, breakEndsAt, activity, inExercise).run();
+      }
       const presTrack = recordPresenceSpike({
         db, profileId: me.id, mode: data.mode, activity, client: data.client || 'web', now,
       });

@@ -2503,7 +2503,7 @@ window.StudyAiTutor = (() => {
           <button type="button" class="ai-codex-back-btn" id="sc-back-inbox">← Inbox</button>
           <div class="sc-sub-peer">
             <strong># Community</strong>
-            <span class="sc-pill ${canChat ? 'is-live' : 'is-lock'}">${canChat ? 'Live' : 'Break / 18:00'}</span>
+            <span class="sc-pill ${canChat ? 'is-live' : 'is-lock'}">${canChat ? 'Live' : 'In exercise'}</span>
           </div>
           <div class="ai-codex-sub-actions">
             <button type="button" class="ai-codex-icon-btn" id="sc-refresh-btn" title="Refresh chat" aria-label="Refresh">${uiIco('refresh', { size: 14 })}</button>
@@ -2513,8 +2513,8 @@ window.StudyAiTutor = (() => {
         bodyHtml = `
           <div class="sc-empty-state">
             <div class="sc-empty-ico" aria-hidden="true">${uiIco('lock', { size: 28, stroke: 1.6 })}</div>
-            <h3>Community Chat opens on break</h3>
-            <p class="muted">Global chat unlocks during timed breaks or 18:00–22:30 Oslo time. Your shared tasks &amp; duel history stay open in Inbox.</p>
+            <h3>Chat paused during active exercise</h3>
+            <p class="muted">Live chat stays open on Notes, Home, Metrics, breaks, and 18:00–22:30 Oslo. Exit the exercise or take a break to chat.</p>
           </div>`;
       } else {
         const meNick = inboxData?.me?.nickname || 'You';
@@ -2704,7 +2704,7 @@ window.StudyAiTutor = (() => {
             }).join('')
           : `<div class="sc-dc-welcome">${anonAvatarBadgeHtml(peerAlias, th.peerColor || '#4338ca', 48)}<h3>${esc(peerAlias)}</h3><p class="muted">🔒 End-to-end encrypted anonymous thread. Messages, GIFs &amp; files stay private unless you both click <strong>Reveal</strong>.</p></div>`;
       bodyHtml = `
-        ${!canChat ? '<div class="sc-focus-bar">Focus mode · Previous messages stay readable. Live sending unlocks on break or 18:00–22:30 Oslo.</div>' : ''}
+        ${!canChat ? '<div class="sc-focus-bar">Exercise focus · Previous messages stay readable. Live sending unlocks outside exercises, on break, or 18:00–22:30 Oslo.</div>' : ''}
         <div class="sc-timeline sc-dc-timeline" id="sc-timeline">${timelineHtml}</div>`;
       const draft = chatDraftByKey.get(`anon_dm:${anonDmThreadId}`) || '';
       const shortcodePopHtml = renderShortcodePopoverHtml();
@@ -2873,7 +2873,7 @@ window.StudyAiTutor = (() => {
         : `<div class="sc-dc-welcome">${avatarHtml(peerName, peerAvatar, 54)}<h3>${esc(peerName)}</h3><p class="muted">This is the beginning of your direct message history with <strong>${esc(peerName)}</strong>.${canChat ? ' Send a message, GIF, or emoji below!' : ''}</p></div>`;
 
       bodyHtml = `
-        ${!canChat ? '<div class="sc-focus-bar">Focus mode · Shared tasks &amp; duel history shown. Live DMs unlock on break or 18:00–22:30 Oslo.</div>' : ''}
+        ${!canChat ? '<div class="sc-focus-bar">Exercise focus · Shared tasks &amp; duel history shown. Live DMs unlock outside exercises, on break, or 18:00–22:30 Oslo.</div>' : ''}
         <div class="sc-timeline sc-dc-timeline" id="sc-timeline">${timelineHtml}</div>`;
 
       const draft = chatDraftByKey.get(`dm:${chatPeerId}`) || '';
@@ -2954,18 +2954,18 @@ window.StudyAiTutor = (() => {
 
       bodyHtml = `
         <div class="sc-inbox-list">
-          ${!canChat ? '<div class="sc-focus-bar">Focus mode · Shared tasks, Gemini Notes &amp; duel history stay open. Live chat unlocks on break or 18:00–22:30 Oslo.</div>' : ''}
+          ${!canChat ? '<div class="sc-focus-bar">Exercise focus · Shared tasks, Gemini Notes &amp; duel history stay open. Live chat unlocks outside exercises, on break, or 18:00–22:30 Oslo.</div>' : ''}
           ${pickerHtml}
           <button type="button" class="sc-thread-row sc-thread-community" id="sc-open-community">
             <span class="sc-comm-icon" aria-hidden="true">#</span>
             <span class="sc-thread-copy">
               <span class="sc-thread-top">
                 <strong>Community Chat</strong>
-                <span class="sc-pill ${canChat ? 'is-live' : 'is-lock'}">${canChat ? 'Live' : 'Break'}</span>
+                <span class="sc-pill ${canChat ? 'is-live' : 'is-lock'}">${canChat ? 'Live' : 'In exercise'}</span>
               </span>
               <small class="muted sc-thread-prev">${canChat
                 ? (lastGlobal ? `${esc(lastGlobal.nickname)}: ${esc(formatChatPreviewSnippet(lastGlobal.message || '', 56))}` : 'Say hi to everyone studying')
-                : 'Unlocks on break or 18:00–22:30 Oslo'}</small>
+                : 'Unlocks outside exercises, on break, or 18:00–22:30 Oslo'}</small>
             </span>
           </button>
           ${agentNotesRowHtml}
@@ -5143,6 +5143,11 @@ window.StudyAiTutor = (() => {
     syncContext,
     syncDuelBadge,
     setCourseContext,
+    refreshChatOnViewChange: () => {
+      if (window.StudyCommunity?.isSignedIn?.()) {
+        refreshInbox({ silent: true });
+      }
+    },
     getDiagnostics: () => {
       const k = getByokKey();
       return {

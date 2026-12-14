@@ -1666,11 +1666,11 @@ test('Member profile (/member/public & /member) returns last_active_at, duel W/D
   assert.equal(blkRes.status, 404);
 });
 
-test('Unified /inbox returns full live chat + DMs + duel history on break, and restricts social chat during focus', async () => {
+test('Unified /inbox unlocks live chat outside active exercises & on break, and restricts social chat during active exercises', async () => {
   const meId = '11111111-1111-4111-8111-111111111111';
   const peerId = '22222222-2222-4222-8222-222222222222';
   const token = 'soc1_' + 'b'.repeat(64);
-  let onBreak = true;
+  let modeState = 'break'; // 'break' | 'browsing_notes' | 'in_exercise'
 
   const db = makeMockDb({
     async first(sql) {
@@ -1678,8 +1678,10 @@ test('Unified /inbox returns full live chat + DMs + duel history on break, and r
         const now = Date.now();
         return {
           id: meId, nickname: 'Shad', avatar: '', bio: '', token_hash: 'h', primary_token_hash: 'h',
-          expires_at: onBreak ? now + 60_000 : 0,
-          break_ends_at: onBreak ? now + 60_000 : 0,
+          expires_at: modeState === 'browsing_notes' ? now + 60_000 : now + 60_000,
+          break_ends_at: modeState === 'break' ? now + 60_000 : 0,
+          pres_mode: modeState === 'break' ? 'break' : 'working',
+          pres_in_exercise: modeState === 'in_exercise' ? 1 : 0,
           tos_accepted_at: 1_600_000_000_000,
           session_created_at: 1_600_000_000_000,
           session_last_used_at: now,
@@ -1733,8 +1735,19 @@ test('Unified /inbox returns full live chat + DMs + duel history on break, and r
   assert.equal(br.duelInvites[0].status, 'expired');
   assert.equal(br.duelInvites[0].peerName, 'Maja');
 
-  // 2. Outside break (if not Oslo evening) -> still returns shared tasks & duel history, hides social chat when canChat is false
-  onBreak = false;
+  // 2. Browsing Notes / Home / Metrics outside an exercise (even with timer running!) -> live chat stays OPEN!
+  modeState = 'browsing_notes';
+  const notesRes = await worker.fetch(new Request(`${WORKER_URL}/inbox`, {
+    method: 'GET', headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${token}` },
+  }), env);
+  assert.equal(notesRes.status, 200);
+  const notesBody = await notesRes.json();
+  assert.equal(notesBody.canChat, true);
+  assert.equal(notesBody.communityChat.length, 1);
+  assert.equal(notesBody.messages.length, 2);
+
+  // 3. Actively inside a Runner exercise (outside break & Oslo evening) -> restricts social chat, keeps shared tasks & duel history
+  modeState = 'in_exercise';
   const focRes = await worker.fetch(new Request(`${WORKER_URL}/inbox`, {
     method: 'GET', headers: { Origin: ALLOWED_ORIGIN, Authorization: `Bearer ${token}` },
   }), env);
