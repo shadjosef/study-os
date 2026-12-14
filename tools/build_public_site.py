@@ -3582,6 +3582,7 @@ def finalize_site(
                     "emnebase.css",
                     "seo-demos.css",
                     "vendor/ical-2.2.1.mjs",
+                    "vendor/emojis.json",
                     "vendor/katex.min.js",
                     "vendor/katex.min.css",
                     "vendor/auto-render.min.js",

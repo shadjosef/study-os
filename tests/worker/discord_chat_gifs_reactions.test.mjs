@@ -209,17 +209,85 @@ test('POST /chat/react toggles reactions across global, dm, and anon_dm and enfo
   assert.deepEqual(dmMap.get(DM1), [{ emoji: '😂', count: 1, me: false }]);
 });
 
-test('GET /chat/gifs supports curated instant search, KLIPY primary tier, and GIPHY secondary tier', async () => {
-  // Tier 3 curated search (no API keys configured)
-  const curated = await searchChatGifsBackend({ q: 'cooked', category: '', env: {} });
-  assert.equal(curated.provider, 'curated');
-  assert.ok(curated.items.length >= 2);
-  assert.ok(curated.items.every((g) => g.url.startsWith('https://media.giphy.com/')));
-
+test('GET /chat/gifs supports KLIPY primary, GIPHY secondary, 7TV zero-key live animated WebP (with safety filter & pagination), and curated WebP offline fallback', async () => {
   const origFetch = globalThis.fetch;
   try {
-    // Tier 1 KLIPY (Discord's 2026 GIF engine)
+    // Tier 4 curated WebP offline fallback when 7TV is unavailable
+    globalThis.fetch = async () => new Response('down', { status: 503 });
+    const curated = await searchChatGifsBackend({ q: 'cooked', category: '', env: {} });
+    assert.equal(curated.provider, 'curated');
+    assert.ok(curated.items.length >= 2);
+    assert.ok(curated.items.every((g) => g.url.startsWith('https://media.giphy.com/') && g.url.endsWith('.webp')));
+    assert.ok(curated.items.every((g) => g.previewUrl.endsWith('/200w.webp')));
+
+    // Tier 3 Live 7TV Animated WebP (zero API key, NSFW/unlisted filtered, 2x preview + 4x full)
     let calledUrl = '';
+    let calledBody = '';
+    globalThis.fetch = async (url, init) => {
+      calledUrl = String(url);
+      calledBody = String(init?.body || '');
+      return new Response(JSON.stringify({
+        data: {
+          emotes: {
+            count: 151,
+            items: [
+              {
+                id: '01GWRQE1V8000B39C6M3T9KH7X',
+                name: 'YouGotMe',
+                listed: true,
+                flags: 0,
+                animated: true,
+                host: {
+                  url: '//cdn.7tv.app/emote/01GWRQE1V8000B39C6M3T9KH7X',
+                  files: [
+                    { name: '2x.webp', width: 102, height: 64, format: 'WEBP' },
+                    { name: '4x.webp', width: 204, height: 128, format: 'WEBP' },
+                  ],
+                },
+              },
+              {
+                id: 'nsfw-flagged',
+                name: 'BadFlag',
+                listed: true,
+                flags: 1 << 16,
+                animated: true,
+                host: { url: '//cdn.7tv.app/emote/nsfw-flagged', files: [{ name: '2x.webp', width: 64, height: 64, format: 'WEBP' }] },
+              },
+              {
+                id: 'unlisted-emote',
+                name: 'PrivateOne',
+                listed: false,
+                flags: 0,
+                animated: true,
+                host: { url: '//cdn.7tv.app/emote/unlisted-emote', files: [{ name: '2x.webp', width: 64, height: 64, format: 'WEBP' }] },
+              },
+              {
+                id: 'explicit-name',
+                name: 'BOOBA',
+                listed: true,
+                flags: 0,
+                animated: true,
+                host: { url: '//cdn.7tv.app/emote/explicit-name', files: [{ name: '2x.webp', width: 64, height: 64, format: 'WEBP' }] },
+              },
+            ],
+          },
+        },
+      }), { status: 200 });
+    };
+    const sevenRes = await searchChatGifsBackend({ q: 'druski', page: 1, env: {} });
+    assert.equal(sevenRes.provider, '7tv');
+    assert.equal(sevenRes.liveSearchReady, true);
+    assert.equal(sevenRes.total, 151);
+    assert.equal(sevenRes.hasMore, true);
+    assert.equal(calledUrl, 'https://api.7tv.app/v3/gql');
+    assert.match(calledBody, /"q":"druski"/);
+    assert.equal(sevenRes.items.length, 1, 'Must filter out NSFW flag, unlisted, and explicit names');
+    assert.equal(sevenRes.items[0].url, 'https://cdn.7tv.app/emote/01GWRQE1V8000B39C6M3T9KH7X/4x.webp');
+    assert.equal(sevenRes.items[0].previewUrl, 'https://cdn.7tv.app/emote/01GWRQE1V8000B39C6M3T9KH7X/2x.webp');
+    assert.equal(sevenRes.items[0].width, 204);
+    assert.equal(sevenRes.items[0].height, 128);
+
+    // Tier 1 KLIPY (Discord's 2026 GIF engine) with pagination
     globalThis.fetch = async (url) => {
       calledUrl = String(url);
       return new Response(JSON.stringify({
@@ -235,13 +303,14 @@ test('GET /chat/gifs supports curated instant search, KLIPY primary tier, and GI
         },
       }), { status: 200 });
     };
-    const klipyRes = await searchChatGifsBackend({ q: 'cheeky', env: { KLIPY_API_KEY: 'demo-klipy-key' } });
+    const klipyRes = await searchChatGifsBackend({ q: 'cheeky', page: 2, env: { KLIPY_API_KEY: 'demo-klipy-key' } });
     assert.equal(klipyRes.provider, 'klipy');
     assert.equal(klipyRes.liveSearchReady, true);
-    assert.match(calledUrl, /https:\/\/api\.klipy\.com\/api\/v1\/demo-klipy-key\/gifs\/search\?q=cheeky/);
+    assert.equal(klipyRes.page, 2);
+    assert.match(calledUrl, /https:\/\/api\.klipy\.com\/api\/v1\/demo-klipy-key\/gifs\/search\?q=cheeky&per_page=24&page=2/);
     assert.equal(klipyRes.items[0].url, 'https://static.klipy.com/42/hd.webp');
 
-    // Tier 2 GIPHY fallback when KLIPY key absent
+    // Tier 2 GIPHY fallback when KLIPY key absent (with page offset)
     globalThis.fetch = async (url) => {
       calledUrl = String(url);
       return new Response(JSON.stringify({
@@ -255,11 +324,106 @@ test('GET /chat/gifs supports curated instant search, KLIPY primary tier, and GI
         }],
       }), { status: 200 });
     };
-    const giphyRes = await searchChatGifsBackend({ q: 'brain', env: { GIPHY_API_KEY: 'demo-giphy-key' } });
+    const giphyRes = await searchChatGifsBackend({ q: 'brain', page: 2, env: { GIPHY_API_KEY: 'demo-giphy-key' } });
     assert.equal(giphyRes.provider, 'giphy');
-    assert.match(calledUrl, /api\.giphy\.com\/v1\/gifs\/search/);
+    assert.match(calledUrl, /api\.giphy\.com\/v1\/gifs\/search.*offset=24/);
     assert.equal(giphyRes.items[0].url, 'https://media0.giphy.com/media/99/200.webp');
   } finally {
     globalThis.fetch = origFetch;
   }
+});
+
+test('GET /chat/gifs uses Cloudflare Edge Cache with canonical internal keys and zero upstream duplicate calls', async () => {
+  const origFetch = globalThis.fetch;
+  const origCaches = globalThis.caches;
+  const cacheMap = new Map();
+  let fetchCount = 0;
+
+  try {
+    globalThis.caches = {
+      default: {
+        async match(req) {
+          const hit = cacheMap.get(req.url);
+          return hit ? hit.clone() : undefined;
+        },
+        async put(req, res) {
+          cacheMap.set(req.url, res.clone());
+        },
+      },
+    };
+    globalThis.fetch = async () => {
+      fetchCount += 1;
+      return new Response(JSON.stringify({
+        data: {
+          emotes: {
+            count: 50,
+            items: [{
+              id: '01DRUSKI000000000000000001',
+              name: 'DruskiDance',
+              listed: true,
+              flags: 0,
+              animated: true,
+              host: {
+                url: '//cdn.7tv.app/emote/01DRUSKI000000000000000001',
+                files: [{ name: '2x.webp', width: 120, height: 90, format: 'WEBP' }, { name: '4x.webp', width: 240, height: 180, format: 'WEBP' }],
+              },
+            }],
+          },
+        },
+      }), { status: 200 });
+    };
+
+    const callGifs = async (origin) => {
+      const url = new URL('https://worker.test/chat/gifs?q=druski&page=1');
+      const request = new Request(url.toString(), { method: 'GET', headers: { Origin: origin } });
+      const reply = (body, status = 200) => Response.json(body, { status, headers: { 'Access-Control-Allow-Origin': origin } });
+      return handleAnonChat({
+        path: '/chat/gifs',
+        request,
+        url,
+        db: makeReactionsMockDb(),
+        env: {},
+        me: { id: '11111111-1111-4111-8111-111111111111', nickname: 'Alice' },
+        isAdmin: false,
+        now: Date.now(),
+        data: {},
+        canChat: true,
+        reply,
+      });
+    };
+
+    const res1 = await callGifs('https://studyos.no');
+    assert.equal(res1.headers.get('X-Gif-Cache'), 'MISS');
+    assert.equal(res1.headers.get('Access-Control-Allow-Origin'), 'https://studyos.no');
+    assert.equal(fetchCount, 1);
+
+    const res2 = await callGifs('http://127.0.0.1:8765');
+    assert.equal(res2.headers.get('X-Gif-Cache'), 'HIT');
+    assert.equal(res2.headers.get('Access-Control-Allow-Origin'), 'http://127.0.0.1:8765');
+    assert.equal(fetchCount, 1, 'Second request must serve from Cloudflare Edge Cache without upstream fetch');
+    const body2 = await res2.json();
+    assert.equal(body2.provider, '7tv');
+    assert.equal(body2.items[0].title, 'DruskiDance');
+  } finally {
+    globalThis.fetch = origFetch;
+    globalThis.caches = origCaches;
+  }
+});
+
+test('Self-hosted Unicode 16 emoji dataset and frontend 7TV allowlist / masonry / skin tones are wired cleanly', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const emojiJson = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'app/public/vendor/emojis.json'), 'utf8'));
+  assert.equal(emojiJson.v, 16);
+  assert.equal(emojiJson.g.length, 9);
+  assert.ok(emojiJson.e.length >= 1800, `Expected >=1800 Unicode emojis, got ${emojiJson.e.length}`);
+  assert.ok(emojiJson.e.some((r) => r[0] === '🇳🇴' && /norway/.test(r[3])));
+  assert.ok(emojiJson.e.some((r) => r[0].replace(/\uFE0F/g, '') === '👍' && Array.isArray(r[4]) && r[4].length === 5));
+
+  const aiJs = fs.readFileSync(path.resolve(process.cwd(), 'app/public/js/ai-tutor.js'), 'utf8');
+  assert.match(aiJs, /host === 'cdn\.7tv\.app'/);
+  assert.match(aiJs, /fetch\('\.\/vendor\/emojis\.json'/);
+  assert.match(aiJs, /function prefetchChatMedia\(\)/);
+  assert.match(aiJs, /sc-gif-masonry/);
+  assert.match(aiJs, /data-sc-emoji-tone/);
 });

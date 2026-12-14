@@ -319,26 +319,145 @@ const CURATED_GIFS = [
   title: g.title,
   category: g.cat,
   tags: g.tags,
-  url: `https://media.giphy.com/media/${g.id}/giphy.gif`,
-  previewUrl: `https://media.giphy.com/media/${g.id}/200w.gif`,
+  url: `https://media.giphy.com/media/${g.id}/giphy.webp`,
+  previewUrl: `https://media.giphy.com/media/${g.id}/200w.webp`,
   width: 240,
   height: 180,
 }));
 
-export async function searchChatGifsBackend({ q = '', category = '', env = {} }) {
+const SEVEN_TV_GQL_URL = 'https://api.7tv.app/v3/gql';
+const SEVEN_TV_DISALLOWED_FLAGS = (1 << 16) | (1 << 17) | (1 << 19); // NSFW sexual, epilepsy, disallowed
+const EXPLICIT_7TV_NAME_RE = /(?:^|[^a-z])(porn|nsfw|hentai|nude|booba|boobs|tits|cock|dick|penis|pussy|vagina|cum|jizz|gore|nigg|faggot|retard|rape|hitler|nazi)(?:$|[^a-z])/i;
+const SEVEN_TV_CAT_QUERY = {
+  study: 'study',
+  hype: 'hype',
+  cooked: 'cooked',
+  lol: 'laugh',
+  respect: 'salute',
+  druski: 'druski',
+  speed: 'ishowspeed',
+  lebron: 'lebron',
+};
+
+function getGifEdgeCache() {
+  try {
+    return typeof caches !== 'undefined' && caches?.default ? caches.default : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildGifCacheKey({ q, category, page, providerHint }) {
+  const u = new URL('https://studyos.internal/chat/gifs');
+  u.searchParams.set('v', '2');
+  u.searchParams.set('p', providerHint);
+  if (q) u.searchParams.set('q', q.toLowerCase());
+  if (category) u.searchParams.set('c', category.toLowerCase());
+  u.searchParams.set('pg', String(page));
+  return new Request(u.toString(), { method: 'GET' });
+}
+
+function filterCuratedGifs({ query = '', cat = '' } = {}) {
+  let items = CURATED_GIFS;
+  if (query) {
+    const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
+    items = CURATED_GIFS.filter((g) => {
+      const hay = `${g.title} ${g.category} ${g.tags.join(' ')}`.toLowerCase();
+      return tokens.every((t) => hay.includes(t));
+    });
+    if (!items.length) {
+      items = CURATED_GIFS.filter((g) => {
+        const hay = `${g.title} ${g.category} ${g.tags.join(' ')}`.toLowerCase();
+        return tokens.some((t) => hay.includes(t));
+      });
+    }
+  } else if (cat && cat !== 'trending' && cat !== 'all') {
+    items = CURATED_GIFS.filter((g) => g.category === cat || g.tags.includes(cat));
+  } else {
+    items = CURATED_GIFS.filter((g) => g.tags.includes('trending')).concat(
+      CURATED_GIFS.filter((g) => !g.tags.includes('trending'))
+    );
+  }
+  return items;
+}
+
+async function fetch7tvAnimatedGifs({ query = '', cat = '', page = 1 } = {}) {
+  const effectiveQ = query || SEVEN_TV_CAT_QUERY[cat] || '';
+  const sevenCat = !effectiveQ && cat === 'fresh' ? 'TRENDING_WEEK' : 'TOP';
+  const reqLimit = 36;
+  const gqlQuery = `query($q:String!,$p:Int!,$lim:Int!){emotes(query:$q,page:$p,limit:$lim,sort:{value:"popularity",order:DESCENDING},filter:{animated:true,category:${sevenCat}}){count items{id name listed flags animated host{url files{name width height format}}}}}`;
+  const res = await fetch(SEVEN_TV_GQL_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ query: gqlQuery, variables: { q: effectiveQ, p: page, lim: reqLimit } }),
+    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(3500) : undefined,
+  });
+  if (!res || !res.ok) return null;
+  const body = await res.json();
+  const emotes = body?.data?.emotes;
+  const rawItems = Array.isArray(emotes?.items) ? emotes.items : [];
+  const total = Number(emotes?.count || rawItems.length || 0);
+  const seen = new Set();
+  const items = [];
+  for (const r of rawItems) {
+    if (!r || !r.id || r.listed === false) continue;
+    const flags = Number(r.flags || 0);
+    if ((flags & SEVEN_TV_DISALLOWED_FLAGS) !== 0) continue;
+    const name = String(r.name || 'GIF').trim().slice(0, 64);
+    if (!name || EXPLICIT_7TV_NAME_RE.test(name)) continue;
+    const rawHost = String(r?.host?.url || '').trim();
+    if (!rawHost) continue;
+    const base = rawHost.startsWith('//') ? `https:${rawHost}` : rawHost;
+    if (!/^https:\/\/cdn\.7tv\.app\/emote\/[A-Za-z0-9_-]+$/i.test(base)) continue;
+    const files = Array.isArray(r?.host?.files) ? r.host.files : [];
+    const webps = files.filter((f) => String(f?.format || '').toUpperCase() === 'WEBP' && /\.webp$/i.test(String(f?.name || '')));
+    const byName = new Map(webps.map((f) => [String(f.name).toLowerCase(), f]));
+    const prevFile = byName.get('2x.webp') || byName.get('3x.webp') || byName.get('1x.webp') || webps[0] || { name: '2x.webp', width: 128, height: 128 };
+    const fullFile = byName.get('4x.webp') || byName.get('3x.webp') || byName.get('2x.webp') || prevFile;
+    const url = `${base}/${fullFile.name}`;
+    const previewUrl = `${base}/${prevFile.name}`;
+    if (seen.has(url)) continue;
+    seen.add(url);
+    items.push({
+      id: `7tv:${String(r.id)}`,
+      title: name,
+      url,
+      previewUrl,
+      width: Math.max(48, Number(fullFile.width || prevFile.width || 160) || 160),
+      height: Math.max(48, Number(fullFile.height || prevFile.height || 128) || 128),
+    });
+    if (items.length >= 24) break;
+  }
+  if (!items.length) return null;
+  return {
+    provider: '7tv',
+    liveSearchReady: true,
+    page,
+    total,
+    hasMore: page < 15 && page * reqLimit < total,
+    items,
+  };
+}
+
+export async function searchChatGifsBackend({ q = '', category = '', page = 1, env = {} }) {
   const query = String(q || '').trim().slice(0, 80);
   const cat = String(category || '').trim().toLowerCase().slice(0, 24);
+  const safePage = Math.max(1, Math.min(20, Math.floor(Number(page || 1) || 1)));
   const klipyKey = String(env?.KLIPY_API_KEY || '').trim();
   const giphyKey = String(env?.GIPHY_API_KEY || '').trim();
+  const disable7tv = String(env?.DISABLE_7TV || '') === '1';
 
   // Tier 1: KLIPY API (Discord's 2026 native GIF engine — free lifetime developer tier)
-  if (klipyKey) {
+  if (klipyKey && cat !== 'memes' && cat !== 'fresh') {
     try {
-      const searchQ = query || (cat && cat !== 'trending' ? cat : '');
+      const searchQ = query || (cat && cat !== 'trending' ? (SEVEN_TV_CAT_QUERY[cat] || cat) : '');
       const endpoint = searchQ
-        ? `https://api.klipy.com/api/v1/${encodeURIComponent(klipyKey)}/gifs/search?q=${encodeURIComponent(searchQ)}&per_page=24&locale=en_US&content_filter=high`
-        : `https://api.klipy.com/api/v1/${encodeURIComponent(klipyKey)}/gifs/trending?per_page=24&locale=en_US&content_filter=high`;
-      const res = await fetch(endpoint, { headers: { Accept: 'application/json' } });
+        ? `https://api.klipy.com/api/v1/${encodeURIComponent(klipyKey)}/gifs/search?q=${encodeURIComponent(searchQ)}&per_page=24&page=${safePage}&locale=en_US&content_filter=high`
+        : `https://api.klipy.com/api/v1/${encodeURIComponent(klipyKey)}/gifs/trending?per_page=24&page=${safePage}&locale=en_US&content_filter=high`;
+      const res = await fetch(endpoint, {
+        headers: { Accept: 'application/json' },
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(3500) : undefined,
+      });
       if (res.ok) {
         const body = await res.json();
         const rows = Array.isArray(body?.data?.data) ? body.data.data : (Array.isArray(body?.data) ? body.data : []);
@@ -347,23 +466,29 @@ export async function searchChatGifsBackend({ q = '', category = '', env = {} })
           const sm = r?.file?.sm || r?.file?.sd || r?.file?.xs || hd;
           const url = String(hd?.webp?.url || hd?.gif?.url || sm?.gif?.url || '').trim();
           const previewUrl = String(sm?.webp?.url || sm?.gif?.url || hd?.webp?.url || url).trim();
-          const w = Number(sm?.gif?.width || hd?.gif?.width || 240) || 240;
-          const h = Number(sm?.gif?.height || hd?.gif?.height || 180) || 180;
+          const w = Number(sm?.webp?.width || sm?.gif?.width || hd?.gif?.width || 240) || 240;
+          const h = Number(sm?.webp?.height || sm?.gif?.height || hd?.gif?.height || 180) || 180;
           return url ? { id: String(r.id || r.slug || url), title: String(r.title || 'GIF').slice(0, 64), url, previewUrl, width: w, height: h } : null;
         }).filter(Boolean).slice(0, 24);
-        if (items.length) return { provider: 'klipy', liveSearchReady: true, items };
+        if (items.length) {
+          return { provider: 'klipy', liveSearchReady: true, page: safePage, hasMore: items.length >= 20 && safePage < 15, items };
+        }
       }
     } catch {}
   }
 
   // Tier 2: GIPHY API (if configured)
-  if (giphyKey) {
+  if (giphyKey && cat !== 'memes' && cat !== 'fresh') {
     try {
-      const searchQ = query || (cat && cat !== 'trending' ? cat : '');
+      const searchQ = query || (cat && cat !== 'trending' ? (SEVEN_TV_CAT_QUERY[cat] || cat) : '');
+      const offset = (safePage - 1) * 24;
       const endpoint = searchQ
-        ? `https://api.giphy.com/v1/gifs/search?api_key=${encodeURIComponent(giphyKey)}&q=${encodeURIComponent(searchQ)}&limit=24&rating=pg-13`
-        : `https://api.giphy.com/v1/gifs/trending?api_key=${encodeURIComponent(giphyKey)}&limit=24&rating=pg-13`;
-      const res = await fetch(endpoint, { headers: { Accept: 'application/json' } });
+        ? `https://api.giphy.com/v1/gifs/search?api_key=${encodeURIComponent(giphyKey)}&q=${encodeURIComponent(searchQ)}&limit=24&offset=${offset}&rating=pg-13`
+        : `https://api.giphy.com/v1/gifs/trending?api_key=${encodeURIComponent(giphyKey)}&limit=24&offset=${offset}&rating=pg-13`;
+      const res = await fetch(endpoint, {
+        headers: { Accept: 'application/json' },
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(3500) : undefined,
+      });
       if (res.ok) {
         const body = await res.json();
         const rows = Array.isArray(body?.data) ? body.data : [];
@@ -381,37 +506,40 @@ export async function searchChatGifsBackend({ q = '', category = '', env = {} })
             height: Number(prev?.height || 150) || 150,
           } : null;
         }).filter(Boolean).slice(0, 24);
-        if (items.length) return { provider: 'giphy', liveSearchReady: true, items };
+        if (items.length) {
+          return { provider: 'giphy', liveSearchReady: true, page: safePage, hasMore: items.length >= 20 && safePage < 15, items };
+        }
       }
     } catch {}
   }
 
-  // Tier 3: Instant Curated Reaction GIF Catalog (always available, 0ms cold start)
-  let items = CURATED_GIFS;
-  if (query) {
-    const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
-    items = CURATED_GIFS.filter((g) => {
-      const hay = `${g.title} ${g.category} ${g.tags.join(' ')}`.toLowerCase();
-      return tokens.every((t) => hay.includes(t));
-    });
-    if (!items.length) {
-      // Partial token fallback
-      items = CURATED_GIFS.filter((g) => {
-        const hay = `${g.title} ${g.category} ${g.tags.join(' ')}`.toLowerCase();
-        return tokens.some((t) => hay.includes(t));
-      });
-    }
-  } else if (cat && cat !== 'trending' && cat !== 'all') {
-    items = CURATED_GIFS.filter((g) => g.category === cat || g.tags.includes(cat));
-  } else {
-    items = CURATED_GIFS.filter((g) => g.tags.includes('trending')).concat(
-      CURATED_GIFS.filter((g) => !g.tags.includes('trending'))
-    );
+  // Tier 3: Live 7TV Public Animated WebP Catalog (742,000+ viral memes/Druski/Speed/LeBron/Twitch/Discord GIFs — $0, zero API key)
+  if (!disable7tv) {
+    try {
+      const live7tv = await fetch7tvAnimatedGifs({ query, cat, page: safePage });
+      if (live7tv && live7tv.items.length) {
+        // On page 1 of study/cooked/hype category tabs, blend 4 iconic Study-OS WebP classics up front
+        if (!query && safePage === 1 && (cat === 'study' || cat === 'cooked' || cat === 'hype')) {
+          const classics = filterCuratedGifs({ cat }).slice(0, 4);
+          return {
+            ...live7tv,
+            items: classics.concat(live7tv.items).slice(0, 24),
+          };
+        }
+        return live7tv;
+      }
+    } catch {}
   }
+
+  // Tier 4: Instant Curated WebP Reaction Catalog (always available offline)
+  const curatedAll = filterCuratedGifs({ query, cat });
+  const start = (safePage - 1) * 24;
   return {
     provider: 'curated',
     liveSearchReady: false,
-    items: items.slice(0, 24),
+    page: safePage,
+    hasMore: start + 24 < curatedAll.length,
+    items: curatedAll.slice(start, start + 24),
   };
 }
 
@@ -473,7 +601,7 @@ function formatChatPreviewSnippet(raw, maxLen = 90) {
     const clean = String(title || '').trim();
     return clean && clean.toLowerCase() !== 'gif' ? `🎞️ ${clean}` : '🎞️ GIF';
   });
-  s = s.replace(/\bhttps:\/\/(?:media\d?\.giphy\.com|i\.giphy\.com|static\.klipy\.com|media1?\.tenor\.com|c\.tenor\.com)\/[^\s<>"']+/gi, '🎞️ GIF');
+  s = s.replace(/\bhttps:\/\/(?:media\d?\.giphy\.com|i\.giphy\.com|static\.klipy\.com|cdn\.7tv\.app|media1?\.tenor\.com|c\.tenor\.com)\/[^\s<>"']+/gi, '🎞️ GIF');
   return s.replace(/\s+/g, ' ').trim().slice(0, maxLen);
 }
 
@@ -1284,12 +1412,55 @@ export async function handleAnonChat({ path, request, url, db, env, me, isAdmin,
     return reply({ ok: true, reacted, reactions: rMap.get(messageId) || [] });
   }
 
-  // 14. Discord-grade GIF Search (KLIPY -> GIPHY -> Curated 35+ reaction GIFs, safe PG-13/high filter)
+  // 14. Discord-grade GIF Search (KLIPY -> GIPHY -> Live 7TV 742k+ WebP -> Curated WebP, with Cloudflare Edge Cache)
   if (path === '/chat/gifs' && request.method === 'GET') {
     const q = String(url.searchParams.get('q') || '').trim();
     const category = String(url.searchParams.get('category') || '').trim();
-    const result = await searchChatGifsBackend({ q, category, env });
-    return reply(result, 200);
+    const page = Math.max(1, Math.min(20, Math.floor(Number(url.searchParams.get('page') || 1) || 1)));
+    const providerHint = String(env?.KLIPY_API_KEY || '').trim()
+      ? 'k'
+      : String(env?.GIPHY_API_KEY || '').trim()
+        ? 'g'
+        : '7';
+    const edgeCache = getGifEdgeCache();
+    const cacheKey = edgeCache ? buildGifCacheKey({ q, category, page, providerHint }) : null;
+
+    if (edgeCache && cacheKey) {
+      try {
+        const hit = await edgeCache.match(cacheKey);
+        if (hit && hit.ok) {
+          const cachedPayload = await hit.json();
+          const res = reply(cachedPayload, 200);
+          const hdrs = new Headers(res.headers);
+          hdrs.set('Cache-Control', 'public, max-age=300');
+          hdrs.set('X-Gif-Cache', 'HIT');
+          return new Response(res.body, { status: res.status, headers: hdrs });
+        }
+      } catch {}
+    }
+
+    const result = await searchChatGifsBackend({ q, category, page, env });
+
+    if (edgeCache && cacheKey && result.liveSearchReady && Array.isArray(result.items) && result.items.length > 0) {
+      try {
+        await edgeCache.put(
+          cacheKey,
+          new Response(JSON.stringify(result), {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'public, max-age=900, s-maxage=900',
+            },
+          })
+        );
+      } catch {}
+    }
+
+    const res = reply(result, 200);
+    const hdrs = new Headers(res.headers);
+    hdrs.set('Cache-Control', result.liveSearchReady ? 'public, max-age=300' : 'public, max-age=60');
+    hdrs.set('X-Gif-Cache', 'MISS');
+    return new Response(res.body, { status: res.status, headers: hdrs });
   }
 
   return reply({ error: 'Unknown chat route.' }, 404);

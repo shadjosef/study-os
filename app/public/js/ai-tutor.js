@@ -85,18 +85,31 @@ window.StudyAiTutor = (() => {
   let chatGifQuery = '';
   let chatGifCat = 'trending';
   let chatGifItems = [];
-  let chatGifProvider = 'curated';
+  let chatGifProvider = '7tv';
+  let chatGifPage = 1;
+  let chatGifHasMore = false;
+  let chatGifTotal = 0;
   let chatGifLoading = false;
+  let chatGifLoadingMore = false;
   let chatGifFetchSeq = 0;
   let chatGifDebounce = null;
+  let chatMediaPrefetched = false;
   const chatGifCache = new Map();
   let chatEmojiQuery = '';
   let chatEmojiCat = 'smileys';
+  let chatEmojiTone = 0; // 0 = default, 1..5 = Fitzpatrick skin tone
+  let fullEmojiCatalog = null; // lazy-loaded 1,906 Unicode 16 entries from ./vendor/emojis.json
+  let fullEmojiPromise = null;
   let chatShortcodeOpen = false;
   let chatShortcodeQuery = '';
   let chatShortcodeActiveIdx = 0;
   const CHAT_FAV_GIFS_KEY = 'study-os-chat-fav-gifs-v1';
   const CHAT_RECENT_EMOJIS_KEY = 'study-os-chat-recent-emojis-v1';
+  const CHAT_EMOJI_TONE_KEY = 'study-os-chat-emoji-tone-v1';
+  try {
+    const savedTone = Number(localStorage.getItem(CHAT_EMOJI_TONE_KEY) || 0);
+    if (savedTone >= 0 && savedTone <= 5) chatEmojiTone = savedTone;
+  } catch {}
   let anonDmMessages = []; // decrypted messages for active anon_dm thread
   let anonDmSafetyCode = '';
   let anonDmLoading = false;
@@ -1691,25 +1704,102 @@ window.StudyAiTutor = (() => {
   ].map((item) => item.e === ' energy' ? { e: '🥤', s: 'energy', c: 'animals', k: 'redbull monster caffeine drink' } : item);
 
   const EMOJI_CATS = [
-    { id: 'recent', ico: '🕒', label: 'Recent' },
-    { id: 'smileys', ico: '😀', label: 'Smileys' },
-    { id: 'study', ico: '📚', label: 'Study' },
-    { id: 'reactions', ico: '🔥', label: 'React' },
-    { id: 'gestures', ico: '🙏', label: 'Hands' },
-    { id: 'hearts', ico: '❤️', label: 'Hearts' },
-    { id: 'animals', ico: '🦉', label: 'More' },
+    { id: 'recent', ico: '🕒', label: 'Recent', grp: -1 },
+    { id: 'smileys', ico: '😀', label: 'Smileys', grp: 0 },
+    { id: 'people', ico: '👋', label: 'People', grp: 1 },
+    { id: 'animals', ico: '🐶', label: 'Animals', grp: 2 },
+    { id: 'food', ico: '🍕', label: 'Food', grp: 3 },
+    { id: 'travel', ico: '✈️', label: 'Travel', grp: 4 },
+    { id: 'activities', ico: '⚽', label: 'Activity', grp: 5 },
+    { id: 'objects', ico: '💡', label: 'Objects', grp: 6 },
+    { id: 'symbols', ico: '❤️', label: 'Symbols', grp: 7 },
+    { id: 'flags', ico: '🏳️', label: 'Flags', grp: 8 },
+  ];
+
+  const EMOJI_TONE_SWATCHES = [
+    { idx: 0, label: 'Default', icon: '👋' },
+    { idx: 1, label: 'Light', icon: '👋🏻' },
+    { idx: 2, label: 'Medium-Light', icon: '👋🏼' },
+    { idx: 3, label: 'Medium', icon: '👋🏽' },
+    { idx: 4, label: 'Medium-Dark', icon: '👋🏾' },
+    { idx: 5, label: 'Dark', icon: '👋🏿' },
   ];
 
   const GIF_CATS = [
     { id: 'favs', label: '⭐ Favs' },
     { id: 'trending', label: '🔥 Trending' },
+    { id: 'druski', label: '😂 Druski' },
+    { id: 'speed', label: '⚡ Speed' },
     { id: 'study', label: '📚 Study' },
     { id: 'hype', label: '🏆 W / Hype' },
     { id: 'cooked', label: '💀 Cooked' },
-    { id: 'mind', label: '🤯 Mind' },
-    { id: 'lol', label: '😂 LOL' },
+    { id: 'lol', label: '😭 LOL' },
     { id: 'respect', label: '🫡 GG' },
   ];
+
+  const FALLBACK_EMOJI_ENTRIES = DISCORD_EMOJIS.map((it) => {
+    const grpMap = { smileys: 0, gestures: 1, animals: 2, study: 6, reactions: 7, hearts: 7 };
+    return {
+      e: it.e,
+      g: grpMap[it.c] ?? 0,
+      s: it.s,
+      k: `${it.s.replace(/_/g, ' ')} ${it.k || ''}`.trim().toLowerCase(),
+      skins: null,
+    };
+  });
+
+  function getActiveEmojiCatalog() {
+    return fullEmojiCatalog || FALLBACK_EMOJI_ENTRIES;
+  }
+
+  function applyEmojiSkinTone(entry) {
+    if (!entry) return '';
+    if (chatEmojiTone >= 1 && chatEmojiTone <= 5 && Array.isArray(entry.skins) && entry.skins[chatEmojiTone - 1]) {
+      return entry.skins[chatEmojiTone - 1];
+    }
+    return entry.e;
+  }
+
+  async function ensureFullEmojiCatalog() {
+    if (fullEmojiCatalog) return fullEmojiCatalog;
+    if (fullEmojiPromise) return fullEmojiPromise;
+    fullEmojiPromise = (async () => {
+      try {
+        const res = await fetch('./vendor/emojis.json', { cache: 'force-cache' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        const rows = Array.isArray(json?.e) ? json.e : [];
+        if (rows.length >= 500) {
+          fullEmojiCatalog = rows.map((r) => ({
+            e: String(r[0] || ''),
+            g: Number(r[1] || 0),
+            s: String(r[2] || ''),
+            k: `${String(r[2] || '').replace(/_/g, ' ')} ${String(r[3] || '')}`.trim().toLowerCase(),
+            skins: Array.isArray(r[4]) && r[4].length === 5 ? r[4] : null,
+          })).filter((x) => x.e);
+          if (isOpen && paneTab === 'chat' && chatMediaTab === 'emoji') {
+            patchEmojiScrollDom();
+          }
+        }
+      } catch {
+        // Keep built-in fallback cleanly if offline/missing
+      } finally {
+        fullEmojiPromise = null;
+      }
+      return getActiveEmojiCatalog();
+    })();
+    return fullEmojiPromise;
+  }
+
+  function prefetchChatMedia() {
+    ensureFullEmojiCatalog().catch(() => {});
+    if (chatMediaPrefetched) return;
+    if (!window.StudyCommunity?.isSignedIn?.()) return;
+    chatMediaPrefetched = true;
+    loadChatGifs({ q: '', category: 'trending', page: 1, silent: true }).catch(() => {
+      chatMediaPrefetched = false;
+    });
+  }
 
   const QUICK_REACT_EMOJIS = ['😂', '🔥', '❤️'];
 
@@ -1766,11 +1856,12 @@ window.StudyAiTutor = (() => {
         || host === 'i.giphy.com'
         || host === 'static.klipy.com'
         || host.endsWith('.klipy.com')
+        || host === 'cdn.7tv.app'
         || host === 'media.tenor.com'
         || host === 'c.tenor.com'
         || host === 'media1.tenor.com';
       if (!allowedHost) return '';
-      if (!/\.(?:gif|webp|png|jpg|jpeg)(?:\?.*)?$/i.test(parsed.pathname) && !host.includes('giphy.com') && !host.includes('klipy.com') && !host.includes('tenor.com')) {
+      if (!/\.(?:gif|webp|png|jpg|jpeg)(?:\?.*)?$/i.test(parsed.pathname) && !host.includes('giphy.com') && !host.includes('klipy.com') && !host.includes('tenor.com') && host !== 'cdn.7tv.app') {
         return '';
       }
       return parsed.href;
@@ -1792,7 +1883,7 @@ window.StudyAiTutor = (() => {
       return _m;
     });
     // Format 2: Bare pasted trusted GIF URL
-    text = text.replace(/\b(https:\/\/(?:media\d?\.giphy\.com|i\.giphy\.com|static\.klipy\.com|media1?\.tenor\.com|c\.tenor\.com)\/[^\s<>"']+\.(?:gif|webp)(?:\?[^\s<>"']*)?)/gi, (u) => {
+    text = text.replace(/\b(https:\/\/(?:media\d?\.giphy\.com|i\.giphy\.com|static\.klipy\.com|cdn\.7tv\.app|media1?\.tenor\.com|c\.tenor\.com)\/[^\s<>"']+\.(?:gif|webp)(?:\?[^\s<>"']*)?)/gi, (u) => {
       const safe = sanitizeGifUrl(u);
       if (safe) {
         gifs.push({ url: safe, title: 'GIF' });
@@ -1871,7 +1962,7 @@ window.StudyAiTutor = (() => {
       const clean = String(title || '').trim();
       return clean && clean.toLowerCase() !== 'gif' ? `🎞️ ${clean}` : '🎞️ GIF';
     });
-    s = s.replace(/\bhttps:\/\/(?:media\d?\.giphy\.com|i\.giphy\.com|static\.klipy\.com|media1?\.tenor\.com|c\.tenor\.com)\/[^\s<>"']+/gi, '🎞️ GIF');
+    s = s.replace(/\bhttps:\/\/(?:media\d?\.giphy\.com|i\.giphy\.com|static\.klipy\.com|cdn\.7tv\.app|media1?\.tenor\.com|c\.tenor\.com)\/[^\s<>"']+/gi, '🎞️ GIF');
     return s.replace(/\s+/g, ' ').trim().slice(0, maxLen);
   }
 
@@ -1928,58 +2019,216 @@ window.StudyAiTutor = (() => {
 
   function getShortcodeMatches(q = '') {
     const term = String(q || '').trim().toLowerCase();
-    const hits = DISCORD_EMOJIS.filter((item) => !term || item.s.includes(term) || item.k.includes(term));
-    return hits.slice(0, 7);
+    const cat = getActiveEmojiCatalog();
+    if (!term) return cat.slice(0, 7).map((it) => ({ e: applyEmojiSkinTone(it), s: it.s, k: it.k }));
+    const starts = [];
+    const contains = [];
+    for (const item of cat) {
+      if (item.s.startsWith(term)) starts.push(item);
+      else if (item.s.includes(term) || item.k.includes(term)) contains.push(item);
+      if (starts.length >= 7) break;
+    }
+    return starts.concat(contains).slice(0, 7).map((it) => ({ e: applyEmojiSkinTone(it), s: it.s, k: it.k }));
   }
 
-  async function loadChatGifs({ q = chatGifQuery, category = chatGifCat, force = false } = {}) {
-    const rerenderKeepGifFocus = () => {
-      if (!(isOpen && paneTab === 'chat' && chatMediaTab === 'gif')) return;
-      const cur = document.activeElement;
-      const wasGifSearch = cur?.id === 'sc-gif-search';
-      const selStart = wasGifSearch ? cur.selectionStart : null;
-      const selEnd = wasGifSearch ? cur.selectionEnd : null;
-      renderPane({ preserveChatFocus: false });
-      if (wasGifSearch) {
-        const el = document.getElementById('sc-gif-search');
-        if (el) {
-          el.focus();
-          try { el.setSelectionRange(selStart ?? el.value.length, selEnd ?? el.value.length); } catch {}
-        }
+  function wireGifTileImages(container) {
+    if (!container) return;
+    container.querySelectorAll('.sc-gif-tile img').forEach((img) => {
+      const tile = img.closest('.sc-gif-tile');
+      if (!tile) return;
+      const done = () => tile.classList.remove('is-loading');
+      if (img.complete && img.naturalWidth > 0) {
+        done();
+      } else {
+        img.addEventListener('load', done, { once: true });
+        img.addEventListener('error', done, { once: true });
       }
+    });
+  }
+
+  function formatGifProviderLabel() {
+    if (chatGifProvider === 'klipy') return 'KLIPY · Live';
+    if (chatGifProvider === 'giphy') return 'GIPHY · Live';
+    if (chatGifProvider === '7tv') {
+      return chatGifTotal > 0 ? `7TV · ${chatGifTotal.toLocaleString('en-US')} live` : '7TV · 740k+ Live';
+    }
+    return 'Study-OS GIFs';
+  }
+
+  function buildGifGridInnerHtml() {
+    const favSet = new Set(loadFavGifs().map((g) => g.url));
+    const directGifUrl = sanitizeGifUrl(chatGifQuery.trim());
+    if (directGifUrl) {
+      return `<div class="sc-gif-direct-box"><img class="sc-gif-img" src="${esc(directGifUrl)}" alt="Custom GIF"><button type="button" class="primary-btn sc-mini-act" data-sc-send-gif-url="${esc(directGifUrl)}" data-sc-send-gif-title="GIF">Send this GIF →</button></div>`;
+    }
+    if (chatGifLoading && !chatGifItems.length) {
+      return `<div class="sc-gif-masonry">${[0, 1].map((col) =>
+        `<div class="sc-gif-col">${[1.35, 1.0, 1.5, 1.15].map((ar, i) =>
+          `<div class="sc-gif-tile is-loading is-skeleton" style="aspect-ratio:${(ar + (col ? 0.12 : 0) - i * 0.04).toFixed(2)}"></div>`
+        ).join('')}</div>`
+      ).join('')}</div>`;
+    }
+    if (!chatGifItems.length) {
+      return `<div class="sc-media-empty muted">${chatGifCat === 'favs' ? 'Star ⭐ any GIF to save it to your Favorites!' : 'No matching GIFs — try "druski", "speed", "lebron", "cooked", "cat", or paste any .gif/.webp link.'}</div>`;
+    }
+    // Balance 2 masonry columns by aspect ratio (Discord-style tight layout)
+    const cols = [[], []];
+    const colH = [0, 0];
+    for (const g of chatGifItems) {
+      const w = Math.max(48, Number(g.width || 200) || 200);
+      const h = Math.max(48, Number(g.height || 150) || 150);
+      const ratio = Math.max(0.7, Math.min(2.1, w / h));
+      const idx = colH[0] <= colH[1] ? 0 : 1;
+      cols[idx].push({ g, ratio });
+      colH[idx] += 1 / ratio;
+    }
+    const renderTile = ({ g, ratio }, tileIdx) => {
+      const isFav = favSet.has(g.url);
+      const is7tv = String(g.url || '').includes('cdn.7tv.app');
+      const loadAttr = tileIdx < 4 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
+      return `<div class="sc-gif-tile is-loading${is7tv ? ' is-7tv' : ''}" style="aspect-ratio:${ratio.toFixed(3)}">`
+        + `<button type="button" class="sc-gif-pick-btn" data-sc-send-gif-url="${esc(g.url)}" data-sc-send-gif-title="${esc(g.title || 'GIF')}" title="${esc(g.title || 'Send GIF')}">`
+        + `<img src="${esc(g.previewUrl || g.url)}" alt="${esc(g.title || 'GIF')}" ${loadAttr} decoding="async">`
+        + `<span class="sc-gif-caption">${esc(g.title || 'GIF')}</span>`
+        + `</button>`
+        + `<button type="button" class="sc-gif-fav-btn${isFav ? ' is-fav' : ''}" data-sc-fav-gif-url="${esc(g.url)}" data-sc-fav-gif-prev="${esc(g.previewUrl || g.url)}" data-sc-fav-gif-title="${esc(g.title || 'GIF')}" title="${isFav ? 'Unfavorite' : 'Favorite'}" aria-label="Favorite">${isFav ? '★' : '☆'}</button>`
+        + `</div>`;
     };
+    const loadMoreHtml = chatGifHasMore
+      ? `<div class="sc-gif-more-row"><button type="button" class="ghost-btn sc-mini-act" id="sc-gif-load-more" ${chatGifLoadingMore ? 'disabled' : ''}>${chatGifLoadingMore ? 'Loading more…' : 'Load more GIFs ↓'}</button></div>`
+      : '';
+    return `<div class="sc-gif-masonry">${cols.map((col) => `<div class="sc-gif-col">${col.map(renderTile).join('')}</div>`).join('')}</div>${loadMoreHtml}`;
+  }
+
+  function patchGifScrollDom() {
+    if (!(isOpen && paneTab === 'chat' && chatMediaTab === 'gif')) return;
+    const scrollEl = document.getElementById('sc-gif-scroll');
+    const provEl = document.getElementById('sc-media-prov');
+    if (provEl) provEl.textContent = formatGifProviderLabel();
+    if (scrollEl) {
+      const prevTop = chatGifLoadingMore ? scrollEl.scrollTop : 0;
+      scrollEl.innerHTML = buildGifGridInnerHtml();
+      wireGifTileImages(scrollEl);
+      if (prevTop > 0) scrollEl.scrollTop = prevTop;
+    } else {
+      renderPane({ preserveChatFocus: false });
+    }
+  }
+
+  function buildEmojiGridInnerHtml() {
+    const q = chatEmojiQuery.trim().toLowerCase();
+    const cat = getActiveEmojiCatalog();
+    let emojiItems = [];
+    if (q) {
+      const tokens = q.split(/\s+/).filter(Boolean);
+      const starts = [];
+      const rest = [];
+      for (const it of cat) {
+        if (it.e === q || it.s.startsWith(q)) starts.push(it);
+        else if (tokens.every((t) => it.s.includes(t) || it.k.includes(t))) rest.push(it);
+        if (starts.length + rest.length >= 160) break;
+      }
+      emojiItems = starts.concat(rest).slice(0, 120);
+    } else if (chatEmojiCat === 'recent') {
+      const recentList = loadRecentEmojis();
+      const byChar = new Map(cat.map((x) => [x.e.replace(/\uFE0F/g, ''), x]));
+      emojiItems = recentList.map((e) => byChar.get(String(e).replace(/\uFE0F/g, '')) || { e, s: '', k: '', skins: null });
+    } else {
+      const catDef = EMOJI_CATS.find((c) => c.id === chatEmojiCat);
+      const grp = catDef ? catDef.grp : 0;
+      emojiItems = cat.filter((it) => it.g === grp);
+    }
+    return `<div class="sc-emoji-grid">${emojiItems.map((it) => {
+      const glyph = applyEmojiSkinTone(it);
+      const sc = it.s || '';
+      return `<button type="button" class="sc-emoji-btn" data-sc-pick-emoji="${esc(glyph)}" data-sc-emoji-sc="${esc(sc)}" title="${sc ? `:${esc(sc)}:` : ''}">${esc(glyph)}</button>`;
+    }).join('') || '<div class="sc-media-empty muted">No matching emoji.</div>'}</div>`;
+  }
+
+  function patchEmojiScrollDom() {
+    if (!(isOpen && paneTab === 'chat' && chatMediaTab === 'emoji')) return;
+    const totalCount = getActiveEmojiCatalog().length;
+    const pop = document.getElementById('sc-media-popover');
+    if (pop) {
+      const prov = pop.querySelector('.sc-media-prov');
+      if (prov) prov.textContent = `${totalCount.toLocaleString('en-US')} emojis`;
+      const sInp = pop.querySelector('#sc-emoji-search');
+      if (sInp) sInp.placeholder = `Search ${totalCount.toLocaleString('en-US')} emojis (:skull, fire, norway…)`;
+    }
+    const scrollEl = document.getElementById('sc-emoji-scroll');
+    if (scrollEl) {
+      scrollEl.innerHTML = buildEmojiGridInnerHtml();
+      scrollEl.scrollTop = 0;
+    } else {
+      renderPane({ preserveChatFocus: false });
+    }
+  }
+
+  async function loadChatGifs({ q = chatGifQuery, category = chatGifCat, page = 1, append = false, force = false, silent = false } = {}) {
     if (category === 'favs' && !String(q || '').trim()) {
       chatGifItems = loadFavGifs();
+      chatGifPage = 1;
+      chatGifHasMore = false;
+      chatGifTotal = chatGifItems.length;
       chatGifLoading = false;
-      rerenderKeepGifFocus();
+      chatGifLoadingMore = false;
+      if (!silent) patchGifScrollDom();
       return;
     }
-    const cacheKey = `${String(category || 'trending').toLowerCase()}|${String(q || '').trim().toLowerCase()}`;
+    const safePage = Math.max(1, Math.min(20, Math.floor(Number(page || 1) || 1)));
+    const cacheKey = `${String(category || 'trending').toLowerCase()}|${String(q || '').trim().toLowerCase()}|${safePage}`;
     if (!force && chatGifCache.has(cacheKey)) {
       const cached = chatGifCache.get(cacheKey);
-      chatGifItems = cached.items || [];
-      chatGifProvider = cached.provider || 'curated';
+      if (append && safePage > 1) {
+        const seen = new Set(chatGifItems.map((x) => x.url));
+        chatGifItems = chatGifItems.concat((cached.items || []).filter((x) => !seen.has(x.url)));
+      } else {
+        chatGifItems = cached.items || [];
+      }
+      chatGifProvider = cached.provider || '7tv';
+      chatGifPage = safePage;
+      chatGifHasMore = Boolean(cached.hasMore);
+      chatGifTotal = Number(cached.total || chatGifItems.length || 0);
       chatGifLoading = false;
-      rerenderKeepGifFocus();
+      chatGifLoadingMore = false;
+      if (!silent) patchGifScrollDom();
       return;
     }
     const seq = ++chatGifFetchSeq;
-    chatGifLoading = true;
-    rerenderKeepGifFocus();
+    if (append && safePage > 1) {
+      chatGifLoadingMore = true;
+    } else {
+      chatGifLoading = true;
+      if (!silent) chatGifItems = [];
+    }
+    if (!silent) patchGifScrollDom();
     try {
-      const res = await window.StudyCommunity?.searchChatGifs?.({ q, category });
+      const res = await window.StudyCommunity?.searchChatGifs?.({ q, category, page: safePage });
       if (seq !== chatGifFetchSeq) return;
       const items = Array.isArray(res?.items) ? res.items : [];
-      chatGifProvider = String(res?.provider || 'curated');
-      chatGifItems = items;
-      chatGifCache.set(cacheKey, { items, provider: chatGifProvider });
+      const prov = String(res?.provider || 'curated');
+      const hasMore = Boolean(res?.hasMore);
+      const total = Number(res?.total || items.length || 0);
+      chatGifCache.set(cacheKey, { items, provider: prov, hasMore, total });
+      if (append && safePage > 1) {
+        const seen = new Set(chatGifItems.map((x) => x.url));
+        chatGifItems = chatGifItems.concat(items.filter((x) => !seen.has(x.url)));
+      } else {
+        chatGifItems = items;
+      }
+      chatGifProvider = prov;
+      chatGifPage = safePage;
+      chatGifHasMore = hasMore;
+      chatGifTotal = total;
     } catch {
       if (seq !== chatGifFetchSeq) return;
-      chatGifItems = [];
+      if (!append) chatGifItems = [];
+      chatGifHasMore = false;
     } finally {
       if (seq === chatGifFetchSeq) {
         chatGifLoading = false;
-        rerenderKeepGifFocus();
+        chatGifLoadingMore = false;
+        if (!silent) patchGifScrollDom();
       }
     }
   }
@@ -1987,66 +2236,41 @@ window.StudyAiTutor = (() => {
   function renderChatMediaPopoverHtml() {
     if (!chatMediaTab) return '';
     const isReactPick = Boolean(chatReactTarget && chatMediaTab === 'emoji');
-    const favSet = new Set(loadFavGifs().map((g) => g.url));
     if (chatMediaTab === 'gif') {
       const catBar = GIF_CATS.map((c) =>
         `<button type="button" class="sc-media-cat${chatGifCat === c.id && !chatGifQuery.trim() ? ' is-active' : ''}" data-sc-gif-cat="${esc(c.id)}">${esc(c.label)}</button>`
       ).join('');
-      const directGifUrl = sanitizeGifUrl(chatGifQuery.trim());
-      const gridHtml = directGifUrl
-        ? `<div class="sc-gif-direct-box"><img class="sc-gif-img" src="${esc(directGifUrl)}" alt="Custom GIF"><button type="button" class="primary-btn sc-mini-act" data-sc-send-gif-url="${esc(directGifUrl)}" data-sc-send-gif-title="GIF">Send this GIF →</button></div>`
-        : chatGifLoading
-          ? '<div class="sc-media-empty muted">Loading GIFs…</div>'
-          : chatGifItems.length
-            ? `<div class="sc-gif-grid">${chatGifItems.map((g) => {
-                const isFav = favSet.has(g.url);
-                return `<div class="sc-gif-tile">`
-                  + `<button type="button" class="sc-gif-pick-btn" data-sc-send-gif-url="${esc(g.url)}" data-sc-send-gif-title="${esc(g.title || 'GIF')}" title="${esc(g.title || 'Send GIF')}">`
-                  + `<img src="${esc(g.previewUrl || g.url)}" alt="${esc(g.title || 'GIF')}" loading="lazy" decoding="async">`
-                  + `</button>`
-                  + `<button type="button" class="sc-gif-fav-btn${isFav ? ' is-fav' : ''}" data-sc-fav-gif-url="${esc(g.url)}" data-sc-fav-gif-prev="${esc(g.previewUrl || g.url)}" data-sc-fav-gif-title="${esc(g.title || 'GIF')}" title="${isFav ? 'Unfavorite' : 'Favorite'}" aria-label="Favorite">${isFav ? '★' : '☆'}</button>`
-                  + `</div>`;
-              }).join('')}</div>`
-            : `<div class="sc-media-empty muted">${chatGifCat === 'favs' ? 'Star ⭐ any GIF to save it to your Favorites!' : 'No matching GIFs — try "study", "cooked", "hype", "lol", or paste a GIPHY/KLIPY/Tenor .gif link.'}</div>`;
-      const providerBadge = chatGifProvider === 'klipy'
-        ? 'KLIPY · Live'
-        : chatGifProvider === 'giphy'
-          ? 'GIPHY · Live'
-          : 'Study-OS GIFs · KLIPY-ready';
       return `<div class="sc-media-popover" id="sc-media-popover" role="dialog" aria-label="GIF Picker">`
         + `<div class="sc-media-head">`
         + `<div class="sc-media-tabs"><button type="button" class="sc-media-tab is-active" data-sc-media-tab="gif">GIFs</button><button type="button" class="sc-media-tab" data-sc-media-tab="emoji">Emoji</button></div>`
-        + `<span class="sc-media-prov">${esc(providerBadge)}</span>`
+        + `<span class="sc-media-prov" id="sc-media-prov">${esc(formatGifProviderLabel())}</span>`
         + `<button type="button" class="sc-act-ico" id="sc-close-media-pop" aria-label="Close picker">×</button>`
         + `</div>`
-        + `<div class="sc-media-search-row"><input type="search" id="sc-gif-search" value="${esc(chatGifQuery)}" placeholder="Search GIFs or paste a .gif link…" autocomplete="off"></div>`
+        + `<div class="sc-media-search-row"><input type="search" id="sc-gif-search" value="${esc(chatGifQuery)}" placeholder="Search Druski, Speed, cooked… or paste URL" autocomplete="off"></div>`
         + `<div class="sc-media-cats">${catBar}</div>`
-        + `<div class="sc-media-scroll">${gridHtml}</div>`
+        + `<div class="sc-media-scroll" id="sc-gif-scroll">${buildGifGridInnerHtml()}</div>`
         + `</div>`;
     }
-    // Emoji Tab (inserts into composer OR reacts to chatReactTarget)
-    const q = chatEmojiQuery.trim().toLowerCase();
-    const recentList = loadRecentEmojis();
-    const emojiItems = q
-      ? DISCORD_EMOJIS.filter((item) => item.s.includes(q) || item.k.includes(q) || item.e === q)
-      : chatEmojiCat === 'recent'
-        ? recentList.map((e) => DISCORD_EMOJIS.find((x) => x.e === e) || { e, s: '', k: '' })
-        : DISCORD_EMOJIS.filter((item) => item.c === chatEmojiCat);
+    // Full Unicode 16 Emoji Tab (1,906 base emojis + 5 skin tones)
     const catTabs = EMOJI_CATS.map((c) =>
-      `<button type="button" class="sc-emoji-cat-btn${chatEmojiCat === c.id && !q ? ' is-active' : ''}" data-sc-emoji-cat="${esc(c.id)}" title="${esc(c.label)}">${c.ico}</button>`
+      `<button type="button" class="sc-emoji-cat-btn${chatEmojiCat === c.id && !chatEmojiQuery.trim() ? ' is-active' : ''}" data-sc-emoji-cat="${esc(c.id)}" title="${esc(c.label)}">${c.ico}</button>`
     ).join('');
+    const toneBtns = EMOJI_TONE_SWATCHES.map((sw) =>
+      `<button type="button" class="sc-emoji-tone-btn${chatEmojiTone === sw.idx ? ' is-active' : ''}" data-sc-emoji-tone="${sw.idx}" title="Skin tone: ${esc(sw.label)}" aria-label="${esc(sw.label)}">${sw.icon}</button>`
+    ).join('');
+    const totalCount = getActiveEmojiCatalog().length;
     return `<div class="sc-media-popover" id="sc-media-popover" role="dialog" aria-label="Emoji Picker">`
       + `<div class="sc-media-head">`
       + (isReactPick
           ? `<span class="sc-media-react-hdr">Add reaction</span>`
           : `<div class="sc-media-tabs"><button type="button" class="sc-media-tab" data-sc-media-tab="gif">GIFs</button><button type="button" class="sc-media-tab is-active" data-sc-media-tab="emoji">Emoji</button></div>`)
+      + `<span class="sc-media-prov">${totalCount.toLocaleString('en-US')} emojis</span>`
       + `<button type="button" class="sc-act-ico" id="sc-close-media-pop" aria-label="Close picker">×</button>`
       + `</div>`
-      + `<div class="sc-media-search-row"><input type="search" id="sc-emoji-search" value="${esc(chatEmojiQuery)}" placeholder="Search emoji (:fire, skull, study)…" autocomplete="off"></div>`
+      + `<div class="sc-media-search-row"><input type="search" id="sc-emoji-search" value="${esc(chatEmojiQuery)}" placeholder="Search ${totalCount.toLocaleString('en-US')} emojis (:skull, fire, norway…)" autocomplete="off"></div>`
       + `<div class="sc-emoji-cat-bar">${catTabs}</div>`
-      + `<div class="sc-media-scroll"><div class="sc-emoji-grid">${emojiItems.map((it) =>
-          `<button type="button" class="sc-emoji-btn" data-sc-pick-emoji="${esc(it.e)}" title="${it.s ? `:${esc(it.s)}:` : ''}">${esc(it.e)}</button>`
-        ).join('') || '<div class="sc-media-empty muted">No matching emoji.</div>'}</div></div>`
+      + `<div class="sc-media-scroll" id="sc-emoji-scroll">${buildEmojiGridInnerHtml()}</div>`
+      + `<div class="sc-emoji-footer"><span class="sc-emoji-preview" id="sc-emoji-preview">Pick an emoji</span><div class="sc-emoji-tones" role="group" aria-label="Skin tone">${toneBtns}</div></div>`
       + `</div>`;
   }
 
@@ -2819,6 +3043,7 @@ window.StudyAiTutor = (() => {
         if (paneTab === 'chat') {
           renderPane();
           refreshInbox({ silent: Boolean(inboxData) });
+          prefetchChatMedia();
         } else {
           unreadAiCount = 0;
           updateChatBadgeDot();
@@ -3183,7 +3408,7 @@ window.StudyAiTutor = (() => {
         }
       });
     });
-    pane.querySelectorAll('[data-sc-fav-gif-url]').forEach((btn) => {
+    pane.querySelectorAll('.sc-gif-card [data-sc-fav-gif-url]').forEach((btn) => {
       btn.addEventListener('click', (ev) => {
         ev.stopPropagation();
         const saved = toggleFavGif({
@@ -3260,6 +3485,7 @@ window.StudyAiTutor = (() => {
         };
         chatMediaTab = 'emoji';
         chatEmojiQuery = '';
+        ensureFullEmojiCatalog().catch(() => {});
         renderPane({ preserveChatFocus: false });
         pane.querySelector('#sc-emoji-search')?.focus();
       });
@@ -3312,7 +3538,7 @@ window.StudyAiTutor = (() => {
       }
     };
 
-    // Media Picker open/close/tabs/search/picks
+    // Media Picker open/close/tabs/search/picks (in-place zero-flicker DOM updates + infinite scroll)
     pane.querySelector('#sc-open-gif-btn')?.addEventListener('click', () => {
       chatReactTarget = null;
       if (chatMediaTab === 'gif') {
@@ -3321,7 +3547,7 @@ window.StudyAiTutor = (() => {
       } else {
         chatMediaTab = 'gif';
         renderPane({ preserveChatFocus: false });
-        loadChatGifs({ q: chatGifQuery, category: chatGifCat });
+        loadChatGifs({ q: chatGifQuery, category: chatGifCat, page: 1 });
         document.getElementById('sc-gif-search')?.focus();
       }
     });
@@ -3332,6 +3558,7 @@ window.StudyAiTutor = (() => {
       } else {
         chatReactTarget = null;
         chatMediaTab = 'emoji';
+        ensureFullEmojiCatalog().catch(() => {});
         renderPane({ preserveChatFocus: false });
         document.getElementById('sc-emoji-search')?.focus();
       }
@@ -3346,9 +3573,10 @@ window.StudyAiTutor = (() => {
         const next = btn.dataset.scMediaTab === 'gif' ? 'gif' : 'emoji';
         chatReactTarget = null;
         chatMediaTab = next;
+        if (next === 'emoji') ensureFullEmojiCatalog().catch(() => {});
         renderPane({ preserveChatFocus: false });
         if (next === 'gif') {
-          loadChatGifs({ q: chatGifQuery, category: chatGifCat });
+          loadChatGifs({ q: chatGifQuery, category: chatGifCat, page: 1 });
           document.getElementById('sc-gif-search')?.focus();
         } else {
           document.getElementById('sc-emoji-search')?.focus();
@@ -3359,7 +3587,12 @@ window.StudyAiTutor = (() => {
       btn.addEventListener('click', () => {
         chatGifCat = btn.dataset.scGifCat || 'trending';
         chatGifQuery = '';
-        loadChatGifs({ q: '', category: chatGifCat });
+        const sEl = pane.querySelector('#sc-gif-search');
+        if (sEl) sEl.value = '';
+        pane.querySelectorAll('[data-sc-gif-cat]').forEach((b) => {
+          b.classList.toggle('is-active', b.dataset.scGifCat === chatGifCat);
+        });
+        loadChatGifs({ q: '', category: chatGifCat, page: 1 });
       });
     });
     const bindPopEsc = (sel) => {
@@ -3378,65 +3611,129 @@ window.StudyAiTutor = (() => {
     pane.querySelector('#sc-gif-search')?.addEventListener('input', (ev) => {
       chatGifQuery = ev.target.value || '';
       clearTimeout(chatGifDebounce);
+      pane.querySelectorAll('[data-sc-gif-cat]').forEach((b) => {
+        b.classList.toggle('is-active', !chatGifQuery.trim() && b.dataset.scGifCat === chatGifCat);
+      });
       const direct = sanitizeGifUrl(chatGifQuery.trim());
       if (direct) {
-        renderPane({ preserveChatFocus: false });
-        const el = document.getElementById('sc-gif-search');
-        if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch {} }
+        patchGifScrollDom();
         return;
       }
       chatGifDebounce = setTimeout(() => {
-        loadChatGifs({ q: chatGifQuery, category: chatGifCat }).then(() => {
-          const el = document.getElementById('sc-gif-search');
-          if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch {} }
-        });
-      }, 220);
-    });
-    pane.querySelectorAll('[data-sc-send-gif-url]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        sendGifImmediate(btn.dataset.scSendGifUrl || '', btn.dataset.scSendGifTitle || 'GIF');
-      });
+        loadChatGifs({ q: chatGifQuery, category: chatGifCat, page: 1 });
+      }, 170);
     });
     pane.querySelectorAll('[data-sc-emoji-cat]').forEach((btn) => {
       btn.addEventListener('click', () => {
         chatEmojiCat = btn.dataset.scEmojiCat || 'smileys';
         chatEmojiQuery = '';
-        renderPane({ preserveChatFocus: false });
+        const sEl = pane.querySelector('#sc-emoji-search');
+        if (sEl) sEl.value = '';
+        pane.querySelectorAll('[data-sc-emoji-cat]').forEach((b) => {
+          b.classList.toggle('is-active', b.dataset.scEmojiCat === chatEmojiCat);
+        });
+        patchEmojiScrollDom();
+      });
+    });
+    pane.querySelectorAll('[data-sc-emoji-tone]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextTone = Number(btn.dataset.scEmojiTone || 0);
+        if (nextTone >= 0 && nextTone <= 5) {
+          chatEmojiTone = nextTone;
+          try { localStorage.setItem(CHAT_EMOJI_TONE_KEY, String(chatEmojiTone)); } catch {}
+          pane.querySelectorAll('[data-sc-emoji-tone]').forEach((b) => {
+            b.classList.toggle('is-active', Number(b.dataset.scEmojiTone) === chatEmojiTone);
+          });
+          patchEmojiScrollDom();
+        }
       });
     });
     pane.querySelector('#sc-emoji-search')?.addEventListener('input', (ev) => {
       chatEmojiQuery = ev.target.value || '';
-      const pos = ev.target.selectionStart;
-      renderPane({ preserveChatFocus: false });
-      const el = document.getElementById('sc-emoji-search');
-      if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch {} }
+      pane.querySelectorAll('[data-sc-emoji-cat]').forEach((b) => {
+        b.classList.toggle('is-active', !chatEmojiQuery.trim() && b.dataset.scEmojiCat === chatEmojiCat);
+      });
+      patchEmojiScrollDom();
     });
-    pane.querySelectorAll('[data-sc-pick-emoji]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const emoji = btn.dataset.scPickEmoji || '';
-        if (!emoji) return;
-        rememberEmoji(emoji);
-        if (chatReactTarget) {
-          const target = chatReactTarget;
-          chatReactTarget = null;
-          chatMediaTab = '';
-          applyReactionToggle(target.scope, target.messageId, emoji);
-          return;
-        }
-        const inp = pane.querySelector('#sc-chat-input');
-        if (inp) {
-          const s = inp.selectionStart ?? inp.value.length;
-          const e = inp.selectionEnd ?? inp.value.length;
-          inp.value = `${inp.value.slice(0, s)}${emoji}${inp.value.slice(e)}`;
-          if (draftKey) chatDraftByKey.set(draftKey, inp.value);
-          const nextPos = s + emoji.length;
-          chatMediaTab = '';
-          renderPane({ preserveChatFocus: true });
-          const nextInp = document.getElementById('sc-chat-input');
-          if (nextInp) { try { nextInp.setSelectionRange(nextPos, nextPos); } catch {} }
+    const gifScrollEl = pane.querySelector('#sc-gif-scroll');
+    if (gifScrollEl) {
+      wireGifTileImages(gifScrollEl);
+      gifScrollEl.addEventListener('scroll', () => {
+        if (!chatGifHasMore || chatGifLoading || chatGifLoadingMore) return;
+        const remain = gifScrollEl.scrollHeight - gifScrollEl.scrollTop - gifScrollEl.clientHeight;
+        if (remain < 140) {
+          loadChatGifs({ q: chatGifQuery, category: chatGifCat, page: chatGifPage + 1, append: true });
         }
       });
-    });
+    }
+    const mediaPop = pane.querySelector('#sc-media-popover');
+    if (mediaPop) {
+      mediaPop.addEventListener('click', (ev) => {
+        const favBtn = ev.target.closest?.('[data-sc-fav-gif-url]');
+        if (favBtn) {
+          ev.stopPropagation();
+          const saved = toggleFavGif({
+            url: favBtn.dataset.scFavGifUrl || '',
+            previewUrl: favBtn.dataset.scFavGifPrev || favBtn.dataset.scFavGifUrl || '',
+            title: favBtn.dataset.scFavGifTitle || 'GIF',
+          });
+          toast(saved ? 'Saved to Favorite GIFs ★' : 'Removed from Favorite GIFs');
+          if (chatGifCat === 'favs') {
+            chatGifItems = loadFavGifs();
+            patchGifScrollDom();
+          } else {
+            favBtn.classList.toggle('is-fav', saved);
+            favBtn.textContent = saved ? '★' : '☆';
+          }
+          return;
+        }
+        const gifBtn = ev.target.closest?.('[data-sc-send-gif-url]');
+        if (gifBtn) {
+          sendGifImmediate(gifBtn.dataset.scSendGifUrl || '', gifBtn.dataset.scSendGifTitle || 'GIF');
+          return;
+        }
+        if (ev.target.closest?.('#sc-gif-load-more')) {
+          if (chatGifHasMore && !chatGifLoadingMore) {
+            loadChatGifs({ q: chatGifQuery, category: chatGifCat, page: chatGifPage + 1, append: true });
+          }
+          return;
+        }
+        const emBtn = ev.target.closest?.('[data-sc-pick-emoji]');
+        if (emBtn) {
+          const emoji = emBtn.dataset.scPickEmoji || '';
+          if (!emoji) return;
+          rememberEmoji(emoji);
+          if (chatReactTarget) {
+            const target = chatReactTarget;
+            chatReactTarget = null;
+            chatMediaTab = '';
+            applyReactionToggle(target.scope, target.messageId, emoji);
+            return;
+          }
+          const inp = pane.querySelector('#sc-chat-input');
+          if (inp) {
+            const s = inp.selectionStart ?? inp.value.length;
+            const e = inp.selectionEnd ?? inp.value.length;
+            inp.value = `${inp.value.slice(0, s)}${emoji}${inp.value.slice(e)}`;
+            if (draftKey) chatDraftByKey.set(draftKey, inp.value);
+            const nextPos = s + emoji.length;
+            chatMediaTab = '';
+            renderPane({ preserveChatFocus: true });
+            const nextInp = document.getElementById('sc-chat-input');
+            if (nextInp) { try { nextInp.setSelectionRange(nextPos, nextPos); } catch {} }
+          }
+        }
+      });
+      mediaPop.addEventListener('mouseover', (ev) => {
+        const emBtn = ev.target.closest?.('[data-sc-pick-emoji]');
+        if (!emBtn) return;
+        const prev = mediaPop.querySelector('#sc-emoji-preview');
+        if (!prev) return;
+        const glyph = emBtn.dataset.scPickEmoji || '';
+        const sc = emBtn.dataset.scEmojiSc || '';
+        prev.textContent = sc ? `${glyph} :${sc}:` : glyph;
+      });
+    }
     pane.querySelectorAll('[data-sc-shortcode-pick]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const emoji = btn.dataset.scShortcodePick || '';
@@ -3589,9 +3886,11 @@ window.StudyAiTutor = (() => {
       // Convert exact :shortcode: tokens into emojis on submit too!
       let text = String(input?.value || '').trim();
       if (text) {
-        text = text.replace(/:([a-z0-9_]{2,20}):/gi, (full, code) => {
-          const hit = DISCORD_EMOJIS.find((it) => it.s === String(code).toLowerCase());
-          return hit ? hit.e : full;
+        const catalog = getActiveEmojiCatalog();
+        text = text.replace(/:([a-z0-9_]{2,24}):/gi, (full, code) => {
+          const low = String(code).toLowerCase();
+          const hit = catalog.find((it) => it.s === low);
+          return hit ? applyEmojiSkinTone(hit) : full;
         });
       }
       if ((!text && !chatPendingFile) || chatSending) return;
@@ -4653,6 +4952,7 @@ window.StudyAiTutor = (() => {
     renderPane({ focusInput: paneTab === 'ai' });
     if (paneTab === 'chat') {
       refreshInbox({ silent: Boolean(inboxData) });
+      prefetchChatMedia();
     } else {
       unreadAiCount = 0;
       updateChatBadgeDot();

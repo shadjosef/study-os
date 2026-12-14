@@ -7195,8 +7195,8 @@ window.StudyCommunity = (() => {
       messageId: String(messageId || ''),
       emoji: String(emoji || ''),
     }),
-    searchChatGifs: ({ q = '', category = '' } = {}) => request(
-      `/chat/gifs?q=${encodeURIComponent(String(q || ''))}&category=${encodeURIComponent(String(category || ''))}`
+    searchChatGifs: ({ q = '', category = '', page = 1 } = {}) => request(
+      `/chat/gifs?q=${encodeURIComponent(String(q || ''))}&category=${encodeURIComponent(String(category || ''))}&page=${Math.max(1, Math.min(20, Math.floor(Number(page || 1) || 1)))}`
     ),
     fetchInbox: () => (api && token ? request('/inbox') : Promise.resolve(null)),
     markAgentNotesRead: () => (api && token ? request('/inbox/agent-notes/read', {}) : Promise.resolve(null)),

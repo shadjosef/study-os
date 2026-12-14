@@ -23957,13 +23957,42 @@ html[data-theme="dark"] .sc-media-popover {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
+.sc-gif-masonry {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.sc-gif-col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 .sc-gif-tile {
   position: relative;
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid var(--line);
   background: var(--panel-alt);
-  aspect-ratio: 4 / 3;
+  max-height: 152px;
+}
+.sc-gif-tile.is-loading {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ink) 5%, var(--panel-alt)) 25%,
+    color-mix(in srgb, var(--ink) 11%, var(--panel-alt)) 50%,
+    color-mix(in srgb, var(--ink) 5%, var(--panel-alt)) 75%
+  );
+  background-size: 200% 100%;
+  animation: scGifShimmer 1.15s ease-in-out infinite;
+}
+@keyframes scGifShimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+.sc-gif-tile.is-7tv {
+  background: color-mix(in srgb, var(--ink) 4%, var(--panel-alt));
 }
 .sc-gif-pick-btn {
   display: block;
@@ -23979,10 +24008,43 @@ html[data-theme="dark"] .sc-media-popover {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.16s ease;
+  opacity: 1;
+  transition: transform 0.16s ease, opacity 0.18s ease;
+}
+.sc-gif-tile.is-7tv .sc-gif-pick-btn img {
+  object-fit: contain;
+}
+.sc-gif-tile.is-loading .sc-gif-pick-btn img {
+  opacity: 0;
 }
 .sc-gif-tile:hover .sc-gif-pick-btn img {
   transform: scale(1.04);
+}
+.sc-gif-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px 7px 4px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+.sc-gif-tile:hover .sc-gif-caption {
+  opacity: 1;
+}
+.sc-gif-more-row {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 4px;
 }
 .sc-gif-direct-box {
   display: flex;
@@ -23995,19 +24057,20 @@ html[data-theme="dark"] .sc-media-popover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 2px;
-  padding: 0 9px 6px;
+  gap: 1px;
+  padding: 0 7px 6px;
   border-bottom: 1px solid var(--line);
   flex-shrink: 0;
 }
 .sc-emoji-cat-btn {
   appearance: none;
   flex: 1;
-  height: 28px;
+  min-width: 0;
+  height: 27px;
   border: 0;
   border-radius: 7px;
   background: transparent;
-  font-size: 15px;
+  font-size: 14px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -24028,7 +24091,7 @@ html[data-theme="dark"] .sc-media-popover {
 }
 .sc-emoji-btn {
   appearance: none;
-  height: 34px;
+  height: 33px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -24043,6 +24106,53 @@ html[data-theme="dark"] .sc-media-popover {
 .sc-emoji-btn:hover {
   background: color-mix(in srgb, var(--ink) 9%, transparent);
   transform: scale(1.16);
+}
+.sc-emoji-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 9px;
+  border-top: 1px solid var(--line);
+  background: var(--panel-alt);
+  flex-shrink: 0;
+}
+.sc-emoji-preview {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.sc-emoji-tones {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.sc-emoji-tone-btn {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.65;
+  transition: opacity 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.sc-emoji-tone-btn:hover,
+.sc-emoji-tone-btn.is-active {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 .sc-media-empty {
   padding: 24px 12px;

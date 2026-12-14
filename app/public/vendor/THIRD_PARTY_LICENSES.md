@@ -14,6 +14,11 @@
 - **Copyright**: Copyright (c) 2018+, MarkedJS · Copyright (c) 2011-2018, Christopher Jeffrey
 - **License**: MIT License
 
+## 3. Emojibase Data (`emojis.json`)
+- **Upstream**: https://github.com/milesj/emojibase
+- **Copyright**: Copyright (c) Miles Johnson
+- **License**: MIT License (Unicode CLDR emoji metadata & JoyPixels/Emojibase shortcodes)
+
 ---
 
 ### MIT License Text
