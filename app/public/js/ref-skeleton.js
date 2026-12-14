@@ -1560,6 +1560,7 @@
 
     let isOpen = false;
     let splitOpen = false;
+    let focusedId = ''; // Keyboard selection cursor (highlights row without expanding)
     let activeOpenId = ''; // Single-accordion: at most 1 card expanded at a time!
     let activeSyncedId = '';
     let activeSyncedHeading = '';
@@ -1681,6 +1682,7 @@
         showAddForm = false;
         showImportPanel = false;
         splitOpen = false;
+        focusedId = '';
         activeOpenId = '';
         activeSyncedId = '';
         activeSyncedHeading = '';
@@ -1757,8 +1759,9 @@
     const renderCardHtml = (fw) => {
       const st = statusMap[fw.id] || '';
       const expanded = activeOpenId === fw.id;
+      const isFocused = focusedId === fw.id;
       const isSynced = Boolean(splitOpen && canSplitNow() && activeSyncedId === fw.id);
-      const cardCls = `rsk-card${st === 'nailed' ? ' is-nailed' : st === 'retry' ? ' is-retry' : ''}${expanded ? ' is-open' : ''}${isSynced ? ' is-notes-synced' : ''}`;
+      const cardCls = `rsk-card${st === 'nailed' ? ' is-nailed' : st === 'retry' ? ' is-retry' : ''}${expanded ? ' is-open' : ''}${isFocused ? ' is-kbd-focus' : ''}${isSynced ? ' is-notes-synced' : ''}`;
       const sectionPill = fw.weak
         ? `<span class="rsk-pill rsk-pill-weak" title="Flagged weak from your live Study-OS progress">${esc(fw.sectionLabel)}</span>`
         : `<span class="rsk-pill">${esc(fw.sectionLabel)}</span>`;
@@ -2018,7 +2021,7 @@
                 </div>
                 <input type="search" class="rsk-search" id="rsk-search-input" placeholder="Filter…" aria-label="Filter frameworks by keyword" value="${esc(searchQuery)}">
               </div>
-              <div class="rsk-kbd-hint">Click any row to reveal &amp; sync notes · Keys: <kbd>↓</kbd><kbd>↑</kbd> move · <kbd>1</kbd> Nailed · <kbd>2</kbd> Retry · <kbd>N</kbd> Split</div>
+              <div class="rsk-kbd-hint">Keys: <kbd>↓</kbd><kbd>↑</kbd> select · <kbd>Enter</kbd>/<kbd>Space</kbd> reveal · <kbd>1</kbd> Nailed · <kbd>2</kbd> Retry · <kbd>N</kbd> Split</div>
             ` : ''}
           </section>
 
@@ -2133,6 +2136,7 @@
       if (toggleCardBtn) {
         const id = toggleCardBtn.getAttribute('data-rsk-toggle') || '';
         const opening = activeOpenId !== id;
+        focusedId = id;
         // Single-accordion: opening a framework auto-collapses the previous one!
         activeOpenId = opening ? id : '';
         if (opening) {
@@ -2237,7 +2241,9 @@
       paneEl.addEventListener('click', handlePaneClick);
     }
 
-    // Keyboard power navigation while Recall Skeleton is active (↓/↑ move, 1 Nailed, 2 Retry, N Split)
+    // Keyboard power navigation while Recall Skeleton is active:
+    // ↓/↑ (j/k) selects without expanding (no answer spoilers!), Enter/Space toggles reveal & syncs Notes,
+    // 1 = Nailed, 2 = Retry (collapses and selects next collapsed row), Esc = collapse, N = Split Notes.
     if (typeof document !== 'undefined') {
       const onKeyDown = (ev) => {
         if (!isOpen || !paneEl || !paneEl.isConnected || paneEl.hidden) return;
@@ -2248,47 +2254,79 @@
         const list = getFilteredList();
         if (!list.length) return;
 
-        const openByIndex = (idx) => {
-          const fw = list[idx];
-          if (!fw) return;
-          activeOpenId = fw.id;
-          if (splitOpen && canSplitNow()) syncHeadingToNotes(fw);
-          render();
-          const cardEl = paneEl.querySelector(`[data-rsk-card="${CSS.escape(fw.id)}"]`);
-          cardEl?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+        const scrollFocusedIntoView = (id) => {
+          if (!id) return;
+          paneEl.querySelector(`[data-rsk-card="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
         };
+
+        const currentTargetId = focusedId || activeOpenId;
 
         if (ev.key === 'ArrowDown' || ev.key === 'j') {
           ev.preventDefault();
-          const curIdx = list.findIndex((f) => f.id === activeOpenId);
-          openByIndex(curIdx < 0 ? 0 : Math.min(list.length - 1, curIdx + 1));
+          // Blur any previously clicked button so Enter doesn't double-fire button click + keydown
+          if (document.activeElement && paneEl.contains(document.activeElement)) {
+            /** @type {HTMLElement} */ (document.activeElement).blur?.();
+          }
+          const curIdx = list.findIndex((f) => f.id === currentTargetId);
+          const nextIdx = curIdx < 0 ? 0 : Math.min(list.length - 1, curIdx + 1);
+          focusedId = list[nextIdx].id;
+          render();
+          scrollFocusedIntoView(focusedId);
         } else if (ev.key === 'ArrowUp' || ev.key === 'k') {
           ev.preventDefault();
-          const curIdx = list.findIndex((f) => f.id === activeOpenId);
-          openByIndex(curIdx <= 0 ? 0 : curIdx - 1);
-        } else if ((ev.key === '1' || ev.key === '2') && activeOpenId) {
+          if (document.activeElement && paneEl.contains(document.activeElement)) {
+            /** @type {HTMLElement} */ (document.activeElement).blur?.();
+          }
+          const curIdx = list.findIndex((f) => f.id === currentTargetId);
+          const prevIdx = curIdx < 0 ? 0 : Math.max(0, curIdx - 1);
+          focusedId = list[prevIdx].id;
+          render();
+          scrollFocusedIntoView(focusedId);
+        } else if (ev.key === 'Enter' || ev.key === ' ') {
+          // Only hijack Enter/Space when focused on the skeleton list (not a filter/tool button)
+          const activeEl = document.activeElement;
+          if (activeEl && activeEl !== document.body && activeEl.closest?.('.rsk-hero, .rsk-drawer, .rsk-split-notes-bar, .ref-reader-bar')) {
+            return;
+          }
           ev.preventDefault();
-          const curIdx = list.findIndex((f) => f.id === activeOpenId);
-          const nextSt = ev.key === '1' ? 'nailed' : 'retry';
-          statusMap[activeOpenId] = statusMap[activeOpenId] === nextSt ? '' : nextSt;
-          saveStatusMap(resolved.docKey, statusMap);
-          const nextList = getFilteredList();
-          const nextIdx = Math.min(Math.max(0, curIdx + 1), Math.max(0, nextList.length - 1));
-          const nextFw = nextList[nextIdx];
-          if (nextFw && nextFw.id !== activeOpenId) {
-            activeOpenId = nextFw.id;
-            if (splitOpen && canSplitNow()) syncHeadingToNotes(nextFw);
-          } else {
-            activeOpenId = '';
+          if (activeEl && paneEl.contains(activeEl)) {
+            /** @type {HTMLElement} */ (activeEl).blur?.();
+          }
+          const targetId = currentTargetId || list[0].id;
+          focusedId = targetId;
+          const opening = activeOpenId !== targetId;
+          activeOpenId = opening ? targetId : '';
+          if (opening) {
+            const fw = list.find((f) => f.id === targetId);
+            if (fw && splitOpen && canSplitNow()) syncHeadingToNotes(fw);
           }
           render();
-          if (activeOpenId) {
-            paneEl.querySelector(`[data-rsk-card="${CSS.escape(activeOpenId)}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+          scrollFocusedIntoView(focusedId);
+        } else if (ev.key === 'Escape' && activeOpenId) {
+          ev.preventDefault();
+          focusedId = activeOpenId;
+          activeOpenId = '';
+          render();
+        } else if ((ev.key === '1' || ev.key === '2') && currentTargetId) {
+          ev.preventDefault();
+          const curIdx = list.findIndex((f) => f.id === currentTargetId);
+          const nextSt = ev.key === '1' ? 'nailed' : 'retry';
+          statusMap[currentTargetId] = statusMap[currentTargetId] === nextSt ? '' : nextSt;
+          saveStatusMap(resolved.docKey, statusMap);
+          activeOpenId = ''; // Always collapse cleanly after marking
+          const nextList = getFilteredList();
+          if (nextList.length) {
+            const nextIdx = Math.min(Math.max(0, curIdx + (nextList.some((f) => f.id === currentTargetId) ? 1 : 0)), nextList.length - 1);
+            focusedId = nextList[nextIdx].id;
+          } else {
+            focusedId = '';
           }
+          render();
+          scrollFocusedIntoView(focusedId);
         } else if (ev.key === 'n' || ev.key === 'N') {
           if (!canSplitNow()) return;
           ev.preventDefault();
-          const seedFw = resolved.frameworks.find((f) => f.id === activeOpenId) || list[0];
+          const seedFw = resolved.frameworks.find((f) => f.id === (activeOpenId || focusedId)) || list[0];
           setSplitOpen(!splitOpen, { heading: seedFw?.heading || '', fwId: seedFw?.id || '' });
         }
       };
