@@ -20,3 +20,16 @@ test('Exam briefing modal supports MCQ/OB dynamic labels, exam rules strip, pers
   assert.match(css, /\.eb-rules-strip\s*\{/);
   assert.match(css, /\.eb-rules-warn\s*\{/);
 });
+
+test('Returning signed-in accounts never get auto-hit by the first-time Spotlight Tour in a new browser', () => {
+  const workerJs = fs.readFileSync(path.resolve(process.cwd(), 'community/worker.mjs'), 'utf8');
+  assert.match(workerJs, /completed:\s*Number\(me\.completed \|\| 0\)/);
+  assert.match(workerJs, /createdAt:\s*Number\(me\.created_at \|\| 0\)/);
+
+  const tourJs = fs.readFileSync(path.resolve(process.cwd(), 'app/public/js/spotlight-tour.js'), 'utf8');
+  assert.match(tourJs, /function isEstablishedReturningProfile\(prof\)/);
+  assert.match(tourJs, /if \(isEstablishedReturningProfile\(prof\)\)/);
+
+  const appJs = fs.readFileSync(path.resolve(process.cwd(), 'app/public/js/app.js'), 'utf8');
+  assert.match(appJs, /function isReturningProfileForOnboarding\(prof\)/);
+});

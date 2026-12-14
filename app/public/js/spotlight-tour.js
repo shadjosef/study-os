@@ -506,10 +506,27 @@ window.StudySpotlightTour = (() => {
     return STORAGE_KEY;
   }
 
+  function isEstablishedReturningProfile(prof) {
+    if (!prof || typeof prof !== 'object') return false;
+    if (Number(prof.completed || 0) >= 1) return true;
+    if (Number(prof.attempts || 0) >= 1) return true;
+    if (Number(prof.study_minutes || 0) >= 5) return true;
+    if (Number(prof.break_count || 0) >= 1) return true;
+    const created = Number(prof.createdAt || prof.created_at || 0);
+    if (created > 0 && (Date.now() - created) > 12 * 3600 * 1000) return true;
+    return false;
+  }
+
   function hasSeen() {
     try {
       const key = seenStorageKey();
-      return localStorage.getItem(key) === 'done';
+      if (localStorage.getItem(key) === 'done') return true;
+      const prof = window.StudyCommunity?.getCurrentProfile?.();
+      if (isEstablishedReturningProfile(prof)) {
+        localStorage.setItem(key, 'done');
+        return true;
+      }
+      return false;
     } catch { return false; }
   }
 
