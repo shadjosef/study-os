@@ -14478,6 +14478,13 @@ window.StudyApp = (() => {
                 <span data-ref-sources-label>Sources</span>
                 <span class="ref-sources-count" data-ref-sources-count hidden></span>
               </button>
+              <button type="button" class="ghost-btn ref-bar-btn ref-skeleton-btn" id="ref-skeleton-btn" aria-pressed="false" title="Number-Anchored Recall Skeleton">
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path>
+                </svg>
+                <span>Skeleton</span>
+                <span class="ref-skeleton-count" data-ref-skeleton-count hidden></span>
+              </button>
               <div class="ref-details-wrap">
                 <button type="button" class="ghost-btn ref-bar-btn ref-details-btn" id="ref-details-btn" aria-expanded="false" aria-controls="ref-details-popover" title="View which LLM created this sheet, when it was made, and what context it used">
                   <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -14504,6 +14511,7 @@ window.StudyApp = (() => {
             </button>
           </header>
           <div id="ref-pane-body" class="markdown-body obs-prose"><p class="muted">Loading reference sheet…</p></div>
+          <div id="ref-skeleton-body" class="ref-skeleton-pane" hidden></div>
         </article>
 
         <aside class="ref-outline-pane" id="ref-outline-pane" aria-label="Chapter and subchapter outline">
@@ -14570,6 +14578,40 @@ window.StudyApp = (() => {
       window.StudySpotlightTour?.openFeatureGuide?.('notes', { autoVoice: true });
     });
     window.StudyRefSources?.attach?.(document.getElementById('ref-pane-body'), document.getElementById('ref-sources-btn'));
+    const getWeakSectionsForCourse = (courseId) => {
+      const out = new Set();
+      if (!courseId) return out;
+      const rows = boot.analytics?.topicMatrix?.[courseId];
+      if (!Array.isArray(rows) || !rows.length) return out;
+      const hasActivity = rows.some((r) => (r.doneCount || 0) > 0 || (r.revisitCount || 0) > 0);
+      if (!hasActivity) return out;
+      for (const r of rows) {
+        const num = Number(r.id);
+        if (!Number.isFinite(num)) continue;
+        if ((r.revisitCount || 0) > 0 || (r.doneCount > 0 && r.avgAccuracy != null && r.avgAccuracy < 0.75)) {
+          out.add(num);
+        }
+      }
+      return out;
+    };
+    const skeletonCtrl = window.StudyRefSkeleton?.createController?.({
+      paneEl: document.getElementById('ref-skeleton-body'),
+      notesBodyEl: document.getElementById('ref-pane-body'),
+      toggleBtnEl: document.getElementById('ref-skeleton-btn'),
+      toast,
+      onJumpToHeading: (targetH) => {
+        if (!targetH) return;
+        activeOutlineHeading = targetH;
+        highlightActiveOutline(targetH);
+        activeReaderCtrl?.jumpToHeading?.(targetH, true);
+      },
+      onModeChange: (opened) => {
+        if (opened) {
+          closeSheetDetails();
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        }
+      },
+    }) || null;
     document.addEventListener('click', (ev) => {
       if (!detailsPopover || detailsPopover.hidden || !detailsPopover.isConnected) return;
       const target = /** @type {HTMLElement | null} */ (ev.target);
@@ -14710,6 +14752,8 @@ window.StudyApp = (() => {
           activeOutlineHeading = targetH;
           highlightActiveOutline(targetH);
           const query = outlineSearchEl?.value.trim();
+          // Return to Notes view if Recall Skeleton was active
+          if (skeletonCtrl?.isOpen?.()) skeletonCtrl.setOpen(false, { silent: true });
           // Close mobile drawer BEFORE jumping so layout/viewport stabilizes cleanly
           if (isCompactOutlineBp()) setOutlineDrawerMobile(false);
           activeReaderCtrl?.jumpToHeading?.(targetH, !query);
@@ -14802,6 +14846,15 @@ window.StudyApp = (() => {
         currentBodyIndex = window.StudyUI.referenceIndex(res.markdown, currentToc);
         activeOutlineHeading = heading || (currentToc.find((h) => h.level === 2)?.title || '');
         paintOutline();
+        skeletonCtrl?.setDocument?.({
+          docKey: targetDoc,
+          courseId: entry.courseId || '',
+          code: entry.code || '',
+          title: entry.title || 'Reference',
+          markdown: res.markdown || '',
+          toc: currentToc,
+          weakSections: getWeakSectionsForCourse(entry.courseId),
+        });
 
         const titleEl = document.getElementById('ref-pane-title');
         const info = syncSheetDetailsUi(entry, {
@@ -14967,6 +15020,13 @@ window.StudyApp = (() => {
             currentBodyIndex = window.StudyUI.referenceIndex(item.markdown, toc);
             activeOutlineHeading = toc[0]?.title || '';
             paintOutline();
+            skeletonCtrl?.setDocument?.({
+              docKey: `priv:${item.id}`,
+              code: item.code || 'Private',
+              title: item.title || 'Private Sheet',
+              markdown: item.markdown || '',
+              toc,
+            });
             syncSheetDetailsUi(item, { kind: 'private', markdown: item.markdown || '', toc });
             activeReaderCtrl = window.StudyUI.renderNoteProgressive(bodyEl, item.markdown, {
               scrollRoot: null,
@@ -15052,6 +15112,13 @@ window.StudyApp = (() => {
             currentBodyIndex = window.StudyUI.referenceIndex(full.markdown, toc);
             activeOutlineHeading = toc[0]?.title || '';
             paintOutline();
+            skeletonCtrl?.setDocument?.({
+              docKey: `comm:${sheetMeta.courseKey}`,
+              code: sheetMeta.code || sheetMeta.courseKey,
+              title: sheetMeta.title || 'Community Sheet',
+              markdown: full.markdown || '',
+              toc,
+            });
             syncSheetDetailsUi({ ...sheetMeta, ...full }, { kind: 'community', markdown: full.markdown, toc });
             activeReaderCtrl = window.StudyUI.renderNoteProgressive(bodyEl, full.markdown, {
               scrollRoot: null,

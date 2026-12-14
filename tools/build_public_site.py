@@ -3111,7 +3111,7 @@ def add_thomas_translated_papers(static_dir: Path, bootstrap: dict[str, Any]) ->
             break
 
 
-_CSS_MINIFY_TARGETS = ("styles.css", "seo.css", "seo-demos.css", "emnebase.css", "intl-grades.css", "showcase.css")
+_CSS_MINIFY_TARGETS = ("styles.css", "ref-skeleton.css", "seo.css", "seo-demos.css", "emnebase.css", "intl-grades.css", "showcase.css")
 
 _LAZY_JS_FILES = (
     "metrics-charts.js",
@@ -3552,7 +3552,7 @@ def finalize_site(
         "js/search-worker.js", "js/schedule-tools.js", "js/ai-tutor.js", "js/written-audit.js", "js/community.js",
         "js/runner.js", "js/members.js", "js/local-sources.js", "js/question-copy.js",
         "js/study-tutor.js", "js/major-tracks.js", "js/core/grade-scales.js",
-        "js/playbook.js", "js/web-telemetry.js", "js/vault-export.js", "js/ref-sources.js", "js/ref-concepts.js", "js/chat-e2ee.js",
+        "js/playbook.js", "js/web-telemetry.js", "js/vault-export.js", "js/ref-sources.js", "js/ref-skeleton.js", "js/ref-concepts.js", "js/chat-e2ee.js",
     }
     for path in sorted(out_dir.rglob("*")):
         if path.is_file() and path.name not in seo_skip_files:
