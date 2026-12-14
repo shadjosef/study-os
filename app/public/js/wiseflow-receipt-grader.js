@@ -551,7 +551,7 @@ window.StudyWiseflowGrader = (() => {
           </div>
           <div class="wfg-ext-actions">
             <button type="button" class="primary-btn" id="wfg-ext-pull-btn">${uiIco('zap', { size: 14 })} Pull Submitted Paper from WISEflow →</button>
-            ${!extReady ? `<a class="ghost-btn" href="./downloads/study-os-canvas-sync.zip" download>Download Sync v1.9.2 (.zip)</a>` : ''}
+            ${!extReady ? `<a class="ghost-btn" href="./downloads/study-os-sync-extension.zip" download>Download Sync v1.9.2 (.zip)</a>` : ''}
           </div>
         </div>
       ` : state.inputMode === 'pdf' ? `
