@@ -2263,8 +2263,8 @@
 
         if (ev.key === 'ArrowDown' || ev.key === 'j') {
           ev.preventDefault();
-          // Blur any previously clicked button so Enter doesn't double-fire button click + keydown
-          if (document.activeElement && paneEl.contains(document.activeElement)) {
+          // Blur any previously clicked toolbar/card button so Enter reveals the selected card cleanly
+          if (document.activeElement && document.activeElement !== document.body) {
             /** @type {HTMLElement} */ (document.activeElement).blur?.();
           }
           const curIdx = list.findIndex((f) => f.id === currentTargetId);
@@ -2274,7 +2274,7 @@
           scrollFocusedIntoView(focusedId);
         } else if (ev.key === 'ArrowUp' || ev.key === 'k') {
           ev.preventDefault();
-          if (document.activeElement && paneEl.contains(document.activeElement)) {
+          if (document.activeElement && document.activeElement !== document.body) {
             /** @type {HTMLElement} */ (document.activeElement).blur?.();
           }
           const curIdx = list.findIndex((f) => f.id === currentTargetId);
