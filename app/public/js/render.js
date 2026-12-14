@@ -2467,12 +2467,13 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       return idx;
     };
 
-    const jumpToHeading = (headingStr, smooth = true) => {
+    const jumpToHeading = (headingStr, smooth = true, scrollOverride = null) => {
       if (aborted) return false;
       cancelJumpPin();
+      const activeRoot = scrollOverride || scrollRoot;
       const qStr = String(headingStr || '').trim();
       if (!qStr) {
-        if (scrollRoot) scrollRoot.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'instant' });
+        if (activeRoot) activeRoot.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'instant' });
         else window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'instant' });
         return true;
       }
@@ -2517,19 +2518,19 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       if (!target) target = scope;
       if (!target) return false;
 
-      const topOffset = computeStickyOffset();
+      const topOffset = scrollOverride ? 18 : computeStickyOffset();
       containerEl.style.setProperty('--ref-sticky-offset', `${topOffset}px`);
 
       const alignToTarget = (behavior = 'instant') => {
         if (aborted || !target.isConnected) return 0;
-        const liveOffset = computeStickyOffset();
-        if (scrollRoot) {
-          const rootRect = scrollRoot.getBoundingClientRect();
+        const liveOffset = scrollOverride ? 18 : computeStickyOffset();
+        if (activeRoot) {
+          const rootRect = activeRoot.getBoundingClientRect();
           const tRect = target.getBoundingClientRect();
           const delta = (tRect.top - rootRect.top) - liveOffset;
-          const nextTop = Math.max(0, scrollRoot.scrollTop + delta);
-          if (behavior === 'smooth') scrollRoot.scrollTo({ top: nextTop, behavior: 'smooth' });
-          else scrollRoot.scrollTop = nextTop;
+          const nextTop = Math.max(0, activeRoot.scrollTop + delta);
+          if (behavior === 'smooth') activeRoot.scrollTo({ top: nextTop, behavior: 'smooth' });
+          else activeRoot.scrollTop = nextTop;
           return delta;
         }
         const tRect = target.getBoundingClientRect();
@@ -2540,15 +2541,20 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
         return delta;
       };
 
-      const viewH = scrollRoot ? (scrollRoot.clientHeight || 800) : (window.innerHeight || 800);
-      const initialDelta = scrollRoot
-        ? ((target.getBoundingClientRect().top - scrollRoot.getBoundingClientRect().top) - topOffset)
+      const viewH = activeRoot ? (activeRoot.clientHeight || 800) : (window.innerHeight || 800);
+      const initialDelta = activeRoot
+        ? ((target.getBoundingClientRect().top - activeRoot.getBoundingClientRect().top) - topOffset)
         : (target.getBoundingClientRect().top - topOffset);
       // Use instant scroll whenever chapters were just hydrated or leap > 1.5 viewports
       // (prevents smooth-scroll from terminating mid-document while diagrams/fonts settle).
       const useSmooth = Boolean(smooth) && hydratedCount === 0 && Math.abs(initialDelta) <= viewH * 1.5;
       spySuppressUntil = performance.now() + (useSmooth ? 750 : 400);
       alignToTarget(useSmooth ? 'smooth' : 'instant');
+      if (scrollOverride && target.classList) {
+        target.classList.remove('rsk-heading-flash');
+        void target.offsetWidth;
+        target.classList.add('rsk-heading-flash');
+      }
 
       // Self-cancelling post-jump stability pin: keeps target locked for up to 3.5s if
       // diagrams, images, or KaTeX fonts above the target finish decoding after the jump.
@@ -2582,9 +2588,9 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
             stopPin();
             return;
           }
-          const liveOffset = computeStickyOffset();
-          const currentTop = scrollRoot
-            ? (target.getBoundingClientRect().top - scrollRoot.getBoundingClientRect().top)
+          const liveOffset = scrollOverride ? 18 : computeStickyOffset();
+          const currentTop = activeRoot
+            ? (target.getBoundingClientRect().top - activeRoot.getBoundingClientRect().top)
             : target.getBoundingClientRect().top;
           const drift = currentTop - liveOffset;
           if (Math.abs(drift) > 4) {

@@ -3457,7 +3457,7 @@ window.StudyApp = (() => {
     const isRunner = name === 'runner';
     document.body.classList.toggle('in-runner', isRunner);
     document.body.classList.toggle('in-references', name === 'references');
-    if (name !== 'references') document.body.classList.remove('notes-drawer-open');
+    if (name !== 'references') document.body.classList.remove('notes-drawer-open', 'has-skeleton-split');
     refreshSiteExplorerIfOpenFn();
     if (!isRunner) {
       if (wasRunner) window.StudyRunner?.pauseIfRunning?.();
@@ -14510,8 +14510,24 @@ window.StudyApp = (() => {
               <span class="ref-outline-btn-label">Outline</span>
             </button>
           </header>
-          <div id="ref-pane-body" class="markdown-body obs-prose"><p class="muted">Loading reference sheet…</p></div>
-          <div id="ref-skeleton-body" class="ref-skeleton-pane" hidden></div>
+          <div id="ref-reader-stage" class="ref-reader-stage">
+            <div id="ref-skeleton-body" class="ref-skeleton-pane" hidden></div>
+            <div id="ref-split-notes-col" class="ref-split-notes-col">
+              <div id="rsk-split-notes-bar" class="rsk-split-notes-bar" hidden>
+                <span class="rsk-split-notes-label">
+                  <span class="rsk-split-notes-dot" aria-hidden="true"></span>
+                  <span id="rsk-split-notes-title" class="rsk-split-notes-title">Reference Notes</span>
+                </span>
+                <span class="rsk-split-notes-actions">
+                  <button type="button" class="rsk-split-bar-btn" data-rsk-split-action="full-notes" title="Expand notes to full width">Full Notes</button>
+                  <button type="button" class="rsk-split-bar-btn" data-rsk-split-action="close-split" aria-label="Close split notes" title="Close split notes pane">× Close</button>
+                </span>
+              </div>
+              <div id="ref-split-notes-scroll" class="ref-split-notes-scroll">
+                <div id="ref-pane-body" class="markdown-body obs-prose"><p class="muted">Loading reference sheet…</p></div>
+              </div>
+            </div>
+          </div>
         </article>
 
         <aside class="ref-outline-pane" id="ref-outline-pane" aria-label="Chapter and subchapter outline">
@@ -14594,16 +14610,44 @@ window.StudyApp = (() => {
       }
       return out;
     };
+    let preSplitSidebarState = null;
     const skeletonCtrl = window.StudyRefSkeleton?.createController?.({
       paneEl: document.getElementById('ref-skeleton-body'),
       notesBodyEl: document.getElementById('ref-pane-body'),
+      notesColEl: document.getElementById('ref-split-notes-col'),
+      stageEl: document.getElementById('ref-reader-stage'),
+      notesBarEl: document.getElementById('rsk-split-notes-bar'),
+      notesBarTitleEl: document.getElementById('rsk-split-notes-title'),
       toggleBtnEl: document.getElementById('ref-skeleton-btn'),
       toast,
-      onJumpToHeading: (targetH) => {
+      onJumpToHeading: (targetH, opts = {}) => {
         if (!targetH) return;
         activeOutlineHeading = targetH;
         highlightActiveOutline(targetH);
-        activeReaderCtrl?.jumpToHeading?.(targetH, true);
+        const scrollTarget = opts.inSplit ? document.getElementById('ref-split-notes-scroll') : null;
+        activeReaderCtrl?.jumpToHeading?.(targetH, true, scrollTarget);
+      },
+      onSplitChange: (isSplit) => {
+        document.body.classList.toggle('has-skeleton-split', Boolean(isSplit));
+        if (!workbench) return;
+        if (isSplit) {
+          if (!preSplitSidebarState) {
+            preSplitSidebarState = {
+              filesCollapsed: workbench.classList.contains('files-collapsed'),
+              outlineCollapsed: workbench.classList.contains('outline-collapsed'),
+            };
+          }
+          // Reclaim full horizontal width for Skeleton Tree + Synced Notes side-by-side
+          workbench.classList.add('files-collapsed', 'outline-collapsed');
+          document.getElementById('ref-toggle-files-btn')?.setAttribute('aria-expanded', 'false');
+          document.getElementById('ref-toggle-outline-btn')?.setAttribute('aria-expanded', 'false');
+        } else if (preSplitSidebarState) {
+          workbench.classList.toggle('files-collapsed', preSplitSidebarState.filesCollapsed);
+          workbench.classList.toggle('outline-collapsed', preSplitSidebarState.outlineCollapsed);
+          document.getElementById('ref-toggle-files-btn')?.setAttribute('aria-expanded', String(!preSplitSidebarState.filesCollapsed));
+          document.getElementById('ref-toggle-outline-btn')?.setAttribute('aria-expanded', String(!preSplitSidebarState.outlineCollapsed));
+          preSplitSidebarState = null;
+        }
       },
       onModeChange: (opened) => {
         if (opened) {

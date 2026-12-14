@@ -204,8 +204,14 @@ test('Notes-only wiring is intact across index.html, app.js, ref-skeleton.css, a
   const appJs = fs.readFileSync(path.join(ROOT, 'app', 'public', 'js', 'app.js'), 'utf8');
   assert.match(appJs, /id="ref-skeleton-btn"/);
   assert.match(appJs, /id="ref-skeleton-body"/);
+  assert.match(appJs, /id="ref-reader-stage"/);
+  assert.match(appJs, /id="rsk-split-notes-bar"/);
+  assert.match(appJs, /has-skeleton-split/);
   assert.match(appJs, /StudyRefSkeleton\?\.createController/);
   assert.match(appJs, /getWeakSectionsForCourse/);
+
+  const renderJs = fs.readFileSync(path.join(ROOT, 'app', 'public', 'js', 'render.js'), 'utf8');
+  assert.match(renderJs, /jumpToHeading\s*=\s*\(headingStr,\s*smooth\s*=\s*true,\s*scrollOverride\s*=\s*null\)/);
 
   // Strictly Notes-tab only (should NOT leak into runner.js)
   const runnerJs = fs.readFileSync(path.join(ROOT, 'app', 'public', 'js', 'runner.js'), 'utf8');
