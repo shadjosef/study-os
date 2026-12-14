@@ -30,6 +30,8 @@
 
   const STATE_STORAGE_KEY = 'study-os-ref-skeleton-state-v1';
   const CUSTOM_STORAGE_KEY = 'study-os-ref-skeleton-custom-v1';
+  const SPLIT_PREF_KEY = 'study-os-ref-skeleton-split-pref-v1';
+  const SPLIT_RATIO_KEY = 'study-os-ref-skeleton-split-ratio-v1';
 
   // ─── Curated, Syllabus-Verified Skeletons ──────────────────────────────────
   /** @type {Record<string, { label: string, subtitle: string, frameworks: Array<any> }>} */
@@ -1516,6 +1518,7 @@
     const notesBodyEl = options?.notesBodyEl;
     const notesColEl = options?.notesColEl || notesBodyEl;
     const stageEl = options?.stageEl || null;
+    const dividerEl = options?.dividerEl || null;
     const notesBarEl = options?.notesBarEl || null;
     const notesBarTitleEl = options?.notesBarTitleEl || null;
     const toggleBtnEl = options?.toggleBtnEl;
@@ -1524,8 +1527,40 @@
     const onSplitChange = typeof options?.onSplitChange === 'function' ? options.onSplitChange : null;
     const notify = typeof options?.toast === 'function' ? options.toast : () => {};
 
+    const readSplitPref = () => {
+      try {
+        if (typeof localStorage === 'undefined') return true;
+        const v = localStorage.getItem(SPLIT_PREF_KEY);
+        return v === null ? true : v === '1';
+      } catch {
+        return true;
+      }
+    };
+    const writeSplitPref = (on) => {
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(SPLIT_PREF_KEY, on ? '1' : '0');
+      } catch {}
+    };
+    const readSplitRatio = () => {
+      try {
+        const raw = typeof localStorage !== 'undefined' ? Number(localStorage.getItem(SPLIT_RATIO_KEY)) : NaN;
+        return Number.isFinite(raw) && raw >= 28 && raw <= 66 ? raw : 42;
+      } catch {
+        return 42;
+      }
+    };
+    const applySplitRatio = (pct) => {
+      const clamped = Math.max(28, Math.min(66, Math.round(pct * 10) / 10));
+      if (stageEl) {
+        stageEl.style.setProperty('--rsk-left-share', `${clamped}fr`);
+        stageEl.style.setProperty('--rsk-right-share', `${Math.round((100 - clamped) * 10) / 10}fr`);
+      }
+      return clamped;
+    };
+
     let isOpen = false;
     let splitOpen = false;
+    let activeOpenId = ''; // Single-accordion: at most 1 card expanded at a time!
     let activeSyncedId = '';
     let activeSyncedHeading = '';
     let currentDocCtx = null;
@@ -1537,15 +1572,17 @@
     let shuffledIds = [];
     let showAddForm = false;
     let showImportPanel = false;
-    const expandedSet = new Set(); // STRICT: ALL COLLAPSED BY DEFAULT!
 
-    const canSplitNow = () => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : false);
+    const canSplitNow = () => (typeof window !== 'undefined' ? window.innerWidth >= 1120 : false);
+
+    applySplitRatio(readSplitRatio());
 
     const syncStageDom = ({ silentSplit = false } = {}) => {
       const effectiveSplit = Boolean(isOpen && splitOpen && canSplitNow());
       if (notesColEl) notesColEl.hidden = isOpen && !effectiveSplit;
       if (notesBodyEl && notesBodyEl !== notesColEl) notesBodyEl.hidden = isOpen && !effectiveSplit;
       if (paneEl) paneEl.hidden = !isOpen;
+      if (dividerEl) dividerEl.hidden = !effectiveSplit;
       if (stageEl) stageEl.classList.toggle('is-split', effectiveSplit);
       if (notesBarEl) notesBarEl.hidden = !effectiveSplit;
       if (notesBarTitleEl) {
@@ -1576,10 +1613,25 @@
         : `Number-Anchored Recall Skeleton (${modeHint})`;
     };
 
-    const setSplitOpen = (nextSplit, { heading = '', fwId = '', silent = false } = {}) => {
+    const syncHeadingToNotes = (fw, { forceOpenSplit = false } = {}) => {
+      if (!fw || !fw.heading || !onJumpToHeading) return;
+      if (forceOpenSplit && canSplitNow() && !splitOpen) {
+        splitOpen = true;
+        writeSplitPref(true);
+      }
+      activeSyncedId = fw.id;
+      activeSyncedHeading = fw.heading;
+      syncStageDom({ silentSplit: false });
+      if (splitOpen && canSplitNow()) {
+        requestAnimationFrame(() => onJumpToHeading(fw.heading, { inSplit: true }));
+      }
+    };
+
+    const setSplitOpen = (nextSplit, { heading = '', fwId = '', silent = false, persist = true } = {}) => {
       const want = Boolean(nextSplit) && canSplitNow();
       if (want && !isOpen) isOpen = true;
       splitOpen = want;
+      if (persist && canSplitNow()) writeSplitPref(want);
       if (heading) activeSyncedHeading = heading;
       if (fwId) activeSyncedId = fwId;
       if (!splitOpen) {
@@ -1597,7 +1649,17 @@
     const setOpen = (nextOpen, { silent = false } = {}) => {
       const target = Boolean(nextOpen);
       isOpen = target;
-      if (!isOpen) {
+      if (isOpen) {
+        // On desktop (>=1120px), honor user's Split Notes preference (default ON for 1-click dual view!)
+        splitOpen = canSplitNow() && readSplitPref() && resolved.frameworks.length > 0;
+        if (splitOpen && !activeSyncedHeading && resolved.frameworks.length) {
+          const seed = resolved.frameworks.find((f) => f.id === activeOpenId) || resolved.frameworks[0];
+          if (seed?.heading) {
+            activeSyncedId = seed.id;
+            activeSyncedHeading = seed.heading;
+          }
+        }
+      } else {
         splitOpen = false;
         activeSyncedId = '';
         activeSyncedHeading = '';
@@ -1619,9 +1681,9 @@
         showAddForm = false;
         showImportPanel = false;
         splitOpen = false;
+        activeOpenId = '';
         activeSyncedId = '';
         activeSyncedHeading = '';
-        expandedSet.clear();
       } else {
         // Keep filter valid if weak/custom disappeared
         if (activeFilter === 'weak' && resolved.weakCount === 0) activeFilter = 'all';
@@ -1694,26 +1756,21 @@
 
     const renderCardHtml = (fw) => {
       const st = statusMap[fw.id] || '';
-      const expanded = expandedSet.has(fw.id);
-      const isSynced = splitOpen && activeSyncedId === fw.id;
+      const expanded = activeOpenId === fw.id;
+      const isSynced = Boolean(splitOpen && canSplitNow() && activeSyncedId === fw.id);
       const cardCls = `rsk-card${st === 'nailed' ? ' is-nailed' : st === 'retry' ? ' is-retry' : ''}${expanded ? ' is-open' : ''}${isSynced ? ' is-notes-synced' : ''}`;
       const sectionPill = fw.weak
-        ? `<span class="rsk-pill rsk-pill-weak" title="Flagged weak from your live Study-OS progress">Weak ${esc(fw.sectionLabel)}</span>`
+        ? `<span class="rsk-pill rsk-pill-weak" title="Flagged weak from your live Study-OS progress">${esc(fw.sectionLabel)}</span>`
         : `<span class="rsk-pill">${esc(fw.sectionLabel)}</span>`;
       const originPill = fw.origin === 'custom'
         ? '<span class="rsk-pill rsk-pill-custom">Custom</span>'
-        : '';
-      const syncedPill = isSynced
-        ? '<span class="rsk-pill rsk-pill-viewing">Viewing</span>'
-        : '';
-      const quickSplitBtn = (splitOpen && !isSynced && fw.heading && onJumpToHeading)
-        ? `<span role="button" tabindex="0" class="rsk-quick-notes-btn" data-rsk-jump="${esc(fw.heading)}" data-rsk-jump-id="${esc(fw.id)}" title="Scroll right Notes pane to this framework">Notes →</span>`
         : '';
       const statusMark = st === 'nailed'
         ? '<span class="rsk-mark is-nailed" aria-label="Nailed">✓</span>'
         : st === 'retry'
         ? '<span class="rsk-mark is-retry" aria-label="Marked for retry">↻</span>'
         : '';
+      const showNotesBtn = Boolean(fw.heading && onJumpToHeading && (!splitOpen || !canSplitNow()));
 
       return `
         <div class="${cardCls}" data-rsk-card="${esc(fw.id)}">
@@ -1721,8 +1778,6 @@
             <span class="rsk-count-badge">${esc(fw.count)}</span>
             <span class="rsk-card-title">${renderInlineHtml(fw.title)}</span>
             <span class="rsk-card-meta">
-              ${syncedPill}
-              ${quickSplitBtn}
               ${originPill}
               ${sectionPill}
               ${statusMark}
@@ -1731,6 +1786,24 @@
           </button>
           ${expanded ? `
             <div class="rsk-card-body">
+              <div class="rsk-card-actions rsk-card-actions-top">
+                <div class="rsk-card-actions-left">
+                  <button type="button" class="rsk-mark-btn${st === 'nailed' ? ' is-nailed' : ''}" data-rsk-mark="${esc(fw.id)}" data-rsk-status="nailed" title="Mark nailed and move on (Key: 1)">
+                    ✓ Nailed
+                  </button>
+                  <button type="button" class="rsk-mark-btn${st === 'retry' ? ' is-retry' : ''}" data-rsk-mark="${esc(fw.id)}" data-rsk-status="retry" title="Mark for retry and move on (Key: 2)">
+                    ↻ Retry
+                  </button>
+                </div>
+                <div class="rsk-card-actions-right">
+                  ${showNotesBtn ? `
+                    <button type="button" class="rsk-link-btn rsk-notes-jump-btn" data-rsk-jump="${esc(fw.heading)}" data-rsk-jump-id="${esc(fw.id)}">Notes ↗</button>
+                  ` : ''}
+                  ${fw.origin === 'custom' ? `
+                    <button type="button" class="rsk-link-btn is-danger" data-rsk-delete="${esc(fw.id)}">Remove</button>
+                  ` : ''}
+                </div>
+              </div>
               <ul class="rsk-items">
                 ${fw.items.map((it) => `<li>${renderInlineHtml(it)}</li>`).join('')}
               </ul>
@@ -1740,25 +1813,6 @@
                   <span>${renderInlineHtml(fw.trap)}</span>
                 </div>
               ` : ''}
-              <div class="rsk-card-actions">
-                <div class="rsk-card-actions-left">
-                  <button type="button" class="rsk-mark-btn${st === 'nailed' ? ' is-nailed' : ''}" data-rsk-mark="${esc(fw.id)}" data-rsk-status="nailed">
-                    ✓ Nailed all ${esc(fw.count)}
-                  </button>
-                  <button type="button" class="rsk-mark-btn${st === 'retry' ? ' is-retry' : ''}" data-rsk-mark="${esc(fw.id)}" data-rsk-status="retry">
-                    ↻ Missed 1+ (Retry)
-                  </button>
-                </div>
-                <div class="rsk-card-actions-right">
-                  ${fw.heading && onJumpToHeading ? `
-                    <button type="button" class="rsk-link-btn rsk-notes-jump-btn" data-rsk-jump="${esc(fw.heading)}" data-rsk-jump-id="${esc(fw.id)}">${splitOpen ? 'Sync Notes →' : 'Open in Notes →'}</button>
-                  ` : ''}
-                  ${fw.origin === 'custom' ? `
-                    <button type="button" class="rsk-link-btn is-danger" data-rsk-delete="${esc(fw.id)}">Remove</button>
-                  ` : ''}
-                  <button type="button" class="rsk-link-btn" data-rsk-toggle="${esc(fw.id)}">Collapse</button>
-                </div>
-              </div>
             </div>
           ` : ''}
         </div>
@@ -1923,62 +1977,49 @@
       }
 
       const prevScrollTop = paneEl.scrollTop;
+      const splitActiveNow = Boolean(splitOpen && canSplitNow());
       paneEl.innerHTML = `
         <div class="rsk-wrap">
-          <section class="rsk-hero">
-            <div class="rsk-hero-top">
-              <div class="rsk-hero-copy">
-                <div class="rsk-hero-badges">
-                  <button type="button" class="rsk-back-btn" data-rsk-action="back-to-notes">← Full Notes</button>
-                  <button type="button" class="rsk-split-toggle-btn${splitOpen ? ' is-active' : ''}" data-rsk-action="toggle-split" aria-pressed="${splitOpen ? 'true' : 'false'}" title="Show full reference notes side-by-side next to the Skeleton tree">
+          <section class="rsk-hero rsk-hero-compact">
+            <div class="rsk-compact-row">
+              <div class="rsk-compact-left">
+                <span class="rsk-provenance ${modeBadgeCls}" title="${esc(resolved.subtitle)}">${esc(resolved.label)}</span>
+                ${total > 0 ? `
+                  <span class="rsk-score-inline"><strong>${nailed}/${total}</strong> nailed${retry > 0 ? ` · <span class="rsk-score-retry">${retry} retry</span>` : ''}</span>
+                ` : ''}
+              </div>
+              <div class="rsk-compact-right">
+                ${total > 0 ? `
+                  <button type="button" class="rsk-split-toggle-btn${splitActiveNow ? ' is-active' : ''}" data-rsk-action="toggle-split" aria-pressed="${splitActiveNow ? 'true' : 'false'}" title="Toggle side-by-side Notes pane (Key: N)">
                     <svg viewBox="0 0 24 24" width="12.5" height="12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <rect x="3" y="4" width="18" height="16" rx="2.5"></rect><line x1="11" y1="4" x2="11" y2="20"></line>
                     </svg>
-                    <span>${splitOpen ? 'Split Notes On' : 'Split Notes'}</span>
+                    <span>${splitActiveNow ? 'Split Notes' : 'Show Notes'}</span>
                   </button>
-                  <span class="rsk-provenance ${modeBadgeCls}">${esc(resolved.label)}</span>
-                </div>
-                <h2 class="rsk-title">Number-Anchored Recall Skeleton</h2>
-                <p class="rsk-sub">
-                  All frameworks start collapsed. Recite every numbered item from memory first, then click to reveal, check the exam trap, and mark Nailed or Retry.
-                  <span class="rsk-sub-note">${esc(resolved.subtitle)}</span>
-                </p>
+                  <button type="button" class="rsk-tool-btn${isShuffled ? ' is-active' : ''}" data-rsk-action="shuffle" title="Interleave frameworks across chapters">${isShuffled ? 'Grouped' : 'Shuffle'}</button>
+                ` : ''}
+                <button type="button" class="rsk-tool-btn${showAddForm ? ' is-active' : ''}" data-rsk-action="toggle-add" title="Add a custom verified framework">+ Add</button>
+                <button type="button" class="rsk-tool-btn${showImportPanel ? ' is-active' : ''}" data-rsk-action="toggle-import" title="Copy strict anti-hallucination prompt or import JSON">AI Import</button>
+                ${total > 0 && (nailed > 0 || retry > 0) ? `
+                  <button type="button" class="rsk-tool-btn is-muted" data-rsk-action="reset" title="Reset nailed & retry marks for this sheet">Reset</button>
+                ` : ''}
               </div>
-              ${total > 0 ? `
-                <div class="rsk-scorebox">
-                  <div class="rsk-score-main">${nailed} / ${total} nailed</div>
-                  <div class="rsk-score-sub">${retry} retry · ${unmarked} unmarked</div>
-                </div>
-              ` : ''}
             </div>
 
             ${total > 0 ? `
               <div class="rsk-progress-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Recall skeleton mastery">
                 <div class="rsk-progress-fill" style="width:${pct}%"></div>
               </div>
-            ` : ''}
-
-            <div class="rsk-controls">
-              ${total > 0 ? `
+              <div class="rsk-controls">
                 <div class="rsk-filters" role="group" aria-label="Filter frameworks">
                   ${filterChips.map((c) => `
                     <button type="button" class="rsk-filter-chip${activeFilter === c.key ? ' is-active' : ''}" data-rsk-filter="${esc(c.key)}">${esc(c.label)}</button>
                   `).join('')}
                 </div>
-              ` : '<div></div>'}
-              <div class="rsk-tools">
-                ${total > 0 ? `
-                  <input type="search" class="rsk-search" id="rsk-search-input" placeholder="Filter keyword…" aria-label="Filter frameworks by keyword" value="${esc(searchQuery)}">
-                  <button type="button" class="rsk-tool-btn${isShuffled ? ' is-active' : ''}" data-rsk-action="shuffle" title="Interleave frameworks across chapters">${isShuffled ? 'Group' : 'Shuffle'}</button>
-                  <button type="button" class="rsk-tool-btn" data-rsk-action="collapse-all">Collapse All</button>
-                ` : ''}
-                <button type="button" class="rsk-tool-btn${showAddForm ? ' is-active' : ''}" data-rsk-action="toggle-add">+ Add</button>
-                <button type="button" class="rsk-tool-btn${showImportPanel ? ' is-active' : ''}" data-rsk-action="toggle-import">AI Import</button>
-                ${total > 0 && (nailed > 0 || retry > 0) ? `
-                  <button type="button" class="rsk-tool-btn is-muted" data-rsk-action="reset">Reset</button>
-                ` : ''}
+                <input type="search" class="rsk-search" id="rsk-search-input" placeholder="Filter…" aria-label="Filter frameworks by keyword" value="${esc(searchQuery)}">
               </div>
-            </div>
+              <div class="rsk-kbd-hint">Click any row to reveal &amp; sync notes · Keys: <kbd>↓</kbd><kbd>↑</kbd> move · <kbd>1</kbd> Nailed · <kbd>2</kbd> Retry · <kbd>N</kbd> Split</div>
+            ` : ''}
           </section>
 
           ${renderAddFormHtml()}
@@ -2051,8 +2092,10 @@
       if (markBtn) {
         const id = markBtn.getAttribute('data-rsk-mark') || '';
         const st = markBtn.getAttribute('data-rsk-status') || '';
-        statusMap[id] = statusMap[id] === st ? '' : st;
-        if (statusMap[id] === 'nailed') expandedSet.delete(id);
+        const nextSt = statusMap[id] === st ? '' : st;
+        statusMap[id] = nextSt;
+        // Auto-collapse after marking Nailed OR Retry so the next framework glides right under your cursor!
+        if (nextSt && activeOpenId === id) activeOpenId = '';
         saveStatusMap(resolved.docKey, statusMap);
         render();
         return;
@@ -2078,7 +2121,7 @@
         const id = delBtn.getAttribute('data-rsk-delete') || '';
         const next = loadCustomFrameworks(resolved.docKey).filter((x) => x.id !== id);
         saveCustomFrameworks(resolved.docKey, next);
-        expandedSet.delete(id);
+        if (activeOpenId === id) activeOpenId = '';
         delete statusMap[id];
         saveStatusMap(resolved.docKey, statusMap);
         refreshData(true);
@@ -2089,8 +2132,15 @@
       const toggleCardBtn = target.closest('[data-rsk-toggle]');
       if (toggleCardBtn) {
         const id = toggleCardBtn.getAttribute('data-rsk-toggle') || '';
-        if (expandedSet.has(id)) expandedSet.delete(id);
-        else expandedSet.add(id);
+        const opening = activeOpenId !== id;
+        // Single-accordion: opening a framework auto-collapses the previous one!
+        activeOpenId = opening ? id : '';
+        if (opening) {
+          const fw = resolved.frameworks.find((f) => f.id === id);
+          if (fw && splitOpen && canSplitNow()) {
+            syncHeadingToNotes(fw);
+          }
+        }
         render();
         return;
       }
@@ -2108,16 +2158,12 @@
         if (splitOpen) {
           setSplitOpen(false);
         } else {
-          const firstOpenId = [...expandedSet][0] || '';
-          const seedFw = resolved.frameworks.find((f) => f.id === firstOpenId) || resolved.frameworks[0] || null;
+          const seedFw = resolved.frameworks.find((f) => f.id === activeOpenId) || resolved.frameworks[0] || null;
           setSplitOpen(true, { heading: seedFw?.heading || '', fwId: seedFw?.id || '' });
         }
-      } else if (act === 'collapse-all') {
-        expandedSet.clear();
-        render();
       } else if (act === 'reset') {
         statusMap = {};
-        expandedSet.clear();
+        activeOpenId = '';
         saveStatusMap(resolved.docKey, statusMap);
         render();
         notify('Reset Recall Skeleton self-check marks for this sheet.');
@@ -2129,7 +2175,7 @@
             const r = Math.floor(Math.random() * (k + 1));
             [shuffledIds[k], shuffledIds[r]] = [shuffledIds[r], shuffledIds[k]];
           }
-          expandedSet.clear();
+          activeOpenId = '';
         }
         render();
       } else if (act === 'toggle-add') {
@@ -2189,14 +2235,94 @@
 
     if (paneEl) {
       paneEl.addEventListener('click', handlePaneClick);
-      paneEl.addEventListener('keydown', (ev) => {
-        if (ev.key !== 'Enter' && ev.key !== ' ') return;
-        const target = /** @type {HTMLElement | null} */ (ev.target);
-        const btn = target?.closest?.('[data-rsk-jump][role="button"]');
-        if (!btn) return;
+    }
+
+    // Keyboard power navigation while Recall Skeleton is active (↓/↑ move, 1 Nailed, 2 Retry, N Split)
+    if (typeof document !== 'undefined') {
+      const onKeyDown = (ev) => {
+        if (!isOpen || !paneEl || !paneEl.isConnected || paneEl.hidden) return;
+        const tag = (ev.target?.tagName || '').toUpperCase();
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ev.target?.isContentEditable) return;
+        if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+
+        const list = getFilteredList();
+        if (!list.length) return;
+
+        const openByIndex = (idx) => {
+          const fw = list[idx];
+          if (!fw) return;
+          activeOpenId = fw.id;
+          if (splitOpen && canSplitNow()) syncHeadingToNotes(fw);
+          render();
+          const cardEl = paneEl.querySelector(`[data-rsk-card="${CSS.escape(fw.id)}"]`);
+          cardEl?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+        };
+
+        if (ev.key === 'ArrowDown' || ev.key === 'j') {
+          ev.preventDefault();
+          const curIdx = list.findIndex((f) => f.id === activeOpenId);
+          openByIndex(curIdx < 0 ? 0 : Math.min(list.length - 1, curIdx + 1));
+        } else if (ev.key === 'ArrowUp' || ev.key === 'k') {
+          ev.preventDefault();
+          const curIdx = list.findIndex((f) => f.id === activeOpenId);
+          openByIndex(curIdx <= 0 ? 0 : curIdx - 1);
+        } else if ((ev.key === '1' || ev.key === '2') && activeOpenId) {
+          ev.preventDefault();
+          const curIdx = list.findIndex((f) => f.id === activeOpenId);
+          const nextSt = ev.key === '1' ? 'nailed' : 'retry';
+          statusMap[activeOpenId] = statusMap[activeOpenId] === nextSt ? '' : nextSt;
+          saveStatusMap(resolved.docKey, statusMap);
+          const nextList = getFilteredList();
+          const nextIdx = Math.min(Math.max(0, curIdx + 1), Math.max(0, nextList.length - 1));
+          const nextFw = nextList[nextIdx];
+          if (nextFw && nextFw.id !== activeOpenId) {
+            activeOpenId = nextFw.id;
+            if (splitOpen && canSplitNow()) syncHeadingToNotes(nextFw);
+          } else {
+            activeOpenId = '';
+          }
+          render();
+          if (activeOpenId) {
+            paneEl.querySelector(`[data-rsk-card="${CSS.escape(activeOpenId)}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+          }
+        } else if (ev.key === 'n' || ev.key === 'N') {
+          if (!canSplitNow()) return;
+          ev.preventDefault();
+          const seedFw = resolved.frameworks.find((f) => f.id === activeOpenId) || list[0];
+          setSplitOpen(!splitOpen, { heading: seedFw?.heading || '', fwId: seedFw?.id || '' });
+        }
+      };
+      document.addEventListener('keydown', onKeyDown);
+    }
+
+    // Draggable Split Divider (reuses Study-OS .runner-divider pointer-capture pattern)
+    if (dividerEl && stageEl) {
+      let dragging = false;
+      dividerEl.addEventListener('pointerdown', (ev) => {
+        if (!splitOpen || !canSplitNow()) return;
+        dragging = true;
+        stageEl.classList.add('is-resizing');
+        try { dividerEl.setPointerCapture(ev.pointerId); } catch {}
         ev.preventDefault();
-        ev.stopPropagation();
-        btn.click();
+      });
+      dividerEl.addEventListener('pointermove', (ev) => {
+        if (!dragging) return;
+        const rect = stageEl.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const pct = ((ev.clientX - rect.left) / rect.width) * 100;
+        const saved = applySplitRatio(pct);
+        try { localStorage.setItem(SPLIT_RATIO_KEY, String(saved)); } catch {}
+      });
+      const stopDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        stageEl.classList.remove('is-resizing');
+      };
+      dividerEl.addEventListener('pointerup', stopDrag);
+      dividerEl.addEventListener('pointercancel', stopDrag);
+      dividerEl.addEventListener('dblclick', () => {
+        const reset = applySplitRatio(42);
+        try { localStorage.setItem(SPLIT_RATIO_KEY, String(reset)); } catch {}
       });
     }
     if (notesBarEl) {

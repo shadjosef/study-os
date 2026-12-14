@@ -205,10 +205,16 @@ test('Notes-only wiring is intact across index.html, app.js, ref-skeleton.css, a
   assert.match(appJs, /id="ref-skeleton-btn"/);
   assert.match(appJs, /id="ref-skeleton-body"/);
   assert.match(appJs, /id="ref-reader-stage"/);
+  assert.match(appJs, /id="rsk-split-divider"/);
   assert.match(appJs, /id="rsk-split-notes-bar"/);
   assert.match(appJs, /has-skeleton-split/);
   assert.match(appJs, /StudyRefSkeleton\?\.createController/);
   assert.match(appJs, /getWeakSectionsForCourse/);
+
+  const css = fs.readFileSync(path.join(ROOT, 'app', 'public', 'ref-skeleton.css'), 'utf8');
+  assert.match(css, /top:\s*calc\(var\(--notes-header-height/);
+  assert.match(css, /body\.in-references main\.container/);
+  assert.match(css, /\.rsk-split-divider/);
 
   const renderJs = fs.readFileSync(path.join(ROOT, 'app', 'public', 'js', 'render.js'), 'utf8');
   assert.match(renderJs, /jumpToHeading\s*=\s*\(headingStr,\s*smooth\s*=\s*true,\s*scrollOverride\s*=\s*null\)/);

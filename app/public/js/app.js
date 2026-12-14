@@ -14582,6 +14582,7 @@ window.StudyApp = (() => {
           </header>
           <div id="ref-reader-stage" class="ref-reader-stage">
             <div id="ref-skeleton-body" class="ref-skeleton-pane" hidden></div>
+            <div id="rsk-split-divider" class="rsk-split-divider" role="separator" aria-orientation="vertical" aria-label="Resize skeleton and notes panels" title="Drag to resize · Double-click to reset" hidden></div>
             <div id="ref-split-notes-col" class="ref-split-notes-col">
               <div id="rsk-split-notes-bar" class="rsk-split-notes-bar" hidden>
                 <span class="rsk-split-notes-label">
@@ -14686,6 +14687,7 @@ window.StudyApp = (() => {
       notesBodyEl: document.getElementById('ref-pane-body'),
       notesColEl: document.getElementById('ref-split-notes-col'),
       stageEl: document.getElementById('ref-reader-stage'),
+      dividerEl: document.getElementById('rsk-split-divider'),
       notesBarEl: document.getElementById('rsk-split-notes-bar'),
       notesBarTitleEl: document.getElementById('rsk-split-notes-title'),
       toggleBtnEl: document.getElementById('ref-skeleton-btn'),
