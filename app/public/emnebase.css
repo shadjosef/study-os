@@ -733,6 +733,14 @@ html[data-theme="dark"] .eb-card:hover {
   font-weight: 700;
   color: var(--muted);
 }
+.eb-grade-subnum {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .eb-spark-row {
   display: inline-flex;
   align-items: center;
@@ -1150,6 +1158,12 @@ html[data-theme="dark"] .eb-kpi-cta:hover {
   cursor: pointer;
   outline: none;
 }
+.eb-svg-bar-group:focus,
+.eb-svg-bar-group:focus-visible,
+.eb-svg-year-pt:focus,
+.eb-svg-year-pt:focus-visible {
+  outline: none !important;
+}
 .eb-svg-bar {
   transition: opacity 120ms ease, filter 120ms ease;
   opacity: 0.86;
@@ -1194,6 +1208,22 @@ html[data-theme="dark"] .eb-svg-mine-lbl,
 :root[data-theme="dark"] .eb-svg-mine-text,
 html[data-theme="dark"] .eb-svg-mine-text {
   fill: #0f172a;
+}
+.eb-svg-med-pill {
+  fill: rgba(15, 23, 42, 0.08);
+  stroke: rgba(15, 23, 42, 0.16);
+  stroke-width: 1;
+}
+.eb-svg-med-txt {
+  fill: var(--ink);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+:root[data-theme="dark"] .eb-svg-med-pill,
+html[data-theme="dark"] .eb-svg-med-pill {
+  fill: rgba(248, 250, 252, 0.12);
+  stroke: rgba(248, 250, 252, 0.22);
 }
 .eb-svg-fail-bar {
   fill: rgba(239, 68, 68, 0.22);

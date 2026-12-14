@@ -1170,7 +1170,11 @@ window.StudyGradesMetrics = (() => {
     let dbhLine = '';
     if (dbh) {
       const candStr = Number(dbh.total || 0).toLocaleString('en-US');
-      if (dbh.scale === 'A-F' && dbh.avg != null) {
+      const ds = computeDbhDistSummary(dbh);
+      if (dbh.scale === 'A-F' && ds && ds.medianLetter) {
+        const passPart = ds.passAvg != null ? ` · Pass avg ${ds.passAvg.toFixed(2)}` : '';
+        dbhLine = `Median ${ds.medianLetter} · Avg ${dbh.grade} (${Number(dbh.avg || 0).toFixed(2)})${passPart} · Fail ${Number(dbh.failPct || 0).toFixed(1)}% · ${candStr} cand.`;
+      } else if (dbh.scale === 'A-F' && dbh.avg != null) {
         dbhLine = `Avg ${dbh.grade} (${Number(dbh.avg).toFixed(2)}) · Fail ${Number(dbh.failPct || 0).toFixed(1)}% · ${candStr} cand.`;
       } else {
         dbhLine = `Pass/Fail · Fail ${Number(dbh.failPct || 0).toFixed(1)}% · ${candStr} cand.`;
@@ -1288,8 +1292,9 @@ window.StudyGradesMetrics = (() => {
         : '<div class="muted" style="padding:6px 10px;font-size:12px">No matching courses found. Try a course code like TDT4110, BBAN4001, BE-111, or EXC3430.</div>';
     } else {
       resultsEl.innerHTML = top.map((c) => {
+        const ds = c.scale === 'A-F' ? computeDbhDistSummary(c) : null;
         const meta = c.scale === 'A-F' && c.avg != null
-          ? `Avg ${c.grade} (${Number(c.avg).toFixed(2)}) · Fail ${Number(c.failPct || 0).toFixed(1)}%`
+          ? `${ds?.medianLetter ? `Median ${ds.medianLetter} · ` : ''}Avg ${c.grade} (${Number(c.avg).toFixed(2)}) · Fail ${Number(c.failPct || 0).toFixed(1)}%`
           : `Pass/Fail · Fail ${Number(c.failPct || 0).toFixed(1)}%`;
         return `<button type="button" class="mc-og-search-item" data-og-pick-id="${esc(c.id)}">
           <span style="display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap">
@@ -1564,46 +1569,97 @@ window.StudyGradesMetrics = (() => {
     };
   }
 
+  function computeDbhDistSummary(dbh) {
+    if (!dbh) return null;
+    const isAf = dbh.scale === 'A-F' && Array.isArray(dbh.dist) && dbh.dist.length === 6;
+    if (!isAf) {
+      const pass = Math.max(0, Number(dbh.dist?.[0] || 0));
+      const fail = Math.max(0, Number(dbh.dist?.[1] || 0));
+      const total = pass + fail || Math.max(0, Number(dbh.total || 0));
+      const failPct = Math.max(0, Math.min(100, Number(dbh.failPct ?? (total ? (fail / total) * 100 : 0))));
+      return {
+        isAf: false,
+        total,
+        failPct,
+        passPct: Math.max(0, Math.min(100, 100 - failPct)),
+        medianLetter: pass >= fail ? 'Pass' : 'Fail',
+        medianPoints: null,
+        medianBarKey: pass >= fail ? 'PASS' : 'FAIL',
+        passAvg: null,
+        passAvgLetter: '',
+        modeLetter: pass >= fail ? 'Pass' : 'Fail',
+        modePct: total > 0 ? (Math.max(pass, fail) / total) * 100 : 100 - failPct,
+        aPct: 0,
+        bPct: 0,
+        abPct: Math.max(0, Math.min(100, 100 - failPct)),
+      };
+    }
+
+    const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const pts = [5, 4, 3, 2, 1, 0];
+    const vals = dbh.dist.map((n) => Math.max(0, Number(n || 0)));
+    const total = vals.reduce((a, b) => a + b, 0);
+    if (!total) return null;
+
+    // Exact discrete median (handles both odd and even candidate counts cleanly)
+    const posLow = Math.ceil(total / 2);
+    const posHigh = Math.floor(total / 2) + 1;
+    let cum = 0;
+    let idxLow = 5;
+    let idxHigh = 5;
+    let foundLow = false;
+    let foundHigh = false;
+    for (let i = 0; i < 6; i++) {
+      cum += vals[i];
+      if (!foundLow && cum >= posLow) { idxLow = i; foundLow = true; }
+      if (!foundHigh && cum >= posHigh) { idxHigh = i; foundHigh = true; }
+    }
+    const medianPoints = +((pts[idxLow] + pts[idxHigh]) / 2).toFixed(1);
+    const medianLetter = idxLow === idxHigh ? labels[idxLow] : `${labels[idxLow]}/${labels[idxHigh]}`;
+    const medianBarKey = labels[idxLow];
+
+    // Passing Mean GPA (A–E only, excluding F=0 — matches Norwegian/BI diploma GPA!)
+    const passTotal = vals[0] + vals[1] + vals[2] + vals[3] + vals[4];
+    const passWeighted = vals[0] * 5 + vals[1] * 4 + vals[2] * 3 + vals[3] * 2 + vals[4] * 1;
+    const passAvg = passTotal > 0 ? +(passWeighted / passTotal).toFixed(2) : null;
+    const passAvgLetter = passAvg != null ? letterFromAvg(passAvg) : '';
+
+    // Mode (most frequent grade)
+    let modeIdx = 0;
+    for (let i = 1; i < 6; i++) {
+      if (vals[i] > vals[modeIdx]) modeIdx = i;
+    }
+
+    const failPct = Math.max(0, Math.min(100, Number(dbh.failPct ?? ((vals[5] / total) * 100))));
+    return {
+      isAf: true,
+      total,
+      failPct,
+      passPct: Math.max(0, Math.min(100, 100 - failPct)),
+      medianLetter,
+      medianPoints,
+      medianBarKey,
+      passAvg,
+      passAvgLetter,
+      modeLetter: labels[modeIdx],
+      modePct: (vals[modeIdx] / total) * 100,
+      aPct: (vals[0] / total) * 100,
+      bPct: (vals[1] / total) * 100,
+      abPct: ((vals[0] + vals[1]) / total) * 100,
+    };
+  }
+
   function buildModalMetricsStripHtml(dbh) {
     if (!dbh) return '';
-    const total = Math.max(0, Number(dbh.total || 0));
-    const failPct = Math.max(0, Math.min(100, Number(dbh.failPct || 0)));
+    const ds = computeDbhDistSummary(dbh);
+    const total = Math.max(0, Number(ds?.total || dbh.total || 0));
+    const failPct = Math.max(0, Math.min(100, Number(ds?.failPct ?? dbh.failPct ?? 0)));
     const passPct = Math.max(0, Math.min(100, 100 - failPct));
-    const isAf = dbh.scale === 'A-F' && Array.isArray(dbh.dist) && dbh.dist.length === 6;
+    const isAf = Boolean(ds?.isAf);
     const hist = Array.isArray(dbh.hist) ? dbh.hist : [];
     const sortedHist = [...hist]
       .filter((r) => Array.isArray(r) && Number.isFinite(Number(r[0])))
       .sort((a, b) => Number(a[0]) - Number(b[0]));
-
-    let avgSub = 'HK-dir DBH';
-    if (sortedHist.length >= 2) {
-      const prev = sortedHist[sortedHist.length - 2];
-      const latest = sortedHist[sortedHist.length - 1];
-      if (isAf && prev[1] != null && latest[1] != null) {
-        const d = Number(latest[1]) - Number(prev[1]);
-        avgSub = `${d >= 0 ? '+' : ''}${d.toFixed(2)} vs ${prev[0]}`;
-      } else {
-        const dPass = (100 - Number(latest[2] || 0)) - (100 - Number(prev[2] || 0));
-        avgSub = `${dPass >= 0 ? '+' : ''}${dPass.toFixed(1)}% vs ${prev[0]}`;
-      }
-    }
-
-    const gradeLetter = isAf ? (dbh.grade || (dbh.avg != null ? letterFromAvg(dbh.avg) : '—')) : 'B/IB';
-    const gradeColor = GRADE_COLORS[gradeLetter] || GRADE_COLORS.PASS;
-    const avgHeadline = isAf && dbh.avg != null
-      ? `<span style="color:${gradeColor}">${esc(gradeLetter)}</span> <small class="muted" style="font-size:12.5px;font-weight:700">(${Number(dbh.avg).toFixed(2)})</small>`
-      : `<span style="color:${GRADE_COLORS.PASS}">${passPct.toFixed(1)}%</span>`;
-
-    let topBandVal = 'Pass/Fail';
-    let topBandSub = 'B / IB scale';
-    if (isAf && total > 0) {
-      const aCnt = Number(dbh.dist[0] || 0);
-      const bCnt = Number(dbh.dist[1] || 0);
-      const aPct = (aCnt / total) * 100;
-      const bPct = (bCnt / total) * 100;
-      topBandVal = `${(aPct + bPct).toFixed(1)}%`;
-      topBandSub = `A ${aPct.toFixed(1)}% · B ${bPct.toFixed(1)}%`;
-    }
 
     const yearSpan = sortedHist.length >= 2
       ? `${sortedHist[0][0]}–${sortedHist[sortedHist.length - 1][0]} DBH`
@@ -1611,21 +1667,50 @@ window.StudyGradesMetrics = (() => {
         ? `${sortedHist[0][0]} DBH`
         : 'HK-dir DBH';
 
+    if (isAf && ds) {
+      const medColor = GRADE_COLORS[ds.medianBarKey] || GRADE_COLORS.C;
+      const passColor = GRADE_COLORS[ds.passAvgLetter] || GRADE_COLORS.C;
+      const allAvgNum = dbh.avg != null ? Number(dbh.avg).toFixed(2) : '';
+      const allAvgLetter = dbh.grade || (dbh.avg != null ? letterFromAvg(dbh.avg) : '');
+      return `<div class="mc-og-modal-kpis" aria-label="Official HK-dir DBH course metrics">
+        <div class="mc-og-modal-kpi" title="50th-percentile student grade (immune to left-skewed fail tails)">
+          <small>Median Grade</small>
+          <b><span style="color:${medColor}">${esc(ds.medianLetter)}</span> <small class="muted" style="font-size:13px;font-weight:700">(${ds.medianPoints.toFixed(1)})</small></b>
+          <span>Mode ${esc(ds.modeLetter)} · A–B ${Math.round(ds.abPct)}%</span>
+        </div>
+        <div class="mc-og-modal-kpi" title="Mean GPA of passing grades A–E (Norwegian diploma GPA excludes F=0)">
+          <small>Pass Avg (A–E)</small>
+          <b>${ds.passAvg != null ? `<span style="color:${passColor}">${esc(ds.passAvgLetter)}</span> <small class="muted" style="font-size:13px;font-weight:700">(${ds.passAvg.toFixed(2)})</small>` : '—'}</b>
+          <span>${allAvgNum ? `All avg ${esc(allAvgLetter)} (${allAvgNum})` : 'Excludes F (0)'}</span>
+        </div>
+        <div class="mc-og-modal-kpi${failPct >= 15 ? ' is-warn' : ''}">
+          <small>Fail Rate</small>
+          <b class="${failPct >= 15 ? 'is-fail-num' : ''}">${failPct.toFixed(1)}%</b>
+          <span>Pass ${passPct.toFixed(1)}%</span>
+        </div>
+        <div class="mc-og-modal-kpi">
+          <small>Candidates</small>
+          <b>${total.toLocaleString('en-US')}</b>
+          <span>${esc(yearSpan)}</span>
+        </div>
+      </div>`;
+    }
+
     return `<div class="mc-og-modal-kpis" aria-label="Official HK-dir DBH course metrics">
       <div class="mc-og-modal-kpi">
-        <small>${isAf ? 'Avg Grade' : 'Pass Rate'}</small>
-        <b>${avgHeadline}</b>
-        <span>${esc(avgSub)}</span>
+        <small>Pass Rate</small>
+        <b><span style="color:${GRADE_COLORS.PASS}">${passPct.toFixed(1)}%</span></b>
+        <span>B / IB scale</span>
       </div>
       <div class="mc-og-modal-kpi${failPct >= 15 ? ' is-warn' : ''}">
         <small>Fail Rate</small>
         <b class="${failPct >= 15 ? 'is-fail-num' : ''}">${failPct.toFixed(1)}%</b>
-        <span>Pass ${passPct.toFixed(1)}%</span>
+        <span>${Math.round(total * failPct / 100).toLocaleString('en-US')} failed</span>
       </div>
       <div class="mc-og-modal-kpi">
-        <small>${isAf ? 'A–B Share' : 'Grading Scale'}</small>
-        <b>${esc(topBandVal)}</b>
-        <span>${esc(topBandSub)}</span>
+        <small>Grading Scale</small>
+        <b>Pass/Fail</b>
+        <span>B / IB</span>
       </div>
       <div class="mc-og-modal-kpi">
         <small>Candidates</small>
@@ -1677,11 +1762,16 @@ window.StudyGradesMetrics = (() => {
     const plotH = H - padT - padB;
     const baseY = padT + plotH;
 
+    const distSummary = computeDbhDistSummary(dbh);
+    const medianKey = isAf ? (distSummary?.medianBarKey || '') : '';
     const myNorm = String(myGrade || '').toUpperCase();
     let defaultActive = 0;
     if (myNorm) {
       const myIdx = enriched.findIndex((it) => it.key === myNorm);
       if (myIdx >= 0) defaultActive = myIdx;
+    } else if (medianKey) {
+      const medIdx = enriched.findIndex((it) => it.key === medianKey);
+      if (medIdx >= 0) defaultActive = medIdx;
     } else {
       for (let i = 1; i < enriched.length; i++) {
         if (enriched[i].count > enriched[defaultActive].count) defaultActive = i;
@@ -1690,11 +1780,12 @@ window.StudyGradesMetrics = (() => {
 
     const formatReadout = (it) => {
       const base = `${it.label}: ${it.count.toLocaleString('en-US')} candidates (${it.pct.toFixed(1)}%)`;
+      const medTag = medianKey && medianKey === it.key ? ' · Median' : '';
       if (isAf) {
         const extra = it.key === 'F'
           ? 'Fail share in course'
           : `Top ${it.topPct}% · higher than ${it.beatPct}%`;
-        return `${base} · ${extra}${myNorm === it.key ? ' · Your grade' : ''}`;
+        return `${base} · ${extra}${medTag}${myNorm === it.key ? ' · Your grade' : ''}`;
       }
       return `${base}${myNorm === it.key ? ' · Your grade' : ''}`;
     };
@@ -1714,14 +1805,22 @@ window.StudyGradesMetrics = (() => {
       const bh = Math.max(it.count > 0 ? 4 : 2, +((it.pct / axisMax) * plotH).toFixed(1));
       const by = +(baseY - bh).toFixed(1);
       const isMine = Boolean(myNorm && myNorm === it.key);
+      const isMed = Boolean(medianKey && medianKey === it.key);
       const pctText = `${it.pct < 1 && it.pct > 0 ? it.pct.toFixed(1) : Math.round(it.pct)}%`;
       const readoutStr = formatReadout(it);
+      const badgePill = isMine && isMed
+        ? `<rect class="mc-og-svg-mine-pill" x="${(cx - 27).toFixed(1)}" y="${Math.max(2, by - 33).toFixed(1)}" width="54" height="15" rx="7.5" /><text x="${cx.toFixed(1)}" y="${Math.max(12.5, by - 22.5).toFixed(1)}" text-anchor="middle" class="mc-og-svg-mine-txt">YOU · MED</text>`
+        : isMine
+          ? `<rect class="mc-og-svg-mine-pill" x="${(cx - 17).toFixed(1)}" y="${Math.max(2, by - 33).toFixed(1)}" width="34" height="15" rx="7.5" /><text x="${cx.toFixed(1)}" y="${Math.max(12.5, by - 22.5).toFixed(1)}" text-anchor="middle" class="mc-og-svg-mine-txt">YOU</text>`
+          : isMed
+            ? `<rect class="mc-og-svg-med-pill" x="${(cx - 19).toFixed(1)}" y="${Math.max(2, by - 33).toFixed(1)}" width="38" height="15" rx="7.5" /><text x="${cx.toFixed(1)}" y="${Math.max(12.5, by - 22.5).toFixed(1)}" text-anchor="middle" class="mc-og-svg-med-txt">MED</text>`
+            : '';
 
-      return `<g class="mc-og-svg-bar-grp${idx === defaultActive ? ' is-active' : ''}${isMine ? ' is-mine' : ''}" tabindex="0" role="button" aria-label="${esc(readoutStr)}" data-og-bar-idx="${idx}" data-og-readout="${esc(readoutStr)}">`
+      return `<g class="mc-og-svg-bar-grp${idx === defaultActive ? ' is-active' : ''}${isMine ? ' is-mine' : ''}${isMed ? ' is-median' : ''}" tabindex="0" role="button" aria-label="${esc(readoutStr)}" data-og-bar-idx="${idx}" data-og-readout="${esc(readoutStr)}">`
         + `<rect x="${(cx - slotW / 2 + 2).toFixed(1)}" y="${padT - 12}" width="${Math.max(10, slotW - 4).toFixed(1)}" height="${plotH + padB + 8}" fill="transparent" />`
         + (isMine ? `<rect x="${(bx - 3.5).toFixed(1)}" y="${(by - 3.5).toFixed(1)}" width="${(barW + 7).toFixed(1)}" height="${(bh + 5).toFixed(1)}" rx="9" fill="none" stroke="${it.color}" stroke-width="2" stroke-dasharray="4 2" />` : '')
         + `<rect class="mc-og-svg-bar" x="${bx}" y="${by}" width="${barW.toFixed(1)}" height="${bh}" rx="6.5" fill="${it.color}" />`
-        + (isMine ? `<rect class="mc-og-svg-mine-pill" x="${(cx - 17).toFixed(1)}" y="${Math.max(2, by - 33).toFixed(1)}" width="34" height="15" rx="7.5" /><text x="${cx.toFixed(1)}" y="${Math.max(12.5, by - 22.5).toFixed(1)}" text-anchor="middle" class="mc-og-svg-mine-txt">YOU</text>` : '')
+        + badgePill
         + `<text x="${cx.toFixed(1)}" y="${Math.max(13, by - 5).toFixed(1)}" text-anchor="middle" class="mc-og-svg-pct">${esc(pctText)}</text>`
         + `<text x="${cx.toFixed(1)}" y="${(baseY + 16).toFixed(1)}" text-anchor="middle" class="mc-og-svg-grade">${esc(it.label)}</text>`
         + `<text x="${cx.toFixed(1)}" y="${(baseY + 31).toFixed(1)}" text-anchor="middle" class="mc-og-svg-cnt">${esc(it.count.toLocaleString('en-US'))}</text>`
@@ -1759,7 +1858,10 @@ window.StudyGradesMetrics = (() => {
     const defaultIdx = rows.length - 1;
     const readoutForRow = (r) => {
       if (r.avg !== null) {
-        return `${r.yr}: Avg ${letterFromAvg(r.avg)} (${r.avg.toFixed(2)}) · Fail ${r.fail.toFixed(1)}% · ${r.tot.toLocaleString('en-US')} candidates`;
+        const passFrac = 1 - (r.fail / 100);
+        const passAvg = r.avg > 0 && passFrac > 0.01 ? Math.min(5, Math.max(1, r.avg / passFrac)) : null;
+        const passPart = passAvg != null ? ` · Pass avg ${letterFromAvg(passAvg)} (${passAvg.toFixed(2)})` : '';
+        return `${r.yr}: All avg ${letterFromAvg(r.avg)} (${r.avg.toFixed(2)})${passPart} · Fail ${r.fail.toFixed(1)}% · ${r.tot.toLocaleString('en-US')} candidates`;
       }
       return `${r.yr}: Pass ${Math.max(0, 100 - r.fail).toFixed(1)}% · Fail ${r.fail.toFixed(1)}% · ${r.tot.toLocaleString('en-US')} candidates`;
     };
@@ -2322,5 +2424,6 @@ window.StudyGradesMetrics = (() => {
     normCode,
     computeOfficialPercentile,
     computePersonalGpa,
+    computeDbhDistSummary,
   };
 })();

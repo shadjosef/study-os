@@ -954,7 +954,7 @@
 
   function getDistStats(course) {
     if (course.scale === 'A-F' && Array.isArray(course.dist) && course.dist.length === 6) {
-      const vals = course.dist.map((n) => Number(n || 0));
+      const vals = course.dist.map((n) => Math.max(0, Number(n || 0)));
       const total = vals.reduce((a, b) => a + b, 0);
       const abPct = total > 0 ? ((vals[0] + vals[1]) / total) * 100 : 0;
       const aPct = total > 0 ? (vals[0] / total) * 100 : 0;
@@ -965,6 +965,36 @@
       }
       const modePct = total > 0 ? (vals[modeIdx] / total) * 100 : 0;
       const failCount = vals[5];
+
+      // Exact discrete median (50th percentile; handles odd and even candidate totals)
+      const pts = [5, 4, 3, 2, 1, 0];
+      let medianLabel = '';
+      let medianPoints = null;
+      let medianBarKey = '';
+      if (total > 0) {
+        const posLow = Math.ceil(total / 2);
+        const posHigh = Math.floor(total / 2) + 1;
+        let cum = 0;
+        let idxLow = 5;
+        let idxHigh = 5;
+        let foundLow = false;
+        let foundHigh = false;
+        for (let i = 0; i < 6; i++) {
+          cum += vals[i];
+          if (!foundLow && cum >= posLow) { idxLow = i; foundLow = true; }
+          if (!foundHigh && cum >= posHigh) { idxHigh = i; foundHigh = true; }
+        }
+        medianPoints = +((pts[idxLow] + pts[idxHigh]) / 2).toFixed(1);
+        medianLabel = idxLow === idxHigh ? GRADE_LABELS[idxLow] : `${GRADE_LABELS[idxLow]}/${GRADE_LABELS[idxHigh]}`;
+        medianBarKey = GRADE_LABELS[idxLow];
+      }
+
+      // Passing Mean GPA (A–E only, excluding F=0 — matches Norwegian/BI diploma GPA)
+      const passTotal = vals[0] + vals[1] + vals[2] + vals[3] + vals[4];
+      const passWeighted = vals[0] * 5 + vals[1] * 4 + vals[2] * 3 + vals[3] * 2 + vals[4] * 1;
+      const passAvg = passTotal > 0 ? +(passWeighted / passTotal).toFixed(2) : null;
+      const passAvgLetter = passAvg != null ? letterFromAvg(passAvg) : '';
+
       return {
         isAf: true,
         total,
@@ -975,10 +1005,15 @@
         modeLabel: GRADE_LABELS[modeIdx],
         modePct,
         failCount,
+        medianLabel,
+        medianPoints,
+        medianBarKey,
+        passAvg,
+        passAvgLetter,
       };
     }
-    const pass = Number(course.dist?.[0] || 0);
-    const fail = Number(course.dist?.[1] || 0);
+    const pass = Math.max(0, Number(course.dist?.[0] || 0));
+    const fail = Math.max(0, Number(course.dist?.[1] || 0));
     const total = pass + fail;
     const passPct = total > 0 ? (pass / total) * 100 : Math.max(0, 100 - Number(course.failPct || 0));
     return {
@@ -991,6 +1026,11 @@
       modeLabel: pass >= fail ? t('Bestått', 'Pass') : t('IB', 'Fail'),
       modePct: total > 0 ? (Math.max(pass, fail) / total) * 100 : passPct,
       failCount: fail,
+      medianLabel: pass >= fail ? t('Bestått', 'Pass') : t('IB', 'Fail'),
+      medianPoints: null,
+      medianBarKey: pass >= fail ? 'PASS' : 'FAIL',
+      passAvg: null,
+      passAvgLetter: '',
     };
   }
 
@@ -1010,14 +1050,26 @@
       ? `<p class="eb-pensum-hint"><span class="eb-pensum-count">${ebIcon('book', 13)} ${fmtInt(pensumCount)} ${pensumCount === 1 ? t('pensumbok', 'textbook') : t('pensumbøker', 'textbooks')}</span>${primaryPensum?.title ? ` <span class="eb-pensum-title-preview">· <strong>${esc(primaryPensum.title)}</strong></span>` : ''}${hasFreeOer ? `<span class="eb-free-tag">${esc(t('0 kr Open Access', 'Free Open Access'))}</span>` : ''}${diffChipHtml}</p>`
       : '';
     const highFail = Number(c.failPct || 0) >= 15;
+    const ds = getDistStats(c);
     const gradeDisplay = localizeGrade(c.grade);
     const avgTxt = c.avg != null
-      ? `${t('Snitt', 'Avg')} ${gradeDisplay} (${Number(c.avg).toFixed(2)})`
+      ? `${t('Snitt inkl. F', 'All avg')} ${gradeDisplay} (${Number(c.avg).toFixed(2)})`
       : gradeDisplay;
     const live = liveSummary[`${c.inst}:${normCode(c.code)}`] || null;
     const mySaved = getLocalGradeRecord(c);
     const isCompared = compareIds.includes(c.id);
     const gCls = gradeCssClass(c.grade);
+    const medCls = ds.isAf && ds.medianBarKey ? gradeCssClass(ds.medianBarKey) : gCls;
+    const gradeTopHtml = ds.isAf && ds.medianLabel
+      ? `<div class="eb-grade-top">
+            <span class="eb-grade-letter eb-grade-badge ${medCls}" title="${esc(`${t('Mediankarakter', 'Median grade')} ${ds.medianLabel} (${ds.medianPoints.toFixed(1)}) · ${ds.passAvg != null ? `${t('Bestått-snitt', 'Pass avg')} ${ds.passAvg.toFixed(2)} · ` : ''}${avgTxt}`)}">${esc(ds.medianLabel)}</span>
+            <span class="eb-grade-num" title="${esc(t('Mediankarakter (50-persentil)', 'Median grade (50th percentile)'))}">${esc(t('Med', 'Med'))} ${ds.medianPoints.toFixed(1)}</span>
+          </div>
+          <span class="eb-grade-subnum" title="${esc(t('Bestått-snitt (A–E) og snitt inkl. F', 'Passing avg (A–E) and overall avg incl. F'))}">${ds.passAvg != null ? `${esc(t('Bestått', 'Pass'))} ${ds.passAvg.toFixed(2)}` : ''}${ds.passAvg != null && c.avg != null ? ' · ' : ''}${c.avg != null ? `${esc(t('Snitt', 'Avg'))} ${Number(c.avg).toFixed(2)}` : ''}</span>`
+      : `<div class="eb-grade-top">
+            <span class="eb-grade-letter eb-grade-badge ${gCls}" title="${esc(avgTxt)}">${esc(gradeDisplay)}</span>
+            ${c.avg != null ? `<span class="eb-grade-num">${Number(c.avg).toFixed(2)}</span>` : ''}
+          </div>`;
     const metaParts = [
       c.credits ? `${c.credits} ${t('stp', 'ECTS')}` : '',
       localizeSemester(c.sem) || '',
@@ -1062,10 +1114,7 @@
       <button type="button" class="eb-stats-btn" data-open-detail="${esc(c.id)}" title="${esc(t('Åpne karakterfordeling, 5-års trend og studenttall', 'Open grade distribution, 5-year trend & student stats'))}">
         ${buildHistogramHtml(c)}
         <div class="eb-grade-summary">
-          <div class="eb-grade-top">
-            <span class="eb-grade-letter eb-grade-badge ${gCls}" title="${esc(avgTxt)}">${esc(gradeDisplay)}</span>
-            ${c.avg != null ? `<span class="eb-grade-num">${Number(c.avg).toFixed(2)}</span>` : ''}
-          </div>
+          ${gradeTopHtml}
           ${sparkHtml}
           <span class="eb-fail-pct${highFail ? ' is-high' : ''}">${esc(t('Stryk', 'Fail'))} ${Number(c.failPct || 0).toFixed(1)}%</span>
           <span class="eb-cand-cnt">${fmtInt(c.total)} ${esc(t('kand.', 'candidates'))}</span>
@@ -1463,11 +1512,27 @@
     const plotH = H - padT - padB;
     const baseY = padT + plotH;
 
+    let medianKey = '';
+    if (isAf && enriched.length === 6 && total > 0) {
+      const posLow = Math.ceil(total / 2);
+      let cumMed = 0;
+      for (let i = 0; i < 6; i++) {
+        cumMed += enriched[i].count;
+        if (cumMed >= posLow) {
+          medianKey = enriched[i].key;
+          break;
+        }
+      }
+    }
+
     const myNorm = String(myGrade || '').toUpperCase();
     let defaultActive = 0;
     if (myNorm) {
       const myIdx = enriched.findIndex((it) => it.key === myNorm);
       if (myIdx >= 0) defaultActive = myIdx;
+    } else if (medianKey) {
+      const medIdx = enriched.findIndex((it) => it.key === medianKey);
+      if (medIdx >= 0) defaultActive = medIdx;
     } else {
       for (let i = 1; i < enriched.length; i++) {
         if (enriched[i].count > enriched[defaultActive].count) defaultActive = i;
@@ -1475,11 +1540,12 @@
     }
 
     const formatReadout = (it) => {
+      const medTag = medianKey && medianKey === it.key ? t(' · Median', ' · Median') : '';
       if (isAf) {
         const extra = it.key === 'F'
           ? t('Strykandel i emnet', 'Fail share in course')
           : t(`Topp ${it.topPct}% · bedre enn ${it.beatPct}%`, `Top ${it.topPct}% · higher than ${it.beatPct}%`);
-        return `${it.label}: ${fmtInt(it.count)} ${t('kandidater', 'candidates')} (${it.pct.toFixed(1)}%) · ${extra}${myNorm === it.key ? t(' · Din karakter', ' · Your grade') : ''}`;
+        return `${it.label}: ${fmtInt(it.count)} ${t('kandidater', 'candidates')} (${it.pct.toFixed(1)}%) · ${extra}${medTag}${myNorm === it.key ? t(' · Din karakter', ' · Your grade') : ''}`;
       }
       return `${it.label}: ${fmtInt(it.count)} ${t('kandidater', 'candidates')} (${it.pct.toFixed(1)}%)${myNorm === it.key ? t(' · Din karakter', ' · Your grade') : ''}`;
     };
@@ -1498,15 +1564,23 @@
       const bx = +(cx - barW / 2).toFixed(1);
       const bh = Math.max(it.count > 0 ? 4 : 2, +((it.pct / axisMax) * plotH).toFixed(1));
       const by = +(baseY - bh).toFixed(1);
-      const isMine = myNorm && myNorm === it.key;
+      const isMine = Boolean(myNorm && myNorm === it.key);
+      const isMed = Boolean(medianKey && medianKey === it.key);
       const pctText = `${it.pct < 1 && it.pct > 0 ? it.pct.toFixed(1) : Math.round(it.pct)}%`;
       const readoutStr = formatReadout(it);
+      const badgePill = isMine && isMed
+        ? `<rect class="eb-svg-mine-pill" x="${(cx - 28).toFixed(1)}" y="${Math.max(2, by - 36).toFixed(1)}" width="56" height="16" rx="8" /><text x="${cx.toFixed(1)}" y="${Math.max(13.5, by - 24.5).toFixed(1)}" text-anchor="middle" class="eb-svg-mine-lbl eb-svg-mine-text">${esc(t('DIN · MED', 'YOU · MED'))}</text>`
+        : isMine
+          ? `<rect class="eb-svg-mine-pill" x="${(cx - 17).toFixed(1)}" y="${Math.max(2, by - 36).toFixed(1)}" width="34" height="16" rx="8" /><text x="${cx.toFixed(1)}" y="${Math.max(13.5, by - 24.5).toFixed(1)}" text-anchor="middle" class="eb-svg-mine-lbl eb-svg-mine-text">${esc(t('DIN', 'YOU'))}</text>`
+          : isMed
+            ? `<rect class="eb-svg-med-pill" x="${(cx - 19).toFixed(1)}" y="${Math.max(2, by - 36).toFixed(1)}" width="38" height="16" rx="8" /><text x="${cx.toFixed(1)}" y="${Math.max(13.5, by - 24.5).toFixed(1)}" text-anchor="middle" class="eb-svg-med-txt">MED</text>`
+            : '';
 
-      return `<g class="eb-svg-bar-group${idx === defaultActive ? ' is-active' : ''}${isMine ? ' is-mine' : ''}" tabindex="0" role="button" aria-label="${esc(readoutStr)}" data-bar-idx="${idx}" data-readout="${esc(readoutStr)}">
+      return `<g class="eb-svg-bar-group${idx === defaultActive ? ' is-active' : ''}${isMine ? ' is-mine' : ''}${isMed ? ' is-median' : ''}" tabindex="0" role="button" aria-label="${esc(readoutStr)}" data-bar-idx="${idx}" data-readout="${esc(readoutStr)}">
         <rect x="${(cx - slotW / 2 + 2).toFixed(1)}" y="${padT - 12}" width="${Math.max(10, slotW - 4).toFixed(1)}" height="${plotH + padB + 8}" fill="transparent" />
         ${isMine ? `<rect x="${(bx - 3.5).toFixed(1)}" y="${(by - 3.5).toFixed(1)}" width="${(barW + 7).toFixed(1)}" height="${(bh + 5).toFixed(1)}" rx="10" fill="none" stroke="${it.color}" stroke-width="2.2" stroke-dasharray="4 2" />` : ''}
         <rect class="eb-svg-bar" x="${bx}" y="${by}" width="${barW.toFixed(1)}" height="${bh}" rx="7" fill="${it.color}" />
-        ${isMine ? `<rect class="eb-svg-mine-pill" x="${(cx - 17).toFixed(1)}" y="${Math.max(2, by - 36).toFixed(1)}" width="34" height="16" rx="8" /><text x="${cx.toFixed(1)}" y="${Math.max(13.5, by - 24.5).toFixed(1)}" text-anchor="middle" class="eb-svg-mine-lbl eb-svg-mine-text">${esc(t('DIN', 'YOU'))}</text>` : ''}
+        ${badgePill}
         <text x="${cx.toFixed(1)}" y="${Math.max(14, by - 6).toFixed(1)}" text-anchor="middle" class="eb-svg-pct-lbl">${esc(pctText)}</text>
         <text x="${cx.toFixed(1)}" y="${(baseY + 18).toFixed(1)}" text-anchor="middle" class="eb-svg-grade-lbl">${esc(it.label)}</text>
         <text x="${cx.toFixed(1)}" y="${(baseY + 34).toFixed(1)}" text-anchor="middle" class="eb-svg-cnt-lbl">${esc(fmtInt(it.count))}</text>
@@ -1626,7 +1700,10 @@
 
     const readoutForRow = (r) => {
       if (r.avg !== null) {
-        return `${r.yr}: ${t('Snitt', 'Avg')} ${letterFromAvg(r.avg)} (${r.avg.toFixed(2)}) · ${t('Stryk', 'Fail')} ${r.fail.toFixed(1)}% · ${fmtInt(r.tot)} ${t('kandidater', 'candidates')}`;
+        const passFrac = 1 - (r.fail / 100);
+        const passAvg = r.avg > 0 && passFrac > 0.01 ? Math.min(5, Math.max(1, r.avg / passFrac)) : null;
+        const passPart = passAvg != null ? ` · ${t('Bestått-snitt', 'Pass avg')} ${letterFromAvg(passAvg)} (${passAvg.toFixed(2)})` : '';
+        return `${r.yr}: ${t('Snitt inkl. F', 'All avg')} ${letterFromAvg(r.avg)} (${r.avg.toFixed(2)})${passPart} · ${t('Stryk', 'Fail')} ${r.fail.toFixed(1)}% · ${fmtInt(r.tot)} ${t('kandidater', 'candidates')}`;
       }
       const passPct = Math.max(0, 100 - r.fail);
       return `${r.yr}: ${t('Bestått', 'Pass')} ${passPct.toFixed(1)}% · ${t('Stryk', 'Fail')} ${r.fail.toFixed(1)}% · ${fmtInt(r.tot)} ${t('kandidater', 'candidates')}`;
@@ -3516,6 +3593,68 @@
 
     const gCls = gradeCssClass(course.grade);
     const modeCls = gradeCssClass(stats.modeLabel);
+    const medCls = stats.medianBarKey ? gradeCssClass(stats.medianBarKey) : gCls;
+    const passAvgCls = stats.passAvgLetter ? gradeCssClass(stats.passAvgLetter) : gCls;
+    const kpiStripHtml = isAf && stats.medianLabel
+      ? `<div class="eb-kpi-strip" aria-label="${esc(t(`Nøkkeltall for ${course.code}`, `Key metrics for ${course.code}`))}">
+          <div class="eb-kpi-tile" title="${esc(t('50-persentilen i emnet — påvirkes ikke av skjev stryk-hale', '50th-percentile student grade — immune to left-skewed fail tails'))}">
+            <span class="eb-kpi-label">${esc(t('Mediankarakter', 'Median Grade'))}</span>
+            <strong class="eb-kpi-val">
+              <span class="eb-kpi-grade-pill ${medCls}">${esc(stats.medianLabel)}</span>
+              ${stats.medianPoints != null ? `<span class="eb-kpi-num">${stats.medianPoints.toFixed(1)}</span>` : ''}
+            </strong>
+            <span class="eb-kpi-sub">${esc(t('Typetall', 'Mode'))} ${esc(stats.modeLabel)} (${Math.round(stats.modePct)}%) · ${fmtInt(course.total)} ${esc(t('kand.', 'cand.'))}</span>
+          </div>
+          <div class="eb-kpi-tile" title="${esc(t('Karaktersnitt for beståtte karakterer A–E (ekskl. F = 0, som på vitnemål)', 'Mean GPA of passing grades A–E (excludes F = 0, matching Norwegian diploma GPA)'))}">
+            <span class="eb-kpi-label">${esc(t('Bestått-snitt (A–E)', 'Pass Avg (A–E)'))}</span>
+            <strong class="eb-kpi-val">
+              ${stats.passAvg != null ? `<span class="eb-kpi-grade-pill ${passAvgCls}">${esc(stats.passAvgLetter)}</span><span class="eb-kpi-num">${stats.passAvg.toFixed(2)}</span>` : '—'}
+            </strong>
+            <span class="eb-kpi-sub">${course.avg != null ? `${esc(t('Alle inkl. F:', 'All avg:'))} ${esc(localizeGrade(course.grade))} (${Number(course.avg).toFixed(2)})` : esc(t('Uten F (0)', 'Excludes F (0)'))}</span>
+            ${deltaPillHtml}
+          </div>
+          <div class="eb-kpi-tile">
+            <span class="eb-kpi-label">${esc(t('Strykprosent', 'Fail Rate'))}</span>
+            <strong class="eb-kpi-val${Number(course.failPct || 0) >= 15 ? ' is-danger' : ''}">${Number(course.failPct || 0).toFixed(1)}%</strong>
+            <span class="eb-kpi-sub">${fmtInt(stats.failCount)} ${esc(t('av', 'of'))} ${fmtInt(stats.total)} ${esc(t('strøk', 'failed'))}</span>
+          </div>
+          <div class="eb-kpi-tile">
+            <span class="eb-kpi-label">${esc(t('A + B-andel', 'A + B Share'))}</span>
+            <strong class="eb-kpi-val">${stats.abPct.toFixed(1)}%</strong>
+            <span class="eb-kpi-sub">A: ${Math.round(stats.aPct)}% · B: ${Math.round(stats.bPct)}%</span>
+          </div>
+          <div class="eb-kpi-tile" id="eb-kpi-rating-tile">
+            ${buildRatingTileHtml(live)}
+          </div>
+        </div>`
+      : `<div class="eb-kpi-strip" aria-label="${esc(t(`Nøkkeltall for ${course.code}`, `Key metrics for ${course.code}`))}">
+          <div class="eb-kpi-tile">
+            <span class="eb-kpi-label">${esc(t('Snittkarakter', 'Average Grade'))}</span>
+            <strong class="eb-kpi-val">
+              <span class="eb-kpi-grade-pill ${gCls}">${esc(localizeGrade(course.grade))}</span>
+              ${course.avg != null ? `<span class="eb-kpi-num">${Number(course.avg).toFixed(2)}</span>` : ''}
+            </strong>
+            ${deltaPillHtml}
+          </div>
+          <div class="eb-kpi-tile">
+            <span class="eb-kpi-label">${esc(t('Strykprosent', 'Fail Rate'))}</span>
+            <strong class="eb-kpi-val${Number(course.failPct || 0) >= 15 ? ' is-danger' : ''}">${Number(course.failPct || 0).toFixed(1)}%</strong>
+            <span class="eb-kpi-sub">${fmtInt(stats.failCount)} ${esc(t('av', 'of'))} ${fmtInt(stats.total)} ${esc(t('strøk', 'failed'))}</span>
+          </div>
+          <div class="eb-kpi-tile">
+            <span class="eb-kpi-label">${esc(t('Bestått-andel', 'Pass Rate'))}</span>
+            <strong class="eb-kpi-val">${stats.passPct.toFixed(1)}%</strong>
+            <span class="eb-kpi-sub">${esc(t('Bestått av', 'Passed of'))} ${fmtInt(stats.total)}</span>
+          </div>
+          <div class="eb-kpi-tile">
+            <span class="eb-kpi-label">${esc(t('Vanligste karakter', 'Most Common Grade'))}</span>
+            <strong class="eb-kpi-val"><span class="eb-kpi-grade-pill ${modeCls}">${esc(stats.modeLabel)}</span></strong>
+            <span class="eb-kpi-sub">${Math.round(stats.modePct)}% · ${fmtInt(course.total)} ${esc(t('kand.', 'candidates'))}</span>
+          </div>
+          <div class="eb-kpi-tile" id="eb-kpi-rating-tile">
+            ${buildRatingTileHtml(live)}
+          </div>
+        </div>`;
 
     dlg.innerHTML = `
       <div class="eb-dlg-head">
@@ -3531,34 +3670,7 @@
       </div>
 
       <div class="eb-dlg-body">
-        <div class="eb-kpi-strip" aria-label="${esc(t(`Nøkkeltall for ${course.code}`, `Key metrics for ${course.code}`))}">
-          <div class="eb-kpi-tile">
-            <span class="eb-kpi-label">${esc(t('Snittkarakter', 'Average Grade'))}</span>
-            <strong class="eb-kpi-val">
-              <span class="eb-kpi-grade-pill ${gCls}">${esc(localizeGrade(course.grade))}</span>
-              ${course.avg != null ? `<span class="eb-kpi-num">${Number(course.avg).toFixed(2)}</span>` : ''}
-            </strong>
-            ${deltaPillHtml}
-          </div>
-          <div class="eb-kpi-tile">
-            <span class="eb-kpi-label">${esc(t('Strykprosent', 'Fail Rate'))}</span>
-            <strong class="eb-kpi-val${Number(course.failPct || 0) >= 15 ? ' is-danger' : ''}">${Number(course.failPct || 0).toFixed(1)}%</strong>
-            <span class="eb-kpi-sub">${fmtInt(stats.failCount)} ${esc(t('av', 'of'))} ${fmtInt(stats.total)} ${esc(t('strøk', 'failed'))}</span>
-          </div>
-          <div class="eb-kpi-tile">
-            <span class="eb-kpi-label">${esc(isAf ? t('A + B-andel', 'A + B Share') : t('Bestått-andel', 'Pass Rate'))}</span>
-            <strong class="eb-kpi-val">${(isAf ? stats.abPct : stats.passPct).toFixed(1)}%</strong>
-            <span class="eb-kpi-sub">${isAf ? `A: ${Math.round(stats.aPct)}% · B: ${Math.round(stats.bPct)}%` : `${esc(t('Bestått av', 'Passed of'))} ${fmtInt(stats.total)}`}</span>
-          </div>
-          <div class="eb-kpi-tile">
-            <span class="eb-kpi-label">${esc(t('Vanligste karakter', 'Most Common Grade'))}</span>
-            <strong class="eb-kpi-val"><span class="eb-kpi-grade-pill ${modeCls}">${esc(stats.modeLabel)}</span></strong>
-            <span class="eb-kpi-sub">${Math.round(stats.modePct)}% · ${fmtInt(course.total)} ${esc(t('kand.', 'candidates'))}</span>
-          </div>
-          <div class="eb-kpi-tile" id="eb-kpi-rating-tile">
-            ${buildRatingTileHtml(live)}
-          </div>
-        </div>
+        ${kpiStripHtml}
 
         <div id="eb-exam-format-slot" class="eb-exam-fmt-slot" aria-live="polite"></div>
 

@@ -5066,14 +5066,14 @@ dialog.mc-og-dialog[open],
   min-width: 0;
   font-variant-numeric: tabular-nums;
 }
-.mc-og-modal-kpi small {
+.mc-og-modal-kpi > small {
   font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--muted);
 }
-.mc-og-modal-kpi b {
+.mc-og-modal-kpi > b {
   font-size: 17px;
   font-weight: 800;
   line-height: 1.2;
@@ -5082,10 +5082,10 @@ dialog.mc-og-dialog[open],
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.mc-og-modal-kpi b.is-fail-num {
+.mc-og-modal-kpi > b.is-fail-num {
   color: #ef4444;
 }
-.mc-og-modal-kpi span {
+.mc-og-modal-kpi > span {
   font-size: 11px;
   color: var(--muted);
   white-space: nowrap;
@@ -5177,13 +5177,20 @@ dialog.mc-og-dialog[open],
 }
 .mc-og-svg-bar-grp {
   cursor: pointer;
-  outline: none;
+  outline: none !important;
+}
+.mc-og-svg-bar-grp:focus,
+.mc-og-svg-bar-grp:focus-visible,
+.mc-og-svg-yr-pt:focus,
+.mc-og-svg-yr-pt:focus-visible {
+  outline: none !important;
 }
 .mc-og-svg-bar {
   opacity: 0.84;
   transition: opacity 0.14s ease, filter 0.14s ease;
 }
 .mc-og-svg-bar-grp:hover .mc-og-svg-bar,
+.mc-og-svg-bar-grp:focus-visible .mc-og-svg-bar,
 .mc-og-svg-bar-grp.is-active .mc-og-svg-bar,
 .mc-og-svg-bar-grp.is-mine .mc-og-svg-bar {
   opacity: 1;
@@ -5214,6 +5221,17 @@ dialog.mc-og-dialog[open],
   font-size: 9px;
   font-weight: 850;
   letter-spacing: 0.04em;
+}
+.mc-og-svg-med-pill {
+  fill: color-mix(in srgb, var(--ink) 12%, var(--panel));
+  stroke: color-mix(in srgb, var(--ink) 22%, transparent);
+  stroke-width: 1;
+}
+.mc-og-svg-med-txt {
+  fill: var(--ink);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
 }
 .mc-og-svg-fail-bar {
   fill: rgba(239, 68, 68, 0.24);

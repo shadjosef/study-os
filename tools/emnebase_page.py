@@ -171,6 +171,40 @@ def render_course_dbh_card_html(course_id: str, emnebase: dict[str, Any] | None)
     fail_pct = float(c.get("failPct") or 0)
     fail_style = "color:var(--bad, var(--ink));font-weight:700" if fail_pct >= 15 else "color:inherit;font-weight:700"
     avg_paren = f' ({float(c["avg"]):.2f} / 5.0)' if c.get("avg") is not None else ''
+    median_summary = ""
+    if c.get("scale") == "A-F" and len(dist) == 6 and sum(dist) > 0:
+        tot_af = sum(dist)
+        pts_af = [5, 4, 3, 2, 1, 0]
+        pos_lo = (tot_af + 1) // 2
+        pos_hi = (tot_af // 2) + 1
+        cum_af = 0
+        i_lo = i_hi = 5
+        got_lo = got_hi = False
+        for idx, cnt in enumerate(dist):
+            cum_af += int(cnt or 0)
+            if not got_lo and cum_af >= pos_lo:
+                i_lo = idx
+                got_lo = True
+            if not got_hi and cum_af >= pos_hi:
+                i_hi = idx
+                got_hi = True
+        med_lbl = labels[i_lo] if i_lo == i_hi else f"{labels[i_lo]}/{labels[i_hi]}"
+        med_pts = (pts_af[i_lo] + pts_af[i_hi]) / 2.0
+        pass_tot = sum(int(x or 0) for x in dist[:5])
+        pass_avg_str = ""
+        if pass_tot > 0:
+            pass_avg = sum(int(dist[i] or 0) * pts_af[i] for i in range(5)) / pass_tot
+            pass_avg_str = f' · <span {_bi_attrs("bestått-snitt (A–E)", "pass avg (A–E)")}>pass avg (A–E)</span> <strong>{pass_avg:.2f}</strong>'
+        median_summary = (
+            f'<span {_bi_attrs(f"vurderte kandidater ({years}) er mediankarakteren", f"graded candidates ({years}), median grade is")}>graded candidates ({escape(years)}), median grade is</span> '
+            f'<strong>{escape(med_lbl)} ({med_pts:.1f})</strong>{pass_avg_str} '
+            f'(<span {_bi_attrs("alle inkl. F", "all avg")}>all avg</span> {escape(str(c.get("grade")))}{avg_paren})'
+        )
+    else:
+        median_summary = (
+            f'<span {_bi_attrs(f"vurderte kandidater ({years}) er snittkarakteren", f"graded candidates ({years}), average grade is")}>graded candidates ({escape(years)}), average grade is</span> '
+            f'<strong>{escape(str(c.get("grade")))}</strong>{avg_paren}'
+        )
     code_str = str(c["code"])
     return f"""    <section class="panel seo-card" style="margin-bottom:16px">
         <span class="eyebrow" {_bi_attrs(f"Offisiell karakterstatistikk · HK-dir DBH ({years})", f"Official Grade Statistics · HK-dir DBH ({years})")}>Official Grade Statistics · HK-dir DBH ({escape(years)})</span>
@@ -178,7 +212,7 @@ def render_course_dbh_card_html(course_id: str, emnebase: dict[str, Any] | None)
           <div style="flex:1 1 280px">
             <h2 style="margin:0 0 6px" {_bi_attrs(f"{code_str} Karakterfordeling og strykprosent", f"{code_str} Grade Distribution & Fail Rate")}>{escape(code_str)} Grade Distribution &amp; Fail Rate</h2>
             <p class="muted" style="margin:0 0 8px;font-size:14px">
-              <span {_bi_attrs("Blant", "Across")}>Across</span> <strong>{int(c.get("total") or 0):,}</strong> <span {_bi_attrs(f"vurderte kandidater ({years}) er snittkarakteren", f"graded candidates ({years}), average grade is")}>graded candidates ({escape(years)}), average grade is</span> <strong>{escape(str(c.get("grade")))}</strong>{avg_paren} <span {_bi_attrs("med", "with a")}>with a</span> <strong style="{fail_style}">{fail_pct:.1f}% <span {_bi_attrs("strykprosent", "fail rate")}>fail rate</span></strong>{also_note}.
+              <span {_bi_attrs("Blant", "Across")}>Across</span> <strong>{int(c.get("total") or 0):,}</strong> {median_summary} <span {_bi_attrs("med", "with a")}>with a</span> <strong style="{fail_style}">{fail_pct:.1f}% <span {_bi_attrs("strykprosent", "fail rate")}>fail rate</span></strong>{also_note}.
             </p>
             <div class="seo-cta-row" style="margin:0">
               <a class="ghost-btn" href="../emnebase.html?q={escape(code_str, quote=True)}&amp;report=1" {_bi_attrs("Logg eksamenskarakter (anonymt) & 5-års trend →", "Log exam grade (anon) & 5-yr trend →")}>Log exam grade (anon) &amp; 5-yr trend →</a>
