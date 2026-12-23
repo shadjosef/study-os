@@ -1,6 +1,6 @@
 # Publishing **Study-OS Sync** to the Chrome Web Store
 
-This guide summarizes the upload steps for `canvas-sync-extension/` (**v1.9.0**, Manifest V3, live Chrome Web Store ID `fmicoggjnplakkankhdjfdebbclohmih`). For the canonical, always-up-to-date copy-paste Store Listing, permission justifications, and privacy disclosures, use [`canvas-sync-extension/CHROMEWEBSTORE.md`](../canvas-sync-extension/CHROMEWEBSTORE.md).
+This guide summarizes the upload steps for `canvas-sync-extension/` (**v1.9.2**, Manifest V3, live Chrome Web Store ID `fmicoggjnplakkankhdjfdebbclohmih`). For the canonical, always-up-to-date copy-paste Store Listing, permission justifications, and privacy disclosures, use [`canvas-sync-extension/CHROMEWEBSTORE.md`](../canvas-sync-extension/CHROMEWEBSTORE.md).
 
 ---
 
@@ -8,7 +8,7 @@ This guide summarizes the upload steps for `canvas-sync-extension/` (**v1.9.0**,
 
 | Asset | Exact path | Notes |
 | --- | --- | --- |
-| **Extension ZIP** | `https://studyos.no/downloads/study-os-sync-extension.zip` (built by `python3 tools/build_public_site.py` or `bash canvas-sync-extension/package-extension.sh`) | Manifest V3 (`v1.9.0`), `icons/` included, `store-assets/` excluded |
+| **Extension ZIP** | `https://studyos.no/downloads/study-os-sync-extension.zip` (built by `python3 tools/build_public_site.py` or `bash canvas-sync-extension/package-extension.sh`) | Manifest V3 (`v1.9.2`), `icons/` included, `store-assets/` excluded |
 | **Store Icon (128×128)** | `canvas-sync-extension/icons/icon-128.png` | Bundled in ZIP and ready for CWS Store Icon |
 | **Small Promo Tile (440×280)** | `canvas-sync-extension/store-assets/promo-small-440x280.png` | 24-bit RGB PNG, no transparency |
 | **Marquee Promo Tile (1400×560)** | `canvas-sync-extension/store-assets/promo-marquee-1400x560.png` | 24-bit RGB PNG, no transparency |
@@ -27,7 +27,7 @@ This guide summarizes the upload steps for `canvas-sync-extension/` (**v1.9.0**,
 
 1. Open **https://chrome.google.com/webstore/devconsole** signed in to the Study-OS developer account.
 2. Open the existing **Study-OS Sync** item (`fmicoggjnplakkankhdjfdebbclohmih`) → **Package** → **Upload new package**.
-3. Upload the freshly built `study-os-sync-extension.zip` (or `study-os-sync-v1.9.0-clean.zip` from `bash canvas-sync-extension/package-extension.sh`).
+3. Upload the freshly built `study-os-sync-extension.zip` (or `study-os-sync-v1.9.2-clean.zip` from `bash canvas-sync-extension/package-extension.sh`).
 
 ---
 

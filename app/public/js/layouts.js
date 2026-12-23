@@ -4,6 +4,7 @@ window.StudyLayout = (() => {
   const { esc, workClock } = window.StudyUI;
   const key = 'study-os-layout-v2';
   const standard = { title: 'Difficulty (Default)', dlpfc: false, budget: true, performance: true, screen: true };
+  const calm = { title: 'Calm Essentials (Minimal UI)', dlpfc: false, budget: false, performance: false, screen: false };
   const focusTiers = { title: 'Focus Tiers (Deep/Applied/Light)', dlpfc: true, budget: true, performance: true, screen: true };
   const fields = ['dlpfc', 'budget', 'performance', 'screen'];
   const dialog = document.getElementById('layout-dialog');
@@ -52,7 +53,7 @@ window.StudyLayout = (() => {
   }
 
   function presets() {
-    return [standard, focusTiers, ...saved];
+    return [standard, calm, focusTiers, ...saved];
   }
 
   function edit(preset) {
@@ -72,7 +73,6 @@ window.StudyLayout = (() => {
   }
 
   function open(fromBreak = true) {
-    if (!onBreak()) return;
     returnToBreak = Boolean(fromBreak);
     refreshPicker();
     edit(active);
@@ -88,7 +88,7 @@ window.StudyLayout = (() => {
   }
 
   function clockTick() {
-    if (dialog.open && !onBreak()) close();
+    // Layout customization stays accessible anytime so students can simplify UI on demand.
   }
 
   function label(tier) {
@@ -102,10 +102,9 @@ window.StudyLayout = (() => {
   picker.onchange = () => edit(presets()[Number(picker.value)]);
   form.onsubmit = (event) => {
     event.preventDefault();
-    if (!onBreak()) return close();
     try {
       const preset = fromForm();
-      const builtIn = [standard, focusTiers].find((option) => option.title === preset.title);
+      const builtIn = [standard, calm, focusTiers].find((option) => option.title === preset.title);
       if (builtIn && fields.some((field) => preset[field] !== builtIn[field])) {
         throw new Error('Give your customized preset a new name.');
       }

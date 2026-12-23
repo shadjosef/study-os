@@ -13028,13 +13028,16 @@ body.runner-split-wide.runner-split-ref .container {
 
 @media (min-width: 821px) {
   :root {
-    --runner-rail-width: 42px;
+    --runner-rail-width: 0px;
     --explorer-w: 304px;
   }
-  body {
+  body.in-runner,
+  body.explorer-open {
+    --runner-rail-width: 42px;
     padding-left: var(--runner-rail-width);
   }
-  .runner-rail {
+  body.in-runner .runner-rail,
+  body.explorer-open .runner-rail {
     display: flex;
     z-index: 66;
   }
@@ -13081,7 +13084,24 @@ body.runner-split-wide.runner-split-ref .container {
 }
 
 .runner-meta-actions .runner-mobile-notes-btn {
-  display: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  font-weight: 600;
+}
+.runner-meta-actions .runner-mobile-notes-btn:hover {
+  background: color-mix(in srgb, var(--accent) 15%, var(--panel));
+}
+body.runner-split-ref .runner-meta-actions .runner-mobile-notes-btn {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+html[data-theme="dark"] body.runner-split-ref .runner-meta-actions .runner-mobile-notes-btn {
+  color: #091512;
 }
 
 @media (max-width: 759px) {
@@ -29675,7 +29695,7 @@ html.has-resume-banner #resume-banner[hidden] {
     }
   }
 
-  @container topbar (max-width: 1340px) {
+  @container topbar (max-width: 1520px) {
     #global-header .topbar-inner {
       padding: 6px 12px;
       gap: 6px;
@@ -32861,4 +32881,204 @@ html[data-theme="dark"] .wfg-tag-key { color: #6ee7b7; }
   .wfg-course-row,
   .wfg-ext-steps { grid-template-columns: 1fr; }
   .wfg-report-hero { flex-direction: column; align-items: flex-start; }
+}
+
+/* ==========================================================================
+   Calm Connected-Loop UX (Home Loop Strip, Compact Exam Bar, Pad Menu, Check-in)
+   ========================================================================== */
+.home-loop-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  flex-wrap: wrap;
+}
+.home-loop-step {
+  flex: 1 1 180px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+.home-loop-step:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--panel);
+  transform: translateY(-1px);
+}
+.home-loop-num {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.home-loop-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.home-loop-copy strong {
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-loop-copy small {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-loop-arrow {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  flex: 0 0 auto;
+}
+@media (max-width: 720px) {
+  .home-loop-arrow { display: none; }
+  .home-loop-step { flex: 1 1 100%; }
+}
+
+.exam-logistics-strip:has(> .el-compact-bar) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.el-compact-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--el-accent, var(--accent));
+  background: var(--panel);
+}
+.el-compact-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.el-compact-note {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.el-compact-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.acct-pad-more {
+  position: relative;
+  display: inline-block;
+}
+.acct-pad-more > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.acct-pad-more > summary::-webkit-details-marker { display: none; }
+.acct-pad-more[open] > summary {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.acct-pad-more-menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel-alt);
+}
+
+.checkin-loop-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.checkin-next-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.checkin-upi-sub {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+#checkin-modal .metrics-grid {
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 8px;
+}
+
+.mc-telemetry-details {
+  margin: 0 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  padding: 8px 14px;
+}
+.mc-telemetry-summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mc-telemetry-details[open] .mc-telemetry-strip {
+  margin-top: 10px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+@media (min-width: 821px) {
+  body:not(.in-runner):not(.explorer-open) #global-header .brand .brand-logo {
+    display: block;
+  }
+  .ref-reader-bar-left {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+  .ref-breadcrumb-name {
+    min-width: 90px;
+  }
+}
+.rsk-practice-btn {
+  color: var(--accent);
+  font-weight: 600;
 }

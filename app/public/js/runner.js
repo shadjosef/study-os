@@ -4153,7 +4153,7 @@ window.StudyRunner = (() => {
           : isSynced && !hasCanvasFileId
           ? 'This exam PDF is not stored under a direct Canvas file ID — drop your copy here, open Canvas Files, or unlock with an access code.'
           : isSynced
-          ? 'Open directly on BI Canvas, drop your downloaded PDF here, or reload Study-OS Sync v1.9.0 in Chrome for auto-inline loading.'
+          ? 'Open directly on BI Canvas, drop your downloaded PDF here, or reload Study-OS Sync v1.9.2 in Chrome for auto-inline loading.'
           : 'Course PDFs &amp; slides stay copyright-safe. Unlock with your class access code, sync Canvas, or drop your own PDF copy.';
         return `<div class="source-gate-card source-gate-compact source-gate-canvas" data-local-dropzone data-course-id="${esc(q.courseId)}" data-source-id="${esc(c.sourceId)}" data-source-kind="canvas" data-source-title="${esc(c.title)}" data-source-page="${esc(c.page || 1)}">
           <div class="source-gate-copy">
@@ -6994,18 +6994,23 @@ window.StudyRunner = (() => {
               <p class="muted" style="margin:4px 0 0;font-size:13px">${cardDesc}</p>
               <div class="acct-paper-actions">
                 ${phoneCameraBtnHtml}
-                ${livePadTogglePillHtml}
-                ${padSnapBtnHtml}
-                ${gnBackupBtnHtml}
-                ${livePeekBtnHtml}
-                ${ipadPairBtnHtml}
-                ${pasteDraftBtnHtml}
                 <label class="mini-tool-btn draft-img-add-btn" title="Attach or paste photo of handwritten work (⌘V)">
                   ${isPhoneTouch ? `${icon('image', { size: 14 })}<span>Gallery</span>` : `${icon('camera', { size: 14 })}<span>Photo</span>`}
                   <input type="file" id="inp-draft-image-file" accept="image/*" multiple hidden>
                 </label>
-                ${autoCheckToggleHtml}
-                <button type="button" class="mini-tool-btn" data-open-pad-guide="1" title="Watch the 18s Live Pad Studio visual guide">? Pad Guide</button>
+                ${livePadTogglePillHtml}
+                ${pasteDraftBtnHtml}
+                <details class="acct-pad-more">
+                  <summary class="mini-tool-btn">Tablet &amp; Pad Tools ▾</summary>
+                  <div class="acct-pad-more-menu">
+                    ${padSnapBtnHtml}
+                    ${gnBackupBtnHtml}
+                    ${livePeekBtnHtml}
+                    ${ipadPairBtnHtml}
+                    ${autoCheckToggleHtml}
+                    <button type="button" class="mini-tool-btn" data-open-pad-guide="1" title="Watch the 18s Live Pad Studio visual guide">? Pad Guide</button>
+                  </div>
+                </details>
               </div>
               ${ipadPairPanelHtml}
             </div>
@@ -7397,7 +7402,7 @@ window.StudyRunner = (() => {
           <span class="runner-topic-label">${esc(questionTopic?.title || 'Topic ' + q.topicId)}</span>
         </div>
         <div class="runner-meta-actions" role="group" aria-label="Question actions">
-          ${canOpenReference ? `<button type="button" class="st-btn runner-pill-tool runner-mobile-notes-btn" data-gate-open-ref title="Course Notes &amp; Formulas${esc(shortcutParen(sc.reference))}">Notes</button>` : ''}
+          ${canOpenReference ? `<button type="button" class="st-btn runner-pill-tool runner-mobile-notes-btn" data-gate-open-ref title="Open split Course Notes &amp; Formulas${esc(shortcutParen(sc.reference))}">Notes${sc.reference ? ` (${esc(sc.reference.toUpperCase())})` : ''}</button>` : ''}
           ${
             isBlindUnfinished
               ? `<button type="button" class="st-btn runner-pill-tool ${st.flagged ? 'active-revisit' : ''}" id="btn-flag-exam" title="Flag question for review${esc(shortcutParen(sc.flag))}">
@@ -8025,6 +8030,13 @@ window.StudyRunner = (() => {
 
     card.querySelectorAll('[data-gate-open-ref]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (window.innerWidth >= 1024 && document.getElementById('run-ref-btn')) {
+          const isTogglePill = btn.classList.contains('runner-mobile-notes-btn');
+          if (isTogglePill || !document.body.classList.contains('runner-split-ref')) {
+            document.getElementById('run-ref-btn').click();
+          }
+          return;
+        }
         openReferenceDrawer(activeRun.courseMeta, q.obsidianLink?.file || '', '', { question: q, bank: activeRun.bank });
         markQuestionRefOpened(q, st, true);
       });
@@ -10909,7 +10921,7 @@ window.StudyRunner = (() => {
         && resolveSmartNextExamIdx(activeRun, activeRun.index) < 0)
     );
     const isGradedExam = examFinished || (activeRun.mode === 'exam' && activeRun.retryFailedOnly && m.reviewed > 0);
-    const shouldPromptFeedback = writingEntries.length > 0 || isGradedExam || m.activeSec >= CHECKIN_MIN_ACTIVE_SEC;
+    const shouldPromptFeedback = writingEntries.length > 0 || isGradedExam || m.reviewed >= 3 || m.activeSec >= CHECKIN_MIN_ACTIVE_SEC;
     if (!shouldPromptFeedback) {
       finalizeSession(false);
       return;
@@ -11133,19 +11145,48 @@ window.StudyRunner = (() => {
         : '';
     hdr.innerHTML = `
       <span class="eyebrow">${esc(activeRun.courseMeta.shortTitle)} · ${activeRun.mode === 'exam' ? (examFinished ? (activeRun.retryFailedOnly ? 'Retry finished' : 'Exam finished') : 'Exam progress') : 'Run Summary'}</span>
-      <h2>${m.reviewed} / ${m.total} Verified · Run UPI ${m.liveUpi ?? '—'}</h2>
+      <h2>${m.reviewed} / ${m.total} Completed${m.reviewed ? ` · ${Math.round(m.avgAcc * 100)}% Accuracy` : ''}${m.liveUpi != null ? ` <span class="checkin-upi-sub" data-layout-performance>· UPI ${m.liveUpi}</span>` : ''}</h2>
       ${scoringNote ? `<p class="muted">${esc(scoringNote)}</p>` : ''}
       ${examGradeHtml}
       ${examBreakdownHtml}
       ${writingHtml}
       <div class="metrics-grid" style="margin:12px 0 4px">
-        <div class="metric-tile"><small>Beat Adamlite</small><b>${m.beatCount} / ${m.reviewed || 0}</b></div>
+        <div class="metric-tile"><small>On-Pace Tasks</small><b>${m.beatCount} / ${m.reviewed || 0}</b></div>
         <div class="metric-tile"><small>Accuracy</small><b>${m.reviewed ? Math.round(m.avgAcc * 100) + '%' : '—'}</b></div>
-        <div class="metric-tile"><small>Run Focus</small><b>${clockSec(m.activeSec)}</b><small>${activeRun.sessionFocusSwitches || 0} focus sw.</small></div>
-        <div class="metric-tile"><small>Screen Today</small><b>${esc(scr.screenLabel || '0m')}</b><small>${esc(scr.offScreenLabel || '0m')} off-screen</small></div>
+        <div class="metric-tile"><small>Active Focus</small><b>${clockSec(m.activeSec)}</b><small>${activeRun.sessionFocusSwitches || 0} focus sw.</small></div>
+        <div class="metric-tile" data-layout-screen><small>Screen Today</small><b>${esc(scr.screenLabel || '0m')}</b><small>${esc(scr.offScreenLabel || '0m')} off-screen</small></div>
       </div>
     `;
     mountExamWritingReview(hdr, activeRun, writingEntries);
+
+    const nextSlot = document.getElementById('checkin-next-actions');
+    if (nextSlot) {
+      const missedWithRef = activeRun.questionIds
+        .map((qid) => ({ q: activeRun.questionsById[qid], st: activeRun.items[qid] }))
+        .find(({ q, st }) => q && st && (st.status === 'revisit' || (st.accuracy != null && st.accuracy < 0.8)) && (q.obsidianLink?.heading || activeRun.courseMeta?.obsidian?.mainReference));
+      const runCourseId = activeRun.courseMeta?.courseId || '';
+      const reviewHeading = missedWithRef?.q?.obsidianLink?.heading || '';
+      const hasCourseRef = Boolean(activeRun.courseMeta?.obsidian?.mainReference);
+      const btns = [];
+      if (missedWithRef && hasCourseRef) {
+        btns.push(`<button type="button" class="ghost-btn" id="btn-checkin-review-notes">Review Missed in Notes →</button>`);
+      } else if (hasCourseRef) {
+        btns.push(`<button type="button" class="ghost-btn" id="btn-checkin-review-notes">Open Course Notes →</button>`);
+      }
+      btns.push(`<button type="button" class="ghost-btn" id="btn-checkin-open-schedule">View Schedule →</button>`);
+      nextSlot.innerHTML = btns.join('');
+      nextSlot.querySelector('#btn-checkin-review-notes')?.addEventListener('click', async () => {
+        await finalizeSession(false, { skipNavigate: true });
+        window.StudyApp?.navigate?.('references', {
+          courseId: runCourseId,
+          heading: reviewHeading || undefined,
+        });
+      });
+      nextSlot.querySelector('#btn-checkin-open-schedule')?.addEventListener('click', async () => {
+        await finalizeSession(false, { skipNavigate: true });
+        window.StudyApp?.navigate?.('schedule');
+      });
+    }
 
     if (activeRun.mode === 'exam') {
       const snapshotRunCfg = {
@@ -11714,7 +11755,6 @@ window.StudyRunner = (() => {
 
     // End-of-run metrics summary modal (objective telemetry only — no manual sliders)
     document.getElementById('checkin-save-btn')?.addEventListener('click', () => finalizeSession(false));
-    document.getElementById('checkin-skip-btn')?.addEventListener('click', () => finalizeSession(false));
 
     // Add concise 1-line fallback & Vimium exclusion tip in Settings -> Keyboard Shortcuts footer
     const scFoot = document.querySelector('.settings-shortcuts-foot');

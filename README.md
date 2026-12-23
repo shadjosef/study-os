@@ -1,234 +1,177 @@
-<div align="center">
-
-<br/>
-
-<a href="https://studyos.no/">
-  <img src="docs/screenshots/brand-icon.png" alt="Study-OS" width="116" height="116" />
-</a>
-
-<h1>Study-OS</h1>
-
-<p>
-  <strong>The university study workbench; an open-source, local-first workspace for verified exams, course notes, timetables, and Canvas sync.</strong><br/>
-  Practice past exam problems beside comprehensive reference sheets, fill interactive accounting worksheets with instant feedback, pace against AI-Par timers, and sync Canvas &amp; TimeEdit in one click.<br/>
-  Web · macOS · Windows · Linux · Chrome Extension · VS Code
+<p align="center">
+  <a href="https://studyos.no/">
+    <img src="docs/screenshots/brand-icon.png" alt="Study-OS" width="112" height="112" />
+  </a>
 </p>
 
-<p>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-147d64?style=flat-square&labelColor=334155" alt="License: MIT" /></a>
-  <img src="https://img.shields.io/badge/built%20with-Rust%2FWASM%20%C2%B7%20Zero--dep%20JS%20%C2%B7%20Python-147d64?style=flat-square&labelColor=334155" alt="Built with Rust/WASM, zero-dep JS & Python" /><br/>
-  <img src="https://img.shields.io/badge/runs%20on-Web%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-147d64?style=flat-square&labelColor=334155" alt="Runs on Web, macOS, Windows, Linux" />
-  <img src="https://img.shields.io/badge/tests-235%20passing-0f5f4c?style=flat-square&labelColor=334155" alt="235 automated tests passing" /><br/>
-  <img src="https://img.shields.io/badge/local--first-EU%20GDPR-0f5f4c?style=flat-square&labelColor=334155" alt="Local-first EU GDPR" />
-  <a href="https://github.com/shadjosef/study-os/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/shadjosef/study-os/ci.yml?style=flat-square&label=CI&labelColor=334155" alt="Study-OS CI" /></a>
-  <a href="https://github.com/shadjosef/study-os/actions/workflows/pages.yml"><img src="https://img.shields.io/github/actions/workflow/status/shadjosef/study-os/pages.yml?style=flat-square&label=Pages&labelColor=334155" alt="Deploy Static Hub" /></a>
+<h1 align="center">Study-OS</h1>
+
+<p align="center">
+  <b>Your university semester, minus the tab chaos.</b><br/>
+  Sync Canvas once. Connect structured course notes, active-recall skeletons, exam practice, and deadlines — and scale the shared course workspace across your entire university.
 </p>
 
-<p>
-  <a href="https://studyos.no/"><img src="https://img.shields.io/badge/OPEN%20STUDYOS.NO-147d64?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Open Study-OS on studyos.no" /></a>
-  <a href="https://github.com/shadjosef/study-os/releases/latest"><img src="https://img.shields.io/github/v/release/shadjosef/study-os?style=for-the-badge&label=DOWNLOAD%20DESKTOP&color=334155&labelColor=1e293b" alt="Download Latest Study-OS Desktop Edition" /></a>
+<p align="center">
+  <a href="https://studyos.no/"><img src="https://img.shields.io/badge/Open-studyos.no-0e7c64?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Open studyos.no" /></a>
+  <a href="https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih"><img src="https://img.shields.io/badge/Chrome%20Sync-v1.9.2-1e293b?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Study-OS Sync v1.9.2 Chrome Extension" /></a>
+  <a href="https://github.com/shadjosef/study-os/releases/latest"><img src="https://img.shields.io/github/v/release/shadjosef/study-os?style=for-the-badge&label=Desktop&color=334155&labelColor=1e293b" alt="Latest Desktop Release" /></a>
+  <a href="https://github.com/shadjosef/study-os/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/shadjosef/study-os/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="Study-OS CI" /></a>
+</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/21%20NO%20Unis%20%2B-*.instructure.com-0e7c64?style=flat-square&labelColor=334155" alt="21 Norwegian Universities and any Instructure Canvas campus" />
+  <img src="https://img.shields.io/badge/stack-Rust%2FWASM%20%C2%B7%20Zero--dep%20JS%20%C2%B7%20Python-0e7c64?style=flat-square&labelColor=334155" alt="Rust/WASM, zero-dependency JS, and Python stdlib" />
+  <img src="https://img.shields.io/badge/privacy-Local--First%20EU%20GDPR-0f5f4c?style=flat-square&labelColor=334155" alt="Local-First EU GDPR" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f5f4c?style=flat-square&labelColor=334155" alt="MIT License" /></a>
 </p>
 
-<p>
-  <a href="https://studyos.no/"><strong>Open Study-OS</strong></a> ·
-  <a href="https://studyos.no/welcome.html"><strong>Interactive Tour</strong></a> ·
-  <a href="https://studyos.no/notes.html">Course Notes</a> ·
-  <a href="https://studyos.no/bi-canvas-timeedit-sync.html">Chrome Extension</a> ·
-  <a href="docs/DESKTOP_TELEMETRY.md">Desktop Edition</a> ·
+<p align="center">
+  <a href="https://studyos.no/"><strong>Open studyos.no</strong></a> ·
+  <a href="https://studyos.no/welcome.html">Interactive Tour</a> ·
+  <a href="#how-it-connects">How it connects</a> ·
+  <a href="#how-it-scales-with-every-canvas-sync">How it scales</a> ·
+  <a href="#quick-start">Quick start</a> ·
   <a href="https://studyos.no/universities.html">21 Universities</a> ·
   <a href="https://studyos.no/norsk.html">Norsk</a>
 </p>
 
-<br/>
-
-<a href="https://studyos.no/welcome.html">
-  <img src="app/public/og-image.png" alt="Study-OS — Built with Rust. Engineered for exam speed: 1,776+ practice questions, 9 courses, 10 sheets, 120Hz Rust Pad, and Liquid Glass mobile" width="900" />
-</a>
-
-<p><sub>Study-OS on desktop &amp; mobile — 1,776+ real university exam questions, sub-millisecond Rust ⌘K search, 120Hz tablet ink studio, Liquid Glass 5-tab mobile dock, and 1-click Canvas + WISEflow sync.</sub></p>
-
-</div>
-
-> [!NOTE]
-> **Built with Rust & WebAssembly in Oslo for university exam season.** Study-OS is free, ad-free, and open source (`MIT`). Works out of the box with **1,776+ curated BI Norwegian Business School exercises across 9 courses** (including Spring 2027 `EBA 1180` & `EBA 2904`), `<1ms` Rust `⌘K` search (`39 KB`), **120Hz Rust Pad Ink Studio** (`49 KB`) with Solo Math & Phone AI Companion, and connects to **all 21 Norwegian universities & colleges** (BI, NTNU, UiO, NHH, UiB, UiA, OsloMet, UiS, UiT, USN, NMBU, HVL, Kristiania, Nord, INN, HiØ, MF, VID, AHO, NIH, KHiO) plus any `*.instructure.com` Canvas school.
-
-<p align="center">
-  <a href="#walkthrough">Walkthrough</a> ·
-  <a href="#verified-exercises--interactive-worksheets">Verified Exercises</a> ·
-  <a href="#comprehensive-reference-sheets">Reference Sheets</a> ·
-  <a href="#adaptive-schedule--calendar-sync">Schedule &amp; Calendar</a> ·
-  <a href="#metrics-telemetry--opt-in-desktop-control">Metrics &amp; Desktop</a> ·
-  <a href="#leaderboard-study-pods--1v1-duels">Leaderboard</a> ·
-  <a href="#1-click-canvas-timeedit--ed-sync">Canvas Sync</a> ·
-  <a href="#vs-code-companion-ai-tutor--mcp">VS Code &amp; MCP</a> ·
-  <a href="#how-its-built">How it's built</a> ·
-  <a href="#get-started">Get started</a>
-</p>
-
----
-
-## Walkthrough
-
 <p align="center">
   <a href="https://studyos.no/">
-    <img src="docs/screenshots/study-os-demo.gif" alt="Live interactive walkthrough of Study-OS — verified exercises, live timer vs AI Par, accounting fill-in-the-slots grading, comprehensive reference sheets, TimeEdit calendar schedule, and leaderboard" width="880" />
+    <img src="docs/screenshots/hero-connected-workspace.webp" alt="Study-OS 3-pane connected workspace showing auto-matched Reference Notes and Figure diagram open beside an active exam task with Target pace bar" width="100%" />
   </a>
 </p>
-<p align="center"><sub>Live recording: scrolling verified past-exam exercises, racing the AI-Par timer, filling &amp; grading accounting slots, opening context-matched reference sheets, inspecting the TimeEdit-synced schedule, and browsing the live leaderboard.</sub></p>
+<p align="center"><sub><b>Study-OS Workspace</b> · Auto-matched Reference Notes &amp; diagrams docked beside the active exam question (press <code>O</code>), with live target pace and instant verified checking.</sub></p>
+
+<details>
+<summary><b>Table of contents</b></summary>
+
+- [Why Study-OS](#why-study-os)
+- [How it connects](#how-it-connects)
+- [How it scales with every Canvas Sync](#how-it-scales-with-every-canvas-sync)
+- [Quick start](#quick-start)
+- [Engineering & benchmarks](#engineering--benchmarks)
+
+</details>
 
 ---
 
-## Verified Exercises & Interactive Worksheets
+## Why Study-OS
 
-<p align="center">
-  <img src="docs/screenshots/exercises-verified-light.png" alt="Study-OS verified exercises table showing Exam Priority, Tutoring, Book, and AI sources with DLPFC difficulty and AI-Par horizons" width="880" />
-</p>
-<p align="center"><sub>Verified question bank with source provenance (Past Exams, Tutoring, Book Exercises, AI Practice), difficulty tiers, and Learn/Exam AI-Par pacing targets.</sub></p>
-
-- **1,776+ curated exercises across 9 subjects** (Economics, Accounting & Finance, OB & Leadership, Python, Mathematics I & II / Spring `EBA 1180`, Statistics & Monte Carlo `EBA 2904`, Databases `EBA 3420`, and AI Ethics `EBA 3520`). Filter by source (`Real BI Tasks Only`, `Past Exams`, `Exercises & Tutoring`, `Book Exercises`, `AI Practice`), topic, worksheet format, or cognitive difficulty (`High / Med / Low DLPFC`).
-- **Rust + WebAssembly instant feel.** Sub-millisecond `⌘K` full-text search via `studyos_search.wasm` (`39 KB`), **120Hz Live Pad Studio** (`/snap.html?solo=1`) powered by `pad_ink_engine.wasm` (`49 KB`) with Solo Pad Math Mode, Cloudflare Durable Objects (`PadRoomDO`) PC mirroring & Phone AI Vision, and local `PdfCraft WASM` up to `260 MB` per PDF.
-- **Fill-in-the-slot accounting worksheets.** Enter numeric answers directly into structured multi-part statements and get instant right/wrong grading, exact expected values, exam pitfalls, and worked solutions.
-- **Live counting timer vs. AI Par.** Every question runs a live pace bar comparing your elapsed time against the calibrated `Adamlite Par` horizon (`Beat-AI` accuracy-gated mastery + FSRS-5 spaced repetition).
-- **Light and dark themes, both designed to be easy on the eyes for long sessions.**
+**21 Norwegian universities + any `*.instructure.com` campus · `<1 ms` Rust `⌘K` search · 120Hz tablet ink · `0` runtime npm deps · `0 NOK` (`MIT`)**
 
 <table>
   <tr>
-    <td width="50%" align="center">
-      <img src="docs/screenshots/home-light.png" alt="Study-OS Home Hub in crisp Light Mode with course completion progress bars and next exam countdown" /><br/>
-      <sub>Course Hub in light mode with live mastery bars and exam countdowns</sub>
+    <td width="33%" valign="top">
+      <b>Scales with Canvas Sync</b><br/>
+      Every student who syncs Canvas builds the shared course graph, syllabus topics, exam formats, and deduplicated reference sheets for their school.
     </td>
-    <td width="50%" align="center">
-      <img src="docs/screenshots/workspace-dark.png" alt="Study-OS 3-Pane Workspace in Dark Mode showing Economics KaTeX reference notes beside the exam task and answer pane" /><br/>
-      <sub>3-pane workspace in dark mode with KaTeX notes open beside the task</sub>
+    <td width="33%" valign="top">
+      <b>One connected study loop</b><br/>
+      Move seamlessly from Home → Notes &amp; Recall Skeleton → chapter-matched tasks → Split Notes (<code>O</code>) → Mastery &amp; Schedule without tab chaos.
+    </td>
+    <td width="33%" valign="top">
+      <b>Rust + WASM native feel</b><br/>
+      Sub-millisecond <code>⌘K</code> search (<code>39 KB</code> WASM), 120Hz stylus ink (<code>49 KB</code> WASM), and client-side <code>260 MB</code> PDF reading with zero npm runtime bloat.
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top">
+      <b>Local-first privacy</b><br/>
+      Copyrighted Canvas PDFs stay in browser IndexedDB (<code>0</code> bytes uploaded). Extension reads run strictly inside signed-in tabs with zero password export.
+    </td>
+    <td width="33%" valign="top">
+      <b>Exam-day rigor</b><br/>
+      Timed WISEflow <code>FLOWmulti</code> worksheets (<code>±2%</code> numeric grading), blind exam mode, post-exam SHA-256 receipt grading, and FSRS-5 spaced repetition.
+    </td>
+    <td width="33%" valign="top">
+      <b>Open &amp; auditable</b><br/>
+      MIT licensed, <code>412</code> unit tests + Chromium E2E, EU-jurisdiction Cloudflare D1, and an optional zero-pip Python local companion (<code>127.0.0.1:8765</code>).
     </td>
   </tr>
 </table>
 
 ---
 
-## Comprehensive Reference Sheets
+## How it connects
+
+University tools usually scatter your semester across Canvas, PDFs, notes apps, timetables, and quiz sites. Study-OS links them into **one four-step loop** so you always know where you are and what comes next:
+
+```text
+1. Home (Courses & Sync) ──▶ 2. Notes & Recall Skeleton ──▶ 3. Matching Practice + Split Notes (O) ──▶ 4. Summary & Adaptive Schedule
+```
 
 <p align="center">
-  <img src="docs/screenshots/notes-reference-light.png" alt="Study-OS Course Reference Notes Hub showing 3-column chapter outline, syllabus coverage, and structured worked examples" width="880" />
+  <a href="https://studyos.no/">
+    <img src="docs/screenshots/study-os-flow.webp" alt="Animated walkthrough of the connected Study-OS workflow: Home -> Notes & Recall Skeleton -> Chapter-matched Practice Task with Split Reference (O) -> Run Summary & Adaptive Schedule" width="100%" />
+  </a>
 </p>
-<p align="center"><sub>Course-aligned semester reference sheets with chapter outline, formula finder, worked flagship problems, and instant search.</sub></p>
+<p align="center"><sub><b>Full connected flow (real app capture)</b> · Home → Notes &amp; Recall Skeleton → <code>Practice L2 →</code> → Active Task + Split Notes (<code>O</code>) → Checked Solution → Run Summary &amp; Schedule.</sub></p>
 
-- **Auto-matched `Needed` notes inside the runner.** While solving any problem, open the left reference rail (`O`) to jump straight to the exact chapter sections, balance-sheet layouts, and KaTeX derivations required for that question.
-- **Full semester coverage, fast to scan.** Organized by lecture sequence with worked examples, diagrams, and companion audit tables — readable standalone on the web or offline as a PWA.
-- **Private inline PDF reader.** Powered by a client-side PdfCraft WASM viewer and IndexedDB vault (up to 260 MB) so your own textbooks, slides, and synced Canvas PDFs open right inside the workspace without ever touching a server.
+<p align="center"><img src="docs/screenshots/flow-01-home.webp" alt="Study-OS Home Hub showing the 3-step connected workflow strip, Sync Canvas button, and Spring 2027 courses immediately visible above the fold" width="100%" /></p>
+<p align="center"><sub><b>1. Home</b> · Clean entry point with the 3-step loop strip, 1-click <b>Sync Canvas</b>, and your active semester courses immediately visible above the fold.</sub></p>
 
----
+<p align="center"><img src="docs/screenshots/flow-02-notes-skeleton.webp" alt="Study-OS Dual-Pane Notes &amp; Recall Skeleton showing Schein's Three Levels of Culture on the left auto-synced with 2.3 The Culture Iceberg on the right and a Practice L2 button" width="100%" /></p>
+<p align="center"><sub><b>2. Notes &amp; Recall Skeleton</b> · Test yourself on collapsed numbered frameworks beside auto-synced diagrams, then click <b>Practice L2 →</b> to jump straight into matching tasks.</sub></p>
 
-## Adaptive Schedule & Calendar Sync
+<p align="center"><img src="docs/screenshots/flow-03-task-split-ref.webp" alt="Study-OS Practice Task Runner with auto-matched Needed Reference Notes (2.1 Organizational Culture) open side-by-side via Notes (O)" width="100%" /></p>
+<p align="center"><sub><b>3. Practice beside Notes (<code>O</code>)</b> · Every task links directly to its <code>Needed</code> reference sections, target solve pace, instant checking, and interactive accounting/math scratchpads.</sub></p>
 
-<p align="center">
-  <img src="docs/screenshots/schedule-calendar-light.png" alt="Study-OS Schedule Studio with TimeEdit synced classes, work-hour slider, Canvas deadlines, and circadian study queue" width="880" />
-</p>
-<p align="center"><sub>Schedule Studio with live TimeEdit lecture sync, weekly paid-work adjustment, Canvas assignment deadlines, and circadian dlPFC study blocks.</sub></p>
-
-- **Calendar-integrated study planning.** Sync lectures automatically from **TimeEdit / TP** (`.ics`) alongside **Canvas** assignment deadlines, and export your planned study blocks back to `.ics`.
-- **Circadian `High / Med / Low-dlPFC` slotting.** Set your wake-up time (with 8h sleep protected) and weekly paid work hours (`0–45h/wk`); Study-OS schedules heavy analytical blocks in peak morning focus and lighter recall in the evening.
-- **Early completion & Study Debt rollover.** Finish upcoming blocks ahead of schedule (`Done early ✓`), or let missed blocks roll transparently into a visible **Study Debt** stack until cleared.
-
----
-
-## Metrics, Telemetry & Opt-In Desktop Control
-
-<p align="center">
-  <img src="docs/screenshots/metrics-telemetry-light.png" alt="Study-OS Metrics and Telemetry dashboard showing reconciled Oslo focus efficiency, UPI score, AI-Par pace, data sources strip, and SHA-256 JSON/CSV export" width="880" />
-</p>
-<p align="center"><sub>Institutional-grade Oslo telemetry with reconciled focus efficiency, 12-week consistency heatmap, FSRS-5 14-day review forecast, peak Oslo hour profile, and verifiable SHA-256 JSON &amp; CSV exports.</sub></p>
-
-- **Full-visibility analytics & data ownership.** Track active study hours vs. screen drift, UPI score, Pace vs. AI Par, 12-week Oslo consistency heatmap, FSRS-5 retention & 14-day due load, and peak study hours — with 1-click **SHA-256 Telemetry JSON** and **RFC-4180 CSV** exports.
-- **Opt-In Open-Source Desktop Edition (`app/desktop_tracker.py`).** Want OS-level app telemetry across VS Code, Excel, Obsidian, and PDFs plus an opt-in **Focus Shield**? Run locally on `127.0.0.1:8765` (off by default, AST-verified zero network imports, zero keylogging/screenshots, 1-click Pause/Incognito, live `sourceSha256` verification, and SLSA-attested GitHub Releases with `SHA256SUMS.txt`). See [`docs/DESKTOP_TELEMETRY.md`](docs/DESKTOP_TELEMETRY.md).
-
----
-
-## Leaderboard, Study Pods & 1v1 Duels
-
-<p align="center">
-  <img src="docs/screenshots/leaderboard-light.png" alt="Study-OS Community Chess-style Leaderboard showing GM/IM/FM titles, live working status, school badges, and accuracy" width="880" />
-</p>
-<p align="center"><sub>Chess-style public leaderboard with GM / IM / FM titles, live study presence, university &amp; major badges, and timed break rooms.</sub></p>
-
-- **Chess-style progression (`GM / IM / FM / CM`), Live `Active` Sort & Mobile Cards.** Earn titles from verified study hours, completed questions, and accuracy — sort live by `Overall`, `Hours`, `Accuracy`, `Active` (with exact "Active 2m ago" presence), or `ELO` on desktop or inside our **Liquid Glass 5-tab mobile dock** (`Home · Exams · Notes · Community · More`).
-- **1v1 Async 24h Duels, Live Duels & Unified Side Chat.** Play your 6 randomized calculations right now and let a classmate beat your ghost run within 24 hours for real Elo across 36 procedural templates (Maths, Accounting, Economics & Mixed BI) — or share filtered question playlists directly into the right-docked **Adamlite | Chat** drawer.
-
----
-
-## 1-Click Canvas, TimeEdit & Ed Sync
-
-<p align="center">
-  <img src="canvas-sync-extension/store-assets/screenshot-1280x800.png" alt="Study-OS Sync v1.8.0 Chrome Extension — 1-click multi-tab sync for Canvas LMS, Studentweb, BI Portal, WISEflow/Inspera, TimeEdit/TP and Ed Discussion" width="880" />
-</p>
-<p align="center"><sub><a href="https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih"><strong>Study-OS Sync on Chrome Web Store (v1.8.0 · Manifest V3)</strong></a> pulls courses, deadlines, timetables, exam-day logistics (WISEflow/Inspera/Studentweb), and private inline PDFs from your signed-in tabs with zero password or cookie export.</sub></p>
-
-- **Install from Chrome Web Store & click Connect extension.** Works across all 21 Norwegian universities & colleges (Canvas LMS, Studentweb, BI Portal, WISEflow/Inspera, TimeEdit/TP) and any `*.instructure.com` Canvas instance (with optional 6-char manual fallback), quietly refreshing when you open a signed-in school tab.
-- **Privacy by architecture.** Extension reads run strictly inside your active signed-in browser tab; copyrighted course PDFs stay locally in IndexedDB and never upload to Study-OS servers.
+<p align="center"><img src="docs/screenshots/flow-04-schedule.webp" alt="Study-OS Adaptive Schedule Studio showing circadian High, Med, and Low difficulty study blocks queued around lectures and paid work hours" width="100%" /></p>
+<p align="center"><sub><b>4. Mastery &amp; Adaptive Schedule</b> · Finished runs feed FSRS-5 reviews, course mastery, and a circadian study queue built around your TimeEdit/TP classes and work hours.</sub></p>
 
 <details>
-<summary><strong>Watch the 10-second pairing &amp; auto-sync walkthrough</strong></summary>
-<p align="center">
-  <img src="canvas-sync-extension/store-assets/study-os-sync-demo.gif" alt="Study-OS Sync 1-click Canvas, TimeEdit/TP and Ed Discussion walkthrough" width="740" />
-</p>
+<summary><b>Dark Mode &amp; additional surfaces (120Hz Pad Studio, Metrics, Community, VS Code &amp; MCP)</b></summary>
+
+<p align="center"><img src="docs/screenshots/home-dark.webp" alt="Study-OS Home Hub in Dark Mode" width="100%" /></p>
+<p align="center"><sub><b>Dark Mode</b> · Full light and dark themes across Home, Notes, Split Runner, Schedule, and Metrics, plus a 1-click <b>Calm Essentials</b> layout preset in Settings.</sub></p>
+
+- **120Hz Rust Pad Ink Studio (`/snap.html?solo=1`):** `49 KB` WebAssembly spline stylus engine (`pad_ink_engine.wasm`) with live PC mirroring (`PadRoomDO`), Solo Math mode, and phone photo capture.
+- **Metrics & Verifiable Exports:** Reconciled Oslo study hours, 12-week consistency heatmap, FSRS-5 14-day review forecast, HK-dir DBH grade distributions, and 1-click SHA-256 JSON / RFC-4180 CSV exports.
+- **Community & 1v1 Duels:** Public leaderboard (`GM / IM / FM`), timed study pods, unified side chat, and 24-hour async Elo duels.
+- **VS Code Companion (`v0.3.1`) & Local MCP Server (`tools/study_os_mcp.py`):** Deep-link coding tasks straight into `.ipynb` notebooks with per-cell pace HUDs, or query notes/schedules from AI coding agents over local stdio MCP.
+
 </details>
 
 ---
 
-## VS Code Companion, AI Tutor & MCP
+## How it scales with every Canvas Sync
 
-- **VS Code / Antigravity / Cursor Companion (`v0.3.1`):** 1-click deep-link from coding exercises (`EBA 3400`) into exam-format `.ipynb` notebooks with automatic CSV dataset symlinks, top-of-cell per-subpart AI-Par CodeLens timers, and 1-click completion sync back to Study-OS.
-- **Adamlite AI Tutor & Tailored Pre-Exam Briefings:** Docked inside the runner (`T`) with full task and reference-sheet awareness, plus personalized 24h pre-exam gap reports, full-mark blueprints, and 1-click "Drill My Gaps" launches.
-- **Local MCP Server (`tools/study_os_mcp.py`):** Register via stdio (`uv run --script /path/to/Study-OS/tools/study_os_mcp.py`) to let AI clients search subjects/questions, read notes, inspect telemetry, preview/apply adaptive schedules, and generate shareable [study sets](docs/study-sets-mcp.md).
+A static question bank only helps one class. Study-OS is built so **coverage compounds automatically with every student who connects Canvas** via **[Study-OS Sync v1.9.2](https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih)** (Chrome MV3):
 
----
+<p align="center">
+  <img src="docs/screenshots/canvas-scaling-flywheel.webp" alt="Study-OS Canvas Sync Network Effect diagram showing how Student #1 creates the canonical course graph, Student #3 auto-verifies it in SQL, and Students #2 to 1,000 get $0 deduplicated reference sheets and ~20ms SHA-256 WISEflow receipt grading while PDFs and timetables stay strictly private" width="100%" />
+</p>
+<p align="center"><sub><b>Canvas Sync Flywheel &amp; Privacy Boundary</b> · Copyrighted PDFs and personal schedules never leave your device/profile; copyright-safe course structure compounds across your university.</sub></p>
 
-## How it's built
+| Cohort Stage | What unlocks automatically in EU Cloudflare D1 |
+| :--- | :--- |
+| **Student #1 syncs Canvas** | Creates the canonical course (`NTNU-TDT4100`, `UIA-BE111`, `EXC3420`, etc.) with semantic-deduped syllabus topics, parsed exam format, and allowlisted official university exam/syllabus URLs. Live **BI Talis / Sikt Leganto Pensum** reading lists & **HK-dir DBH** grade stats connect immediately. |
+| **Student #3 syncs same course** | SQL auto-verifies the course (`contributor_count >= 3 → verified = 1`), merges newly discovered topics/exam links without duplicating rows, and tracks newly unlocked Canvas modules & syllabus drift via `course_artifacts`. |
+| **Every Classmate (`#2 → 1,000`)** | Instant `matchedCommunityAssets` handoff on sync: once any student generates a **Community Reference Sheet** (`course_key` PK), every classmate gets it instantaneously at `$0` LLM cost; multi-semester structural **Exam Blueprints** calibrate study focus, and **post-exam WISEflow MCQ keys** cache as one-way SHA-256 hashes (`~20 ms` grading even on shuffled papers). |
 
-Zero frontend build step and zero runtime npm dependencies — pure ES modules, CSS custom properties, Python 3.9+ stdlib, and an EU edge sync layer running near `$0/mo`.
+*(Built-in BI Oslo starter courses serve as the flagship reference implementation demonstrating full past-exam, worksheet, and Recall Skeleton depth — Canvas Sync extends the workspace across all 21 Norwegian universities and any `*.instructure.com` campus.)*
 
-```mermaid
-flowchart LR
-  subgraph Client["Student Browser (Zero-Dependency Local-First PWA)"]
-    SPA["Study-OS SPA\n3-Pane Runner · FSRS-5 · KaTeX · PdfCraft WASM"]
-    IDB["IndexedDB Vault\nPrivate PDFs up to 260 MB"]
-    EXT["Study-OS Sync v1.8.0\nChrome Web Store MV3"]
-  end
+<details>
+<summary><b>Strict privacy split: What stays private vs. what compounds for your school</b></summary>
 
-  subgraph Campus["Signed-In University Portals (Same-Origin Only)"]
-    CANVAS["Canvas LMS + Studentweb + WISEflow/Inspera\n(21 NO Unis & *.instructure.com)"]
-    TT["TimeEdit & TP\n(.ics Timetables)"]
-    ED["Ed Discussion"]
-  end
+| Stays Strictly Private (Your Browser / Profile) | Compounds Across Your University (EU D1) |
+| :--- | :--- |
+| **Copyrighted Canvas PDFs & slides** — fetched directly in-browser to local IndexedDB (`260 MB`/file) or optional local Desktop Vault; `0` bytes uploaded | **Deduplicated course catalog** (`community_courses`) — course codes, cleaned titles, merged syllabus topic headings & allowlisted official university URLs |
+| **Personal deadlines, TimeEdit/TP `.ics` timetables & Ed threads** — stored strictly per `profile_id` | **Zero-duplicate Reference Sheets** (`community_reference_sheets`) — synthesized once per `course_key` from syllabus topics & structural blueprints |
+| **Exam rooms, seats & candidate numbers** — WISEflow/Inspera/Studentweb logistics stay private to your account | **One-way SHA-256 WISEflow receipt hashes** (`mcq_grade_keys`) — zero raw exam prompts or answers persisted |
+| **School login & session cookies** — extension reads only inside your already-signed-in tabs; zero passwords or cookies exported | **Official Pensum, DBH grades & anonymous cohort feedback** — edge-cached official university data, `k ≥ 5` anonymous grade stats & `k ≥ 3` difficulty/workload ratings |
 
-  subgraph Edge["Static Hosting & EU Edge Backend"]
-    GHP["GitHub Pages\nStatic SPA + SEO/GEO Mirrors + llms-full.txt"]
-    CFW["Cloudflare Workers + D1 (EU)\nAuth · Cloud Sync · Leaderboard · Study Pods · AI"]
-  end
-
-  subgraph DevTools["IDE & Agent Integrations"]
-    VSC["VS Code / Antigravity Companion v0.3.1\n(.ipynb Deep-Link + CodeLens Par HUD)"]
-    MCP["Python MCP Server\n(tools/study_os_mcp.py)"]
-  end
-
-  EXT -->|"Same-origin read (zero cookies exported)"| Campus
-  EXT -->|"Local-only PDF bytes"| IDB
-  EXT -->|"One-click connected metadata sync"| CFW
-  GHP --> SPA
-  SPA <-->|"Cloud sync & real-time rooms"| CFW
-  SPA <-->|"vscode:// & ?ide_complete=1"| VSC
-  SPA <-->|"Local API (127.0.0.1:8765)"| MCP
-```
+</details>
 
 ---
 
-## Get started
+## Quick start
 
-**Web & Auto-Updating Desktop App (recommended, zero install):** Open **[studyos.no](https://studyos.no/)** — works immediately without signing up, and installs as a native macOS, Windows, or Linux Desktop PWA (or Safari *File → Add to Dock*) that stays up to date automatically on every deploy.
+### 1. Web & Auto-Updating Desktop PWA *(Recommended · Zero Install)*
+1. Open **[studyos.no](https://studyos.no/)** — works immediately with no sign-up wall, and installs as a macOS/Windows/Linux PWA that auto-updates on every deploy.
+2. Install **[Study-OS Sync v1.9.2](https://chromewebstore.google.com/detail/study-os-sync/fmicoggjnplakkankhdjfdebbclohmih)** (Chrome Web Store · Manifest V3) and click **Sync Canvas** while signed in to your university's Canvas, TimeEdit/TP, WISEflow/Inspera, or Ed tab.
 
-### Desktop Setup
-
-Run the optional open-source local companion on `127.0.0.1:8765` for OS-level app telemetry, Focus Shield, local Obsidian/Canvas folders, and MCP tooling — **100% Python 3.9+ stdlib with zero pip packages required on macOS, Windows, or Linux** (Windows includes a built-in `Europe/Oslo` DST fallback in `app/tz.py`, so `pip install tzdata` is no longer required):
+### 2. Optional Local Desktop Companion *(Python 3.9+ stdlib · Zero `pip` dependencies)*
+Run locally on `127.0.0.1:8765` if you want OS-level app telemetry across VS Code/Excel/Obsidian, opt-in Focus Shield, local Obsidian/Canvas folder sync, or the local MCP server:
 
 ```bash
 git clone https://github.com/shadjosef/study-os.git
@@ -236,31 +179,94 @@ cd study-os
 python3 app/server.py --open
 ```
 
-Or download a SHA-256 verifiable archive from [GitHub Releases](https://github.com/shadjosef/study-os/releases/latest):
-- **macOS:** `Study-OS-Desktop-macOS.zip` — open `Study OS.app` or `OPEN_STUDY_OS.command` (unsigned open-source app: right-click → **Open** on first run).
-- **Windows:** `Study-OS-Desktop-Windows.zip` — double-click `OPEN_STUDY_OS.cmd` (click **More info → Run anyway** if SmartScreen prompts; no `pip install tzdata` needed).
-- **Linux:** `Study-OS-Desktop-Linux.zip` — run `./OPEN_STUDY_OS.sh`.
-- **Zero-Rebuild Live Bridge:** Keep using live **[studyos.no](https://studyos.no/)** or your installed PWA and click **Connect Local Companion (`127.0.0.1:8765`)** in **Metrics** to control Focus Shield and OS telemetry without ever updating or rebuilding the local companion.
+<details>
+<summary><b>Prebuilt Desktop archives (macOS 15+, Windows, Linux), Live Bridge &amp; Self-Hosting</b></summary>
 
-*(See [Canvas Browser Sync](docs/canvas-browser-sync.md) and [`community/README.md`](community/README.md) for extension and backend details.)*
+Download SHA-256 verifiable archives from [GitHub Releases](https://github.com/shadjosef/study-os/releases/latest):
+- **macOS (`Study-OS-Desktop-macOS.zip`):** Open `Study OS.app` or `OPEN_STUDY_OS.command`. Because prebuilt releases are unsigned open-source archives, on **macOS 15+ (Sequoia/Tahoe)** clear quarantine via `xattr -dr com.apple.quarantine "Study OS.app"` (or `xattr -dr com.apple.quarantine .` inside the unzipped folder if launching `OPEN_STUDY_OS.command`), allow once in **System Settings → Privacy & Security → Open Anyway**, or run directly from source with `python3 app/server.py --open`.
+- **Windows (`Study-OS-Desktop-Windows.zip`):** Double-click `OPEN_STUDY_OS.cmd` (click **More info → Run anyway** if SmartScreen prompts; built-in `app/tz.py` Oslo DST fallback means zero `pip install tzdata` needed).
+- **Linux (`Study-OS-Desktop-Linux.zip`):** Run `./OPEN_STUDY_OS.sh`.
+- **Zero-Rebuild Live Bridge:** Keep using live **[studyos.no](https://studyos.no/)** and click **Connect Local Companion (`127.0.0.1:8765`)** inside **Metrics** to pair Focus Shield and OS telemetry without manually updating local web assets. See [`docs/DESKTOP_TELEMETRY.md`](docs/DESKTOP_TELEMETRY.md).
+- **Self-hosting on GitHub Pages:** Run `python3 tools/build_public_site.py --sync-pack --cname yourdomain.me` and push to `main`. `.github/workflows/pages.yml` automatically builds, runs the 44-URL SEO/GEO audit, and deploys.
 
-**Build, test, audit & CLI tools:**
+</details>
 
-```bash
-node --test tests/core.test.mjs tests/analytics.test.mjs tests/metrics-reconcile.test.mjs tests/worker/security.test.mjs  # 75 zero-dep core, telemetry & edge-security tests
-python3 -m unittest discover -s tests/python -v # 36 stdlib backend, desktop tracker, turnkey fallback, HTTP security & FSRS parity tests
-python3 tools/cli.py rebuild-catalog            # Validate schemas, assets & refresh catalog
-python3 tools/cli.py status                     # Print live UPI & course telemetry JSON
-python3 tools/build_public_site.py --out dist   # Build static website bundle + PWA precache
-python3 tools/seo_audit.py --dir dist           # Audit all 23 sitemap URLs, .md mirrors & llms-full.txt
+---
+
+## Engineering & benchmarks
+
+Zero frontend build step and zero runtime npm dependencies — pure ES modules, CSS custom properties, Rust/WASM hot paths, Python 3.9+ stdlib, and an EU Cloudflare Worker + D1 sync layer running near `$0/mo`.
+
+| Subsystem | Verified Footprint & Behavior |
+| :--- | :--- |
+| **`⌘K` Search Engine (`search-wasm/`)** | `39 KB` Rust/WASM trigram index (`studyos_search.wasm`) · `< 1 ms` local query |
+| **120Hz Pad Ink Engine (`pad-ink-wasm/`)** | `49 KB` Rust/WASM pressure-spline engine (`pad_ink_engine.wasm`) + `PadRoomDO` sync |
+| **Frontend Runtime Dependencies** | `0` runtime npm dependencies · vanilla ES modules + UMD core (`app/public/js/core/`) |
+| **Private Local PDF Reader** | Lazy Rust `PdfCraft WASM` + IndexedDB vault up to `260 MB`/file · `0` bytes uploaded |
+| **Cached WISEflow Receipt Grading** | `~20 ms` / `$0` D1 hash-cache hits for classmates `#2..N` via one-way SHA-256 keys |
+| **Static SEO & Core Web Vitals** | `13.4 KB` `seo.css` · `CLS < 0.01` · `0 px` mobile `390×844` overflow · `44` audited URLs |
+| **Automated Verification** | `412` unit tests (`326` Node + `86` Python) · `tsc` JSDoc checks · `2` Chromium E2E suites |
+
+```mermaid
+flowchart LR
+  subgraph Client["Student Browser (Local-First PWA · 0 npm deps)"]
+    SPA["Study-OS SPA\nHome · Notes/Skeleton · Split Runner · FSRS-5 · Rust WASM"]
+    IDB["IndexedDB Vault\nPrivate PDFs up to 260 MB"]
+    EXT["Study-OS Sync v1.9.2\nChrome Web Store MV3"]
+  end
+
+  subgraph Campus["Signed-In University Portals (Same-Origin Only)"]
+    CANVAS["Canvas LMS · Studentweb · WISEflow / Inspera\n(21 NO Unis + *.instructure.com)"]
+    TT["TimeEdit / TP (.ics) & Ed Discussion"]
+  end
+
+  subgraph Edge["Static Hosting & EU Edge Backend"]
+    GHP["GitHub Pages\nStatic SPA · 44 SEO/GEO Mirrors · llms-full.txt"]
+    CFW["Cloudflare Workers + D1 (EU)\nCourse Graph · Lineage · Dedup Sheets · SHA-256 Receipt Cache"]
+  end
+
+  subgraph Local["Optional Local Companion & IDE Tools"]
+    DESK["Python Stdlib Server (127.0.0.1:8765)\nOS Telemetry · Focus Shield · MCP Server"]
+    VSC["VS Code / Antigravity Companion v0.3.1"]
+  end
+
+  EXT -->|"Same-origin read (0 passwords/cookies exported)"| Campus
+  EXT -->|"Local-only PDF bytes"| IDB
+  EXT -->|"Copyright-safe structure & personal sync"| CFW
+  GHP --> SPA
+  SPA <-->|"Cloud sync & real-time rooms"| CFW
+  SPA <-->|"Opt-in localhost bridge"| DESK
+  SPA <-->|"vscode:// & CodeLens Par HUD"| VSC
 ```
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full system design, [`docs/DESKTOP_TELEMETRY.md`](docs/DESKTOP_TELEMETRY.md) for the verifiable local desktop tracker specification, [`CONTRIBUTING.md`](CONTRIBUTING.md) for local development & PR checks, and [`SECURITY.md`](SECURITY.md) for the local-first IndexedDB vault privacy model, WebAuthn/EU D1 architecture, and vulnerability reporting policy.
-
 <details>
-<summary><strong>Encrypted Member Library &amp; GitHub Pages Self-Hosting</strong></summary>
+<summary><b>What's inside &amp; developer verification commands</b></summary>
 
-- **Member library:** Paste a shared access string on the website to decrypt local question banks and linked source excerpts in-browser (**Remember on this browser** stores a non-extractable key; **Lock full library** clears it). Build or rotate keys with `tools/build_member_library.py` (Python + `cryptography`, keeping key files outside Git) and publish `study-os-members.zip` to a GitHub prerelease referenced by `site-pack/member-archive.json`.
-- **Self-hosting:** Run `python3 tools/build_public_site.py --sync-pack --cname yourdomain.me` and push to `main` — `.github/workflows/pages.yml` deploys automatically after `.github/workflows/ci.yml` passes Python `-Werror`, 35 Python backend/desktop tests, JS syntax, `tsc` JSDoc checks, 75 Node unit & edge-security tests, VSIX/MV3 validation, SEO/GEO audit, and 8-gate headless Chromium E2E tests (including A11y, CLS, mobile overflow & PWA Service Worker checks).
+| Component | Path | Role |
+| :--- | :--- | :--- |
+| **Web SPA & Core Logic** | `app/public/` · `app/public/js/core/` | Connected Home, Notes & Recall Skeleton (`ref-skeleton.js`), Split Runner, FSRS-5, Schedule, Metrics |
+| **Rust / WASM Engines** | `search-wasm/` · `pad-ink-wasm/` | `39 KB` `<1 ms` trigram search + `49 KB` 120Hz tablet ink engine |
+| **Chrome Extension (`v1.9.2`)** | `canvas-sync-extension/` | Same-origin MV3 sync for Canvas, Studentweb, WISEflow/Inspera, TimeEdit/TP, Ed & local Vault |
+| **EU Edge Backend** | `community/` | Cloudflare Workers + D1 (`courses`, `lineage`, `reference_sheets`, `receipt_grader`, `pensum`, `exam_format`, `grades`, `duels`) |
+| **Desktop Companion & MCP** | `app/` · `tools/study_os_mcp.py` | Zero-pip Python 3.9+ server, AST-verified zero-network `desktop_tracker.py`, Obsidian bridge & stdio MCP |
+| **VS Code Companion (`v0.3.1`)** | `tools/study-os-vscode/` | `.ipynb` deep-link + per-subpart AI-Par CodeLens timers |
+
+```bash
+# Run all Node & Python unit tests
+node --test $(find tests -name '*.test.mjs' -type f | sort) tests/community/universal_sync_test.mjs
+python3 -m unittest discover -s tests/python -v
+
+# Build static public site, run 44-URL SEO/GEO audit & Headless Chromium E2E
+python3 tools/build_public_site.py --out dist
+python3 tools/seo_audit.py --dir dist
+node tools/smoke_test_e2e.mjs dist
+node tests/e2e/extension_mv3_test.mjs
+
+# Refresh local catalog & print telemetry snapshot
+python3 tools/cli.py rebuild-catalog
+python3 tools/cli.py status
+```
+
+Further documentation: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/notes-recall-skeleton.md`](docs/notes-recall-skeleton.md) · [`docs/canvas-browser-sync.md`](docs/canvas-browser-sync.md) · [`docs/DESKTOP_TELEMETRY.md`](docs/DESKTOP_TELEMETRY.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md)
 
 </details>

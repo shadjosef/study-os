@@ -3522,7 +3522,23 @@ window.StudyApp = (() => {
     if (viewName !== 'course') document.getElementById('course-explorer-root')?.replaceChildren();
     updateDocumentTitle(viewName);
     if (viewName === 'home') renderHome();
-    else if (viewName === 'references') await renderReferencesHub(opts.refDoc, opts.heading);
+    else if (viewName === 'references') {
+      if (!opts.refFile && !opts.refDoc && opts.courseId) {
+        const matchRef = (boot.references || []).find((r) => r.courseId === opts.courseId);
+        if (matchRef?.file) selectedRefFile = matchRef.file;
+      }
+      if ((opts.courseId || opts.refFile || opts.refDoc) && selectedRefSemester !== 'all') {
+        const wanted = (boot.references || []).find((r) =>
+          (opts.refFile && r.file === opts.refFile)
+          || (opts.refDoc && (r.file === opts.refDoc || (r.companions || []).some((c) => c.file === opts.refDoc)))
+          || (opts.courseId && r.courseId === opts.courseId)
+        );
+        if (wanted && (wanted.semester || 'Course Notes') !== selectedRefSemester) {
+          selectedRefSemester = 'all';
+        }
+      }
+      await renderReferencesHub(opts.refDoc, opts.heading);
+    }
     else if (viewName === 'schedule') renderScheduleStudio();
     else if (viewName === 'exams') {
       renderExamsHub(opts.focusCourseId || '');
@@ -6736,22 +6752,51 @@ window.StudyApp = (() => {
       `;
     }).join('');
 
+    const hasAnyLoggedEntry = cardSpecs.some((s) => Boolean(s.entry));
+    const minDaysLeft = cardSpecs.reduce((m, s) => (s.daysLeft != null && s.daysLeft < m ? s.daysLeft : m), 99);
+    const useCompactBar = !hasAnyLoggedEntry && minDaysLeft > 2 && cardSpecs.length <= 2;
+
     targetContainer.hidden = false;
     targetContainer.setAttribute('data-no-i18n', '');
     const hasSyncExt = Boolean(document.documentElement.dataset.studyOsSyncExt);
-    targetContainer.innerHTML = `
-      <div class="el-head">
-        <div class="el-head-left">
-          <span class="el-eyebrow">${uiIco('clock', { size: 13 })} ${esc(tr('Exam-Day Logistics', 'Eksamensdag-logistikk'))}</span>
-          <span class="el-privacy-note">${uiIco('lock', { size: 11 })} ${esc(tr('Private to your account · auto-shows within 14d of exam', 'Privat på din konto · vises automatisk 14 dager før eksamen'))}</span>
+    if (useCompactBar) {
+      const lead = cardSpecs[0];
+      const leadCode = lead.course?.code || tr('Exam', 'Eksamen');
+      const leadDate = lead.lc?.dateLabel || lead.course?.examInfo?.date || '';
+      const leadCountdown = (lead.lc && lead.lc.status !== 'completed' && Number.isFinite(lead.lc.startMs))
+        ? `<span class="el-countdown exam-countdown-live" data-exam-target-ms="${lead.lc.startMs}" data-exam-countdown-mode="hero">${esc(formatExamCountdown(lead.lc.startMs, 'hero', nowMs))}</span>`
+        : '';
+      const leadVerify = resolveVerifyPortalLink(lead.entry, lead.course);
+      targetContainer.innerHTML = `
+        <div class="el-compact-bar" style="--el-accent:${esc(lead.course?.color || 'var(--accent)')}">
+          <div class="el-compact-left">
+            <span class="el-code-pill">${esc(leadCode)}</span>
+            ${leadDate ? `<span class="el-date-meta">${esc(leadDate)}</span>` : ''}
+            ${leadCountdown}
+            <span class="el-compact-note">${esc(tr('Exam seat not logged yet', 'Eksamensplass ikke logget ennå'))}${cardSpecs.length > 1 ? ` · +${cardSpecs.length - 1} ${esc(tr('more', 'til'))}` : ''}</span>
+          </div>
+          <div class="el-compact-actions">
+            ${hasSyncExt ? `<button type="button" class="el-btn" data-el-pull-wiseflow="1">${uiIco('refresh', { size: 12 })} ${esc(tr('Pull WISEflow', 'Hent WISEflow'))}</button>` : ''}
+            <a class="el-btn el-btn-verify" href="${esc(leadVerify.url)}" target="_blank" rel="noopener noreferrer">${esc(leadVerify.label)} ${uiIco('external', { size: 11 })}</a>
+            <button type="button" class="el-btn el-btn-edit" data-el-edit-idx="0">${uiIco('pen', { size: 12 })} ${esc(tr('Log Seat', 'Logg plass'))}</button>
+          </div>
         </div>
-        <div class="row-actions" style="gap:6px;flex-wrap:wrap">
-          ${hasSyncExt ? `<button type="button" class="ghost-btn el-add-btn" data-el-pull-wiseflow="1">${uiIco('refresh', { size: 12 })} ${esc(tr('Pull WISEflow', 'Hent fra WISEflow'))}</button>` : ''}
-          <button type="button" class="ghost-btn el-add-btn" data-el-add-new="1">${uiIco('pen', { size: 12 })} ${esc(tr('Log Exam Seat', 'Logg eksamensplass'))}</button>
+      `;
+    } else {
+      targetContainer.innerHTML = `
+        <div class="el-head">
+          <div class="el-head-left">
+            <span class="el-eyebrow">${uiIco('clock', { size: 13 })} ${esc(tr('Exam-Day Logistics', 'Eksamensdag-logistikk'))}</span>
+            <span class="el-privacy-note">${uiIco('lock', { size: 11 })} ${esc(tr('Private to your account · auto-shows within 14d of exam', 'Privat på din konto · vises automatisk 14 dager før eksamen'))}</span>
+          </div>
+          <div class="row-actions" style="gap:6px;flex-wrap:wrap">
+            ${hasSyncExt ? `<button type="button" class="ghost-btn el-add-btn" data-el-pull-wiseflow="1">${uiIco('refresh', { size: 12 })} ${esc(tr('Pull WISEflow', 'Hent fra WISEflow'))}</button>` : ''}
+            <button type="button" class="ghost-btn el-add-btn" data-el-add-new="1">${uiIco('pen', { size: 12 })} ${esc(tr('Log Exam Seat', 'Logg eksamensplass'))}</button>
+          </div>
         </div>
-      </div>
-      <div class="el-grid">${cardsHtml}</div>
-    `;
+        <div class="el-grid">${cardsHtml}</div>
+      `;
+    }
 
     targetContainer.querySelector('[data-el-pull-wiseflow]')?.addEventListener('click', (ev) => {
       const btn = ev.currentTarget;
@@ -7129,7 +7174,7 @@ window.StudyApp = (() => {
     const heroEl = document.getElementById('up-next-hero');
     const qState = getScheduledQueueState();
     const primary = qState.queue[0] || null;
-    const nextStrip = qState.queue.slice(1, 5);
+    const nextStrip = qState.queue.slice(1, 3);
 
     if (primary && describeScheduledBlock(primary).canLaunch) {
       const pMeta = describeScheduledBlock(primary);
@@ -7139,13 +7184,13 @@ window.StudyApp = (() => {
       const debtBannerHtml = qState.debtBlocks.length
         ? `<div class="sched-debt-banner">
             <div class="sched-debt-banner-left">
-              <span class="badge debt">STUDY DEBT</span>
-              <strong>${qState.debtBlocks.length} overdue ${qState.debtBlocks.length === 1 ? 'block' : 'blocks'} (+${esc(formatDurationShort(qState.debtMinutes))} rolled over)</strong>
-              <span class="muted">Missed blocks stack here until cleared — complete upcoming blocks early to avoid debt.</span>
+              <span class="badge warn">Carry-over</span>
+              <strong>${qState.debtBlocks.length} ${qState.debtBlocks.length === 1 ? 'block' : 'blocks'} to catch up (+${esc(formatDurationShort(qState.debtMinutes))})</strong>
+              <span class="muted">Clear next or reschedule cleanly in Schedule.</span>
             </div>
             <div class="row-actions" style="gap:6px;flex-shrink:0">
-              <button type="button" class="ghost-btn" id="btn-hero-forgive-debt" style="padding:4px 10px;font-size:12px" title="Dismiss all overdue blocks without losing your future plan">Forgive all</button>
-              <button type="button" class="ghost-btn" id="btn-hero-open-sched-debt" style="padding:4px 10px;font-size:12px">Manage →</button>
+              <button type="button" class="ghost-btn" id="btn-hero-forgive-debt" style="padding:4px 10px;font-size:12px" title="Clear carried-over blocks without losing your future plan">Clear all</button>
+              <button type="button" class="ghost-btn" id="btn-hero-open-sched-debt" style="padding:4px 10px;font-size:12px">Schedule →</button>
             </div>
           </div>`
         : '';
@@ -7176,7 +7221,7 @@ window.StudyApp = (() => {
             </div>
           </div>
           <div class="hero-queue-side">
-            <span class="hero-queue-go">${isDebt ? 'Clear debt →' : isLive ? 'Open live run →' : 'Open run →'}</span>
+            <span class="hero-queue-go">${isDebt ? 'Catch up →' : isLive ? 'Open live run →' : 'Open run →'}</span>
             <div class="hero-queue-tools">
               <button type="button" class="ghost-btn sched-tool-btn" id="btn-hero-swap" title="Swap to an alternative related playlist at the same difficulty tier">${uiIco('refresh', { size: 13 })} Swap</button>
               <button type="button" class="ghost-btn sched-tool-btn" id="btn-hero-mark-done" title="${isDebt ? 'Mark overdue block completed' : 'Mark completed ahead of schedule'}">${uiIco('check', { size: 13 })} ${isDebt ? 'Clear' : 'Done'}</button>
@@ -7238,7 +7283,7 @@ window.StudyApp = (() => {
       });
       document.getElementById('btn-hero-ref')?.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        if (cMeta) openReferenceDrawer(cMeta);
+        if (cMeta) navigate('references', { courseId: cMeta.courseId });
       });
       document.getElementById('btn-hero-sched')?.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -7322,7 +7367,16 @@ window.StudyApp = (() => {
              <span aria-hidden="true">→</span>
            </button>`
         : '';
-      const formattedQuestionCount = questionCount.toLocaleString(uiLocale());
+      const focusCourse = nextExam?.c
+        || activeCatalog.find((c) => getExamLifecycle(c.examInfo).status !== 'completed')
+        || activeCatalog[0];
+      const refCourseIds = new Set((boot.references || []).map((r) => r.courseId).filter(Boolean));
+      const loopRefCourse = (focusCourse && refCourseIds.has(focusCourse.courseId) ? focusCourse : null)
+        || activeCatalog.find((c) => c.courseId === 'ob-2537' && refCourseIds.has(c.courseId))
+        || activeCatalog.find((c) => refCourseIds.has(c.courseId))
+        || focusCourse;
+      const fvtEl = document.getElementById('first-visit-tour-bar');
+      if (fvtEl) fvtEl.hidden = true;
       heroEl.innerHTML = `
         <div class="hero-top">
           <div style="flex:1;min-width:240px">
@@ -7330,11 +7384,11 @@ window.StudyApp = (() => {
               ${nextExamChip}
               ${heroMajorPillHtml}
             </div>
-            <span class="eyebrow">Study-OS · Free BI Oslo &amp; Norway Canvas Workspace</span>
+            <span class="eyebrow">Study-OS · Open-Source Canvas Study Workspace</span>
             <h1 class="hero-title">Study by subject</h1>
             <p class="muted" data-no-i18n style="margin:0">${esc(tr(
-              `${subjectSummaryLabel} · ${formattedQuestionCount} practice questions · ${(boot.references || []).length} formula sheets · WISEflow mocks & Canvas sync`,
-              `${subjectSummaryLabel} · ${formattedQuestionCount} øvingsoppgaver · ${(boot.references || []).length} formelark · WISEflow-prøver og Canvas-synk`
+              `${subjectSummaryLabel} · Sync Canvas once for any school, review structured notes, and jump straight into matching exam tasks.`,
+              `${subjectSummaryLabel} · Synk Canvas én gang for ditt studiested, les strukturerte notater og hopp rett til matchende eksamensoppgaver.`
             ))}</p>
           </div>
           <div class="row-actions home-hero-actions">
@@ -7342,7 +7396,31 @@ window.StudyApp = (() => {
             ${biSyncHeroButtonHtml()}
             <button type="button" class="ghost-btn home-guide-btn" id="btn-web-tour">${uiIco('play', { size: 12 })} Guide</button>
           </div>
-        </div>`;
+        </div>
+        <nav class="home-loop-strip" aria-label="Connected study workflow" data-no-i18n>
+          <button type="button" class="home-loop-step" id="btn-loop-notes" title="Step 1: Open structured Reference Notes &amp; Recall Skeleton">
+            <span class="home-loop-num">1</span>
+            <span class="home-loop-copy"><strong>${esc(tr('Notes & Recall', 'Notater og repetisjon'))}</strong><small>${esc(loopRefCourse ? `${loopRefCourse.code} reference` : tr('Course sheets', 'Emneark'))}</small></span>
+          </button>
+          <span class="home-loop-arrow" aria-hidden="true">→</span>
+          <button type="button" class="home-loop-step" id="btn-loop-practice" title="Step 2: Jump straight from any chapter into matching exam tasks">
+            <span class="home-loop-num">2</span>
+            <span class="home-loop-copy"><strong>${esc(tr('Practice Tasks', 'Øvingsoppgaver'))}</strong><small>${esc(tr('Split notes (O) + grading', 'Delte notater (O) + retting'))}</small></span>
+          </button>
+          <span class="home-loop-arrow" aria-hidden="true">→</span>
+          <button type="button" class="home-loop-step" id="btn-loop-schedule" title="Step 3: Track mastery, spaced reviews &amp; synced deadlines">
+            <span class="home-loop-num">3</span>
+            <span class="home-loop-copy"><strong>${esc(tr('Mastery & Schedule', 'Mestring og plan'))}</strong><small>${esc(tr('Deadlines & reviews', 'Frister og repetisjon'))}</small></span>
+          </button>
+        </nav>`;
+      document.getElementById('btn-loop-notes')?.addEventListener('click', () => {
+        navigate('references', loopRefCourse ? { courseId: loopRefCourse.courseId } : {});
+      });
+      document.getElementById('btn-loop-practice')?.addEventListener('click', () => {
+        if (focusCourse) navigate('course', { courseId: focusCourse.courseId });
+        else navigate('exams');
+      });
+      document.getElementById('btn-loop-schedule')?.addEventListener('click', () => navigate('schedule'));
       const heroNextTermBtn = document.getElementById('btn-hero-next-term');
       if (heroNextTermBtn) {
         heroNextTermBtn.onclick = () => {
@@ -7386,18 +7464,6 @@ window.StudyApp = (() => {
           profile: 'learning',
         });
       };
-      const startPr = document.getElementById('btn-web-start-practice');
-      if (startPr) {
-        startPr.onclick = () => {
-          const targetCourse = nextExam?.c || activeCatalog[0];
-          if (targetCourse) navigate('course', { courseId: targetCourse.courseId });
-          else navigate('exams');
-        };
-      }
-      const refsBtn = document.getElementById('btn-web-refs');
-      if (refsBtn) refsBtn.onclick = () => navigate('references');
-      const examsBtn = document.getElementById('btn-web-exams');
-      if (examsBtn) examsBtn.onclick = () => navigate('exams');
       document.getElementById('btn-web-tour').onclick = () => openWorkspaceTour();
       document.getElementById('btn-web-bi-sync').onclick = () => openBiSyncHub();
       if (nextExam) {
@@ -7459,7 +7525,7 @@ window.StudyApp = (() => {
       <div class="metric-tile">
         <small>Mastery Completion</small>
         <b>${totalDone} / ${totalItems}</b>
-        <small>${totalRevisit} revisit · ${totalDue} due FSRS</small>
+        <small>${totalRevisit} revisit · ${totalDue} due for review</small>
       </div>
       <div class="metric-tile" data-layout-screen>
         <div class="row-between" style="gap:6px;margin:0">
@@ -7565,9 +7631,13 @@ window.StudyApp = (() => {
     visibleCourses = [...visibleCourses].sort((aCourse, bCourse) => compareCoursesByExamLifecycle(aCourse, bCourse, nowHomeMs));
     const completedVisibleCourses = visibleCourses.filter((c) => getExamLifecycle(c.examInfo, nowHomeMs).status === 'completed');
     const allVisibleExamsDone = visibleCourses.length > 0 && completedVisibleCourses.length === visibleCourses.length;
-    const activeVisibleCourses = completedVisibleCourses.length && hideCompletedHomeCourses && !allVisibleExamsDone
-      ? visibleCourses.filter((c) => getExamLifecycle(c.examInfo, nowHomeMs).status !== 'completed')
-      : visibleCourses;
+    const promotedNextTerm = Boolean(allVisibleExamsDone && upcomingSpringCourses.length > 0 && !isNonBiTrack && selectedSemester === 'all');
+    const activeVisibleCourses = promotedNextTerm
+      ? upcomingSpringCourses
+      : (completedVisibleCourses.length && hideCompletedHomeCourses && !allVisibleExamsDone
+        ? visibleCourses.filter((c) => getExamLifecycle(c.examInfo, nowHomeMs).status !== 'completed')
+        : visibleCourses);
+    const archivedCompletedCourses = promotedNextTerm ? visibleCourses : [];
 
     // 3D. Exam-Day Logistics Strip (auto-surfaces right below Home hero metrics strip only within 14d of exam or if logged)
     const metricsStripEl = document.getElementById('home-metrics-strip');
@@ -7622,19 +7692,27 @@ window.StudyApp = (() => {
       grid.hidden = !showNonBiDemoBanks;
       if (controlsEl) controlsEl.hidden = !showNonBiDemoBanks;
       headingRow?.classList.toggle('is-collapsed-demo', !showNonBiDemoBanks);
-    } else if (allVisibleExamsDone) {
-      const doneTerm = visibleCourses[0]?.semester || 'Previous Semester';
-      if (headingEl) headingEl.textContent = `Completed · ${doneTerm} (${visibleCourses.length}/${visibleCourses.length} exams done)`;
+    } else if (promotedNextTerm) {
+      const nextTermTitle = upcomingSpringCourses[0]?.semester || 'Next Semester';
+      const doneTerm = archivedCompletedCourses[0]?.semester || 'Previous Term';
+      if (headingEl) headingEl.textContent = `${nextTermTitle} Courses`;
       if (headingExtra) {
-        headingExtra.innerHTML = `<button type="button" class="major-filter-link" id="btn-toggle-archived-term">${showArchivedSemesterHome ? 'Hide completed term ▴' : `Show completed courses (${visibleCourses.length}) ▾`}</button>`;
+        headingExtra.innerHTML = `<button type="button" class="major-filter-link" id="btn-toggle-archived-term">${showArchivedSemesterHome ? `Hide completed ${esc(doneTerm)} ▴` : `Completed ${esc(doneTerm)} (${archivedCompletedCourses.length}) ▾`}</button>`;
         headingExtra.querySelector('#btn-toggle-archived-term')?.addEventListener('click', () => {
           showArchivedSemesterHome = !showArchivedSemesterHome;
           renderHome();
         });
       }
-      grid.hidden = !showArchivedSemesterHome;
-      if (controlsEl) controlsEl.hidden = !showArchivedSemesterHome;
-      headingRow?.classList.toggle('is-collapsed-demo', !showArchivedSemesterHome);
+      grid.hidden = false;
+      if (controlsEl) controlsEl.hidden = false;
+      headingRow?.classList.remove('is-collapsed-demo');
+    } else if (allVisibleExamsDone) {
+      const doneTerm = visibleCourses[0]?.semester || 'Previous Semester';
+      if (headingEl) headingEl.textContent = `Completed · ${doneTerm} (${visibleCourses.length}/${visibleCourses.length} exams done)`;
+      if (headingExtra) headingExtra.innerHTML = '';
+      grid.hidden = false;
+      if (controlsEl) controlsEl.hidden = false;
+      headingRow?.classList.remove('is-collapsed-demo');
     } else {
       grid.hidden = false;
       if (controlsEl) controlsEl.hidden = false;
@@ -7805,14 +7883,44 @@ window.StudyApp = (() => {
     grid.innerHTML = activeVisibleCourses.map(renderCourseCardHtml).join('');
 
     let springShelfEl = document.getElementById('spring-readiness-shelf');
-    if (upcomingSpringCourses.length > 0 && !isNonBiTrack) {
+    if (promotedNextTerm && archivedCompletedCourses.length > 0) {
       if (!springShelfEl) {
         springShelfEl = document.createElement('details');
         springShelfEl.id = 'spring-readiness-shelf';
         springShelfEl.className = 'spring-readiness-shelf';
         grid.after(springShelfEl);
       }
-      if (allVisibleExamsDone) springShelfEl.open = true;
+      springShelfEl.open = Boolean(showArchivedSemesterHome);
+      const doneTerm = archivedCompletedCourses[0]?.semester || 'Completed Term';
+      springShelfEl.hidden = false;
+      springShelfEl.innerHTML = `
+        <summary class="spring-readiness-summary">
+          <div class="spring-readiness-title">
+            <span class="badge good">Completed</span>
+            <strong>${esc(doneTerm)} Archive (${archivedCompletedCourses.length} courses · review &amp; log official grades)</strong>
+          </div>
+          <span class="muted spring-readiness-hint">${showArchivedSemesterHome ? 'Collapse ▴' : 'Expand ▾'}</span>
+        </summary>
+        <div class="courses-grid spring-courses-grid">${archivedCompletedCourses.map(renderCourseCardHtml).join('')}</div>
+      `;
+      springShelfEl.ontoggle = () => {
+        showArchivedSemesterHome = Boolean(springShelfEl.open);
+        const hintEl = springShelfEl.querySelector('.spring-readiness-hint');
+        if (hintEl) hintEl.textContent = showArchivedSemesterHome ? 'Collapse ▴' : 'Expand ▾';
+        const toggleBtn = document.getElementById('btn-toggle-archived-term');
+        if (toggleBtn) {
+          toggleBtn.textContent = showArchivedSemesterHome
+            ? `Hide completed ${doneTerm} ▴`
+            : `Completed ${doneTerm} (${archivedCompletedCourses.length}) ▾`;
+        }
+      };
+    } else if (upcomingSpringCourses.length > 0 && !isNonBiTrack && !promotedNextTerm) {
+      if (!springShelfEl) {
+        springShelfEl = document.createElement('details');
+        springShelfEl.id = 'spring-readiness-shelf';
+        springShelfEl.className = 'spring-readiness-shelf';
+        grid.after(springShelfEl);
+      }
       const totalSpringQs = upcomingSpringCourses.reduce((sum, item) => sum + Number(item.questionCount || 0), 0);
       springShelfEl.hidden = false;
       springShelfEl.innerHTML = `
@@ -7879,8 +7987,14 @@ window.StudyApp = (() => {
       });
       container.querySelectorAll('[data-ref-course]').forEach((b) => {
         b.addEventListener('click', () => {
-          const cm = boot.catalog.find((x) => x.courseId === b.dataset.refCourse);
-          if (cm) openReferenceDrawer(cm);
+          const cid = b.dataset.refCourse || '';
+          const hasHubRef = (boot.references || []).some((r) => r.courseId === cid);
+          if (hasHubRef) {
+            navigate('references', { courseId: cid });
+          } else {
+            const cm = boot.catalog.find((x) => x.courseId === cid);
+            if (cm) openReferenceDrawer(cm);
+          }
         });
       });
     };
@@ -14703,6 +14817,14 @@ window.StudyApp = (() => {
         const scrollTarget = opts.inSplit ? document.getElementById('ref-split-notes-scroll') : null;
         activeReaderCtrl?.jumpToHeading?.(targetH, true, scrollTarget);
       },
+      onPracticeSection: (courseId, sectionNum) => {
+        if (!courseId) return;
+        const topicFilter = sectionNum != null && Number.isFinite(Number(sectionNum)) ? String(sectionNum) : '';
+        navigate('course', {
+          courseId,
+          filters: topicFilter ? { topic: topicFilter } : null,
+        });
+      },
       onSplitChange: (isSplit) => {
         document.body.classList.toggle('has-skeleton-split', Boolean(isSplit));
         if (!workbench) return;
@@ -14880,8 +15002,51 @@ window.StudyApp = (() => {
       });
     };
 
+    const extractTopicNumFromHeading = (headingStr) => {
+      const s = String(headingStr || '').trim();
+      if (!s) return '';
+      const explicit = s.match(/\b(?:Topic|Lesson|Chapter|Ch\.?|Module)\s*(\d+)\b/i);
+      if (explicit) return explicit[1];
+      const leading = s.match(/^(\d{1,2})(?:\.\d+|\s*[:.\-–—])/);
+      if (leading) return leading[1];
+      return '';
+    };
+
+    const updateSectionPracticeCta = (headingTitle, courseIdOverride = undefined) => {
+      const practiceBtn = root.querySelector('[data-ref-practice]');
+      if (!practiceBtn) return;
+      if (courseIdOverride === '') {
+        practiceBtn.dataset.refPractice = '';
+        practiceBtn.dataset.refPracticeTopic = '';
+        practiceBtn.hidden = true;
+        return;
+      }
+      if (courseIdOverride) {
+        practiceBtn.dataset.refPractice = courseIdOverride;
+      }
+      const cid = courseIdOverride || practiceBtn.dataset.refPractice || '';
+      if (!cid) {
+        practiceBtn.hidden = true;
+        return;
+      }
+      practiceBtn.hidden = false;
+      const num = extractTopicNumFromHeading(headingTitle);
+      practiceBtn.dataset.refPracticeTopic = num;
+      if (num) {
+        const isLesson = /lesson\s*\d+/i.test(String(headingTitle || '')) || cid === 'ob-2537';
+        const isChapter = /chapter|ch\./i.test(String(headingTitle || ''));
+        const unitLbl = isLesson ? `Lesson ${num}` : isChapter ? `Ch. ${num}` : `Topic ${num}`;
+        practiceBtn.textContent = `Practice ${unitLbl} →`;
+        practiceBtn.title = `Jump straight into matching ${unitLbl} practice tasks`;
+      } else {
+        practiceBtn.textContent = 'Practice →';
+        practiceBtn.title = 'Open matching course practice tasks';
+      }
+    };
+
     const highlightActiveOutline = (headingTitle) => {
       if (!outlineTreeEl || !headingTitle) return;
+      updateSectionPracticeCta(headingTitle);
       const cleanT = window.StudyUI.cleanOutlineTitle(headingTitle).toLowerCase();
       outlineTreeEl.querySelectorAll('.obs-outline-link').forEach((btn) => {
         const match = (btn.dataset.outlineHeading || '').toLowerCase() === headingTitle.toLowerCase()
@@ -14964,6 +15129,7 @@ window.StudyApp = (() => {
         currentBodyIndex = window.StudyUI.referenceIndex(res.markdown, currentToc);
         activeOutlineHeading = heading || (currentToc.find((h) => h.level === 2)?.title || '');
         paintOutline();
+        updateSectionPracticeCta(activeOutlineHeading, entry.courseId || '');
         skeletonCtrl?.setDocument?.({
           docKey: targetDoc,
           courseId: entry.courseId || '',
@@ -15062,7 +15228,11 @@ window.StudyApp = (() => {
     root.querySelectorAll('[data-ref-practice]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        navigate('course', { courseId: btn.dataset.refPractice });
+        const topic = btn.dataset.refPracticeTopic || '';
+        navigate('course', {
+          courseId: btn.dataset.refPractice,
+          filters: topic ? { topic } : null,
+        });
       });
     });
 
@@ -15105,6 +15275,7 @@ window.StudyApp = (() => {
           treeScroll.appendChild(privBox);
           const openPriv = (item) => {
             selectedRefFile = `priv:${item.id}`;
+            updateSectionPracticeCta('', '');
             const bodyEl = document.getElementById('ref-pane-body');
             const titleEl = document.getElementById('ref-pane-title');
             const docSel = document.getElementById('ref-pane-doc-sel');
@@ -15195,6 +15366,7 @@ window.StudyApp = (() => {
 
         const renderCommSheetIntoReader = async (sheetMeta, preloadedSheet = null) => {
           selectedRefFile = `comm:${sheetMeta.courseKey}`;
+          updateSectionPracticeCta('', '');
           const bodyEl = document.getElementById('ref-pane-body');
           const titleEl = document.getElementById('ref-pane-title');
           const docSel = document.getElementById('ref-pane-doc-sel');
@@ -15953,12 +16125,12 @@ window.StudyApp = (() => {
         </div>
 
         <label class="field-label sch-notes-field">
-          <span>Shifts, workouts or priorities <small class="muted">(optional — used by Gemini 4 Hydrogen)</small></span>
+          <span>Shifts, workouts or priorities <small class="muted">(optional — used by AI Planner)</small></span>
           <input type="text" id="llm-custom-notes" maxlength="500" value="${esc(prefs.customNotes || '')}" placeholder="e.g. Work Tue &amp; Thu 16:00–21:00, gym Mon/Wed 18:00, focus extra on Maths">
         </label>
 
         <div class="sch-action-bar">
-          <button type="button" class="primary-btn" id="btn-hydrogen-sched">${isHydrogenPlan ? 'Update AI Plan (Hydrogen)' : 'Generate AI Plan (Hydrogen)'}</button>
+          <button type="button" class="primary-btn" id="btn-hydrogen-sched">${isHydrogenPlan ? 'Update AI Plan' : 'Generate AI Plan'}</button>
           <button type="button" class="ghost-btn" id="btn-generate-sched">Instant Offline Plan</button>
           <span class="muted sch-plan-status" id="sch-plan-status" role="status"></span>
         </div>
@@ -16099,14 +16271,14 @@ window.StudyApp = (() => {
       <div class="panel">
         <div class="row-between" style="margin-top:0;flex-wrap:wrap;gap:10px">
           <div>
-            <h3>Active Schedule &amp; Study Debt (${activeRows.length} shown)</h3>
-            <small class="muted">Click any study row to launch right away — complete upcoming blocks early, or clear rolled-over debt.</small>
+            <h3>Active Schedule &amp; Carry-over (${activeRows.length} shown)</h3>
+            <small class="muted">Click any study row to launch right away — complete upcoming blocks early, or reschedule carried-over blocks.</small>
           </div>
           <div class="row-actions" style="gap:8px;flex-wrap:wrap">
             ${qState.debtBlocks.length
-              ? `<span class="badge debt">Debt: ${qState.debtBlocks.length} overdue (+${esc(formatDurationShort(qState.debtMinutes))})</span>
-                 <button type="button" class="ghost-btn" id="btn-forgive-all-debt" style="padding:4px 10px;font-size:12px">Forgive all debt</button>`
-              : `<span class="badge good">${uiIco('check', { size: 11 })} 0 Study Debt</span>`}
+              ? `<span class="badge warn">Carry-over: ${qState.debtBlocks.length} (+${esc(formatDurationShort(qState.debtMinutes))})</span>
+                 <button type="button" class="ghost-btn" id="btn-forgive-all-debt" style="padding:4px 10px;font-size:12px">Clear all</button>`
+              : `<span class="badge good">${uiIco('check', { size: 11 })} On Track</span>`}
             <span class="badge">${qState.completedBlocks.length} done${qState.earlyCount ? ` (${qState.earlyCount} early)` : ''}</span>
           </div>
         </div>
@@ -16159,7 +16331,7 @@ window.StudyApp = (() => {
                         </tr>`;
                       })
                       .join('')
-                  : '<tr><td colspan="6" class="muted">No study blocks yet — click Generate AI Plan (Hydrogen) or Instant Offline Plan above.</td></tr>'
+                  : '<tr><td colspan="6" class="muted">No study blocks yet — click Generate AI Plan or Instant Offline Plan above.</td></tr>'
               }
             </tbody>
           </table>
@@ -19447,11 +19619,9 @@ window.StudyApp = (() => {
       const needsSignIn = Boolean(signinBtn && !signinBtn.hidden);
       const navItems = [
         { nav: 'course', title: 'Courses', sub: 'Subjects, filters & Exam Priority', icon: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>' },
-        { nav: 'schedule', title: 'Schedule', sub: 'AI study plan & debt tracker', icon: '<rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>' },
-        { nav: 'analytics', title: 'Metrics', sub: 'Hours, UPI, accuracy & export', icon: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>' },
+        { nav: 'schedule', title: 'Schedule', sub: 'Adaptive study plan & deadlines', icon: '<rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>' },
+        { nav: 'analytics', title: 'Metrics', sub: 'Hours, accuracy, pace & export', icon: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>' },
         ...(window.StudyCommunity?.enabled ? [{ nav: 'community', title: 'Leaderboard', sub: 'Rankings, 1v1 duels, pods & Ed', icon: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>' }] : []),
-        { nav: 'exams', title: 'Exams', sub: 'WISEflow mocks & past papers', icon: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' },
-        { nav: 'references', title: 'Notes & Sheets', sub: 'Course, community & PDF sheets', icon: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>' },
       ];
       mobileMoreBody.innerHTML = `
         ${hasResume ? `<button type="button" class="primary-btn mobile-more-banner-btn" data-mobile-act="resume"><span>Resume paused run</span><span aria-hidden="true">→</span></button>` : ''}

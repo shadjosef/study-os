@@ -1265,7 +1265,7 @@ window.StudyMetrics = (() => {
         </div>
 
         <div class="mc-kpi-card">
-          <div class="mc-kpi-label">Productivity Index (UPI)</div>
+          <div class="mc-kpi-label" title="Composite score (0–100) combining accuracy, pace, and consistency">Productivity Index (UPI)</div>
           <div class="mc-kpi-val-row">
             <b>${l7.upi ?? ov.upi ?? '—'}</b>
             ${upiDeltaPill}
@@ -1274,49 +1274,52 @@ window.StudyMetrics = (() => {
         </div>
 
         <div class="mc-kpi-card">
-          <div class="mc-kpi-label">Pace vs AI Par</div>
+          <div class="mc-kpi-label" title="How fast you solve compared to calibrated target exam pace">Pace vs Target</div>
           <div class="mc-kpi-val-row">
             <b>${pace != null ? `${pace.toFixed(2)}×` : '—'}</b>
             ${pacePill}
           </div>
-          <small class="muted">Beat AI Par on ${ov.beatAiRate != null ? `${Math.round(ov.beatAiRate * 100)}%` : '—'} of tasks</small>
+          <small class="muted">On-pace on ${ov.beatAiRate != null ? `${Math.round(ov.beatAiRate * 100)}%` : '—'} of tasks</small>
         </div>
 
         <div class="mc-kpi-card">
-          <div class="mc-kpi-label">Weighted Output (7d)</div>
+          <div class="mc-kpi-label" title="Completed questions weighted by difficulty and target solve time">Weighted Output (7d)</div>
           <div class="mc-kpi-val-row">
             <b>${l7.adjustedUnits != null ? `${l7.adjustedUnits.toFixed(1)}` : '0.0'}</b>
             ${outDeltaPill}
           </div>
-          <small class="muted">${l7.attempts || 0} Qs weighted by difficulty × AI Par</small>
+          <small class="muted">${l7.attempts || 0} Qs weighted by difficulty &amp; length</small>
         </div>
       </div>
 
-      <div class="mc-telemetry-strip">
-        <div class="mc-tel-group">
-          <span class="mc-tel-lbl">Today Breakdown</span>
-          <span class="mc-tel-chip is-solve" title="${esc(solvingTitle)}">Solving <b id="mc-tel-solving-val">${esc(fmtSecMin(todayRec.reconciledSolvingSec))}</b>${todayRec.syncedSolvingSec >= 60 ? `<em class="mc-tel-note">incl. ${esc(fmtSecMin(todayRec.syncedSolvingSec))} synced</em>` : ''}</span>
-          <span class="mc-tel-chip is-read">Reading <b>${esc(fmtSecMin(telToday.readingSec))}</b></span>
-          <span class="mc-tel-chip is-browse">App Browse <b>${esc(fmtSecMin(telToday.appBrowseSec))}</b></span>
-          <span class="mc-tel-chip is-afk">AFK Idle <b>${esc(fmtSecMin(telToday.afkIdleSec))}</b></span>
-          <span class="mc-tel-chip is-break">Breaks <b>${esc(fmtSecMin(telToday.breakSec))}</b></span>
-          ${hasExtTel ? `<span class="mc-tel-chip is-solve">Browser Study <b>${esc(fmtSecMin(telToday.extStudySec))}</b></span><span class="mc-tel-chip is-afk">Browser Distract <b>${esc(fmtSecMin(telToday.extDistractSec))}</b></span>` : ''}
+      <details class="mc-telemetry-details">
+        <summary class="mc-telemetry-summary">Telemetry &amp; Verification Details <span class="muted">(Solving ${esc(fmtSecMin(todayRec.reconciledSolvingSec))} · ${ver.auto_graded || 0} auto-graded)</span></summary>
+        <div class="mc-telemetry-strip">
+          <div class="mc-tel-group">
+            <span class="mc-tel-lbl">Today Breakdown</span>
+            <span class="mc-tel-chip is-solve" title="${esc(solvingTitle)}">Solving <b id="mc-tel-solving-val">${esc(fmtSecMin(todayRec.reconciledSolvingSec))}</b>${todayRec.syncedSolvingSec >= 60 ? `<em class="mc-tel-note">incl. ${esc(fmtSecMin(todayRec.syncedSolvingSec))} synced</em>` : ''}</span>
+            <span class="mc-tel-chip is-read">Reading <b>${esc(fmtSecMin(telToday.readingSec))}</b></span>
+            <span class="mc-tel-chip is-browse">App Browse <b>${esc(fmtSecMin(telToday.appBrowseSec))}</b></span>
+            <span class="mc-tel-chip is-afk">AFK Idle <b>${esc(fmtSecMin(telToday.afkIdleSec))}</b></span>
+            <span class="mc-tel-chip is-break">Breaks <b>${esc(fmtSecMin(telToday.breakSec))}</b></span>
+            ${hasExtTel ? `<span class="mc-tel-chip is-solve">Browser Study <b>${esc(fmtSecMin(telToday.extStudySec))}</b></span><span class="mc-tel-chip is-afk">Browser Distract <b>${esc(fmtSecMin(telToday.extDistractSec))}</b></span>` : ''}
+          </div>
+          <div class="mc-tel-group">
+            <span class="mc-tel-lbl">Verification</span>
+            <span class="mc-tel-chip is-solve">Auto-graded <b>${ver.auto_graded || 0}</b></span>
+            <span class="mc-tel-chip is-read">IDE Verified <b>${ver.ide_verified || 0}</b></span>
+            <span class="mc-tel-chip is-browse">Self-check <b>${ver.self_verified || 0}</b></span>
+            ${ver.fast_flag > 0 ? `<span class="mc-tel-chip is-afk">Fast-flagged <b>${ver.fast_flag}</b></span>` : ''}
+          </div>
+          <div class="mc-tel-group mc-tel-sources">
+            <span class="mc-tel-lbl">Data Sources</span>
+            <span class="mc-tel-chip mc-src-chip ${hasLedgerSource ? 'is-on' : 'is-off'}"><i aria-hidden="true"></i>Browser 5m Ledger</span>
+            <span class="mc-tel-chip mc-src-chip ${hasAttemptsSource ? 'is-on' : 'is-off'}"><i aria-hidden="true"></i>Verified Attempts</span>
+            <span class="mc-tel-chip mc-src-chip ${hasAnyExtSource ? 'is-on' : 'is-off'}"><i aria-hidden="true"></i>Chrome Extension</span>
+            <span class="mc-tel-chip mc-src-chip ${hasIdeSource ? 'is-on' : 'is-off'}"><i aria-hidden="true"></i>IDE Companion</span>
+          </div>
         </div>
-        <div class="mc-tel-group">
-          <span class="mc-tel-lbl">Verification</span>
-          <span class="mc-tel-chip is-solve">Auto-graded <b>${ver.auto_graded || 0}</b></span>
-          <span class="mc-tel-chip is-read">IDE Verified <b>${ver.ide_verified || 0}</b></span>
-          <span class="mc-tel-chip is-browse">Self-check <b>${ver.self_verified || 0}</b></span>
-          ${ver.fast_flag > 0 ? `<span class="mc-tel-chip is-afk">Fast-flagged <b>${ver.fast_flag}</b></span>` : ''}
-        </div>
-        <div class="mc-tel-group mc-tel-sources">
-          <span class="mc-tel-lbl">Data Sources</span>
-          <span class="mc-tel-chip mc-src-chip ${hasLedgerSource ? 'is-on' : 'is-off'}"><i aria-hidden="true"></i>Browser 5m Ledger</span>
-          <span class="mc-tel-chip mc-src-chip ${hasAttemptsSource ? 'is-on' : 'is-off'}"><i aria-hidden="true"></i>Verified Attempts</span>
-          <span class="mc-tel-chip mc-src-chip ${hasAnyExtSource ? 'is-on' : 'is-off'}"><i aria-hidden="true"></i>Chrome Extension</span>
-          <span class="mc-tel-chip mc-src-chip ${hasIdeSource ? 'is-on' : 'is-off'}"><i aria-hidden="true"></i>IDE Companion</span>
-        </div>
-      </div>
+      </details>
 
       <!-- EXAM PACE VS TARGET & ESTIMATED GRADE (BETA) -->
       <section class="panel mc-chart-card mc-exam-forecast-card" id="mc-exam-forecast-card"></section>
@@ -1359,7 +1362,7 @@ window.StudyMetrics = (() => {
           <div class="mc-card-head">
             <div>
               <h3 class="mc-card-title">Active Work vs Screen Time</h3>
-              <p class="mc-card-sub">Spot slacking: bright bar = real work inside muted total screen time</p>
+              <p class="mc-card-sub">Focus share: active study inside total screen time</p>
             </div>
             <div class="mc-seg" role="group" aria-label="Screen time granularity">
               <button type="button" class="mc-seg-btn ${uiState.screenGranularity === 'daily' ? 'active' : ''}" data-screen-gran="daily">Daily</button>

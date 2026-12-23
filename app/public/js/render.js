@@ -3015,6 +3015,24 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       window.StudyAiTutor.close();
     }
 
+    const openHubBtn = document.getElementById('ref-drawer-open-hub-btn');
+    if (openHubBtn) {
+      openHubBtn.hidden = Boolean(drawerContext.question);
+      openHubBtn.onclick = () => {
+        const targetCourseId = drawerCourseMeta?.courseId || '';
+        const mainRefFile = drawerCourseMeta?.obsidian?.mainReference || '';
+        const targetRefDoc = currentNoteFile || mainRefFile;
+        const targetH = drawerSelectedHeading || targetHeading || '';
+        closeReferenceDrawer();
+        window.StudyApp?.navigate?.('references', {
+          courseId: targetCourseId,
+          refFile: mainRefFile || targetRefDoc,
+          refDoc: targetRefDoc,
+          heading: targetH,
+        });
+      };
+    }
+
     // Course switcher: shown whenever opened outside an active exercise
     if (courseSel) {
       const coursesWithNotes = catalog.filter((c) => c?.obsidian?.mainReference);
@@ -6451,10 +6469,6 @@ window.StudyUI = Object.assign(window.StudyUI || {}, (() => {
       window.StudyCommunity?.openFeedbackDialog?.();
     });
     document.getElementById('settings-layout-btn')?.addEventListener('click', () => {
-      if (!workClock.canUseBreakTools()) {
-        toast(tr('Layout presets open during breaks or 18:00–22:30 Oslo.', 'Oppsettvalg åpner i pauser eller 18:00–22:30 Oslo.'));
-        return;
-      }
       closeSettings();
       window.StudyLayout.open(false);
     });

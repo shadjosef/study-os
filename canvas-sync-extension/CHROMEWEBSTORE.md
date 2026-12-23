@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — Study-OS Sync
 
-> Last Updated: 2026-12-13 (v1.9.1 · Chrome Web Store ID: `fmicoggjnplakkankhdjfdebbclohmih`)
+> Last Updated: 2026-12-23 (v1.9.2 · Chrome Web Store ID: `fmicoggjnplakkankhdjfdebbclohmih`)
 
 ## Store Listing
 

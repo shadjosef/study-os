@@ -1543,6 +1543,7 @@
     const notesBarTitleEl = options?.notesBarTitleEl || null;
     const toggleBtnEl = options?.toggleBtnEl;
     const onJumpToHeading = typeof options?.onJumpToHeading === 'function' ? options.onJumpToHeading : null;
+    const onPracticeSection = typeof options?.onPracticeSection === 'function' ? options.onPracticeSection : null;
     const onModeChange = typeof options?.onModeChange === 'function' ? options.onModeChange : null;
     const onSplitChange = typeof options?.onSplitChange === 'function' ? options.onSplitChange : null;
     const notify = typeof options?.toast === 'function' ? options.toast : () => {};
@@ -1835,6 +1836,9 @@
                 <div class="rsk-card-actions-left">
                   ${showNotesBtn ? `
                     <button type="button" class="rsk-link-btn rsk-notes-jump-btn" data-rsk-jump="${esc(fw.heading)}" data-rsk-jump-id="${esc(fw.id)}">Notes ↗</button>
+                  ` : ''}
+                  ${currentDocCtx?.courseId && onPracticeSection ? `
+                    <button type="button" class="rsk-link-btn rsk-practice-btn" data-rsk-practice-id="${esc(fw.id)}" title="Practice matching tasks for this section">Practice ${esc(fw.sectionLabel || 'Topic')} →</button>
                   ` : ''}
                   ${fw.origin === 'custom' ? `
                     <button type="button" class="rsk-link-btn is-danger" data-rsk-delete="${esc(fw.id)}">Remove</button>
@@ -2186,6 +2190,18 @@
         if (nextSt && activeOpenId === id) activeOpenId = '';
         saveStatusMap(resolved.docKey, statusMap);
         render();
+        return;
+      }
+
+      const practiceBtn = target.closest('[data-rsk-practice-id]');
+      if (practiceBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const fwId = practiceBtn.getAttribute('data-rsk-practice-id') || '';
+        const fw = resolved.frameworks.find((f) => f.id === fwId);
+        if (fw && onPracticeSection && currentDocCtx?.courseId) {
+          onPracticeSection(currentDocCtx.courseId, fw.sectionNum, fw);
+        }
         return;
       }
 

@@ -1184,7 +1184,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
             "courseCode": code,
             "description": meta_desc,
             "url": page_url,
-            "image": f"{base}/og-image.png?v=3",
+            "image": f"{base}/og-image.png?v=4",
             "inLanguage": ["en", "nb"],
             "isAccessibleForFree": True,
             "provider": _publisher_ld(base),
@@ -1209,7 +1209,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
                     "url": page_url,
                     "name": page_title,
                     "description": meta_desc,
-                    "image": f"{base}/og-image.png?v=3",
+                    "image": f"{base}/og-image.png?v=4",
                     "dateModified": today_iso,
                     "inLanguage": ["en", "nb"],
                     "isPartOf": {"@type": "WebSite", "name": "Study-OS", "url": f"{base}/"},
@@ -1346,14 +1346,14 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
   <meta property="og:url" content="{escape(page_url, quote=True)}">
   <meta property="og:title" content="{escape(page_title, quote=True)}">
   <meta property="og:description" content="{escape(meta_desc, quote=True)}">
-  <meta property="og:image" content="{base}/og-image.png?v=3">
+  <meta property="og:image" content="{base}/og-image.png?v=4">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="{escape(code_pair, quote=True)} {escape(title, quote=True)} exam prep on Study-OS">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(page_title, quote=True)}">
   <meta name="twitter:description" content="{escape(meta_desc, quote=True)}">
-  <meta name="twitter:image" content="{base}/og-image.png?v=3">
+  <meta name="twitter:image" content="{base}/og-image.png?v=4">
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {SEO_THEME_SCRIPT}
   <title>{escape(page_title)}</title>
@@ -1589,7 +1589,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
                 "url": f"{base}/bi-oslo.html",
                 "name": oslo_title,
                 "description": oslo_desc,
-                "image": f"{base}/og-image.png?v=3",
+                "image": f"{base}/og-image.png?v=4",
                 "dateModified": today_iso,
                 "inLanguage": ["en", "nb"],
                 "about": {"@type": "City", "name": "Oslo"},
@@ -1645,14 +1645,14 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
   <meta property="og:url" content="{base}/bi-oslo.html">
   <meta property="og:title" content="{escape(oslo_title, quote=True)}">
   <meta property="og:description" content="{escape(oslo_desc, quote=True)}">
-  <meta property="og:image" content="{base}/og-image.png?v=3">
+  <meta property="og:image" content="{base}/og-image.png?v=4">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Study-OS BI Oslo Exam Prep, Course Notes and WISEflow Practice Workspace">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(oslo_title, quote=True)}">
   <meta name="twitter:description" content="{escape(oslo_desc, quote=True)}">
-  <meta name="twitter:image" content="{base}/og-image.png?v=3">
+  <meta name="twitter:image" content="{base}/og-image.png?v=4">
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {SEO_THEME_SCRIPT}
   <title>{escape(oslo_title)}</title>
@@ -1697,7 +1697,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
           <div class="seo-stat"><strong data-i18n-en="100% Free" data-i18n-nb="100 % gratis">100% Free</strong><small data-i18n-en="No ads or trackers" data-i18n-nb="Ingen reklame eller sporing">No ads or trackers</small></div>
         </div>
         <figure class="seo-preview-media">
-          <img src="./og-image.png?v=3" width="1200" height="630" alt="Study-OS BI Oslo Exam Prep, Course Notes and WISEflow Practice Workspace" loading="eager" fetchpriority="high" decoding="async">
+          <img src="./og-image.png?v=4" width="1200" height="630" alt="Study-OS BI Oslo Exam Prep, Course Notes and WISEflow Practice Workspace" loading="eager" fetchpriority="high" decoding="async">
         </figure>
       </article>
 
@@ -1874,7 +1874,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
                 "url": f"{base}/norsk.html",
                 "name": nb_title,
                 "description": nb_desc,
-                "image": f"{base}/og-image-nb.png?v=3",
+                "image": f"{base}/og-image-nb.png?v=4",
                 "dateModified": today_iso,
                 "inLanguage": "nb",
                 "about": {"@type": "Country", "name": "Norway"},
@@ -1917,14 +1917,14 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
   <meta property="og:url" content="{base}/norsk.html">
   <meta property="og:title" content="{escape(nb_title, quote=True)}">
   <meta property="og:description" content="{escape(nb_desc, quote=True)}">
-  <meta property="og:image" content="{base}/og-image-nb.png?v=3">
+  <meta property="og:image" content="{base}/og-image-nb.png?v=4">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Study-OS Norge — Gratis eksamensøving, Canvas-synk og WISEflow">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(nb_title, quote=True)}">
   <meta name="twitter:description" content="{escape(nb_desc, quote=True)}">
-  <meta name="twitter:image" content="{base}/og-image-nb.png?v=3">
+  <meta name="twitter:image" content="{base}/og-image-nb.png?v=4">
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {SEO_THEME_SCRIPT}
   <title>{escape(nb_title)}</title>
@@ -2108,7 +2108,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
                 "name": wf_title,
                 "url": f"{base}/wiseflow-practice.html",
                 "description": wf_desc,
-                "image": f"{base}/og-image.png?v=3",
+                "image": f"{base}/og-image.png?v=4",
                 "dateModified": today_iso,
                 "inLanguage": ["en", "nb"],
                 "about": ["WISEflow", "FLOWmulti", "BI Norwegian Business School", "Oslo exam preparation"],
@@ -2171,14 +2171,14 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
   <meta property="og:url" content="{base}/wiseflow-practice.html">
   <meta property="og:title" content="{escape(wf_title, quote=True)}">
   <meta property="og:description" content="{escape(wf_desc, quote=True)}">
-  <meta property="og:image" content="{base}/og-image.png?v=3">
+  <meta property="og:image" content="{base}/og-image.png?v=4">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="WISEflow FLOWmulti and BYOD Exam Simulator on Study-OS">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(wf_title, quote=True)}">
   <meta name="twitter:description" content="{escape(wf_desc, quote=True)}">
-  <meta name="twitter:image" content="{base}/og-image.png?v=3">
+  <meta name="twitter:image" content="{base}/og-image.png?v=4">
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {SEO_THEME_SCRIPT}
   <title>{escape(wf_title)}</title>
@@ -2446,7 +2446,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
                 "url": f"{base}/bi-canvas-timeedit-sync.html",
                 "name": sync_title,
                 "description": sync_desc,
-                "image": f"{base}/og-image.png?v=3",
+                "image": f"{base}/og-image.png?v=4",
                 "dateModified": today_iso,
                 "inLanguage": ["en", "nb"],
                 "isPartOf": {"@type": "WebSite", "name": "Study-OS", "url": f"{base}/"},
@@ -2525,14 +2525,14 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
   <meta property="og:url" content="{base}/bi-canvas-timeedit-sync.html">
   <meta property="og:title" content="{escape(sync_title, quote=True)}">
   <meta property="og:description" content="{escape(sync_desc, quote=True)}">
-  <meta property="og:image" content="{base}/og-image.png?v=3">
+  <meta property="og:image" content="{base}/og-image.png?v=4">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Study-OS Sync 1-Click Canvas, TimeEdit and TP Extension">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(sync_title, quote=True)}">
   <meta name="twitter:description" content="{escape(sync_desc, quote=True)}">
-  <meta name="twitter:image" content="{base}/og-image.png?v=3">
+  <meta name="twitter:image" content="{base}/og-image.png?v=4">
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {SEO_THEME_SCRIPT}
   <title>{escape(sync_title)}</title>
@@ -2770,7 +2770,7 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
                 "name": notes_title,
                 "url": f"{base}/notes.html",
                 "description": notes_desc,
-                "image": f"{base}/og-image.png?v=3",
+                "image": f"{base}/og-image.png?v=4",
                 "dateModified": today_iso,
                 "inLanguage": ["en", "nb"],
                 "isPartOf": {"@type": "WebSite", "name": "Study-OS", "url": f"{base}/"},
@@ -2805,14 +2805,14 @@ def generate_seo_pages(out_dir: Path, bootstrap: dict[str, Any], base_url: str =
   <meta property="og:url" content="{base}/notes.html">
   <meta property="og:title" content="{escape(notes_title, quote=True)}">
   <meta property="og:description" content="{escape(notes_desc, quote=True)}">
-  <meta property="og:image" content="{base}/og-image.png?v=3">
+  <meta property="og:image" content="{base}/og-image.png?v=4">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Study-OS BI Oslo Course Notes, Formula Sheets and Reference Hub">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{escape(notes_title, quote=True)}">
   <meta name="twitter:description" content="{escape(notes_desc, quote=True)}">
-  <meta name="twitter:image" content="{base}/og-image.png?v=3">
+  <meta name="twitter:image" content="{base}/og-image.png?v=4">
   <meta name="theme-color" id="meta-theme-color" content="#f3f5f7">
 {SEO_THEME_SCRIPT}
   <title>{escape(notes_title)}</title>

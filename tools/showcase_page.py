@@ -24,14 +24,14 @@ from typing import Any
 SHOWCASE_FAQS: list[tuple[str, str]] = [
     (
         "What parts of Study-OS run in Rust / WebAssembly?",
-        "Full-text ⌘K search runs on a 39 KB Rust/WASM trigram index (studyos_search.wasm, sub-millisecond queries across 1,926+ problems and 10 reference sheets). The 120Hz Live Pad Studio renders pressure strokes via a 49 KB Rust engine (pad_ink_engine.wasm), and private PDF viewing/editing runs client-side in Rust PdfCraft WASM up to 260 MB per file — zero server uploads.",
+        "Full-text ⌘K search runs on a 39 KB Rust/WASM trigram index (studyos_search.wasm, sub-millisecond queries across your synced courses, notes, and banks). The 120Hz Live Pad Studio renders pressure strokes via a 49 KB Rust engine (pad_ink_engine.wasm), and private PDF viewing/editing runs client-side in Rust PdfCraft WASM up to 260 MB per file — zero server uploads.",
     ),
     (
-        "Are the exercises real university exams or generic AI slop?",
-        "Real curriculum problems first. Study-OS curates 1,926+ exercises across 9 courses (including BI Oslo Economics, Accounting, OB, Python, Statistics/Monte Carlo, and Spring 2027 EBA 1180 Mathematics II) from past exams, lectures, Canvas, and textbooks — every item carries its source tag and separates any optional AI mocks cleanly.",
+        "How does Study-OS scale across universities?",
+        "Every student who syncs Canvas adds copyright-safe course structure (deduplicated syllabus topics, official university exam/syllabus links, and parsed exam formats) to a shared catalog across all 21 Norwegian universities and *.instructure.com. Courses auto-verify once 3 classmates sync, Reference Sheets deduplicate per course at $0 cost for classmates, and post-exam WISEflow MCQ keys cache as one-way SHA-256 hashes.",
     ),
     (
-        "How does 1-click Canvas, WISEflow & TimeEdit sync (v1.9.0) protect my password?",
+        "How does 1-click Canvas, WISEflow & TimeEdit sync (v1.9.2) protect my password?",
         "The Manifest V3 Chrome Extension reads courses, deadlines, TimeEdit/TP timetables, Studentweb, and WISEflow/Inspera exam details strictly inside your already-signed-in browser tabs. It never sees or stores your Feide/university password, works across all 21 Norwegian universities plus any *.instructure.com school, and keeps course PDFs privately on your device.",
     ),
     (
@@ -43,14 +43,14 @@ SHOWCASE_FAQS: list[tuple[str, str]] = [
 SHOWCASE_FAQS_NO: list[tuple[str, str]] = [
     (
         "Hva i Study-OS kjører i Rust og WebAssembly?",
-        "⌘K-hurtigsøk kjører på en 39 KB Rust/WASM trigram-indeks (studyos_search.wasm) med under 1 ms søketid på tvers av 1 926+ oppgaver og 10 formelark. 120Hz Live Pad Studio tegner pennestrøk via en 49 KB Rust-motor (pad_ink_engine.wasm), og privat PDF-lesing/redigering kjører lokalt i Rust PdfCraft WASM opptil 260 MB per fil — null serveropplasting.",
+        "⌘K-hurtigsøk kjører på en 39 KB Rust/WASM trigram-indeks (studyos_search.wasm) med under 1 ms søketid på tvers av synkroniserte emner, notater og oppgaver. 120Hz Live Pad Studio tegner pennestrøk via en 49 KB Rust-motor (pad_ink_engine.wasm), og privat PDF-lesing/redigering kjører lokalt i Rust PdfCraft WASM opptil 260 MB per fil — null serveropplasting.",
     ),
     (
-        "Er oppgavene ekte universitetseksamener eller generisk AI-slop?",
-        "Ekte pensumoppgaver først. Study-OS samler 1 926+ oppgaver i 9 emner (inkludert BI Oslo Samfunnsøkonomi, Regnskap/Finans, OB, Python, Statistikk/Monte Carlo og vårsemesteret EBA 1180 Matematikk II) fra tidligere eksamener, forelesninger, Canvas og pensumbøker — hver oppgave har tydelig kildemerking og holder valgfrie AI-prøveeksamener adskilt.",
+        "Hvordan skalerer Study-OS på tvers av universiteter?",
+        "Hver student som synker Canvas legger til opphavsrettstrygg emnestruktur (dedupliserte pensumtemaer, offisielle eksamenslenker og eksamensformat) i en felles katalog for alle 21 norske universiteter og *.instructure.com. Emner verifiseres automatisk når 3 medstudenter synker, formelark deles uten duplikater, og WISEflow-fasiter caches som enveis SHA-256-hasher.",
     ),
     (
-        "Hvordan beskytter 1-klikks Canvas-, WISEflow- og TimeEdit-synk (v1.9.0) passordet mitt?",
+        "Hvordan beskytter 1-klikks Canvas-, WISEflow- og TimeEdit-synk (v1.9.2) passordet mitt?",
         "Chrome-utvidelsen (Manifest V3) leser emner, frister, TimeEdit/TP-timeplaner, Studentweb og WISEflow/Inspera-eksamener direkte fra fanene du allerede er innlogget i. Den ser eller lagrer aldri Feide-passordet ditt, fungerer på alle 21 norske universiteter pluss alle *.instructure.com-skoler, og lagrer kurs-PDF-er privat på enheten din.",
     ),
     (
@@ -371,7 +371,7 @@ def _render_showcase_variant(
     page_url = f"{base}/{c['filename']}"
     en_url = f"{base}/welcome.html"
     nb_url = f"{base}/velkommen.html"
-    og_image_url = f"{base}/{'og-image-nb.png' if lang == 'nb' else 'og-image.png'}?v=3"
+    og_image_url = f"{base}/{'og-image-nb.png' if lang == 'nb' else 'og-image.png'}?v=4"
 
     showcase_css = _v_url(out_dir, "showcase.css")
     showcase_js = _v_url(out_dir, "js/showcase.js")
@@ -953,7 +953,7 @@ def generate_showcase_page(
     seo_css_root: str = "./seo.css",
     total_qs: int = 1926,
     total_refs: int = 10,
-    ext_version: str = "1.9.0",
+    ext_version: str = "1.9.2",
     today_iso: str = "2026-12-07",
 ) -> tuple[str, str]:
     """Write `dist/welcome.html` (EN) and `dist/velkommen.html` (NB) and return `(en_url, nb_url)`."""

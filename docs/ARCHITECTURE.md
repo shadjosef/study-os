@@ -13,7 +13,7 @@ flowchart LR
     CORE["UMD-Lite Core + Rust/WASM Crates\nsearch-wasm (39 KB) · pad-ink-wasm (49 KB) · fsrs/grading/schedule"]
     SW["Service Worker (offline-worker.js)\nv2-option-b · Network-First + SWR"]
     IDB["IndexedDB Vault + PDF Stack\nPDF.js LRU Cache · Lazy PdfCraft WASM (260 MB)"]
-    EXT["Study-OS Sync v1.9.0\nChrome MV3 Extension (Canvas + WISEflow + AI Vault)"]
+    EXT["Study-OS Sync v1.9.2\nChrome MV3 Extension (Canvas + WISEflow + AI Vault)"]
   end
 
   subgraph Campus["Signed-In University Portals (Same-Origin Only)"]
@@ -133,7 +133,7 @@ The optional cloud backend runs as a single modular Cloudflare Worker backed by 
 
 ## 5. Extensions, IDE Companion & MCP Bridge
 
-- **Chrome Sync Extension (`canvas-sync-extension/`, v1.9.0, Manifest V3):**
+- **Chrome Sync Extension (`canvas-sync-extension/`, v1.9.2, Manifest V3):**
   - Uses `scripting`, `storage`, and `alarms` (plus optional `tabs` for opt-in local domain-category focus counters and optional `http://127.0.0.1/*` for desktop Local AI Vault sync).
   - Scoped host permissions cover all 21 Norwegian universities, BI Student Portal, `*.instructure.com`, TimeEdit/TP, Ed Discussion, and the Study-OS Worker API (`content_scripts` scoped strictly to `https://studyos.no/*`).
   - Injects same-origin collector functions directly into the student's signed-in tabs (zero password reading, zero cookie export), supports 12h Canvas/Ed & 72h TimeEdit auto-sync cooldowns, mirrors signed-in Canvas files/pages to an opt-in local AI Vault (`127.0.0.1:8765`), and bridges local Canvas PDFs straight into the Study-OS tab via `studyos-bridge.js`.
