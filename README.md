@@ -99,12 +99,9 @@ University tools usually scatter your semester across Canvas, PDFs, notes apps, 
 1. Home (Courses & Sync) ──▶ 2. Notes & Recall Skeleton ──▶ 3. Matching Practice + Split Notes (O) ──▶ 4. Summary & Adaptive Schedule
 ```
 
-<p align="center">
-  <a href="https://studyos.no/">
-    <img src="docs/screenshots/study-os-flow.webp" alt="Animated walkthrough of the connected Study-OS workflow: Home -> Notes & Recall Skeleton -> Chapter-matched Practice Task with Split Reference (O) -> Run Summary & Adaptive Schedule" width="100%" />
-  </a>
-</p>
-<p align="center"><sub><b>Full connected flow (real app capture)</b> · Home → Notes &amp; Recall Skeleton → <code>Practice L2 →</code> → Active Task + Split Notes (<code>O</code>) → Checked Solution → Run Summary &amp; Schedule.</sub></p>
+https://github.com/user-attachments/assets/cb3797e6-ae8b-40d9-af52-da488671c8f2
+
+<p align="center"><sub><b>Full connected flow (1080p · 60 FPS real app capture)</b> · Home → Notes &amp; Recall Skeleton → <code>Practice L2 →</code> → Active Task + Split Notes (<code>O</code>) → Checked Solution → Run Summary &amp; Schedule.</sub></p>
 
 <p align="center"><img src="docs/screenshots/flow-01-home.webp" alt="Study-OS Home Hub showing the 3-step connected workflow strip, Sync Canvas button, and Spring 2027 courses immediately visible above the fold" width="100%" /></p>
 <p align="center"><sub><b>1. Home</b> · Clean entry point with the 3-step loop strip, 1-click <b>Sync Canvas</b>, and your active semester courses immediately visible above the fold.</sub></p>
